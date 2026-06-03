@@ -547,6 +547,27 @@ export const getSystemPrompt = (role: CopilotRole): string => {
   return teacherSystemPromptBase;
 };
 
+const logFallbackIfEnabled = async (role: string, useCase: string, prompt: string | undefined, trigger: string) => {
+  if (process.env.ENABLE_LOCAL_FALLBACK_LOGGING === 'true') {
+    try {
+      const fs = await import('fs/promises');
+      const path = await import('path');
+      const logPath = path.join(process.cwd(), 'local-fallback.log');
+      const logEntry = JSON.stringify({
+        timestamp: new Date().toISOString(),
+        role,
+        useCase,
+        promptLength: prompt?.length,
+        trigger,
+        preview: prompt ? prompt.substring(0, 50) : null
+      }) + '\n';
+      await fs.appendFile(logPath, logEntry);
+    } catch (e) {
+      // ignore
+    }
+  }
+};
+
 export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<void> => {
   const requestId = randomUUID();
   const {
@@ -727,6 +748,7 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
 
     // ── Fallback for empty/invalid responses ──────────────────────────────────
     if (!finalOutput || finalOutput.trim().length === 0) {
+      await logFallbackIfEnabled(userRole, useCase, prompt, 'empty_response');
       if (userRole === 'teacher') {
         finalOutput = "I’m having trouble connecting to Elora’s brain right now. Can you try again in a moment? If this keeps happening, it might be a network issue on our side.";
       } else if (userRole === 'student') {
@@ -804,6 +826,7 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
         teacherSkillsEnabled,
         outcome: 'provider_error',
       }));
+      await logFallbackIfEnabled(userRole, useCase, prompt, 'llm_unavailable_error');
       res.json({ text: error.userMessage });
       return;
     }
@@ -826,6 +849,7 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
     if (debugMode) {
       console.log(`[DEBUG] LLM call failed for role: ${userRole}. Error: ${error instanceof Error ? error.message : String(error)}`);
     }
+    await logFallbackIfEnabled(userRole, useCase, prompt, 'general_error');
     res.json({ text: buildRoleFallbackText(userRole, requestIsFirstTurn) });
   }
 };

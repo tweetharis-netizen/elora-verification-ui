@@ -197,3 +197,54 @@ test('prompt omits displayName and recentTopic when not provided in contextMeta'
   assert.ok(!prompt.includes("User's display name:"));
   assert.ok(!prompt.includes('Recent topic:'));
 });
+
+// ── Style and Emotional Rules ───────────────────────────────────────────────
+
+test('prompt includes global formatting and emoji rules', () => {
+  const prompt = buildSystemPrompt({
+    role: 'teacher',
+    useCase: 'teacher_chat',
+    context: {},
+  });
+
+  assert.ok(prompt.includes('Strictly avoid stray Markdown'));
+  assert.ok(prompt.includes('Use emojis sparingly to support tone'));
+  assert.ok(prompt.includes('Self-check & Refinement:'));
+});
+
+test('prompt includes OUT_OF_SCOPE safe fallback rule', () => {
+  const prompt = buildSystemPrompt({
+    role: 'student',
+    useCase: 'student_chat',
+    context: {},
+  });
+
+  assert.ok(prompt.includes('If truly out of scope (e.g., purely personal, non-learning, medical)'));
+});
+
+test('teacher prompt includes Coping & Support Patterns and Out-of-scope sections', () => {
+  const prompt = withEnv({ ENABLE_TEACHER_SKILLS: 'true' }, () =>
+    buildSystemPrompt({ role: 'teacher', useCase: 'teacher_chat', context: {} })
+  );
+
+  assert.ok(prompt.includes('Coping & Support Patterns'));
+  assert.ok(prompt.includes('Out-of-scope questions'));
+});
+
+test('student prompt includes Coping & Support Patterns and Out-of-scope sections', () => {
+  const prompt = withEnv({ ENABLE_STUDENT_SKILLS: 'true' }, () =>
+    buildSystemPrompt({ role: 'student', useCase: 'student_chat', context: {} })
+  );
+
+  assert.ok(prompt.includes('Coping & Support Patterns'));
+  assert.ok(prompt.includes('Out-of-scope questions'));
+});
+
+test('parent prompt includes Coping & Support Patterns and Out-of-scope sections', () => {
+  const prompt = withEnv({ ENABLE_PARENT_SKILLS: 'true' }, () =>
+    buildSystemPrompt({ role: 'parent', useCase: 'parent_chat', context: {} })
+  );
+
+  assert.ok(prompt.includes('Coping & Support Patterns'));
+  assert.ok(prompt.includes('Out-of-scope questions'));
+});

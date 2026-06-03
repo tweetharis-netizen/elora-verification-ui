@@ -7,7 +7,7 @@ export const shouldGateCopilotAccess = ({
 }: {
   isVerified: boolean;
   isGuest: boolean;
-}) => !isVerified || isGuest;
+}) => false;
 
 export function useAuthGate() {
   const { isGuest, isVerified } = useAuth();

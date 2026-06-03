@@ -3,6 +3,7 @@ import type { CopilotFeedbackRating, UserRole } from '../../src/lib/llm/types.js
 export interface CopilotFeedbackEvent {
   role: UserRole;
   useCase: string;
+  skillIds?: string[];
   rating: CopilotFeedbackRating;
   reason?: string;
   source?: string;
@@ -26,6 +27,7 @@ export function recordCopilotFeedback(event: CopilotFeedbackEvent): void {
     feedbackEvents.push({
       role: event.role,
       useCase: event.useCase,
+      skillIds: Array.isArray(event.skillIds) ? [...new Set(event.skillIds.filter(Boolean))] : undefined,
       rating: event.rating,
       reason: event.reason,
       source: event.source,

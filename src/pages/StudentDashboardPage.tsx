@@ -75,7 +75,6 @@ import { SectionSkeleton, SectionEmpty, SectionError } from '../components/ui/Se
 import { DashboardTour } from '../components/DashboardTour';
 import { useDemoMode } from '../hooks/useDemoMode';
 import { DemoBanner } from '../components/DemoBanner';
-import { DemoRoleSwitcher } from '../components/DemoRoleSwitcher';
 import { getRoleSidebarTheme, type RoleSidebarTheme } from '../lib/roleTheme';
 import { loadSettings } from '../services/settingsService';
 import { useEloraTheme } from '@/theme/ThemeProvider';
@@ -926,8 +925,6 @@ export default function StudentDashboardPage({
 
     return (
         <div className="flex flex-col min-h-screen font-sans overflow-x-hidden" style={{ backgroundColor: theme.appBg, color: theme.textPrimary }}>
-            {isDemo && <DemoRoleSwitcher />}
-
             <div className="flex flex-1">
                 {/* MOBILE BACKDROP (Surface 0) */}
                 {useLocalShell && isMobileMenuOpen && (
@@ -949,14 +946,14 @@ export default function StudentDashboardPage({
                 >
                     {/* Logo & Close toggle */}
                     <div className={`h-16 flex items-center border-b ${sidebarTheme.headerBorder} px-8 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
-                        <Link to="/" className="flex items-center text-white/90 hover:text-white transition-colors overflow-hidden shrink-0">
+                        <Link to="/" className="flex items-center text-slate-900 hover:text-slate-950 transition-colors overflow-hidden shrink-0">
                             <EloraLogo className="w-10 h-10 text-current drop-shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-transform hover:scale-105" withWordmark={isSidebarOpen} />
                         </Link>
 
                         {/* Mobile close toggle */}
                         <button
                             onClick={() => setIsMobileMenuOpen(false)}
-                            className="md:hidden p-2 text-white/50 hover:text-white hover:bg-white/10 rounded-xl transition-all"
+                            className="md:hidden p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all"
                             title="Close menu"
                         >
                             <X size={22} />
@@ -966,7 +963,7 @@ export default function StudentDashboardPage({
                         {isSidebarOpen && (
                             <button
                                 onClick={() => setIsSidebarOpen(false)}
-                                className="hidden md:flex items-center justify-center p-3 text-white/50 hover:text-white hover:bg-white/10 rounded-xl transition-all"
+                                className="hidden md:flex items-center justify-center p-3 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all"
                                 title="Collapse sidebar"
                             >
                                 <PanelLeftClose size={22} />
@@ -1060,7 +1057,7 @@ export default function StudentDashboardPage({
                         {!isSidebarOpen && (
                             <button
                                 onClick={() => setIsSidebarOpen(true)}
-                                className="flex items-center justify-center w-full p-3 text-white/50 hover:text-white hover:bg-white/10 rounded-xl transition-all group mb-2"
+                                className="flex items-center justify-center w-full p-3 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all group mb-2"
                                 title="Expand sidebar"
                             >
                                 <PanelLeftOpen size={22} className="group-hover:scale-110 transition-transform" />

@@ -8,7 +8,6 @@ import { useSidebarState } from '../hooks/useSidebarState';
 import { useDemoMode } from '../hooks/useDemoMode';
 import { shouldGateCopilotAccess } from '../hooks/useAuthGate';
 import { DemoBanner } from '../components/DemoBanner';
-import { DemoRoleSwitcher } from '../components/DemoRoleSwitcher';
 import { demoTeacherName, demoInsights, demoClasses } from '../demo/demoTeacherScenarioA';
 import * as dataService from '../services/dataService';
 import {
@@ -29,6 +28,8 @@ import { askElora } from '../services/askElora';
 import { useAutoTitle } from '../hooks/useAutoTitle';
 import { useTeacherClasses } from '../hooks/useTeacherClasses';
 import type { UseCase } from '../lib/llm/types';
+import { getActiveSkillsForContext } from '../lib/llm/skills';
+import { isTeacherSkillsEnabled } from '../lib/config/featureFlags';
 
 // ── Utilities ─────────────────────────────────────────────────────────────────
 
@@ -196,6 +197,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const [messages, setMessages] = useState<Message[]>([]);
     const [inputValue, setInputValue] = useState('');
     const [isThinking, setIsThinking] = useState(false);
+    const [activeCopilotUseCase, setActiveCopilotUseCase] = useState<UseCase>('teacher_chat');
     const [selectedClassId, setSelectedClassId] = useState<string | null>(isDemo ? 'demo-class-1' : initialPreferredClassId);
     const { data: teacherClasses } = useTeacherClasses();
     const classList = isDemo ? demoClasses : teacherClasses;
@@ -226,6 +228,9 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const hasMessagesInActiveThread = messages.some(m => m.role === 'user' || m.role === 'assistant');
     // We can ALWAYS create a new chat if there's no active thread. If there is an active thread, it MUST have messages.
     const canCreateNewChat = !activeThreadId || hasMessagesInActiveThread;
+    const activeTeacherSkills = getActiveSkillsForContext('teacher', activeCopilotUseCase);
+    const showTeacherSkillIndicator = isTeacherSkillsEnabled()
+        && activeTeacherSkills.some((skill) => skill.id === 'elora-teacher-pedagogy');
 
     // Ensure demo user is "logged in" for backend headers
     useEffect(() => {
@@ -621,6 +626,8 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         const query = normalizedMessage.trim();
         if (!query) return;
 
+        setActiveCopilotUseCase(resolvedUseCase);
+
         const isFirstMessage = messages.filter((m) => m.role === 'user').length === 0;
         const recentUserPrompts = messages
             .filter((m) => m.role === 'user')
@@ -836,7 +843,6 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             logout={logout}
             navigate={navigate}
             demoBanner={!embeddedInShell && isDemo && <DemoBanner />}
-            demoRoleSwitcher={!embeddedInShell && isDemo && <DemoRoleSwitcher />}
             hidePrimarySidebar={embeddedInShell || showAuthGate}
             lockToViewportHeight={!embeddedInShell && !showAuthGate}
             hideContextSidebar={true}
@@ -845,6 +851,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             chatAreaClassName={isDemo ? undefined : "flex-1 flex flex-col min-w-0 bg-slate-50 dark:bg-[var(--elora-chat-canvas)] relative overflow-hidden transition-colors duration-500"}
         >
             <CopilotMobileHeader themeColor="#14b8a6" />
+
 
             {showAuthGate ? (
                 <CopilotAuthGate role="Teacher" themeColor="#14b8a6" />

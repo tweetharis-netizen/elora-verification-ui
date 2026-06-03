@@ -20,17 +20,17 @@ export default function Signup() {
   };
 
   return (
-    <main className="min-h-screen flex flex-col lg:flex-row w-full bg-white">
+    <main className="min-h-screen flex flex-col lg:flex-row w-full bg-white overflow-hidden">
       {/* Left Column: Pitch & Visuals */}
-      <div className="relative flex-1 bg-elora-400 flex flex-col justify-center p-8 lg:p-16 overflow-hidden min-h-[40vh] lg:min-h-screen">
+      <div className="relative flex-1 bg-elora-400 flex flex-col justify-center p-8 lg:p-14 overflow-hidden min-h-[38vh] lg:min-h-screen">
         <div className="absolute inset-0 bg-grid opacity-50"></div>
 
         <div className="relative z-10 max-w-lg mx-auto lg:mx-0 lg:max-w-md">
-          <Link to="/" className="inline-block mb-10 lg:mb-16">
+          <Link to="/" className="inline-block mb-8 lg:mb-12">
             <h1 className="font-serif text-4xl lg:text-5xl text-white tracking-tight">Elora.</h1>
           </Link>
 
-          <h2 className="font-serif text-3xl lg:text-4xl text-white leading-tight mb-12">
+          <h2 className="font-serif text-3xl lg:text-[2.7rem] text-white leading-tight mb-10">
             Your entire classroom, <br /><span className="text-elora-100 italic">supercharged by AI.</span>
           </h2>
 
@@ -57,15 +57,15 @@ export default function Signup() {
       </div>
 
       {/* Right Column: Form */}
-      <div className="flex-1 flex flex-col justify-center p-8 lg:p-16 bg-white">
-        <div className="w-full max-w-md mx-auto">
-          <h3 className="font-serif text-3xl text-elora-400 mb-2">Set up your Elora space</h3>
-          <p className="text-gray-500 mb-8">A calm, shared home for teachers, students, and parents.</p>
+      <div className="flex-1 flex flex-col justify-center bg-white p-8 lg:p-12">
+        <div className="w-full max-w-[420px] mx-auto">
+          <h3 className="font-serif text-[1.9rem] text-elora-400 mb-2 leading-tight">Set up your Elora space</h3>
+          <p className="mb-7 text-gray-500">A calm, shared home for teachers, students, and parents.</p>
 
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-elora-400 mb-2">I am joining as a...</label>
-              <div className="flex gap-3">
+              <div className="grid grid-cols-3 gap-2.5">
                 {(['teacher', 'student', 'parent'] as UserRole[]).map((r) => (
                   <label key={r} className="flex-1 cursor-pointer">
                     <input
@@ -76,7 +76,7 @@ export default function Signup() {
                       onChange={() => setSelectedRole(r)}
                       className="peer sr-only"
                     />
-                    <div className="border border-gray-200 rounded-xl p-3 text-center text-sm font-medium text-gray-600 peer-checked:bg-elora-400 peer-checked:text-white peer-checked:border-elora-400 hover:border-elora-200 transition-all">
+                    <div className="rounded-xl border border-gray-200 px-3 py-2.5 text-center text-sm font-medium text-gray-600 transition-all hover:border-elora-200 peer-checked:border-elora-400 peer-checked:bg-elora-400 peer-checked:text-white">
                       {r.charAt(0).toUpperCase() + r.slice(1)}
                     </div>
                   </label>
@@ -91,7 +91,7 @@ export default function Signup() {
                 id="fullName"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-900 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent transition-all"
+                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent"
                 placeholder="e.g. Alex Rivera"
                 required
               />
@@ -104,7 +104,7 @@ export default function Signup() {
                 id="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-900 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent transition-all"
+                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent"
                 placeholder="you@example.com"
                 required
               />
@@ -116,7 +116,7 @@ export default function Signup() {
                 <input
                   type={showPassword ? "text" : "password"}
                   id="password"
-                  className="w-full border border-gray-200 rounded-xl px-4 py-3 pr-11 text-gray-900 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent transition-all"
+                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 pr-11 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent"
                   placeholder="8+ characters to keep your space safe"
                   required
                   minLength={8}
@@ -134,13 +134,13 @@ export default function Signup() {
 
             <button
               type="submit"
-              className="w-full bg-elora-400 hover:bg-elora-300 text-white font-medium rounded-xl px-4 py-3.5 mt-2 transition-colors shadow-sm flex justify-center items-center"
+              className="mt-2 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300"
             >
               Begin my journey
             </button>
           </form>
 
-          <p className="mt-8 text-center text-sm text-gray-500">
+          <p className="mt-6 text-center text-sm text-gray-500">
             Already have an account?{' '}
             <Link to="/login" className="font-medium text-elora-200 hover:text-elora-300 transition-colors">Sign in here</Link>
           </p>

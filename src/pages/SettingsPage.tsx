@@ -405,19 +405,23 @@ export default function SettingsPage({ role }: SettingsPageProps) {
               </div>
             </div>
           </div>
-          {!isDirty ? (
-            <div className="flex justify-end items-center gap-3">
-              <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-100">
-                <Check size={14} />
-                Saved
-              </span>
-            </div>
-          ) : (
-            <div className="flex justify-end items-center gap-3">
-              <button onClick={handleCancel} className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700">Cancel</button>
-              <button onClick={handleSave} disabled={isSaving} className="px-4 py-2 rounded-xl text-white font-semibold shadow hover:opacity-95 disabled:opacity-60" style={{ backgroundColor: theme.brand }}>Save changes</button>
-            </div>
-          )}
+          <div className="flex justify-end items-center gap-3">
+            <button 
+              onClick={handleCancel} 
+              disabled={!isDirty || isSaving}
+              className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
+            >
+              Cancel
+            </button>
+            <button 
+              onClick={handleSave} 
+              disabled={!isDirty || isSaving}
+              className="px-5 py-2 rounded-xl text-white font-semibold shadow hover:opacity-95 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity" 
+              style={{ backgroundColor: theme.brand }}
+            >
+              {isSaving ? 'Saving...' : 'Save changes'}
+            </button>
+          </div>
         </div>
       </div>
     </div>

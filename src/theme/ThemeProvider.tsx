@@ -36,13 +36,13 @@ export function ThemeProvider({ role, children }: { role?: UserRole | null; chil
 
   useEffect(() => {
     if (!role) {
-      setPreferredTheme('system');
-      setThemeName(resolveTheme('system'));
+      setPreferredTheme('light');
+      setThemeName('light');
       return;
     }
 
     const settings = loadSettings(role);
-    const preference = settings.preferredTheme ?? 'system';
+    const preference = settings.preferredTheme ?? 'light';
     setPreferredTheme(preference);
     setThemeName(resolveTheme(preference));
   }, [role]);

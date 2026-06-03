@@ -4,6 +4,8 @@ import {
     Sparkles,
     ChevronUp,
     ChevronDown,
+    ChevronLeft,
+    ChevronRight,
     CheckCircle2,
     ArrowRight,
     Plus,
@@ -14,8 +16,6 @@ import {
     Users,
     Settings,
     LogOut,
-    PanelLeftClose,
-    PanelLeftOpen,
     Layers,
     Check,
     GraduationCap,
@@ -683,7 +683,7 @@ export const CopilotLayout: React.FC<{
                 <div className="flex flex-1 overflow-hidden relative min-h-0">
                     {/* --- Sidebar --- */}
                     {!hidePrimarySidebar && <aside
-                        className={`fixed inset-y-0 left-0 z-40 flex flex-col transition-all duration-500 ease-in-out 
+                        className={`relative fixed inset-y-0 left-0 z-40 flex flex-col overflow-visible transition-[width,transform,background-color,color] duration-200 ease-out 
                         ${isSidebarOpen ? 'w-64' : 'w-20'} 
                         ${sidebarTheme.asideBg} shadow-2xl shadow-slate-900/20
                         md:sticky md:top-0 md:h-screen md:translate-x-0 
@@ -695,15 +695,17 @@ export const CopilotLayout: React.FC<{
                             <Link to="/" className="flex items-center text-white/90 hover:text-white transition-colors overflow-hidden shrink-0">
                                 <EloraLogo className="w-10 h-10 text-current drop-shadow-sm transition-transform hover:scale-105" withWordmark={isSidebarOpen} />
                             </Link>
-                            {isSidebarOpen && (
-                                <button
-                                    onClick={() => setIsSidebarOpen(false)}
-                                    className="flex items-center justify-center p-2.5 text-white/50 hover:text-white hover:bg-white/5 rounded-lg transition-colors"
-                                >
-                                    <PanelLeftClose size={20} />
-                                </button>
-                            )}
                         </div>
+
+                        <button
+                            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                            className="absolute right-[-12px] top-1/2 z-20 hidden h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--elora-border-subtle)] bg-[var(--elora-surface-main)] text-[var(--elora-text-muted)] shadow-[0_6px_20px_rgba(15,23,42,0.10)] transition-all duration-200 ease-out hover:scale-105 hover:-translate-y-1/2 hover:border-[var(--elora-border-subtle)] hover:text-[var(--elora-text-strong)] hover:shadow-md md:flex"
+                            title={isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+                            aria-expanded={isSidebarOpen}
+                            aria-label={isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+                        >
+                            {isSidebarOpen ? <ChevronLeft size={15} /> : <ChevronRight size={15} />}
+                        </button>
 
                         <nav className="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto no-scrollbar">
                             <NavItem
@@ -831,14 +833,6 @@ export const CopilotLayout: React.FC<{
                         </nav>
 
                         <div className={`p-4 border-t ${sidebarTheme.footerBorder} space-y-1.5`}>
-                            {!isSidebarOpen && (
-                                <button
-                                    onClick={() => setIsSidebarOpen(true)}
-                                    className="flex items-center justify-center w-full p-2.5 text-white/50 hover:text-white hover:bg-white/5 rounded-lg transition-colors mb-2"
-                                >
-                                    <PanelLeftOpen size={20} />
-                                </button>
-                            )}
                             <NavItem
                                 icon={<Settings size={20} />}
                                 label="Settings"

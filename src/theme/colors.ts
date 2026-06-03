@@ -36,9 +36,9 @@ export const lightTheme: ThemeTokens = {
     parent: '#db844a',
   },
   roleSidebar: {
-    student: '#362c45',
-    teacher: '#164e4a',
-    parent: '#6e4225',
+    student: '#ffffff',
+    teacher: '#ffffff',
+    parent: '#ffffff',
   },
 };
 
@@ -60,8 +60,8 @@ export const darkTheme: ThemeTokens = {
     parent: '#f2a66f',
   },
   roleSidebar: {
-    student: '#362c45',
-    teacher: '#164e4a',
-    parent: '#6e4225',
+    student: '#ffffff',
+    teacher: '#ffffff',
+    parent: '#ffffff',
   },
 };

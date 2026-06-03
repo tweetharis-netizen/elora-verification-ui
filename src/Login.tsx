@@ -91,28 +91,28 @@ export default function Login() {
     };
 
     return (
-        <main className="min-h-screen w-full bg-elora-400 relative flex items-center justify-center p-4 lg:p-8 overflow-hidden">
+        <main className="min-h-screen w-full bg-elora-400 relative flex items-center justify-center p-4 lg:p-6 overflow-hidden">
             <div className="absolute inset-0 bg-grid opacity-40"></div>
 
-            <div className="absolute top-[-10%] left-[-10%] w-96 h-96 bg-elora-200 rounded-full mix-blend-multiply filter blur-[100px] opacity-50 animate-blob"></div>
-            <div className="absolute bottom-[-10%] right-[-10%] w-96 h-96 bg-elora-300 rounded-full mix-blend-multiply filter blur-[100px] opacity-50 animate-blob animation-delay-2000"></div>
+            <div className="absolute top-[-10%] left-[-10%] h-80 w-80 rounded-full bg-elora-200 mix-blend-multiply filter blur-[100px] opacity-45 animate-blob"></div>
+            <div className="absolute bottom-[-10%] right-[-10%] h-80 w-80 rounded-full bg-elora-300 mix-blend-multiply filter blur-[100px] opacity-45 animate-blob animation-delay-2000"></div>
 
-            <div className="relative z-10 w-full max-w-md bg-white rounded-3xl shadow-2xl p-8 lg:p-10">
-                <div className="text-center mb-8">
-                    <Link to="/" className="inline-block mb-6">
-                        <h1 className="font-serif text-3xl text-elora-400 tracking-tight">Elora.</h1>
+            <div className="relative z-10 w-full max-w-[420px] rounded-[2rem] border border-white/60 bg-white/95 p-6 shadow-[0_24px_90px_rgba(15,23,42,0.25)] backdrop-blur-xl lg:p-8">
+                <div className="text-center mb-7">
+                    <Link to="/" className="inline-block mb-5">
+                        <h1 className="font-serif text-3xl tracking-tight text-elora-400">Elora.</h1>
                     </Link>
-                    <h2 className="font-serif text-2xl text-elora-400 mb-2">Welcome back to your space</h2>
-                    <p className="text-gray-500 text-sm">Pick up exactly where you left off.</p>
+                    <h2 className="font-serif text-[1.7rem] text-elora-400 mb-2 leading-tight">Welcome back to your space</h2>
+                    <p className="text-sm text-gray-500">Pick up exactly where you left off.</p>
                 </div>
 
-                <form onSubmit={handleSubmit} className="space-y-5">
+                <form onSubmit={handleSubmit} className="space-y-4">
                     {/* Role selector - determines which dashboard to land on */}
                     <div>
                         <label className="block text-sm font-medium text-elora-400 mb-2">
                             I am a...
                         </label>
-                        <div className="flex gap-3">
+                        <div className="grid grid-cols-3 gap-2.5">
                             {(['teacher', 'student', 'parent'] as UserRole[]).map((r) => (
                                 <label key={r} className="flex-1 cursor-pointer">
                                     <input
@@ -123,7 +123,7 @@ export default function Login() {
                                         onChange={() => setSelectedRole(r)}
                                         className="peer sr-only"
                                     />
-                                    <div className="border border-gray-200 rounded-xl p-3 text-center text-sm font-medium text-gray-600 peer-checked:bg-elora-400 peer-checked:text-white peer-checked:border-elora-400 hover:border-elora-200 transition-all">
+                                    <div className="rounded-xl border border-gray-200 px-3 py-2.5 text-center text-sm font-medium text-gray-600 transition-all hover:border-elora-200 peer-checked:border-elora-400 peer-checked:bg-elora-400 peer-checked:text-white">
                                         {r.charAt(0).toUpperCase() + r.slice(1)}
                                     </div>
                                 </label>
@@ -138,7 +138,7 @@ export default function Login() {
                             id="login-email"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
-                            className="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-900 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent transition-all"
+                            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent"
                             placeholder="you@example.com"
                             required
                         />
@@ -159,7 +159,7 @@ export default function Login() {
                             <input
                                 type={showPassword ? "text" : "password"}
                                 id="login-password"
-                                className="w-full border border-gray-200 rounded-xl px-4 py-3 pr-11 text-gray-900 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent transition-all"
+                                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 pr-11 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent"
                                 placeholder="••••••••"
                                 required
                             />
@@ -176,13 +176,13 @@ export default function Login() {
 
                     <button
                         type="submit"
-                        className="w-full bg-elora-400 hover:bg-elora-300 text-white font-medium rounded-xl px-4 py-3.5 mt-4 transition-colors shadow-sm flex justify-center items-center"
+                        className="mt-3 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300"
                     >
                         Enter your space
                     </button>
                 </form>
 
-                <p className="mt-8 text-center text-sm text-gray-500">
+                <p className="mt-6 text-center text-sm text-gray-500">
                     New here?{' '}
                     <Link to="/signup" className="font-medium text-elora-200 hover:text-elora-300 transition-colors">Set up your space</Link>
                 </p>

@@ -10,6 +10,8 @@ import {
   studentCopilotSystemPrompt,
   teacherCopilotSystemPrompt,
 } from '../../src/lib/llm/prompt.js';
+import { getActiveSkillsForContext } from '../../src/lib/llm/skills.js';
+import { isTeacherSkillsEnabled } from '../config/featureFlags.js';
 import type { AuthRequest } from '../middleware/auth.js';
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -202,6 +204,7 @@ type CopilotRole = 'teacher' | 'student' | 'parent';
 type CopilotContextMeta = {
   isDemo?: boolean;
   dashboardSource?: string;
+  skillIds?: string[];
   roleContextId?: string;
   roleContextLabel?: string;
   selectedClassId?: string;
@@ -274,6 +277,9 @@ const normalizeContextMeta = (value: unknown): CopilotContextMeta | null => {
   const normalized: CopilotContextMeta = {
     isDemo: raw.isDemo === true,
     dashboardSource: normalizeText(raw.dashboardSource, 80),
+    skillIds: Array.isArray(raw.skillIds)
+      ? raw.skillIds.filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0).slice(0, 8)
+      : undefined,
     roleContextId: normalizeText(raw.roleContextId, 80),
     roleContextLabel: normalizeText(raw.roleContextLabel, 100),
     selectedClassId: normalizeText(raw.selectedClassId, 80),
@@ -592,6 +598,8 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
   const isDemoContext = demoCopilotUserIds.has(authUser.id) || normalizedContextMeta?.isDemo === true;
   const source = resolveCopilotSource(userRole, normalizedContextMeta);
   const rolePromptSnippet = resolveRolePromptLabel(userRole).split('\n')[0] ?? 'role_prompt';
+  let activeSkillIds: string[] = [];
+  let teacherSkillsEnabled = false;
 
   try {
     if (!prompt || typeof prompt !== 'string') {
@@ -611,6 +619,12 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
     const contextText = typeof context === 'string' ? truncateForPrompt(context, 900) : '';
 
     const resolvedUseCase = resolveUseCase(useCase, userRole);
+    const activeSkills = getActiveSkillsForContext(userRole, resolvedUseCase);
+    activeSkillIds = activeSkills.map((skill) => skill.id);
+    teacherSkillsEnabled = isTeacherSkillsEnabled();
+    const contextMetaWithSkills: CopilotContextMeta | null = normalizedContextMeta
+      ? { ...normalizedContextMeta, skillIds: activeSkillIds }
+      : (activeSkillIds.length > 0 ? { isDemo: isDemoContext, skillIds: activeSkillIds } : null);
 
     const messages = buildRouterMessages({
       prompt: trimmedPrompt,
@@ -626,6 +640,8 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
       prompt: trimmedPrompt,
       contextText,
       recentPrompts: normalizedRecentPrompts,
+      skillIds: activeSkillIds,
+      teacherSkillsEnabled,
       fileAttachments: normalizedFileAttachments,
     }));
 
@@ -647,7 +663,8 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
         conversationId: typeof conversationId === 'string' ? conversationId : null,
         lastSelectedClassId: resolvedLastSelectedClassId,
         lastSelectedStudentId: resolvedLastSelectedStudentId,
-        contextMeta: normalizedContextMeta,
+        contextMeta: contextMetaWithSkills,
+        teacherSkillsEnabled,
       }));
     }
 
@@ -665,7 +682,8 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
       context: {
         source,
         rolePromptSnippet,
-        contextMeta: normalizedContextMeta,
+        contextMeta: contextMetaWithSkills,
+        teacherSkillsEnabled,
         dashboardContext: contextText || undefined,
         isFirstMessage: requestIsFirstTurn,
         conversationId: typeof conversationId === 'string' ? conversationId : undefined,
@@ -705,6 +723,8 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
       source,
       useCase: resolvedUseCase,
       isDemoContext,
+      skillIds: activeSkillIds,
+      teacherSkillsEnabled,
       provider: response.provider ?? 'unknown',
       usedFallback: response.usedFallback ?? false,
       outcome: 'success',
@@ -734,6 +754,7 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
         reviewUsed: response.reviewUsed ?? false,
         reviewOutcome: response.reviewOutcome,
         reviewRemarks: response.reviewRemarks,
+        skillIds: activeSkillIds,
       },
     });
   } catch (error) {
@@ -750,6 +771,7 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
         role: userRole,
         source,
         isDemoContext,
+        teacherSkillsEnabled,
         outcome: 'provider_error',
       }));
       res.json({ text: error.userMessage });
@@ -767,6 +789,8 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
       role: userRole,
       source,
       isDemoContext,
+      skillIds: activeSkillIds,
+      teacherSkillsEnabled,
       outcome: 'provider_error',
     }));
     res.json({ text: buildRoleFallbackText(userRole, requestIsFirstTurn) });

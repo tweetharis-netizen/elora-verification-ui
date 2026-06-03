@@ -9,7 +9,7 @@ import { useAuth } from '../auth/AuthContext';
 import { useDemoMode } from '../hooks/useDemoMode';
 import { shouldGateCopilotAccess } from '../hooks/useAuthGate';
 import { DemoBanner } from '../components/DemoBanner';
-import { DemoRoleSwitcher } from '../components/DemoRoleSwitcher';
+
 import {
     CopilotLayout,
     CopilotLayoutShell,
@@ -34,6 +34,8 @@ import { useParentChildren } from '../hooks/useParentChildren';
 import { loadSettings } from '../services/settingsService';
 import type { UseCase, CopilotFileAttachment } from '../lib/llm/types';
 import { uploadCopilotFile } from '../services/fileUploadService';
+import { isParentSkillsEnabled } from '../lib/config/featureFlags';
+import { getActiveSkillsForContext } from '../lib/llm/skills';
 
 // Mock child data for demo
 const DEMO_CHILDREN = scenarioChildren.map(c => ({
@@ -518,6 +520,12 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
     const currentPrompts = buildPrompts();
     const showAuthGate = shouldGateCopilotAccess({ isVerified, isGuest });
 
+    // ── Skill indicator ───────────────────────────────────────────────────────
+    const activeParentSkills = getActiveSkillsForContext('parent', 'parent_chat');
+    const showParentSkillIndicator =
+        isParentSkillsEnabled() &&
+        activeParentSkills.some((skill) => skill.id === 'elora-parent-plain-language');
+
     const canCreateNewChat =
         !activeConversationId || messages.some((msg) => msg.role === 'user' || msg.role === 'assistant');
 
@@ -552,7 +560,6 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
             logout={logout}
             navigate={navigate}
             demoBanner={!embeddedInShell && isDemo && <DemoBanner />}
-            demoRoleSwitcher={!embeddedInShell && isDemo && <DemoRoleSwitcher />}
             hidePrimarySidebar={embeddedInShell || showAuthGate}
             hideContextSidebar={true}
             sidebar={<></>}
@@ -561,6 +568,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
             chatAreaClassName={isDemo ? undefined : "flex-1 h-full flex flex-col min-w-0 bg-slate-50 relative overflow-hidden"}
         >
             <CopilotMobileHeader themeColor="#D97706" />
+
 
             {showAuthGate ? (
                 <CopilotAuthGate role="Parent" themeColor="#D97706" />

@@ -6,7 +6,7 @@ import {
   CheckCircle2, Clock, Users, BookOpen, MessageSquare, BarChart3, Shield,
   Sparkles, Menu, X, ChevronRight, Mail, GraduationCap, Heart
 } from 'lucide-react';
-import { Routes, Route, Link, Navigate } from 'react-router-dom';
+import { Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
 import Signup from './Signup';
 import Login from './Login';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
@@ -34,6 +34,9 @@ import SettingsPage from './pages/SettingsPage';
 import { EloraLogo } from './components/EloraLogo';
 import { useAuth } from './auth/AuthContext';
 import { ThemeProvider } from './theme/ThemeProvider';
+import { DemoProvider } from './demo/DemoContext';
+import DemoSwitch from './demo/DemoSwitch';
+import DemoShell from './demo/DemoShell';
 
 // ─── Homepage components ──────────────────────────────────────────────────────
 
@@ -96,6 +99,7 @@ export const Header = () => {
           <Link to="/signup" className="bg-white text-elora-400 px-4 py-2 rounded-md text-sm font-medium hover:bg-white/90 transition-colors shadow-sm hover:shadow block">
             Create account
           </Link>
+          <DemoSwitch />
         </div>
 
         <button className="md:hidden text-white" onClick={() => setIsOpen(!isOpen)}>
@@ -115,6 +119,9 @@ export const Header = () => {
             <Link to="/signup" onClick={() => setIsOpen(false)} className="block w-full bg-white text-elora-400 px-4 py-2 rounded-md text-sm font-medium text-center">
               Create account
             </Link>
+            <div className="pt-3">
+              <DemoSwitch />
+            </div>
           </div>
         </div>
       )}
@@ -712,7 +719,7 @@ export const Footer = () => {
             <li><Link to="/our-story" className="hover:text-white transition-colors">Our Story</Link></li>
             <li>
               <a
-                href="https://www.linkedin.com/in/shaikharis/"
+                href="https://www.linkedin.com/in/shaik-haris-107b45391"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hover:text-white transition-colors"
@@ -779,10 +786,14 @@ const Home = () => {
 
 export default function App() {
   const { role } = useAuth();
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const initialDemoRole = (params.get('role') as any) || undefined;
 
   return (
-    <ThemeProvider role={role}>
-      <Routes>
+    <DemoProvider initial={initialDemoRole}>
+      <ThemeProvider role={role}>
+        <Routes>
         {/* Public routes */}
         <Route path="/" element={<Home />} />
         <Route path="/signup" element={<Signup />} />
@@ -790,6 +801,8 @@ export default function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/verify" element={<VerifyPage />} />
         <Route path="/our-story" element={<OurStoryPage />} />
+        {/* Demo landing: redirect to teacher demo by default */}
+        <Route path="/demo" element={<Navigate to="/teacher/demo" replace />} />
         <Route path="/auth-gate-demo" element={<AuthGateDemoPage />} />
 
         {/* Demo routes – no auth required */}
@@ -862,5 +875,6 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </ThemeProvider>
+    </DemoProvider>
   );
 }

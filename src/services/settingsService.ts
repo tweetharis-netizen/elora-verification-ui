@@ -4,7 +4,7 @@ const SETTINGS_KEY_PREFIX = 'elora_settings_';
 
 const DEFAULT_SETTINGS = (role: UserRole): UserSettings => ({
   role,
-  preferredTheme: 'system',
+  preferredTheme: 'light',
   copilotPreferences: {
     explanationLength: 'normal',
     tone: 'encouraging',

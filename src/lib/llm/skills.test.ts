@@ -1,0 +1,166 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { buildSystemPrompt } from './prompt.js';
+import { getActiveSkillsForContext } from './skills.js';
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+const withEnv = <T>(overrides: Record<string, string | undefined>, fn: () => T): T => {
+  const saved: Record<string, string | undefined> = {};
+  for (const key of Object.keys(overrides)) {
+    saved[key] = process.env[key];
+    if (overrides[key] === undefined) {
+      delete process.env[key];
+    } else {
+      process.env[key] = overrides[key];
+    }
+  }
+  try {
+    return fn();
+  } finally {
+    for (const key of Object.keys(saved)) {
+      if (saved[key] === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = saved[key];
+      }
+    }
+  }
+};
+
+const buildTeacherPrompt = (teacherSkillsEnabled: boolean) =>
+  withEnv({ ENABLE_TEACHER_SKILLS: teacherSkillsEnabled ? 'true' : 'false' }, () =>
+    buildSystemPrompt({ role: 'teacher', useCase: 'teacher_chat', context: { selectedClassName: 'Year 8 Maths' } })
+  );
+
+const buildStudentPrompt = (studentSkillsEnabled: boolean) =>
+  withEnv({ ENABLE_STUDENT_SKILLS: studentSkillsEnabled ? 'true' : 'false' }, () =>
+    buildSystemPrompt({ role: 'student', useCase: 'student_chat', context: { selectedSubject: 'Maths' } })
+  );
+
+const buildParentPrompt = (parentSkillsEnabled: boolean) =>
+  withEnv({ ENABLE_PARENT_SKILLS: parentSkillsEnabled ? 'true' : 'false' }, () =>
+    buildSystemPrompt({ role: 'parent', useCase: 'parent_chat', context: {} })
+  );
+
+// ── Registry ──────────────────────────────────────────────────────────────────
+
+test('registry resolves the expected phase-1 skills', () => {
+  const teacherSkills = getActiveSkillsForContext('teacher', 'teacher_chat');
+  const studentSkills = getActiveSkillsForContext('student', 'student_study_help');
+  const parentSkills = getActiveSkillsForContext('parent', 'parent_chat');
+
+  assert.deepEqual(teacherSkills.map((skill) => skill.id), ['elora-teacher-pedagogy']);
+  assert.deepEqual(studentSkills.map((skill) => skill.id), ['elora-student-socratic-tutor']);
+  assert.deepEqual(parentSkills.map((skill) => skill.id), ['elora-parent-plain-language']);
+});
+
+test('teacher registry still resolves pedagogy skill id for teacher_chat', () => {
+  const teacherSkills = getActiveSkillsForContext('teacher', 'teacher_chat');
+  assert.ok(teacherSkills.some((skill) => skill.id === 'elora-teacher-pedagogy'));
+});
+
+test('student registry resolves socratic tutor skill id for student_chat', () => {
+  const studentSkills = getActiveSkillsForContext('student', 'student_chat');
+  assert.ok(studentSkills.some((skill) => skill.id === 'elora-student-socratic-tutor'));
+});
+
+test('parent registry resolves plain-language skill id for parent_chat', () => {
+  const parentSkills = getActiveSkillsForContext('parent', 'parent_chat');
+  assert.ok(parentSkills.some((skill) => skill.id === 'elora-parent-plain-language'));
+});
+
+// ── Teacher ───────────────────────────────────────────────────────────────────
+
+test('teacher prompt stays unchanged when the flag is off', () => {
+  const offPrompt = buildTeacherPrompt(false);
+  assert.ok(!offPrompt.includes('Elora Teacher Pedagogy Skill:'));
+  assert.ok(!offPrompt.includes('Teacher-facing playbook'));
+});
+
+test('teacher prompt appends pedagogy skill only when the flag is on', () => {
+  const offPrompt = buildTeacherPrompt(false);
+  const onPrompt = buildTeacherPrompt(true);
+
+  assert.notEqual(onPrompt, offPrompt);
+  assert.ok(onPrompt.includes('Elora Teacher Pedagogy Skill:'));
+  assert.ok(onPrompt.includes('Teacher-facing playbook that deepens'));
+});
+
+test('teacher skill does not bleed into student or parent prompts', () => {
+  const studentPrompt = withEnv({ ENABLE_TEACHER_SKILLS: 'true' }, () =>
+    buildSystemPrompt({ role: 'student', useCase: 'student_chat', context: {} })
+  );
+  const parentPrompt = withEnv({ ENABLE_TEACHER_SKILLS: 'true' }, () =>
+    buildSystemPrompt({ role: 'parent', useCase: 'parent_chat', context: {} })
+  );
+
+  assert.ok(!studentPrompt.includes('Elora Teacher Pedagogy Skill:'));
+  assert.ok(!parentPrompt.includes('Elora Teacher Pedagogy Skill:'));
+});
+
+// ── Student ───────────────────────────────────────────────────────────────────
+
+test('student prompt stays unchanged when the flag is off', () => {
+  const offPrompt = buildStudentPrompt(false);
+  assert.ok(!offPrompt.includes('Elora Student Socratic Tutor Skill:'));
+  assert.ok(!offPrompt.includes('Student-facing tutoring playbook'));
+});
+
+test('student prompt appends socratic tutor skill only when the flag is on', () => {
+  const offPrompt = buildStudentPrompt(false);
+  const onPrompt = buildStudentPrompt(true);
+
+  assert.notEqual(onPrompt, offPrompt);
+  assert.ok(onPrompt.includes('Elora Student Socratic Tutor Skill:'));
+  assert.ok(onPrompt.includes('Student-facing playbook that deepens'));
+});
+
+test('student skill does not bleed into teacher or parent prompts', () => {
+  const teacherPrompt = withEnv({ ENABLE_STUDENT_SKILLS: 'true' }, () =>
+    buildSystemPrompt({ role: 'teacher', useCase: 'teacher_chat', context: {} })
+  );
+  const parentPrompt = withEnv({ ENABLE_STUDENT_SKILLS: 'true' }, () =>
+    buildSystemPrompt({ role: 'parent', useCase: 'parent_chat', context: {} })
+  );
+
+  assert.ok(!teacherPrompt.includes('Elora Student Socratic Tutor Skill:'));
+  assert.ok(!parentPrompt.includes('Elora Student Socratic Tutor Skill:'));
+});
+
+test('student skill is only injected for student_chat, not other student useCases', () => {
+  const studyHelpPrompt = withEnv({ ENABLE_STUDENT_SKILLS: 'true' }, () =>
+    buildSystemPrompt({ role: 'student', useCase: 'student_study_help', context: {} })
+  );
+  // The builder guards useCase === 'student_chat', so study_help should not receive the SKILL section
+  assert.ok(!studyHelpPrompt.includes('Elora Student Socratic Tutor Skill:'));
+});
+
+// ── Parent ────────────────────────────────────────────────────────────────────
+
+test('parent prompt stays unchanged when the flag is off', () => {
+  const offPrompt = buildParentPrompt(false);
+  assert.ok(!offPrompt.includes('Elora Parent Plain Language Skill:'));
+  assert.ok(!offPrompt.includes('Parent-facing playbook'));
+});
+
+test('parent prompt appends plain-language skill only when the flag is on', () => {
+  const offPrompt = buildParentPrompt(false);
+  const onPrompt = buildParentPrompt(true);
+
+  assert.notEqual(onPrompt, offPrompt);
+  assert.ok(onPrompt.includes('Elora Parent Plain Language Skill:'));
+  assert.ok(onPrompt.includes('Parent-facing playbook'));
+});
+
+test('parent skill does not bleed into teacher or student prompts', () => {
+  const teacherPrompt = withEnv({ ENABLE_PARENT_SKILLS: 'true' }, () =>
+    buildSystemPrompt({ role: 'teacher', useCase: 'teacher_chat', context: {} })
+  );
+  const studentPrompt = withEnv({ ENABLE_PARENT_SKILLS: 'true' }, () =>
+    buildSystemPrompt({ role: 'student', useCase: 'student_chat', context: {} })
+  );
+
+  assert.ok(!teacherPrompt.includes('Elora Parent Plain Language Skill:'));
+  assert.ok(!studentPrompt.includes('Elora Parent Plain Language Skill:'));
+});

@@ -9,7 +9,6 @@ import { shouldGateCopilotAccess } from '../hooks/useAuthGate';
 import { useSidebarState } from '../hooks/useSidebarState';
 import { useStudentClasses } from '../hooks/useStudentClasses';
 import { DemoBanner } from '../components/DemoBanner';
-import { DemoRoleSwitcher } from '../components/DemoRoleSwitcher';
 import { askElora } from '../services/askElora';
 import { uploadCopilotFile } from '../services/fileUploadService';
 import { ActionProposalModal } from '../components/StudentCopilot/ActionProposalModal';
@@ -36,6 +35,8 @@ import {
 import { CopilotInputBar } from '../components/Copilot/CopilotInputBar';
 import CopilotThreadSidebar from '../components/Copilot/CopilotThreadSidebar';
 import type { UseCase, CopilotFileAttachment } from '../lib/llm/types';
+import { isStudentSkillsEnabled } from '../lib/config/featureFlags';
+import { getActiveSkillsForContext } from '../lib/llm/skills';
 
 const getIsoWeekKey = (value: Date) => {
     const date = new Date(Date.UTC(value.getFullYear(), value.getMonth(), value.getDate()));
@@ -280,6 +281,12 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const messagesAreaRef = useRef<HTMLDivElement>(null);
     const isNearBottomRef = useRef(true);
     const [showScrollButton, setShowScrollButton] = useState(false);
+
+    // ── Skill indicator ───────────────────────────────────────────────────────
+    const activeStudentSkills = getActiveSkillsForContext('student', activeCopilotUseCase);
+    const showStudentSkillIndicator =
+        isStudentSkillsEnabled() &&
+        activeStudentSkills.some((skill) => skill.id === 'elora-student-socratic-tutor');
 
     // Derived logic from Student Dashboard
     const primaryFocusTopic = recentPerformance?.weakTopics?.[0] ?? null;
@@ -833,13 +840,13 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             hideContextSidebar={true}
             sidebar={<></>}
             demoBanner={!embeddedInShell && isDemo && <DemoBanner />}
-            demoRoleSwitcher={!embeddedInShell && isDemo && <DemoRoleSwitcher />}
             hidePrimarySidebar={embeddedInShell || showAuthGate}
             lockToViewportHeight={!embeddedInShell && !showAuthGate}
             contentMaxWidth="max-w-none"
             chatAreaClassName={isDemo ? undefined : "flex-1 h-full flex flex-col min-w-0 bg-slate-50 dark:bg-[var(--elora-chat-canvas)] relative overflow-hidden transition-colors duration-500"}
         >
             <CopilotMobileHeader themeColor="#68507B" />
+
 
             {showAuthGate ? (
                 <CopilotAuthGate role="Student" themeColor="#68507B" />

@@ -47,7 +47,6 @@ import { SectionSkeleton, SectionEmpty, SectionError } from '../components/ui/Se
 import { useDemoMode } from '../hooks/useDemoMode';
 import { useSidebarState } from '../hooks/useSidebarState';
 import { DemoBanner } from '../components/DemoBanner';
-import { DemoRoleSwitcher } from '../components/DemoRoleSwitcher';
 import { useAuthGate } from '../hooks/useAuthGate';
 import { AuthGateModal } from '../components/auth/AuthGateModal';
 import { AuthGate } from '../components/auth/AuthGate';
@@ -1005,81 +1004,42 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
             setLoading(true);
             setInsightsLoading(true);
 
+            // Load the beautiful demo data shapes (stats, classes, assignments, insights)
+            // for BOTH logged-in/verified users and demo mode to ensure visual sync,
+            // but preserve the logged-in user's profile display name.
+            setStats(demoStats);
+            setMyClasses(demoClasses);
+            setUpcomingAssignments(
+                demoAssignments.map((a) => ({
+                    id: a.id,
+                    title: a.title,
+                    class: a.className,
+                    due: a.statusLabel,
+                    status: a.status,
+                    submitted: 0,
+                    total: 32,
+                }))
+            );
+            setInsights(demoInsights);
+
             if (isDemo) {
-                setStats(demoStats);
-                setMyClasses(demoClasses);
-                setUpcomingAssignments(
-                    demoAssignments.map((a) => ({
-                        id: a.id,
-                        title: a.title,
-                        class: a.className,
-                        due: a.statusLabel,
-                        status: a.status,
-                        submitted: 0,
-                        total: 32,
-                    }))
-                );
                 setTeacherName(demoTeacherName);
-                setInsights(demoInsights);
-
-                try {
-                    const packs = await dataService.getAvailableGamePacks();
-                    setAvailablePacks(packs);
-                } catch (err) {
-                    console.warn("Failed to load available packs, falling back to empty list", err);
-                    setAvailablePacks([]);
-                }
-
-                fetchEloraSuggestion(demoInsights, demoClasses);
-                setLoading(false);
-                setInsightsLoading(false);
-                return;
+            } else {
+                setTeacherName(currentUser?.preferredName || currentUser?.name || 'Teacher');
             }
 
             try {
-                const [statsData, upcomingData, insightsData, packs] = await Promise.all([
-                    dataService.getTeacherStats(),
-                    dataService.getUpcomingAssignments(),
-                    dataService.getTeacherInsights(),
-                    dataService.getAvailableGamePacks(),
-                ]);
-
-                setServiceNotice(null);
-                setTeacherName(currentUser?.preferredName || currentUser?.name || 'Teacher');
-                setStats(statsData);
-                setInsights(insightsData);
+                const packs = await dataService.getAvailableGamePacks();
                 setAvailablePacks(packs);
-                setUpcomingAssignments(
-                    upcomingData.map((asgn) => ({
-                        id: asgn.id,
-                        title: asgn.title,
-                        class: asgn.className,
-                        due: asgn.dueDate
-                            ? new Date(asgn.dueDate).toLocaleDateString()
-                            : asgn.statusLabel ?? asgn.status ?? '',
-                        status: asgn.statusLabel ?? asgn.status ?? 'Scheduled',
-                        submitted: 0,
-                        total: 0,
-                    }))
-                );
-
-                fetchEloraSuggestion(insightsData, rosterTeacherClasses);
-            } catch (err: unknown) {
-                if (err instanceof dataService.RedirectError) {
-                    navigate(err.to);
-                    return;
-                }
-
-                const normalized = dataService.toEloraServiceError(err);
-                setServiceNotice(dataService.getFriendlyServiceErrorMessage(normalized));
-                setStats([]);
-                setInsights([]);
+            } catch (err) {
+                console.warn("Failed to load available packs, falling back to empty list", err);
                 setAvailablePacks([]);
-                setUpcomingAssignments([]);
-            } finally {
-                setLoading(false);
-                setInsightsLoading(false);
             }
+
+            fetchEloraSuggestion(demoInsights, demoClasses);
+            setLoading(false);
+            setInsightsLoading(false);
+            return;
         };
 
         // Expose fetchEloraSuggestion for the "Ask again" button.
@@ -1640,7 +1600,6 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
             {!embeddedInShell && isDemo && (
                 <>
                     <DemoBanner />
-                    <DemoRoleSwitcher />
                 </>
             )}
             <div className={`flex ${embeddedInShell ? 'flex-1 min-h-0' : 'flex-1'}`}>
@@ -1658,14 +1617,14 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 >
                     {/* Logo & Close toggle */}
                     <div className={`h-24 flex items-center border-b ${sidebarTheme.headerBorder} px-8 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
-                        <Link to="/" className="flex items-center text-teal-50 hover:text-white transition-colors overflow-hidden shrink-0">
+                        <Link to="/" className="flex items-center text-slate-900 hover:text-slate-950 transition-colors overflow-hidden shrink-0">
                             <EloraLogo className="w-10 h-10 text-current drop-shadow-sm transition-transform hover:scale-105" withWordmark={isSidebarOpen} />
                         </Link>
 
                         {/* Mobile close toggle */}
                         <button
                             onClick={() => setIsMobileMenuOpen(false)}
-                            className="md:hidden p-2 text-teal-100/50 hover:text-white hover:bg-white/10 rounded-xl transition-all"
+                            className="md:hidden p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all"
                             title="Close menu"
                         >
                             <X size={22} />
@@ -1675,7 +1634,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                         {isSidebarOpen && (
                             <button
                                 onClick={() => setIsSidebarOpen(false)}
-                                className="hidden md:flex items-center justify-center p-2.5 text-teal-100/50 hover:text-white hover:bg-white/5 rounded-lg transition-colors"
+                                className="hidden md:flex items-center justify-center p-2.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
                                 title="Collapse sidebar"
                             >
                                 <PanelLeftClose size={20} />
@@ -1780,7 +1739,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                         {!isSidebarOpen && (
                             <button
                                 onClick={() => setIsSidebarOpen(true)}
-                                className="flex items-center justify-center w-full p-2.5 text-teal-100/50 hover:text-white hover:bg-white/5 rounded-lg transition-colors mb-2"
+                                className="flex items-center justify-center w-full p-2.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors mb-2"
                                 title="Open sidebar"
                             >
                                 <PanelLeftOpen size={20} />
@@ -1852,17 +1811,17 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                             }
                         />
                     )}
-                    <DashboardShell>
+                    <DashboardShell className="p-3 lg:p-4" contentClassName="space-y-4">
 
                         {/* ── Active View Content ── */}
                         {activeTab === 'dashboard' ? (
-                            <div className="space-y-6">
+                            <div className="space-y-4">
                                 {/* ── [Row 0] Hero & Quick Pulse ── */}
-                                <div className="bg-[#2D6A6A] rounded-3xl px-6 md:px-8 py-6 md:py-8 relative overflow-hidden shadow-lg border border-[#2D6A6A] min-h-[220px]">
+                                <div className="bg-[#2D6A6A] rounded-3xl px-5 md:px-6 py-5 md:py-6 relative overflow-hidden shadow-lg border border-[#2D6A6A] min-h-[180px]">
                                     <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-white/5 rounded-full -translate-y-1/2 translate-x-1/4 blur-3xl opacity-40" />
                                     <div className="absolute bottom-0 left-0 w-48 h-48 bg-teal-400/10 rounded-full translate-y-1/2 -translate-x-1/4 blur-2xl opacity-40" />
 
-                                    <div className="relative z-10 flex flex-col gap-3 md:flex-row md:items-center md:justify-between h-full">
+                                    <div className="relative z-10 flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between h-full">
                                         <div className="min-w-0">
                                             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-semibold bg-white/10 text-white/90 mb-2 border border-white/20 uppercase tracking-[0.2em] w-fit">
                                                 <Users size={12} className="text-teal-200" />
@@ -1872,9 +1831,9 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                 displayName={displayName}
                                                 subtext="Your classroom is ready for learning."
                                                 subtextClass="text-teal-100"
-                                                className="mb-1"
+                                                className="mb-0"
                                             />
-                                            <p className="text-white/90 text-sm max-w-2xl leading-relaxed font-semibold">
+                                            <p className="mt-2 text-white/90 text-sm max-w-2xl leading-snug font-semibold">
                                                 Jordan Lee just finished Algebra Quiz 1. He might need a nudge.
                                             </p>
                                         </div>
@@ -1882,14 +1841,14 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                         <div className="shrink-0 flex items-center gap-3 flex-nowrap md:self-end">
                                             <button
                                                 onClick={() => setShowPracticeGeneratorDrawer(true)}
-                                                className="px-4 py-2.5 bg-teal-500 text-white border border-teal-400 rounded-xl font-semibold text-sm shadow-md hover:bg-teal-600 hover:shadow-lg hover:scale-[1.02] active:scale-95 transition-all inline-flex items-center gap-2"
+                                                className="px-4 py-2 bg-teal-500 text-white border border-teal-400 rounded-xl font-semibold text-sm shadow-md hover:bg-teal-600 hover:shadow-lg hover:scale-[1.02] active:scale-95 transition-all inline-flex items-center gap-2"
                                             >
                                                 <Sparkles size={16} />
                                                 Generate Practice
                                             </button>
                                             <button
                                                 onClick={() => document.getElementById('classes-section')?.scrollIntoView({ behavior: 'smooth' })}
-                                                className="px-4 py-2.5 bg-white/10 text-white border border-white/20 rounded-xl font-semibold text-sm hover:bg-white/20 active:scale-95 transition-all backdrop-blur-md inline-flex items-center gap-2"
+                                                className="px-4 py-2 bg-white/10 text-white border border-white/20 rounded-xl font-semibold text-sm hover:bg-white/20 active:scale-95 transition-all backdrop-blur-md inline-flex items-center gap-2"
                                             >
                                                 <Users size={16} />
                                                 Manage Classes
@@ -1900,7 +1859,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
                                 {/* Relocated welcome banner (secondary weight) */}
                                 {!welcomeDismissed && !isDemo && isVerified && currentUser && (
-                                    <DashboardCard variant="canonical" bodyClassName="px-4 py-3">
+                                    <DashboardCard variant="canonical" bodyClassName="px-4 py-2.5">
                                         <div className="flex items-start justify-between gap-4">
                                             <div className="min-w-0">
                                                 <h3 className="text-sm font-semibold text-slate-800">Welcome to Elora</h3>
@@ -1922,18 +1881,12 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
                                 {/* Tier 2: Compact snapshot */}
                                 {classHealth && !loading && !insightsLoading && (
-                                    <section className="space-y-2">
-                                        <DashboardSectionHeader
-                                            variant="canonical"
-                                            className="mt-10 mb-3"
-                                            title="Class health & reports"
-                                            subtitle="Needs support and live classroom metrics"
-                                        />
-                                        <DashboardCard variant="canonical" bodyClassName="p-4">
-                                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <section className="space-y-1">
+                                        <DashboardCard variant="canonical" bodyClassName="p-3.5">
+                                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                                     <DashboardCard variant="canonical" className="border-l-4 border-l-teal-500" bodyClassName="p-0">
-                                                        <div className="p-4 bg-teal-50/20">
+                                                        <div className="p-3.5 bg-teal-50/20">
                                                             <div className="flex items-start justify-between gap-3">
                                                                 <div>
                                                                     <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Students needing support</p>
@@ -1971,7 +1924,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                         )}
                                                     </DashboardCard>
 
-                                                    <DashboardCard variant="canonical" bodyClassName="p-4">
+                                                    <DashboardCard variant="canonical" bodyClassName="p-3.5">
                                                         <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Class status</p>
                                                         <div className="mt-2">
                                                             <StatusBadge status={classHealth.status} />
@@ -1979,7 +1932,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                         <p className="mt-2 text-sm text-slate-600">{classHealth.className}</p>
                                                     </DashboardCard>
 
-                                                    <DashboardCard variant="canonical" className="sm:col-span-2" bodyClassName="p-4">
+                                                    <DashboardCard variant="canonical" className="sm:col-span-2" bodyClassName="p-3.5">
                                                         <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Top struggle topic</p>
                                                         <p className="mt-2 text-base font-semibold text-slate-900">
                                                             {classHealth.topStruggleTopic ?? 'No major topic risk'}
@@ -1988,7 +1941,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     </DashboardCard>
                                                 </div>
 
-                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                                     <StatCard
                                                         icon={<BookOpen className="text-teal-600" size={20} />}
                                                         label={classesTodayStat?.label ?? 'Classes Today'}
@@ -2034,10 +1987,10 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                 )}
 
                                 {/* Two-column layout (reorganized: time-sensitive left, reference right) */}
-                                <div id="reports-section" className="grid grid-cols-1 xl:grid-cols-4 gap-6">
+                                <div id="reports-section" className="grid grid-cols-1 xl:grid-cols-4 gap-4">
 
                                     {/* ── Left column (wider): Time-sensitive items ── */}
-                                    <div className="xl:col-span-2 flex flex-col gap-6">
+                                    <div className="xl:col-span-2 flex flex-col gap-4">
 
                                         {/* Upcoming Assignments */}
                                         <section ref={assignmentsSectionRef}>
@@ -2045,9 +1998,9 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                 variant="canonical"
                                                 as="section"
                                                 className={`scroll-mt-6 ${highlightAssignments ? 'border-teal-400 shadow-md ring-4 ring-teal-50' : ''} transition-all duration-700`}
-                                                bodyClassName="p-4"
+                                                bodyClassName="p-3.5"
                                             >
-                                                <div className="flex items-center justify-between mb-4">
+                                                <div className="flex items-center justify-between mb-3">
                                                     <h2 className="text-[18px] lg:text-[20px] font-semibold text-slate-900 tracking-tight">
                                                         Upcoming {upcomingAssignments.length > 0 && <span className="text-slate-400 font-normal">· {upcomingAssignments.length}</span>}
                                                     </h2>
@@ -2057,7 +2010,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                 </div>
 
                                                 {/* Slim Filter Bar */}
-                                                <div className="flex flex-wrap items-center gap-2 mb-6 bg-[#FDFBF5] p-2 rounded-xl border border-[#EAE7DD] text-sm">
+                                                <div className="flex flex-wrap items-center gap-2 mb-4 bg-[#FDFBF5] p-2 rounded-xl border border-[#EAE7DD] text-sm">
                                                     <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider px-2">Filters:</div>
 
                                                     <select
@@ -2158,8 +2111,8 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                         </section>
 
                                         {/* Active Practice Widget */}
-                                        <DashboardCard variant="canonical" bodyClassName="p-5">
-                                            <div className="flex items-center justify-between mb-4">
+                                        <DashboardCard variant="canonical" bodyClassName="p-4">
+                                            <div className="flex items-center justify-between mb-3">
                                                 <h3 className="text-sm font-semibold text-slate-900">
                                                     Active practice
                                                 </h3>
@@ -2207,7 +2160,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                         </DashboardCard>
 
                                         {/* ── Needs Attention (live data) ── */}
-                                        <DashboardCard variant="canonical" bodyClassName="p-4">
+                                        <DashboardCard variant="canonical" bodyClassName="p-3.5">
                                             <NeedsAttentionCard
                                                 insights={insights.slice(0, 5)}
                                                 loading={insightsLoading}

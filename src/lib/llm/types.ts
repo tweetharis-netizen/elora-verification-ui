@@ -7,6 +7,21 @@ export interface LLMMessage {
 
 export type UserRole = 'teacher' | 'student' | 'parent';
 export type CopilotRole = 'student' | 'teacher' | 'parent';
+export type EloraRole = UserRole;
+
+export type EloraSkillId =
+  | 'elora-teacher-pedagogy'
+  | 'elora-student-socratic-tutor'
+  | 'elora-parent-plain-language';
+
+export interface EloraSkillConfig {
+  id: EloraSkillId;
+  roles: EloraRole[];
+  useCases: string[];
+  path: string;
+}
+
+export type EloraSkillRegistry = EloraSkillConfig[];
 
 export interface CopilotFileAttachment {
   id: string;
@@ -111,6 +126,7 @@ export interface CopilotFeedbackPayload {
   userId?: string;
   role: UserRole;
   useCase: string;
+  skillIds?: string[];
   messageId: string;
   threadId?: string;
   rating: CopilotFeedbackRating;

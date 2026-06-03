@@ -63,7 +63,6 @@ import { AuthGateModal } from '../components/auth/AuthGateModal';
 import { useParentChildren } from '../hooks/useParentChildren';
 import { parentChildrenService } from '../services/parentChildrenService';
 import { DemoBanner } from '../components/DemoBanner';
-import { DemoRoleSwitcher } from '../components/DemoRoleSwitcher';
 import { getRoleSidebarTheme, type RoleSidebarTheme } from '../lib/roleTheme';
 import { loadSettings } from '../services/settingsService';
 import {
@@ -1035,7 +1034,6 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
             {isDemo && (
                 <>
                     <DemoBanner />
-                    <DemoRoleSwitcher />
                 </>
             )}
 
@@ -1061,14 +1059,14 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                 >
                     {/* Logo + Header area */}
                     <div className={`h-24 flex items-center border-b ${sidebarTheme.headerBorder} px-8 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
-                        <Link to="/" className="flex items-center text-white/90 hover:text-white transition-colors overflow-hidden">
+                        <Link to="/" className="flex items-center text-slate-900 hover:text-slate-950 transition-colors overflow-hidden">
                             <EloraLogo className="w-10 h-10 text-current drop-shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-transform hover:scale-105" withWordmark={isSidebarOpen} />
                         </Link>
 
                         {/* Mobile close toggle */}
                         <button
                             onClick={() => setIsMobileMenuOpen(false)}
-                            className="md:hidden p-2 text-white/50 hover:text-white hover:bg-white/10 rounded-xl transition-all"
+                            className="md:hidden p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all"
                             title="Close menu"
                         >
                             <X size={22} />
@@ -1109,7 +1107,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                         {!isSidebarOpen && (
                             <button
                                 onClick={() => setIsSidebarOpen(true)}
-                                className="flex items-center justify-center w-full p-2.5 text-white/50 hover:text-white hover:bg-white/10 rounded-lg transition-colors mb-2"
+                                className="flex items-center justify-center w-full p-2.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors mb-2"
                                 title="Expand sidebar"
                             >
                                 <PanelLeftOpen size={20} />
@@ -1130,7 +1128,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                         />
                         <button
                             onClick={logout}
-                            className={`flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-white/60 hover:bg-white/10 hover:text-white transition-colors ${!isSidebarOpen ? 'justify-center' : ''}`}
+                            className={`flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors ${!isSidebarOpen ? 'justify-center' : ''}`}
                             title={!isSidebarOpen ? "Sign out" : undefined}
                         >
                             <LogOut size={20} className="shrink-0" />

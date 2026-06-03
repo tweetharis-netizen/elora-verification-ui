@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, FileText, LayoutDashboard, LogOut, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, Target, TrendingUp, X } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, FileText, LayoutDashboard, LogOut, Settings, Sparkles, Target, TrendingUp, X } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
 import { useDemoMode } from '@/hooks/useDemoMode';
 import { useSidebarState } from '@/hooks/useSidebarState';
@@ -158,13 +158,6 @@ export default function TeacherShellLayout() {
         to: reports,
         isActive: (p, h) => (p === dashboard && h === '#reports') || (!isDemo && p === '/teacher/reports'),
       },
-      {
-        id: 'settings',
-        label: 'Settings',
-        icon: Settings,
-        to: '/settings',
-        isActive: (p) => p === '/settings',
-      },
     ];
   }, [classContextId, isDemo]);
 
@@ -193,7 +186,7 @@ export default function TeacherShellLayout() {
     .toUpperCase();
 
   return (
-    <div className="flex min-h-screen overflow-x-hidden" style={{ backgroundColor: theme.appBg, color: theme.textPrimary }}>
+    <div className="flex h-screen min-h-screen overflow-hidden" style={{ backgroundColor: theme.appBg, color: theme.textPrimary }}>
       {isMobileMenuOpen && (
         <div
           className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-30 md:hidden"
@@ -203,37 +196,36 @@ export default function TeacherShellLayout() {
 
       <aside
         id="teacher-shell-sidebar"
-        className={`fixed inset-y-0 left-0 z-[120] flex flex-col transition-all transition-colors duration-300 ease-in-out md:translate-x-0 ${isSidebarOpen ? 'w-64' : 'w-20'} ${sidebarTheme.asideBg} shadow-xl md:sticky md:top-0 md:min-h-screen ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}
+        className={`relative fixed inset-y-0 left-0 z-[120] flex h-screen flex-col overflow-visible transition-[width,transform,background-color,color] duration-200 ease-out md:translate-x-0 ${isSidebarOpen ? 'w-64' : 'w-20'} ${sidebarTheme.asideBg} shadow-xl md:sticky md:top-0 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}
         style={{
           backgroundColor: theme.roleSidebar.teacher,
           color: theme.sidebarText,
         }}
       >
-        <div className={`h-16 flex items-center border-b ${sidebarTheme.headerBorder} px-8 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
-          <Link to={isDemo ? '/teacher/demo' : '/dashboard/teacher'} className="flex items-center text-white/90 hover:text-white transition-colors overflow-hidden shrink-0">
+        <div className={`h-16 flex items-center border-b ${sidebarTheme.headerBorder} px-6 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
+          <Link to={isDemo ? '/teacher/demo' : '/dashboard/teacher'} className="flex items-center text-slate-900 hover:text-slate-950 transition-colors overflow-hidden shrink-0">
             <EloraLogo className="w-10 h-10 text-current" withWordmark={isSidebarOpen} />
           </Link>
 
           <button
             onClick={() => setIsMobileMenuOpen(false)}
-            className="md:hidden p-2 text-white/50 hover:text-white hover:bg-white/10 rounded-xl transition-all"
+            className="md:hidden p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all"
             title="Close menu"
           >
             <X size={22} />
           </button>
 
-          {isSidebarOpen && (
-            <button
-              onClick={() => setIsSidebarOpen(false)}
-              className="hidden md:flex items-center justify-center p-3 text-white/50 hover:text-white hover:bg-white/10 rounded-xl transition-all"
-              title="Collapse sidebar"
-            >
-              <PanelLeftClose size={22} />
-            </button>
-          )}
         </div>
 
-        <nav className="flex-1 px-4 py-8 space-y-2 overflow-y-auto no-scrollbar custom-scrollbar">
+        <button
+          onClick={() => setIsSidebarOpen((prev) => !prev)}
+          className="absolute right-[-12px] top-1/2 z-20 hidden h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--elora-border-subtle)] bg-[var(--elora-surface-main)] text-[var(--elora-text-muted)] shadow-[0_6px_20px_rgba(15,23,42,0.10)] transition-all duration-200 ease-out hover:scale-105 hover:-translate-y-1/2 hover:border-[var(--elora-border-subtle)] hover:text-[var(--elora-text-strong)] hover:shadow-md md:flex"
+          title={isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+        >
+          {isSidebarOpen ? <ChevronLeft size={15} /> : <ChevronRight size={15} />}
+        </button>
+
+        <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 py-6 no-scrollbar custom-scrollbar">
           {navItems.map((item) => {
             const sidebarLink = (
               <SidebarLink
@@ -265,21 +257,36 @@ export default function TeacherShellLayout() {
           })}
         </nav>
 
-        <div className={`mt-auto p-6 border-t ${sidebarTheme.footerBorder} space-y-2`}>
-          {!isSidebarOpen && (
+        <div className={`mt-auto space-y-3 border-t border-slate-200/70 px-3 py-3 ${sidebarTheme.footerBorder}`}>
+          <div className="space-y-1.5 pt-1">
             <button
-              onClick={() => setIsSidebarOpen(true)}
-              className="flex items-center justify-center w-full p-3 text-white/50 hover:text-white hover:bg-white/10 rounded-xl transition-all group mb-2"
-              title="Expand sidebar"
+              type="button"
+              onClick={() => navigate(isDemo ? '/teacher/demo/settings' : '/teacher/settings')}
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+              title={!isSidebarOpen ? 'Settings' : undefined}
             >
-              <PanelLeftOpen size={22} className="group-hover:scale-110 transition-transform" />
+              <Settings size={18} className="shrink-0" />
+              {isSidebarOpen && <span className="whitespace-nowrap">Settings</span>}
             </button>
-          )}
+
+            <button
+              type="button"
+              onClick={() => {
+                logout();
+                navigate('/login');
+              }}
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+              title={!isSidebarOpen ? 'Sign out' : undefined}
+            >
+              <LogOut size={18} className="shrink-0" />
+              {isSidebarOpen && <span className="whitespace-nowrap">Sign out</span>}
+            </button>
+          </div>
         </div>
       </aside>
 
       <main
-        className={`flex-1 flex flex-col min-w-0 overflow-x-hidden ${isTeacherCopilotFullMode ? 'h-screen overflow-hidden' : 'min-h-screen'}`}
+        className={`flex-1 flex min-h-0 flex-col overflow-hidden ${isTeacherCopilotFullMode ? 'h-screen' : 'min-h-screen'}`}
         style={{ backgroundColor: theme.appBgMuted }}
       >
         <DashboardHeader
@@ -293,7 +300,7 @@ export default function TeacherShellLayout() {
             navigate('/login');
           }}
         />
-        <div className={`flex-1 transition-opacity duration-300 ease-out motion-safe:animate-in motion-safe:fade-in ${isTeacherCopilotFullMode ? 'min-h-0 overflow-hidden' : ''}`}>
+        <div className={`flex-1 min-h-0 transition-opacity duration-300 ease-out motion-safe:animate-in motion-safe:fade-in ${isTeacherCopilotFullMode ? 'overflow-hidden' : ''}`}>
           <Outlet />
         </div>
       </main>

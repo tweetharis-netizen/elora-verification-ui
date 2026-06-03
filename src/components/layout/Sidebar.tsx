@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LogOut, PanelLeftClose, PanelLeftOpen, Settings, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LogOut, Settings, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { EloraLogo } from '../EloraLogo';
 import { navigationConfig, type EloraRole } from '@/config/navigation';
@@ -50,11 +50,11 @@ export function Sidebar({
 
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-[120] flex flex-col transition-all duration-300 ease-in-out",
+          "relative fixed inset-y-0 left-0 z-[120] flex flex-col overflow-visible transition-[width,transform,background-color,color] duration-200 ease-out",
           isSidebarOpen ? "w-64" : "w-20",
           theme.asideBg,
           isMobileMenuOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0",
-          "md:sticky md:top-0 md:h-screen text-white overflow-hidden shadow-2xl"
+          "md:sticky md:top-0 md:h-screen text-white shadow-2xl"
         )}
       >
         {/* Sidebar Header */}
@@ -76,14 +76,15 @@ export function Sidebar({
             <X size={20} />
           </button>
 
-          {isSidebarOpen && (
-            <button
-              onClick={() => setIsSidebarOpen(false)}
-              className="hidden md:flex items-center justify-center p-2.5 text-white/50 hover:text-white hover:bg-white/10 rounded-xl transition-all"
-            >
-              <PanelLeftClose size={20} />
-            </button>
-          )}
+          <button
+            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+            className="absolute right-[-12px] top-1/2 z-20 hidden h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--elora-border-subtle)] bg-[var(--elora-surface-main)] text-[var(--elora-text-muted)] shadow-[0_6px_20px_rgba(15,23,42,0.10)] transition-all duration-200 ease-out hover:scale-105 hover:-translate-y-1/2 hover:border-[var(--elora-border-subtle)] hover:text-[var(--elora-text-strong)] hover:shadow-md md:flex"
+            title={isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+            aria-expanded={isSidebarOpen}
+            aria-label={isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+          >
+            {isSidebarOpen ? <ChevronLeft size={15} /> : <ChevronRight size={15} />}
+          </button>
         </div>
 
         {/* Navigation */}
@@ -131,16 +132,6 @@ export function Sidebar({
 
         {/* Sidebar Footer */}
         <div className="mt-auto p-3 space-y-1 border-t border-white/10">
-          {!isSidebarOpen && (
-            <button
-              onClick={() => setIsSidebarOpen(true)}
-              className="flex items-center justify-center w-full p-2.5 text-white/50 hover:text-white hover:bg-white/10 rounded-xl transition-all mb-2"
-              title="Expand sidebar"
-            >
-              <PanelLeftOpen size={20} />
-            </button>
-          )}
-
           <Link
             to={isDemo ? `/${role}/demo/settings` : `/${role}/settings`}
             className={cn(

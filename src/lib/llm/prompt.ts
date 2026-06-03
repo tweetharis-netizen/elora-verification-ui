@@ -1,6 +1,7 @@
 import type { StudentMemory, UseCase, UserPreferenceSignals, UserProfile, UserRole, UserSettings } from './types.js';
 import { buildReferenceMentionPromptSummary } from '../mentions/referenceMentions.js';
 import type { ReferenceMention, CopilotFileAttachment } from './types.js';
+import { buildTeacherPedagogySkillSection, buildStudentSocraticSkillSection, buildParentPlainLanguageSkillSection } from '../../../server/lib/skills.js';
 
 const ELORA_VOICE_STYLE = `Elora voice style:
 - Friendly, clear, and concise: be warm and respectful while getting to the point.
@@ -742,6 +743,15 @@ export const buildContextHintLines = ({
     );
   }
 
+  // Emotional hints
+  if (contextObj.ENABLE_EMOTIONAL_HINTS === true) {
+    const msg = typeof contextObj.lastUserMessage === 'string' ? contextObj.lastUserMessage.toLowerCase() : '';
+    const isFrustrated = msg.includes('stuck') || msg.includes('stupid') || msg.includes('never get this') || msg.includes('overwhelm') || msg.includes('frustrat') || msg.includes('hard time');
+    if (isFrustrated || contextObj.maybeFrustrated === true) {
+      lines.push('User may be feeling frustrated or overwhelmed; apply supportive emotional patterns from your SKILL.');
+    }
+  }
+
   return lines;
 }
 export const buildSystemPrompt = ({
@@ -761,11 +771,18 @@ export const buildSystemPrompt = ({
   userSettings?: UserSettings;
   context?: Record<string, unknown>;
 }): string => {
+  const teacherSkillSection = buildTeacherPedagogySkillSection(role, useCase);
+  const studentSkillSection = buildStudentSocraticSkillSection(role, useCase);
+  const parentSkillSection = buildParentPlainLanguageSkillSection(role, useCase);
+
   return [
     ELORA_VOICE_STYLE,
     SHARED_RULES,
     ROLE_RULES[role],
     USE_CASE_RULES[useCase],
+    teacherSkillSection,
+    studentSkillSection,
+    parentSkillSection,
     ...buildPersonalizationLines({
       role,
       userProfile,

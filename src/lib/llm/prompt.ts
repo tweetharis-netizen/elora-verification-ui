@@ -413,9 +413,9 @@ const buildPersonalizationLines = ({
     ? userProfile.subjects.map((subject) => subject.trim()).filter(Boolean)
     : [];
 
-  if (userProfile.level && subjects.length > 0) {
+  if (userProfile?.level && subjects.length > 0) {
     lines.push(`Personalization hint: This user often works at ${userProfile.level} level for ${subjects.join(', ')}.`);
-  } else if (userProfile.level) {
+  } else if (userProfile?.level) {
     lines.push(`Personalization hint: This user is currently at ${userProfile.level} level.`);
   } else if (subjects.length > 0) {
     lines.push(`Personalization hint: This user often works with ${subjects.join(', ')}.`);

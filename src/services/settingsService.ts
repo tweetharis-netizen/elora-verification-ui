@@ -27,6 +27,9 @@ function mergeSettings(role: UserRole, stored?: Partial<UserSettings>): UserSett
 
 export const settingsService = {
   getSettings(role: UserRole): UserSettings {
+    if (typeof localStorage === 'undefined') {
+      return DEFAULT_SETTINGS(role);
+    }
     const stored = localStorage.getItem(`${SETTINGS_KEY_PREFIX}${role}`);
     if (!stored) return DEFAULT_SETTINGS(role);
     try {
@@ -39,8 +42,12 @@ export const settingsService = {
 
   saveSettings(settings: UserSettings): void {
     const normalized = mergeSettings(settings.role, settings);
-    localStorage.setItem(`${SETTINGS_KEY_PREFIX}${settings.role}`, JSON.stringify(normalized));
-    window.dispatchEvent(new CustomEvent('elora-settings-updated', { detail: normalized }));
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(`${SETTINGS_KEY_PREFIX}${settings.role}`, JSON.stringify(normalized));
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('elora-settings-updated', { detail: normalized }));
+    }
   },
 
   updateSettings(role: UserRole, updates: Partial<UserSettings>): UserSettings {

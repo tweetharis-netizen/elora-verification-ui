@@ -13,6 +13,7 @@ import {
 import { getActiveSkillsForContext } from '../../src/lib/llm/skills.js';
 import { isTeacherSkillsEnabled } from '../config/featureFlags.js';
 import type { AuthRequest } from '../middleware/auth.js';
+import { buildTeacherClassContextText } from '../services/teacherClassContext.js';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -601,6 +602,11 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
   let activeSkillIds: string[] = [];
   let teacherSkillsEnabled = false;
 
+  const debugMode = process.env.ENABLE_COPILOT_DEBUG === 'true';
+  if (debugMode) {
+    console.log(`[DEBUG] askEloraHandler called for role: ${userRole}, useCase: ${useCase}, promptLength: ${prompt?.length}`);
+  }
+
   try {
     if (!prompt || typeof prompt !== 'string') {
       console.warn('[copilot-call]', JSON.stringify({
@@ -616,7 +622,16 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
     }
 
     const trimmedPrompt = truncateForPrompt(prompt, 1200);
-    const contextText = typeof context === 'string' ? truncateForPrompt(context, 900) : '';
+    let contextText = typeof context === 'string' ? truncateForPrompt(context, 900) : '';
+
+    if (userRole === 'teacher') {
+      try {
+        const classContextStr = buildTeacherClassContextText(authUser.id, lastSelectedClassId as string | undefined);
+        contextText = contextText ? `${contextText}\n\n${classContextStr}` : classContextStr;
+      } catch (err) {
+        console.error('[askEloraHandler] Error building teacher class context:', err);
+      }
+    }
 
     const resolvedUseCase = resolveUseCase(useCase, userRole);
     const activeSkills = getActiveSkillsForContext(userRole, resolvedUseCase);
@@ -730,6 +745,10 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
       outcome: 'success',
     }));
 
+    if (debugMode) {
+      console.log(`[DEBUG] LLM call succeeded for role: ${userRole}`);
+    }
+
     console.info('[copilot-mentions]', JSON.stringify({
       requestId,
       role: userRole,
@@ -793,6 +812,9 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
       teacherSkillsEnabled,
       outcome: 'provider_error',
     }));
+    if (debugMode) {
+      console.log(`[DEBUG] LLM call failed for role: ${userRole}. Error: ${error instanceof Error ? error.message : String(error)}`);
+    }
     res.json({ text: buildRoleFallbackText(userRole, requestIsFirstTurn) });
   }
 };

@@ -31,8 +31,14 @@ function applyThemeToDocument(themeName: ThemeName, theme: ThemeTokens) {
 }
 
 export function ThemeProvider({ role, children }: { role?: UserRole | null; children: React.ReactNode }) {
-  const [preferredTheme, setPreferredTheme] = useState<ThemePreference>('system');
-  const [themeName, setThemeName] = useState<ThemeName>(() => resolveTheme('system'));
+  const [preferredTheme, setPreferredTheme] = useState<ThemePreference>(() => {
+    if (!role) return 'light';
+    return loadSettings(role).preferredTheme ?? 'light';
+  });
+  const [themeName, setThemeName] = useState<ThemeName>(() => {
+    if (!role) return 'light';
+    return resolveTheme(loadSettings(role).preferredTheme ?? 'light');
+  });
 
   useEffect(() => {
     if (!role) {

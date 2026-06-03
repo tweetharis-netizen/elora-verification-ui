@@ -201,6 +201,33 @@ export interface HomeAction {
 
 export type StudentQuestionMode = 'exploratory' | 'details' | 'dig_deeper' | 'wrap_up' | 'firmness';
 
+export type CopilotContextMeta = {
+  isDemo?: boolean;
+  dashboardSource?: string;
+  skillIds?: string[];
+  roleContextId?: string;
+  roleContextLabel?: string;
+  selectedClassId?: string;
+  selectedClassName?: string;
+  selectedStudentId?: string;
+  selectedStudentName?: string;
+  selectedChildId?: string;
+  selectedChildName?: string;
+  selectedSubject?: string;
+  displayName?: string;
+  recentTopic?: string;
+  classInsights?: {
+    role: 'teacher' | 'student' | 'parent';
+    classes: Array<{
+      classId: string;
+      name: string;
+      avgScore?: number;
+      missingCount?: number;
+      isWeakest?: boolean;
+    }>;
+  };
+};
+
 export interface CopilotContextSummary {
   role: 'student' | 'teacher' | 'parent';
   activeAssignmentId?: string | null;

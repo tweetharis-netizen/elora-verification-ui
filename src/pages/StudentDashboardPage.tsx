@@ -81,6 +81,7 @@ import { useEloraTheme } from '@/theme/ThemeProvider';
 import { useSidebarState } from '../hooks/useSidebarState';
 import { useAuthGate } from '../hooks/useAuthGate';
 import { AuthGateModal } from '../components/auth/AuthGateModal';
+import { SignOutModal } from '../components/auth/SignOutModal';
 import { useStudentClasses } from '../hooks/useStudentClasses';
 import {
     demoStudentData,
@@ -232,6 +233,7 @@ export default function StudentDashboardPage({
     const [activeClassFilter, setActiveClassFilter] = useState<string | null>(null);
     const [assignmentStatusFilter, setAssignmentStatusFilter] = useState<'all' | 'overdue' | 'in_progress' | 'not_started' | 'completed'>('all');
     const { data: rosterStudentClasses, refetch: refetchStudentClasses } = useStudentClasses();
+    const [isSignOutOpen, setIsSignOutOpen] = useState(false);
 
     // Synchronize activeTab state and handle hash deep-linking (e.g. from Copilot navigation)
     useEffect(() => {
@@ -1077,7 +1079,7 @@ export default function StudentDashboardPage({
                         />
 
                         <button
-                            onClick={logout}
+                            onClick={() => setIsSignOutOpen(true)}
                             className={`flex w-full items-center gap-4 px-5 py-3.5 rounded-2xl text-[13px] font-semibold text-white/60 hover:bg-white/10 hover:text-white transition-all group ${!isSidebarOpen ? 'justify-center' : ''}`}
                             title={!isSidebarOpen ? "Sign out" : undefined}
                         >
@@ -2009,8 +2011,7 @@ export default function StudentDashboardPage({
                 onClose={closeGate}
                 actionName={gateActionName}
             />
+            <SignOutModal isOpen={isSignOutOpen} onClose={() => setIsSignOutOpen(false)} />
         </div>
     );
 }
-
-

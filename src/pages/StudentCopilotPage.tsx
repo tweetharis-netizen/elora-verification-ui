@@ -897,7 +897,14 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                                 shouldAutoExpandSteps={messages.filter(m => m.role === 'assistant' && m.steps && m.steps.length > 0).findIndex(m => m.id === msg.id) < 3}
                                                 copilotRole="student"
                                                 showFeedback={msg.showFeedback}
-                                                onSuggestionClick={handleSend}
+                                                onSuggestionClick={(text) => {
+                                                    setInputValue(text);
+                                                    setTimeout(() => {
+                                                        const el = document.querySelector('textarea');
+                                                        el?.focus();
+                                                        el?.setSelectionRange(text.length, text.length);
+                                                    }, 50);
+                                                }}
                                                 feedbackSource="student_copilot_page"
                                             />
                                         ))}
@@ -915,11 +922,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
 
                         <div className="shrink-0 border-t border-slate-200/80 dark:border-[var(--elora-border-subtle)] bg-white dark:bg-[var(--elora-surface-main)] px-6 py-4 z-10 transition-colors duration-500">
                             <div className="max-w-3xl mx-auto space-y-4">
-                                {messages.length > 0 && (
-                                    <div className="relative">
-                                        <HorizontalChips prompts={currentPrompts} onSend={handleSend} themeColor="#68507B" />
-                                    </div>
-                                )}
+                                {/* Lower suggestion chips removed per request */}
 
                                 <div className="flex-1">
                                     <CopilotInputBar

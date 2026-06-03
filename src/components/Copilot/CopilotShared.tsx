@@ -956,20 +956,36 @@ export const CopilotSuggestionsBar: React.FC<{
 }> = ({ suggestions, onSuggestionClick, themeColor = '#14b8a6' }) => {
     if (!suggestions || suggestions.length === 0) return null;
     return (
-        <div className="flex flex-wrap gap-2 mt-3 animate-in fade-in slide-in-from-bottom-1 duration-400">
-            {suggestions.map((s) => (
-                <button
-                    key={s.id}
-                    onClick={() => onSuggestionClick(s.label)}
-                    title={s.label}
-                    className="max-w-[260px] truncate shrink-0 px-1 py-1 text-[11px] font-semibold transition-colors duration-200"
-                    style={{
-                        color: themeColor,
-                    }}
-                >
-                    {s.label}
-                </button>
-            ))}
+        <div className="flex flex-nowrap overflow-x-auto no-scrollbar gap-2 mt-4 pb-2 -mx-2 px-2 animate-in fade-in slide-in-from-bottom-1 duration-400">
+            {suggestions.map((s) => {
+                return (
+                    <button
+                        key={s.id}
+                        onClick={() => onSuggestionClick(s.label)}
+                        title={s.label}
+                        className="truncate shrink-0 px-4 py-2 text-[12px] font-semibold rounded-full border shadow-sm transition-all duration-300 active:scale-95"
+                        style={{
+                            backgroundColor: 'transparent',
+                            color: themeColor,
+                            borderColor: themeColor + '50',
+                        }}
+                        onMouseEnter={(e) => {
+                            e.currentTarget.style.backgroundColor = themeColor;
+                            e.currentTarget.style.color = '#ffffff';
+                            e.currentTarget.style.borderColor = themeColor;
+                            e.currentTarget.style.boxShadow = `0 4px 14px ${themeColor}50`;
+                        }}
+                        onMouseLeave={(e) => {
+                            e.currentTarget.style.backgroundColor = 'transparent';
+                            e.currentTarget.style.color = themeColor;
+                            e.currentTarget.style.borderColor = themeColor + '50';
+                            e.currentTarget.style.boxShadow = '';
+                        }}
+                    >
+                        {s.label}
+                    </button>
+                );
+            })}
         </div>
     );
 };

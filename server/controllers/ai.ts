@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { randomUUID } from 'crypto';
 import { DEFAULT_USE_CASE_BY_ROLE, isUseCase } from '../../src/lib/llm/config.js';
 import { llmRouter, LLMTemporarilyUnavailableError } from '../../src/lib/llm/router.js';
-import type { LLMMessage, UseCase } from '../../src/lib/llm/types.js';
+import type { LLMMessage, UseCase, CopilotContextMeta } from '../../src/lib/llm/types.js';
 import { normalizeReferenceMentions } from '../../src/lib/mentions/referenceMentions.js';
 import type { CopilotFileAttachment } from '../../src/lib/llm/types.js';
 import {
@@ -14,7 +14,7 @@ import { getActiveSkillsForContext } from '../../src/lib/llm/skills.js';
 import { isTeacherSkillsEnabled } from '../config/featureFlags.js';
 import type { AuthRequest } from '../middleware/auth.js';
 import { buildTeacherClassContextText } from '../services/teacherClassContext.js';
-
+import { getTeacherClassInsights, getStudentClassInsights, getParentClassInsights } from '../insights/classInsights.js';
 // ── Types ──────────────────────────────────────────────────────────────────
 
 export interface GameQuestion {
@@ -202,21 +202,6 @@ export const generateGame = async (req: Request, res: Response): Promise<void> =
 
 type CopilotRole = 'teacher' | 'student' | 'parent';
 
-type CopilotContextMeta = {
-  isDemo?: boolean;
-  dashboardSource?: string;
-  skillIds?: string[];
-  roleContextId?: string;
-  roleContextLabel?: string;
-  selectedClassId?: string;
-  selectedClassName?: string;
-  selectedStudentId?: string;
-  selectedStudentName?: string;
-  selectedChildId?: string;
-  selectedChildName?: string;
-  selectedSubject?: string;
-};
-
 const demoCopilotUserIds = new Set(['teacher_1', 'student_1', 'parent_1']);
 
 const resolveCopilotSource = (role: CopilotRole, contextMeta: CopilotContextMeta | null): string => {
@@ -290,6 +275,8 @@ const normalizeContextMeta = (value: unknown): CopilotContextMeta | null => {
     selectedChildId: normalizeText(raw.selectedChildId, 80),
     selectedChildName: normalizeText(raw.selectedChildName, 100),
     selectedSubject: normalizeText(raw.selectedSubject, 100),
+    displayName: normalizeText(raw.displayName, 100),
+    recentTopic: normalizeText(raw.recentTopic, 150),
   };
 
   const hasAnyValue = Object.values(normalized).some((entry) => {
@@ -637,9 +624,39 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
     const activeSkills = getActiveSkillsForContext(userRole, resolvedUseCase);
     activeSkillIds = activeSkills.map((skill) => skill.id);
     teacherSkillsEnabled = isTeacherSkillsEnabled();
-    const contextMetaWithSkills: CopilotContextMeta | null = normalizedContextMeta
-      ? { ...normalizedContextMeta, skillIds: activeSkillIds }
-      : (activeSkillIds.length > 0 ? { isDemo: isDemoContext, skillIds: activeSkillIds } : null);
+    const resolvedUserName = (authUser as any)?.firstName && typeof (authUser as any).firstName === 'string'
+      ? String((authUser as any).firstName).trim()
+      : (typeof (authUser as any).name === 'string' && (authUser as any).name.trim().length > 0
+        ? String((authUser as any).name).split(' ')[0]
+        : 'there');
+
+    const recentTopicCandidate = contextText ? contextText.slice(0, 150) : undefined;
+
+    let finalContextMeta = normalizedContextMeta ? { ...normalizedContextMeta } : { isDemo: isDemoContext };
+    if (!finalContextMeta.displayName) finalContextMeta.displayName = resolvedUserName;
+    if (!finalContextMeta.recentTopic && recentTopicCandidate) finalContextMeta.recentTopic = 'Current context or assignment'; // A safe fallback if not explicitly passed
+
+    let classInsightsData = null;
+    try {
+      if (userRole === 'teacher') {
+        classInsightsData = getTeacherClassInsights(authUser.id);
+      } else if (userRole === 'student') {
+        classInsightsData = getStudentClassInsights(authUser.id);
+      } else if (userRole === 'parent') {
+        classInsightsData = getParentClassInsights(authUser.id);
+      }
+    } catch (err) {
+      console.error('[askEloraHandler] Error fetching class insights:', err);
+    }
+    
+    if (classInsightsData && classInsightsData.length > 0) {
+      finalContextMeta.classInsights = {
+        role: userRole,
+        classes: classInsightsData
+      };
+    }
+
+    const contextMetaWithSkills: CopilotContextMeta | null = { ...finalContextMeta, skillIds: activeSkillIds };
 
     const messages = buildRouterMessages({
       prompt: trimmedPrompt,
@@ -682,12 +699,6 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
         teacherSkillsEnabled,
       }));
     }
-
-    const resolvedUserName = (authUser as any)?.firstName && typeof (authUser as any).firstName === 'string'
-      ? String((authUser as any).firstName).trim()
-      : (typeof (authUser as any).name === 'string' && (authUser as any).name.trim().length > 0
-        ? String((authUser as any).name).split(' ')[0]
-        : 'there');
 
     const response = await llmRouter({
       role: userRole,

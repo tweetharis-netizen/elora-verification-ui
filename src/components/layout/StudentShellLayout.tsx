@@ -12,6 +12,7 @@ import { AuthGate } from '@/components/auth/AuthGate';
 import { demoStudentName } from '@/demo/demoStudentScenarioA';
 import { settingsService } from '@/services/settingsService';
 import { useEloraTheme } from '@/theme/ThemeProvider';
+import { SignOutModal } from '@/components/auth/SignOutModal';
 
 type NavItemConfig = {
   id: string;
@@ -78,6 +79,7 @@ export default function StudentShellLayout() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const sidebarTheme = getRoleSidebarTheme('student');
   const { theme } = useEloraTheme();
+  const [isSignOutOpen, setIsSignOutOpen] = useState(false);
 
   const navItems: NavItemConfig[] = useMemo(() => {
     const base = isDemo ? '/student/demo' : '/dashboard/student';
@@ -243,10 +245,7 @@ export default function StudentShellLayout() {
 
             <button
               type="button"
-              onClick={() => {
-                logout();
-                navigate('/login');
-              }}
+              onClick={() => setIsSignOutOpen(true)}
               className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
               title={!isSidebarOpen ? 'Sign out' : undefined}
             >
@@ -264,15 +263,13 @@ export default function StudentShellLayout() {
           roleLabel="STUDENT"
           avatarInitials={initials || 'S'}
           onMobileMenuToggle={() => setIsMobileMenuOpen(true)}
-          onLogout={() => {
-            logout();
-            navigate('/login');
-          }}
         />
         <div className="flex-1 min-h-0 flex flex-col">
           <Outlet />
         </div>
       </main>
+      
+      <SignOutModal isOpen={isSignOutOpen} onClose={() => setIsSignOutOpen(false)} />
     </div>
   );
 }

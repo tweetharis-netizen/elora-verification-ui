@@ -44,6 +44,7 @@ import { RoleQuizGame } from '../components/RoleQuizGame';
 import { EloraLogo } from '../components/EloraLogo';
 import { DashboardHeader } from '../components/DashboardHeader';
 import { SectionSkeleton, SectionEmpty, SectionError } from '../components/ui/SectionStates';
+import { SignOutModal } from '../components/auth/SignOutModal';
 import { useDemoMode } from '../hooks/useDemoMode';
 import { useSidebarState } from '../hooks/useSidebarState';
 import { DemoBanner } from '../components/DemoBanner';
@@ -639,6 +640,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
     const [isSidebarOpen, setIsSidebarOpen] = useSidebarState(true);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+    const [isSignOutOpen, setIsSignOutOpen] = useState(false);
     const sidebarTheme = getRoleSidebarTheme('teacher');
 
     const [selectedAssignmentId, setSelectedAssignmentId] = useState<string | null>(null);
@@ -1603,13 +1605,39 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 </>
             )}
             <div className={`flex ${embeddedInShell ? 'flex-1 min-h-0' : 'flex-1'}`}>
-                {/* MOBILE BACKDROP (Surface 0) */}
-                {!embeddedInShell && isMobileMenuOpen && (
-                    <div
-                        className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-30 md:hidden transition-all duration-500 animate-in fade-in"
+                {/* Mobile Sidebar */}
+                <div className={`fixed inset-0 z-50 transition-opacity duration-300 md:hidden ${isMobileMenuOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+                    <div 
+                        className={`absolute inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity duration-300 ${isMobileMenuOpen ? 'opacity-100' : 'opacity-0'}`}
                         onClick={() => setIsMobileMenuOpen(false)}
                     />
-                )}
+                    
+                    <aside className={`absolute top-0 left-0 bottom-0 w-72 bg-teal-900 text-teal-50 shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+                        <div className="flex flex-col h-full">
+                            <div className="p-6 pb-2 border-b border-teal-800/50 bg-teal-950/20">
+                                <Link to="/" onClick={() => setIsMobileMenuOpen(false)} className="inline-block">
+                                    <EloraLogo className="w-8 h-8 text-white drop-shadow-sm transition-transform hover:scale-105" />
+                                </Link>
+                            </div>
+
+                            <nav className="flex-1 overflow-y-auto p-4 space-y-1">
+                                {/* ... */}
+                            </nav>
+                            
+                            <div className="p-4 border-t border-teal-800/50 bg-teal-950/20">
+                                <button
+                                    onClick={() => setIsSignOutOpen(true)}
+                                    className="flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-teal-100 hover:bg-teal-800/50 hover:text-white transition-colors"
+                                >
+                                    <LogOut size={18} />
+                                    Sign out
+                                </button>
+                            </div>
+                        </div>
+                    </aside>
+                </div>
+                
+                <SignOutModal isOpen={isSignOutOpen} onClose={() => setIsSignOutOpen(false)} />
 
                 {/* ── Sidebar ── */}
                 {!embeddedInShell && <aside
@@ -1757,7 +1785,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                             theme={sidebarTheme}
                         />
                         <button
-                            onClick={logout}
+                            onClick={() => setIsSignOutOpen(true)}
                             className={`flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-teal-100 hover:bg-teal-800/50 hover:text-white transition-colors ${!isSidebarOpen ? 'justify-center' : ''}`}
                             title={!isSidebarOpen ? "Sign out" : undefined}
                         >

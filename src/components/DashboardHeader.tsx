@@ -2,6 +2,7 @@ import React from 'react';
 import { Search, Menu } from 'lucide-react';
 import { useDemoMode } from '../hooks/useDemoMode';
 import { DemoHeaderSwitcher } from './DemoHeaderSwitcher';
+import { useAuth } from '../auth/AuthContext';
 
 interface DashboardHeaderProps {
   role: 'student' | 'teacher' | 'parent';
@@ -11,7 +12,6 @@ interface DashboardHeaderProps {
   searchPlaceholder?: string;
   onSearchChange?: (val: string) => void;
   onMobileMenuToggle?: () => void;
-  onLogout?: () => void;
   notificationsNode?: React.ReactNode;
 }
 
@@ -23,10 +23,10 @@ export function DashboardHeader({
   searchPlaceholder = "Find lesson, quiz...",
   onSearchChange,
   onMobileMenuToggle,
-  onLogout,
   notificationsNode
 }: DashboardHeaderProps) {
   const isDemo = useDemoMode();
+  const { isGuest } = useAuth();
 
   const roleColors = {
     student: {
@@ -90,7 +90,7 @@ export function DashboardHeader({
             </kbd>
           </div>
         </div>
-        {/* Right: Notifications & Profile Pill */}
+        {/* Right: Notifications, Sign Out & Profile Pill */}
         <div className="flex items-center gap-3">
           {notificationsNode && (
             <div className="mr-1 flex items-center border-r border-[var(--elora-border-subtle)] px-2 py-1">

@@ -164,3 +164,36 @@ test('parent skill does not bleed into teacher or student prompts', () => {
   assert.ok(!teacherPrompt.includes('Elora Parent Plain Language Skill:'));
   assert.ok(!studentPrompt.includes('Elora Parent Plain Language Skill:'));
 });
+
+// ── Context Meta (Conversational Layer) ───────────────────────────────────────
+
+test('prompt includes displayName and recentTopic when provided in contextMeta', () => {
+  const prompt = buildSystemPrompt({
+    role: 'teacher',
+    useCase: 'teacher_chat',
+    context: {
+      contextMeta: {
+        displayName: 'Mr. Feeny',
+        recentTopic: 'History of Rome',
+      },
+    },
+  });
+
+  assert.ok(prompt.includes("User's display name: Mr. Feeny. Use this naturally in greetings when appropriate."));
+  assert.ok(prompt.includes('Recent topic: History of Rome.'));
+});
+
+test('prompt omits displayName and recentTopic when not provided in contextMeta', () => {
+  const prompt = buildSystemPrompt({
+    role: 'student',
+    useCase: 'student_chat',
+    context: {
+      contextMeta: {
+        isDemo: true,
+      },
+    },
+  });
+
+  assert.ok(!prompt.includes("User's display name:"));
+  assert.ok(!prompt.includes('Recent topic:'));
+});

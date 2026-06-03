@@ -260,10 +260,6 @@ export default function ParentShellLayout() {
           avatarInitials={parentInitials || 'P'}
           searchPlaceholder="Search kids' progress..."
           onMobileMenuToggle={() => setIsMobileMenuOpen(true)}
-          onLogout={() => {
-            logout();
-            navigate('/login');
-          }}
         />
         <div className="flex-1 min-h-0 flex flex-col min-w-0 overflow-hidden">
           <Outlet />

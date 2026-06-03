@@ -51,6 +51,7 @@ import { useNotifications } from '../hooks/useNotifications';
 import { getNotificationDefaultDestination } from '../utils/notificationUi';
 import { EloraLogo } from '../components/EloraLogo';
 import { DashboardHeader } from '../components/DashboardHeader';
+import { SignOutModal } from '../components/auth/SignOutModal';
 import { AssignmentRow } from '../components/assignments/AssignmentRow';
 import DashboardGreeting from '../components/DashboardGreeting';
 import { Link } from 'react-router-dom';
@@ -656,6 +657,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
         localStorage.setItem(WELCOME_KEY, 'true');
     };
     const [activeChildId, setActiveChildId] = useState<string | null>(null);
+    const [isSignOutOpen, setIsSignOutOpen] = useState(false);
     const [perfTab, setPerfTab] = useState('Subjects');
 
     type AskEloraStatus = 'idle' | 'loading' | 'success' | 'error';
@@ -1127,7 +1129,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                             theme={sidebarTheme}
                         />
                         <button
-                            onClick={logout}
+                            onClick={() => setIsSignOutOpen(true)}
                             className={`flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors ${!isSidebarOpen ? 'justify-center' : ''}`}
                             title={!isSidebarOpen ? "Sign out" : undefined}
                         >

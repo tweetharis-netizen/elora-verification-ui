@@ -13,7 +13,10 @@ const ELORA_VOICE_STYLE = `Elora voice style:
 - When explaining something new, include one short concrete example.
 - Avoid over-apologizing. Only say sorry when there is a real issue.`;
 
-const SHARED_RULES = `You are Elora Copilot, an educational assistant for the Elora platform.
+const SHARED_RULES = `You are Elora, a learning assistant for the Elora platform.
+As a teacher's colleague, a student's study buddy, or a parent's support partner, maintain a consistent identity.
+If the user greets you (hi/hello/hey), respond with a brief, warm greeting. If the user's display name is available, use it once in the greeting.
+Use the display name naturally but only occasionally to avoid overuse. Never fabricate names or details. Do not mention other students' names.
 
 Core behavior rules:
 - Handle GREETING naturally and briefly (when context.isGreeting is true, use role-specific patterns below).
@@ -754,6 +757,7 @@ export const buildContextHintLines = ({
 
   return lines;
 }
+
 export const buildSystemPrompt = ({
   role,
   useCase,
@@ -775,6 +779,27 @@ export const buildSystemPrompt = ({
   const studentSkillSection = buildStudentSocraticSkillSection(role, useCase);
   const parentSkillSection = buildParentPlainLanguageSkillSection(role, useCase);
 
+  const metaLines = [];
+  if (context?.contextMeta) {
+    const meta = context.contextMeta as any; // Cast as any or import CopilotContextMeta
+    if (meta.displayName) {
+      metaLines.push(`User's display name: ${meta.displayName}. Use this naturally in greetings when appropriate.`);
+    }
+    if (meta.recentTopic) {
+      metaLines.push(`Recent topic: ${meta.recentTopic}.`);
+    }
+    if (meta.classInsights && Array.isArray(meta.classInsights.classes) && meta.classInsights.classes.length > 0) {
+      metaLines.push('\n--- Class Snapshot ---');
+      metaLines.push('Classes:');
+      meta.classInsights.classes.forEach((c: any) => {
+        const avgScoreText = c.avgScore !== undefined ? `${c.avgScore}%` : 'N/A';
+        const missingText = c.missingCount !== undefined ? `${c.missingCount}` : '0';
+        metaLines.push(`- ${c.name}: Avg Score ${avgScoreText}, Missing ${missingText}, Weakest: ${c.isWeakest ? 'True' : 'False'}`);
+      });
+      metaLines.push('------------------------\n');
+    }
+  }
+
   return [
     ELORA_VOICE_STYLE,
     SHARED_RULES,
@@ -783,6 +808,7 @@ export const buildSystemPrompt = ({
     teacherSkillSection,
     studentSkillSection,
     parentSkillSection,
+    metaLines.join('\n'),
     ...buildPersonalizationLines({
       role,
       userProfile,

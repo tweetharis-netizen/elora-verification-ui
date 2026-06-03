@@ -9,6 +9,7 @@ import { getRoleSidebarTheme, type RoleSidebarTheme } from '@/lib/roleTheme';
 import { DashboardHeader } from '@/components/DashboardHeader';
 import { EloraLogo } from '@/components/EloraLogo';
 import { AuthGate } from '@/components/auth/AuthGate';
+import { SignOutModal } from '@/components/auth/SignOutModal';
 import { demoTeacherName } from '@/demo/demoTeacherScenarioA';
 import { settingsService } from '@/services/settingsService';
 import { useEloraTheme } from '@/theme/ThemeProvider';
@@ -81,6 +82,7 @@ export default function TeacherShellLayout() {
   const [isSidebarOpen, setIsSidebarOpen] = useSidebarState(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const sidebarTheme = getRoleSidebarTheme('teacher');
+  const [isSignOutOpen, setIsSignOutOpen] = useState(false);
   const { theme } = useEloraTheme();
   const isTeacherCopilotFullMode = pathname.includes('/copilot');
 
@@ -271,10 +273,7 @@ export default function TeacherShellLayout() {
 
             <button
               type="button"
-              onClick={() => {
-                logout();
-                navigate('/login');
-              }}
+              onClick={() => setIsSignOutOpen(true)}
               className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
               title={!isSidebarOpen ? 'Sign out' : undefined}
             >
@@ -295,15 +294,13 @@ export default function TeacherShellLayout() {
           roleLabel="TEACHER"
           avatarInitials={initials || 'T'}
           onMobileMenuToggle={() => setIsMobileMenuOpen(true)}
-          onLogout={() => {
-            logout();
-            navigate('/login');
-          }}
         />
         <div className={`flex-1 min-h-0 transition-opacity duration-300 ease-out motion-safe:animate-in motion-safe:fade-in ${isTeacherCopilotFullMode ? 'overflow-hidden' : ''}`}>
           <Outlet />
         </div>
       </main>
+
+      <SignOutModal isOpen={isSignOutOpen} onClose={() => setIsSignOutOpen(false)} />
     </div>
   );
 }

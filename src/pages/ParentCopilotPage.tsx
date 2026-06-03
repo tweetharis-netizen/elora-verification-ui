@@ -618,7 +618,14 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                                                 shouldAutoExpandSteps={messages.filter(m => m.role === 'assistant' && m.steps && m.steps.length > 0).findIndex(m => m.id === msg.id) < 3}
                                                 copilotRole="parent"
                                                 showFeedback={msg.showFeedback}
-                                                onSuggestionClick={handleSend}
+                                                onSuggestionClick={(text) => {
+                                                    setInputValue(text);
+                                                    setTimeout(() => {
+                                                        const el = document.querySelector('textarea');
+                                                        el?.focus();
+                                                        el?.setSelectionRange(text.length, text.length);
+                                                    }, 50);
+                                                }}
                                                 feedbackSource="parent_copilot_page"
                                             />
                                         ))}

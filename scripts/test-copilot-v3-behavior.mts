@@ -68,7 +68,7 @@ for (const { role } of roleCases) {
   assert.match(greetingHintsText, /Alex/i, `User name should be included in greeting for ${role}`);
   
   if (role === 'student') {
-    assert.match(greetingHintsText, /Explain a tricky concept|Quiz me|Build a revision plan/i, 'Student greeting should suggest learning actions');
+    assert.match(greetingHintsText, /Review a topic|Create a practice quiz|Get unstuck on a question/i, 'Student greeting should suggest learning actions');
   } else if (role === 'teacher') {
     assert.match(greetingHintsText, /Differentiate|Analyze class data|Draft parent/i, 'Teacher greeting should suggest teacher actions');
   } else if (role === 'parent') {

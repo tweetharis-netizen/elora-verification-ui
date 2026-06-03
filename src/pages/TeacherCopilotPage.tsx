@@ -897,7 +897,15 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                                 themeColor="#14b8a6"
                                                 copilotRole="teacher"
                                                 showFeedback={message.showFeedback}
-                                                onSuggestionClick={handleSend}
+                                                onSuggestionClick={(text) => {
+                                                    setInputValue(text);
+                                                    // Give a small delay to allow react to render the input value then scroll
+                                                    setTimeout(() => {
+                                                        const el = document.querySelector('textarea');
+                                                        el?.focus();
+                                                        el?.setSelectionRange(text.length, text.length);
+                                                    }, 50);
+                                                }}
                                                 feedbackSource="teacher_copilot_page"
                                             />
                                         ))}
@@ -916,16 +924,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                         <div className="shrink-0 border-t border-slate-200/80 dark:border-[var(--elora-border-subtle)] bg-white dark:bg-[var(--elora-surface-main)] px-6 py-4 z-10 transition-colors duration-500">
                             <div className="max-w-3xl mx-auto space-y-4">
 
-                                {/* Suggestion Chips - row above input */}
-                                {!isThinking && messages.length > 0 && (
-                                    <div className="relative animate-in slide-in-from-bottom-2 fade-in duration-500">
-                                        <HorizontalChips 
-                                            prompts={currentPrompts} 
-                                            onSend={handleSend} 
-                                            themeColor="#14b8a6" 
-                                        />
-                                    </div>
-                                )}
+                                {/* Lower suggestion chips removed per request */}
 
                                 <div className="flex-1">
                                     <CopilotInputBar

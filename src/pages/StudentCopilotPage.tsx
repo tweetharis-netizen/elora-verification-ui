@@ -195,7 +195,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const navigate = useNavigate();
     const location = useLocation();
     const isDemo = useDemoMode();
-    const showAuthGate = shouldGateCopilotAccess({ isVerified, isGuest });
+    const showAuthGate = isDemo || shouldGateCopilotAccess({ isVerified, isGuest });
     const [isSidebarOpen, setIsSidebarOpen] = useSidebarState(true);
 
     type StudentCopilotNavState = {

@@ -30,7 +30,8 @@ import {
     Heart,
     Sparkles,
     Menu,
-    Plus
+    Plus,
+    Zap
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -1480,18 +1481,15 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                                                 placeholder={`Search ${activeChild?.name || 'child'}'s assignments...`}
                                                             />
                                                         </div>
-                                                        <AssignmentLifecycleTabs
-                                                            role="parent"
-                                                            activeFilter={parentAssignmentStatusFilter as AssignmentLifecycleFilter}
-                                                            onFilterChange={(f) => setParentAssignmentStatusFilter(f)}
-                                                            counts={{
-                                                                all: upcoming.length + recentActivity.length,
-                                                                active: upcoming.filter(a => { const s = String(a.status || '').toLowerCase(); return !s.includes('overdue') && !s.includes('at_risk') && !s.includes('at risk'); }).length,
-                                                                // Attention = incomplete items that need action (overdue or at risk, not yet submitted)
-                                                                attention: upcoming.filter(a => { const s = String(a.status || '').toLowerCase(); return s.includes('overdue') || s.includes('at_risk') || s.includes('at risk'); }).length,
-                                                                // Closed = all completed activity items (regardless of at_risk flag)
-                                                                closed: recentActivity.length
-                                                            }}
+                                                        {/* Use AssignmentFilterBar instead */}
+                                                        <AssignmentFilterBar
+                                                            classes={[]}
+                                                            activeClass="all"
+                                                            onClassChange={() => {}}
+                                                            activeStatus={parentAssignmentStatusFilter}
+                                                            onStatusChange={setParentAssignmentStatusFilter}
+                                                            activeType="all"
+                                                            onTypeChange={() => {}}
                                                         />
                                                     </div>
 
@@ -1530,13 +1528,13 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                                                 const isOverdue = statusLower.includes('overdue');
                                                                 const isCompleted = item.source === 'activity';
                                                                 let matchesLifecycle = true;
-                                                                if (parentAssignmentStatusFilter === 'active')
+                                                                if (parentAssignmentStatusFilter === 'due_soon')
                                                                     // Active: upcoming items that are NOT overdue or at_risk
                                                                     matchesLifecycle = item.source === 'upcoming' && !isOverdue && !isAtRisk;
-                                                                else if (parentAssignmentStatusFilter === 'attention')
+                                                                else if (parentAssignmentStatusFilter === 'overdue')
                                                                     // Attention: upcoming items that need action (overdue or at_risk but not yet submitted)
                                                                     matchesLifecycle = item.source === 'upcoming' && (isOverdue || isAtRisk);
-                                                                else if (parentAssignmentStatusFilter === 'closed')
+                                                                else if (parentAssignmentStatusFilter === 'completed')
                                                                     // Closed: all completed items (including at-risk ones)
                                                                     matchesLifecycle = isCompleted;
 

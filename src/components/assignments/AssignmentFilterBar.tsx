@@ -6,6 +6,7 @@ export type StatusFilterOption = 'all' | 'overdue' | 'due_soon' | 'completed';
 export type TypeFilterOption = 'all' | 'standard' | 'mission';
 
 interface AssignmentFilterBarProps {
+    accentColor?: string;
     classes: string[];
     activeClass: string | null;
     onClassChange: (cls: string | null) => void;

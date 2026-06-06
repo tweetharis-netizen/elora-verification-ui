@@ -1,0 +1,9 @@
+
+> react-example@0.0.0 test
+> npm run test:copilot
+
+
+> react-example@0.0.0 test:copilot
+> tsx scripts/test-copilot-v3-behavior.mts && tsx scripts/test-student-modes.mts && tsx scripts/test-copilot-files.mts && tsx scripts/test-copilot-suggestions.mts && tsx scripts/test-copilot-artifacts.mts && tsx scripts/test-copilot-quick-actions.mts && tsx scripts/test-student-copilot-guardrails.mts && tsx scripts/test-student-copilot-review.mts && tsx scripts/test-reference-mentions.mts && tsx scripts/test-copilot-client-wiring.mts
+
+sh: 1: tsx: not found

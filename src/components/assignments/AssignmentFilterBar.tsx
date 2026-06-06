@@ -2,10 +2,11 @@ import React, { useState, useRef, useEffect } from 'react';
 import { ChevronDown, Check, SlidersHorizontal, BookOpen } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
-export type StatusFilterOption = 'all' | 'overdue' | 'due_soon' | 'completed';
+export type StatusFilterOption = 'all' | 'overdue' | 'due_soon' | 'completed' | 'active' | 'attention' | 'closed';
 export type TypeFilterOption = 'all' | 'standard' | 'mission';
 
 interface AssignmentFilterBarProps {
+    accentColor?: string;
     classes: string[];
     activeClass: string | null;
     onClassChange: (cls: string | null) => void;

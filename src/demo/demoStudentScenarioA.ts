@@ -9,9 +9,9 @@ import { applySubjectThemeDefaults } from '../lib/classTheme';
 export const demoStudentName = 'Jordan Lee';
 
 export const demoStudentData: dataService.StudentDashboardData = {
-    id: "student-123",
-    name: "Alex",
-    rank: "Bronze 2",
+
+
+
     assignments: [
         {
             id: 'demo-asgn-1',

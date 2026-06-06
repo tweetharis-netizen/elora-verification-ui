@@ -916,7 +916,7 @@ export default function StudentDashboardPage({
     const performanceSummary = {
         topicsMastered: completedAssignments.length,
         xpReward: isDemo ? 12450 : 0,
-        weeklyRank: isDemo ? demoStudentData.rank : 'Bronze 1',
+        weeklyRank: isDemo ? (demoStudentData as any).rank || 'Bronze 1' : 'Bronze 1',
         streak: streakData?.streakWeeks ?? 0
     };
 
@@ -1659,7 +1659,8 @@ export default function StudentDashboardPage({
 
                                                     <div className="space-y-3">
                                                         {(() => {
-                                                            const filtered = normalisedAssignments.filter(a => {
+                                                            const renderAssignment = (item: any) => { return <AssignmentRowBase key={item.id} title={item.title} typeLabel={item.type} className={item.className} topic={item.topic} statusLabel={item.statusLabel} status={getStatusCategory(item) === 'dueSoon' ? 'due_soon' : getStatusCategory(item) as any} dueDate={item.dueDate} metrics={{label1:'a', value1:'b', label2:'c', value2:'d', label3:'e', value3:'f'}} progressPercent={item.score||0} onClick={() => {}} role="student" /> };
+const filtered = normalisedAssignments.filter(a => {
                                                                 const matchesSearch = searchQuery === '' || 
                                                                     a.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
                                                                     a.className.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -1679,7 +1680,7 @@ export default function StudentDashboardPage({
                                                                 else if (statusFilter === 'overdue') matchesStatus = isOverdue;
                                                                 else if (statusFilter === 'due_soon') matchesStatus = isDueSoon;
 
-                                                                const isMission = a.source === 'mission' || a.type === 'mission' || (a.metrics && a.metrics.xp);
+                                                                const isMission = (a as any).source === 'mission' || (a as any).type === 'mission' || ((a as any).metrics && (a as any).metrics.xp);
                                                                 let matchesType = true;
                                                                 if (typeFilter === 'mission') matchesType = isMission;
                                                                 else if (typeFilter === 'standard') matchesType = !isMission;

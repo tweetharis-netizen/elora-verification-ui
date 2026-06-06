@@ -30,6 +30,7 @@ import {
     Heart,
     Sparkles,
     Menu,
+    Zap,
     Plus
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -74,6 +75,7 @@ import { ClassSummaryCard } from '../components/ClassSummaryCard';
 import { AssignmentFilterBar, StatusFilterOption, TypeFilterOption } from '../components/assignments/AssignmentFilterBar';
 import { AssignmentSearchBar } from '../components/assignments/AssignmentSearchBar';
 import { AssignmentRowBase } from '../components/assignments/AssignmentRowBase';
+import { AssignmentLifecycleTabs, type AssignmentLifecycleFilter } from '../components/assignments/AssignmentLifecycleTabs';
 
 // ─── BRAND CONSTANTS ──────────────────────────────────────────────────────────
 const BRAND = '#DB844A';

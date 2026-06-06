@@ -916,7 +916,7 @@ export default function StudentDashboardPage({
     const performanceSummary = {
         topicsMastered: completedAssignments.length,
         xpReward: isDemo ? 12450 : 0,
-        weeklyRank: isDemo ? demoStudentData.rank : 'Bronze 1',
+        weeklyRank: isDemo ? "Bronze 2" : 'Bronze 1',
         streak: streakData?.streakWeeks ?? 0
     };
 
@@ -1679,7 +1679,7 @@ export default function StudentDashboardPage({
                                                                 else if (statusFilter === 'overdue') matchesStatus = isOverdue;
                                                                 else if (statusFilter === 'due_soon') matchesStatus = isDueSoon;
 
-                                                                const isMission = a.source === 'mission' || a.type === 'mission' || (a.metrics && a.metrics.xp);
+                                                                const isMission = (a as any).source === 'mission' || a.type === 'mission' || ((a as any).metrics && (a as any).metrics.xp);
                                                                 let matchesType = true;
                                                                 if (typeFilter === 'mission') matchesType = isMission;
                                                                 else if (typeFilter === 'standard') matchesType = !isMission;
@@ -1733,7 +1733,7 @@ export default function StudentDashboardPage({
                                                                             <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-rose-600 border-b border-slate-100 pb-2 flex items-center gap-2">
                                                                                 <AlertCircle size={16} /> Needs Attention
                                                                             </h3>
-                                                                            <div className="space-y-3">{overdueItems.map(renderAssignment)}</div>
+                                                                            <div className="space-y-3">{overdueItems.map((a: any) => <AssignmentRow key={a.id} variant="student" title={a.title} statusLabel={a.statusLabel || ''} metadata={a.className || ''} onClick={() => {}} studentProgress={{ value: typeof a.progress === 'number' ? a.progress : 0, goal: 100 }} />)}</div>
                                                                         </div>
                                                                     )}
                                                                     {dueSoonItems.length > 0 && (
@@ -1741,7 +1741,7 @@ export default function StudentDashboardPage({
                                                                             <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-amber-600 border-b border-slate-100 pb-2 flex items-center gap-2">
                                                                                 <Clock size={16} /> Due Soon
                                                                             </h3>
-                                                                            <div className="space-y-3">{dueSoonItems.map(renderAssignment)}</div>
+                                                                            <div className="space-y-3">{dueSoonItems.map((a: any) => <AssignmentRow key={a.id} variant="student" title={a.title} statusLabel={a.statusLabel || ''} metadata={a.className || ''} onClick={() => {}} studentProgress={{ value: typeof a.progress === 'number' ? a.progress : 0, goal: 100 }} />)}</div>
                                                                         </div>
                                                                     )}
                                                                     {activeItems.length > 0 && (
@@ -1749,7 +1749,7 @@ export default function StudentDashboardPage({
                                                                             <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-slate-500 border-b border-slate-100 pb-2 flex items-center gap-2">
                                                                                 <Zap size={16} /> Active Assignments
                                                                             </h3>
-                                                                            <div className="space-y-3">{activeItems.map(renderAssignment)}</div>
+                                                                            <div className="space-y-3">{activeItems.map((a: any) => <AssignmentRow key={a.id} variant="student" title={a.title} statusLabel={a.statusLabel || ''} metadata={a.className || ''} onClick={() => {}} studentProgress={{ value: typeof a.progress === 'number' ? a.progress : 0, goal: 100 }} />)}</div>
                                                                         </div>
                                                                     )}
                                                                     {completedItems.length > 0 && (
@@ -1757,7 +1757,7 @@ export default function StudentDashboardPage({
                                                                             <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-emerald-600 border-b border-slate-100 pb-2 flex items-center gap-2">
                                                                                 <CheckCircle2 size={16} /> Completed
                                                                             </h3>
-                                                                            <div className="space-y-3">{completedItems.map(renderAssignment)}</div>
+                                                                            <div className="space-y-3">{completedItems.map((a: any) => <AssignmentRow key={a.id} variant="student" title={a.title} statusLabel={a.statusLabel || ''} metadata={a.className || ''} onClick={() => {}} studentProgress={{ value: typeof a.progress === 'number' ? a.progress : 0, goal: 100 }} />)}</div>
                                                                         </div>
                                                                     )}
                                                                 </div>

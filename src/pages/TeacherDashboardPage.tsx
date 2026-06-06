@@ -1158,7 +1158,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     const filteredReviewItems = React.useMemo(() => {
         return reviewItems.filter((item) => {
             const classMatch = reviewClassFilter === null || reviewClassFilter === 'all' || item.className === reviewClassFilter;
-            const typeMatch = reviewTypeFilter === 'all' || (reviewTypeFilter === 'mission' && item.type === 'mission') || (reviewTypeFilter === 'standard' && item.type !== 'mission');
+            const typeMatch = reviewTypeFilter === 'all' || (reviewTypeFilter === 'mission' && (item as any).type === 'mission') || (reviewTypeFilter === 'standard' && (item as any).type !== 'mission');
             
             let statusCategory = 'active';
             if (item.needsAttention) {

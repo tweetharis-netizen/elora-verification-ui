@@ -59,7 +59,7 @@ export default function CopilotSidebar({
             </h3>
             {selectedClass ? (
               <p className="text-[11px] font-medium text-slate-500 dark:text-white/60 truncate">
-                {selectedClass.name} • {basics.topic || 'General'} {basics.estimatedDuration ? ` • ${basics.estimatedDuration} min` : ''}
+                {selectedClass.name} • {basics.topic || 'General'} {false ? '' : ''}
               </p>
             ) : (
               <p className="text-[11px] font-medium text-slate-500 dark:text-white/60 truncate">AI Teaching Assistant</p>

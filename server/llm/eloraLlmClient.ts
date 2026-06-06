@@ -3,7 +3,8 @@ type EloraMessageRole = 'system' | 'user' | 'assistant';
 export type EloraAgentName =
   | 'assignment-objectives'
   | 'assignment-tasks'
-  | 'assignment-quality';
+  | 'assignment-quality'
+  | 'wizard-copilot';
 
 export type EloraLlmCallOptions = {
   agentName: EloraAgentName;
@@ -45,6 +46,10 @@ const AGENT_DEFAULTS: Record<EloraAgentName, AgentModelDefaults> = {
     temperature: 0.3,
     maxTokens: 450,
   },
+  'wizard-copilot': {
+    temperature: 0.35,
+    maxTokens: 1400,
+  },
 };
 
 const normalizeProvider = (): string => (process.env.ELORA_LLM_PROVIDER || '').trim().toLowerCase();
@@ -77,6 +82,10 @@ const resolveModel = ({
 
   if (agentName === 'assignment-tasks') {
     return readModelEnv(['ELORA_LLM_MODEL_ASSIGNMENT_TASKS', 'ELORA_LLM_MODEL']);
+  }
+
+  if (agentName === 'wizard-copilot') {
+    return readModelEnv(['ELORA_LLM_MODEL_WIZARD_COPILOT', 'ELORA_LLM_MODEL']);
   }
 
   return readModelEnv(['ELORA_LLM_MODEL_ASSIGNMENT_QUALITY', 'ELORA_LLM_MODEL']);
@@ -322,6 +331,26 @@ const callMock = ({ agentName }: { agentName: EloraAgentName }): string => {
         'Check that student-facing instructions use plain language — avoid jargon where possible.',
         'If the total estimated time exceeds 45 minutes, consider splitting the assignment across two sessions.',
       ],
+    });
+  }
+
+  if (agentName === 'wizard-copilot') {
+    return JSON.stringify({
+      step: 'OBJECTIVES',
+      actionType: 'objectives',
+      needsClarification: false,
+      clarifyingQuestion: null,
+      suggestions: {
+        objectives: [
+          { text: 'Students will be able to explain key ideas using clear examples.' },
+          { text: 'Students will compare at least two strategies and justify their choice.' },
+          { text: 'Students will apply learning to a real-world scenario and reflect on their process.' },
+        ],
+        tasks: [],
+        mission: null,
+        reviewNotes: [],
+      },
+      metadata: { adapted: false, adaptationReason: null, confidence: 'high' },
     });
   }
 

@@ -19,11 +19,11 @@ export type ThemeTokens = {
 };
 
 export const lightTheme: ThemeTokens = {
-  appBg: '#fdfbf5',
-  appBgMuted: '#f7f5ed',
+  appBg: '#ffffff',
+  appBgMuted: '#f8fafc',
   cardBg: '#ffffff',
   cardBgMuted: '#f8fafc',
-  cardBorder: '#eae7dd',
+  cardBorder: '#e2e8f0',
   sidebarSurface: '#0f172a',
   sidebarText: '#f8fafc',
   textPrimary: '#111827',

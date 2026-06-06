@@ -5,6 +5,7 @@ export const USE_CASE_VALUES: UseCase[] = [
   'teacher_planning',
   'teacher_unit_planner',
   'teacher_data_triage',
+  'teacher_wizard_copilot',
   'student_chat',
   'student_study_help',
   'student_study_mode',
@@ -43,6 +44,12 @@ export const USE_CASE_CONFIG: Record<UseCase, UseCaseConfig> = {
     model: 'gemini-1.5-flash',
     maxTokens: 1000,
     temperature: 0.3,
+  },
+  teacher_wizard_copilot: {
+    provider: 'gemini',
+    model: 'gemini-1.5-flash',
+    maxTokens: 1400,
+    temperature: 0.35,
   },
   student_chat: {
     provider: 'groq',

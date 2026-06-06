@@ -50,9 +50,66 @@ test('registry resolves the expected phase-1 skills', () => {
   const studentSkills = getActiveSkillsForContext('student', 'student_study_help');
   const parentSkills = getActiveSkillsForContext('parent', 'parent_chat');
 
-  assert.deepEqual(teacherSkills.map((skill) => skill.id), ['elora-teacher-pedagogy']);
+  assert.deepEqual(teacherSkills.map((skill) => skill.id), [
+    'elora-teacher-pedagogy',
+    'elora-teacher-assignment-planner',
+    'elora-teacher-differentiation',
+    'elora-teacher-mission-builder',
+    'elora-teacher-adaptive-copilot',
+  ]);
+
+  const planningSkills = getActiveSkillsForContext('teacher', 'teacher_planning');
+  assert.ok(planningSkills.some(s => s.id === 'elora-teacher-assignment-planner'));
+  assert.ok(planningSkills.some(s => s.id === 'elora-teacher-differentiation'));
+  assert.ok(planningSkills.some(s => s.id === 'elora-teacher-mission-builder'));
+  assert.ok(planningSkills.some(s => s.id === 'elora-teacher-adaptive-copilot'));
+
   assert.deepEqual(studentSkills.map((skill) => skill.id), ['elora-student-socratic-tutor']);
   assert.deepEqual(parentSkills.map((skill) => skill.id), ['elora-parent-plain-language']);
+});
+
+// ── Adaptive Copilot Skill Registry ──────────────────────────────────────────
+
+test('adaptive copilot skill is registered for teacher_wizard_copilot use-case', () => {
+  const skills = getActiveSkillsForContext('teacher', 'teacher_wizard_copilot');
+  assert.ok(skills.some(s => s.id === 'elora-teacher-adaptive-copilot'),
+    'teacher_wizard_copilot should include elora-teacher-adaptive-copilot');
+  assert.ok(skills.some(s => s.id === 'elora-teacher-objectives-refiner'));
+  assert.ok(skills.some(s => s.id === 'elora-teacher-tasks-time-aware'));
+  assert.ok(skills.some(s => s.id === 'elora-teacher-mission-grounded'));
+  assert.ok(skills.some(s => s.id === 'elora-teacher-review-coach'));
+});
+
+test('adaptive copilot skill is registered for teacher_planning use-case', () => {
+  const skills = getActiveSkillsForContext('teacher', 'teacher_planning');
+  assert.ok(skills.some(s => s.id === 'elora-teacher-adaptive-copilot'),
+    'teacher_planning should include elora-teacher-adaptive-copilot');
+});
+
+test('adaptive copilot skill is registered for teacher_chat use-case', () => {
+  const skills = getActiveSkillsForContext('teacher', 'teacher_chat');
+  assert.ok(skills.some(s => s.id === 'elora-teacher-adaptive-copilot'),
+    'teacher_chat should include elora-teacher-adaptive-copilot');
+});
+
+test('adaptive copilot skill is NOT present for student roles', () => {
+  const skills = getActiveSkillsForContext('student', 'student_chat');
+  assert.ok(!skills.some(s => s.id === 'elora-teacher-adaptive-copilot'),
+    'student_chat should NOT include elora-teacher-adaptive-copilot');
+});
+
+test('adaptive copilot skill is NOT present for parent roles', () => {
+  const skills = getActiveSkillsForContext('parent', 'parent_chat');
+  assert.ok(!skills.some(s => s.id === 'elora-teacher-adaptive-copilot'),
+    'parent_chat should NOT include elora-teacher-adaptive-copilot');
+});
+
+test('adaptive copilot skill is NOT present for student_study_mode use-case', () => {
+  const skills = getActiveSkillsForContext('teacher', 'student_study_mode' as any);
+  // teacher doesn't map to student_study_mode — registry should return teacher skills that match
+  const studentStudy = getActiveSkillsForContext('student', 'student_study_mode');
+  assert.ok(!studentStudy.some(s => s.id === 'elora-teacher-adaptive-copilot'),
+    'student_study_mode should NOT include elora-teacher-adaptive-copilot');
 });
 
 test('teacher registry still resolves pedagogy skill id for teacher_chat', () => {
@@ -247,4 +304,27 @@ test('parent prompt includes Coping & Support Patterns and Out-of-scope sections
 
   assert.ok(prompt.includes('Coping & Support Patterns'));
   assert.ok(prompt.includes('Out-of-scope questions'));
+});
+
+// ── Web Research ──────────────────────────────────────────────────────────────
+
+test('prompt includes web research instructions when ENABLE_WEB_RESEARCH and shouldUseWebSearch are true', () => {
+  const prompt = buildSystemPrompt({
+    role: 'teacher',
+    useCase: 'teacher_chat',
+    context: { shouldUseWebSearch: true, ENABLE_WEB_RESEARCH: true },
+  });
+
+  assert.match(prompt, /Web-search eligibility hint:/);
+  assert.match(prompt, /<call_web_search>/);
+});
+
+test('prompt does not include web research instructions when ENABLE_WEB_RESEARCH is false', () => {
+  const prompt = buildSystemPrompt({
+    role: 'teacher',
+    useCase: 'teacher_chat',
+    context: { shouldUseWebSearch: true, ENABLE_WEB_RESEARCH: false },
+  });
+
+  assert.doesNotMatch(prompt, /<call_web_search>/);
 });

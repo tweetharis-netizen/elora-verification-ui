@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { UserRole } from '../lib/llm/types';
 import { loadSettings } from '../services/settingsService';
 import { darkTheme, lightTheme, ThemeName, ThemeTokens } from './colors';
@@ -31,6 +32,9 @@ function applyThemeToDocument(themeName: ThemeName, theme: ThemeTokens) {
 }
 
 export function ThemeProvider({ role, children }: { role?: UserRole | null; children: React.ReactNode }) {
+  const location = useLocation();
+  const isPublicRoute = ['/', '/login', '/signup', '/forgot-password', '/our-story', '/verify'].includes(location.pathname) || location.pathname.startsWith('/auth');
+
   const [preferredTheme, setPreferredTheme] = useState<ThemePreference>(() => {
     if (!role) return 'light';
     return loadSettings(role).preferredTheme ?? 'light';
@@ -91,19 +95,20 @@ export function ThemeProvider({ role, children }: { role?: UserRole | null; chil
     };
   }, [preferredTheme]);
 
-  const theme = themeName === 'dark' ? darkTheme : lightTheme;
+  const effectiveThemeName = isPublicRoute ? 'light' : themeName;
+  const theme = effectiveThemeName === 'dark' ? darkTheme : lightTheme;
 
   useEffect(() => {
-    applyThemeToDocument(themeName, theme);
-  }, [themeName, theme]);
+    applyThemeToDocument(effectiveThemeName, theme);
+  }, [effectiveThemeName, theme]);
 
   const value = useMemo(
     () => ({
-      themeName,
+      themeName: effectiveThemeName,
       theme,
       preferredTheme,
     }),
-    [themeName, theme, preferredTheme],
+    [effectiveThemeName, theme, preferredTheme],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

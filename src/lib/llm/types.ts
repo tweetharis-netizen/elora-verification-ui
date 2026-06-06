@@ -12,7 +12,15 @@ export type EloraRole = UserRole;
 export type EloraSkillId =
   | 'elora-teacher-pedagogy'
   | 'elora-student-socratic-tutor'
-  | 'elora-parent-plain-language';
+  | 'elora-parent-plain-language'
+  | 'elora-teacher-assignment-planner'
+  | 'elora-teacher-differentiation'
+  | 'elora-teacher-mission-builder'
+  | 'elora-teacher-adaptive-copilot'
+  | 'elora-teacher-objectives-refiner'
+  | 'elora-teacher-tasks-time-aware'
+  | 'elora-teacher-mission-grounded'
+  | 'elora-teacher-review-coach';
 
 export interface EloraSkillConfig {
   id: EloraSkillId;
@@ -46,6 +54,7 @@ export type UseCase =
   | 'teacher_planning'
   | 'teacher_unit_planner'
   | 'teacher_data_triage'
+  | 'teacher_wizard_copilot'
   | 'student_chat'
   | 'student_study_help'
   | 'student_study_mode'

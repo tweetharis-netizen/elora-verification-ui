@@ -97,7 +97,12 @@ export const getChildSummary = async (req: AuthRequest, res: Response) => {
                 title: assignment?.title || 'Unknown Assignment',
                 subject: classroom?.name || 'Unknown Subject',
                 dueDate: assignment?.dueDate ? `Due ${assignment.dueDate}` : 'No Date',
-                status: displayStatus
+                status: displayStatus,
+                missionType: assignment?.missionType,
+                difficulty: assignment?.difficulty,
+                rewardXp: assignment?.reward?.xp,
+                rewardBadge: assignment?.reward?.badge,
+                rewardLabel: assignment?.reward?.label,
             };
         });
 
@@ -127,7 +132,12 @@ export const getChildSummary = async (req: AuthRequest, res: Response) => {
                 type: assignment?.gamePackId ? 'GamePack' : 'Assignment',
                 score: scoreStr,
                 date: playDate,
-                status: 'Completed'
+                status: 'Completed',
+                missionType: assignment?.missionType,
+                difficulty: assignment?.difficulty,
+                rewardXp: assignment?.reward?.xp,
+                rewardBadge: assignment?.reward?.badge,
+                rewardLabel: assignment?.reward?.label,
             };
         });
 
@@ -223,7 +233,8 @@ export const getChildSummary = async (req: AuthRequest, res: Response) => {
   const upcomingRaw = sqliteDb.prepare(`
     SELECT 
       aa.id, a.title, c.name as subject,
-      a.due_date, aa.status
+      a.due_date, aa.status,
+      a.mission_type, a.difficulty, a.reward_xp, a.reward_badge, a.reward_label
     FROM assignment_attempts aa
     JOIN assignments a ON a.id = aa.assignment_id
     JOIN classes c ON c.id = a.class_id
@@ -238,7 +249,8 @@ export const getChildSummary = async (req: AuthRequest, res: Response) => {
   const recentActivityRaw = sqliteDb.prepare(`
     SELECT 
       aa.id, a.title, c.name as subject,
-      aa.score, aa.submitted_at, aa.status
+      aa.score, aa.submitted_at, aa.status,
+      a.mission_type, a.difficulty, a.reward_xp, a.reward_badge, a.reward_label
     FROM assignment_attempts aa
     JOIN assignments a ON a.id = aa.assignment_id
     JOIN classes c ON c.id = a.class_id
@@ -319,6 +331,11 @@ export const getChildSummary = async (req: AuthRequest, res: Response) => {
       subject: r.subject,
       dueDate: new Date(r.due_date) < now ? 'Overdue' : `Due ${r.due_date}`,
       status: new Date(r.due_date) < now ? 'Overdue' : 'On track',
+      missionType: r.mission_type || undefined,
+      difficulty: r.difficulty || undefined,
+      rewardXp: r.reward_xp !== null ? r.reward_xp : undefined,
+      rewardBadge: r.reward_badge || undefined,
+      rewardLabel: r.reward_label || undefined,
     })),
     recentActivity: recentActivityRaw.map(r => ({
       id: r.id,
@@ -332,6 +349,11 @@ export const getChildSummary = async (req: AuthRequest, res: Response) => {
             { day: 'numeric', month: 'short', year: 'numeric' })
         : 'Unknown',
       status: 'Completed',
+      missionType: r.mission_type || undefined,
+      difficulty: r.difficulty || undefined,
+      rewardXp: r.reward_xp !== null ? r.reward_xp : undefined,
+      rewardBadge: r.reward_badge || undefined,
+      rewardLabel: r.reward_label || undefined,
     })),
     weakTopics,
     subjectScores: subjectScoresRaw.map(s => ({

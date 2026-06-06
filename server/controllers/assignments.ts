@@ -47,6 +47,20 @@ export const getAssignments = (req: AuthRequest, res: Response) => {
     statusLabel: r.status === 'draft' ? 'DRAFT' : 
                  new Date(r.due_date) < new Date() ? 'OVERDUE' : 'DUE SOON',
     count: `${r.submitted_count} / ${r.total_students} submitted`,
+    missionType: r.mission_type || undefined,
+    difficulty: r.difficulty || undefined,
+    reward: r.reward_xp ? {
+      xp: r.reward_xp,
+      badge: r.reward_badge || undefined,
+      label: r.reward_label,
+    } : undefined,
+    standardIds: r.standard_ids ? (() => {
+      try {
+        return JSON.parse(r.standard_ids);
+      } catch {
+        return [];
+      }
+    })() : undefined,
   }));
 
   res.json(result);
@@ -99,6 +113,10 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
     tasks,
     taskObjectives,
     attachments,
+    missionType,
+    difficulty,
+    reward,
+    standardIds,
   } = req.body;
 
   const normalizedObjectives = Array.isArray(objectives) ? objectives : [];
@@ -128,7 +146,11 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
       isPublished,
         createdAt: new Date().toISOString(),
       status: isPublished ? 'warning' : 'info',
-      statusLabel: isPublished ? 'DUE SOON' : 'DRAFT'
+      statusLabel: isPublished ? 'DUE SOON' : 'DRAFT',
+      missionType: missionType || undefined,
+      difficulty: difficulty || undefined,
+      reward: reward || undefined,
+      standardIds: standardIds || undefined,
     };
 
     db.assignments.push(newAssignment);
@@ -168,8 +190,9 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   const status = publish ? 'published' : 'draft';
   const insertAssignment = sqliteDb.prepare(`
     INSERT INTO assignments 
-      (id, class_id, teacher_id, title, description, game_pack_id, subject, level, estimated_duration_minutes, source_material, due_date, status)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (id, class_id, teacher_id, title, description, game_pack_id, subject, level, estimated_duration_minutes, source_material, due_date, status,
+       mission_type, difficulty, reward_xp, reward_badge, reward_label, standard_ids)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   const insertObjective = sqliteDb.prepare(`
@@ -217,6 +240,12 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
         typeof sourceMaterial === 'string' ? sourceMaterial : null,
         dueDate,
         status,
+        typeof missionType === 'string' ? missionType : null,
+        typeof difficulty === 'string' ? difficulty : null,
+        reward && typeof reward.xp === 'number' ? reward.xp : null,
+        reward && typeof reward.badge === 'string' ? reward.badge : null,
+        reward && typeof reward.label === 'string' ? reward.label : null,
+        Array.isArray(standardIds) ? JSON.stringify(standardIds) : null,
       );
 
       for (const objective of normalizedObjectives) {
@@ -307,6 +336,20 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
     statusLabel: assignment.status === 'published' ? 'DUE SOON' : 'DRAFT',
     count: `${studentCount.count} students assigned`,
     createdAt: assignment.created_at,
+    missionType: assignment.mission_type || undefined,
+    difficulty: assignment.difficulty || undefined,
+    reward: assignment.reward_xp ? {
+      xp: assignment.reward_xp,
+      badge: assignment.reward_badge || undefined,
+      label: assignment.reward_label,
+    } : undefined,
+    standardIds: assignment.standard_ids ? (() => {
+      try {
+        return JSON.parse(assignment.standard_ids);
+      } catch {
+        return [];
+      }
+    })() : undefined,
   });
 };
 
@@ -459,7 +502,11 @@ export const getStudentAssignments = (req: AuthRequest, res: Response) => {
             dueDate: assignment?.dueDate,
             status: attempt.status,
             bestScore,
-            maxScore
+            maxScore,
+            missionType: (assignment as any)?.missionType,
+            difficulty: (assignment as any)?.difficulty,
+            reward: (assignment as any)?.reward,
+            standardIds: (assignment as any)?.standardIds,
         };
     }).filter(a => a.assignmentId);
 
@@ -511,6 +558,12 @@ export const getStudentAssignments = (req: AuthRequest, res: Response) => {
       a.title,
       a.due_date,
       a.game_pack_id,
+      a.mission_type,
+      a.difficulty,
+      a.reward_xp,
+      a.reward_badge,
+      a.reward_label,
+      a.standard_ids,
       c.name as class_name
     FROM assignment_attempts aa
     JOIN assignments a ON a.id = aa.assignment_id
@@ -551,6 +604,20 @@ export const getStudentAssignments = (req: AuthRequest, res: Response) => {
       statusLabel,
       bestScore: r.score,
       maxScore: r.score !== null ? 100 : null,
+      missionType: r.mission_type || undefined,
+      difficulty: r.difficulty || undefined,
+      reward: r.reward_xp ? {
+        xp: r.reward_xp,
+        badge: r.reward_badge || undefined,
+        label: r.reward_label,
+      } : undefined,
+      standardIds: r.standard_ids ? (() => {
+        try {
+          return JSON.parse(r.standard_ids);
+        } catch {
+          return [];
+        }
+      })() : undefined,
     };
   });
 

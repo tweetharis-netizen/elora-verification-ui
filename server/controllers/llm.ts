@@ -104,6 +104,11 @@ const USE_CASE_SUGGESTIONS: Record<UseCase, string[]> = {
     'Summarise the key facts in simple terms.',
     'List what additional data would improve confidence.',
   ],
+  teacher_wizard_copilot: [
+    'Suggest different objectives.',
+    'Make the tasks harder.',
+    'Add an exit ticket.',
+  ],
 };
 
 const extractLastUserMessage = (messages: LLMMessage[]): string => {

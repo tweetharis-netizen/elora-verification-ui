@@ -27,6 +27,7 @@ interface AssignmentTasksStepProps {
   onSuggestTasksPlan: () => void | Promise<void>;
   isSuggestTasksLoading?: boolean;
   suggestTasksError?: string | null;
+  hideAiSuggestions?: boolean;
 }
 
 const toOneLine = (value: string) => {
@@ -57,6 +58,7 @@ export default function AssignmentTasksStep({
   onSuggestTasksPlan,
   isSuggestTasksLoading = false,
   suggestTasksError = null,
+  hideAiSuggestions = false,
 }: AssignmentTasksStepProps) {
   const taskTitleRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
@@ -127,26 +129,28 @@ export default function AssignmentTasksStep({
         <p className="text-xs text-slate-500">Be specific - students should know exactly what to do for each task.</p>
 
         {/* ── Generate task plan ── */}
-        <div className="mt-3">
-          <button
-            type="button"
-            id="btn-generate-task-plan"
-            onClick={() => void onSuggestTasksPlan()}
-            disabled={isSuggestTasksLoading}
-            className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
-              isSuggestTasksLoading
-                ? 'cursor-not-allowed border-emerald-200 bg-emerald-50 text-emerald-400'
-                : 'border-emerald-500 bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 active:bg-emerald-800'
-            }`}
-          >
-            <Sparkles size={14} className={isSuggestTasksLoading ? 'animate-pulse' : ''} />
-            {isSuggestTasksLoading ? 'Generating…' : 'Generate task plan'}
-          </button>
+        {!hideAiSuggestions && (
+          <div className="mt-3">
+            <button
+              type="button"
+              id="btn-generate-task-plan"
+              onClick={() => void onSuggestTasksPlan()}
+              disabled={isSuggestTasksLoading}
+              className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
+                isSuggestTasksLoading
+                  ? 'cursor-not-allowed border-emerald-200 bg-emerald-50 text-emerald-400'
+                  : 'border-emerald-500 bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 active:bg-emerald-800'
+              }`}
+            >
+              <Sparkles size={14} className={isSuggestTasksLoading ? 'animate-pulse' : ''} />
+              {isSuggestTasksLoading ? 'Generating…' : 'Generate task plan'}
+            </button>
 
-          {suggestTasksError && (
-            <p className="mt-2 text-xs text-amber-700">{suggestTasksError}</p>
-          )}
-        </div>
+            {suggestTasksError && (
+              <p className="mt-2 text-xs text-amber-700">{suggestTasksError}</p>
+            )}
+          </div>
+        )}
 
         {/* ── Quick-add buttons ── */}
         <div className="mt-3 flex flex-wrap gap-2">

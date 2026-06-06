@@ -7,6 +7,8 @@ export type AssignmentTaskPlanAgentInput = {
   subject?: string | null;
   level?: string | null;
   objectives?: string[]; // text-only, optional but recommended
+  className?: string | null;
+  studentCount?: number | null;
 };
 
 export type AgentTaskType = 'warmup' | 'main' | 'reflection';
@@ -139,13 +141,16 @@ const buildSystemPrompt = (): string =>
     'Return ONLY a JSON object with a "tasks" array. Do not include any markdown, code fences, or explanation.',
   ].join(' ');
 
-const buildUserPrompt = (input: AssignmentTaskPlanAgentInput): string => {
+export const buildUserPrompt = (input: AssignmentTaskPlanAgentInput): string => {
   const lines: string[] = [
     'Design a task plan for this assignment:',
     `Topic / unit: ${input.topic}`,
     `Subject: ${input.subject?.trim() || 'Not provided'}`,
     `Level / grade: ${input.level?.trim() || 'Not provided'}`,
   ];
+  if (input.className) {
+    lines.push(`Classroom: ${input.className} (${input.studentCount ?? 0} students)`);
+  }
 
   if (input.objectives && input.objectives.length > 0) {
     lines.push('Learning objectives:');
@@ -157,6 +162,7 @@ const buildUserPrompt = (input: AssignmentTaskPlanAgentInput): string => {
   lines.push(
     '',
     'Make every task explicitly tied to the topic and subject for this assignment.',
+    input.className ? `Tailor the tasks and instructions for the class "${input.className}".` : 'Tailor the tasks and instructions for your class.',
     'Keep instructions to 2 to 4 short sentences in student-friendly language.',
     'Use 5 to 20 minutes per task, and avoid grading language.',
     'Return ONLY a JSON object in this exact format:',

@@ -61,13 +61,7 @@ export const navigationConfig: Record<EloraRole, NavItem[]> = {
       icon: FileText,
       isActive: (p, h, isDemo) => p === getDashboardPath('teacher', isDemo) && h === '#assignments'
     },
-    { 
-      id: 'practice', 
-      label: 'Practice', 
-      href: (isDemo) => getDashboardPath('teacher', isDemo) + '#practice', 
-      icon: Target,
-      isActive: (p, h, isDemo) => p === getDashboardPath('teacher', isDemo) && h === '#practice'
-    },
+
     { 
       id: 'students', 
       label: 'Students', 

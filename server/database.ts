@@ -230,6 +230,12 @@ ensureAssignmentColumn('subject', 'TEXT');
 ensureAssignmentColumn('level', 'TEXT');
 ensureAssignmentColumn('estimated_duration_minutes', 'INTEGER');
 ensureAssignmentColumn('source_material', 'TEXT');
+ensureAssignmentColumn('mission_type', 'TEXT');
+ensureAssignmentColumn('difficulty', 'TEXT');
+ensureAssignmentColumn('reward_xp', 'INTEGER');
+ensureAssignmentColumn('reward_badge', 'TEXT');
+ensureAssignmentColumn('reward_label', 'TEXT');
+ensureAssignmentColumn('standard_ids', 'TEXT');
 
 // Seed
 sqliteDb.prepare(`

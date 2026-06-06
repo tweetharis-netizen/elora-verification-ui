@@ -11,7 +11,8 @@ import {
   teacherCopilotSystemPrompt,
 } from '../../src/lib/llm/prompt.js';
 import { getActiveSkillsForContext } from '../../src/lib/llm/skills.js';
-import { isTeacherSkillsEnabled } from '../config/featureFlags.js';
+import { isTeacherSkillsEnabled, isWebResearchEnabled } from '../config/featureFlags.js';
+import { performWebResearch } from '../tools/webResearch.js';
 import type { AuthRequest } from '../middleware/auth.js';
 import { buildTeacherClassContextText } from '../services/teacherClassContext.js';
 import { getTeacherClassInsights, getStudentClassInsights, getParentClassInsights } from '../insights/classInsights.js';
@@ -721,12 +722,7 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
       }));
     }
 
-    const response = await llmRouter({
-      role: userRole,
-      useCase: resolvedUseCase,
-      messages,
-      userId: authUser.id,
-      context: {
+    const routerContext = {
         source,
         rolePromptSnippet,
         contextMeta: contextMetaWithSkills,
@@ -741,10 +737,51 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
         fileAttachments: normalizedFileAttachments,
         userProfile: buildUserProfileFromContextMeta(userRole, normalizedContextMeta),
         userName: resolvedUserName,
-      },
+      };
+
+    let response = await llmRouter({
+      role: userRole,
+      useCase: resolvedUseCase,
+      messages,
+      userId: authUser.id,
+      context: routerContext,
     });
 
     let finalOutput = response.content;
+
+    // Web Search Interception
+    if (isWebResearchEnabled()) {
+      const webSearchRegex = /<call_web_search>(.*?)<\/call_web_search>/i;
+      const match = finalOutput.match(webSearchRegex);
+      
+      if (match) {
+        const query = match[1];
+        try {
+          const results = await performWebResearch(query);
+          const resultsText = results.length > 0 
+            ? results.map(r => `Source: ${r.source} (${r.url})\nSnippet: ${r.snippet}`).join('\n\n')
+            : 'No results found.';
+          
+          const newMessages = [
+            ...messages,
+            { role: 'assistant' as const, content: finalOutput },
+            { role: 'user' as const, content: `Web Search Results for "${query}":\n${resultsText}\n\nPlease synthesize this into your final answer.` }
+          ];
+          
+          response = await llmRouter({
+            role: userRole,
+            useCase: resolvedUseCase,
+            messages: newMessages,
+            userId: authUser.id,
+            context: routerContext,
+          });
+          finalOutput = response.content;
+        } catch (err) {
+          console.error('[askEloraHandler] Web search tool failed:', err);
+          finalOutput = finalOutput.replace(webSearchRegex, '') + "\n\n*(Note: I tried to search the web for more information, but the search tool is currently unavailable.)*";
+        }
+      }
+    }
 
     // ── Fallback for empty/invalid responses ──────────────────────────────────
     if (!finalOutput || finalOutput.trim().length === 0) {

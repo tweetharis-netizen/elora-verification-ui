@@ -124,9 +124,10 @@ export default function SettingsPage({ role }: SettingsPageProps) {
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8 pb-20 pt-6 px-4 sm:px-6">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="h-full overflow-y-auto custom-scrollbar">
+      <div className="max-w-5xl mx-auto space-y-8 pb-20 pt-6 px-4 sm:px-6">
+        {/* Header */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-[var(--elora-text-strong)] tracking-tight flex items-center gap-3">
             <SettingsIcon className="text-[var(--elora-text-strong)]" size={32} />
@@ -424,6 +425,7 @@ export default function SettingsPage({ role }: SettingsPageProps) {
           </div>
         </div>
       </div>
+    </div>
     </div>
   );
 }

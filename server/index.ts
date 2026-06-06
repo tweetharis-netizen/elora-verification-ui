@@ -26,6 +26,7 @@ import geminiRoutes from './routes/geminiRoutes.js';
 import authRoutes from './routes/auth.routes.js';
 import waitlistRoutes from './routes/waitlist.routes.js';
 import filesRoutes from './routes/files.routes.js';
+import standardsRoutes from './routes/standards.routes.js';
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -49,6 +50,7 @@ app.use('/api/notifications', notificationsRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/waitlist', waitlistRoutes);
 app.use('/api/files', filesRoutes);
+app.use('/api/standards', standardsRoutes);
 
 app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);

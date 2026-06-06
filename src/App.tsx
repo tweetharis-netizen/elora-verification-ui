@@ -13,7 +13,6 @@ import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import TeacherDashboardPage from './pages/TeacherDashboardPage';
 import TeacherClassroomPage from './pages/TeacherClassroomPage';
 import TeacherCopilotPage from './pages/TeacherCopilotPage';
-import TeacherPracticePage from './pages/TeacherPracticePage';
 import TeacherAssignmentCreatePage from './pages/TeacherAssignmentCreatePage';
 import StudentCopilotPage from './pages/StudentCopilotPage';
 import StudentDashboardPage from './pages/StudentDashboardPage';
@@ -811,7 +810,7 @@ export default function App() {
           <Route path="classes" element={<TeacherDashboardPage activeTab="classes" embeddedInShell />} />
           <Route path="assignments" element={<TeacherDashboardPage activeTab="assignments" embeddedInShell />} />
           <Route path="assignments/new" element={<TeacherAssignmentCreatePage />} />
-          <Route path="practice" element={<TeacherPracticePage />} />
+          <Route path="missions/new" element={<Navigate to="assignments/new" replace />} />
           <Route path="class/:classId" element={<TeacherClassroomPage embeddedInShell />} />
           <Route path="copilot" element={<TeacherCopilotPage embeddedInShell />} />
           <Route path="settings" element={<SettingsPage role="teacher" />} />
@@ -841,7 +840,7 @@ export default function App() {
             <Route path="/teacher/classes" element={<TeacherDashboardPage activeTab="classes" embeddedInShell />} />
             <Route path="/teacher/assignments" element={<TeacherDashboardPage activeTab="assignments" embeddedInShell />} />
             <Route path="/teacher/assignments/new" element={<TeacherAssignmentCreatePage />} />
-            <Route path="/teacher/practice" element={<TeacherPracticePage />} />
+            <Route path="/teacher/missions/new" element={<Navigate to="/teacher/assignments/new" replace />} />
             <Route path="/teacher/classes/:classId" element={<TeacherClassroomPage embeddedInShell />} />
             <Route path="/teacher/work" element={<Navigate to="/dashboard/teacher" replace />} />
             <Route path="/teacher/copilot" element={<TeacherCopilotPage embeddedInShell />} />

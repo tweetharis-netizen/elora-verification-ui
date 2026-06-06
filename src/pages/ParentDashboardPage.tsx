@@ -71,7 +71,7 @@ import {
     demoChildSummary
 } from '../demo/demoParentScenarioA';
 import { ClassSummaryCard } from '../components/ClassSummaryCard';
-import { AssignmentLifecycleTabs, AssignmentLifecycleFilter } from '../components/assignments/AssignmentLifecycleTabs';
+import { AssignmentFilterBar, StatusFilterOption, TypeFilterOption } from '../components/assignments/AssignmentFilterBar';
 import { AssignmentSearchBar } from '../components/assignments/AssignmentSearchBar';
 import { AssignmentRowBase } from '../components/assignments/AssignmentRowBase';
 
@@ -670,7 +670,9 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
     });
     const [eloraError, setEloraError] = useState<string | null>(null);
     const [activityFilter, setActivityFilter] = useState('All');
-    const [parentAssignmentStatusFilter, setParentAssignmentStatusFilter] = useState<AssignmentLifecycleFilter>('all');
+    const [parentAssignmentStatusFilter, setParentAssignmentStatusFilter] = useState<StatusFilterOption>('all');
+    const [parentAssignmentTypeFilter, setParentAssignmentTypeFilter] = useState<TypeFilterOption>('all');
+    const [parentAssignmentClassFilter, setParentAssignmentClassFilter] = useState<string | null>(null);
     const [msgTab, setMsgTab] = useState('Messages');
     const [parentAssignmentSearchQuery, setParentAssignmentSearchQuery] = useState('');
     const [nudgeOpen, setNudgeOpen] = useState(false);
@@ -1127,10 +1129,11 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                             }}
                             collapsed={!isSidebarOpen}
                             theme={sidebarTheme}
+                            className={isSidebarOpen ? "justify-center" : ""}
                         />
                         <button
                             onClick={() => setIsSignOutOpen(true)}
-                            className={`flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors ${!isSidebarOpen ? 'justify-center' : ''}`}
+                            className={`flex w-full items-center justify-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors`}
                             title={!isSidebarOpen ? "Sign out" : undefined}
                         >
                             <LogOut size={20} className="shrink-0" />
@@ -1186,6 +1189,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                             <button
                                                 onClick={() => handleOpenNudge()}
                                                 className="px-5 py-2 bg-white text-[#DB844A] rounded-xl font-semibold text-sm shadow-md hover:shadow-lg hover:scale-[1.02] active:scale-95 transition-all flex items-center gap-2"
+
                                             >
                                                 <Send size={16} />
                                                 Send a Nudge
@@ -1551,48 +1555,106 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                                                 );
                                                             }
 
-                                                            return (
-                                                                <div className="space-y-3">
-                                                                    {filtered.map((item) => {
-                                                                        const statusLower = String(item.status || '').toLowerCase();
-                                                                        let statusType: 'overdue' | 'due_soon' | 'completed' | 'active' | 'attention' = 'active';
-                                                                        if (statusLower.includes('overdue')) statusType = 'overdue';
-                                                                        else if (item.source === 'activity') statusType = 'completed';
-                                                                        else if (statusLower.includes('at_risk') || statusLower.includes('at risk')) statusType = 'attention';
-                                                                        
-                                                                        const parsedScore = Number.parseInt(String(item.score || ''), 10);
-                                                                        const hasNumericScore = Number.isFinite(parsedScore);
+                                                            const renderAssignment = (item: any) => {
+                                                                const statusLower = String(item.status || '').toLowerCase();
+                                                                let statusType: 'overdue' | 'due_soon' | 'completed' | 'active' | 'attention' = 'active';
+                                                                if (statusLower.includes('overdue')) statusType = 'overdue';
+                                                                else if (item.source === 'activity') statusType = 'completed';
+                                                                else if (statusLower.includes('at_risk') || statusLower.includes('at risk')) statusType = 'attention';
+                                                                
+                                                                // check if due soon
+                                                                const dueDate = item.dueDate ? new Date(item.dueDate).getTime() : Number.POSITIVE_INFINITY;
+                                                                if (statusType === 'active' && dueDate <= Date.now() + (48 * 60 * 60 * 1000)) {
+                                                                    statusType = 'due_soon';
+                                                                }
+                                                                
+                                                                const parsedScore = Number.parseInt(String(item.score || ''), 10);
+                                                                const hasNumericScore = Number.isFinite(parsedScore);
 
-                                                                        return (
-                                                                            <AssignmentRowBase
-                                                                                key={item.id}
-                                                                                role="parent"
-                                                                                title={item.title}
-                                                                                typeLabel={item.source === 'activity' ? 'COMPLETED' : 'UPCOMING'}
-                                                                                className={item.subject}
-                                                                                topic={item.title.split(' ')[0]} // Mock topic
-                                                                                status={statusType}
-                                                                                statusLabel={item.status || (item.source === 'activity' ? 'Completed' : 'Active')}
-                                                                                dueDate={item.dueDate}
-                                                                                metrics={{
-                                                                                    label1: 'SCORE',
-                                                                                    value1: hasNumericScore ? `${parsedScore}%` : '--',
-                                                                                    label2: 'AVG. TIME',
-                                                                                    value2: '12m',
-                                                                                    label3: 'STATUS',
-                                                                                    value3: statusType.toUpperCase()
-                                                                                }}
-                                                                                progressPercent={hasNumericScore ? parsedScore : (statusType === 'completed' ? 100 : 30)}
-                                                                                onClick={() => {
-                                                                                    if (item.source === 'activity') {
-                                                                                        void handleActivityClick(item.original);
-                                                                                    } else {
-                                                                                        setActivePage('progress');
-                                                                                    }
-                                                                                }}
-                                                                            />
-                                                                        );
-                                                                    })}
+                                                                return (
+                                                                    <AssignmentRowBase
+                                                                        key={item.id}
+                                                                        role="parent"
+                                                                        title={item.title}
+                                                                        typeLabel={item.source === 'activity' ? 'COMPLETED' : 'UPCOMING'}
+                                                                        className={item.subject}
+                                                                        topic={item.title.split(' ')[0]} // Mock topic
+                                                                        status={statusType}
+                                                                        statusLabel={item.status || (item.source === 'activity' ? 'Completed' : 'Active')}
+                                                                        dueDate={item.dueDate || 'No date'}
+                                                                        metrics={{
+                                                                            label1: 'SCORE',
+                                                                            value1: hasNumericScore ? `${parsedScore}%` : '--',
+                                                                            label2: 'AVG. TIME',
+                                                                            value2: '12m',
+                                                                            label3: 'STATUS',
+                                                                            value3: statusType.toUpperCase()
+                                                                        }}
+                                                                        progressPercent={hasNumericScore ? parsedScore : (statusType === 'completed' ? 100 : 30)}
+                                                                        missionType={item.original?.missionType}
+                                                                        difficulty={item.original?.difficulty}
+                                                                        rewardXp={item.original?.rewardXp}
+                                                                        rewardBadge={item.original?.rewardBadge}
+                                                                        rewardLabel={item.original?.rewardLabel}
+                                                                        onClick={() => {
+                                                                            if (item.source === 'activity') {
+                                                                                void handleActivityClick(item.original);
+                                                                            } else {
+                                                                                setActivePage('progress');
+                                                                            }
+                                                                        }}
+                                                                    />
+                                                                );
+                                                            };
+
+                                                            const getStatusCategory = (item: any) => {
+                                                                const statusLower = String(item.status || '').toLowerCase();
+                                                                if (statusLower.includes('overdue') || statusLower.includes('at_risk') || statusLower.includes('at risk')) return 'overdue';
+                                                                if (item.source === 'activity') return 'completed';
+                                                                const dueDate = item.dueDate ? new Date(item.dueDate).getTime() : Number.POSITIVE_INFINITY;
+                                                                if (dueDate <= Date.now() + (48 * 60 * 60 * 1000)) return 'dueSoon';
+                                                                return 'active';
+                                                            };
+
+                                                            const overdueItems = filtered.filter(a => getStatusCategory(a) === 'overdue');
+                                                            const dueSoonItems = filtered.filter(a => getStatusCategory(a) === 'dueSoon');
+                                                            const activeItems = filtered.filter(a => getStatusCategory(a) === 'active');
+                                                            const completedItems = filtered.filter(a => getStatusCategory(a) === 'completed');
+
+                                                            return (
+                                                                <div className="space-y-8 pb-10">
+                                                                    {overdueItems.length > 0 && (
+                                                                        <div className="space-y-4">
+                                                                            <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-rose-600 border-b border-slate-100 pb-2 flex items-center gap-2">
+                                                                                <AlertCircle size={16} /> Needs Attention
+                                                                            </h3>
+                                                                            <div className="space-y-3">{overdueItems.map(renderAssignment)}</div>
+                                                                        </div>
+                                                                    )}
+                                                                    {dueSoonItems.length > 0 && (
+                                                                        <div className="space-y-4">
+                                                                            <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-amber-600 border-b border-slate-100 pb-2 flex items-center gap-2">
+                                                                                <Clock size={16} /> Due Soon
+                                                                            </h3>
+                                                                            <div className="space-y-3">{dueSoonItems.map(renderAssignment)}</div>
+                                                                        </div>
+                                                                    )}
+                                                                    {activeItems.length > 0 && (
+                                                                        <div className="space-y-4">
+                                                                            <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-slate-500 border-b border-slate-100 pb-2 flex items-center gap-2">
+                                                                                <Zap size={16} /> Active Assignments
+                                                                            </h3>
+                                                                            <div className="space-y-3">{activeItems.map(renderAssignment)}</div>
+                                                                        </div>
+                                                                    )}
+                                                                    {completedItems.length > 0 && (
+                                                                        <div className="space-y-4 opacity-80 hover:opacity-100 transition-opacity">
+                                                                            <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-emerald-600 border-b border-slate-100 pb-2 flex items-center gap-2">
+                                                                                <CheckCircle2 size={16} /> Completed
+                                                                            </h3>
+                                                                            <div className="space-y-3">{completedItems.map(renderAssignment)}</div>
+                                                                        </div>
+                                                                    )}
                                                                 </div>
                                                             );
                                                         })()}

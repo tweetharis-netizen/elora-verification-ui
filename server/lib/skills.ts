@@ -17,18 +17,32 @@ export const loadSkillContent = (skill: EloraSkillConfig): string | null => {
 // ── Teacher ──────────────────────────────────────────────────────────────────
 
 export const buildTeacherPedagogySkillSection = (role: 'teacher' | 'student' | 'parent', useCase: string): string | null => {
-  if (!isTeacherSkillsEnabled() || role !== 'teacher' || useCase !== 'teacher_chat') {
+  if (!isTeacherSkillsEnabled() || role !== 'teacher') {
+    return null;
+  }
+
+  if (useCase !== 'teacher_chat' && useCase !== 'teacher_planning') {
     return null;
   }
 
   const activeSkills = getActiveSkillsForContext(role, useCase);
-  const skill = activeSkills.find((s) => s.id === 'elora-teacher-pedagogy');
-  if (!skill) return null;
+  if (activeSkills.length === 0) return null;
 
-  const skillContent = loadSkillContent(skill);
-  if (!skillContent) return null;
+  const sections: string[] = [];
+  for (const skill of activeSkills) {
+    const skillContent = loadSkillContent(skill);
+    if (skillContent) {
+      sections.push('---');
+      if (skill.id === 'elora-teacher-pedagogy') {
+        sections.push('Elora Teacher Pedagogy Skill:');
+      } else {
+        sections.push(`Elora Teacher Skill: ${skill.id}`);
+      }
+      sections.push(skillContent);
+    }
+  }
 
-  return ['---', 'Elora Teacher Pedagogy Skill:', skillContent].join('\n');
+  return sections.length > 0 ? sections.join('\n') : null;
 };
 
 // ── Student ──────────────────────────────────────────────────────────────────

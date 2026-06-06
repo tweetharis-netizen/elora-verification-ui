@@ -2,6 +2,39 @@ import { Request, Response } from 'express';
 import { generateAssignmentObjectives } from '../agents/assignmentObjectiveAgent.js';
 import { generateAssignmentTaskPlan } from '../agents/assignmentTaskPlanAgent.js';
 import { generateAssignmentQualityFeedback } from '../agents/assignmentQualityAgent.js';
+import { generateAdaptiveCopilotSuggestion } from '../agents/adaptiveCopilotAgent.js';
+import type { WizardActionType, WizardStep } from '../agents/adaptiveCopilotAgent.js';
+import { isAdaptiveCopilotEnabled } from '../config/featureFlags.js';
+import { db } from '../db.js';
+import { sqliteDb } from '../database.js';
+
+const DEMO_USER_IDS = new Set(['teacher_1', 'student_1', 'parent_1']);
+
+function getClassDetails(classId: string, teacherId: string) {
+    if (DEMO_USER_IDS.has(teacherId)) {
+        const c = db.classes.find(cls => cls.id === classId);
+        if (!c) return null;
+        return {
+            id: c.id,
+            name: c.name,
+            subject: c.subject,
+            studentCount: c.studentIds.length,
+        };
+    } else {
+        const c = sqliteDb.prepare(`SELECT * FROM classes WHERE id = ?`).get(classId) as any;
+        if (!c) return null;
+        const enrollCount = sqliteDb.prepare(
+            `SELECT COUNT(*) as count FROM enrollments WHERE class_id = ? AND status = 'active'`
+        ).get(classId) as any;
+        return {
+            id: c.id,
+            name: c.name,
+            subject: c.subject,
+            studentCount: enrollCount?.count ?? 0,
+        };
+    }
+}
+
 
 // ── Types ──────────────────────────────────────────────────────────────
 export type SuggestionKind = 'practice_task' | 'parent_message' | 'lesson_idea';
@@ -205,6 +238,7 @@ type SuggestObjectivesRequest = {
     topic?: string;
     subject?: string | null;
     level?: string | null;
+    classId?: string | null;
 };
 
 type SuggestObjectivesResponse = {
@@ -250,10 +284,24 @@ export const getAssignmentObjectiveSuggestions = async (req: Request, res: Respo
             return;
         }
 
+        const teacherId = (req.headers['x-user-id'] as string) || 'teacher_1';
+        let className: string | undefined = undefined;
+        let studentCount: number | undefined = undefined;
+
+        if (body.classId) {
+            const classInfo = getClassDetails(body.classId, teacherId);
+            if (classInfo) {
+                className = classInfo.name;
+                studentCount = classInfo.studentCount;
+            }
+        }
+
         const result = await generateAssignmentObjectives({
             topic: topic.slice(0, 160),
             subject: normalizeOptionalField(body.subject),
             level: normalizeOptionalField(body.level),
+            className,
+            studentCount,
         });
 
         if (result.objectives.length === 0) {
@@ -278,6 +326,7 @@ type SuggestTasksRequest = {
     subject?: string | null;
     level?: string | null;
     objectives?: unknown;
+    classId?: string | null;
 };
 
 type SuggestTasksResponse = {
@@ -327,11 +376,25 @@ export const getAssignmentTaskSuggestions = async (req: Request, res: Response):
                 .slice(0, 10);
         }
 
+        const teacherId = (req.headers['x-user-id'] as string) || 'teacher_1';
+        let className: string | undefined = undefined;
+        let studentCount: number | undefined = undefined;
+
+        if (body.classId) {
+            const classInfo = getClassDetails(body.classId, teacherId);
+            if (classInfo) {
+                className = classInfo.name;
+                studentCount = classInfo.studentCount;
+            }
+        }
+
         const result = await generateAssignmentTaskPlan({
             topic: topic.slice(0, 160),
             subject: normalizeOptionalField(body.subject),
             level: normalizeOptionalField(body.level),
             objectives,
+            className,
+            studentCount,
         });
 
         if (result.tasks.length === 0) {
@@ -443,5 +506,119 @@ export const getAssignmentReviewFeedback = async (req: Request, res: Response): 
             message: error instanceof Error ? error.message : String(error),
         });
         res.status(500).json({ error: ASSIGNMENT_AI_ERROR_MESSAGE });
+    }
+};
+
+// ── Adaptive Wizard Copilot ───────────────────────────────────────────────────
+
+const WIZARD_STEPS: Set<string> = new Set(['BASICS', 'OBJECTIVES', 'TASKS', 'MISSION', 'REVIEW']);
+const WIZARD_ACTION_TYPES: Set<string> = new Set([
+    'objectives', 'tasks', 'support_variant', 'challenge_variant', 'mission', 'review',
+]);
+
+export const getWizardCopilotSuggestion = async (req: Request, res: Response): Promise<void> => {
+    try {
+        if (!isAdaptiveCopilotEnabled()) {
+            res.status(404).json({ error: 'Adaptive copilot is not enabled.' });
+            return;
+        }
+
+        const body = (req.body ?? {}) as Record<string, unknown>;
+
+        // Validate required fields
+        const wizardStep = String(body.wizardStep ?? '');
+        if (!WIZARD_STEPS.has(wizardStep)) {
+            res.status(400).json({ error: `wizardStep must be one of: ${Array.from(WIZARD_STEPS).join(', ')}` });
+            return;
+        }
+
+        const actionType = String(body.actionType ?? '');
+        if (!WIZARD_ACTION_TYPES.has(actionType)) {
+            res.status(400).json({ error: `actionType must be one of: ${Array.from(WIZARD_ACTION_TYPES).join(', ')}` });
+            return;
+        }
+
+        // Enrich class context from DB if classId is provided
+        let enrichedClass = typeof body.class === 'object' && body.class !== null
+            ? { ...(body.class as Record<string, unknown>) }
+            : undefined;
+
+        const classId = typeof enrichedClass?.id === 'string' ? enrichedClass.id : undefined;
+        if (classId) {
+            const teacherId = (req.headers['x-user-id'] as string) || 'teacher_1';
+            const classInfo = getClassDetails(classId, teacherId);
+            if (classInfo && enrichedClass) {
+                if (!enrichedClass.name) enrichedClass.name = classInfo.name;
+                if (!enrichedClass.subject) enrichedClass.subject = classInfo.subject;
+                if (enrichedClass.size === undefined) enrichedClass.size = classInfo.studentCount;
+            }
+        }
+
+        // Validate and sanitize history
+        const rawHistory = body.history;
+        const history: string[] = Array.isArray(rawHistory)
+            ? rawHistory
+                .filter((h): h is string => typeof h === 'string')
+                .map((h) => h.trim().slice(0, 120))
+                .filter((h) => h.length > 0)
+                .slice(0, 12)
+            : [];
+
+        // Validate objectives
+        const rawObjectives = body.objectives;
+        const objectives = Array.isArray(rawObjectives)
+            ? rawObjectives
+                .filter((o): o is Record<string, unknown> => typeof o === 'object' && o !== null)
+                .map((o) => ({
+                    id: typeof o.id === 'string' ? o.id : undefined,
+                    text: typeof o.text === 'string' ? o.text.trim().slice(0, 300) : '',
+                    bloomLevel: typeof o.bloomLevel === 'string' ? o.bloomLevel : undefined,
+                }))
+                .filter((o) => o.text.length > 0)
+                .slice(0, 8)
+            : [];
+
+        // Validate tasks
+        const rawTasks = body.tasks;
+        const tasks = Array.isArray(rawTasks)
+            ? rawTasks
+                .filter((t): t is Record<string, unknown> => typeof t === 'object' && t !== null)
+                .map((t) => ({
+                    id: typeof t.id === 'string' ? t.id : undefined,
+                    title: typeof t.title === 'string' ? t.title.trim().slice(0, 120) : '',
+                    type: typeof t.type === 'string' ? t.type : undefined,
+                    estimatedMinutes: typeof t.estimatedMinutes === 'number' ? Math.round(t.estimatedMinutes) : undefined,
+                    description: typeof t.description === 'string' ? t.description.trim().slice(0, 300) : undefined,
+                }))
+                .filter((t) => t.title.length > 0)
+                .slice(0, 8)
+            : [];
+
+        const result = await generateAdaptiveCopilotSuggestion({
+            wizardStep: wizardStep as WizardStep,
+            actionType: actionType as WizardActionType,
+            class: enrichedClass as any,
+            assignment: typeof body.assignment === 'object' && body.assignment !== null
+                ? body.assignment as any
+                : undefined,
+            objectives,
+            tasks,
+            mission: typeof body.mission === 'object' && body.mission !== null
+                ? body.mission as any
+                : undefined,
+            history,
+            retrievedDocs: Array.isArray(body.retrievedDocs)
+                ? (body.retrievedDocs as unknown[])
+                    .filter((d): d is string => typeof d === 'string')
+                    .slice(0, 3)
+                : [],
+        });
+
+        res.json(result);
+    } catch (error) {
+        console.error('[elora] Error generating wizard copilot suggestion:', {
+            message: error instanceof Error ? error.message : String(error),
+        });
+        res.status(500).json({ error: 'Could not generate suggestions right now. Please try again.' });
     }
 };

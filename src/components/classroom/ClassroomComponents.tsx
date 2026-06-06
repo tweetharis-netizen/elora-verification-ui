@@ -1,5 +1,5 @@
 import React, { useState, KeyboardEvent } from 'react';
-import { Settings, Plus, User, ClipboardList, Paperclip, Link2, Sparkles, MessageSquare, ChevronDown, ChevronUp, AlertCircle, Video, MoreHorizontal, CheckCircle2, Clock } from 'lucide-react';
+import { Settings, Plus, User, ClipboardList, Paperclip, Link2, Sparkles, MessageSquare, ChevronDown, ChevronUp, AlertCircle, Video, MoreHorizontal, CheckCircle2, Clock, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import {
     CLASS_THEME_COLORS,
@@ -91,18 +91,19 @@ export function ClassroomHeader({
     const subjectChipLabel = [currentClass?.subject, currentClass?.section].filter(Boolean).join(' · ');
 
     return (
-        <div className={`relative overflow-hidden rounded-t-2xl bg-gradient-to-br ${themeStyles.banner} px-6 py-5 sm:px-8 sm:py-6 min-h-[140px] sm:min-h-[150px] lg:min-h-[160px] flex flex-col justify-end`}>
-            {/* Playful background shapes */}
+        <div className={`relative overflow-hidden rounded-t-2xl bg-white border border-[#EAEAEA] border-b-0 px-5 py-4 sm:px-6 sm:py-5 min-h-[100px] sm:min-h-[110px] lg:min-h-[120px] flex flex-col justify-end`}>
+            {/* Playful background shapes or subtle theme color accent */}
+            <div className={`absolute top-0 right-0 w-[400px] h-[400px] rounded-full -translate-y-1/2 translate-x-1/4 blur-3xl opacity-20 bg-gradient-to-br ${themeStyles.banner}`} />
+            
             {isPlayful && (
-                <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none opacity-20">
-                    <div className={`absolute top-10 left-10 w-32 h-32 rounded-full blur-xl bg-white`} />
-                    <div className={`absolute bottom-10 right-20 w-48 h-48 rounded-[3rem] rotate-45 blur-xl bg-white`} />
+                <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none opacity-40">
+                    <div className={`absolute top-10 left-10 w-32 h-32 rounded-full blur-xl bg-gradient-to-br ${themeStyles.banner} opacity-20`} />
                 </div>
             )}
 
-            {/* Banner style illustration (simple representations for now) */}
+            {/* Banner style illustration */}
             {finalBannerStyle !== 'default' && (
-                <div className="absolute inset-0 z-0 opacity-10 flex items-center justify-center pointer-events-none">
+                <div className="absolute inset-0 z-0 opacity-5 flex items-center justify-center pointer-events-none mix-blend-multiply">
                     {finalBannerStyle === 'math' && <div className="text-9xl font-serif tracking-widest leading-none select-none">∑ ∫ π</div>}
                     {finalBannerStyle === 'science' && <div className="text-9xl font-mono tracking-widest leading-none select-none">H₂O</div>}
                     {finalBannerStyle === 'language' && <div className="text-9xl font-serif tracking-widest italic select-none">"Aa"</div>}
@@ -110,17 +111,13 @@ export function ClassroomHeader({
                 </div>
             )}
 
-            {/* Dark gradient overlay for contrast */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent z-0 pointer-events-none" />
-            <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/35 via-black/10 to-transparent z-[1] pointer-events-none" />
-
-            <div className="relative z-10 flex h-full w-full flex-col justify-between gap-4 text-white">
-                <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="relative z-10 flex h-full w-full flex-col justify-between gap-3 text-slate-900">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 max-w-3xl">
-                        <div className="text-[11px] font-medium uppercase tracking-widest text-white/75">Command Center</div>
+                        <div className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Command Center</div>
                         {subjectChipLabel && (
-                            <div className="mt-2">
-                                <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${themeStyles.headerSubjectBg} ${themeStyles.headerSubjectBorder} ${themeStyles.headerSubjectText}`}>
+                            <div className="mt-1">
+                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${themeStyles.chipBorder} ${themeStyles.chipBg} ${themeStyles.chipText}`}>
                                     {subjectChipLabel}
                                 </span>
                             </div>
@@ -131,7 +128,7 @@ export function ClassroomHeader({
                         <div className="shrink-0">
                             <button
                                 onClick={onPrimaryAction || onOpenSettings}
-                                className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2 text-sm font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/20"
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50"
                             >
                                 {primaryActionIcon}
                                 {primaryActionLabel || 'Class Settings'}
@@ -140,17 +137,17 @@ export function ClassroomHeader({
                     )}
                 </div>
 
-                <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-2">
                     <div className="min-w-0 max-w-3xl">
-                        <h2 className="truncate text-3xl lg:text-4xl font-semibold tracking-tight leading-tight drop-shadow-md">
+                        <h2 className="truncate text-2xl lg:text-3xl font-bold tracking-tight leading-tight text-slate-900">
                             {classroomTitle}
                         </h2>
                         {displaySublines.length > 0 && (
-                            <div className="mt-2 flex flex-wrap items-center gap-3 text-[13px] font-medium text-white/90 drop-shadow">
+                            <div className="mt-2 flex flex-wrap items-center gap-3 text-[13px] font-medium text-slate-600">
                                 {displaySublines.map((text: string, idx: number, arr: string[]) => (
                                     <React.Fragment key={idx}>
                                         <span>{text}</span>
-                                        {idx < arr.length - 1 && <span className="font-normal text-white/50">·</span>}
+                                        {idx < arr.length - 1 && <span className="font-normal text-slate-300">·</span>}
                                     </React.Fragment>
                                 ))}
                             </div>
@@ -160,12 +157,12 @@ export function ClassroomHeader({
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="flex flex-wrap items-center gap-2">
                             {leftUtilityBadge && (
-                                <span className="inline-flex items-center rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[11px] font-medium uppercase tracking-widest text-white/90 backdrop-blur-md">
+                                <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-medium uppercase tracking-widest text-slate-600">
                                     {leftUtilityBadge}
                                 </span>
                             )}
                             {rightUtilityBadge && (
-                                <span className={`inline-flex items-center rounded-full border ${themeStyles.headerCodeBorder} bg-white/10 px-3 py-1 text-[11px] font-medium uppercase tracking-widest text-white/90 backdrop-blur-md`}>
+                                <span className={`inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-medium uppercase tracking-widest text-slate-600`}>
                                     {rightUtilityBadge}
                                 </span>
                             )}
@@ -173,19 +170,19 @@ export function ClassroomHeader({
 
                         <div className="flex flex-wrap items-center gap-3">
                             {currentClass?.joinCode && (
-                                <span className={`inline-flex items-center rounded-full border ${themeStyles.headerCodeBorder} bg-white/10 px-3 py-1 text-[11px] font-medium uppercase tracking-widest text-white/90 backdrop-blur-md`}>
+                                <span className={`inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-medium uppercase tracking-widest text-slate-600`}>
                                     Class Code: {currentClass.joinCode}
                                 </span>
                             )}
                             {currentClass?.studentsCount && (
-                                <span className="inline-flex items-center rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[11px] font-medium uppercase tracking-widest text-white/90 backdrop-blur-md">
+                                <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-medium uppercase tracking-widest text-slate-600">
                                     {currentClass.studentsCount} Students
                                 </span>
                             )}
                             {role === 'teacher' && onOpenSettings && (
                                 <button
                                     onClick={onOpenSettings}
-                                    className="bg-white/10 hover:bg-white/20 transition-colors backdrop-blur-md p-2.5 rounded-xl border border-white/20 shadow-lg text-white"
+                                    className="bg-white hover:bg-slate-50 transition-colors p-2.5 rounded-xl border border-slate-200 shadow-sm text-slate-600"
                                     aria-label="Class settings"
                                 >
                                     <Settings size={20} />
@@ -195,9 +192,6 @@ export function ClassroomHeader({
                     </div>
                 </div>
             </div>
-            {!isPlayful && (
-                <div className="absolute bottom-0 right-0 w-80 h-80 -mb-24 -mr-24 rounded-full blur-3xl opacity-30 bg-white pointer-events-none" />
-            )}
         </div>
     );
 }
@@ -391,6 +385,31 @@ export function StreamLayout({ isComposerOpen, setIsComposerOpen, isComposerAIMo
                             const itemBody = item.message || item.detail || '';
                             const itemMeta = item.meta || item.timestamp || item.statusLabel || statusToken;
 
+                            let actionLabel = 'View';
+                            let ActionIcon = null;
+                            if (role === 'teacher') {
+                                if (isUrgent) {
+                                    actionLabel = 'Message';
+                                    ActionIcon = MessageSquare;
+                                } else {
+                                    actionLabel = 'Open assignment';
+                                }
+                            } else if (role === 'parent') {
+                                if (isUrgent) {
+                                    actionLabel = 'See suggested next steps';
+                                    ActionIcon = Sparkles;
+                                } else {
+                                    actionLabel = 'View details';
+                                }
+                            } else if (role === 'student') {
+                                if (isUrgent) {
+                                    actionLabel = 'Review quiz';
+                                } else {
+                                    actionLabel = 'Start assignment';
+                                    ActionIcon = ArrowRight;
+                                }
+                            }
+
                             return (
                                 <div key={item.id} className={`bg-white border border-[#EAEAEA] border-l-4 rounded-xl px-4 py-3 flex items-center gap-3 shadow-[0_8px_30px_rgb(0,0,0,0.04)] ${borderLeft}`}>
                                     <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${iconShellClass}`}>
@@ -402,8 +421,9 @@ export function StreamLayout({ isComposerOpen, setIsComposerOpen, isComposerAIMo
                                         <div className="text-xs text-slate-500 mt-0.5">{itemMeta}</div>
                                     </div>
                                     <div className="flex shrink-0 flex-col items-end gap-2">
-                                        <button onClick={onNavigateToWork} className="px-3 py-1.5 bg-white border border-[#EAE7DD] rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-sm">
-                                            View
+                                        <button onClick={onNavigateToWork} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#EAE7DD] rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-sm">
+                                            {ActionIcon && <ActionIcon size={12} className={role === 'parent' && isUrgent ? 'text-teal-600' : ''} />}
+                                            {actionLabel}
                                         </button>
                                     </div>
                                 </div>

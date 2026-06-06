@@ -174,9 +174,9 @@ export default function StudentShellLayout() {
           color: theme.sidebarText,
         }}
       >
-        <div className={`h-16 flex items-center border-b ${sidebarTheme.headerBorder} px-6 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
+        <div className={`h-16 flex items-center border-b ${sidebarTheme.headerBorder} px-8 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
           <Link to={isDemo ? '/student/demo' : '/dashboard/student'} className="flex items-center text-slate-900 hover:text-slate-950 transition-colors overflow-hidden shrink-0">
-            <EloraLogo className="w-10 h-10 text-current" withWordmark={isSidebarOpen} />
+            <EloraLogo className="w-10 h-10 text-current drop-shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-transform hover:scale-105" withWordmark={isSidebarOpen} />
           </Link>
 
           <button

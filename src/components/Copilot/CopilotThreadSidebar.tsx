@@ -5,6 +5,7 @@ import {
     Search, ChevronDown, Pin, Users, X, History,
     CalendarDays, Check,
 } from 'lucide-react';
+import { ClassSelector } from '../classroom/ClassSelector';
 import type { StudentCopilotConversation, TeacherCopilotConversation } from '../../services/dataService';
 import { ThreadSkeleton } from './CopilotShared';
 import { compactTitle } from '../../utils/text';
@@ -632,25 +633,9 @@ const CopilotThreadSidebar: React.FC<CopilotThreadSidebarProps> = ({
     onClassSelect,
 }) => {
     const [searchQuery, setSearchQuery] = useState('');
-    const [isClassDropdownOpen, setIsClassDropdownOpen] = useState(false);
     const [showAllHistory, setShowAllHistory] = useState(false);
-    const classDropdownRef = useRef<HTMLDivElement>(null);
-    useOnClickOutside(classDropdownRef, () => setIsClassDropdownOpen(false));
-
-    const selectedClass = classes.find(c => c.id === selectedClassId);
     
     // Role-specific labels
-    const getContextLabel = () => {
-        switch (role) {
-            case 'student':
-                return 'Subject';
-            case 'parent':
-                return 'Child';
-            default:
-                return 'Class';
-        }
-    };
-
     const getContextAllLabel = () => {
         switch (role) {
             case 'student':
@@ -662,7 +647,6 @@ const CopilotThreadSidebar: React.FC<CopilotThreadSidebarProps> = ({
         }
     };
 
-    const contextLabel = getContextLabel();
     const contextAllLabel = getContextAllLabel();
 
     const sortedThreads = useMemo(() => {
@@ -692,51 +676,16 @@ const CopilotThreadSidebar: React.FC<CopilotThreadSidebarProps> = ({
                 <div className="p-5 space-y-4 shrink-0 bg-white border-b border-slate-100 shadow-sm">
 
                     {/* Class dropdown */}
-                    <div className="relative" ref={classDropdownRef}>
-                        <button
-                            onClick={() => setIsClassDropdownOpen(!isClassDropdownOpen)}
-                            className="w-full h-14 px-4 flex items-center justify-between rounded-xl bg-slate-50 border border-slate-100 hover:bg-white transition-all"
-                            style={{ borderColor: isClassDropdownOpen ? themeColor : '#e2e8f0' }}
-                        >
-                            <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                                <div className="w-5 h-5 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: themeColor + '20', color: themeColor }}>
-                                    <Users size={12} strokeWidth={2.5} />
-                                </div>
-                                <span className="text-[12px] font-bold text-slate-700 line-clamp-1 pr-2 uppercase tracking-widest">
-                                    {selectedClass ? selectedClass.name : contextAllLabel}
-                                </span>
-                            </div>
-                            <ChevronDown
-                                size={14}
-                                className={`transition-transform duration-300`}
-                                style={{ color: isClassDropdownOpen ? themeColor : '#94a3b8', transform: isClassDropdownOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
-                            />
-                        </button>
-
-                        {isClassDropdownOpen && (
-                            <div className="absolute top-full left-0 right-0 mt-2 z-50 bg-white border border-slate-100 rounded-xl shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-                                <div className="max-h-64 overflow-y-auto">
-                                    <button
-                                        onClick={() => { onClassSelect?.(null); setIsClassDropdownOpen(false); }}
-                                        className={`w-full px-4 py-3 text-left text-[11px] font-bold uppercase tracking-widest transition-colors text-slate-500 hover:bg-slate-50 hover:text-slate-900`}
-                                        style={!selectedClassId ? { backgroundColor: themeColor + '15', color: themeColor } : {}}
-                                    >
-                                        {contextAllLabel}
-                                    </button>
-                                    {classes.map(cls => (
-                                        <button
-                                            key={cls.id}
-                                            onClick={() => { onClassSelect?.(cls.id); setIsClassDropdownOpen(false); }}
-                                            className={`w-full px-4 py-3 text-left text-[11px] font-bold uppercase tracking-widest border-t border-slate-50 transition-colors text-slate-500 hover:bg-slate-50 hover:text-slate-900`}
-                                            style={selectedClassId === cls.id ? { backgroundColor: themeColor + '15', color: themeColor } : {}}
-                                        >
-                                            {cls.name}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-                    </div>
+                    <ClassSelector
+                        classes={classes}
+                        selectedClassId={selectedClassId}
+                        onSelect={onClassSelect || (() => {})}
+                        placeholder="Select a class"
+                        allLabel={contextAllLabel}
+                        showAllOption={true}
+                        themeColor={themeColor}
+                        isLoading={isLoading}
+                    />
 
                     {/* Search + New chat */}
                     <div className="flex items-center gap-3 w-full">

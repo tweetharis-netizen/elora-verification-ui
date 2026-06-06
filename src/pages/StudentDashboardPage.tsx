@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
     LayoutDashboard,
     BookOpen,
@@ -42,7 +43,7 @@ import {
     CalendarDays,
     Users,
     Plus
-} from 'lucide-react';
+, SlidersHorizontal} from 'lucide-react';
 import {
     BarChart,
     Bar,
@@ -60,7 +61,7 @@ import DashboardGreeting from '../components/DashboardGreeting';
 import { useAuth } from '../auth/AuthContext';
 import * as dataService from '../services/dataService';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
-import { AssignmentLifecycleTabs, AssignmentLifecycleFilter } from '../components/assignments/AssignmentLifecycleTabs';
+import { AssignmentFilterBar, StatusFilterOption, TypeFilterOption } from '../components/assignments/AssignmentFilterBar';
 import { AssignmentSearchBar } from '../components/assignments/AssignmentSearchBar';
 import { AssignmentRowBase } from '../components/assignments/AssignmentRowBase';
 import { ClassSummaryCard } from '../components/ClassSummaryCard';
@@ -90,6 +91,7 @@ import {
     demoStudentNudges,
     demoStudentClasses
 } from '../demo/demoStudentScenarioA';
+import { RankBadge } from '../components/student/RankBadge';
 
 
 
@@ -288,6 +290,7 @@ export default function StudentDashboardPage({
     const [joiningClass, setJoiningClass] = useState(false);
 
     // ── Expansion State for Compacting ──
+    const [isFiltersOpen, setIsFiltersOpen] = useState(false);
     const [isTasksExpanded, setIsTasksExpanded] = useState(false);
     const [isComingUpExpanded, setIsComingUpExpanded] = useState(false);
     const INITIAL_VISIBLE_COUNT = 3;
@@ -477,7 +480,8 @@ export default function StudentDashboardPage({
     }, [isDemo]);
 
     const [searchQuery, setSearchQuery] = useState('');
-    const [reviewLifecycleFilter, setReviewLifecycleFilter] = useState('all');
+    const [statusFilter, setStatusFilter] = useState<StatusFilterOption>('all');
+    const [typeFilter, setTypeFilter] = useState<TypeFilterOption>('all');
 
     useEffect(() => {
         if (isDemo) {
@@ -912,7 +916,7 @@ export default function StudentDashboardPage({
     const performanceSummary = {
         topicsMastered: completedAssignments.length,
         xpReward: isDemo ? 12450 : 0,
-        weeklyRank: isDemo ? 'Gold III' : 'N/A',
+        weeklyRank: isDemo ? demoStudentData.rank : 'Bronze 1',
         streak: streakData?.streakWeeks ?? 0
     };
 
@@ -1076,6 +1080,7 @@ export default function StudentDashboardPage({
                             }}
                             collapsed={!isSidebarOpen}
                             theme={sidebarTheme}
+                            className={!isSidebarOpen ? "justify-center" : ""}
                         />
 
                         <button
@@ -1132,7 +1137,7 @@ export default function StudentDashboardPage({
                                     <div className="grid grid-cols-1 lg:grid-cols-[2fr_1.1fr] gap-6">
                                         {/* Left: Hero (Welcome) */}
                                         <div className="rounded-3xl px-6 md:px-8 py-4 md:py-5 relative overflow-hidden shadow-xl border flex flex-col min-h-[140px]" style={{ backgroundColor: theme.roleAccents.student, borderColor: theme.roleAccents.student }}>
-
+                                            
                                             <div className="relative z-10 flex flex-col h-full">
                                                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-semibold bg-slate-950/20 text-white/90 mb-4 border border-white/10 uppercase tracking-[0.2em] w-fit">
                                                     <Flame size={12} className="text-orange-400" />
@@ -1192,7 +1197,8 @@ export default function StudentDashboardPage({
                                                     </div>
                                                     <div>
                                                         <label className="text-[11px] font-medium text-slate-500 uppercase tracking-widest block mb-1.5 opacity-80">Weekly Rank</label>
-                                                        <div className="flex items-baseline gap-2">
+                                                        <div className="flex items-center gap-2.5">
+                                                            <RankBadge rank={studentProfile.rank} className="w-8 h-8 shrink-0" />
                                                             <span className="text-2xl font-semibold text-slate-900 tracking-tighter tabular-nums">{studentProfile.rank}</span>
                                                         </div>
                                                     </div>
@@ -1599,69 +1605,56 @@ export default function StudentDashboardPage({
                                                         <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Assignments & Quizzes</h2>
                                                         <p className="text-[14px] text-slate-500 mt-1">A focused command center for your active and completed work.</p>
                                                     </div>
-                                                    <div className="flex items-center gap-3">
-                                                        {activeClassFilter && (
-                                                            <span className="px-3 py-1.5 bg-[#7C3AED]/10 text-[#7C3AED] rounded-full text-[12px] font-bold border border-[#7C3AED]/20 flex items-center gap-2">
-                                                                <BookOpen size={14} className="w-3.5 h-3.5" />
-                                                                {activeClassFilter}
-                                                                <button
-                                                                    onClick={() => setActiveClassFilter(null)}
-                                                                    className="ml-1 p-0.5 hover:bg-[#7C3AED]/20 rounded-full transition-colors flex items-center justify-center"
-                                                                >
-                                                                    <X size={14} className="w-3.5 h-3.5" />
-                                                                </button>
-                                                            </span>
-                                                        )}
-                                                        <div className="relative group">
-                                                            <select
-                                                                value={activeClassFilter ?? 'all'}
-                                                                onChange={(event) => setActiveClassFilter(event.target.value === 'all' ? null : event.target.value)}
-                                                                className="appearance-none rounded-full px-5 py-2.5 text-sm font-semibold outline-none transition-all cursor-pointer pr-10 shadow-sm"
-                                                                style={{ backgroundColor: theme.cardBg, border: `1px solid ${theme.cardBorder}`, color: theme.textPrimary }}
-                                                            >
-                                                                <option value="all">All Classes</option>
-                                                                {studentClasses.map(c => (
-                                                                    <option key={c.id} value={c.name}>{c.name}</option>
-                                                                ))}
-                                                            </select>
-                                                            <ChevronDown size={14} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none group-hover:text-slate-500 transition-colors" />
-                                                        </div>
-                                                    </div>
+
                                                 </div>
 
 
 
                                                 <div className="space-y-4">
                                                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                                                        <div className="w-full md:max-w-md">
+                                                        
+                                                        <div className="flex items-center gap-3 w-full md:max-w-md">
+                                                            <div className="flex-1">
+                                                                <div className="w-full">
                                                             <AssignmentSearchBar 
                                                                 value={searchQuery}
                                                                 onChange={setSearchQuery}
                                                             />
                                                         </div>
-                                                        <AssignmentLifecycleTabs
-                                                            role="student"
-                                                            activeFilter={reviewLifecycleFilter as AssignmentLifecycleFilter}
-                                                            onFilterChange={(f) => setReviewLifecycleFilter(f)}
-                                                            counts={{
-                                                                all: normalisedAssignments.length,
-                                                                // Active = in-progress or not-started work (not yet submitted/done, not attention)
-                                                                active: normalisedAssignments.filter(a => {
-                                                                    const s = String(a.status || '').toLowerCase();
-                                                                    return s !== 'completed' && s !== 'success' && s !== 'submitted' && s !== 'scored' && s !== 'danger' && s !== 'at_risk' && s !== 'overdue';
-                                                                }).length,
-                                                                // Attention = overdue or at_risk items
-                                                                attention: normalisedAssignments.filter(a => {
-                                                                    const s = String(a.status || '').toLowerCase();
-                                                                    return s === 'danger' || s === 'at_risk' || s === 'overdue';
-                                                                }).length,
-                                                                // Closed = completed, submitted, or scored items
-                                                                closed: normalisedAssignments.filter(a => {
-                                                                    const s = String(a.status || '').toLowerCase();
-                                                                    return s === 'completed' || s === 'success' || s === 'submitted' || s === 'scored';
-                                                                }).length
-                                                            }}
-                                                        />
+                                                            </div>
+                                                            <button
+                                                                onClick={() => setIsFiltersOpen(!isFiltersOpen)}
+                                                                className={`inline-flex items-center justify-center p-2.5 rounded-xl border ${isFiltersOpen ? 'border-purple-500 text-purple-600 bg-purple-50' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'} shadow-sm transition-colors`}
+                                                            >
+                                                                <SlidersHorizontal size={18} />
+                                                            </button>
+                                                        </div>
+        
+                                                        
+                                                        <AnimatePresence>
+                                                            {isFiltersOpen && (
+                                                                <motion.div
+                                                                    initial={{ height: 0, opacity: 0 }}
+                                                                    animate={{ height: 'auto', opacity: 1 }}
+                                                                    exit={{ height: 0, opacity: 0 }}
+                                                                    transition={{ duration: 0.2 }}
+                                                                    className="w-full overflow-hidden"
+                                                                >
+                                                                    <div className="w-full mt-4">
+                                                            <AssignmentFilterBar
+                                                                classes={Array.from(new Set(normalisedAssignments.map(a => a.className))).sort()}
+                                                                activeClass={activeClassFilter}
+                                                                onClassChange={setActiveClassFilter}
+                                                                activeStatus={statusFilter}
+                                                                onStatusChange={setStatusFilter}
+                                                                activeType={typeFilter}
+                                                                onTypeChange={setTypeFilter}
+                                                            />
+                                                        </div>
+                                                                </motion.div>
+                                                            )}
+                                                        </AnimatePresence>
+        
                                                     </div>
 
                                                     <div className="space-y-3">
@@ -1677,19 +1670,21 @@ export default function StudentDashboardPage({
                                                                 const statusLower = String(a.status || '').toLowerCase();
                                                                 const isSubmitted = statusLower === 'submitted' || statusLower === 'scored';
                                                                 const isCompleted = statusLower === 'completed' || statusLower === 'success';
-                                                                const isAttention = statusLower === 'danger' || statusLower === 'at_risk' || statusLower === 'overdue';
-                                                                let matchesLifecycle = true;
-                                                                if (reviewLifecycleFilter === 'active')
-                                                                    // Active: work not yet submitted, not done, not needing attention
-                                                                    matchesLifecycle = !isCompleted && !isSubmitted && !isAttention;
-                                                                else if (reviewLifecycleFilter === 'attention')
-                                                                    // Attention: overdue or at risk
-                                                                    matchesLifecycle = isAttention;
-                                                                else if (reviewLifecycleFilter === 'closed')
-                                                                    // Closed: submitted or fully completed
-                                                                    matchesLifecycle = isCompleted || isSubmitted;
+                                                                const isOverdue = statusLower === 'danger' || statusLower === 'at_risk' || statusLower === 'overdue';
+                                                                const dueDate = a.dueDate ? new Date(a.dueDate).getTime() : Number.POSITIVE_INFINITY;
+                                                                const isDueSoon = dueDate <= Date.now() + (48 * 60 * 60 * 1000) && !isCompleted && !isSubmitted && !isOverdue;
+                                                                
+                                                                let matchesStatus = true;
+                                                                if (statusFilter === 'completed') matchesStatus = isCompleted || isSubmitted;
+                                                                else if (statusFilter === 'overdue') matchesStatus = isOverdue;
+                                                                else if (statusFilter === 'due_soon') matchesStatus = isDueSoon;
 
-                                                                return matchesSearch && matchesClass && matchesLifecycle;
+                                                                const isMission = a.source === 'mission' || a.type === 'mission' || (a.metrics && a.metrics.xp);
+                                                                let matchesType = true;
+                                                                if (typeFilter === 'mission') matchesType = isMission;
+                                                                else if (typeFilter === 'standard') matchesType = !isMission;
+
+                                                                return matchesSearch && matchesClass && matchesStatus && matchesType;
                                                             });
 
                                                             if (filtered.length === 0) {
@@ -1700,59 +1695,73 @@ export default function StudentDashboardPage({
                                                                                 </div>
                                                                                 <h3 className="text-lg font-semibold" style={{ color: theme.textPrimary }}>No assignments found</h3>
                                                                         <p className="text-sm text-slate-500 mt-1 max-w-xs mx-auto">Try adjusting your filters or search query to find what you're looking for.</p>
-                                                                        {(searchQuery !== '' || activeClassFilter || reviewLifecycleFilter !== 'all') && (
+                                                                        {(searchQuery !== '' || activeClassFilter || statusFilter !== 'all' || typeFilter !== 'all') && (
                                                                             <button 
                                                                                 onClick={() => {
                                                                                     setSearchQuery('');
                                                                                     setActiveClassFilter(null);
-                                                                                    setReviewLifecycleFilter('all');
+                                                                                    setStatusFilter('all');
+                                                                                    setTypeFilter('all');
                                                                                 }}
-                                                                                className="mt-6 text-sm font-bold text-[#7C3AED] hover:underline"
+                                                                                className="mt-4 px-4 py-2 bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200 transition-colors text-sm font-medium"
                                                                             >
-                                                                                Clear all filters
+                                                                                Clear filters
                                                                             </button>
                                                                         )}
                                                                     </div>
                                                                 );
                                                             }
 
-                                                            return filtered.map(a => {
+                                                            const getStatusCategory = (a: any) => {
                                                                 const statusLower = String(a.status || '').toLowerCase();
-                                                                let statusType: 'overdue' | 'due_soon' | 'completed' | 'active' | 'attention' = 'active';
-                                                                if (statusLower === 'danger') statusType = 'overdue';
-                                                                else if (statusLower === 'completed' || statusLower === 'success') statusType = 'completed';
-                                                                else if (statusLower === 'at_risk') statusType = 'attention';
-                                                                
-                                                                // Check if due soon (within 2 days)
+                                                                if (statusLower === 'danger' || statusLower === 'overdue' || statusLower === 'at_risk') return 'overdue';
+                                                                if (statusLower === 'completed' || statusLower === 'success' || statusLower === 'submitted' || statusLower === 'scored') return 'completed';
                                                                 const dueDate = a.dueDate ? new Date(a.dueDate).getTime() : Number.POSITIVE_INFINITY;
-                                                                if (statusType === 'active' && dueDate <= Date.now() + (48 * 60 * 60 * 1000)) {
-                                                                    statusType = 'due_soon';
-                                                                }
+                                                                if (dueDate <= Date.now() + (48 * 60 * 60 * 1000)) return 'dueSoon';
+                                                                return 'active';
+                                                            };
 
-                                                                return (
-                                                                    <AssignmentRowBase
-                                                                        key={a.id}
-                                                                        role="student"
-                                                                        title={a.title}
-                                                                        typeLabel={a.type}
-                                                                        className={a.className}
-                                                                        topic={a.topic}
-                                                                        status={statusType}
-                                                                        statusLabel={a.statusLabel || a.status || 'Active'}
-                                                                        dueDate={a.dueDate || 'No date'}
-                                                                        metrics={{
-                                                                            label1: 'QUESTIONS',
-                                                                            value1: '12',
-                                                                            label2: 'AVG. TIME',
-                                                                            value2: '8m',
-                                                                            label3: 'POINTS',
-                                                                            value3: '150'
-                                                                        }}
-                                                                        progressPercent={statusType === 'completed' ? 100 : 45}
-                                                                        onClick={() => navigate(`/play/${a.gamePackId || 'practice-general'}?attemptId=${(a as any).attemptId}`)}
-                                                                    />
-                                                                );
-                                                            });
+                                                            const overdueItems = filtered.filter(a => getStatusCategory(a) === 'overdue');
+                                                            const dueSoonItems = filtered.filter(a => getStatusCategory(a) === 'dueSoon');
+                                                            const activeItems = filtered.filter(a => getStatusCategory(a) === 'active');
+                                                            const completedItems = filtered.filter(a => getStatusCategory(a) === 'completed');
+
+                                                            return (
+                                                                <div className="space-y-8 pb-10">
+                                                                    {overdueItems.length > 0 && (
+                                                                        <div className="space-y-4">
+                                                                            <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-rose-600 border-b border-slate-100 pb-2 flex items-center gap-2">
+                                                                                <AlertCircle size={16} /> Needs Attention
+                                                                            </h3>
+                                                                            <div className="space-y-3">{overdueItems.map(renderAssignment)}</div>
+                                                                        </div>
+                                                                    )}
+                                                                    {dueSoonItems.length > 0 && (
+                                                                        <div className="space-y-4">
+                                                                            <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-amber-600 border-b border-slate-100 pb-2 flex items-center gap-2">
+                                                                                <Clock size={16} /> Due Soon
+                                                                            </h3>
+                                                                            <div className="space-y-3">{dueSoonItems.map(renderAssignment)}</div>
+                                                                        </div>
+                                                                    )}
+                                                                    {activeItems.length > 0 && (
+                                                                        <div className="space-y-4">
+                                                                            <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-slate-500 border-b border-slate-100 pb-2 flex items-center gap-2">
+                                                                                <Zap size={16} /> Active Assignments
+                                                                            </h3>
+                                                                            <div className="space-y-3">{activeItems.map(renderAssignment)}</div>
+                                                                        </div>
+                                                                    )}
+                                                                    {completedItems.length > 0 && (
+                                                                        <div className="space-y-4 opacity-80 hover:opacity-100 transition-opacity">
+                                                                            <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-emerald-600 border-b border-slate-100 pb-2 flex items-center gap-2">
+                                                                                <CheckCircle2 size={16} /> Completed
+                                                                            </h3>
+                                                                            <div className="space-y-3">{completedItems.map(renderAssignment)}</div>
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            );
                                                         })()}
                                                     </div>
                                                 </div>

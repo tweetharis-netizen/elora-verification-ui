@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { describe, it, expect, vi } from 'vitest';
 import { getTeacherClassInsights, getStudentClassInsights, getParentClassInsights } from './classInsights.js';
 import { db as mockDb } from '../db.js';

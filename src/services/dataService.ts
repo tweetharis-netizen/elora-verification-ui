@@ -184,6 +184,11 @@ export interface StudentAssignment {
     gamePackId?: string;
     score?: number;
     maxScore?: number;
+    missionType?: string;
+    difficulty?: string;
+    rewardXp?: number;
+    rewardBadge?: string;
+    rewardLabel?: string;
 }
 
 export interface TeacherStat {
@@ -246,6 +251,11 @@ export interface ParentChildSummary {
         subject: string;
         dueDate: string;
         status: string;
+        missionType?: string;
+        difficulty?: string;
+        rewardXp?: number;
+        rewardBadge?: string;
+        rewardLabel?: string;
     }[];
     recentActivity: {
         id: string;
@@ -256,6 +266,11 @@ export interface ParentChildSummary {
         score?: string;
         date: string;
         status: string;
+        missionType?: string;
+        difficulty?: string;
+        rewardXp?: number;
+        rewardBadge?: string;
+        rewardLabel?: string;
     }[];
     weakTopics: string[];
     subjectScores: { name: string; score: number }[];
@@ -691,12 +706,21 @@ export interface CreateTeacherAssignmentPayload {
     tasks?: TeacherAssignmentTaskPayload[];
     taskObjectives?: TeacherAssignmentTaskObjectivePayload[];
     attachments?: TeacherAssignmentAttachmentPayload[];
+    missionType?: string;
+    difficulty?: string;
+    reward?: {
+        xp: number;
+        badge?: string;
+        label: string;
+    };
+    standardIds?: string[];
 }
 
 export interface SuggestAssignmentObjectivesRequest {
     topic: string;
     subject?: string | null;
     level?: string | null;
+    classId?: string | null;
 }
 
 export interface SuggestAssignmentObjectivesResponse {
@@ -730,6 +754,7 @@ export interface SuggestAssignmentTasksRequest {
     subject?: string | null;
     level?: string | null;
     objectives?: string[];
+    classId?: string | null;
 }
 
 export interface SuggestAssignmentTasksResponse {
@@ -1278,3 +1303,70 @@ export const getLeaderboardData = () =>
 
 export const getTeacherProfile = () =>
     Promise.resolve(mockData.teacher);
+
+// ── Mission Builder API ───────────────────────────────────────────────────────
+
+export interface CurriculumStandard {
+    id: string;
+    code: string;
+    subject: string;
+    level: string;
+    strand: string;
+    description: string;
+    skillIds: string[];
+}
+
+export interface CurriculumSkill {
+    id: string;
+    standardId: string;
+    label: string;
+    bloomLevel: string;
+}
+
+export interface ClassSkillMastery {
+    classId: string;
+    skillId: string;
+    masteryPct: number;
+    lastUpdatedAt: string;
+}
+
+export interface MissionSuggestRequest {
+    classId: string;
+    topic: string;
+    subject?: string;
+    level?: string;
+    partialConfig?: Record<string, unknown>;
+}
+
+export interface MissionSuggestResponse {
+    missionType: string;
+    standardIds: string[];
+    difficulty: string;
+    reward: { xp: number; badge?: string; label: string };
+    objectives: { text: string; bloomLevel: string }[];
+    tasks: { title: string; description: string; minutes: number; type: string }[];
+    rationale: string;
+}
+
+export const getStandards = async (params: { subject?: string; level?: string }): Promise<CurriculumStandard[]> => {
+    const q = new URLSearchParams();
+    if (params.subject) q.set('subject', params.subject);
+    if (params.level) q.set('level', params.level);
+    return requestJson<CurriculumStandard[]>(`${API_BASE}/standards?${q.toString()}`, {
+        headers: authHeaders(),
+    });
+};
+
+export const getClassMastery = async (classId: string): Promise<ClassSkillMastery[]> => {
+    return requestJson<ClassSkillMastery[]>(`${API_BASE}/classes/${encodeURIComponent(classId)}/mastery`, {
+        headers: authHeaders(),
+    });
+};
+
+export const suggestMission = async (payload: MissionSuggestRequest): Promise<MissionSuggestResponse> => {
+    return requestJson<MissionSuggestResponse>(`${API_BASE}/ai/mission-suggest`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify(payload),
+    });
+};

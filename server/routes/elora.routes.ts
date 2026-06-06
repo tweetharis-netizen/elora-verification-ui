@@ -5,6 +5,7 @@ import {
 	getAssignmentReviewFeedback,
 	getClassSupportSuggestion,
 	getStudentSupportSuggestion,
+	getWizardCopilotSuggestion,
 } from '../controllers/elora.js';
 
 const router = Router();
@@ -24,5 +25,9 @@ router.post('/assignments/suggest-tasks', getAssignmentTaskSuggestions);
 // POST /api/elora/assignments/review-feedback
 router.post('/assignments/review-feedback', getAssignmentReviewFeedback);
 
+// POST /api/elora/wizard-copilot — adaptive, step-aware copilot for the wizard
+router.post('/wizard-copilot', getWizardCopilotSuggestion);
+
 export default router;
+
 

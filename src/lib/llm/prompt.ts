@@ -738,9 +738,9 @@ export const buildContextHintLines = ({
   }
 
   // Web Search Eligibility Hint
-  if (contextObj.shouldUseWebSearch === true) {
+  if (contextObj.shouldUseWebSearch === true && contextObj.ENABLE_WEB_RESEARCH === true) {
     lines.push(
-      `Web-search eligibility hint: This query is eligible for search tool use. You may use a search tool to look up current facts, definitions, or educational resources. Cite any search results or note that information came from a search. Remember: never use search for homework contexts, and always remain hint-based if homework guardrails are active.`
+      `Web-search eligibility hint: This query is eligible for search tool use. You may use a search tool to look up current facts, definitions, or educational resources following the Web Research SKILL. Prefer answering from Elora's own data first; only use web when necessary. To search, output exactly: <call_web_search>YOUR_QUERY</call_web_search> and wait for results. Remember: never use search for homework contexts.`
     );
   }
 

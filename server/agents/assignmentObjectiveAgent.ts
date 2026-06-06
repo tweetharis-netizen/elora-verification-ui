@@ -4,6 +4,8 @@ export type AssignmentObjectiveAgentInput = {
   topic: string;
   subject?: string | null;
   level?: string | null;
+  className?: string | null;
+  studentCount?: number | null;
 };
 
 export type AssignmentObjectiveAgentOutput = {
@@ -81,17 +83,21 @@ const buildSystemPrompt = (): string => {
   ].join(' ');
 };
 
-const buildUserPrompt = (input: AssignmentObjectiveAgentInput): string => {
+export const buildUserPrompt = (input: AssignmentObjectiveAgentInput): string => {
   const contextLines = [
     `Topic / unit: ${input.topic}`,
     `Subject: ${input.subject?.trim() || 'Not provided'}`,
     `Level / grade: ${input.level?.trim() || 'Not provided'}`,
   ];
+  if (input.className) {
+    contextLines.push(`Classroom: ${input.className} (${input.studentCount ?? 0} students)`);
+  }
 
   return [
     'Create assignment learning objectives for this teacher context:',
     ...contextLines,
     'Ensure language and complexity are appropriate for the provided level/grade.',
+    input.className ? `Tailor the learning objectives for the class "${input.className}".` : 'Tailor the learning objectives for your class.',
     'Make each objective topic-specific to the given unit, not generic.',
     'Use one sentence per objective, under 20 words, with no grading language.',
     'Return JSON array only.',

@@ -1,4 +1,5 @@
 import { USE_CASE_CONFIG } from './config.js';
+import { isWebResearchEnabled } from '../config/featureFlags.js';
 import { logLLMUsage, updateUserMemory } from './hooks.js';
 import { settingsService } from '../../services/settingsService.js';
 import { buildSystemPrompt } from './prompt.js';
@@ -828,6 +829,8 @@ export async function llmRouter({
     normalizedContext.shouldPrioritizeClarification = false;
     normalizedContext.shouldUseWebSearch = false;
   }
+
+  normalizedContext.ENABLE_WEB_RESEARCH = isWebResearchEnabled();
 
   const systemPrompt = buildSystemPrompt({
     role,

@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
+import { Turnstile } from '@marsidev/react-turnstile';
 import { useAuth, UserRole } from './auth/AuthContext';
 import { settingsService } from './services/settingsService';
 
@@ -21,6 +22,7 @@ export default function Login() {
     const [selectedRole, setSelectedRole] = useState<UserRole>(prefilledRole);
     const [email, setEmail] = useState('');
     const [showPassword, setShowPassword] = useState(false);
+    const [captchaToken, setCaptchaToken] = useState<string>('');
 
     const seededDemoEmails: Record<UserRole, string> = {
         teacher: 'teacher@elora.com',
@@ -68,6 +70,7 @@ export default function Login() {
                     name: fallbackName,
                     email: normalizedEmail,
                     role: selectedRole,
+                    captchaToken,
                 }),
             });
 
@@ -174,9 +177,18 @@ export default function Login() {
                         </div>
                     </div>
 
+                    <div className="flex justify-center my-3">
+                        <Turnstile
+                            siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY || "1x00000000000000000000AA"}
+                            onSuccess={(token) => setCaptchaToken(token)}
+                            options={{ theme: 'light' }}
+                        />
+                    </div>
+
                     <button
                         type="submit"
-                        className="mt-3 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300"
+                        disabled={!captchaToken}
+                        className="mt-3 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         Enter your space
                     </button>

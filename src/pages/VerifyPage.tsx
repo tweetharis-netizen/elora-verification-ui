@@ -13,6 +13,7 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth, UserRole } from '../auth/AuthContext';
 import { ShieldCheck, Mail } from 'lucide-react';
+import { Turnstile } from '@marsidev/react-turnstile';
 import { settingsService } from '../services/settingsService';
 
 const ROLE_LABELS: Record<UserRole, string> = {
@@ -31,6 +32,7 @@ export default function VerifyPage() {
     const navigate = useNavigate();
     const location = useLocation();
     const { login } = useAuth();
+    const [captchaToken, setCaptchaToken] = useState<string>('');
 
     // Extract role and name from navigation state.
     const state = location.state as { role?: UserRole; name?: string; email?: string } | null;
@@ -61,6 +63,7 @@ export default function VerifyPage() {
                     name: preferredName,
                     email: passedEmail || `${selectedRole}.${Date.now()}@local.test`,
                     role: selectedRole,
+                    captchaToken,
                 }),
             });
 
@@ -125,11 +128,21 @@ export default function VerifyPage() {
 
 
 
+                {/* Turnstile Widget */}
+                <div className="flex justify-center mb-6">
+                    <Turnstile
+                        siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY || "1x00000000000000000000AA"}
+                        onSuccess={(token) => setCaptchaToken(token)}
+                        options={{ theme: 'light' }}
+                    />
+                </div>
+
                 {/* Primary CTA */}
                 <button
                     id="verify-btn"
                     onClick={handleVerify}
-                    className="w-full bg-elora-400 hover:bg-elora-300 text-white font-medium rounded-xl px-4 py-3.5 transition-colors shadow-sm flex justify-center items-center gap-2"
+                    disabled={!captchaToken}
+                    className="w-full bg-elora-400 hover:bg-elora-300 text-white font-medium rounded-xl px-4 py-3.5 transition-colors shadow-sm flex justify-center items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                     <ShieldCheck className="w-4 h-4" />
                     Enter my dashboard

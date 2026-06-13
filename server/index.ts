@@ -114,14 +114,15 @@ app.get('/api', (req, res) => {
     res.json({ status: 'API is running', version: '1.0.0' });
 });
 
-// Serve static files from the dist directory
+// 1. Static Files (Must be registered FIRST)
 const distPath = path.resolve(process.cwd(), 'dist');
 console.log(`DEBUG: Serving static files from: ${distPath}`);
 app.use(express.static(distPath));
 
-// Always serve index.html for any non-API route
+// 2. Catch-All (Must be registered LAST)
+// Any request that isn't a file in /dist or an API route will hit this
 app.get('*', (req, res) => {
-    res.sendFile(path.join(distPath, 'index.html'));
+    res.sendFile(path.resolve(distPath, 'index.html'));
 });
 
 app.listen(PORT, () => {

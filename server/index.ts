@@ -116,6 +116,7 @@ app.get('/api', (req, res) => {
 
 // Serve frontend static files robustly
 const distPath = path.resolve(process.cwd(), 'dist');
+console.log(`Serving frontend from: ${distPath}`);
 app.use(express.static(distPath));
 
 // Wildcard catch-all route to serve the frontend index.html for any unmatched non-API routes

@@ -43,6 +43,15 @@ app.set('trust proxy', 1);
 
 const PORT = process.env.PORT || 4000;
 
+// --- PUT THIS ABOVE EVERYTHING ELSE, EVEN YOUR API ROUTES ---
+const distPath = path.resolve(process.cwd(), 'dist');
+
+// Serve static assets with a safety check
+app.use(express.static(distPath, {
+  fallthrough: true, // If file not found, pass to next middleware instead of crashing
+  maxAge: '1h'
+}));
+
 // ── HTTP Security Headers ─────────────────────────────────────────────────────
 // Helmet sets X-Frame-Options, HSTS, CSP, XSS-Filter and more.
 app.use(helmet({
@@ -114,14 +123,7 @@ app.get('/api', (req, res) => {
     res.json({ status: 'API is running', version: '1.0.0' });
 });
 
-// 2. STATIC ASSETS (Process these second)
-// This tells Express: "If it's a file in /dist, send it. If not, keep looking."
-const distPath = path.resolve(process.cwd(), 'dist');
-console.log(`DEBUG: Serving static files from: ${distPath}`);
-app.use(express.static(distPath));
-
-// 3. CATCH-ALL (Process this LAST)
-// This tells Express: "If you haven't found a file or API route, send index.html"
+// --- CATCH ALL LAST ---
 app.get('*', (req, res) => {
   res.sendFile(path.resolve(distPath, 'index.html'));
 });

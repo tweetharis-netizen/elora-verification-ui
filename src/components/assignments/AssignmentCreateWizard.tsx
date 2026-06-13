@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, BookOpen, Calendar, Check, ChevronDown, Clock, FileText, GraduationCap, ListChecks, Paperclip, Plus, Sparkles, Target, X } from 'lucide-react';
+import { ArrowRight, BookOpen, Calendar, Check, ChevronDown, Clock, FileText, GraduationCap, ListChecks, Paperclip, Target, X } from 'lucide-react';
 import { Button } from '../ui/Button';
 import AssignmentObjectivesStep from './AssignmentObjectivesStep';
 import AssignmentTasksStep from './AssignmentTasksStep';
 import AssignmentReviewStep from './AssignmentReviewStep';
-import { ClassSelector } from '../classroom/ClassSelector';
 import { AuthGateModal } from '../auth/AuthGateModal';
 import { useAuth } from '../../auth/AuthContext';
 import { shouldGateCopilotAccess, useAuthGate } from '../../hooks/useAuthGate';
@@ -286,14 +285,32 @@ const AssignmentBasicsStep = ({
           <div className="md:col-span-4">
             <label className={labelClassName}>Class</label>
             <div className="relative">
-              <ClassSelector
-                  classes={classes}
-                  selectedClassId={basics.classId}
-                  onSelect={(classId) => onChange({ classId })}
-                  placeholder="Select a class"
-                  isLoading={isLoadingClasses}
-                  error={!!errors.classId}
-              />
+              <select
+                value={basics.classId ?? ''}
+                onChange={(event) => onChange({ classId: event.target.value || null })}
+                className="h-11 w-full appearance-none rounded-lg border border-[var(--elora-border-subtle)] bg-[var(--elora-surface-main)] px-3 pr-9 text-[14px] text-[var(--elora-text-strong)] outline-none transition-colors focus:border-[var(--elora-primary)]/60 focus:ring-0 shadow-[inset_0_2px_0_rgba(15,23,42,0.04)] disabled:cursor-not-allowed disabled:bg-[var(--elora-surface-alt)] disabled:text-[var(--elora-text-muted)]"
+                disabled={isLoadingClasses || classes.length === 0}
+              >
+                <option value="">
+                  {isLoadingClasses
+                    ? 'Loading classes...'
+                    : classes.length === 0
+                      ? 'No classes yet'
+                      : 'Select a class'}
+                </option>
+                {classes.map((classOption) => {
+                  const levelLabel = inferClassLevel(classOption);
+                  const detailBits = [classOption.subject, levelLabel].filter(Boolean).join(' - ');
+                  return (
+                    <option key={classOption.id} value={classOption.id}>
+                      {detailBits ? `${classOption.name} - ${detailBits}` : classOption.name}
+                    </option>
+                  );
+                })}
+              </select>
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+                <ChevronDown size={16} />
+              </span>
             </div>
             <p className="mt-1.5 text-xs text-slate-500">Optional. Helps Elora tailor suggestions to this group.</p>
             {errors.classId && <p className="mt-1 text-xs font-medium text-red-600">{errors.classId}</p>}
@@ -532,8 +549,7 @@ export default function AssignmentCreateWizard({
   onCancel,
   onComplete,
   onBasicsPreviewChange,
-  classic = false,
-}: AssignmentCreateWizardProps & { classic?: boolean }) {
+}: AssignmentCreateWizardProps) {
   const { currentUser, isGuest, isVerified } = useAuth();
   const isDemo = useDemoMode();
   const { isGateOpen, gateActionName, closeGate, openGate } = useAuthGate();
@@ -1566,10 +1582,50 @@ export default function AssignmentCreateWizard({
     (onComplete ?? onCancel)();
   };
 
-  const renderStepContent = () => {
-    switch (currentStep) {
-      case 1:
-        return (
+  return (
+    <>
+      <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.02),_0_8px_24px_rgba(149,157,165,0.05)]">
+      <div className="w-full border-b border-[#E2E8F0] bg-white">
+        <div className="grid grid-cols-2 md:grid-cols-4">
+          {stepLabels.map((stepItem) => {
+            const isActive = stepItem.step === currentStep;
+            const isCompleted = currentStep > stepItem.step;
+            const isUpcoming = !isActive && !isCompleted;
+            const StepIcon = stepItem.icon;
+
+            return (
+              <div
+                key={stepItem.step}
+                className="relative px-4 py-3"
+                style={{ backgroundColor: isActive ? stepItem.activeBackground : 'white' }}
+              >
+                {isActive && <span className="absolute left-0 right-0 top-0 h-[2px]" style={{ backgroundColor: stepItem.accent }} />}
+                <div className="flex items-center gap-2">
+                  {isCompleted ? (
+                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50">
+                      <Check size={12} strokeWidth={2} style={{ color: 'var(--elora-success-text)' }} />
+                    </span>
+                  ) : (
+                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 bg-white">
+                      {isUpcoming ? (
+                        <span className="text-[10px] font-bold tracking-[0.12em] text-slate-400">{stepItem.step}</span>
+                      ) : (
+                        <StepIcon size={12} style={{ color: stepItem.accent }} />
+                      )}
+                    </span>
+                  )}
+                  <span className={`text-[10px] font-bold uppercase tracking-[0.12em] ${isActive ? 'text-slate-900' : isCompleted ? 'text-slate-700' : 'text-slate-400'}`}>
+                    {stepItem.title}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div key={currentStep} className="animate-in fade-in slide-in-from-bottom-1 p-6 duration-200 ease-out md:p-8">
+        {currentStep === 1 && (
           <AssignmentBasicsStep
             basics={wizardState.basics}
             errors={errors}
@@ -1586,9 +1642,9 @@ export default function AssignmentCreateWizard({
             onNext={handleNextFromBasics}
             onCancel={onCancel}
           />
-        );
-      case 2:
-        return (
+        )}
+
+        {currentStep === 2 && (
           <AssignmentObjectivesStep
             objectives={normalizeObjectiveOrder(wizardState.objectives)}
             objectiveErrors={objectiveErrors}
@@ -1612,11 +1668,10 @@ export default function AssignmentCreateWizard({
             onRemoveObjective={handleRemoveObjective}
             onMoveObjective={handleMoveObjective}
             onBlurObjective={handleObjectiveBlur}
-            hideAiSuggestions={!classic}
           />
-        );
-      case 3:
-        return (
+        )}
+
+        {currentStep === 3 && (
           <AssignmentTasksStep
             tasks={normalizeTaskOrder(wizardState.tasks)}
             objectives={validObjectives}
@@ -1640,11 +1695,10 @@ export default function AssignmentCreateWizard({
             onSuggestTasksPlan={() => void handleSuggestTasksPlan()}
             isSuggestTasksLoading={isSuggestTasksLoading}
             suggestTasksError={suggestTasksError}
-            hideAiSuggestions={!classic}
           />
-        );
-      case 4:
-        return (
+        )}
+
+        {currentStep === 4 && (
           <AssignmentReviewStep
             basics={wizardState.basics}
             objectives={validObjectives}
@@ -1669,252 +1723,9 @@ export default function AssignmentCreateWizard({
             isReviewFeedbackLoading={isReviewFeedbackLoading}
             reviewFeedbackError={reviewFeedbackError}
             onGetReviewFeedback={() => void handleGetReviewFeedback()}
-            hideAiSuggestions={!classic}
           />
-        );
-      default:
-        return null;
-    }
-  };
-
-  const idx = currentStep - 1;
-  const pct = (idx / 3) * 100;
-
-  return (
-    <>
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        {classic ? (
-          <div className="w-full border-b border-[#E2E8F0] bg-white">
-            <div className="grid grid-cols-2 md:grid-cols-4">
-              {stepLabels.map((stepItem) => {
-                const isActive = stepItem.step === currentStep;
-                const isCompleted = currentStep > stepItem.step;
-                const isUpcoming = !isActive && !isCompleted;
-                const StepIcon = stepItem.icon;
-
-                return (
-                  <div
-                    key={stepItem.step}
-                    className="relative px-4 py-3"
-                    style={{ backgroundColor: isActive ? stepItem.activeBackground : 'white' }}
-                  >
-                    {isActive && <span className="absolute left-0 right-0 top-0 h-[2px]" style={{ backgroundColor: stepItem.accent }} />}
-                    <div className="flex items-center gap-2">
-                      {isCompleted ? (
-                        <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50">
-                          <Check size={12} strokeWidth={2} style={{ color: 'var(--elora-success-text)' }} />
-                        </span>
-                      ) : (
-                        <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 bg-white">
-                          {isUpcoming ? (
-                            <span className="text-[10px] font-bold tracking-[0.12em] text-slate-400">{stepItem.step}</span>
-                          ) : (
-                            <StepIcon size={12} style={{ color: stepItem.accent }} />
-                          )}
-                        </span>
-                      )}
-                      <span className={`text-[10px] font-bold uppercase tracking-[0.12em] ${isActive ? 'text-slate-900' : isCompleted ? 'text-slate-700' : 'text-slate-400'}`}>
-                        {stepItem.title}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        ) : (
-          <div className="w-full border-b border-slate-200 bg-slate-50/50 p-6">
-            <div className="relative flex items-center justify-between">
-              {/* Stepper progress track line */}
-              <div className="absolute left-[12.5%] right-[12.5%] top-4 h-[2px] -translate-y-1/2 bg-slate-200" />
-              <div
-                className="absolute left-[12.5%] top-4 h-[2px] -translate-y-1/2 bg-gradient-to-r from-teal-500 to-teal-600 transition-all duration-300 ease-out"
-                style={{ width: `${(pct / 100) * 75}%` }}
-              />
-
-              {/* Step bubbles */}
-              {stepLabels.map((stepItem) => {
-                const isCompleted = currentStep > stepItem.step;
-                const isActive = stepItem.step === currentStep;
-
-                return (
-                  <div key={stepItem.step} className="relative z-10 flex flex-col items-center flex-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (isCompleted || isActive) {
-                          setCurrentStep(stepItem.step);
-                        }
-                      }}
-                      disabled={!isCompleted && !isActive}
-                      className={`flex h-8 w-8 items-center justify-center rounded-full border-2 font-bold text-xs shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-teal-100 ${
-                        isActive
-                          ? 'border-teal-600 bg-teal-600 text-white'
-                          : isCompleted
-                          ? 'border-teal-600 bg-teal-50 text-teal-700'
-                          : 'border-slate-200 bg-white text-slate-400 cursor-not-allowed'
-                      }`}
-                    >
-                      {isCompleted ? <Check size={14} strokeWidth={2.5} /> : stepItem.step}
-                    </button>
-                    <span
-                      className={`mt-2 text-[10px] font-bold uppercase tracking-wider ${
-                        isActive ? 'text-teal-700' : isCompleted ? 'text-slate-600' : 'text-slate-400'
-                      }`}
-                    >
-                      {stepItem.title}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
         )}
-
-        <div key={currentStep} className="animate-in fade-in slide-in-from-bottom-1 p-6 duration-200 ease-out md:p-8">
-          {!classic && currentStep > 1 ? (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-              <div className="lg:col-span-9">
-                {renderStepContent()}
-              </div>
-              <div className="lg:col-span-3">
-                <div className="sticky top-6">
-                  {/* Copilot Sidebar Panel */}
-                  <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-                    <div className="bg-slate-50 border-b border-slate-200 px-4 py-3 flex items-center gap-2">
-                      <Sparkles size={16} className="text-teal-600 animate-pulse" />
-                      <span className="text-sm font-bold text-slate-700">Elora Copilot</span>
-                    </div>
-                    <div className="p-4 space-y-4">
-                      {currentStep === 2 && (
-                        <div className="space-y-4">
-                          <p className="text-xs text-slate-500 leading-relaxed">
-                            Need help writing learning objectives? Copilot can suggest standard-aligned goals based on your topic.
-                          </p>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={() => void handleSuggestObjectives()}
-                            disabled={!canSuggestObjectives || objectiveSuggestionsState === 'loading'}
-                            isLoading={objectiveSuggestionsState === 'loading'}
-                            leftIcon={<Sparkles size={14} className="text-teal-600" />}
-                            className="w-full h-10 rounded-xl border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-50 transition-all text-xs"
-                          >
-                            {objectiveSuggestionsState === 'loading' ? 'Generating...' : 'Suggest objectives'}
-                          </Button>
-                          {!canSuggestObjectives && objectiveSuggestionsHint && (
-                            <p className="text-[11px] text-amber-700 bg-amber-50 rounded-lg p-2">{objectiveSuggestionsHint}</p>
-                          )}
-                          
-                          {objectiveSuggestionsState === 'error' && objectiveSuggestionsError && (
-                            <p className="text-xs text-red-600 bg-red-50 rounded-lg p-2">{objectiveSuggestionsError}</p>
-                          )}
-
-                          {objectiveSuggestions.length > 0 && (
-                            <div className="space-y-2 border-t border-slate-100 pt-3">
-                              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Suggestions</p>
-                              <div className="space-y-2 max-h-[250px] overflow-y-auto pr-1">
-                                {objectiveSuggestions.map((suggestion) => (
-                                  <div key={suggestion} className="group relative rounded-xl border border-slate-100 bg-slate-50/50 p-2.5 hover:border-teal-100 hover:bg-teal-50/20 transition-all">
-                                    <p className="text-xs text-slate-700 leading-relaxed pr-8">{suggestion}</p>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        handleAddObjective('ai_suggested', suggestion);
-                                        setObjectiveSuggestions(prev => prev.filter(s => s !== suggestion));
-                                      }}
-                                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg border border-slate-200 bg-white p-1 text-slate-500 hover:border-teal-300 hover:text-teal-700 shadow-sm transition-all"
-                                      title="Add to objectives"
-                                    >
-                                      <Plus size={12} />
-                                    </button>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {currentStep === 3 && (
-                        <div className="space-y-4">
-                          <p className="text-xs text-slate-500 leading-relaxed">
-                            Break your assignment into scaffolded tasks (e.g. warm-up, core practice, reflection).
-                          </p>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={() => void handleSuggestTasksPlan()}
-                            disabled={isSuggestTasksLoading}
-                            isLoading={isSuggestTasksLoading}
-                            leftIcon={<Sparkles size={14} className="text-teal-600" />}
-                            className="w-full h-10 rounded-xl border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-50 transition-all text-xs"
-                          >
-                            {isSuggestTasksLoading ? 'Generating...' : 'Generate task plan'}
-                          </Button>
-
-                          {suggestTasksError && (
-                            <p className="text-xs text-red-600 bg-red-50 rounded-lg p-2">{suggestTasksError}</p>
-                          )}
-                        </div>
-                      )}
-
-                      {currentStep === 4 && (
-                        <div className="space-y-4">
-                          <p className="text-xs text-slate-500 leading-relaxed">
-                            Have Copilot check your assignment's workload, clarity, and objectives coverage.
-                          </p>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={() => void handleGetReviewFeedback()}
-                            disabled={isReviewFeedbackLoading}
-                            isLoading={isReviewFeedbackLoading}
-                            leftIcon={<Sparkles size={14} className="text-teal-600" />}
-                            className="w-full h-10 rounded-xl border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-50 transition-all text-xs"
-                          >
-                            {isReviewFeedbackLoading ? 'Analyzing...' : 'Check assignment quality'}
-                          </Button>
-
-                          {reviewFeedbackError && (
-                            <p className="text-xs text-red-600 bg-red-50 rounded-lg p-2">{reviewFeedbackError}</p>
-                          )}
-
-                          {reviewFeedback && reviewFeedback.length > 0 && (
-                            <div className="space-y-2 border-t border-slate-100 pt-3 overflow-y-auto max-h-[300px] pr-1">
-                              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Coach Feedback</p>
-                              {reviewFeedback.map((tip, i) => (
-                                <div key={i} className="rounded-xl border border-teal-50 bg-teal-50/20 p-2.5 text-xs text-slate-700 leading-relaxed">
-                                  {tip}
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {/* General/Class Insights helper */}
-                      <div className="border-t border-slate-100 pt-3">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Class Context</p>
-                        <div className="rounded-xl bg-slate-50 p-2.5">
-                          <p className="text-[11px] text-slate-600 leading-relaxed">
-                            {wizardState.basics.classId ? (
-                              <span>Elora is using insights from the selected classroom to tailor suggestions.</span>
-                            ) : (
-                              <span className="italic text-slate-400">Select a class in Step 1 to unlock personalized mastery insights.</span>
-                            )}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : (
-            renderStepContent()
-          )}
-        </div>
+      </div>
       </div>
 
       <AuthGateModal

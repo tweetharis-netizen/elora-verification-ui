@@ -27,7 +27,6 @@ interface AssignmentReviewStepProps {
   isReviewFeedbackLoading?: boolean;
   reviewFeedbackError?: string | null;
   onGetReviewFeedback?: () => void;
-  hideAiSuggestions?: boolean;
 }
 
 const formatBytes = (bytes: number) => {
@@ -60,7 +59,6 @@ export default function AssignmentReviewStep({
   isReviewFeedbackLoading,
   reviewFeedbackError,
   onGetReviewFeedback,
-  hideAiSuggestions = false,
 }: AssignmentReviewStepProps) {
   const [expandedSourceMaterial, setExpandedSourceMaterial] = useState(false);
 
@@ -91,47 +89,45 @@ export default function AssignmentReviewStep({
       </div>
 
       {/* ── AI Quality Coach ── */}
-      {!hideAiSuggestions && (
-        <div className="rounded-xl border border-[#E2E8F0] bg-[#FAF8FC] p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Sparkles size={16} className="text-[#68507B]" />
-              <p className="text-sm font-semibold tracking-tight text-slate-900">Improve this assignment</p>
-            </div>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={onGetReviewFeedback}
-              disabled={isReviewFeedbackLoading}
-              isLoading={isReviewFeedbackLoading}
-              className="h-9 rounded-lg border-[#DCCFEC] bg-white text-[#68507B]"
-            >
-              {isReviewFeedbackLoading ? 'Analyzing...' : reviewFeedback ? 'Get new feedback' : 'Get feedback'}
-            </Button>
+      <div className="rounded-xl border border-[#E2E8F0] bg-[#FAF8FC] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Sparkles size={16} className="text-[#68507B]" />
+            <p className="text-sm font-semibold tracking-tight text-slate-900">Improve this assignment</p>
           </div>
-
-          {!reviewFeedback && !isReviewFeedbackLoading && !reviewFeedbackError && (
-            <p className="mt-2 text-sm text-slate-600">
-              Have Elora check your objectives, tasks, and instructions for clarity and workload.
-            </p>
-          )}
-
-          {reviewFeedbackError && (
-            <p className="mt-2 text-sm text-red-600">{reviewFeedbackError}</p>
-          )}
-
-          {reviewFeedback && reviewFeedback.length > 0 && !isReviewFeedbackLoading && (
-            <div className="mt-3 space-y-2">
-              {reviewFeedback.map((tip, i) => (
-                <div key={i} className="flex items-start gap-2 rounded-lg border border-[#DCCFEC] bg-white p-3 shadow-sm">
-                  <Lightbulb size={16} className="mt-0.5 shrink-0 text-amber-500" />
-                  <p className="text-sm text-slate-700">{tip}</p>
-                </div>
-              ))}
-            </div>
-          )}
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={onGetReviewFeedback}
+            disabled={isReviewFeedbackLoading}
+            isLoading={isReviewFeedbackLoading}
+            className="h-9 rounded-lg border-[#DCCFEC] bg-white text-[#68507B]"
+          >
+            {isReviewFeedbackLoading ? 'Analyzing...' : reviewFeedback ? 'Get new feedback' : 'Get feedback'}
+          </Button>
         </div>
-      )}
+
+        {!reviewFeedback && !isReviewFeedbackLoading && !reviewFeedbackError && (
+          <p className="mt-2 text-sm text-slate-600">
+            Have Elora check your objectives, tasks, and instructions for clarity and workload.
+          </p>
+        )}
+
+        {reviewFeedbackError && (
+          <p className="mt-2 text-sm text-red-600">{reviewFeedbackError}</p>
+        )}
+
+        {reviewFeedback && reviewFeedback.length > 0 && !isReviewFeedbackLoading && (
+          <div className="mt-3 space-y-2">
+            {reviewFeedback.map((tip, i) => (
+              <div key={i} className="flex items-start gap-2 rounded-lg border border-[#DCCFEC] bg-white p-3 shadow-sm">
+                <Lightbulb size={16} className="mt-0.5 shrink-0 text-amber-500" />
+                <p className="text-sm text-slate-700">{tip}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       <section className="rounded-xl border border-[#E2E8F0] bg-slate-50 p-4">
         <div className="flex flex-wrap items-center gap-2">

@@ -1,13 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Sparkles, BookOpen } from 'lucide-react';
+import { ArrowLeft, Sparkles } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import AssignmentCreateWizard, { type AssignmentBasicsState, type AssignmentClassOption } from '../components/assignments/AssignmentCreateWizard';
-import UnifiedAssignmentWizard from '../components/assignments/UnifiedAssignmentWizard';
 import { useTeacherClasses } from '../hooks/useTeacherClasses';
 import { useAuth } from '../auth/AuthContext';
 import { demoClasses } from '../demo/demoTeacherScenarioA';
-import { isMissionBuilderEnabled } from '../lib/config/featureFlags';
-import { useDemoMode } from '../hooks/useDemoMode';
 
 const initialPreviewBasics: AssignmentBasicsState = {
   classId: null,
@@ -23,13 +20,9 @@ export default function TeacherAssignmentCreatePage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { currentUser, login } = useAuth();
-  const isDemoRoute = useDemoMode();
+  const isDemoRoute = location.pathname.startsWith('/teacher/demo');
   const assignmentsBasePath = isDemoRoute ? '/teacher/demo/assignments' : '/teacher/assignments';
   const [previewBasics, setPreviewBasics] = useState<AssignmentBasicsState>(initialPreviewBasics);
-
-  const [mode, setMode] = useState<'unified' | 'classic'>(() => {
-    return isMissionBuilderEnabled() ? 'unified' : 'classic';
-  });
 
   useEffect(() => {
     if (isDemoRoute && currentUser?.id !== 'teacher_1') {
@@ -38,13 +31,12 @@ export default function TeacherAssignmentCreatePage() {
   }, [isDemoRoute, currentUser, login]);
 
   const { data: teacherClasses, isLoading: isLoadingClasses } = useTeacherClasses();
-  const classSource = isDemoRoute ? demoClasses : teacherClasses;
+  const classSource = isDemoRoute && teacherClasses.length === 0 ? demoClasses : teacherClasses;
   const classes: AssignmentClassOption[] = classSource.map((teacherClass) => ({
     id: teacherClass.id,
     name: teacherClass.name,
     subject: teacherClass.subject,
     level: teacherClass.level,
-    studentsCount: teacherClass.studentsCount,
   }));
 
   const selectedClassName = useMemo(() => {
@@ -64,18 +56,6 @@ export default function TeacherAssignmentCreatePage() {
     navigate(assignmentsBasePath);
   };
 
-  if (mode === 'unified') {
-    return (
-      <UnifiedAssignmentWizard
-        classes={classes}
-        isLoadingClasses={isLoadingClasses}
-        onCancel={handleBack}
-        onComplete={() => navigate(assignmentsBasePath)}
-      />
-    );
-  }
-
-  // Render the classic creation wizard layout
   return (
     <div className="min-h-full bg-[#F9FAFB] px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-5">
@@ -89,9 +69,7 @@ export default function TeacherAssignmentCreatePage() {
             Back to assignments
           </button>
 
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
-            Classic workflow
-          </p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Teacher workflow</p>
         </div>
 
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[300px_minmax(0,1fr)]">
@@ -99,9 +77,7 @@ export default function TeacherAssignmentCreatePage() {
             <div className="space-y-4">
               <div>
                 <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Assignment</p>
-                <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-slate-900">
-                  Classic Creator
-                </h1>
+                <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-slate-900">New assignment</h1>
                 <div className="mt-3 space-y-1 border-t border-slate-200/80 pt-3">
                   <p className="[font-family:'Geist_Mono',ui-monospace,SFMono-Regular,Menlo,monospace] text-[10px] uppercase tracking-[0.12em] text-slate-400">
                     CLASS: <span className="text-slate-500">{selectedClassName}</span>
@@ -113,7 +89,7 @@ export default function TeacherAssignmentCreatePage() {
               </div>
 
               <p className="text-sm leading-6 text-slate-600">
-                Create a standard assignment using the original creator layout.
+                Use the same guided flow, now on a full page so you can focus without a popup.
               </p>
 
               <div className="rounded-xl border border-teal-600/20 bg-teal-600/[0.04] px-3 py-2.5">
@@ -125,22 +101,15 @@ export default function TeacherAssignmentCreatePage() {
                 </div>
               </div>
             </div>
-            
-            <div className="mt-8 pt-4 border-t border-slate-200">
-               <button onClick={() => setMode('unified')} className="text-sm font-semibold text-teal-600 hover:text-teal-700 underline underline-offset-2">
-                  Switch to modern unified creator
-               </button>
-            </div>
           </aside>
 
           <section className="min-w-0">
             <AssignmentCreateWizard
-              classic={true}
               classes={classes}
               isLoadingClasses={isLoadingClasses}
               onBasicsPreviewChange={setPreviewBasics}
               onCancel={handleBack}
-              onComplete={() => navigate(assignmentsBasePath)}
+              onComplete={handleBack}
             />
           </section>
         </div>

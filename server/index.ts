@@ -114,14 +114,13 @@ app.get('/api', (req, res) => {
     res.json({ status: 'API is running', version: '1.0.0' });
 });
 
-// Serve frontend static files in production
-if (process.env.NODE_ENV === 'production') {
-    app.use(express.static(path.join(__dirname, '../dist')));
-}
+// Serve frontend static files robustly
+const distPath = path.resolve(process.cwd(), 'dist');
+app.use(express.static(distPath));
 
 // Wildcard catch-all route to serve the frontend index.html for any unmatched non-API routes
 app.get('*', (req, res) => {
-    res.sendFile(path.join(__dirname, '../dist/index.html'));
+    res.sendFile(path.join(distPath, 'index.html'));
 });
 
 app.listen(PORT, () => {

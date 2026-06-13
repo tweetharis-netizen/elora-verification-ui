@@ -38,19 +38,22 @@ import practiceRoutes from './routes/practice.routes.js';
 import analyticsRoutes from './routes/analytics.routes.js';
 import messagesRoutes from './routes/messages.routes.js';
 
+// 1. YOUR APP INITIALIZATION
 const app = express();
 app.set('trust proxy', 1);
 
 const PORT = process.env.PORT || 4000;
 
-// --- PUT THIS ABOVE EVERYTHING ELSE, EVEN YOUR API ROUTES ---
+// 2. STATIC ASSETS (Put this FIRST)
+// Express checks: "Is this a JS, CSS, or image file?"
+// If yes, it serves it and stops. The request never reaches the problematic code below.
 const distPath = path.resolve(process.cwd(), 'dist');
-
-// Serve static assets with a safety check
-app.use(express.static(distPath, {
-  fallthrough: true, // If file not found, pass to next middleware instead of crashing
-  maxAge: '1h'
+app.use(express.static(distPath, { 
+    fallthrough: true // If not a file, keep moving down the waterfall
 }));
+
+// 3. YOUR MIDDLEWARE & API ROUTES (Put this SECOND)
+// Now it's safe to run auth, logging, and JSON parsing
 
 // ── HTTP Security Headers ─────────────────────────────────────────────────────
 // Helmet sets X-Frame-Options, HSTS, CSP, XSS-Filter and more.
@@ -123,7 +126,8 @@ app.get('/api', (req, res) => {
     res.json({ status: 'API is running', version: '1.0.0' });
 });
 
-// --- CATCH ALL LAST ---
+// 4. CATCH-ALL (Put this LAST)
+// Only if it's NOT a static file and NOT an API route, send index.html
 app.get('*', (req, res) => {
   res.sendFile(path.resolve(distPath, 'index.html'));
 });

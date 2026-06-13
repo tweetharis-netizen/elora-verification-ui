@@ -2,6 +2,8 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import path from 'path';
+import helmet from 'helmet';
+import { globalRateLimiter, aiRateLimiter, waitlistRateLimiter, sanitizeInputs } from './middleware/security.js';
 
 // Load environment variables from .env and .env.local
 dotenv.config();
@@ -27,12 +29,57 @@ import authRoutes from './routes/auth.routes.js';
 import waitlistRoutes from './routes/waitlist.routes.js';
 import filesRoutes from './routes/files.routes.js';
 import standardsRoutes from './routes/standards.routes.js';
+import synthesisRoutes from './routes/synthesis.routes.js';
+import practiceRoutes from './routes/practice.routes.js';
+import analyticsRoutes from './routes/analytics.routes.js';
+import messagesRoutes from './routes/messages.routes.js';
 
 const app = express();
+app.set('trust proxy', 1);
+
 const PORT = process.env.PORT || 4000;
 
-app.use(cors());
-app.use(express.json());
+// ── HTTP Security Headers ─────────────────────────────────────────────────────
+// Helmet sets X-Frame-Options, HSTS, CSP, XSS-Filter and more.
+app.use(helmet({
+    crossOriginEmbedderPolicy: false,
+    contentSecurityPolicy: {
+        directives: {
+            defaultSrc: ["'self'"],
+            scriptSrc: ["'self'", "'unsafe-inline'", 'challenges.cloudflare.com'],
+            frameSrc: ["'self'", 'challenges.cloudflare.com'],
+            connectSrc: ["'self'", 'challenges.cloudflare.com'],
+            imgSrc: ["'self'", 'data:', 'blob:'],
+        }
+    }
+}));
+
+// ── CORS ─────────────────────────────────────────────────────────────────────
+// Locked to known origins. Bots hitting the API from random domains are blocked.
+const allowedOrigins = process.env.NODE_ENV === 'production'
+    ? [process.env.FRONTEND_URL ?? 'https://elora-verification-ui.vercel.app']
+    : ['http://localhost:3000', 'http://localhost:5173', 'http://127.0.0.1:3000'];
+
+app.use(cors({
+    origin: (origin, callback) => {
+        if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+        callback(new Error(`CORS blocked: ${origin}`));
+    },
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    credentials: true,
+}));
+
+// ── Body Size Limit ───────────────────────────────────────────────────────────
+// 1 MB cap prevents large-payload DoS attacks.
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
+// ── Global Rate Limiter ───────────────────────────────────────────────────────
+app.use(globalRateLimiter);
+
+// ── Input Sanitisation ────────────────────────────────────────────────────────
+app.use(sanitizeInputs);
 
 // Routes
 app.use('/api/teacher', teacherRoutes);
@@ -40,17 +87,23 @@ app.use('/api/classes', classesRoutes);
 app.use('/api/assignments', assignmentsRoutes);
 app.use('/api/student', studentsRoutes);
 app.use('/api/parent', parentsRoutes);
-app.use('/api/ai', aiRoutes);
-app.use('/api/llm', llmRoutes);
+// AI routes: 30 req / 10 min — stops API key drain from scrapers
+app.use('/api/ai', aiRateLimiter, aiRoutes);
+app.use('/api/llm', aiRateLimiter, llmRoutes);
 app.use('/api/copilot', copilotFeedbackRoutes);
 app.use('/api/internal/copilot', copilotInsightsRoutes);
 app.use('/api/elora', eloraRoutes);
 app.use('/api', geminiRoutes);
 app.use('/api/notifications', notificationsRoutes);
 app.use('/api/auth', authRoutes);
-app.use('/api/waitlist', waitlistRoutes);
+// Waitlist: 3 req / hr — prevents inbox spam flood
+app.use('/api/waitlist', waitlistRateLimiter, waitlistRoutes);
 app.use('/api/files', filesRoutes);
 app.use('/api/standards', standardsRoutes);
+app.use('/api/synthesis', synthesisRoutes);
+app.use('/api/practice', aiRateLimiter, practiceRoutes);
+app.use('/api/analytics', aiRateLimiter, analyticsRoutes);
+app.use('/api/messages', aiRateLimiter, messagesRoutes);
 
 app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);

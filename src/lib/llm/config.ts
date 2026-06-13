@@ -22,50 +22,50 @@ export const isUseCase = (value: unknown): value is UseCase => {
 
 export const USE_CASE_CONFIG: Record<UseCase, UseCaseConfig> = {
   teacher_chat: {
-    provider: 'groq',
-    model: 'llama-3.1-8b-instant',
+    provider: 'gemini',
+    model: 'gemini-2.5-flash',
     maxTokens: 700,
     temperature: 0.45,
   },
   teacher_planning: {
     provider: 'gemini',
-    model: 'gemini-1.5-flash',
+    model: 'gemini-2.5-flash',
     maxTokens: 1100,
     temperature: 0.35,
   },
   teacher_unit_planner: {
     provider: 'gemini',
-    model: 'gemini-1.5-flash',
+    model: 'gemini-2.5-flash',
     maxTokens: 1300,
     temperature: 0.35,
   },
   teacher_data_triage: {
     provider: 'gemini',
-    model: 'gemini-1.5-flash',
+    model: 'gemini-2.5-flash',
     maxTokens: 1000,
     temperature: 0.3,
   },
   teacher_wizard_copilot: {
     provider: 'gemini',
-    model: 'gemini-1.5-flash',
+    model: 'gemini-2.5-flash',
     maxTokens: 1400,
     temperature: 0.35,
   },
   student_chat: {
-    provider: 'groq',
-    model: 'llama-3.1-8b-instant',
+    provider: 'gemini',
+    model: 'gemini-2.5-flash',
     maxTokens: 700,
     temperature: 0.55,
   },
   student_study_help: {
     provider: 'gemini',
-    model: 'gemini-1.5-flash',
+    model: 'gemini-2.5-flash',
     maxTokens: 900,
     temperature: 0.45,
   },
   student_study_mode: {
     provider: 'gemini',
-    model: 'gemini-1.5-flash',
+    model: 'gemini-2.5-flash',
     maxTokens: 1000,
     temperature: 0.4,
   },
@@ -83,13 +83,13 @@ export const USE_CASE_CONFIG: Record<UseCase, UseCaseConfig> = {
   },
   grading_feedback: {
     provider: 'gemini',
-    model: 'gemini-1.5-flash',
+    model: 'gemini-2.5-flash',
     maxTokens: 850,
     temperature: 0.2,
   },
   content_generation: {
     provider: 'gemini',
-    model: 'gemini-1.5-flash',
+    model: 'gemini-2.5-flash',
     maxTokens: 1200,
     temperature: 0.72,
   },
@@ -105,4 +105,42 @@ export const DEFAULT_USE_CASE_BY_ROLE: Record<UserRole, UseCase> = {
   teacher: 'teacher_chat',
   student: 'student_chat',
   parent: 'parent_chat',
+};
+
+export type CopilotVersion = {
+  promptsVersion: string;
+  skillsVersion: string;
+  safetyVersion: string;
+  ragVersion: string;
+  routerVersion: string;
+  modelMapVersion: string;
+};
+
+export const CURRENT_COPILOT_VERSION: CopilotVersion = {
+  promptsVersion: 'v1.2',
+  skillsVersion: 'v1.0',
+  safetyVersion: 'v2.0',
+  ragVersion: 'v1.0',
+  routerVersion: 'v2.0',
+  modelMapVersion: 'v1.1'
+};
+
+export const ROLE_BUDGET_LIMITS: Record<UserRole, { softLimit: number; hardLimit: number }> = {
+  teacher: { softLimit: 15000, hardLimit: 20000 },
+  student: { softLimit: 5000, hardLimit: 8000 },
+  parent: { softLimit: 6000, hardLimit: 10000 }
+};
+
+export const COPILOT_POLICIES = {
+  abuse: {
+    maxViolationsBeforeLockdown: 3,
+    decayRatePointsPerHour: 0.5,
+    lockdownDurationMs: 1000 * 60 * 15, // 15 minutes
+  },
+  shadowMode: {
+    sampleRate: 1.0 // 100% when enabled
+  },
+  router: {
+    minimumConfidenceThreshold: 0.3
+  }
 };

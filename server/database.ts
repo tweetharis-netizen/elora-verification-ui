@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3';
 import path from 'path';
+import crypto from 'crypto';
 
 export const DEMO_USER_IDS = new Set(['teacher_1', 'student_1', 'parent_1']);
 
@@ -16,6 +17,9 @@ sqliteDb.exec(`
     name TEXT NOT NULL,
     email TEXT UNIQUE NOT NULL,
     role TEXT NOT NULL CHECK(role IN ('teacher','student','parent')),
+    password_hash TEXT,
+    is_verified BOOLEAN DEFAULT 0,
+    verification_token TEXT,
     created_at TEXT DEFAULT (datetime('now'))
   );
 
@@ -31,6 +35,7 @@ sqliteDb.exec(`
     subject TEXT NOT NULL DEFAULT 'General',
     teacher_id TEXT NOT NULL REFERENCES users(id),
     join_code TEXT UNIQUE NOT NULL,
+    access_code TEXT UNIQUE,
     schedule_time TEXT,
     created_at TEXT DEFAULT (datetime('now'))
   );
@@ -41,6 +46,7 @@ sqliteDb.exec(`
     student_id TEXT NOT NULL REFERENCES users(id),
     status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','archived')),
     joined_at TEXT DEFAULT (datetime('now')),
+    enrolled_at TEXT DEFAULT (datetime('now')),
     UNIQUE(class_id, student_id)
   );
 
@@ -48,6 +54,14 @@ sqliteDb.exec(`
     parent_id TEXT NOT NULL REFERENCES users(id),
     child_id TEXT NOT NULL REFERENCES users(id),
     PRIMARY KEY (parent_id, child_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS parent_links (
+    id TEXT PRIMARY KEY,
+    parent_id TEXT NOT NULL REFERENCES users(id),
+    student_id TEXT NOT NULL REFERENCES users(id),
+    verified_at TEXT DEFAULT (datetime('now')),
+    UNIQUE(parent_id, student_id)
   );
 
   CREATE TABLE IF NOT EXISTS assignments (
@@ -214,17 +228,125 @@ sqliteDb.exec(`
     ON student_conversations(student_id, subject, week_key);
   CREATE INDEX IF NOT EXISTS idx_student_messages_conversation_created
     ON student_conversation_messages(conversation_id, created_at ASC);
+
+  CREATE TABLE IF NOT EXISTS classroom_posts (
+    id TEXT PRIMARY KEY,
+    class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    content TEXT NOT NULL,
+    author TEXT NOT NULL,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS materials (
+    id TEXT PRIMARY KEY,
+    class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    content TEXT NOT NULL,
+    topic TEXT NOT NULL,
+    filename TEXT,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS daily_synthesis (
+    id TEXT PRIMARY KEY,
+    student_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    class_id TEXT REFERENCES classes(id) ON DELETE CASCADE,
+    summary_content TEXT NOT NULL,
+    citations_json TEXT,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS assessment_submissions (
+    id TEXT PRIMARY KEY,
+    student_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    class_id TEXT REFERENCES classes(id) ON DELETE SET NULL,
+    topic TEXT NOT NULL DEFAULT 'General',
+    score INTEGER NOT NULL,
+    total_questions INTEGER NOT NULL DEFAULT 3,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_assessment_submissions_student
+    ON assessment_submissions(student_id, created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_assessment_submissions_class
+    ON assessment_submissions(class_id, created_at DESC);
 `);
 
-const ensureAssignmentColumn = (columnName: string, columnSqlType: string) => {
+const ensureTableColumn = (tableName: string, columnName: string, columnSqlType: string) => {
   const existingColumns = sqliteDb
-    .prepare(`PRAGMA table_info(assignments)`)
+    .prepare(`PRAGMA table_info(${tableName})`)
     .all() as Array<{ name: string }>;
   if (existingColumns.some((column) => column.name === columnName)) {
     return;
   }
-  sqliteDb.exec(`ALTER TABLE assignments ADD COLUMN ${columnName} ${columnSqlType}`);
+  sqliteDb.exec(`ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${columnSqlType}`);
 };
+
+ensureTableColumn('classes', 'access_code', 'TEXT');
+
+// ─── STARTUP SANITIZATION: Fix null, empty, or duplicate access_codes ─────────
+// This runs BEFORE the unique index is created so we never hit constraint errors.
+// Step 1: generate a fresh 6-char code for rows that have NULL or empty string.
+(function sanitizeAccessCodes() {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  const genCode = () => Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+
+  // Fix NULL / empty codes
+  const badRows = sqliteDb
+    .prepare(`SELECT id FROM classes WHERE access_code IS NULL OR trim(access_code) = ''`)
+    .all() as Array<{ id: string }>;
+  const updateCode = sqliteDb.prepare(`UPDATE classes SET access_code = ? WHERE id = ?`);
+  for (const row of badRows) {
+    let code = genCode();
+    // Spin until unique among what's already in the table
+    while (sqliteDb.prepare(`SELECT 1 FROM classes WHERE access_code = ?`).get(code)) {
+      code = genCode();
+    }
+    updateCode.run(code, row.id);
+  }
+
+  // Fix duplicates: keep the first (oldest by rowid), regenerate the rest
+  const dupeIds = sqliteDb
+    .prepare(`
+      SELECT id FROM classes
+      WHERE access_code IN (
+        SELECT access_code FROM classes
+        WHERE access_code IS NOT NULL AND trim(access_code) != ''
+        GROUP BY access_code HAVING COUNT(*) > 1
+      )
+      AND rowid NOT IN (
+        SELECT MIN(rowid) FROM classes
+        WHERE access_code IS NOT NULL AND trim(access_code) != ''
+        GROUP BY access_code
+      )
+    `)
+    .all() as Array<{ id: string }>;
+  for (const row of dupeIds) {
+    let code = genCode();
+    while (sqliteDb.prepare(`SELECT 1 FROM classes WHERE access_code = ?`).get(code)) {
+      code = genCode();
+    }
+    updateCode.run(code, row.id);
+  }
+
+  if (badRows.length + dupeIds.length > 0) {
+    console.log(`[DB SANITIZE] Fixed ${badRows.length} null/empty and ${dupeIds.length} duplicate access_codes.`);
+  }
+})();
+
+// Now safe to create the unique index — all codes are clean
+sqliteDb.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_classes_access_code ON classes (access_code)`);
+ensureTableColumn('enrollments', 'enrolled_at', "TEXT");
+sqliteDb.prepare(`UPDATE enrollments SET enrolled_at = joined_at WHERE enrolled_at IS NULL`).run();
+
+const ensureAssignmentColumn = (columnName: string, columnSqlType: string) => {
+  ensureTableColumn('assignments', columnName, columnSqlType);
+};
+
+ensureTableColumn('users', 'password_hash', 'TEXT');
+ensureTableColumn('users', 'is_verified', 'BOOLEAN DEFAULT 0');
+ensureTableColumn('users', 'verification_token', 'TEXT');
 
 ensureAssignmentColumn('subject', 'TEXT');
 ensureAssignmentColumn('level', 'TEXT');
@@ -237,18 +359,6 @@ ensureAssignmentColumn('reward_badge', 'TEXT');
 ensureAssignmentColumn('reward_label', 'TEXT');
 ensureAssignmentColumn('standard_ids', 'TEXT');
 
-// Seed
-sqliteDb.prepare(`
-  INSERT OR IGNORE INTO users (id, name, email, role) VALUES
-    ('teacher_1', 'Mr. Michael Lee', 'teacher@elora.com', 'teacher'),
-    ('student_1', 'Jordan Lee', 'student@elora.com', 'student'),
-    ('parent_1', 'Mr. Lee', 'parent@elora.com', 'parent')
-`).run();
-
-sqliteDb.prepare(`
-  INSERT OR IGNORE INTO parent_children (parent_id, child_id) VALUES
-    ('parent_1', 'student_1')
-`).run();
 
 // Export a simple db wrapper with standard helpers
 export const db = {
@@ -259,3 +369,5 @@ export const db = {
     all: (sql: string, ...params: any[]) => sqliteDb.prepare(sql).all(...params),
     run: (sql: string, ...params: any[]) => sqliteDb.prepare(sql).run(...params),
 };
+
+export const executeTransaction = db.transaction((fn: (...args: any[]) => any) => fn());

@@ -84,7 +84,7 @@ const initialWizardState: AssignmentWizardState = {
 };
 
 const labelClassName = 'mb-[6px] block text-xs font-medium text-[var(--elora-text-muted)]';
-const inputBaseClassName = "h-11 w-full rounded-lg border border-[var(--elora-border-subtle)] bg-[var(--elora-surface-main)] pl-10 pr-3 text-[14px] text-[var(--elora-text-strong)] outline-none transition-colors focus:border-[var(--elora-primary)]/60 focus:ring-0 shadow-[inset_0_2px_0_rgba(15,23,42,0.04)]";
+const inputBaseClassName = "h-11 w-full rounded-lg border border-[var(--elora-border-subtle)] bg-[var(--elora-surface-main)] pl-10 pr-3 text-[14px] text-[var(--elora-text-strong)] outline-none transition-colors focus:border-[var(--elora-primary)]/60 focus:ring-0 shadow-[inset_0_2px_0_rgba(15,23,42,0.04)] dark:bg-zinc-950 dark:text-zinc-100 dark:border-zinc-800";
 
 const inferClassLevel = (classOption: AssignmentClassOption | null) => {
   if (!classOption) return '';
@@ -1398,7 +1398,7 @@ export default function AssignmentCreateWizard({
     ).filter((relation) => validObjectiveIdSet.has(relation.objectiveId));
 
     return {
-      classroomId: wizardState.basics.classId,
+      classId: wizardState.basics.classId,
       title: wizardState.basics.topic,
       dueDate: wizardState.basics.dueDate,
       description: wizardState.basics.sourceMaterial || undefined,

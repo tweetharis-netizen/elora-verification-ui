@@ -36,6 +36,9 @@ import { seedTeacherDemoNotifications, seedStudentDemoNotifications, seedParentD
 
 const app = express();
 
+// Trust the first proxy in Vercel to get the real client IP for rate limiting
+app.set('trust proxy', 1);
+
 // ── HTTP Security Headers ─────────────────────────────────────────────────────
 // Helmet sets X-Frame-Options, HSTS, CSP, XSS-Filter and more.
 app.use(helmet({

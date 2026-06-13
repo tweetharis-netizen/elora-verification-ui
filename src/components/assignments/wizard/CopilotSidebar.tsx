@@ -5,7 +5,7 @@ import type { AssignmentBasicsState, AssignmentClassOption, AssignmentTask, Miss
 import { MISSION_TYPE_META, DIFFICULTY_META } from '../assignmentWizardTypes';
 interface CopilotSidebarProps {
   step: string;
-  basics: { topic: string; classId: string | null };
+  basics: { topic: string; classId: string | null; estimatedDuration?: number };
   classes: AssignmentClassOption[];
   selectedClass?: AssignmentClassOption;
   tasks: AssignmentTask[];

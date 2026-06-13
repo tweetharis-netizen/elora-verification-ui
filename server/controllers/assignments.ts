@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { db, Submission, Assignment, AssignmentAttempt } from '../db.js';
 import { AuthRequest } from '../middleware/auth.js';
-import { DEMO_USER_IDS, sqliteDb } from '../database.js';
+import { DEMO_USER_IDS, sqliteDb, executeTransaction } from '../database.js';
 
 export const getAssignments = (req: AuthRequest, res: Response) => {
   const teacherId = req.user!.id;
@@ -99,7 +99,7 @@ export const submitAssignment = (req: AuthRequest, res: Response) => {
 export const createAssignment = async (req: AuthRequest, res: Response) => {
   const teacherId = req.user!.id;
   const {
-    classroomId,
+    classId,
     gamePackId,
     title,
     description,
@@ -124,8 +124,8 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   const normalizedTaskObjectives = Array.isArray(taskObjectives) ? taskObjectives : [];
   const normalizedAttachments = Array.isArray(attachments) ? attachments : [];
 
-  if (!title || !classroomId || !dueDate) {
-    return res.status(400).json({ error: 'title, classroomId, and dueDate are required' });
+  if (!title || !classId || !dueDate) {
+    return res.status(400).json({ error: 'title, classId, and dueDate are required' });
   }
 
   // Demo path: use existing in-memory logic unchanged
@@ -133,7 +133,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
     const isPublished = publish !== false;
     const newAssignment: Assignment = {
         id: `assign_${Date.now()}`,
-        classroomId,
+        classroomId: classId,
         teacherId,
         gamePackId,
         title,
@@ -155,8 +155,8 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
 
     db.assignments.push(newAssignment);
 
-    const enrolledStudents = db.enrollments.filter(e => e.classroomId === classroomId && e.status === 'active');
-    const classroom = db.classes.find(c => c.id === classroomId);
+    const enrolledStudents = db.enrollments.filter(e => e.classroomId === classId && e.status === 'active');
+    const classroom = db.classes.find(c => c.id === classId);
     const studentIds = new Set<string>();
 
     enrolledStudents.forEach(e => studentIds.add(e.studentId));
@@ -226,10 +226,10 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   `);
 
   try {
-    const createTx = sqliteDb.transaction(() => {
+    executeTransaction(() => {
       insertAssignment.run(
         id,
-        classroomId,
+        classId,
         teacherId,
         title,
         description || null,
@@ -292,7 +292,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
       if (status === 'published') {
         const enrolled = sqliteDb.prepare(
           `SELECT student_id FROM enrollments WHERE class_id = ? AND status = 'active'`
-        ).all(classroomId) as { student_id: string }[];
+        ).all(classId) as { student_id: string }[];
 
         enrolled.forEach((student, index) => {
           insertAttempt.run(
@@ -304,7 +304,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
       }
     });
 
-    createTx();
+
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Failed to create assignment';
     return res.status(500).json({ error: message });
@@ -317,7 +317,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   // Count enrolled students for response
   const studentCount = sqliteDb.prepare(
     `SELECT COUNT(*) as count FROM enrollments WHERE class_id = ? AND status = 'active'`
-  ).get(classroomId) as { count: number };
+  ).get(classId) as { count: number };
 
   res.status(201).json({
     id: assignment.id,

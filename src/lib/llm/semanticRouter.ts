@@ -1,0 +1,110 @@
+import { callModel } from '../../../server/llm/eloraLlmClient.js';
+
+export interface SemanticIntent {
+  intent: string;
+  isGreeting: boolean;
+  isCapabilityQuery: boolean;
+  isGenericHelp: boolean;
+  isStudyPlanning: boolean;
+  isQuizGeneration: boolean;
+  isReviewMyAttempt: boolean;
+  isLessonPlanning: boolean;
+  isReportExplanation: boolean;
+  shouldPrioritizeClarification: boolean;
+  confidence: number;
+}
+
+const SYSTEM_PROMPT = `You are a fast, highly accurate semantic router for the Elora Copilot.
+Your job is to read the user's message and classify its intent into boolean flags.
+
+Respond ONLY with a valid JSON object matching this schema:
+{
+  "intent": "greeting|capability_query|generic_help|study_planning|quiz_generation|review_attempt|lesson_planning|report_explanation|general_task",
+  "isGreeting": boolean,
+  "isCapabilityQuery": boolean,
+  "isGenericHelp": boolean,
+  "isStudyPlanning": boolean,
+  "isQuizGeneration": boolean,
+  "isReviewMyAttempt": boolean,
+  "isLessonPlanning": boolean,
+  "isReportExplanation": boolean,
+  "shouldPrioritizeClarification": boolean, // true if vague, short, or missing context
+  "confidence": number // 0.0 to 1.0
+}
+
+Definitions:
+- isGreeting: "hello", "hi", "how are you" (no task attached).
+- isCapabilityQuery: "what can you do?", "who are you?".
+- isGenericHelp: "help me", "I am stuck" (vague, no specific subject).
+- isStudyPlanning: "make a revision schedule", "how should I study?".
+- isQuizGeneration: "give me practice questions", "test me on fractions".
+- isReviewMyAttempt: "here is my answer, is it right?".
+- isLessonPlanning: "plan a lesson on...", "create an activity for...".
+- isReportExplanation: "what does this grade mean?", "explain this report card".
+
+IMPORTANT: Return raw JSON only, no markdown blocks.`;
+
+export async function classifyIntent(userMessage: string): Promise<SemanticIntent> {
+  if (!userMessage || userMessage.trim().length === 0) {
+    return buildFallbackIntent();
+  }
+
+  // Fast-path bypass for very obvious simple greetings to save tokens
+  const lower = userMessage.trim().toLowerCase();
+  if (['hi', 'hello', 'hey', 'yo', 'hi there'].includes(lower)) {
+    const fallback = buildFallbackIntent();
+    fallback.isGreeting = true;
+    fallback.intent = 'greeting';
+    return fallback;
+  }
+
+  try {
+    const rawResult = await callModel({
+      agentName: 'semantic-router',
+      complexity: 'fast',
+      temperature: 0.1,
+      maxTokens: 150,
+      retries: 1, // Only retry once to keep latency low
+      messages: [
+        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'user', content: userMessage }
+      ]
+    });
+
+    const cleanJson = rawResult.replace(/```json/g, '').replace(/```/g, '').trim();
+    const parsed = JSON.parse(cleanJson);
+
+    return {
+      intent: String(parsed.intent || 'general_task'),
+      isGreeting: Boolean(parsed.isGreeting),
+      isCapabilityQuery: Boolean(parsed.isCapabilityQuery),
+      isGenericHelp: Boolean(parsed.isGenericHelp),
+      isStudyPlanning: Boolean(parsed.isStudyPlanning),
+      isQuizGeneration: Boolean(parsed.isQuizGeneration),
+      isReviewMyAttempt: Boolean(parsed.isReviewMyAttempt),
+      isLessonPlanning: Boolean(parsed.isLessonPlanning),
+      isReportExplanation: Boolean(parsed.isReportExplanation),
+      shouldPrioritizeClarification: Boolean(parsed.shouldPrioritizeClarification),
+      confidence: Number(parsed.confidence ?? 1.0)
+    };
+  } catch (err) {
+    console.error('[semantic-router] Classification failed, falling back to heuristic:', err);
+    return buildFallbackIntent();
+  }
+}
+
+function buildFallbackIntent(): SemanticIntent {
+  return {
+    intent: 'general_task',
+    isGreeting: false,
+    isCapabilityQuery: false,
+    isGenericHelp: false,
+    isStudyPlanning: false,
+    isQuizGeneration: false,
+    isReviewMyAttempt: false,
+    isLessonPlanning: false,
+    isReportExplanation: false,
+    shouldPrioritizeClarification: false,
+    confidence: 0.0
+  };
+}

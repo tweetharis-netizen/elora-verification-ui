@@ -81,6 +81,16 @@ export default function StudentShellLayout() {
   const { theme } = useEloraTheme();
   const [isSignOutOpen, setIsSignOutOpen] = useState(false);
 
+  React.useEffect(() => {
+    if (!isDemo && currentUser && currentUser.role !== 'student') {
+      if (currentUser.role === 'teacher') {
+        navigate('/dashboard/teacher', { replace: true });
+      } else if (currentUser.role === 'parent') {
+        navigate('/dashboard/parent', { replace: true });
+      }
+    }
+  }, [isDemo, currentUser, navigate]);
+
   const navItems: NavItemConfig[] = useMemo(() => {
     const base = isDemo ? '/student/demo' : '/dashboard/student';
     const classes = isDemo ? '/student/demo/classes' : '/student/classes';

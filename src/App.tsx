@@ -1,6 +1,6 @@
 // src/App.tsx
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { BarChart, Bar, Cell } from 'recharts';
 import {
   CheckCircle2, Clock, Users, BookOpen, MessageSquare, BarChart3, Shield,
@@ -34,9 +34,6 @@ import SettingsPage from './pages/SettingsPage';
 import { EloraLogo } from './components/EloraLogo';
 import { useAuth } from './auth/AuthContext';
 import { ThemeProvider } from './theme/ThemeProvider';
-import { DemoProvider } from './demo/DemoContext';
-import DemoSwitch from './demo/DemoSwitch';
-import DemoShell from './demo/DemoShell';
 
 // ─── Homepage components ──────────────────────────────────────────────────────
 
@@ -99,7 +96,6 @@ export const Header = () => {
           <Link to="/signup" className="bg-white text-elora-400 px-4 py-2 rounded-md text-sm font-medium hover:bg-white/90 transition-colors shadow-sm hover:shadow block">
             Create account
           </Link>
-          <DemoSwitch />
         </div>
 
         <button className="md:hidden text-white" onClick={() => setIsOpen(!isOpen)}>
@@ -119,9 +115,6 @@ export const Header = () => {
             <Link to="/signup" onClick={() => setIsOpen(false)} className="block w-full bg-white text-elora-400 px-4 py-2 rounded-md text-sm font-medium text-center">
               Create account
             </Link>
-            <div className="pt-3">
-              <DemoSwitch />
-            </div>
           </div>
         </div>
       )}
@@ -136,7 +129,11 @@ const Hero = () => {
     <section id="hero" className="relative bg-elora-400 text-white pt-32 pb-24 border-b border-white/10 overflow-hidden min-h-[90vh] flex items-center">
       <div className="absolute inset-0 bg-grid pointer-events-none"></div>
       <div className="max-w-[1400px] mx-auto px-6 grid lg:grid-cols-2 gap-12 items-center relative z-10 w-full">
-        <div>
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8, ease: "easeOut" }}
+        >
           <ComingSoonBar />
           <h1 className="text-5xl md:text-7xl font-sans font-medium tracking-tight leading-[1.05] mb-6">
             The intelligent <br />
@@ -159,10 +156,15 @@ const Hero = () => {
               Our Story
             </Link>
           </div>
-        </div>
+        </motion.div>
 
         {/* Hero Tiles Cluster */}
-        <div className="relative h-[500px] w-full hidden lg:block perspective-1000">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3, duration: 0.8 }}
+          className="relative h-[500px] w-full hidden lg:block perspective-1000"
+        >
           {/* Tile 1: Leaderboard */}
           <motion.div
             initial={{ opacity: 0, y: 20, rotateX: 10 }}
@@ -251,7 +253,7 @@ const Hero = () => {
               </BarChart>
             </div>
           </motion.div>
-        </div>
+        </motion.div>
       </div>
     </section>
   );
@@ -273,8 +275,8 @@ const PerspectivesSection = () => {
         'Triage which students are behind from messy data.',
         'Generate respectful parent email drafts you can edit.',
       ],
-      link: '/teacher/demo',
-      cta: 'Enter Teacher Demo'
+      link: '/login',
+      cta: 'Log in as Teacher'
     },
     {
       title: 'Student',
@@ -288,8 +290,8 @@ const PerspectivesSection = () => {
         'Practise with step-by-step study mode.',
         'Get quick recaps of what you have learned.',
       ],
-      link: '/student/demo',
-      cta: 'Enter Student Demo'
+      link: '/login',
+      cta: 'Log in as Student'
     },
     {
       title: 'Parent',
@@ -303,8 +305,8 @@ const PerspectivesSection = () => {
         'Turn concerns into clear next steps.',
         'Understand school updates without dashboard overload.',
       ],
-      link: '/parent/demo',
-      cta: 'Enter Parent Demo'
+      link: '/login',
+      cta: 'Log in as Parent'
     },
   ];
 
@@ -318,7 +320,7 @@ const PerspectivesSection = () => {
             One platform. <span className="font-serif italic text-accent-pink">Three perspectives.</span>
           </h2>
           <p className="text-white/70 text-lg leading-relaxed">
-            Choose a profile below to experience the end-to-end flow exactly as it's used in the classroom. Jump straight into the live dashboard environment—no signup required.
+            Choose a profile below to learn more about the end-to-end flow exactly as it's used in the classroom.
           </p>
         </div>
 
@@ -472,7 +474,12 @@ const SafetyTrustSection = () => {
   return (
     <section className="bg-elora-300 text-white py-14 border-y border-white/10 relative">
       <div className="max-w-[1400px] mx-auto px-6">
-        <div className="rounded-3xl border border-white/10 bg-white/5 p-8 md:p-10">
+        <motion.div 
+          initial={{ opacity: 0, y: 40 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-100px" }}
+          className="rounded-3xl border border-white/10 bg-white/5 p-8 md:p-10"
+        >
           <p className="text-accent-yellow text-xs font-bold uppercase tracking-widest mb-4">Safety and Trust</p>
           <h3 className="text-2xl md:text-3xl font-sans font-medium tracking-tight mb-6">
             Guardrails first, improvement by feedback.
@@ -483,7 +490,7 @@ const SafetyTrustSection = () => {
             <li>Your feedback helps Elora adjust how it explains and how long it responds.</li>
             <li>Adaptation uses bounded signals and does not train on sensitive content in uncontrolled ways.</li>
           </ul>
-        </div>
+        </motion.div>
       </div>
     </section>
   );
@@ -738,11 +745,11 @@ export const Footer = () => {
           </ul>
         </div>
         <div>
-          <h4 className="text-white font-medium mb-5">Demos</h4>
+          <h4 className="text-white font-medium mb-5">Access</h4>
           <ul className="space-y-3 text-sm">
-            <li><Link to="/teacher/demo" className="hover:text-white transition-colors">Teacher Demo</Link></li>
-            <li><Link to="/student/demo" className="hover:text-white transition-colors">Student Demo</Link></li>
-            <li><Link to="/parent/demo" className="hover:text-white transition-colors">Parent Demo</Link></li>
+            <li><Link to="/login" className="hover:text-white transition-colors">Teacher Login</Link></li>
+            <li><Link to="/login" className="hover:text-white transition-colors">Student Login</Link></li>
+            <li><Link to="/login" className="hover:text-white transition-colors">Parent Login</Link></li>
           </ul>
         </div>
         <div>
@@ -794,14 +801,11 @@ const Home = () => {
 
 export default function App() {
   const { role } = useAuth();
-  const location = useLocation();
-  const params = new URLSearchParams(location.search);
-  const initialDemoRole = (params.get('role') as any) || undefined;
+
 
   return (
-    <DemoProvider initial={initialDemoRole}>
-      <ThemeProvider role={role}>
-        <Routes>
+    <ThemeProvider role={role}>
+      <Routes>
         {/* Public routes */}
         <Route path="/" element={<Home />} />
         <Route path="/signup" element={<Signup />} />
@@ -809,39 +813,7 @@ export default function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/verify" element={<VerifyPage />} />
         <Route path="/our-story" element={<OurStoryPage />} />
-        {/* Demo landing: redirect to teacher demo by default */}
-        <Route path="/demo" element={<Navigate to="/teacher/demo" replace />} />
-        <Route path="/auth-gate-demo" element={<AuthGateDemoPage />} />
-
-        {/* Demo routes – no auth required */}
-        <Route path="/teacher/demo" element={<TeacherShellLayout />}>
-          <Route index element={<TeacherDashboardPage embeddedInShell />} />
-          <Route path="classes" element={<TeacherDashboardPage activeTab="classes" embeddedInShell />} />
-          <Route path="assignments" element={<TeacherDashboardPage activeTab="assignments" embeddedInShell />} />
-          <Route path="assignments/new" element={<TeacherAssignmentCreatePage />} />
-          <Route path="missions/new" element={<Navigate to="assignments/new" replace />} />
-          <Route path="class/:classId" element={<TeacherClassroomPage embeddedInShell />} />
-          <Route path="copilot" element={<TeacherCopilotPage embeddedInShell />} />
-          <Route path="settings" element={<SettingsPage role="teacher" />} />
-        </Route>
-        <Route path="/teacher/copilot/demo" element={<Navigate to="/teacher/demo/copilot" replace />} />
-        <Route path="/student/demo" element={<StudentShellLayout />}>
-          <Route index element={<StudentDashboardPage embeddedInShell />} />
-          <Route path="classes" element={<StudentDashboardPage activeTab="classes" embeddedInShell />} />
-          <Route path="assignments" element={<StudentDashboardPage activeTab="assignments" embeddedInShell />} />
-          <Route path="class/:classId" element={<StudentClassroomPage />} />
-          <Route path="copilot" element={<StudentCopilotPage embeddedInShell />} />
-          <Route path="settings" element={<SettingsPage role="student" />} />
-        </Route>
-        <Route path="/student/copilot/demo" element={<Navigate to="/student/demo/copilot" replace />} />
-        <Route path="/parent/demo" element={<ParentShellLayout />}>
-          <Route index element={<ParentDashboardPage embeddedInShell />} />
-          <Route path="child/:childId/class/:classId" element={<ParentClassroomPage />} />
-          <Route path="copilot" element={<ParentCopilotPage embeddedInShell />} />
-          <Route path="settings" element={<SettingsPage role="parent" />} />
-        </Route>
-        <Route path="/parent/copilot/demo" element={<Navigate to="/parent/demo/copilot" replace />} />
-        <Route element={<ProtectedRoute />}>
+        <Route element={<ProtectedRoute allowedRole="teacher" />}>
           <Route element={<TeacherShellLayout />}>
             <Route path="/dashboard/teacher" element={<TeacherDashboardPage embeddedInShell />} />
             <Route path="/teacher" element={<Navigate to="/dashboard/teacher" replace />} />
@@ -856,7 +828,9 @@ export default function App() {
             <Route path="/teacher/settings" element={<SettingsPage role="teacher" />} />
             <Route path="/teacher/reports" element={<Navigate to="/dashboard/teacher#reports" replace />} />
           </Route>
+        </Route>
 
+        <Route element={<ProtectedRoute allowedRole="student" />}>
           <Route element={<StudentShellLayout />}>
             <Route path="/dashboard/student" element={<StudentDashboardPage embeddedInShell />} />
             <Route path="/student/classes" element={<StudentDashboardPage activeTab="classes" embeddedInShell />} />
@@ -865,15 +839,20 @@ export default function App() {
             <Route path="/student/copilot" element={<StudentCopilotPage embeddedInShell />} />
             <Route path="/student/settings" element={<SettingsPage role="student" />} />
           </Route>
+          <Route path="/play/:packId" element={<StudentGamePage />} />
+        </Route>
 
+        <Route element={<ProtectedRoute allowedRole="parent" />}>
           <Route element={<ParentShellLayout />}>
             <Route path="/dashboard/parent" element={<ParentDashboardPage embeddedInShell />} />
             <Route path="/parent/child/:childId/class/:classId" element={<ParentClassroomPage />} />
             <Route path="/parent/copilot" element={<ParentCopilotPage embeddedInShell />} />
             <Route path="/parent/settings" element={<SettingsPage role="parent" />} />
           </Route>
+        </Route>
+
+        <Route element={<ProtectedRoute />}>
           <Route path="/internal/copilot-insights" element={<InternalCopilotInsightsPage />} />
-          <Route path="/play/:packId" element={<StudentGamePage />} />
         </Route>
 
         {/* Legacy /dashboard → teacher dashboard (backward compat) */}
@@ -883,6 +862,5 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </ThemeProvider>
-    </DemoProvider>
   );
 }

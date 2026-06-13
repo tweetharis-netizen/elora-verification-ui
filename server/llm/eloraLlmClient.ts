@@ -1,16 +1,30 @@
+import { EloraTelemetry } from '../metrics/telemetry.js';
+import { ROLE_BUDGET_LIMITS } from '../../src/lib/llm/config.js';
+import type { UserRole } from '../../src/lib/llm/types.js';
+
+const sessionTokenBudgets = new Map<string, number>();
+
 type EloraMessageRole = 'system' | 'user' | 'assistant';
 
 export type EloraAgentName =
   | 'assignment-objectives'
   | 'assignment-tasks'
   | 'assignment-quality'
-  | 'wizard-copilot';
+  | 'wizard-copilot'
+  | 'semantic-router'
+  | 'daily-synthesis'
+  | 'teacher-intervention';
 
 export type EloraLlmCallOptions = {
   agentName: EloraAgentName;
   messages: Array<{ role: EloraMessageRole; content: string }>;
   temperature?: number;
   maxTokens?: number;
+  complexity?: 'fast' | 'reasoning';
+  retries?: number;
+  userRole?: UserRole;
+  sessionId?: string;
+  classId?: string;
 };
 
 type EloraLlmProvider = 'openai' | 'openrouter' | 'gemini' | 'mock';
@@ -50,6 +64,18 @@ const AGENT_DEFAULTS: Record<EloraAgentName, AgentModelDefaults> = {
     temperature: 0.35,
     maxTokens: 1400,
   },
+  'semantic-router': {
+    temperature: 0.1,
+    maxTokens: 150,
+  },
+  'daily-synthesis': {
+    temperature: 0.2,
+    maxTokens: 800,
+  },
+  'teacher-intervention': {
+    temperature: 0.7,
+    maxTokens: 300,
+  },
 };
 
 const normalizeProvider = (): string => (process.env.ELORA_LLM_PROVIDER || '').trim().toLowerCase();
@@ -73,9 +99,20 @@ const readModelEnv = (keys: string[]): string | undefined => {
 
 const resolveModel = ({
   agentName,
+  complexity,
 }: {
   agentName: EloraAgentName;
+  complexity?: 'fast' | 'reasoning';
 }): string | undefined => {
+  if (complexity === 'fast') {
+    const fastModel = readModelEnv(['ELORA_LLM_MODEL_FAST']);
+    if (fastModel) return fastModel;
+  }
+  if (complexity === 'reasoning') {
+    const reasoningModel = readModelEnv(['ELORA_LLM_MODEL_REASONING']);
+    if (reasoningModel) return reasoningModel;
+  }
+
   if (agentName === 'assignment-objectives') {
     return readModelEnv(['ELORA_LLM_MODEL_ASSIGNMENT_OBJECTIVES', 'ELORA_LLM_MODEL']);
   }
@@ -86,6 +123,10 @@ const resolveModel = ({
 
   if (agentName === 'wizard-copilot') {
     return readModelEnv(['ELORA_LLM_MODEL_WIZARD_COPILOT', 'ELORA_LLM_MODEL']);
+  }
+
+  if (agentName === 'semantic-router') {
+    return readModelEnv(['ELORA_LLM_MODEL_FAST', 'ELORA_LLM_MODEL']);
   }
 
   return readModelEnv(['ELORA_LLM_MODEL_ASSIGNMENT_QUALITY', 'ELORA_LLM_MODEL']);
@@ -354,15 +395,155 @@ const callMock = ({ agentName }: { agentName: EloraAgentName }): string => {
     });
   }
 
+  if (agentName === 'semantic-router') {
+    return JSON.stringify({
+      intent: 'general_task',
+      isGreeting: false,
+      isCapabilityQuery: false,
+      isGenericHelp: false,
+      isStudyPlanning: false,
+      isQuizGeneration: false,
+      isReviewMyAttempt: false,
+      isLessonPlanning: false,
+      isReportExplanation: false,
+      shouldPrioritizeClarification: false,
+      confidence: 1.0
+    });
+  }
+
+  if (agentName === 'daily-synthesis') {
+    return JSON.stringify({
+      summary_content: "• Review factorisation of quadratic expressions of the form ax² + bx + c by finding factors that multiply to ac and add to b.\n• Use the quadratic formula x = (-b ± √(b² - 4ac)) / 2a to solve quadratic equations in the homework guide.\n• Mr. Davis reminded the class to submit the Algebra Quiz 1 as soon as possible since it is overdue.",
+      citations: [
+        { id: "mat_1", title: "Algebra Factorisation Notes", type: "material" },
+        { id: "mat_2", title: "Quadratic Formula Guide", type: "material" },
+        { id: "post_1", title: "Revision Focus", type: "post" }
+      ]
+    });
+  }
+
+  if (agentName === 'teacher-intervention') {
+    return JSON.stringify({
+      draftContent: "Hi Jordan! I noticed you had some trouble with the recent work on Algebra – Factorisation. Don't worry at all, it's a challenging topic, and we can work through it together. Let me know if you want to drop by my office hours this week so we can review it!"
+    });
+  }
+
   return '{}';
 };
 
 export async function callModel(options: EloraLlmCallOptions): Promise<string> {
+  const maxAttempts = (options.retries ?? 1) + 1;
+  let lastError: unknown;
+  const startTime = Date.now();
+
+  // Estimate input tokens (very rough approximation: 4 chars = 1 token)
+  const inputChars = options.messages.reduce((acc, m) => acc + m.content.length, 0);
+  const estimatedInputTokens = Math.ceil(inputChars / 4);
+
+  let currentComplexity = options.complexity;
+  let budgetKey = options.sessionId && options.userRole ? `${options.userRole}:${options.sessionId}` : null;
+  
+  let isBudgetConstrained = false;
+  if (budgetKey && options.userRole) {
+    const limits = ROLE_BUDGET_LIMITS[options.userRole];
+    const currentUsage = sessionTokenBudgets.get(budgetKey) || 0;
+
+    if (currentUsage + estimatedInputTokens > limits.hardLimit) {
+      EloraTelemetry.trackBudgetEvent({ role: options.userRole, eventType: 'BudgetHardLimitReached', tokens: currentUsage });
+      console.warn(`[elora-llm-client] Hard budget limit reached for ${budgetKey}. Degrading to Mock provider.`);
+      return callMock({ agentName: options.agentName });
+    }
+
+    if (currentUsage + estimatedInputTokens > limits.softLimit && currentComplexity !== 'fast') {
+      EloraTelemetry.trackBudgetEvent({ role: options.userRole, eventType: 'BudgetSoftLimitReached', tokens: currentUsage });
+      console.warn(`[elora-llm-client] Soft budget limit reached for ${budgetKey}. Forcing fast complexity.`);
+      currentComplexity = 'fast';
+      isBudgetConstrained = true;
+    }
+  }
+
+  const modifiedOptions = { ...options, complexity: currentComplexity };
+  if (isBudgetConstrained) {
+    modifiedOptions.messages = [
+      { role: 'system', content: '[SYSTEM: Budget constrained. Provide extreme brevity. No elaboration.]' },
+      ...modifiedOptions.messages
+    ];
+  }
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const result = await executeCallModel(modifiedOptions);
+      
+      const estimatedOutputTokens = Math.ceil(result.length / 4);
+      const totalEstimated = estimatedInputTokens + estimatedOutputTokens;
+      
+      if (budgetKey) {
+         sessionTokenBudgets.set(budgetKey, (sessionTokenBudgets.get(budgetKey) || 0) + totalEstimated);
+      }
+
+      EloraTelemetry.trackLlmCall({ 
+         agentName: modifiedOptions.agentName, 
+         complexity: modifiedOptions.complexity, 
+         attempts: attempt, 
+         success: true, 
+         durationMs: Date.now() - startTime,
+         provider: normalizeProvider() || 'mock',
+         tokensEstimated: totalEstimated
+      });
+      return result;
+    } catch (error) {
+      lastError = error;
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      console.warn(`[elora-llm-client] attempt ${attempt} failed:`, errorMessage);
+      
+      // Provider Health Fallback logic on last attempt
+      if (attempt === maxAttempts && process.env.ELORA_LLM_PROVIDER !== 'mock') {
+         EloraTelemetry.trackProviderFallback({
+            originalProvider: normalizeProvider() || 'unknown',
+            fallbackProvider: 'mock',
+            reason: errorMessage
+         });
+         console.warn(`[elora-llm-client] Provider health critical. Falling back to mock provider for ${modifiedOptions.agentName}`);
+         return callMock({ agentName: modifiedOptions.agentName });
+      }
+
+      if (attempt < maxAttempts) {
+        // Wait before retry
+        await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
+      }
+    }
+  }
+  
+  EloraTelemetry.trackLlmCall({ 
+     agentName: modifiedOptions.agentName, 
+     complexity: modifiedOptions.complexity, 
+     attempts: maxAttempts, 
+     success: false, 
+     durationMs: Date.now() - startTime,
+     provider: normalizeProvider() || 'mock'
+  });
+  throw lastError;
+}
+
+async function executeCallModel(options: EloraLlmCallOptions): Promise<string> {
   const defaults = AGENT_DEFAULTS[options.agentName];
 
   const messages = options.messages
     .map((message) => ({ role: message.role, content: message.content.trim() }))
     .filter((message) => message.content.length > 0);
+
+  if (options.classId) {
+    const { getClassContextForAi } = await import('./contextEngine.js');
+    const classContextStr = getClassContextForAi(options.classId);
+    if (classContextStr) {
+      const sysMsgIndex = messages.findIndex(m => m.role === 'system');
+      if (sysMsgIndex >= 0) {
+        messages[sysMsgIndex].content = classContextStr + '\n\n' + messages[sysMsgIndex].content;
+      } else {
+        messages.unshift({ role: 'system', content: classContextStr });
+      }
+    }
+  }
 
   if (messages.length === 0) {
     throw new EloraLlmClientError('No messages provided', 'CONFIG');
@@ -384,7 +565,7 @@ export async function callModel(options: EloraLlmCallOptions): Promise<string> {
     return callMock({ agentName: options.agentName });
   }
 
-  const model = resolveModel({ agentName: options.agentName });
+  const model = resolveModel({ agentName: options.agentName, complexity: options.complexity });
   const apiKey = resolveApiKey(provider);
   const missing: string[] = [];
   if (!apiKey) missing.push('apiKey');
@@ -422,5 +603,212 @@ export async function callModel(options: EloraLlmCallOptions): Promise<string> {
       message: error instanceof Error ? error.message : String(error),
     });
     throw new EloraLlmClientError(`[${provider}] unexpected provider error`, 'PROVIDER');
+  }
+}
+
+export async function* streamModelResponse(
+  prompt: string,
+  options: Partial<EloraLlmCallOptions> & { systemInstruction?: string } = {}
+): AsyncGenerator<string, void, unknown> {
+  const agentName = options.agentName || 'wizard-copilot';
+  const defaults = AGENT_DEFAULTS[agentName];
+  const temperature = options.temperature ?? defaults.temperature;
+  const maxTokens = options.maxTokens ?? defaults.maxTokens;
+  const rawProvider = normalizeProvider();
+
+  if (!rawProvider || rawProvider === 'mock') {
+    const mockOutput = callMock({ agentName });
+    const chunks = mockOutput.match(/.{1,4}/g) || [mockOutput];
+    for (const chunk of chunks) {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      yield chunk;
+    }
+    return;
+  }
+
+  const provider = toRealProvider(rawProvider);
+  if (!provider) {
+    const mockOutput = callMock({ agentName });
+    const chunks = mockOutput.match(/.{1,4}/g) || [mockOutput];
+    for (const chunk of chunks) {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      yield chunk;
+    }
+    return;
+  }
+
+  const model = resolveModel({ agentName, complexity: options.complexity });
+  const apiKey = resolveApiKey(provider);
+
+  if (!apiKey || !model) {
+    const mockOutput = callMock({ agentName });
+    const chunks = mockOutput.match(/.{1,4}/g) || [mockOutput];
+    for (const chunk of chunks) {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      yield chunk;
+    }
+    return;
+  }
+
+  const messages = [];
+  if (options.systemInstruction) {
+    messages.push({ role: 'system' as const, content: options.systemInstruction });
+  } else if (options.messages) {
+    messages.push(...options.messages);
+  }
+
+  if (options.classId) {
+    const { getClassContextForAi } = await import('./contextEngine.js');
+    const classContextStr = getClassContextForAi(options.classId);
+    if (classContextStr) {
+      const sysMsgIndex = messages.findIndex(m => m.role === 'system');
+      if (sysMsgIndex >= 0) {
+        messages[sysMsgIndex].content = classContextStr + '\n\n' + messages[sysMsgIndex].content;
+      } else {
+        messages.unshift({ role: 'system' as const, content: classContextStr });
+      }
+    }
+  }
+
+  messages.push({ role: 'user' as const, content: prompt });
+
+  try {
+    if (provider === 'gemini') {
+      const baseUrl = resolveGeminiBaseUrl();
+      const endpoint = `${baseUrl.replace(/\/$/, '')}/${model}:streamGenerateContent?key=${encodeURIComponent(apiKey)}`;
+
+      const systemText = messages
+        .filter((message) => message.role === 'system')
+        .map((message) => message.content.trim())
+        .filter(Boolean)
+        .join('\n\n');
+
+      const userTurns = messages
+        .filter((message) => message.role !== 'system')
+        .map((message) => ({
+          role: message.role === 'assistant' ? 'model' : 'user',
+          parts: [{ text: message.content }],
+        }));
+
+      const contents = systemText
+        ? [{ role: 'user', parts: [{ text: `System instruction:\n${systemText}` }] }, ...userTurns]
+        : userTurns;
+
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents,
+          generationConfig: {
+            temperature,
+            maxOutputTokens: maxTokens,
+          },
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`[gemini] stream request failed (${response.status})`);
+      }
+
+      const reader = response.body;
+      if (!reader) return;
+
+      let buffer = '';
+      let braceCount = 0;
+      let inString = false;
+      let startIdx = -1;
+
+      for await (const chunk of reader as any) {
+        const text = chunk.toString();
+        for (let i = 0; i < text.length; i++) {
+          const char = text[i];
+          if (char === '"' && text[i - 1] !== '\\') {
+            inString = !inString;
+          }
+          if (!inString) {
+            if (char === '{') {
+              if (braceCount === 0) {
+                startIdx = buffer.length;
+              }
+              braceCount++;
+            }
+            buffer += char;
+            if (char === '}') {
+              braceCount--;
+              if (braceCount === 0 && startIdx !== -1) {
+                const objStr = buffer.substring(startIdx);
+                try {
+                  const obj = JSON.parse(objStr);
+                  const token = obj?.candidates?.[0]?.content?.parts?.[0]?.text;
+                  if (token) {
+                    yield token;
+                  }
+                } catch {
+                  // Ignore parse errors for incomplete JSON
+                }
+                startIdx = -1;
+              }
+            }
+          } else {
+            buffer += char;
+          }
+        }
+      }
+    } else {
+      // OpenAI / OpenRouter streaming
+      const baseUrl = resolveOpenAiCompatibleBaseUrl(provider);
+      const response = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages,
+          temperature,
+          max_tokens: maxTokens,
+          stream: true,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`[${provider}] stream request failed (${response.status})`);
+      }
+
+      const reader = response.body;
+      if (!reader) return;
+
+      let buffer = '';
+      for await (const chunk of reader as any) {
+        buffer += chunk.toString();
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          const cleaned = line.trim();
+          if (!cleaned.startsWith('data: ')) continue;
+          const dataStr = cleaned.slice(6);
+          if (dataStr === '[DONE]') break;
+          try {
+            const parsed = JSON.parse(dataStr);
+            const token = parsed?.choices?.[0]?.delta?.content;
+            if (token) {
+              yield token;
+            }
+          } catch {
+            // Ignore incomplete JSON
+          }
+        }
+      }
+    }
+  } catch (error) {
+    console.error(`[elora-llm-client] streaming failed, falling back to mock`, error);
+    const mockOutput = callMock({ agentName });
+    const chunks = mockOutput.match(/.{1,4}/g) || [mockOutput];
+    for (const chunk of chunks) {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      yield chunk;
+    }
   }
 }

@@ -11,12 +11,49 @@ export default function Signup() {
   const [selectedRole, setSelectedRole] = useState<UserRole>('teacher');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Navigate to /verify and pass the chosen role and name in router state.
-    navigate('/verify', { state: { role: selectedRole, name: fullName, email } });
+    setError('');
+    
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters long.');
+      return;
+    }
+
+    const buildUserIdFromEmail = (role: UserRole, rawEmail: string) => {
+        const localPart = rawEmail.split('@')[0] || 'user';
+        const slug = localPart.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+        return `real_${role}_${slug || 'user'}`;
+    };
+
+    try {
+        const response = await fetch('/api/auth/signup', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                id: buildUserIdFromEmail(selectedRole, email),
+                name: fullName,
+                email: email,
+                role: selectedRole,
+                password: password,
+            }),
+        });
+
+        if (!response.ok) {
+            const data = await response.json();
+            throw new Error(data.error || `Auth request failed (${response.status})`);
+        }
+
+        // Navigate to /verify and pass the email in router state.
+        navigate('/verify', { state: { email } });
+    } catch (err: any) {
+        console.error('Signup failed', err);
+        setError(err.message || 'Signup failed. Please try again.');
+    }
   };
 
   return (
@@ -61,6 +98,12 @@ export default function Signup() {
         <div className="w-full max-w-[420px] mx-auto">
           <h3 className="font-serif text-[1.9rem] text-elora-400 mb-2 leading-tight">Set up your Elora space</h3>
           <p className="mb-7 text-gray-500">A calm, shared home for teachers, students, and parents.</p>
+
+          {error && (
+            <div className="mb-4 text-xs font-semibold text-rose-600 bg-rose-50 p-3 rounded-xl border border-rose-200">
+              {error}
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
@@ -116,6 +159,8 @@ export default function Signup() {
                 <input
                   type={showPassword ? "text" : "password"}
                   id="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
                   className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 pr-11 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent"
                   placeholder="8+ characters to keep your space safe"
                   required

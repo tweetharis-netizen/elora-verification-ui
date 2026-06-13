@@ -42,7 +42,7 @@ export default function StudentClassroomPage() {
 
     // Ensure demo user is "logged in" for backend headers (but don't persist to localStorage)
     useEffect(() => {
-        if (isDemo && currentUser?.id !== 'student_1' && typeof login === 'function') {
+        if (isDemo && (currentUser?.id !== 'student_1' || currentUser?.role !== 'student') && typeof login === 'function') {
             login('student', undefined, false);
         }
     }, [isDemo, currentUser, login]);

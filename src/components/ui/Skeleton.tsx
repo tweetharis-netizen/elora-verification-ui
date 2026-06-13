@@ -1,28 +1,14 @@
 import React from 'react';
-import { cn } from '@/lib/utils';
 
 interface SkeletonProps extends React.HTMLAttributes<HTMLDivElement> {
   className?: string;
-  variant?: 'text' | 'circular' | 'rectangular';
 }
 
-const Skeleton = ({ className, variant = 'rectangular', ...props }: SkeletonProps) => {
-  const variants = {
-    text: 'h-4 w-full rounded-md',
-    circular: 'rounded-full',
-    rectangular: 'rounded-md',
-  };
-
+export function Skeleton({ className = '', ...props }: SkeletonProps) {
   return (
     <div
-      className={cn(
-        'animate-pulse bg-surface-alt',
-        variants[variant],
-        className
-      )}
+      className={`bg-zinc-200 dark:bg-zinc-900 rounded-sm animate-luminous-breath ${className}`}
       {...props}
     />
   );
-};
-
-export { Skeleton };
+}

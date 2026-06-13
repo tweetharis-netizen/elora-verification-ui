@@ -1,30 +1,117 @@
 import { Router, Request, Response } from 'express';
 import { sqliteDb } from '../database.js';
+import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
+import crypto from 'crypto';
+import { sendVerificationEmail } from '../utils/emailService.js';
 
 const router = Router();
 
 // POST /api/auth/signup
-router.post('/signup', (req: Request, res: Response) => {
-    const { id, name, email, role } = req.body;
+router.post('/signup', async (req: Request, res: Response) => {
+    const { id, name, email, role, password } = req.body;
     
-    if (!id || !name || !email || !role) {
+    if (!id || !name || !email || !role || !password) {
         return res.status(400).json({ error: 'Missing required fields' });
     }
 
     try {
+        const salt = await bcrypt.genSalt(10);
+        const password_hash = await bcrypt.hash(password, salt);
+        const verification_token = crypto.randomBytes(32).toString('hex');
+
         sqliteDb.prepare(`
-            INSERT INTO users (id, name, email, role)
-            VALUES (?, ?, ?, ?)
-        `).run(id, name, email, role);
+            INSERT INTO users (id, name, email, role, password_hash, verification_token)
+            VALUES (?, ?, ?, ?, ?, ?)
+        `).run(id, name, email, role, password_hash, verification_token);
         
-        res.status(201).json({ id, name, email, role });
+        await sendVerificationEmail(email, verification_token);
+
+        const token = jwt.sign({ id, role }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
+        res.status(201).json({ id, name, email, role, token, is_verified: 0 });
     } catch (err: any) {
         if (err.message.includes('UNIQUE constraint failed')) {
-            // If user already exists, just return it (simplified login/signup)
-            const user = sqliteDb.prepare('SELECT * FROM users WHERE email = ?').get(email) as any;
-            return res.json(user);
+            return res.status(400).json({ error: 'Email already exists' });
         }
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+// POST /api/auth/login
+router.post('/login', async (req: Request, res: Response) => {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+        return res.status(400).json({ error: 'Missing email or password' });
+    }
+
+    try {
+        const user = sqliteDb.prepare('SELECT * FROM users WHERE email = ?').get(email) as any;
+        
+        if (!user || !user.password_hash) {
+            return res.status(401).json({ error: 'Invalid email or password' });
+        }
+
+        const isMatch = await bcrypt.compare(password, user.password_hash);
+        if (!isMatch) {
+            return res.status(401).json({ error: 'Invalid email or password' });
+        }
+
+        const token = jwt.sign({ id: user.id, role: user.role }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
+        res.json({ id: user.id, name: user.name, email: user.email, role: user.role, token, is_verified: user.is_verified });
+    } catch (err: any) {
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+// GET /api/auth/verify
+router.get('/verify', (req: Request, res: Response) => {
+    const { token } = req.query;
+    if (!token || typeof token !== 'string') {
+        return res.status(400).send('Invalid or missing token.');
+    }
+
+    try {
+        const user = sqliteDb.prepare('SELECT id FROM users WHERE verification_token = ?').get(token) as { id: string } | undefined;
+        if (!user) {
+            return res.status(400).send('Invalid or expired verification token.');
+        }
+
+        sqliteDb.prepare('UPDATE users SET is_verified = 1, verification_token = NULL WHERE id = ?').run(user.id);
+        
+        // Physically redirect the user to /login?verified=true
+        res.redirect('/login?verified=true');
+    } catch (err: any) {
+        res.status(500).send('Internal server error');
+    }
+});
+
+// POST /api/auth/resend-verification
+router.post('/resend-verification', async (req: Request, res: Response) => {
+    const { email } = req.body;
+    if (!email) {
+        return res.status(400).json({ error: 'Missing email' });
+    }
+
+    try {
+        const user = sqliteDb.prepare('SELECT id, is_verified FROM users WHERE email = ?').get(email) as any;
+        if (!user) {
+            // For security, return success even if email not found
+            return res.json({ success: true });
+        }
+
+        if (user.is_verified) {
+            return res.status(400).json({ error: 'Email is already verified' });
+        }
+
+        const verification_token = crypto.randomBytes(32).toString('hex');
+        sqliteDb.prepare('UPDATE users SET verification_token = ? WHERE id = ?').run(verification_token, user.id);
+
+        await sendVerificationEmail(email, verification_token);
+
+        res.json({ success: true });
+    } catch (err: any) {
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 

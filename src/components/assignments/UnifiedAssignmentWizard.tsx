@@ -251,7 +251,7 @@ export default function UnifiedAssignmentWizard({ classes, isLoadingClasses, onC
     setSaving(true);
     try {
       const payload: CreateTeacherAssignmentPayload = {
-        classroomId: basics.classId,
+        classId: basics.classId,
         title: title || `${basics.topic} ${isMissionFormat ? 'Mission' : 'Assignment'}`,
         dueDate: basics.dueDate,
         subject: basics.subject,

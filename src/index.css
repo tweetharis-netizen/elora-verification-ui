@@ -58,14 +58,14 @@
   --elora-deep: #6a5b82;
   --elora-darkest: #2f253f;
 
-  --elora-surface-main: #101826;
-  --elora-surface-alt: #131f32;
-  --elora-bg: #060b16;
-  --elora-border-subtle: #243244;
+  --elora-surface-main: #18181b; /* zinc-900 */
+  --elora-surface-alt: #27272a;  /* zinc-800 */
+  --elora-bg: #09090b;           /* zinc-950 */
+  --elora-border-subtle: #27272a; /* zinc-800 */
 
-  --elora-text-strong: #f8fafc;
-  --elora-text-muted: #cbd5e1;
-  --elora-text-on-primary: #f8fafc;
+  --elora-text-strong: #f4f4f5;  /* zinc-100 */
+  --elora-text-muted: #a1a1aa;   /* zinc-400 */
+  --elora-text-on-primary: #f4f4f5;
 
   --elora-success-text: #7ce7df;
   --elora-success-bg: #113b3a;
@@ -77,11 +77,11 @@
   --elora-hero-teacher: #1d4745;
   --elora-hero-student: #443458;
   --elora-hero-parent: #704126;
-  --elora-chat-shell: #0b1220;
-  --elora-chat-canvas: #091321;
-  --elora-chip-bg: #101826;
-  --elora-chip-text: #cbd5e1;
-  --elora-chip-border: #243244;
+  --elora-chat-shell: #18181b;   /* zinc-900 */
+  --elora-chat-canvas: #09090b;  /* zinc-950 */
+  --elora-chip-bg: #18181b;      /* zinc-900 */
+  --elora-chip-text: #a1a1aa;    /* zinc-400 */
+  --elora-chip-border: #27272a;  /* zinc-800 */
 
   /* Tailwind color remaps for dark mode */
   --color-slate-50: #f8fafc;
@@ -127,100 +127,108 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-  background-color: #060b16;
-  color: #f8fafc;
+  background-color: #09090b;
+  color: #f4f4f5;
+}
+
+[data-theme="dark"] input[type="date"], [data-theme="dark"] select {
+  color-scheme: dark;
 }
 
 /* Comprehensive dark mode background color remapping */
 [data-theme="dark"] .bg-white {
-  background-color: #1e293b !important;
+  background-color: #18181b !important;
 }
 
 [data-theme="dark"] .bg-slate-50 {
-  background-color: #0f172a !important;
+  background-color: #09090b !important;
 }
 
 [data-theme="dark"] .bg-slate-100 {
-  background-color: #1e293b !important;
+  background-color: #18181b !important;
 }
 
 [data-theme="dark"] .bg-slate-200 {
-  background-color: #334155 !important;
+  background-color: #27272a !important;
 }
 
 /* Opacity variants */
 [data-theme="dark"] .bg-slate-50\/5 {
-  background-color: rgba(15, 23, 42, 0.05) !important;
+  background-color: rgba(9, 9, 11, 0.05) !important;
 }
 
 [data-theme="dark"] .bg-slate-50\/10 {
-  background-color: rgba(15, 23, 42, 0.1) !important;
+  background-color: rgba(9, 9, 11, 0.1) !important;
 }
 
 [data-theme="dark"] .bg-slate-50\/20 {
-  background-color: rgba(15, 23, 42, 0.2) !important;
+  background-color: rgba(9, 9, 11, 0.2) !important;
 }
 
 [data-theme="dark"] .bg-slate-50\/30 {
-  background-color: rgba(15, 23, 42, 0.3) !important;
+  background-color: rgba(9, 9, 11, 0.3) !important;
 }
 
 [data-theme="dark"] .bg-slate-50\/40 {
-  background-color: rgba(15, 23, 42, 0.4) !important;
+  background-color: rgba(9, 9, 11, 0.4) !important;
 }
 
 [data-theme="dark"] .bg-slate-50\/50 {
-  background-color: rgba(15, 23, 42, 0.5) !important;
+  background-color: rgba(9, 9, 11, 0.5) !important;
 }
 
 [data-theme="dark"] .bg-slate-100\/50 {
-  background-color: rgba(30, 41, 59, 0.5) !important;
+  background-color: rgba(24, 24, 27, 0.5) !important;
 }
 
 [data-theme="dark"] .hover\:bg-slate-50:hover {
-  background-color: #1e293b !important;
+  background-color: #27272a !important;
 }
 
 [data-theme="dark"] .hover\:bg-slate-100:hover {
-  background-color: #334155 !important;
+  background-color: #27272a !important;
 }
 
 /* Dark mode border color remapping */
 [data-theme="dark"] .border-slate-100 {
-  border-color: #334155 !important;
+  border-color: #27272a !important;
 }
 
 [data-theme="dark"] .border-slate-200 {
-  border-color: #334155 !important;
+  border-color: #27272a !important;
 }
 
 [data-theme="dark"] .border-\[\#EAE7DD\] {
-  border-color: #334155 !important;
+  border-color: #27272a !important;
+}
+
+[data-theme="dark"] .border-\[\#EAEAEA\] {
+  border-color: #27272a !important;
 }
 
 [data-theme="dark"] .border-\[\#E2E8F0\] {
-  border-color: #334155 !important;
+  border-color: #27272a !important;
 }
 
 [data-theme="dark"] .border-white {
-  border-color: #e2e8f0 !important;
+  border-color: #27272a !important;
 }
 
 /* Dark mode text color remapping */
 [data-theme="dark"] .text-slate-600 {
-  color: #cbd5e1 !important;
+  color: #a1a1aa !important;
 }
 
 [data-theme="dark"] .text-slate-500 {
-  color: #cbd5e1 !important;
+  color: #a1a1aa !important;
 }
 
 [data-theme="dark"] .text-slate-700 {
-  color: #f1f5f9 !important;
+  color: #f4f4f5 !important;
 }
 
 [data-theme="dark"] .text-slate-800 {
-  color: #e2e8f0 !important;
+  color: #f4f4f5 !important;
 }
 
 [data-theme="dark"] .text-white {
@@ -616,6 +624,22 @@ body {
 
 .animation-delay-2000 {
   animation-delay: 2s;
+}
+
+/* ─── Luminous Breath: glowing accent bar pulse ─────────────────────────────── */
+@keyframes luminous-breath {
+  0%, 100% {
+    opacity: 1;
+    box-shadow: 0 0 6px 1px var(--elora-accent, #a58ec9);
+  }
+  50% {
+    opacity: 0.72;
+    box-shadow: 0 0 12px 3px var(--elora-accent, #a58ec9);
+  }
+}
+
+.animate-luminous-breath {
+  animation: luminous-breath 2.4s ease-in-out infinite;
 }
 
 /* Dashboard Specific Styles */
@@ -2131,6 +2155,201 @@ body {
   color: #fff;
   padding: 8px 10px;
   font-size: 12px;
+}
+
+.xp-progress-text {
+  display: flex;
+  justify-content: space-between;
+}
+
+.xp-current {
+  color: #E5C88B;
+  font-weight: 600;
+}
+
+.xp-target {
+  color: rgba(255, 255, 255, 0.50);
+}
+
+/* ── Student assignments section ── */
+.student-assignments h2,
+.student-games h2 {
+  color: var(--elora-darkest);
+  margin: 0;
+}
+
+/* ── Games grid ── */
+.games-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.game-card {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px;
+}
+
+.game-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.game-info h3 {
+  margin: 0 0 4px 0;
+  color: var(--elora-darkest);
+}
+
+.game-info p {
+  margin: 0;
+  color: var(--elora-text-muted);
+}
+
+/* ── Primary button ── */
+.btn-primary {
+  background-color: var(--elora-primary);
+  color: var(--elora-text-on-primary);
+  border: none;
+  padding: 9px 20px;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.2s ease, transform 0.15s ease;
+}
+
+.btn-primary:hover {
+  background-color: var(--elora-secondary);
+  transform: translateY(-1px);
+}
+
+/* ── Tips strip ── */
+.elora-tip-strip {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  background: linear-gradient(135deg, #EAE4F2 0%, #F7F5ED 100%);
+  border: 1px solid var(--elora-border-subtle);
+  border-radius: 16px;
+  padding: 20px 24px;
+  margin-top: 8px;
+  cursor: default;
+  transition: box-shadow 0.2s ease;
+}
+
+.elora-tip-strip:hover {
+  box-shadow: 0 4px 20px rgba(70, 49, 92, 0.12);
+}
+
+.tip-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background-color: var(--elora-primary);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.tip-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.tip-content h4 {
+  margin: 0 0 8px 0;
+  color: var(--elora-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.72rem;
+}
+
+.tip-rotator {
+  position: relative;
+  min-height: 2.5em;
+}
+
+.tip-item {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  margin: 0;
+  color: var(--elora-text-strong);
+  line-height: 1.55;
+  pointer-events: none;
+}
+
+.tip-item.active {
+  opacity: 1;
+  position: relative;
+  pointer-events: auto;
+}
+
+/* ── Sidebar logout button ── */
+.elora-sidebar-logout {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.50);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+  text-align: left;
+}
+
+.elora-sidebar-logout:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* Citation highlight + pulse */
+.elora-citation-highlight {
+  background-color: rgba(250, 244, 153, 0.6); /* soft yellow */
+  transition: background-color 220ms ease, box-shadow 220ms ease;
+}
+
+@keyframes elora-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(250,244,153,0.8); }
+  50% { box-shadow: 0 0 14px 6px rgba(250,244,153,0.5); }
+  100% { box-shadow: 0 0 0 0 rgba(250,244,153,0); }
+}
+
+.elora-citation-pulse {
+  animation: elora-pulse 1.4s ease-out 1;
+}
+
+/* Jargon tooltip */
+[data-jargon-term] {
+  position: relative;
+}
+
+[data-jargon-term]::after {
+  content: attr(data-jargon-term);
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  white-space: pre-wrap;
+  display: none;
+  background: #111827;
+  color: #fff;
+  padding: 8px 10px;
+  font-size: 12px;
   border-radius: 8px;
   z-index: 60;
   max-width: 320px;
@@ -2138,4 +2357,115 @@ body {
 
 [data-jargon-term]:hover::after {
   display: block;
+}
+
+@keyframes luminous-breath {
+  0%, 100% {
+    opacity: 0.55;
+    box-shadow: 0 0 3px rgba(255, 255, 255, 0.4);
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.85);
+  }
+}
+
+.animate-luminous-breath {
+  animation: luminous-breath 2.5s ease-in-out infinite;
+}
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* ─────────────────────────────────────────────────────────────────── */
+/* ROLE-BASED COLOR SYSTEM & THEME NORMALIZATION                       */
+/* ─────────────────────────────────────────────────────────────────── */
+
+/* Light Mode role colors */
+[data-theme="light"] {
+  --elora-accent-teacher: #0f766e;
+  --elora-accent-student: #68507b;
+  --elora-accent-parent: #db844a;
+}
+
+/* Dark Mode role colors */
+[data-theme="dark"] {
+  --elora-accent-teacher: #34c6ba;
+  --elora-accent-student: #a58ec9;
+  --elora-accent-parent: #f2a66f;
+}
+
+/* Inherited variables based on class wrapper */
+.theme-teacher {
+  --elora-accent: var(--elora-accent-teacher);
+}
+.theme-student {
+  --elora-accent: var(--elora-accent-student);
+}
+.theme-parent {
+  --elora-accent: var(--elora-accent-parent);
+}
+
+/* Global utility classes for role-based styling */
+.bg-role-accent {
+  background-color: var(--elora-accent) !important;
+}
+.text-role-accent {
+  color: var(--elora-accent) !important;
+}
+.border-role-accent {
+  border-color: var(--elora-accent) !important;
+}
+
+/* Focus and hover state utilities */
+.focus-role-ring:focus-within,
+.focus-role-ring:focus {
+  outline: 2px solid var(--elora-accent) !important;
+  outline-offset: 2px;
+}
+
+/* Outlined role button style */
+.btn-role-outline {
+  border: 1px solid var(--elora-accent) !important;
+  color: var(--elora-accent) !important;
+  background-color: transparent !important;
+  transition: all 0.2s ease-in-out;
+}
+.btn-role-outline:hover {
+  background-color: var(--elora-accent) !important;
+  color: #ffffff !important;
+}
+
+/* Filled role button style */
+.btn-role-filled {
+  background-color: var(--elora-accent) !important;
+  color: #ffffff !important;
+  border: 1px solid transparent !important;
+  transition: all 0.2s ease-in-out;
+}
+.btn-role-filled:hover {
+  opacity: 0.9;
+  box-shadow: 0 0 12px var(--elora-accent);
+}
+
+/* Dark mode overrides for hardcoded background shades */
+[data-theme="dark"] .bg-\[\#FDFBF5\] {
+  background-color: #09090b !important;
+}
+[data-theme="dark"] .bg-\[\#fbfcf8\] {
+  background-color: #09090b !important;
+}
+[data-theme="dark"] .bg-\[\#F8FAFC\] {
+  background-color: #09090b !important;
+}
+[data-theme="dark"] .bg-\[\#F6F5EE\] {
+  background-color: #18181b !important;
+}
+[data-theme="dark"] .bg-\[\#FDFBFF\] {
+  background-color: #18181b !important;
+}
+[data-theme="dark"] .bg-\[\#F7F5ED\] {
+  background-color: #18181b !important;
+}
+[data-theme="dark"] .bg-slate-50\/40 {
+  background-color: rgba(9, 9, 11, 0.4) !important;
 }

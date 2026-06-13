@@ -64,7 +64,7 @@ export type UseCase =
   | 'content_generation'
   | 'rag_query';
 
-export type ProviderName = 'openrouter' | 'groq' | 'gemini' | 'cohere';
+export type ProviderName = 'openrouter' | 'groq' | 'gemini' | 'cohere' | 'mock';
 
 export type ReferenceMentionType = 'question' | 'assignment' | 'resource' | 'studentWork' | 'unknown';
 
@@ -235,6 +235,7 @@ export type CopilotContextMeta = {
       isWeakest?: boolean;
     }>;
   };
+  supportStyle?: string;
 };
 
 export interface CopilotContextSummary {
@@ -266,3 +267,21 @@ export interface GuardianAuditEvent {
 }
 
 export type CopilotStyle = 'balanced' | 'more_creative' | 'more_precise';
+
+import type { FallbackReason } from './SAFE_FALLBACK_LIBRARY.js';
+
+export type SystemSafeState = 'normal' | 'degraded' | 'recovery' | 'locked_down' | 'crisis_safe';
+
+/**
+ * A strict backend snapshot payload.
+ * 🚨 CRITICAL RULE: No raw user input, prompt text, or generative completions 
+ * can ever be placed in this snapshot. It is strictly for enums, scores, and versions.
+ */
+export type InternalStateSnapshot = {
+  safeState: SystemSafeState;
+  fallbackReason: FallbackReason | null;
+  trustScore: number | null;
+  budgetState?: 'healthy' | 'constrained';
+  versionInfo?: string;
+  notes?: string; // If used, must be generic (e.g. "budget soft limit hit")
+};

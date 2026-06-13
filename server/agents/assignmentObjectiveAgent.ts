@@ -110,30 +110,52 @@ export async function generateAssignmentObjectives(
   const systemPrompt = buildSystemPrompt();
   const userPrompt = buildUserPrompt(input);
 
-  const rawContent = await callModel({
-    agentName: 'assignment-objectives',
-    messages: [
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: userPrompt },
-    ],
-    temperature: 0.5,
-    maxTokens: 512,
-  });
+  let attempt = 0;
+  const maxAttempts = 3;
+  let lastError = '';
 
-  let parsedArray: string[];
-  try {
-    parsedArray = extractJsonArray(rawContent);
-  } catch (error) {
-    console.error('assignmentObjectiveAgent parse failure', {
-      message: error instanceof Error ? error.message : String(error),
-    });
-    throw error;
+  while (attempt < maxAttempts) {
+    attempt++;
+    try {
+      const messages = [
+        { role: 'system' as const, content: systemPrompt },
+        { role: 'user' as const, content: userPrompt }
+      ];
+
+      if (attempt > 1) {
+        messages.push({
+          role: 'user' as const,
+          content: `Your previous response failed validation. Error: ${lastError}. Please provide ONLY a valid JSON array of strings.`,
+        });
+      }
+
+      const rawContent = await callModel({
+        agentName: 'assignment-objectives',
+        messages,
+        temperature: attempt === 1 ? 0.5 : 0.1,
+        maxTokens: 512,
+        complexity: 'reasoning',
+        retries: 1,
+      });
+
+      const parsedArray = extractJsonArray(rawContent);
+      const objectives = normalizeObjectives(parsedArray);
+      
+      if (objectives.length < 2) {
+        throw new Error('Model returned fewer than 2 valid objectives.');
+      }
+
+      return { objectives };
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error);
+      console.warn(`[assignmentObjectiveAgent] attempt ${attempt} failed:`, lastError);
+      
+      if (attempt === maxAttempts) {
+        console.error('assignmentObjectiveAgent: all attempts failed', { lastError });
+        throw new Error('Objective agent returned an unparseable response.');
+      }
+    }
   }
 
-  const objectives = normalizeObjectives(parsedArray);
-  if (objectives.length < 2) {
-    throw new Error('Model returned fewer than 2 valid objectives.');
-  }
-
-  return { objectives };
+  throw new Error('Objective agent returned an unparseable response.');
 }

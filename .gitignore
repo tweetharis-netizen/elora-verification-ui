@@ -41,3 +41,10 @@ tsconfig.tsbuildinfo
 
 # Output
 output/
+
+# Database and logs
+*.db
+*.log
+patch.*
+check_*.*
+scratch/

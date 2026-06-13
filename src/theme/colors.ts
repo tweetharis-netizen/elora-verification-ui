@@ -60,8 +60,8 @@ export const darkTheme: ThemeTokens = {
     parent: '#f2a66f',
   },
   roleSidebar: {
-    student: '#ffffff',
-    teacher: '#ffffff',
-    parent: '#ffffff',
+    student: '#081222',
+    teacher: '#081222',
+    parent: '#081222',
   },
 };

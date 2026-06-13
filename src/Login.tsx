@@ -21,6 +21,8 @@ export default function Login() {
     const prefilledRole = (location.state as { role?: UserRole } | null)?.role ?? 'teacher';
     const [selectedRole, setSelectedRole] = useState<UserRole>(prefilledRole);
     const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+    const [error, setError] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [captchaToken, setCaptchaToken] = useState<string>('');
 
@@ -49,33 +51,31 @@ export default function Login() {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        setError('');
+
+        if (password.length < 8) {
+            setError('Password must be at least 8 characters long.');
+            return;
+        }
 
         const normalizedEmail = email.trim().toLowerCase();
         const fallbackName = displayNameFromEmail(normalizedEmail);
 
-        // Keep seeded local accounts stable while allowing real user auth for all
-        // other emails in localhost verification.
-        if (normalizedEmail === seededDemoEmails[selectedRole]) {
-            login(selectedRole);
-            navigate(DASHBOARD_PATHS[selectedRole], { replace: true });
-            return;
-        }
-
         try {
-            const response = await fetch('/api/auth/signup', {
+            const response = await fetch('/api/auth/login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    id: buildUserIdFromEmail(selectedRole, normalizedEmail),
-                    name: fallbackName,
                     email: normalizedEmail,
+                    password,
                     role: selectedRole,
                     captchaToken,
                 }),
             });
 
             if (!response.ok) {
-                throw new Error(`Auth request failed (${response.status})`);
+                const errData = await response.json().catch(() => ({}));
+                throw new Error(errData.error || `Auth request failed (${response.status})`);
             }
 
             const user = await response.json();
@@ -85,12 +85,10 @@ export default function Login() {
                 preferredName: user.name || fallbackName,
             });
             settingsService.updateSettings(selectedRole, { displayName: user.name || fallbackName });
-        } catch (error) {
-            // Keep legacy fallback so local preview never hard-breaks.
-            login(selectedRole);
+            navigate(DASHBOARD_PATHS[selectedRole], { replace: true });
+        } catch (err: any) {
+            setError(err.message || 'Authentication failed. Please check your credentials.');
         }
-
-        navigate(DASHBOARD_PATHS[selectedRole], { replace: true });
     };
 
     return (
@@ -108,6 +106,12 @@ export default function Login() {
                     <h2 className="font-serif text-[1.7rem] text-elora-400 mb-2 leading-tight">Welcome back to your space</h2>
                     <p className="text-sm text-gray-500">Pick up exactly where you left off.</p>
                 </div>
+
+                {error && (
+                    <div className="mb-4 text-xs font-semibold text-rose-600 bg-rose-50 p-3 rounded-xl border border-rose-200">
+                        {error}
+                    </div>
+                )}
 
                 <form onSubmit={handleSubmit} className="space-y-4">
                     {/* Role selector - determines which dashboard to land on */}
@@ -162,6 +166,8 @@ export default function Login() {
                             <input
                                 type={showPassword ? "text" : "password"}
                                 id="login-password"
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
                                 className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 pr-11 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent"
                                 placeholder="••••••••"
                                 required

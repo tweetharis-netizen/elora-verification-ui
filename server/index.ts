@@ -5,6 +5,14 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import helmet from 'helmet';
 import { globalRateLimiter, aiRateLimiter, waitlistRateLimiter, sanitizeInputs } from './middleware/security.js';
+import fs from 'fs';
+
+const distPath = path.resolve(process.cwd(), 'dist');
+try {
+  console.log(`DEBUG: Listing files in ${distPath}:`, fs.readdirSync(distPath, { recursive: true }));
+} catch (e) {
+  console.error(`DEBUG: Failed to read dist folder at ${distPath}:`, e);
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -38,10 +46,21 @@ import practiceRoutes from './routes/practice.routes.js';
 import analyticsRoutes from './routes/analytics.routes.js';
 import messagesRoutes from './routes/messages.routes.js';
 
+// 1. YOUR APP INITIALIZATION
 const app = express();
 app.set('trust proxy', 1);
 
 const PORT = process.env.PORT || 4000;
+
+// 2. STATIC ASSETS (Put this FIRST)
+// Express checks: "Is this a JS, CSS, or image file?"
+// If yes, it serves it and stops. The request never reaches the problematic code below.
+app.use(express.static(distPath, { 
+    fallthrough: true // If not a file, keep moving down the waterfall
+}));
+
+// 3. YOUR MIDDLEWARE & API ROUTES (Put this SECOND)
+// Now it's safe to run auth, logging, and JSON parsing
 
 // ── HTTP Security Headers ─────────────────────────────────────────────────────
 // Helmet sets X-Frame-Options, HSTS, CSP, XSS-Filter and more.
@@ -85,7 +104,7 @@ app.use(globalRateLimiter);
 // ── Input Sanitisation ────────────────────────────────────────────────────────
 app.use(sanitizeInputs);
 
-// Routes
+// 1. API ROUTES (Process these first)
 app.use('/api/teacher', teacherRoutes);
 app.use('/api/classes', classesRoutes);
 app.use('/api/assignments', assignmentsRoutes);
@@ -114,15 +133,7 @@ app.get('/api', (req, res) => {
     res.json({ status: 'API is running', version: '1.0.0' });
 });
 
-// Serve static files from the dist directory
-const distPath = path.resolve(process.cwd(), 'dist');
-console.log(`DEBUG: Serving static files from: ${distPath}`);
-app.use(express.static(distPath));
 
-// Always serve index.html for any non-API route
-app.get('*', (req, res) => {
-    res.sendFile(path.join(distPath, 'index.html'));
-});
 
 app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);

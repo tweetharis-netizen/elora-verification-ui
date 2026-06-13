@@ -120,7 +120,7 @@ app.use(express.static(distPath));
 
 // Wildcard catch-all route to serve the frontend index.html for any unmatched non-API routes
 app.get('*', (req, res) => {
-    res.sendFile(path.join(distPath, 'index.html'));
+    res.sendFile(path.resolve(distPath, 'index.html'));
 });
 
 app.listen(PORT, () => {

@@ -2,8 +2,12 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import helmet from 'helmet';
 import { globalRateLimiter, aiRateLimiter, waitlistRateLimiter, sanitizeInputs } from './middleware/security.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 // Load environment variables from .env and .env.local
 dotenv.config();
@@ -104,6 +108,21 @@ app.use('/api/synthesis', synthesisRoutes);
 app.use('/api/practice', aiRateLimiter, practiceRoutes);
 app.use('/api/analytics', aiRateLimiter, analyticsRoutes);
 app.use('/api/messages', aiRateLimiter, messagesRoutes);
+
+// Default API route to verify API is running
+app.get('/api', (req, res) => {
+    res.json({ status: 'API is running', version: '1.0.0' });
+});
+
+// Serve frontend static files in production
+if (process.env.NODE_ENV === 'production') {
+    app.use(express.static(path.join(__dirname, '../dist')));
+}
+
+// Wildcard catch-all route to serve the frontend index.html for any unmatched non-API routes
+app.get('*', (req, res) => {
+    res.sendFile(path.join(__dirname, '../dist/index.html'));
+});
 
 app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);

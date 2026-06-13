@@ -1,5 +1,6 @@
 // src/pages/TeacherDashboardPage.tsx
 import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { loadSettings } from '../services/settingsService';
 import {
     LayoutDashboard,
@@ -32,7 +33,6 @@ import {
     UserMinus,
     Target,
 } from 'lucide-react';
-import { motion } from 'motion/react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import * as dataService from '../services/dataService';
@@ -48,6 +48,8 @@ import { SignOutModal } from '../components/auth/SignOutModal';
 import { useDemoMode } from '../hooks/useDemoMode';
 import { useSidebarState } from '../hooks/useSidebarState';
 import { DemoBanner } from '../components/DemoBanner';
+import { AssignmentRowBase } from '../components/assignments/AssignmentRowBase';
+import { AssignmentFilterBar, StatusFilterOption, TypeFilterOption } from '../components/assignments/AssignmentFilterBar';
 import { useAuthGate } from '../hooks/useAuthGate';
 import { AuthGateModal } from '../components/auth/AuthGateModal';
 import { AuthGate } from '../components/auth/AuthGate';
@@ -56,6 +58,7 @@ import { DashboardShell } from '../components/ui/DashboardShell';
 import { DashboardCard } from '../components/ui/DashboardCard';
 import { DashboardSectionHeader } from '../components/ui/DashboardSectionHeader';
 import DashboardGreeting from '../components/DashboardGreeting';
+import { ClassSelector } from '../components/classroom/ClassSelector';
 import {
     demoStats,
     demoClasses,
@@ -128,6 +131,7 @@ const NavItem = ({
     onClick,
     collapsed,
     theme,
+    className,
 }: {
     icon: React.ReactNode;
     label: string;
@@ -135,6 +139,7 @@ const NavItem = ({
     onClick?: () => void;
     collapsed: boolean;
     theme: RoleSidebarTheme;
+    className?: string;
 }) => {
     const activeClasses = `${theme.navActiveBg} ${theme.navActiveText}`;
     const inactiveClasses = `${theme.navInactiveText} ${theme.navHoverBg} ${theme.navHoverText}`;
@@ -143,7 +148,7 @@ const NavItem = ({
         <button
             type="button"
             onClick={onClick}
-            className={`group relative flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 ${active ? activeClasses : inactiveClasses} ${collapsed ? 'justify-center' : ''}`}
+            className={`group relative flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 ${active ? activeClasses : inactiveClasses} ${collapsed ? 'justify-center' : ''} ${className}`}
             title={collapsed ? label : undefined}
         >
             {active && (
@@ -410,17 +415,7 @@ const NeedsAttentionCard = ({
                                                 )}
                                             </p>
                                         )}
-                                        <div className="flex items-center gap-2 mt-2">
-                                            {(insight.type === 'weak_topic' || insight.type === 'low_scores') && (
-                                                <button
-                                                    onClick={(e) => { e.stopPropagation(); onAssignPractice(insight); }}
-                                                    className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-teal-700 bg-white border border-teal-200 px-2.5 py-1 rounded-md hover:bg-teal-50 transition-colors"
-                                                >
-                                                    <Sparkles size={11} />
-                                                    {generatePracticeLabel}
-                                                </button>
-                                            )}
-                                        </div>
+
                                     </div>
 
                                     <div className="flex flex-col gap-2 justify-center self-stretch ml-2 pl-3 border-l border-slate-200/80">
@@ -1115,10 +1110,11 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
     const [reviewItems, setReviewItems] = useState<dataService.TeacherReviewWorkItem[]>([]);
     const [reviewLoading, setReviewLoading] = useState(false);
-    const [reviewStatusFilter, setReviewStatusFilter] = useState('all');
-    const [reviewClassFilter, setReviewClassFilter] = useState('all');
+    const [reviewStatusFilter, setReviewStatusFilter] = useState<StatusFilterOption>('all');
+    const [reviewTypeFilter, setReviewTypeFilter] = useState<TypeFilterOption>('all');
+    const [reviewClassFilter, setReviewClassFilter] = useState<string | null>(null);
     const [reviewSearchQuery, setReviewSearchQuery] = useState('');
-    const [reviewLifecycleFilter, setReviewLifecycleFilter] = useState<'all' | 'active' | 'attention' | 'closed'>('all');
+    
     const [isReviewFilterMenuOpen, setIsReviewFilterMenuOpen] = useState(false);
 
     useEffect(() => {
@@ -1161,28 +1157,38 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     const normalizedReviewSearch = reviewSearchQuery.trim().toLowerCase();
     const filteredReviewItems = React.useMemo(() => {
         return reviewItems.filter((item) => {
-            const statusMatch = reviewStatusFilter === 'all' || item.status === reviewStatusFilter;
-            const classMatch = reviewClassFilter === 'all' || item.className === reviewClassFilter;
+            const classMatch = reviewClassFilter === null || reviewClassFilter === 'all' || item.className === reviewClassFilter;
+            const typeMatch = reviewTypeFilter === 'all' || (reviewTypeFilter === 'mission' && item.type === 'mission') || (reviewTypeFilter === 'standard' && item.type !== 'mission');
+            
+            let statusCategory = 'active';
+            if (item.needsAttention) {
+                statusCategory = 'overdue';
+            } else {
+                const statusStr = String(item.statusLabel || '').toLowerCase();
+                if (statusStr.includes('completed') || statusStr.includes('done')) statusCategory = 'completed';
+                else if (statusStr.includes('overdue')) statusCategory = 'overdue';
+                else if (statusStr.includes('due soon')) statusCategory = 'due_soon';
+                else {
+                    const dueDate = item.dueDate ? new Date(item.dueDate).getTime() : Number.POSITIVE_INFINITY;
+                    if (dueDate < Date.now()) statusCategory = 'overdue';
+                    else if (dueDate <= Date.now() + (48 * 60 * 60 * 1000)) statusCategory = 'due_soon';
+                }
+            }
+
+            const statusMatch = reviewStatusFilter === 'all' || statusCategory === reviewStatusFilter;
+            
             const searchMatch = normalizedReviewSearch === '' || [
                 item.title,
                 item.className,
                 item.topic,
                 item.statusLabel,
                 item.type,
-                new Date(item.dueDate).toLocaleDateString(),
-            ].some((value) => value.toLowerCase().includes(normalizedReviewSearch));
-            let lifecycleMatch = true;
-            if (reviewLifecycleFilter === 'active') {
-                lifecycleMatch = item.status !== 'completed';
-            } else if (reviewLifecycleFilter === 'attention') {
-                lifecycleMatch = item.status === 'overdue' || item.needsAttention;
-            } else if (reviewLifecycleFilter === 'closed') {
-                lifecycleMatch = item.status === 'completed';
-            }
+                item.dueDate ? new Date(item.dueDate).toLocaleDateString() : ''
+            ].some((value) => String(value || '').toLowerCase().includes(normalizedReviewSearch));
 
-            return statusMatch && classMatch && lifecycleMatch && searchMatch;
+            return statusMatch && classMatch && typeMatch && searchMatch;
         });
-    }, [normalizedReviewSearch, reviewItems, reviewClassFilter, reviewLifecycleFilter, reviewStatusFilter]);
+    }, [reviewItems, reviewStatusFilter, reviewTypeFilter, reviewClassFilter, reviewSearchQuery]);
 
     const reviewLifecycleCounts = React.useMemo(() => {
         const active = reviewItems.filter((item) => item.status !== 'completed').length;
@@ -1627,7 +1633,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                             <div className="p-4 border-t border-teal-800/50 bg-teal-950/20">
                                 <button
                                     onClick={() => setIsSignOutOpen(true)}
-                                    className="flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-teal-100 hover:bg-teal-800/50 hover:text-white transition-colors"
+                                    className="flex w-full items-center justify-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-teal-100 hover:bg-teal-800/50 hover:text-white transition-colors"
                                 >
                                     <LogOut size={18} />
                                     Sign out
@@ -1711,17 +1717,6 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                             collapsed={!isSidebarOpen}
                             theme={sidebarTheme}
                         />
-                        <NavItem
-                            icon={<Target size={20} />}
-                            label="Practice & quizzes"
-                            active={activeTab === 'dashboard' && hash === '#practice'}
-                            onClick={() => {
-                                setIsMobileMenuOpen(false);
-                                navigate(isDemo ? '/teacher/demo/practice' : '/teacher/practice');
-                            }}
-                            collapsed={!isSidebarOpen}
-                            theme={sidebarTheme}
-                        />
                         {!isDemo && (
                             <NavItem
                                 icon={<Sparkles size={20} />}
@@ -1783,10 +1778,11 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                             }}
                             collapsed={!isSidebarOpen}
                             theme={sidebarTheme}
+                            className={isSidebarOpen ? "justify-center" : ""}
                         />
                         <button
                             onClick={() => setIsSignOutOpen(true)}
-                            className={`flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-teal-100 hover:bg-teal-800/50 hover:text-white transition-colors ${!isSidebarOpen ? 'justify-center' : ''}`}
+                            className={`flex w-full items-center justify-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-teal-100 hover:bg-teal-800/50 hover:text-white transition-colors`}
                             title={!isSidebarOpen ? "Sign out" : undefined}
                         >
                             <LogOut size={20} className="shrink-0" />
@@ -2089,39 +2085,43 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     <div className="space-y-3">
                                                         {filteredAssignments.map((item) => {
                                                             const statusLower = item.status.toLowerCase();
-                                                            const borderColor =
-                                                                (['needs attention', 'warning', 'overdue'].includes(statusLower)) ? 'border-l-red-500' :
-                                                                    (['due tomorrow', 'due soon'].includes(statusLower)) ? 'border-l-orange-500' :
-                                                                        'border-l-teal-500';
+                                                                let statusType: 'overdue' | 'due_soon' | 'completed' | 'active' | 'attention' = 'active';
+                                                                if (['needs attention', 'warning', 'overdue'].includes(statusLower)) statusType = 'overdue';
+                                                                else if (['due tomorrow', 'due soon'].includes(statusLower)) statusType = 'due_soon';
+                                                                else if (['completed', 'scored'].includes(statusLower)) statusType = 'completed';
 
-                                                            return (
-                                                                <div
-                                                                    key={item.id}
-                                                                    className={`p-3 rounded-xl bg-[#FDFBF5] border border-[#EAE7DD] ${borderColor} border-l-4 cursor-pointer hover:border-teal-300 transition-colors shadow-sm`}
-                                                                    onClick={() => handleViewAssignment(item.id)}
-                                                                >
-                                                                    <div className="flex justify-between items-start mb-2">
-                                                                        <h3 className="text-sm font-semibold text-slate-900">
-                                                                            {item.title}
-                                                                        </h3>
-                                                                        <StatusBadge status={item.status} />
-                                                                    </div>
-                                                                    <p className="text-xs text-slate-600 mb-3">{item.class}</p>
-                                                                    <div className="flex items-center justify-between text-xs">
-                                                                        <div className="flex items-center gap-1.5 text-slate-500 font-medium">
-                                                                            <Clock size={14} /> {item.due}
-                                                                        </div>
-                                                                        {item.total > 0 && (
-                                                                            <div className="font-semibold text-slate-700">
-                                                                                {item.submitted}/{item.total}{' '}
-                                                                                <span className="text-slate-400 font-normal">
-                                                                                    submitted
-                                                                                </span>
-                                                                            </div>
-                                                                        )}
-                                                                    </div>
-                                                                </div>
-                                                            );
+                                                                const progress = item.total > 0 ? Math.round((item.submitted / item.total) * 100) : 0;
+
+                                                                return (
+                                                                    <div key={item.id} onClick={() => handleViewAssignment(item.id)} className="group flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-3.5 rounded-[14px] border border-transparent hover:border-slate-200/60 bg-transparent hover:bg-slate-50/50 transition-all cursor-pointer">
+    <div className="flex items-center gap-3.5 min-w-0">
+        <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm border ${statusType === 'overdue' ? 'bg-rose-50/50 border-rose-100/50 text-rose-600' : statusType === 'due_soon' ? 'bg-amber-50/50 border-amber-100/50 text-amber-600' : 'bg-slate-50/50 border-slate-100/50 text-slate-500'}`}>
+            <FileText size={18} />
+        </div>
+        <div className="min-w-0">
+            <h3 className="text-[14px] font-bold text-slate-800 truncate group-hover:text-teal-700 transition-colors">
+                {item.title}
+            </h3>
+            <div className="flex items-center gap-2 mt-0.5 text-[12px] font-medium text-slate-500 truncate">
+                <span className="text-slate-700">{item.class}</span>
+                <span className="text-slate-300">•</span>
+                <span className={`flex items-center gap-1 ${statusType === 'overdue' ? 'text-rose-600' : statusType === 'due_soon' ? 'text-amber-600' : ''}`}>
+                    <Clock size={10} /> {item.due !== 'No date' ? item.due : 'No date'}
+                </span>
+            </div>
+        </div>
+    </div>
+    <div className="flex items-center gap-4 shrink-0 text-right pl-2">
+        <div className="hidden xs:block">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-0.5">Submitted</div>
+            <div className="text-[13px] font-bold text-slate-700 tabular-nums font-mono">{item.submitted}/{item.total}</div>
+        </div>
+        <div className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-widest ${statusType === 'overdue' ? 'bg-rose-50 text-rose-600' : statusType === 'due_soon' ? 'bg-amber-50 text-amber-600' : 'bg-slate-100 text-slate-600'}`}>
+            {statusType === 'overdue' ? 'Overdue' : statusType === 'due_soon' ? 'Due Soon' : 'Active'}
+        </div>
+    </div>
+</div>
+                                                                );
                                                         })}
                                                     </div>
                                                 )}
@@ -2138,54 +2138,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                             </DashboardCard>
                                         </section>
 
-                                        {/* Active Practice Widget */}
-                                        <DashboardCard variant="canonical" bodyClassName="p-4">
-                                            <div className="flex items-center justify-between mb-3">
-                                                <h3 className="text-sm font-semibold text-slate-900">
-                                                    Active practice
-                                                </h3>
-                                                <Link
-                                                    to={isDemo ? '/teacher/demo/practice' : '/teacher/practice'}
-                                                    className="text-xs font-medium text-teal-600 hover:text-teal-700 transition-colors"
-                                                >
-                                                    View all →
-                                                </Link>
-                                            </div>
 
-                                            {demoClassroomPractices && demoClassroomPractices.length > 0 ? (
-                                                <div className="space-y-3">
-                                                    {demoClassroomPractices.slice(0, 2).map((practice) => (
-                                                        <div
-                                                            key={practice.id}
-                                                            className="p-3 bg-slate-50/50 rounded-lg border border-slate-100 hover:border-teal-200 transition-colors cursor-pointer"
-                                                            onClick={() => navigate(`${isDemo ? '/teacher/demo/class' : '/teacher/classes'}/${practice.classId}?tab=classwork`)}
-                                                        >
-                                                            <div className="flex justify-between items-start gap-3 mb-2">
-                                                                <h4 className="text-xs font-semibold text-slate-900 line-clamp-1">
-                                                                    {practice.title}
-                                                                </h4>
-                                                                <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 whitespace-nowrap">
-                                                                    {practice.submittedCount}/{practice.totalCount}
-                                                                </span>
-                                                            </div>
-                                                            <p className="text-[11px] text-slate-600 mb-2">
-                                                                {practice.topic}
-                                                            </p>
-                                                            <div className="h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                                                                <div
-                                                                    className="h-full bg-teal-500 transition-all"
-                                                                    style={{
-                                                                        width: `${(practice.submittedCount / practice.totalCount) * 100}%`,
-                                                                    }}
-                                                                />
-                                                            </div>
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                            ) : (
-                                                <p className="text-xs text-slate-500">No active practice sets. Head to Practice & quizzes to create one.</p>
-                                            )}
-                                        </DashboardCard>
 
                                         {/* ── Needs Attention (live data) ── */}
                                         <DashboardCard variant="canonical" bodyClassName="p-3.5">
@@ -2422,194 +2375,30 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                 <button
                                                     type="button"
                                                     onClick={() => setIsReviewFilterMenuOpen((prev) => !prev)}
-                                                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200/70 bg-white text-slate-600 transition-all duration-200 hover:-translate-y-[1px] hover:border-slate-300 hover:text-slate-900"
+                                                    className={`inline-flex h-10 w-10 items-center justify-center rounded-lg border transition-all duration-200 ${
+                                                        isReviewFilterMenuOpen 
+                                                            ? 'border-teal-200 bg-teal-50 text-teal-700' 
+                                                            : 'border-slate-200/70 bg-white text-slate-600 hover:-translate-y-[1px] hover:border-slate-300 hover:text-slate-900'
+                                                    }`}
                                                     aria-label="Toggle assignment filters"
                                                     title="Filters"
                                                 >
                                                     <SlidersHorizontal size={15} />
                                                 </button>
-
-                                                {isReviewFilterMenuOpen && (
-                                                    <div className="absolute right-0 top-12 z-20 w-72 rounded-xl border border-slate-200 bg-white p-4 shadow-[0_10px_24px_rgba(15,23,42,0.08)]">
-                                                        <div className="space-y-3">
-                                                            <div className="space-y-1.5">
-                                                                <label className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Class</label>
-                                                                <select
-                                                                    value={reviewClassFilter}
-                                                                    onChange={(event) => setReviewClassFilter(event.target.value)}
-                                                                    className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700 outline-none transition-colors focus:border-teal-300 focus:ring-2 focus:ring-teal-100"
-                                                                >
-                                                                    <option value="all">Overview</option>
-                                                                    {reviewClasses.map((className) => (
-                                                                        <option key={className} value={className}>{className}</option>
-                                                                    ))}
-                                                                </select>
-                                                            </div>
-
-                                                            <div className="space-y-1.5">
-                                                                <label className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Status</label>
-                                                                <select
-                                                                    value={reviewStatusFilter}
-                                                                    onChange={(event) => setReviewStatusFilter(event.target.value)}
-                                                                    className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700 outline-none transition-colors focus:border-teal-300 focus:ring-2 focus:ring-teal-100"
-                                                                >
-                                                                    <option value="all">All statuses</option>
-                                                                    <option value="overdue">Overdue</option>
-                                                                    <option value="due_soon">Due soon</option>
-                                                                    <option value="upcoming">Upcoming</option>
-                                                                    <option value="completed">Completed</option>
-                                                                </select>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                )}
-
                                                 <button
-                                                    onClick={() => {
-                                                        navigate(`${assignmentsPath}/new`);
-                                                    }}
+                                                    onClick={() => navigate(`${assignmentsPath}/new`)}
                                                     className={isDemo
-                                                        ? 'inline-flex items-center gap-2 rounded-lg border border-teal-500/30 border-t-white/20 bg-gradient-to-b from-teal-500 to-teal-600 px-4 py-2 text-sm font-semibold text-white shadow-[0_4px_6px_-1px_rgb(0_0_0_/_0.05)] transition-all duration-200 hover:-translate-y-[1px] hover:from-teal-400 hover:to-teal-600'
-                                                        : 'inline-flex items-center gap-2 rounded-lg border border-teal-500/30 border-t-white/20 bg-gradient-to-b from-teal-500 to-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-[0_4px_6px_-1px_rgb(0_0_0_/_0.05)] transition-all duration-200 hover:-translate-y-[1px] hover:from-teal-400 hover:to-teal-600'}
+                                                        ? 'inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-teal-700'
+                                                        : 'inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700'}
                                                 >
                                                     <Plus size={15} />
                                                     Create Assignment
                                                 </button>
                                             </div>
                                         </div>
-
-                                        <p className={isDemo ? 'text-sm text-slate-500' : 'max-w-2xl text-sm leading-6 text-slate-500'}>Across all classes with submission and score signals.</p>
                                     </div>
 
                                     <div className="grid grid-cols-1 gap-6 items-start">
-                                        {isDemo ? (
-                                            <aside id="assignment-filters-panel" className="hidden rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-none lg:sticky lg:top-6 space-y-6">
-                                                <div className="space-y-2">
-                                                    <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Grading Summary</p>
-                                                    <div className="grid grid-cols-1 gap-4 rounded-lg border border-[#E2E8F0] bg-white px-3 py-3">
-                                                        <div className="flex items-center justify-between gap-3 leading-relaxed">
-                                                            <div className="inline-flex min-w-[52px] justify-center rounded-md bg-amber-500/5 px-2 py-1">
-                                                                <p className="text-3xl font-bold leading-none text-slate-900 tabular-nums font-mono [font-family:'JetBrains_Mono','Geist_Mono',ui-monospace,SFMono-Regular,Menlo,monospace]">3</p>
-                                                            </div>
-                                                            <p className="mt-0.5 text-[10px] font-bold tracking-[0.1em] uppercase text-slate-500">Needs grading</p>
-                                                        </div>
-                                                        <div className="flex items-center justify-between gap-3 leading-relaxed">
-                                                            <div className="inline-flex min-w-[52px] justify-center rounded-md bg-teal-600/5 px-2 py-1">
-                                                                <p className="text-3xl font-bold leading-none text-slate-900 tabular-nums font-mono [font-family:'JetBrains_Mono','Geist_Mono',ui-monospace,SFMono-Regular,Menlo,monospace]">5</p>
-                                                            </div>
-                                                            <p className="mt-0.5 text-[10px] font-bold tracking-[0.1em] uppercase text-slate-500">Active</p>
-                                                        </div>
-                                                        <div className="flex items-center justify-between gap-3 leading-relaxed">
-                                                            <div className="inline-flex min-w-[52px] justify-center rounded-md bg-rose-500/5 px-2 py-1">
-                                                                <p className="text-3xl font-bold leading-none text-slate-900 tabular-nums font-mono [font-family:'JetBrains_Mono','Geist_Mono',ui-monospace,SFMono-Regular,Menlo,monospace]">1</p>
-                                                            </div>
-                                                            <p className="mt-0.5 text-[10px] font-bold tracking-[0.1em] uppercase text-slate-500">Overdue</p>
-                                                        </div>
-                                                    </div>
-                                                </div>
-
-                                                <div className="space-y-2">
-                                                    <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Filters</p>
-                                                    <div className="space-y-2 rounded-lg border border-[#E2E8F0] bg-slate-50 px-4 py-3.5">
-                                                        <label className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Class</label>
-                                                        <select
-                                                            value={reviewClassFilter}
-                                                            onChange={(event) => setReviewClassFilter(event.target.value)}
-                                                            className="w-full bg-slate-50 border border-[#E2E8F0] rounded-lg px-3 py-2 text-sm"
-                                                        >
-                                                            <option value="all">Overview</option>
-                                                            {reviewClasses.map((className) => (
-                                                                <option key={className} value={className}>{className}</option>
-                                                            ))}
-                                                        </select>
-
-                                                        <label className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Status</label>
-                                                        <select
-                                                            value={reviewStatusFilter}
-                                                            onChange={(event) => setReviewStatusFilter(event.target.value)}
-                                                            className="w-full bg-slate-50 border border-[#E2E8F0] rounded-lg px-3 py-2 text-sm"
-                                                        >
-                                                            <option value="all">All statuses</option>
-                                                            <option value="overdue">Overdue</option>
-                                                            <option value="due_soon">Due soon</option>
-                                                            <option value="upcoming">Upcoming</option>
-                                                            <option value="completed">Completed</option>
-                                                        </select>
-                                                    </div>
-                                                </div>
-                                            </aside>
-                                        ) : (
-                                            <aside id="assignment-filters-panel" className="hidden sticky top-6 rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-none">
-                                                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)] lg:items-stretch">
-                                                    <div className="space-y-5">
-                                                        <div>
-                                                            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600">Grading overview</p>
-                                                            <p className="mt-1 text-xs leading-5 text-slate-500">Quick pulse on assignments that need immediate review.</p>
-                                                        </div>
-
-                                                        <div className="grid grid-cols-1 gap-4 rounded-lg border border-[#E2E8F0] bg-white px-3 py-3">
-                                                            <div className="flex items-center justify-between gap-3 leading-relaxed">
-                                                                <div className="inline-flex min-w-[52px] justify-center rounded-md bg-amber-500/5 px-2 py-1">
-                                                                    <p className="text-3xl font-bold leading-none tabular-nums font-mono [font-family:'JetBrains_Mono','Geist_Mono',ui-monospace,SFMono-Regular,Menlo,monospace] text-slate-900">3</p>
-                                                                </div>
-                                                                <p className="mt-0.5 text-[10px] font-bold tracking-[0.1em] uppercase text-slate-500">Needs grading</p>
-                                                            </div>
-                                                            <div className="flex items-center justify-between gap-3 leading-relaxed">
-                                                                <div className="inline-flex min-w-[52px] justify-center rounded-md bg-teal-600/5 px-2 py-1">
-                                                                    <p className="text-3xl font-bold leading-none tabular-nums font-mono [font-family:'JetBrains_Mono','Geist_Mono',ui-monospace,SFMono-Regular,Menlo,monospace] text-slate-900">5</p>
-                                                                </div>
-                                                                <p className="mt-0.5 text-[10px] font-bold tracking-[0.1em] uppercase text-slate-500">Active</p>
-                                                            </div>
-                                                            <div className="flex items-center justify-between gap-3 leading-relaxed">
-                                                                <div className="inline-flex min-w-[52px] justify-center rounded-md bg-rose-500/5 px-2 py-1">
-                                                                    <p className="text-3xl font-bold leading-none tabular-nums font-mono [font-family:'JetBrains_Mono','Geist_Mono',ui-monospace,SFMono-Regular,Menlo,monospace] text-slate-900">1</p>
-                                                                </div>
-                                                                <p className="mt-0.5 text-[10px] font-bold tracking-[0.1em] uppercase text-slate-500">Overdue</p>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-
-                                                    <div className="hidden lg:block w-px bg-slate-200/60" />
-
-                                                    <div className="space-y-5">
-                                                        <div>
-                                                            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600">Filters</p>
-                                                            <p className="mt-1 text-xs leading-5 text-slate-500">Narrow the queue by class or lifecycle state.</p>
-                                                        </div>
-
-                                                        <div className="space-y-2">
-                                                            <label className="text-[11px] font-medium uppercase tracking-[0.16em] text-slate-500">Class</label>
-                                                            <select
-                                                                value={reviewClassFilter}
-                                                                onChange={(event) => setReviewClassFilter(event.target.value)}
-                                                                className="h-10 w-full rounded-lg border border-[#E2E8F0] bg-slate-50 px-3 text-sm text-slate-700 shadow-none outline-none transition-colors focus:border-teal-300 focus:ring-2 focus:ring-teal-100"
-                                                            >
-                                                                <option value="all">Overview</option>
-                                                                {reviewClasses.map((className) => (
-                                                                    <option key={className} value={className}>{className}</option>
-                                                                ))}
-                                                            </select>
-                                                        </div>
-
-                                                        <div className="space-y-2">
-                                                            <label className="text-[11px] font-medium uppercase tracking-[0.16em] text-slate-500">Status</label>
-                                                            <select
-                                                                value={reviewStatusFilter}
-                                                                onChange={(event) => setReviewStatusFilter(event.target.value)}
-                                                                className="h-10 w-full rounded-lg border border-[#E2E8F0] bg-slate-50 px-3 text-sm text-slate-700 shadow-none outline-none transition-colors focus:border-teal-300 focus:ring-2 focus:ring-teal-100"
-                                                            >
-                                                                <option value="all">All statuses</option>
-                                                                <option value="overdue">Overdue</option>
-                                                                <option value="due_soon">Due soon</option>
-                                                                <option value="upcoming">Upcoming</option>
-                                                                <option value="completed">Completed</option>
-                                                            </select>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </aside>
-                                        )}
-
                                         <section>
                                             {reviewLoading ? (
                                                 <div className={isDemo ? 'rounded-xl border border-[#E2E8F0] bg-white shadow-none p-6' : 'rounded-xl border border-[#E2E8F0] bg-white shadow-none p-6'}>
@@ -2634,36 +2423,32 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                             ) : (
                                                 <div className="space-y-4 pt-3">
                                                     {!isDemo && (
-                                                        <div className="rounded-xl border border-[#E2E8F0] bg-white p-2 shadow-none">
-                                                            <div className="relative grid grid-cols-4 rounded-lg bg-slate-100/50 p-1">
-                                                                {[
-                                                                    { key: 'all' as const, label: 'All', count: reviewLifecycleCounts.all },
-                                                                    { key: 'active' as const, label: 'Active', count: reviewLifecycleCounts.active },
-                                                                    { key: 'attention' as const, label: 'Needs attention', count: reviewLifecycleCounts.attention },
-                                                                    { key: 'closed' as const, label: 'Closed', count: reviewLifecycleCounts.closed },
-                                                                ].map((segment) => {
-                                                                    const selected = reviewLifecycleFilter === segment.key;
-                                                                    return (
-                                                                        <button
-                                                                            key={segment.key}
-                                                                            type="button"
-                                                                            onClick={() => setReviewLifecycleFilter(segment.key)}
-                                                                            className="relative z-10 rounded-lg px-2 py-2 text-center text-[11px] font-semibold transition-colors"
-                                                                        >
-                                                                            {selected && (
-                                                                                <motion.span
-                                                                                    layoutId="review-lifecycle-pill"
-                                                                                    className="absolute inset-0 rounded-lg border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05)]"
-                                                                                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                                                                                />
-                                                                            )}
-                                                                            <span className={`relative uppercase tracking-[0.12em] ${selected ? 'text-teal-700' : 'text-slate-600'}`}>{segment.label}</span>
-                                                                            <span className={`relative ml-1 tabular-nums font-mono [font-family:'JetBrains_Mono','Geist_Mono',ui-monospace,SFMono-Regular,Menlo,monospace] ${selected ? 'text-teal-700' : 'text-slate-500'}`}>{segment.count}</span>
-                                                                        </button>
-                                                                    );
-                                                                })}
-                                                            </div>
-                                                        </div>
+                                                        
+                                                        <AnimatePresence>
+                                                            {isReviewFilterMenuOpen && (
+                                                                <motion.div
+                                                                    initial={{ height: 0, opacity: 0, marginTop: 0 }}
+                                                                    animate={{ height: 'auto', opacity: 1, marginTop: 16 }}
+                                                                    exit={{ height: 0, opacity: 0, marginTop: 0 }}
+                                                                    transition={{ duration: 0.2 }}
+                                                                    className="w-full overflow-hidden"
+                                                                >
+                                                                    <div className="w-full pb-4">
+                                                                        <AssignmentFilterBar
+                                                                            accentColor="text-[#28536B]"
+                                                                            classes={reviewClasses}
+                                                                            activeClass={reviewClassFilter}
+                                                                            onClassChange={setReviewClassFilter}
+                                                                            activeStatus={reviewStatusFilter}
+                                                                            onStatusChange={setReviewStatusFilter}
+                                                                            activeType={reviewTypeFilter}
+                                                                            onTypeChange={setReviewTypeFilter}
+                                                                        />
+                                                                    </div>
+                                                                </motion.div>
+                                                            )}
+                                                        </AnimatePresence>
+        
                                                     )}
 
                                                     <div className="rounded-full border border-slate-200 bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.04),_0_8px_20px_rgba(15,23,42,0.06)]">
@@ -2684,7 +2469,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     {!isDemo && (
                                                         <div className="flex items-center justify-between px-1">
                                                             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
-                                                                {reviewLifecycleFilter === 'all' ? 'All assignments' : reviewLifecycleFilter === 'active' ? 'Active assignments' : reviewLifecycleFilter === 'attention' ? 'Priority queue' : 'Closed assignments'}
+                                                                {reviewStatusFilter === 'all' ? 'All assignments' : reviewStatusFilter === 'due_soon' ? 'Due soon' : reviewStatusFilter === 'overdue' ? 'Priority queue' : 'Closed assignments'}
                                                             </p>
                                                             <p className="text-xs font-medium text-slate-500 tabular-nums font-mono [font-family:'JetBrains_Mono','Geist_Mono',ui-monospace,SFMono-Regular,Menlo,monospace]">
                                                                 {filteredReviewItems.length} shown
@@ -2692,188 +2477,136 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                         </div>
                                                     )}
 
-                                                    {(isDemo ? filteredReviewItems : prioritizedReviewItems).map((item) => {
-                                                        const dueDate = new Date(item.dueDate).toLocaleDateString();
-                                                        const totalCount = Math.max(item.totalCount || 0, 0);
-                                                        const submittedCount = Math.min(Math.max(item.submittedCount || 0, 0), totalCount || 0);
-                                                        const submissionPercent = totalCount > 0 ? Math.round((submittedCount / totalCount) * 100) : 0;
-                                                        const normalizedStatus = String(item.status || '').toLowerCase();
-                                                        const showOverdue = normalizedStatus === 'overdue';
-                                                        const showDueSoon = normalizedStatus === 'due_soon';
-                                                        const showCompleted = normalizedStatus === 'completed';
-                                                        const hasAttentionSignal = showOverdue || item.needsAttention;
-                                                        const isClosedItem = showCompleted;
-                                                        const handleViewDetails = () => {
-                                                            if (item.type === 'assignment') {
-                                                                handleViewAssignment(item.id);
-                                                            } else {
-                                                                setSelectedItem({
-                                                                    name: item.title,
-                                                                    class: item.className,
-                                                                    tag: item.topic,
-                                                                    status: item.statusLabel,
-                                                                });
+                                                    {(() => {
+                                                        const renderAssignment = (item: any) => {
+                                                            const totalCount = Math.max(item.totalCount || 0, 0);
+                                                            const submittedCount = Math.min(Math.max(item.submittedCount || 0, 0), totalCount || 0);
+                                                            const submissionPercent = totalCount > 0 ? Math.round((submittedCount / totalCount) * 100) : 0;
+                                                            const avgScore = item.averageScore != null ? `${item.averageScore}%` : '--';
+
+                                                            const handleViewDetails = () => {
+                                                                if (item.type === 'assignment') {
+                                                                    handleViewAssignment(item.id);
+                                                                } else {
+                                                                    setSelectedItem({
+                                                                        name: item.title,
+                                                                        class: item.className,
+                                                                        tag: item.topic,
+                                                                        status: item.statusLabel,
+                                                                    });
+                                                                }
+                                                            };
+
+                                                            let normalizedStatus = 'active';
+                                                            const lower = String(item.statusLabel || '').toLowerCase();
+                                                            if (lower.includes('completed') || lower.includes('done')) {
+                                                                normalizedStatus = 'completed';
+                                                            } else if (lower.includes('overdue')) {
+                                                                normalizedStatus = 'overdue';
+                                                            } else if (lower.includes('due soon')) {
+                                                                normalizedStatus = 'due_soon';
+                                                            } else if (item.needsAttention) {
+                                                                normalizedStatus = 'attention';
                                                             }
+
+                                                            return (
+                                                                <AssignmentRowBase
+                                                                    key={`${item.type}-${item.id}`}
+                                                                    role="teacher"
+                                                                    title={item.title}
+                                                                    typeLabel={item.type === 'mission' ? 'Mission' : 'Standard'}
+                                                                    className={item.className}
+                                                                    topic={item.topic}
+                                                                    statusLabel={item.statusLabel}
+                                                                    status={normalizedStatus as any}
+                                                                    dueDate={item.dueDate ? new Date(item.dueDate).toLocaleDateString() : 'No date'}
+                                                                    metrics={{
+                                                                        label1: 'Submitted',
+                                                                        value1: `${submittedCount}/${totalCount}`,
+                                                                        label2: 'Pending',
+                                                                        value2: `${totalCount - submittedCount}`,
+                                                                        label3: 'Avg Score',
+                                                                        value3: avgScore
+                                                                    }}
+                                                                    progressPercent={submissionPercent}
+                                                                    onClick={handleViewDetails}
+                                                                    missionType={item.type === 'mission' ? item.title : undefined}
+                                                                    difficulty={item.difficulty}
+                                                                    rewardXp={item.rewardXp}
+                                                                    rewardBadge={item.rewardBadge}
+                                                                    rewardLabel={item.rewardLabel}
+                                                                />
+                                                            );
                                                         };
 
-                                                        if (isDemo) {
-                                                            return (
-                                                                <article
-                                                                    key={`${item.type}-${item.id}`}
-                                                                    className="rounded-xl border border-[#E2E8F0] bg-white shadow-none overflow-hidden"
-                                                                >
-                                                                    <div className="p-4 sm:p-5">
-                                                                        <div className="flex items-start justify-end gap-2 mb-3">
-                                                                            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
-                                                                                <span className={`h-1.5 w-1.5 rounded-full ${showOverdue ? 'bg-rose-500' : showDueSoon ? 'bg-amber-500' : showCompleted ? 'bg-emerald-500' : hasAttentionSignal ? 'bg-amber-500' : 'bg-teal-600'}`} />
-                                                                                <span>{item.statusLabel}</span>
-                                                                            </div>
-                                                                        </div>
+                                                        const currentItems = isDemo ? filteredReviewItems : prioritizedReviewItems;
+                                                        
+                                                        const getStatusCategory = (a: any) => {
+                                                            if (a.needsAttention) return 'overdue';
+                                                            
+                                                            const statusStr = String(a.statusLabel || '').toLowerCase();
+                                                            if (statusStr.includes('completed') || statusStr.includes('done')) return 'completed';
+                                                            if (statusStr.includes('overdue')) return 'overdue';
+                                                            if (statusStr.includes('due soon')) return 'dueSoon';
+                                                            
+                                                            const dueDate = a.dueDate ? new Date(a.dueDate).getTime() : Number.POSITIVE_INFINITY;
+                                                            if (dueDate < Date.now()) return 'overdue';
+                                                            if (dueDate <= Date.now() + (48 * 60 * 60 * 1000)) return 'dueSoon';
+                                                            
+                                                            return 'active';
+                                                        };
 
-                                                                        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto] gap-4 md:gap-0 items-center">
-                                                                            <div className="min-w-0 flex items-start gap-3 h-full md:pr-4 md:mr-4 md:border-r md:border-[#E2E8F0]">
-                                                                                <div className={`h-10 w-10 rounded-lg flex items-center justify-center shrink-0 ${showOverdue ? 'bg-rose-50/50' : 'bg-teal-500/10'}`}>
-                                                                                    <FileText size={18} className="text-teal-700" />
-                                                                                </div>
-                                                                                <div className="min-w-0">
-                                                                                    <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">{item.type}</p>
-                                                                                    <h3 className="mt-1 text-base font-semibold tracking-tight text-slate-900 truncate">{item.title}</h3>
-                                                                                    <p className="mt-1 text-[11px] font-bold uppercase tracking-widest text-slate-400 truncate">{item.className} · {item.topic}</p>
-                                                                                </div>
-                                                                            </div>
-
-                                                                            <div className="h-full md:px-4 md:border-r md:border-[#E2E8F0]">
-                                                                                <div className="grid h-full grid-cols-3 gap-0">
-                                                                                    <div className="pr-3">
-                                                                                        <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">Submissions</p>
-                                                                                        <p className="mt-1 text-lg font-bold text-slate-800 tabular-nums font-mono [font-family:'JetBrains_Mono','Geist_Mono',ui-monospace,SFMono-Regular,Menlo,monospace]">{submittedCount}/{totalCount}</p>
-                                                                                    </div>
-                                                                                    <div className="px-3 border-l border-slate-100">
-                                                                                        <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">Avg Score</p>
-                                                                                        <p className="mt-1 text-lg font-bold text-slate-800 tabular-nums font-mono [font-family:'JetBrains_Mono','Geist_Mono',ui-monospace,SFMono-Regular,Menlo,monospace]">{item.averageScore ?? '--'}%</p>
-                                                                                    </div>
-                                                                                    <div className="pl-3 border-l border-slate-100">
-                                                                                        <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">Due</p>
-                                                                                        <p className="mt-1 text-lg font-bold text-slate-800 tabular-nums font-mono [font-family:'JetBrains_Mono','Geist_Mono',ui-monospace,SFMono-Regular,Menlo,monospace]">{dueDate}</p>
-                                                                                    </div>
-                                                                                </div>
-                                                                            </div>
-
-                                                                            <div className="flex flex-col items-end justify-center gap-2 pl-3">
-                                                                                <div className="flex items-center justify-end gap-2 pt-1">
-                                                                                    {showOverdue ? (
-                                                                                        <div className="inline-flex items-center gap-1.5 rounded-full bg-red-500/[0.08] px-2 py-1 text-[11px] font-semibold text-red-700">
-                                                                                            <span className="h-1.5 w-1.5 rounded-full bg-red-600" />
-                                                                                            <span>{item.statusLabel}</span>
-                                                                                        </div>
-                                                                                    ) : (
-                                                                                        <p className={`text-[11px] font-semibold ${hasAttentionSignal ? 'text-[#9F1239]' : 'text-slate-700'}`}>{item.statusLabel}</p>
-                                                                                    )}
-                                                                                </div>
-                                                                                <button
-                                                                                    onClick={handleViewDetails}
-                                                                                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-3 py-1.5 text-[12px] font-semibold text-slate-600 transition-colors duration-200 hover:bg-slate-50"
-                                                                                >
-                                                                                    View details
-                                                                                    <ChevronRight size={13} />
-                                                                                </button>
-                                                                            </div>
-                                                                        </div>
-
-                                                                        <div className="mt-3 border-t border-[#E2E8F0] pt-3 space-y-2">
-                                                                            <div className="flex items-center gap-3">
-                                                                                <div className="h-[3px] w-full rounded-full bg-teal-600/[0.08] overflow-hidden">
-                                                                                    <div
-                                                                                        className="h-full bg-teal-600 transition-all"
-                                                                                        style={{ width: `${submissionPercent}%` }}
-                                                                                    />
-                                                                                </div>
-                                                                                <span className="text-[11px] font-semibold text-slate-500 tabular-nums font-mono [font-family:'JetBrains_Mono','Geist_Mono',ui-monospace,SFMono-Regular,Menlo,monospace]">{submissionPercent}%</span>
-                                                                            </div>
-                                                                        </div>
-                                                                    </div>
-                                                                </article>
-                                                            );
-                                                        }
-
-                                                        const statusToneClass = showCompleted
-                                                            ? 'bg-emerald-500 text-emerald-700'
-                                                            : hasAttentionSignal
-                                                                ? 'bg-amber-500 text-amber-700'
-                                                                : showDueSoon
-                                                                    ? 'bg-amber-500 text-amber-700'
-                                                                    : 'bg-teal-500 text-teal-700';
-
-                                                        const statusLabelClass = showCompleted
-                                                            ? 'text-emerald-700'
-                                                            : hasAttentionSignal
-                                                                ? 'text-amber-700'
-                                                                : showDueSoon
-                                                                    ? 'text-amber-700'
-                                                                    : 'text-slate-600';
+                                                        const overdueItems = currentItems.filter(a => getStatusCategory(a) === 'overdue');
+                                                        const dueSoonItems = currentItems.filter(a => getStatusCategory(a) === 'dueSoon');
+                                                        const activeItems = currentItems.filter(a => getStatusCategory(a) === 'active');
+                                                        const completedItems = currentItems.filter(a => getStatusCategory(a) === 'completed');
 
                                                         return (
-                                                            <article
-                                                                key={`${item.type}-${item.id}`}
-                                                                className={`group rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-none transition-all duration-200 hover:-translate-y-[2px] hover:border-teal-600/40 ${isClosedItem ? 'bg-slate-50/[0.75]' : ''}`}
-                                                            >
-                                                                <div className="flex flex-col gap-5">
-                                                                    <div className="flex flex-wrap items-center justify-between gap-4">
-                                                                        <div className="min-w-0 flex items-start gap-3">
-                                                                            <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${hasAttentionSignal ? 'border-amber-200 bg-amber-50/80 text-amber-700' : 'border-teal-100 bg-teal-50/70 text-teal-700'}`}>
-                                                                                <FileText size={18} />
-                                                                            </div>
-                                                                            <div className="min-w-0">
-                                                                                <h3 className="truncate text-[17px] font-semibold leading-6 tracking-tight text-slate-900">{item.title}</h3>
-                                                                                <p className="mt-1 truncate text-[11px] font-bold uppercase tracking-widest text-slate-400">{item.className} · {item.topic}</p>
-                                                                            </div>
-                                                                        </div>
-
-                                                                        <div className="flex flex-col items-end justify-center gap-2 text-[12px] font-medium">
-                                                                            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
-                                                                                <span className={`h-1.5 w-1.5 rounded-full ${showOverdue ? 'bg-rose-500' : statusToneClass}`} />
-                                                                                <span className={statusLabelClass}>{item.statusLabel}</span>
-                                                                            </span>
-                                                                            <button
-                                                                                onClick={handleViewDetails}
-                                                                                className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-3 py-1.5 text-[12px] font-semibold normal-case tracking-normal text-slate-600 transition-colors duration-200 hover:bg-slate-50"
-                                                                            >
-                                                                                View details
-                                                                                <ChevronRight size={13} />
-                                                                            </button>
-                                                                        </div>
+                                                            <div className="space-y-8 pb-10">
+                                                                {overdueItems.length > 0 && (
+                                                                    <div className="space-y-4">
+                                                                        <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-rose-600 border-b border-slate-100 pb-2 flex items-center gap-2">
+                                                                            <AlertCircle size={16} /> Needs Attention
+                                                                        </h3>
+                                                                        <div className="space-y-3">{overdueItems.map(renderAssignment)}</div>
                                                                     </div>
-
-                                                                    <div className="grid gap-2 sm:grid-cols-3">
-                                                                        <div className="sm:pr-4">
-                                                                            <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">Submissions</p>
-                                                                            <p className="mt-1 text-lg font-bold tabular-nums font-mono [font-family:'JetBrains_Mono','Geist_Mono',ui-monospace,SFMono-Regular,Menlo,monospace] text-slate-800">{submittedCount}/{totalCount}</p>
-                                                                        </div>
-                                                                        <div className="sm:px-4 sm:border-l sm:border-slate-100">
-                                                                            <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">Avg score</p>
-                                                                            <p className="mt-1 text-lg font-bold tabular-nums font-mono [font-family:'JetBrains_Mono','Geist_Mono',ui-monospace,SFMono-Regular,Menlo,monospace] text-slate-800">{item.averageScore ?? '--'}%</p>
-                                                                        </div>
-                                                                        <div className="sm:pl-4 sm:border-l sm:border-slate-100">
-                                                                            <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">Due</p>
-                                                                            <p className="mt-1 text-lg font-bold tabular-nums font-mono [font-family:'JetBrains_Mono','Geist_Mono',ui-monospace,SFMono-Regular,Menlo,monospace] text-slate-800">{dueDate}</p>
-                                                                        </div>
+                                                                )}
+                                                                {dueSoonItems.length > 0 && (
+                                                                    <div className="space-y-4">
+                                                                        <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-amber-600 border-b border-slate-100 pb-2 flex items-center gap-2">
+                                                                            <Clock size={16} /> Due Soon
+                                                                        </h3>
+                                                                        <div className="space-y-3">{dueSoonItems.map(renderAssignment)}</div>
                                                                     </div>
-
-                                                                    <div className="mt-1 border-t border-[#E2E8F0] pt-3 space-y-2">
-                                                                        <div className="flex items-center gap-3">
-                                                                            <div className="h-[3px] w-full overflow-hidden rounded-full bg-teal-600/[0.08]">
-                                                                                <div
-                                                                                    className="h-full bg-teal-600 transition-all duration-200"
-                                                                                    style={{ width: `${submissionPercent}%` }}
-                                                                                />
-                                                                            </div>
-                                                                            <span className="text-[11px] font-semibold tabular-nums font-mono [font-family:'JetBrains_Mono','Geist_Mono',ui-monospace,SFMono-Regular,Menlo,monospace] text-slate-500">{submissionPercent}%</span>
-                                                                        </div>
+                                                                )}
+                                                                {activeItems.length > 0 && (
+                                                                    <div className="space-y-4">
+                                                                        <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-teal-700 border-b border-slate-100 pb-2 flex items-center gap-2">
+                                                                            <FileText size={16} /> Active Assignments
+                                                                        </h3>
+                                                                        <div className="space-y-3">{activeItems.map(renderAssignment)}</div>
                                                                     </div>
-                                                                </div>
-                                                            </article>
+                                                                )}
+                                                                {completedItems.length > 0 && (
+                                                                    <div className="space-y-4">
+                                                                        <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-emerald-600 border-b border-slate-100 pb-2 flex items-center gap-2">
+                                                                            <CheckCircle2 size={16} /> Completed
+                                                                        </h3>
+                                                                        <div className="space-y-3">{completedItems.map(renderAssignment)}</div>
+                                                                    </div>
+                                                                )}
+                                                                {currentItems.length === 0 && (
+                                                                    <div className="py-12 text-center border-2 border-dashed border-slate-200 rounded-2xl bg-slate-50 flex flex-col items-center justify-center space-y-3">
+                                                                        <FileText size={48} className="text-slate-300" />
+                                                                        <h3 className="text-lg font-bold text-slate-700">No assignments found</h3>
+                                                                        <p className="text-sm text-slate-500 max-w-sm mx-auto">
+                                                                            There are no assignments matching your current filter criteria.
+                                                                        </p>
+                                                                    </div>
+                                                                )}
+                                                            </div>
                                                         );
-                                                    })}
+                                                    })()}
                                                 </div>
                                             )}
                                         </section>
@@ -3138,17 +2871,12 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                 </div>
                                 <div>
                                     <label className="block text-sm font-semibold text-slate-700 mb-1.5">Select Class</label>
-                                    <select
-                                        required
-                                        value={assignClassId}
-                                        onChange={(e) => setAssignClassId(e.target.value)}
-                                        className="w-full px-4 py-3 rounded-xl border border-[#EAE7DD] text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 bg-white"
-                                    >
-                                        <option value="" disabled>-- Select a class --</option>
-                                        {myClasses.map(c => (
-                                            <option key={c.id} value={c.id}>{c.name}</option>
-                                        ))}
-                                    </select>
+                                    <ClassSelector
+                                        classes={myClasses}
+                                        selectedClassId={assignClassId || null}
+                                        onSelect={(classId) => setAssignClassId(classId || '')}
+                                        placeholder="-- Select a class --"
+                                    />
                                 </div>
                                 <div>
                                     <label className="block text-sm font-semibold text-slate-700 mb-1.5">Due Date</label>

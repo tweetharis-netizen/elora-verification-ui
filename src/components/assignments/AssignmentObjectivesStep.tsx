@@ -28,6 +28,7 @@ interface AssignmentObjectivesStepProps {
   onRemoveObjective: (id: string) => void;
   onMoveObjective: (id: string, direction: 'up' | 'down') => void;
   onBlurObjective: (id: string) => void;
+  hideAiSuggestions?: boolean;
 }
 
 export default function AssignmentObjectivesStep({
@@ -53,6 +54,7 @@ export default function AssignmentObjectivesStep({
   onRemoveObjective,
   onMoveObjective,
   onBlurObjective,
+  hideAiSuggestions = false,
 }: AssignmentObjectivesStepProps) {
   const objectiveInputRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
   const [showWhyObjectives, setShowWhyObjectives] = useState(false);
@@ -73,42 +75,51 @@ export default function AssignmentObjectivesStep({
         <p className="text-sm leading-6 text-slate-600">What should your students take away from this? Good objectives make expectations clear.</p>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-[#EAE4F2] p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-medium text-slate-700">Aim for 2-4 clear, student-friendly objectives.</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={onSuggestObjectives}
-              disabled={!canSuggestObjectives || suggestionsState === 'loading'}
-              isLoading={suggestionsState === 'loading'}
-              leftIcon={<Sparkles size={14} />}
-              className="h-9 rounded-lg border-[#DCCFEC] bg-white text-[#68507B]"
-              title={!canSuggestObjectives ? suggestObjectivesHint ?? undefined : undefined}
-            >
-              {suggestionsState === 'loading' ? 'Generating...' : 'Suggest objectives'}
-            </Button>
-            <button
-              type="button"
-              onClick={() => setShowWhyObjectives((prev) => !prev)}
-              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[#68507B] transition-colors hover:bg-white/70"
-            >
-              <Info size={13} />
-              Why objectives matter
-            </button>
+      {!hideAiSuggestions ? (
+        <div className="rounded-xl border border-slate-200 bg-[#EAE4F2] p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-medium text-slate-700">Aim for 2-4 clear, student-friendly objectives.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={onSuggestObjectives}
+                disabled={!canSuggestObjectives || suggestionsState === 'loading'}
+                isLoading={suggestionsState === 'loading'}
+                leftIcon={<Sparkles size={14} />}
+                className="h-9 rounded-lg border-[#DCCFEC] bg-white text-[#68507B]"
+                title={!canSuggestObjectives ? suggestObjectivesHint ?? undefined : undefined}
+              >
+                {suggestionsState === 'loading' ? 'Generating...' : 'Suggest objectives'}
+              </Button>
+              <button
+                type="button"
+                onClick={() => setShowWhyObjectives((prev) => !prev)}
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[#68507B] transition-colors hover:bg-white/70"
+              >
+                <Info size={13} />
+                Why objectives matter
+              </button>
+            </div>
           </div>
+          {!canSuggestObjectives && suggestObjectivesHint && (
+            <p className="mt-2 text-xs text-[#68507B]">{suggestObjectivesHint}</p>
+          )}
+          <p className="mt-2 text-xs text-[#68507B]">Elora suggests ideas; you stay in control.</p>
+          {showWhyObjectives && (
+            <p className="mt-2 rounded-lg border border-white/80 bg-white/80 px-3 py-2 text-xs leading-5 text-slate-700">
+              Good objectives make your expectations clear. They help students see what success looks like and guide how you design tasks.
+            </p>
+          )}
         </div>
-        {!canSuggestObjectives && suggestObjectivesHint && (
-          <p className="mt-2 text-xs text-[#68507B]">{suggestObjectivesHint}</p>
-        )}
-        <p className="mt-2 text-xs text-[#68507B]">Elora suggests ideas; you stay in control.</p>
-        {showWhyObjectives && (
-          <p className="mt-2 rounded-lg border border-white/80 bg-white/80 px-3 py-2 text-xs leading-5 text-slate-700">
-            Good objectives make your expectations clear. They help students see what success looks like and guide how you design tasks.
+      ) : (
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <p className="text-xs font-semibold text-slate-700">Aim for 2-4 clear, student-friendly objectives.</p>
+          <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+            Good objectives make your expectations clear. Use the Copilot panel on the right if you need suggestions based on your topic.
           </p>
-        )}
-      </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
         <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
@@ -238,38 +249,40 @@ export default function AssignmentObjectivesStep({
         </div>
       </section>
 
-      <div className="rounded-xl border border-[#E2E8F0] bg-slate-50 p-4">
-        <div className="mb-2 flex items-center gap-2">
-          <Sparkles size={14} className="text-[#68507B]" />
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-600">Suggestions (optional)</p>
-        </div>
-        {suggestionsState === 'error' && suggestionsError ? (
-          <p className="text-xs text-red-700">{suggestionsError}</p>
-        ) : suggestionsState === 'loading' ? (
-          <p className="text-xs text-slate-500">Generating suggestions...</p>
-        ) : suggestions.length > 0 ? (
-          <div className="space-y-2">
-            {suggestions.map((suggestion) => (
-              <div key={suggestion} className="flex items-start justify-between gap-3 rounded-lg border border-[#DCCFEC] bg-white px-3 py-2.5">
-                <p className="text-sm text-slate-700">{suggestion}</p>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => onAddSuggestedObjective(suggestion)}
-                  className="h-8 shrink-0 rounded-md border-[#DCCFEC] bg-[#F4EDF9] text-[#68507B]"
-                >
-                  Use this
-                </Button>
-              </div>
-            ))}
+      {!hideAiSuggestions && (
+        <div className="rounded-xl border border-[#E2E8F0] bg-slate-50 p-4">
+          <div className="mb-2 flex items-center gap-2">
+            <Sparkles size={14} className="text-[#68507B]" />
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-600">Suggestions (optional)</p>
           </div>
-        ) : suggestionsState === 'success' ? (
-          <p className="text-xs text-slate-500">No suggestions right now. You can still write your own objectives.</p>
-        ) : (
-          <p className="text-xs text-slate-500">You can write your own objectives, or use AI to get suggestions based on your topic.</p>
-        )}
-      </div>
+          {suggestionsState === 'error' && suggestionsError ? (
+            <p className="text-xs text-red-700">{suggestionsError}</p>
+          ) : suggestionsState === 'loading' ? (
+            <p className="text-xs text-slate-500">Generating suggestions...</p>
+          ) : suggestions.length > 0 ? (
+            <div className="space-y-2">
+              {suggestions.map((suggestion) => (
+                <div key={suggestion} className="flex items-start justify-between gap-3 rounded-lg border border-[#DCCFEC] bg-white px-3 py-2.5">
+                  <p className="text-sm text-slate-700">{suggestion}</p>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => onAddSuggestedObjective(suggestion)}
+                    className="h-8 shrink-0 rounded-md border-[#DCCFEC] bg-[#F4EDF9] text-[#68507B]"
+                  >
+                    Use this
+                  </Button>
+                </div>
+              ))}
+            </div>
+          ) : suggestionsState === 'success' ? (
+            <p className="text-xs text-slate-500">No suggestions right now. You can still write your own objectives.</p>
+          ) : (
+            <p className="text-xs text-slate-500">You can write your own objectives, or use AI to get suggestions based on your topic.</p>
+          )}
+        </div>
+      )}
 
       <div className="border-t border-[#E2E8F0] pt-4">
         <div className="flex flex-wrap items-center justify-between gap-2">

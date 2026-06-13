@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, ChevronLeft, ChevronRight, FileText, LayoutDashboard, LogOut, Settings, Sparkles, Target, TrendingUp, X } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, FileText, LayoutDashboard, LogOut, Settings, Sparkles, TrendingUp, X } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
 import { useDemoMode } from '@/hooks/useDemoMode';
 import { useSidebarState } from '@/hooks/useSidebarState';
@@ -102,7 +102,6 @@ export default function TeacherShellLayout() {
     const overview = isDemo ? '/teacher/demo' : '/teacher/overview';
     const classes = isDemo ? '/teacher/demo/classes' : '/teacher/classes';
     const assignments = isDemo ? '/teacher/demo/assignments' : '/teacher/assignments';
-    const practice = isDemo ? '/teacher/demo/practice' : '/teacher/practice';
     const copilot = isDemo ? '/teacher/demo/copilot' : '/teacher/copilot';
     const reports = isDemo ? '/teacher/demo#reports' : '/teacher/reports';
 
@@ -127,13 +126,6 @@ export default function TeacherShellLayout() {
         icon: FileText,
         to: assignments,
         isActive: (p) => p === assignments || p.startsWith(`${assignments}/`),
-      },
-      {
-        id: 'practice',
-        label: 'Practice & Quizzes',
-        icon: Target,
-        to: practice,
-        isActive: (p) => p === practice,
       },
       {
         id: 'copilot',
@@ -204,9 +196,9 @@ export default function TeacherShellLayout() {
           color: theme.sidebarText,
         }}
       >
-        <div className={`h-16 flex items-center border-b ${sidebarTheme.headerBorder} px-6 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
+        <div className={`h-16 flex items-center border-b ${sidebarTheme.headerBorder} px-8 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
           <Link to={isDemo ? '/teacher/demo' : '/dashboard/teacher'} className="flex items-center text-slate-900 hover:text-slate-950 transition-colors overflow-hidden shrink-0">
-            <EloraLogo className="w-10 h-10 text-current" withWordmark={isSidebarOpen} />
+            <EloraLogo className="w-10 h-10 text-current drop-shadow-sm transition-transform hover:scale-105" withWordmark={isSidebarOpen} />
           </Link>
 
           <button
@@ -295,7 +287,7 @@ export default function TeacherShellLayout() {
           avatarInitials={initials || 'T'}
           onMobileMenuToggle={() => setIsMobileMenuOpen(true)}
         />
-        <div className={`flex-1 min-h-0 transition-opacity duration-300 ease-out motion-safe:animate-in motion-safe:fade-in ${isTeacherCopilotFullMode ? 'overflow-hidden' : ''}`}>
+        <div className={`flex-1 min-h-0 overflow-y-auto transition-opacity duration-300 ease-out motion-safe:animate-in motion-safe:fade-in ${isTeacherCopilotFullMode ? 'overflow-hidden' : ''}`}>
           <Outlet />
         </div>
       </main>

@@ -57,6 +57,7 @@ import { useTeacherClasses } from '../hooks/useTeacherClasses';
 import { DashboardShell } from '../components/ui/DashboardShell';
 import { DashboardCard } from '../components/ui/DashboardCard';
 import { DashboardSectionHeader } from '../components/ui/DashboardSectionHeader';
+import { RoadmapPreview } from '../components/ui/RoadmapPreview';
 import DashboardGreeting from '../components/DashboardGreeting';
 import { ClassSelector } from '../components/classroom/ClassSelector';
 import {
@@ -886,7 +887,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
             const classroomId = matchedClass ? matchedClass.id : 'class-1'; // fallback
 
             await dataService.createTeacherAssignment({
-                classroomId,
+                classId: classroomId,
                 gamePackId: insightGeneratedPack.id,
                 title: `${insightGeneratedPack.title} (Targeted)`,
                 dueDate: insightDueDate,
@@ -960,7 +961,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         setAssigningError(null);
         try {
             await dataService.createTeacherAssignment({
-                classroomId: assignClassId,
+                classId: assignClassId,
                 gamePackId: finalPackId,
                 title: finalPackTitle,
                 dueDate: assignDueDate,
@@ -1158,7 +1159,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     const filteredReviewItems = React.useMemo(() => {
         return reviewItems.filter((item) => {
             const classMatch = reviewClassFilter === null || reviewClassFilter === 'all' || item.className === reviewClassFilter;
-            const typeMatch = reviewTypeFilter === 'all' || (reviewTypeFilter === 'mission' && item.type === 'mission') || (reviewTypeFilter === 'standard' && item.type !== 'mission');
+            const typeMatch = reviewTypeFilter === 'all' || (reviewTypeFilter === 'mission' && (item.type as string) === 'mission') || (reviewTypeFilter === 'standard' && (item.type as string) !== 'mission');
             
             let statusCategory = 'active';
             if (item.needsAttention) {
@@ -2093,27 +2094,34 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                                 const progress = item.total > 0 ? Math.round((item.submitted / item.total) * 100) : 0;
 
                                                                 return (
-                                                                    <AssignmentRowBase
-                                                                        key={item.id}
-                                                                        role="teacher"
-                                                                        title={item.title}
-                                                                        typeLabel="ASSIGNMENT"
-                                                                        className={item.class}
-                                                                        topic={item.title.split(' ')[0]}
-                                                                        status={statusType}
-                                                                        statusLabel={item.status}
-                                                                        dueDate={item.due}
-                                                                        metrics={{
-                                                                            label1: 'SUBMITTED',
-                                                                            value1: `${item.submitted}/${item.total}`,
-                                                                            label2: 'AVG SCORE',
-                                                                            value2: '--',
-                                                                            label3: 'STATUS',
-                                                                            value3: statusType.toUpperCase().replace('_', ' ')
-                                                                        }}
-                                                                        progressPercent={progress}
-                                                                        onClick={() => handleViewAssignment(item.id)}
-                                                                    />
+                                                                    <div key={item.id} onClick={() => handleViewAssignment(item.id)} className="group flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-3.5 rounded-[14px] border border-transparent hover:border-slate-200/60 bg-transparent hover:bg-slate-50/50 transition-all cursor-pointer">
+    <div className="flex items-center gap-3.5 min-w-0">
+        <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm border ${statusType === 'overdue' ? 'bg-rose-50/50 border-rose-100/50 text-rose-600' : statusType === 'due_soon' ? 'bg-amber-50/50 border-amber-100/50 text-amber-600' : 'bg-slate-50/50 border-slate-100/50 text-slate-500'}`}>
+            <FileText size={18} />
+        </div>
+        <div className="min-w-0">
+            <h3 className="text-[14px] font-bold text-slate-800 truncate group-hover:text-teal-700 transition-colors">
+                {item.title}
+            </h3>
+            <div className="flex items-center gap-2 mt-0.5 text-[12px] font-medium text-slate-500 truncate">
+                <span className="text-slate-700">{item.class}</span>
+                <span className="text-slate-300">•</span>
+                <span className={`flex items-center gap-1 ${statusType === 'overdue' ? 'text-rose-600' : statusType === 'due_soon' ? 'text-amber-600' : ''}`}>
+                    <Clock size={10} /> {item.due !== 'No date' ? item.due : 'No date'}
+                </span>
+            </div>
+        </div>
+    </div>
+    <div className="flex items-center gap-4 shrink-0 text-right pl-2">
+        <div className="hidden xs:block">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-0.5">Submitted</div>
+            <div className="text-[13px] font-bold text-slate-700 tabular-nums font-mono">{item.submitted}/{item.total}</div>
+        </div>
+        <div className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-widest ${statusType === 'overdue' ? 'bg-rose-50 text-rose-600' : statusType === 'due_soon' ? 'bg-amber-50 text-amber-600' : 'bg-slate-100 text-slate-600'}`}>
+            {statusType === 'overdue' ? 'Overdue' : statusType === 'due_soon' ? 'Due Soon' : 'Active'}
+        </div>
+    </div>
+</div>
                                                                 );
                                                         })}
                                                     </div>
@@ -2166,96 +2174,73 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                     <div className="xl:col-span-2 flex flex-col gap-6">
 
                                         {/* My Classes table */}
-                                        <DashboardCard variant="canonical" as="section" className="overflow-hidden" bodyClassName="p-0">
-                                            <div className="p-6 border-b border-[#EAEAEA]">
-                                                <DashboardSectionHeader
-                                                    variant="canonical"
-                                                    className="mt-10 mb-3"
-                                                    title="My Classes"
-                                                    action={
-                                                        <div className="flex items-center gap-2 bg-[#FDFBF5] p-1 rounded-lg border border-[#EAE7DD]">
-                                                            {['Weekly', 'Monthly', 'Overall'].map((f) => (
-                                                                <button
-                                                                    key={f}
-                                                                    onClick={() => setFilter(f)}
-                                                                    className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${filter === f
-                                                                        ? 'bg-white text-slate-900 shadow-sm border border-[#EAE7DD]'
-                                                                        : 'text-slate-500 hover:text-slate-700'
-                                                                        }`}
-                                                                >
-                                                                    {f}
-                                                                </button>
-                                                            ))}
-                                                        </div>
-                                                    }
-                                                />
+                                        <section className="bg-white dark:bg-[var(--elora-surface-main)] rounded-2xl border border-[#EAE7DD] dark:border-[var(--elora-border-subtle)] shadow-sm overflow-hidden transition-colors duration-300">
+                                            <div className="p-5 lg:p-6 border-b border-[#EAE7DD] dark:border-[var(--elora-border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors duration-300">
+                                                <h2 className="text-[18px] lg:text-[20px] font-semibold text-slate-900 dark:text-[var(--elora-text-strong)] tracking-tight transition-colors duration-300">
+                                                    My Classes
+                                                </h2>
+                                                <div className="flex items-center gap-2 bg-[#FDFBF5] dark:bg-[var(--elora-surface-alt)] p-1 rounded-lg border border-[#EAE7DD] dark:border-[var(--elora-border-subtle)] transition-colors duration-300">
+                                                    {['Weekly', 'Monthly', 'Overall'].map((f) => (
+                                                        <button
+                                                            key={f}
+                                                            onClick={() => setFilter(f)}
+                                                            className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${filter === f
+                                                                ? 'bg-white dark:bg-[var(--elora-surface-main)] text-slate-900 dark:text-[var(--elora-text-strong)] shadow-sm border border-[#EAE7DD] dark:border-[var(--elora-border-subtle)]'
+                                                                : 'text-slate-500 dark:text-[var(--elora-text-muted)] hover:text-slate-700 dark:hover:text-[var(--elora-text-strong)]'
+                                                                }`}
+                                                        >
+                                                            {f}
+                                                        </button>
+                                                    ))}
+                                                </div>
                                             </div>
-                                            <div className="overflow-x-auto px-2 sm:px-0">
-                                                {loading ? (
-                                                    <div className="px-6 py-4"><SectionSkeleton rows={3} /></div>
-                                                ) : myClasses.length === 0 ? (
-                                                    <div className="px-6 py-2">
-                                                        <SectionEmpty
-                                                            headline="No classes yet"
-                                                            detail="Create a class to get started, then share the join code with your students."
-                                                        />
+                                            {loading ? (
+                                                <div className="px-6 py-4"><SectionSkeleton rows={3} /></div>
+                                            ) : myClasses.length === 0 ? (
+                                                <div className="px-6 py-2">
+                                                    <SectionEmpty
+                                                        headline="No classes yet"
+                                                        detail="Create a class to get started, then share the join code with your students."
+                                                    />
+                                                </div>
+                                            ) : (
+                                                <div className="p-5 bg-[#FDFBF5]/30 dark:bg-transparent transition-colors duration-300">
+                                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                        {myClasses.map(cls => (
+                                                            <ClassSummaryCard
+                                                                key={cls.id}
+                                                                role="teacher"
+                                                                name={cls.name}
+                                                                subject={cls.subject || 'Subject'}
+                                                                themeColor="green" // to use emerald/teal gradient
+                                                                progress={cls.progress}
+                                                                onEnter={() => handleViewRosterClick(cls.id)}
+                                                                metaPrimaryNode={
+                                                                    <div className="flex flex-col gap-2">
+                                                                        <div className="flex items-center gap-2 text-[13px] text-slate-600 font-medium">
+                                                                            <Users size={16} className="text-teal-600" />
+                                                                            <span>{cls.studentsCount} Students</span>
+                                                                        </div>
+                                                                        <div className="flex items-center gap-2 text-[13px] text-slate-600 font-medium">
+                                                                            <FileText size={16} className="text-teal-600" />
+                                                                            <span>{cls.activeAssignments || 0} Active Assignments</span>
+                                                                        </div>
+                                                                    </div>
+                                                                }
+                                                                metaSecondaryNode={
+                                                                    <div className="flex items-center gap-1.5">
+                                                                        <span>Code:</span>
+                                                                        <span className="font-mono bg-slate-100 text-slate-700 font-semibold px-1.5 py-0.5 rounded tracking-wider">
+                                                                            {cls.joinCode || '...'}
+                                                                        </span>
+                                                                    </div>
+                                                                }
+                                                            />
+                                                        ))}
                                                     </div>
-                                                ) : (
-                                                    <table className="min-w-[720px] w-full text-left border-collapse">
-                                                        <thead>
-                                                            <tr className="bg-[#FDFBF5] border-b border-[#EAEAEA]">
-                                                                <th className="px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                                                                    Class Name
-                                                                </th>
-                                                                <th className="px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                                                                    Next Topic
-                                                                </th>
-                                                                <th className="px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                                                                    Students
-                                                                </th>
-                                                                <th className="px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                                                                    Status
-                                                                </th>
-                                                            </tr>
-                                                        </thead>
-                                                        <tbody className="divide-y divide-[#EAEAEA]">
-                                                            {myClasses.map((cls) => (
-                                                                <tr
-                                                                    key={cls.id}
-                                                                    className="hover:bg-slate-50 cursor-pointer transition-colors"
-                                                                    onClick={() =>
-                                                                        setSelectedItem({
-                                                                            name: cls.name,
-                                                                            class: `${cls.studentsCount} students`,
-                                                                            tag: cls.nextTopic,
-                                                                            status: cls.statusMsg,
-                                                                        })
-                                                                    }
-                                                                >
-                                                                    <td className="px-6 py-4">
-                                                                        <div className="text-sm font-semibold text-slate-900">
-                                                                            {cls.name}
-                                                                        </div>
-                                                                        <div className="text-xs text-slate-500 mt-0.5">
-                                                                            {cls.time}
-                                                                        </div>
-                                                                    </td>
-                                                                    <td className="px-6 py-4 text-sm text-slate-600">
-                                                                        {cls.nextTopic}
-                                                                    </td>
-                                                                    <td className="px-6 py-4 text-sm text-slate-600">
-                                                                        {cls.studentsCount}
-                                                                    </td>
-                                                                    <td className="px-6 py-4">
-                                                                        <StatusBadge status={cls.status === 'success' ? 'Active' : cls.statusMsg} />
-                                                                    </td>
-                                                                </tr>
-                                                            ))}
-                                                        </tbody>
-                                                    </table>
-                                                )}
-                                            </div>
-                                        </DashboardCard>
+                                                </div>
+                                            )}
+                                        </section>
 
                                         <DashboardCard
                                             variant="canonical"

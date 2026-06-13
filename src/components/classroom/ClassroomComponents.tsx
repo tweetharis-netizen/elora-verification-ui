@@ -335,19 +335,6 @@ export function StreamLayout({ isComposerOpen, setIsComposerOpen, isComposerAIMo
             )}
 
             <div className="space-y-4">
-                {role !== 'student' && (
-                    <div className={`rounded-xl border ${themeStyles.chipBorder} ${themeStyles.chipBg} px-4 py-3`}>
-                        <div className="flex items-center gap-2">
-                            <span className={`inline-flex h-7 w-7 items-center justify-center rounded-full bg-white border ${themeStyles.chipBorder} ${themeStyles.streamIconText}`}>
-                                <Sparkles size={14} />
-                            </span>
-                            <p className={`text-sm font-semibold ${themeStyles.chipText}`}>
-                                Elora will soon surface insights like “3 students are falling behind on Algebra”.
-                            </p>
-                        </div>
-                    </div>
-                )}
-
                 {teacherAnnouncements.length === 0 && classroomStreamItems.length === 0 ? (
                     <div className="bg-[#FDFBF5] border border-dashed border-[#EAE7DD] rounded-xl px-4 py-8 text-center">
                         <p className="text-sm text-slate-600 font-medium">No recent activity yet for this class.</p>

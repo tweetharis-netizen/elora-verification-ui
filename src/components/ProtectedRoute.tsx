@@ -5,15 +5,17 @@
 // ────────────────────────────────────────────────────────────────────────────
 
 import React from 'react';
-import { Navigate, Outlet } from 'react-router-dom';
-import { useAuth } from '../auth/AuthContext';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { useAuth, UserRole } from '../auth/AuthContext';
 
 interface ProtectedRouteProps {
     children?: React.ReactNode;
+    allowedRole?: UserRole;
 }
 
-export default function ProtectedRoute({ children }: ProtectedRouteProps) {
-    const { isVerified, isAuthLoading } = useAuth();
+export default function ProtectedRoute({ children, allowedRole }: ProtectedRouteProps) {
+    const { isVerified, isAuthLoading, role } = useAuth();
+    const location = useLocation();
 
     if (isAuthLoading) {
         return (
@@ -24,6 +26,11 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
     if (!isVerified) {
         // Not logged in → send to /login
         return <Navigate to="/login" replace />;
+    }
+
+    if (allowedRole && role !== allowedRole) {
+        // Unauthorized role for this route -> send to home page
+        return <Navigate to="/" replace />;
     }
 
     if (children) {

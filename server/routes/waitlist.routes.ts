@@ -1,15 +1,36 @@
 import { Router, Request, Response } from 'express';
 import { db } from '../database.js';
 import { sendEmail } from '../utils/mailer.js';
+import { verifyTurnstileToken, sanitizeString, securityLog } from '../middleware/security.js';
 
 const router = Router();
 
 // POST /api/waitlist
+// Protected: 3 submissions/hr (rate limiter on index.ts) + Turnstile CAPTCHA
 router.post('/', async (req: Request, res: Response) => {
-    const { email } = req.body;
-    
+    const email = sanitizeString(req.body.email).toLowerCase();
+    const captchaToken: string | undefined = req.body.captchaToken;
+
     if (!email) {
         return res.status(400).json({ error: 'Email is required' });
+    }
+
+    // Validate email format
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return res.status(400).json({ error: 'Invalid email format' });
+    }
+
+    // Verify Turnstile CAPTCHA
+    const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0] || req.socket.remoteAddress;
+    if (process.env.NODE_ENV === 'production' && !captchaToken) {
+        return res.status(400).json({ error: 'CAPTCHA is required' });
+    }
+    if (captchaToken) {
+        const valid = await verifyTurnstileToken(captchaToken, clientIp);
+        if (!valid) {
+            securityLog('CAPTCHA_REJECTED', clientIp, { endpoint: 'waitlist' });
+            return res.status(400).json({ error: 'CAPTCHA verification failed. Please refresh and try again.' });
+        }
     }
 
     try {

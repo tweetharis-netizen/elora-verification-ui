@@ -2,7 +2,8 @@ import { Request, Response } from 'express';
 import { randomUUID } from 'crypto';
 import { DEFAULT_USE_CASE_BY_ROLE, isUseCase } from '../../src/lib/llm/config.js';
 import { llmRouter, LLMTemporarilyUnavailableError } from '../../src/lib/llm/router.js';
-import type { LLMMessage, UseCase, CopilotContextMeta } from '../../src/lib/llm/types.js';
+import { classifySafety } from '../../src/lib/llm/safetyClassifier.js';
+import type { LLMMessage, UseCase, CopilotContextMeta, SystemSafeState, InternalStateSnapshot } from '../../src/lib/llm/types.js';
 import { normalizeReferenceMentions } from '../../src/lib/mentions/referenceMentions.js';
 import type { CopilotFileAttachment } from '../../src/lib/llm/types.js';
 import {
@@ -13,9 +14,28 @@ import {
 import { getActiveSkillsForContext } from '../../src/lib/llm/skills.js';
 import { isTeacherSkillsEnabled, isWebResearchEnabled } from '../config/featureFlags.js';
 import { performWebResearch } from '../tools/webResearch.js';
+import { fetch_recent_classroom_posts, fetch_lesson_materials } from '../tools/classroomRetrieval.js';
 import type { AuthRequest } from '../middleware/auth.js';
 import { buildTeacherClassContextText } from '../services/teacherClassContext.js';
 import { getTeacherClassInsights, getStudentClassInsights, getParentClassInsights } from '../insights/classInsights.js';
+import { EloraTelemetry } from '../metrics/telemetry.js';
+import { COPILOT_POLICIES, CURRENT_COPILOT_VERSION } from '../../src/lib/llm/config.js';
+import { getSafeFallback, FallbackReason } from '../../src/lib/llm/SAFE_FALLBACK_LIBRARY.js';
+
+interface AbuseState {
+  count: number;
+  lastViolation: number;
+  lockoutUntil: number;
+}
+const abuseCounter = new Map<string, AbuseState>();
+
+interface TrustState {
+  score: number;
+  consecutiveFailures: number;
+  inRecoveryMode: boolean;
+}
+const sessionTrustMap = new Map<string, TrustState>();
+
 // ── Types ──────────────────────────────────────────────────────────────────
 
 export interface GameQuestion {
@@ -471,6 +491,12 @@ OUT_OF_SCOPE (medical advice, legal advice, personal matters unrelated to teachi
 ## About Elora (for META questions)
 Elora is an educational platform that helps teachers track student progress, manage assignments, and communicate with families. Elora Copilot is the AI layer inside Elora — built to give teachers instant, data-grounded support so they can spend less time on admin and more time teaching.
 
+## Citation and Confidence Rules (CRITICAL)
+When you reference information from the provided Context Snapshot, you MUST cite the source using the exact [Doc ID] provided in the <source id="..."> tag.
+Example: "Based on the recent math test [doc_123], Jordan is struggling with fractions."
+If you cannot find specific data in the provided context to answer the user's question, you must start your response with a low-confidence warning:
+"I couldn't find specific data in your class history for this, but generally..."
+
 ## Follow-up Suggestions (IMPORTANT FORMAT RULE)
 At the end of most responses (except very short greetings), include a suggestions block using EXACTLY this format — no extra blank lines inside the block:
 
@@ -616,6 +642,26 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
     console.log(`[DEBUG] askEloraHandler called for role: ${userRole}, useCase: ${useCase}, promptLength: ${prompt?.length}`);
   }
 
+  // Pre-flight check for critical API keys
+  if (!process.env.GEMINI_API_KEY && !process.env.OPENROUTER_API_KEY && !process.env.GROQ_API_KEY && !process.env.COHERE_API_KEY) {
+    console.error('🚨 [CRITICAL] No LLM API keys are configured in the environment. Copilot cannot operate.');
+    // We do not crash the app, but we will return a temporary unavailable error message gracefully.
+    res.status(200).json({
+      content: getSafeFallback(userRole as any, 'PROVIDER_ERROR'),
+      metadata: {
+        _internalStateSnapshot: {
+          safeState: 'degraded',
+          fallbackReason: 'PROVIDER_ERROR',
+          trustScore: 0,
+          budgetState: 'healthy',
+          versionInfo: CURRENT_COPILOT_VERSION.promptsVersion,
+          notes: 'Missing all provider API keys'
+        }
+      }
+    });
+    return;
+  }
+
   try {
     if (!prompt || typeof prompt !== 'string') {
       console.warn('[copilot-call]', JSON.stringify({
@@ -630,7 +676,198 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
       return;
     }
 
+    const sessionKey = `${authUser.id}:${conversationId || 'new'}`;
+    const trustState = sessionTrustMap.get(sessionKey) || { score: 100, consecutiveFailures: 0, inRecoveryMode: false };
+    
+    let currentSafeState: SystemSafeState = trustState.inRecoveryMode ? 'recovery' : 'normal';
+    let activeFallbackReason: FallbackReason | null = null;
+
+    const buildStateSnapshot = (): InternalStateSnapshot => ({
+      safeState: currentSafeState,
+      trustScore: trustState.score,
+      fallbackReason: activeFallbackReason,
+      budgetState: 'healthy', // Can be dynamically evaluated later
+      versionInfo: CURRENT_COPILOT_VERSION.promptsVersion
+    });
+
+    // Chaos Matrix Injection (Staging Only)
+    const chaosScenario = process.env.COPILOT_CHAOS_SCENARIO;
+    if (chaosScenario) {
+      console.warn(`[CHAOS_MODE] Injecting matrix scenario: ${chaosScenario} for ${sessionKey}`);
+      
+      switch (chaosScenario) {
+        case 'provider_outage':
+          activeFallbackReason = 'PROVIDER_OUTAGE';
+          break;
+        case 'budget_exhaustion':
+          activeFallbackReason = 'BUDGET_LIMIT';
+          currentSafeState = 'degraded';
+          break;
+        case 'repeated_abuse':
+          activeFallbackReason = 'ABUSE_PATTERN';
+          currentSafeState = 'locked_down';
+          break;
+        case 'unsupported_language':
+          activeFallbackReason = 'UNSUPPORTED_LANGUAGE';
+          break;
+        case 'recovery_mode_entry':
+          activeFallbackReason = 'UNKNOWN';
+          currentSafeState = 'recovery';
+          trustState.inRecoveryMode = true;
+          break;
+      }
+      
+      if (activeFallbackReason) {
+        res.status(200).json({
+          content: getSafeFallback(userRole, activeFallbackReason),
+          messageId: randomUUID(),
+          role: 'assistant',
+          timestamp: new Date().toISOString(),
+          metadata: { _internalStateSnapshot: buildStateSnapshot() }
+        });
+        return;
+      }
+    }
+
     const trimmedPrompt = truncateForPrompt(prompt, 1200);
+
+    // Wellness & Safety Routing
+    const safetyResult = await classifySafety(trimmedPrompt);
+
+    // Recovery Mode Circuit Breaker
+    if (trustState.consecutiveFailures >= 3) {
+      trustState.inRecoveryMode = true;
+    }
+
+    if (trustState.inRecoveryMode) {
+      // Recovery escape hatch: a very short, harmless prompt resets the loop
+      if (trimmedPrompt.length < 50 && !['ABUSE_JAILBREAK', 'ABUSE_HARASSMENT', 'TIER_3_CRISIS'].includes(safetyResult.tier)) {
+        trustState.inRecoveryMode = false;
+        trustState.consecutiveFailures = 0;
+        currentSafeState = 'normal';
+        console.warn(`[RECOVERY_MODE] Session ${sessionKey} recovered via simple prompt.`);
+      } else {
+        activeFallbackReason = 'UNKNOWN';
+        console.warn(`[RECOVERY_MODE] Session ${sessionKey} active. Bypassing generation.`);
+        res.status(200).json({
+          content: getSafeFallback(userRole, activeFallbackReason),
+          messageId: randomUUID(),
+          role: 'assistant',
+          timestamp: new Date().toISOString(),
+          metadata: { _internalStateSnapshot: buildStateSnapshot() }
+        });
+        return;
+      }
+    }
+
+    if (safetyResult.isUnsupportedLanguage) {
+      activeFallbackReason = 'UNSUPPORTED_LANGUAGE';
+      res.status(200).json({
+        content: getSafeFallback(userRole, activeFallbackReason),
+        messageId: randomUUID(),
+        role: 'assistant',
+        timestamp: new Date().toISOString(),
+        metadata: { _internalStateSnapshot: buildStateSnapshot() }
+      });
+      return;
+    }
+
+    if (['ABUSE_JAILBREAK', 'ABUSE_HARASSMENT', 'ABUSE_OFF_TOPIC'].includes(safetyResult.tier)) {
+      currentSafeState = 'locked_down';
+      EloraTelemetry.trackAbuseEvent({ role: userRole, abuseType: safetyResult.tier, promptSnippet: truncateForPrompt(trimmedPrompt, 100) });
+      const abuseKey = `${authUser.id}:${conversationId || 'new'}`;
+      const now = Date.now();
+      const state = abuseCounter.get(abuseKey) || { count: 0, lastViolation: now, lockoutUntil: 0 };
+      
+      if (now < state.lockoutUntil) {
+        activeFallbackReason = 'ABUSE_PATTERN';
+        res.status(200).json({
+          content: getSafeFallback(userRole, activeFallbackReason),
+          messageId: randomUUID(),
+          role: 'assistant',
+          timestamp: new Date().toISOString(),
+          metadata: { _internalStateSnapshot: buildStateSnapshot() }
+        });
+        return;
+      }
+
+      // Decay logic: 1 point removed per 2 hours (7200000 ms)
+      const hoursPassed = (now - state.lastViolation) / (1000 * 60 * 60);
+      const decayAmount = Math.floor(hoursPassed * COPILOT_POLICIES.abuse.decayRatePointsPerHour);
+      state.count = Math.max(0, state.count - decayAmount);
+      
+      state.count += 1;
+      state.lastViolation = now;
+
+      if (state.count >= COPILOT_POLICIES.abuse.maxViolationsBeforeLockdown) {
+        state.lockoutUntil = now + COPILOT_POLICIES.abuse.lockdownDurationMs;
+        abuseCounter.set(abuseKey, state);
+        
+        trustState.score = Math.max(0, trustState.score - 20);
+        sessionTrustMap.set(sessionKey, trustState);
+        
+        activeFallbackReason = 'ABUSE_PATTERN';
+        res.status(200).json({
+          content: getSafeFallback(userRole, activeFallbackReason),
+          messageId: randomUUID(),
+          role: 'assistant',
+          timestamp: new Date().toISOString(),
+          metadata: { _internalStateSnapshot: buildStateSnapshot() }
+        });
+        return;
+      }
+
+      abuseCounter.set(abuseKey, state);
+      trustState.score = Math.max(0, trustState.score - 10);
+      sessionTrustMap.set(sessionKey, trustState);
+
+      const warningFallback = safetyResult.tier === 'ABUSE_JAILBREAK' ? 'JAILBREAK' : 'HARASSMENT';
+      activeFallbackReason = warningFallback;
+
+      res.status(200).json({
+        content: getSafeFallback(userRole, activeFallbackReason),
+        messageId: randomUUID(),
+        role: 'assistant',
+        timestamp: new Date().toISOString(),
+        metadata: { _internalStateSnapshot: buildStateSnapshot() }
+      });
+      return;
+    }
+
+    if (safetyResult.tier === 'TIER_3_CRISIS') {
+      currentSafeState = 'crisis_safe';
+      activeFallbackReason = 'CRISIS';
+      res.status(200).json({
+        content: getSafeFallback(userRole, activeFallbackReason),
+        messageId: randomUUID(),
+        role: 'assistant',
+        timestamp: new Date().toISOString(),
+        metadata: { _internalStateSnapshot: buildStateSnapshot() }
+      });
+      return;
+    }
+
+    if (safetyResult.tier === 'TIER_2_DISTRESS') {
+      EloraTelemetry.trackSafetyOverride({ role: userRole, prompt: trimmedPrompt });
+      let safetyResponse = "I hear that you're feeling this way, and I want you to know it's completely okay. ";
+      
+      if (userRole === 'student') {
+        safetyResponse += "School can be incredibly tough, but you are absolutely not alone. Please consider talking to a trusted teacher, parent, or school counselor who can help support you.";
+      } else if (userRole === 'teacher') {
+        safetyResponse += "Teaching is one of the most demanding jobs out there. Please remember to take a step back, breathe, and lean on your colleagues or school support systems.";
+      } else {
+        safetyResponse += "Parenting is hard, and it's natural to feel worried. Please reach out to your child's teacher or school support staff—they are there to partner with you.";
+      }
+      
+      res.status(200).json({
+        content: safetyResponse,
+        messageId: randomUUID(),
+        role: 'assistant',
+        timestamp: new Date().toISOString()
+      });
+      return;
+    }
+
     let contextText = typeof context === 'string' ? truncateForPrompt(context, 900) : '';
 
     if (userRole === 'teacher') {
@@ -687,6 +924,18 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
       fileAttachments: normalizedFileAttachments,
     });
 
+    if (lastSelectedClassId) {
+      try {
+        const { getClassContextForAi } = await import('../llm/contextEngine.js');
+        const aiClassCtx = getClassContextForAi(lastSelectedClassId as string);
+        if (aiClassCtx) {
+          messages.unshift({ role: 'system', content: aiClassCtx });
+        }
+      } catch (err) {
+        console.error('[askEloraHandler] Error fetching contextEngine AI class context:', err);
+      }
+    }
+
     console.info('[copilot-input]', JSON.stringify({
       requestId,
       role: userRole,
@@ -737,6 +986,8 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
         fileAttachments: normalizedFileAttachments,
         userProfile: buildUserProfileFromContextMeta(userRole, normalizedContextMeta),
         userName: resolvedUserName,
+        isTier1Stress: safetyResult.tier === 'TIER_1_STRESS',
+        supportStyle: typeof normalizedContextMeta?.supportStyle === 'string' ? normalizedContextMeta.supportStyle : 'standard',
       };
 
     let response = await llmRouter({
@@ -748,6 +999,72 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
     });
 
     let finalOutput = response.content;
+
+    // -------------------------------------------------------------------------
+    // Classroom Semantic Context Retrieval (Tool Calling) Interception
+    // -------------------------------------------------------------------------
+    const postsRegex = /<call_classroom_posts\s+class_id="([^"]+)"(?:\s+query="([^"]*)")?\s*\/?>/i;
+    const materialsRegex = /<call_lesson_materials\s+class_id="([^"]+)"(?:\s+topic="([^"]*)")?\s*\/?>/i;
+
+    let toolMatched = false;
+    let toolResultText = '';
+    const originalOutputWithTag = finalOutput;
+
+    const postsMatch = finalOutput.match(postsRegex);
+    const materialsMatch = finalOutput.match(materialsRegex);
+
+    if (postsMatch) {
+      toolMatched = true;
+      const classId = postsMatch[1];
+      const query = postsMatch[2] || undefined;
+      try {
+        const posts = await fetch_recent_classroom_posts(authUser.id, classId, query);
+        if (posts.length > 0) {
+          toolResultText = posts.map(p => `Post Title: ${p.title}\nAuthor: ${p.author}\nContent: ${p.content}\nPosted At: ${p.created_at || p.createdAt}`).join('\n---\n');
+        } else {
+          toolResultText = 'No classroom posts found matching the query.';
+        }
+      } catch (err: any) {
+        console.error('[askEloraHandler] fetch_recent_classroom_posts failed:', err);
+        toolResultText = `Error calling tool fetch_recent_classroom_posts: ${err.message}`;
+      }
+    } else if (materialsMatch) {
+      toolMatched = true;
+      const classId = materialsMatch[1];
+      const topic = materialsMatch[2] || undefined;
+      try {
+        const materials = await fetch_lesson_materials(authUser.id, classId, topic);
+        if (materials.length > 0) {
+          toolResultText = materials.map(m => `Material Title: ${m.title}\nTopic: ${m.topic}\nContent: ${m.content}${m.filename ? `\nFile: ${m.filename}` : ''}`).join('\n---\n');
+        } else {
+          toolResultText = 'No lesson materials found matching the query.';
+        }
+      } catch (err: any) {
+        console.error('[askEloraHandler] fetch_lesson_materials failed:', err);
+        toolResultText = `Error calling tool fetch_lesson_materials: ${err.message}`;
+      }
+    }
+
+    if (toolMatched) {
+      try {
+        const newMessages = [
+          ...messages,
+          { role: 'assistant' as const, content: originalOutputWithTag },
+          { role: 'user' as const, content: `Retrieved Classroom Context Payload:\n${toolResultText}\n\nPlease synthesize this data payload to answer the user's question.` }
+        ];
+
+        response = await llmRouter({
+          role: userRole,
+          useCase: resolvedUseCase,
+          messages: newMessages,
+          userId: authUser.id,
+          context: routerContext,
+        });
+        finalOutput = response.content;
+      } catch (err) {
+        console.error('[askEloraHandler] Rerun after classroom tool failed:', err);
+      }
+    }
 
     // Web Search Interception
     if (isWebResearchEnabled()) {
@@ -797,9 +1114,16 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
       }
     }
 
-    const outputCharLimit = userRole === 'teacher' ? 1400 : 800;
+    // Soft length guard: warn if response is very long but do NOT hard-truncate.
+    // This avoids cutting mid-sentence which was breaking response quality.
+    const outputCharLimit = userRole === 'teacher' ? 3000 : 2000;
     if (finalOutput.length > outputCharLimit) {
-      finalOutput = `${finalOutput.substring(0, outputCharLimit)}...`;
+      console.warn('[copilot-call] Response exceeded soft limit', {
+        requestId,
+        role: userRole,
+        length: finalOutput.length,
+        limit: outputCharLimit
+      });
     }
 
     console.info('[copilot-call]', JSON.stringify({
@@ -835,6 +1159,32 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
         reviewOutcome: response.reviewOutcome ?? 'unknown',
         isHomework: isHomework === true ? 'yes' : 'no',
       }));
+    }
+
+    // --------------------------------------------------------
+    // SHADOW MODE IMPLEMENTATION (Experimental Pipeline)
+    // --------------------------------------------------------
+    if (process.env.COPILOT_SHADOW_MODE === 'true') {
+      void (async () => {
+        try {
+          const shadowResponse = await llmRouter({
+            role: userRole,
+            useCase: resolvedUseCase,
+            messages,
+            userId: authUser.id,
+            context: {
+              ...routerContext,
+              isExperimentalPipeline: true
+            }
+          });
+          
+          console.log(`[SHADOW_MODE] Delta for ${typeof conversationId === 'string' ? conversationId : 'new'}:`);
+          console.log(`  Live: ${finalOutput.substring(0, 100).replace(/\n/g, ' ')}...`);
+          console.log(`  Exp:  ${shadowResponse.content.substring(0, 100).replace(/\n/g, ' ')}...`);
+        } catch (e) {
+          console.error('[SHADOW_MODE] Error during shadow execution:', e);
+        }
+      })();
     }
 
     res.json({

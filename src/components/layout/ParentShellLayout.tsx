@@ -78,6 +78,16 @@ export default function ParentShellLayout() {
   const sidebarTheme = getRoleSidebarTheme('parent');
   const { theme } = useEloraTheme();
 
+  React.useEffect(() => {
+    if (!isDemo && currentUser && currentUser.role !== 'parent') {
+      if (currentUser.role === 'teacher') {
+        navigate('/dashboard/teacher', { replace: true });
+      } else if (currentUser.role === 'student') {
+        navigate('/dashboard/student', { replace: true });
+      }
+    }
+  }, [isDemo, currentUser, navigate]);
+
   const dashboardPath = isDemo ? '/parent/demo' : '/dashboard/parent';
 
   const navItems: ParentNavItem[] = useMemo(() => {

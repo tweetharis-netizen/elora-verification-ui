@@ -209,6 +209,7 @@ export interface TeacherClass {
     status: string;
     statusMsg: string;
     joinCode?: string;
+    accessCode?: string;
     activeAssignments: number;
     averageScore: number | null;
     themeColor?: string;
@@ -369,6 +370,9 @@ export interface StudentClass {
 }
 
 export interface StudentDashboardData {
+    id?: string;
+    name?: string;
+    rank?: string;
     assignments: StudentAssignment[];
     recentPerformance: {
         scores: { score: number; date: string }[];
@@ -485,13 +489,22 @@ export const getStudentClassesV2 = async (): Promise<StudentClass[]> => {
     });
 };
 
-export const joinStudentClass = async (joinCode: string): Promise<any> => {
+export const joinStudentClass = async (accessCode: string): Promise<any> => {
     const response = await fetch(`${API_BASE}/classes/join`, {
         method: 'POST',
         headers: authHeaders(),
-        body: JSON.stringify({ joinCode }),
+        body: JSON.stringify({ accessCode }),
     });
-    if (!response.ok) throw new Error('Failed to join class');
+    if (!response.ok) {
+        // Forward the server's actual error message so the user sees something useful.
+        let serverMessage = 'Failed to join class. Please check the code and try again.';
+        try {
+            const payload = await response.json();
+            if (payload?.message) serverMessage = payload.message;
+            else if (payload?.error) serverMessage = payload.error;
+        } catch { /* non-JSON body */ }
+        throw new Error(serverMessage);
+    }
     return response.json();
 };
 
@@ -658,7 +671,10 @@ export const createTeacherClass = async (
         headers: authHeaders(),
         body: JSON.stringify({ name, subject, scheduleTime }),
     });
-    if (!response.ok) throw new Error('Failed to create class');
+    if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || 'Failed to create class');
+    }
     return response.json();
 };
 
@@ -692,7 +708,7 @@ export interface TeacherAssignmentAttachmentPayload {
 }
 
 export interface CreateTeacherAssignmentPayload {
-    classroomId: string;
+    classId: string;
     gamePackId?: string;
     title: string;
     dueDate: string;
@@ -1368,5 +1384,113 @@ export const suggestMission = async (payload: MissionSuggestRequest): Promise<Mi
         method: 'POST',
         headers: authHeaders(),
         body: JSON.stringify(payload),
+    });
+};
+
+// ── Daily Synthesis API ───────────────────────────────────────────────────────
+
+export interface DailySynthesis {
+    id: string;
+    studentId: string;
+    classId: string | null;
+    className?: string;
+    summaryContent: string;
+    citations: {
+        id: string;
+        title: string;
+        type: 'material' | 'post';
+    }[];
+    createdAt: string;
+}
+
+export const getLatestSynthesis = async (studentId?: string): Promise<DailySynthesis[]> => {
+    const url = studentId ? `${API_BASE}/synthesis/latest?studentId=${studentId}` : `${API_BASE}/synthesis/latest`;
+    return requestJson<DailySynthesis[]>(url, {
+        headers: authHeaders(),
+    });
+};
+
+export const triggerSynthesisGeneration = async (): Promise<any> => {
+    return requestJson<any>(`${API_BASE}/synthesis/trigger`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({}),
+    });
+};
+
+// ── Adaptive Practice API ─────────────────────────────────────────────────────
+
+export interface PracticeQuestion {
+    questionText: string;
+    options: string[];
+    correctOptionIndex: number;
+}
+
+export interface GeneratePracticeResponse {
+    questions: PracticeQuestion[];
+    classId: string | null;
+    topic: string;
+}
+
+export interface SubmitPracticePayload {
+    answers: number[];
+    questions: PracticeQuestion[];
+    classId?: string | null;
+    topic?: string;
+}
+
+export interface SubmitPracticeResponse {
+    submissionId: string;
+    score: number;
+    totalQuestions: number;
+    percentage: number;
+    topic: string;
+}
+
+export const generatePractice = async (): Promise<GeneratePracticeResponse> => {
+    return requestJson<GeneratePracticeResponse>(`${API_BASE}/practice/generate`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({}),
+    });
+};
+
+export const submitPractice = async (
+    payload: SubmitPracticePayload,
+): Promise<SubmitPracticeResponse> => {
+    return requestJson<SubmitPracticeResponse>(`${API_BASE}/practice/submit`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify(payload),
+    });
+};
+
+// ── Analytics / AI Class Insights ─────────────────────────────────────────────
+
+export interface AiClassInsight {
+    type: 'alert' | 'success' | 'info';
+    message: string;
+    targetTopic: string;
+    studentId?: string;
+    studentName?: string;
+    score?: number;
+}
+
+export const getClassInsights = async (classId?: string | null): Promise<AiClassInsight[]> => {
+    const qs = classId ? `?classId=${encodeURIComponent(classId)}` : '';
+    return requestJson<AiClassInsight[]>(`${API_BASE}/analytics/insights${qs}`, {
+        headers: authHeaders(),
+    });
+};
+
+export const draftIntervention = async (
+    studentId: string,
+    targetTopic: string,
+    score: number
+): Promise<{ draftContent: string }> => {
+    return requestJson<{ draftContent: string }>(`${API_BASE}/messages/draft-intervention`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ studentId, targetTopic, score }),
     });
 };

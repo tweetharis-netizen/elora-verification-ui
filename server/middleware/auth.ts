@@ -8,27 +8,27 @@ export interface AuthRequest extends Request {
 
 export const requireAuth = (req: AuthRequest, res: Response, next: NextFunction) => {
     const userId = req.headers['x-user-id'] as string;
-    const userRoleHeader = req.headers['x-user-role'] as string;
+    let userRoleHeader = req.headers['x-user-role'] as string;
 
-    if (!userId || !userRoleHeader) {
-        res.status(401).json({ error: 'Missing x-user-id or x-user-role headers' });
+    if (!userId) {
+        res.status(401).json({ error: 'Missing x-user-id header' });
         return;
     }
-
-    if (!['teacher', 'student', 'parent'].includes(userRoleHeader)) {
-        res.status(401).json({ error: 'Invalid user role' });
-        return;
-    }
-
-    const userRole = userRoleHeader as UserRole;
 
     // 1. Try demo (in-memory) users first
-    let user = db.users.find(u => u.id === userId && u.role === userRole);
+    let user = db.users.find(u => u.id === userId && (!userRoleHeader || u.role.toLowerCase() === userRoleHeader.toLowerCase()));
 
     // 2. Fall back to SQLite for real users
     if (!user) {
-        const sqliteUser = sqliteDb.prepare('SELECT * FROM users WHERE id = ? AND role = ?').get(userId, userRole) as any;
+        const sqliteUser = userRoleHeader 
+            ? sqliteDb.prepare('SELECT * FROM users WHERE id = ? COLLATE NOCASE AND role = ? COLLATE NOCASE').get(userId, userRoleHeader) as any
+            : sqliteDb.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
+            
         if (sqliteUser) {
+            if (sqliteUser.is_verified === 0) {
+                res.status(403).json({ error: 'Please verify your email address before accessing the dashboard.' });
+                return;
+            }
             user = {
                 id: sqliteUser.id,
                 name: sqliteUser.name,
@@ -39,6 +39,17 @@ export const requireAuth = (req: AuthRequest, res: Response, next: NextFunction)
             };
         }
     }
+
+    if (!userRoleHeader && user?.role) {
+        userRoleHeader = user.role;
+    }
+
+    if (!userRoleHeader || !['teacher', 'student', 'parent'].includes(userRoleHeader.toLowerCase())) {
+        res.status(401).json({ error: 'Invalid or missing user role' });
+        return;
+    }
+
+    const userRole = userRoleHeader.toLowerCase() as UserRole;
 
     // 3. In serverless runtimes, sqlite user persistence may be ephemeral.
     // Trust authenticated headers for valid roles so Copilot requests remain available.
@@ -64,10 +75,30 @@ export const requireAuth = (req: AuthRequest, res: Response, next: NextFunction)
 
 export const requireRole = (role: UserRole) => {
     return (req: AuthRequest, res: Response, next: NextFunction) => {
-        if (req.user?.role !== role) {
-            res.status(403).json({ error: `Requires ${role} role` });
-            return;
+        const currentRole = req.user?.role?.toLowerCase().trim();
+        const expectedRole = role.toLowerCase().trim();
+
+        // Fast path: role already matches.
+        if (currentRole === expectedRole) {
+            return next();
         }
-        next();
+
+        // Fallback: the header role may be wrong or absent.
+        // Re-fetch the authoritative role directly from SQLite using the verified user id.
+        if (req.user?.id) {
+            try {
+                const dbUser = sqliteDb.prepare('SELECT role FROM users WHERE id = ?').get(req.user.id) as { role: string } | undefined;
+                if (dbUser?.role && dbUser.role.toLowerCase().trim() === expectedRole) {
+                    console.log(`[requireRole] Fallback: header role '${req.user.role}' overridden by DB role '${dbUser.role}' for user ${req.user.id}`);
+                    req.user.role = dbUser.role.toLowerCase().trim() as UserRole;
+                    return next();
+                }
+            } catch (err) {
+                console.error('[requireRole] DB fallback query failed:', err);
+            }
+        }
+
+        console.warn(`[requireRole] 403 – expected '${expectedRole}', got '${currentRole}' for user ${req.user?.id}`);
+        res.status(403).json({ error: `Requires ${role} role` });
     };
 };

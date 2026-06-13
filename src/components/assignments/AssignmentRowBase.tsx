@@ -51,23 +51,23 @@ export function AssignmentRowBase({
         teacher: {
             primary: 'text-teal-700',
             bg: 'bg-teal-500/10',
-            hoverBorder: 'hover:border-teal-600/40',
-            progress: 'bg-teal-600',
-            btn: 'bg-teal-600 hover:bg-teal-700 text-white'
+            hoverBorder: 'hover:border-teal-500/40',
+            progress: 'bg-teal-500',
+            btn: 'bg-teal-600 hover:bg-teal-700 text-white shadow-teal-500/20'
         },
         student: {
             primary: 'text-[#68507B]',
             bg: 'bg-[#68507B]/10',
             hoverBorder: 'hover:border-[#68507B]/40',
             progress: 'bg-[#68507B]',
-            btn: 'bg-[#68507B] hover:bg-[#523F62] text-white'
+            btn: 'bg-[#68507B] hover:bg-[#523F62] text-white shadow-[#68507B]/20'
         },
         parent: {
             primary: 'text-[#DB844A]',
             bg: 'bg-[#DB844A]/10',
             hoverBorder: 'hover:border-[#DB844A]/40',
             progress: 'bg-[#DB844A]',
-            btn: 'bg-[#DB844A] hover:bg-[#C27038] text-white'
+            btn: 'bg-[#DB844A] hover:bg-[#C27038] text-white shadow-[#DB844A]/20'
         }
     };
 
@@ -117,7 +117,7 @@ export function AssignmentRowBase({
     return (
         <article
             onClick={onClick}
-            className={`group rounded-2xl border border-slate-200 bg-white p-5 lg:p-6 shadow-[0_2px_10px_rgb(0,0,0,0.02)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_30px_rgb(0,0,0,0.06)] cursor-pointer ${config.hoverBorder} ${status === 'completed' ? 'bg-slate-50/50' : ''}`}
+            className={`group rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-800 dark:text-zinc-100 backdrop-blur-md p-5 lg:p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:bg-slate-50 dark:hover:bg-zinc-800/80 cursor-pointer ${config.hoverBorder} ${status === 'completed' ? 'opacity-80' : ''}`}
         >
             <div className="flex flex-col gap-5">
                 {/* Header: Gamification Tags & Status */}
@@ -125,57 +125,57 @@ export function AssignmentRowBase({
                     <div className="flex items-center gap-2 flex-wrap">
                         {missionType ? (
                             <>
-                                <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider border border-transparent ${config.bg} ${config.primary}`}>
+                                <span className={`rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider border border-transparent ${config.bg} ${config.primary} shadow-sm`}>
                                     🚀 {missionType.replace('_', ' ')}
                                 </span>
                                 {difficulty && (
-                                    <span className="rounded-full bg-amber-50 text-amber-700 px-2.5 py-1 text-[11px] font-semibold border border-amber-100 flex items-center gap-1">
+                                    <span className="rounded-full bg-white/80 text-amber-700 px-3 py-1 text-[11px] font-semibold border border-amber-200 shadow-sm flex items-center gap-1">
                                         <span className="text-amber-500">{'★'.repeat(stars)}</span>
                                         <span className="text-slate-300">{'☆'.repeat(Math.max(0, 3 - stars))}</span>
                                     </span>
                                 )}
                                 {rewardXp != null && (
-                                    <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold tracking-wider border border-transparent ${config.bg} ${config.primary}`}>
+                                    <span className={`rounded-full px-3 py-1 text-[11px] font-bold tracking-wider border border-transparent ${config.bg} ${config.primary} shadow-sm`}>
                                         +{rewardXp} XP
                                     </span>
                                 )}
                             </>
                         ) : (
-                            <span className="rounded-full bg-slate-100 text-slate-600 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider border border-slate-200">
+                            <span className="rounded-full bg-white/80 text-slate-600 px-3 py-1 text-[11px] font-bold uppercase tracking-wider border border-slate-200 shadow-sm">
                                 📚 Standard Task
                             </span>
                         )}
                     </div>
-                    <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border ${statusColors[status]}`}>
+                    <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border shadow-sm ${statusColors[status]}`}>
                         {statusIcons[status]}
                         <span>{statusLabel}</span>
                     </div>
                 </div>
 
                 {/* Main Content Area */}
-                <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_auto] gap-6 lg:gap-8 items-center">
+                <div className="flex flex-col lg:flex-row gap-6 items-start lg:items-center justify-between">
                     
                     {/* Left: Core Info */}
-                    <div className="flex items-start gap-4 h-full lg:pr-6 lg:border-r border-slate-100">
-                        <div className={`h-12 w-12 rounded-xl flex items-center justify-center shrink-0 ${status === 'overdue' ? 'bg-rose-50' : config.bg}`}>
+                    <div className="flex items-start gap-4 flex-1 min-w-0">
+                        <div className={`h-12 w-12 rounded-xl flex items-center justify-center shrink-0 shadow-sm ${status === 'overdue' ? 'bg-rose-50 border border-rose-100' : `${config.bg} border border-white/50`}`}>
                             {missionType ? (
-                                <span className="text-2xl shrink-0">{rewardBadge || '🎯'}</span>
+                                <span className="text-2xl shrink-0 drop-shadow-sm">{rewardBadge || '🎯'}</span>
                             ) : (
                                 <FileText size={22} className={status === 'overdue' ? 'text-rose-600' : config.primary} />
                             )}
                         </div>
                         <div className="min-w-0 pt-0.5">
-                            <h3 className="text-[18px] lg:text-[20px] font-bold tracking-tight text-slate-900 truncate group-hover:text-slate-800 transition-colors">
+                            <h3 className="text-lg lg:text-xl font-bold tracking-tight text-slate-800 truncate group-hover:text-slate-900 transition-colors">
                                 {title}
                             </h3>
-                            <div className="mt-1 flex items-center gap-2 flex-wrap text-[13px] font-medium text-slate-500">
-                                <span className="text-slate-700 font-semibold">{className}</span>
+                            <div className="mt-1 flex items-center gap-2 flex-wrap text-xs lg:text-[13px] font-medium text-slate-500">
+                                <span className="text-slate-700 font-semibold bg-white/50 px-2 py-0.5 rounded-md border border-slate-100">{className}</span>
                                 <span>•</span>
                                 <span className="truncate max-w-[200px]">{topic}</span>
                                 {dueDate && dueDate !== 'No date' && (
                                     <>
                                         <span>•</span>
-                                        <span className={`flex items-center gap-1 ${status === 'overdue' ? 'text-rose-600 font-bold' : status === 'due_soon' ? 'text-amber-600 font-bold' : ''}`}>
+                                        <span className={`flex items-center gap-1 bg-white/50 px-2 py-0.5 rounded-md border border-slate-100 ${status === 'overdue' ? 'text-rose-600 font-bold border-rose-100' : status === 'due_soon' ? 'text-amber-600 font-bold border-amber-100' : ''}`}>
                                             <Clock size={12} /> {dueDate}
                                         </span>
                                     </>
@@ -184,49 +184,50 @@ export function AssignmentRowBase({
                         </div>
                     </div>
 
-                    {/* Middle: Metrics */}
-                    <div className="h-full lg:px-6 lg:border-r border-slate-100">
-                        <div className="grid grid-cols-3 gap-4 h-full">
-                            <div>
-                                <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-1">{metrics.label1}</p>
-                                <p className="text-[17px] font-bold text-slate-800 tabular-nums font-mono [font-family:'JetBrains_Mono','Geist_Mono',ui-monospace,SFMono-Regular,Menlo,monospace]">{metrics.value1}</p>
+                    {/* Middle & Right: Metrics and Actions */}
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6 w-full lg:w-auto shrink-0">
+                        {/* Metrics container using flex to avoid squishing text */}
+                        <div className="flex items-center gap-4 sm:gap-6 bg-white/50 px-4 py-2.5 rounded-xl border border-white">
+                            <div className="flex flex-col">
+                                <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-0.5 whitespace-nowrap">{metrics.label1}</span>
+                                <span className="text-base font-bold text-slate-800 tabular-nums font-mono">{metrics.value1}</span>
                             </div>
-                            <div>
-                                <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-1">{metrics.label2}</p>
-                                <p className="text-[17px] font-bold text-slate-800 tabular-nums font-mono [font-family:'JetBrains_Mono','Geist_Mono',ui-monospace,SFMono-Regular,Menlo,monospace]">{metrics.value2}</p>
+                            <div className="w-px h-8 bg-slate-200"></div>
+                            <div className="flex flex-col">
+                                <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-0.5 whitespace-nowrap">{metrics.label2}</span>
+                                <span className="text-base font-bold text-slate-800 tabular-nums font-mono">{metrics.value2}</span>
                             </div>
-                            <div>
-                                <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-1">{metrics.label3}</p>
-                                <p className="text-[17px] font-bold text-slate-800 tabular-nums font-mono [font-family:'JetBrains_Mono','Geist_Mono',ui-monospace,SFMono-Regular,Menlo,monospace]">{metrics.value3}</p>
+                            <div className="w-px h-8 bg-slate-200"></div>
+                            <div className="flex flex-col">
+                                <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-0.5 whitespace-nowrap">{metrics.label3}</span>
+                                <span className="text-base font-bold text-slate-800 tabular-nums font-mono">{metrics.value3}</span>
                             </div>
                         </div>
-                    </div>
 
-                    {/* Right: Actions */}
-                    <div className="flex items-center justify-end lg:pl-2">
+                        {/* Action Button */}
                         <button
-                            className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-[13px] font-bold shadow-sm transition-all duration-200 active:scale-95 ${
+                            className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold shadow-md transition-all duration-300 active:scale-95 whitespace-nowrap ${
                                 status === 'completed' 
-                                ? 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50' 
+                                ? 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:shadow-sm' 
                                 : config.btn
                             }`}
                         >
                             {primaryActionLabel}
-                            <ChevronRight size={16} className={status === 'completed' ? 'text-slate-400' : 'text-white/70'} />
+                            <ChevronRight size={16} className={status === 'completed' ? 'text-slate-400' : 'text-white/80'} />
                         </button>
                     </div>
                 </div>
 
                 {/* Footer: Progress */}
                 {(status !== 'completed' && progressPercent > 0) && (
-                    <div className="mt-2 pt-4 border-t border-slate-100 flex items-center gap-4">
-                        <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                    <div className="mt-1 pt-4 border-t border-slate-200/60 flex items-center gap-4">
+                        <div className="h-2 w-full rounded-full bg-slate-200/50 overflow-hidden shadow-inner">
                             <div
-                                className={`h-full transition-all duration-500 ease-out ${config.progress}`}
+                                className={`h-full transition-all duration-500 ease-out shadow-sm ${config.progress}`}
                                 style={{ width: `${progressPercent}%` }}
                             />
                         </div>
-                        <span className="text-[12px] font-bold text-slate-600 tabular-nums font-mono [font-family:'JetBrains_Mono','Geist_Mono',ui-monospace,SFMono-Regular,Menlo,monospace]">
+                        <span className="text-[12px] font-bold text-slate-600 tabular-nums font-mono bg-white/60 px-2 py-0.5 rounded-md border border-slate-100">
                             {progressPercent}%
                         </span>
                     </div>

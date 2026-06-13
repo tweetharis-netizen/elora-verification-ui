@@ -144,33 +144,53 @@ export async function generateAssignmentQualityFeedback(
   const systemPrompt = buildSystemPrompt();
   const userPrompt = buildUserPrompt(input);
 
-  const rawContent = await callModel({
-    agentName: 'assignment-quality',
-    messages: [
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: userPrompt },
-    ],
-    temperature: 0.45,
-    maxTokens: 450,
-  });
+  let attempt = 0;
+  const maxAttempts = 3;
+  let lastError = '';
 
-  let parsed: Record<string, unknown>;
-  try {
-    parsed = extractJsonObject(rawContent);
-  } catch (error) {
-    console.error('assignmentQualityAgent: parse failure', {
-      message: error instanceof Error ? error.message : String(error),
-      rawSnippet: rawContent.slice(0, 200),
-    });
-    throw new Error('Quality agent returned an unparseable response.');
+  while (attempt < maxAttempts) {
+    attempt++;
+    try {
+      const messages = [
+        { role: 'system' as const, content: systemPrompt },
+        { role: 'user' as const, content: userPrompt }
+      ];
+
+      if (attempt > 1) {
+        messages.push({
+          role: 'user' as const,
+          content: `Your previous response failed validation. Error: ${lastError}. Please provide ONLY a valid JSON response containing a "feedback" array of strings.`,
+        });
+      }
+
+      const rawContent = await callModel({
+        agentName: 'assignment-quality',
+        messages,
+        temperature: attempt === 1 ? 0.45 : 0.1,
+        maxTokens: 450,
+        complexity: 'reasoning',
+        retries: 1,
+      });
+
+      const parsed = extractJsonObject(rawContent);
+      const rawFeedback = Array.isArray(parsed.feedback) ? parsed.feedback : [];
+      const feedback = normalizeFeedback(rawFeedback);
+
+      if (feedback.length === 0) {
+        throw new Error('Quality agent returned no usable feedback items.');
+      }
+
+      return { feedback };
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error);
+      console.warn(`[assignmentQualityAgent] attempt ${attempt} failed:`, lastError);
+      
+      if (attempt === maxAttempts) {
+        console.error('assignmentQualityAgent: all attempts failed', { lastError });
+        throw new Error('Quality agent returned an unparseable response.');
+      }
+    }
   }
 
-  const rawFeedback = Array.isArray(parsed.feedback) ? parsed.feedback : [];
-  const feedback = normalizeFeedback(rawFeedback);
-
-  if (feedback.length === 0) {
-    throw new Error('Quality agent returned no usable feedback items.');
-  }
-
-  return { feedback };
+  throw new Error('Quality agent returned an unparseable response.');
 }

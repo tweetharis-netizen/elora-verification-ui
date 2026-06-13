@@ -228,7 +228,10 @@ export const buildUserPrompt = (input: WizardCopilotInput): string => {
   // Retrieved docs / RAG context
   if (input.retrievedDocs && input.retrievedDocs.length > 0) {
     lines.push('## Retrieved Curriculum Context');
-    input.retrievedDocs.slice(0, 3).forEach((d) => lines.push(d.slice(0, 300)));
+    lines.push('You MUST ground your response in the following context. If the context is irrelevant, safely ignore it without hallucinating.');
+    input.retrievedDocs.slice(0, 3).forEach((d, i) => {
+      lines.push(`<source id="curriculum_doc_${i}">\n${d.slice(0, 500)}\n</source>`);
+    });
     lines.push('');
   }
 
@@ -321,15 +324,15 @@ export const parseResponse = (raw: string, input: WizardCopilotInput): AdaptiveC
   let parsed: Record<string, unknown>;
   try {
     parsed = JSON.parse(stripped);
-    if (typeof parsed !== 'object' || parsed === null) throw new Error('not object');
-  } catch {
+    if (typeof parsed !== 'object' || parsed === null) throw new Error('Root is not an object');
+  } catch (err) {
     // Try to extract JSON object from the string
     const match = stripped.match(/\{[\s\S]*\}/);
-    if (!match) return FALLBACK_OUTPUT(input);
+    if (!match) throw new Error('Failed to find JSON block in output: ' + stripped);
     try {
       parsed = JSON.parse(match[0]);
-    } catch {
-      return FALLBACK_OUTPUT(input);
+    } catch (innerErr) {
+      throw new Error('Failed to parse extracted JSON block: ' + innerErr);
     }
   }
 
@@ -411,25 +414,51 @@ export async function generateAdaptiveCopilotSuggestion(
   const systemPrompt = buildSystemPrompt(skillContent);
   const userPrompt = buildUserPrompt(input);
 
-  let rawContent: string;
-  try {
-    rawContent = await callModel({
-      agentName: 'wizard-copilot',
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userPrompt },
-      ],
-      temperature: 0.35,
-      maxTokens: 1400,
-    });
-  } catch (error) {
-    console.error('[adaptiveCopilotAgent] LLM call failed', {
-      message: error instanceof Error ? error.message : String(error),
-      wizardStep: input.wizardStep,
-      actionType: input.actionType,
-    });
-    return FALLBACK_OUTPUT(input);
+  let attempt = 0;
+  const maxAttempts = 3;
+  let lastError = '';
+
+  while (attempt < maxAttempts) {
+    attempt++;
+    try {
+      const messages = [
+        { role: 'system' as const, content: systemPrompt },
+        { role: 'user' as const, content: userPrompt }
+      ];
+
+      if (attempt > 1) {
+        messages.push({
+          role: 'user' as const,
+          content: `Your previous response failed to parse as valid JSON. Ensure you return ONLY valid JSON matching the schema. Error details: ${lastError}`,
+        });
+      }
+
+      const rawContent = await callModel({
+        agentName: 'wizard-copilot',
+        messages,
+        temperature: attempt === 1 ? 0.35 : 0.1, // Lower temperature on retries for stricter formatting
+        maxTokens: 1400,
+        complexity: 'reasoning',
+        retries: 1,
+      });
+
+      // Verifier step: parseResponse will strictly check the schema and throw if invalid
+      return parseResponse(rawContent, input);
+
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error);
+      console.warn(`[adaptiveCopilotAgent] Verifier failed on attempt ${attempt}:`, lastError);
+      
+      if (attempt === maxAttempts) {
+        console.error('[adaptiveCopilotAgent] All execution attempts failed', {
+          wizardStep: input.wizardStep,
+          actionType: input.actionType,
+          lastError,
+        });
+        return FALLBACK_OUTPUT(input);
+      }
+    }
   }
 
-  return parseResponse(rawContent, input);
+  return FALLBACK_OUTPUT(input);
 }

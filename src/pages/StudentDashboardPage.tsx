@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { RoadmapPreview } from '../components/ui/RoadmapPreview';
 import {
     LayoutDashboard,
     BookOpen,
@@ -219,7 +220,7 @@ export default function StudentDashboardPage({
 
     // Ensure demo user is "logged in" for backend headers (but don't persist to localStorage)
     React.useEffect(() => {
-        if (isDemo && currentUser?.id !== 'student_1' && typeof login === 'function') {
+        if (isDemo && (currentUser?.id !== 'student_1' || currentUser?.role !== 'student') && typeof login === 'function') {
             login('student', undefined, false);
         }
     }, [isDemo, currentUser, login]);
@@ -288,6 +289,7 @@ export default function StudentDashboardPage({
     const [joinCode, setJoinCode] = useState('');
     const [joinError, setJoinError] = useState<string | null>(null);
     const [joiningClass, setJoiningClass] = useState(false);
+    const [joinSuccess, setJoinSuccess] = useState<string | null>(null);
 
     // ── Expansion State for Compacting ──
     const [isFiltersOpen, setIsFiltersOpen] = useState(false);
@@ -633,14 +635,21 @@ export default function StudentDashboardPage({
         if (!joinCode.trim()) return;
         setJoiningClass(true);
         setJoinError(null);
+        setJoinSuccess(null);
         try {
-            await dataService.joinStudentClass(joinCode.trim());
-            setShowJoinClass(false);
-            setJoinCode('');
-            // Refresh assignments/classes if needed
+            const result = await dataService.joinStudentClass(joinCode.trim());
+            const joinedClassName = result?.classroom?.name ?? 'class';
+            // Immediately sync dashboard state
             const studentData = await dataService.getStudentAssignments();
             setAssignments(studentData.assignments);
             await refetchStudentClasses();
+            // Show success pill, then close after 2s
+            setJoinCode('');
+            setJoinSuccess(`Successfully joined ${joinedClassName}!`);
+            setTimeout(() => {
+                setShowJoinClass(false);
+                setJoinSuccess(null);
+            }, 2000);
         } catch (err: any) {
             setJoinError(err.message || 'Failed to join class. Please check the code.');
         } finally {
@@ -1673,13 +1682,13 @@ export default function StudentDashboardPage({
                                                                 const isOverdue = statusLower === 'danger' || statusLower === 'at_risk' || statusLower === 'overdue';
                                                                 const dueDate = a.dueDate ? new Date(a.dueDate).getTime() : Number.POSITIVE_INFINITY;
                                                                 const isDueSoon = dueDate <= Date.now() + (48 * 60 * 60 * 1000) && !isCompleted && !isSubmitted && !isOverdue;
-                                                                
+
                                                                 let matchesStatus = true;
                                                                 if (statusFilter === 'completed') matchesStatus = isCompleted || isSubmitted;
                                                                 else if (statusFilter === 'overdue') matchesStatus = isOverdue;
                                                                 else if (statusFilter === 'due_soon') matchesStatus = isDueSoon;
-
-                                                                const isMission = a.source === 'mission' || a.type === 'mission' || (a.metrics && a.metrics.xp);
+                                                                
+                                                                const isMission = (a as any).source === 'mission' || a.type === 'mission' || ((a as any).metrics && (a as any).metrics.xp);
                                                                 let matchesType = true;
                                                                 if (typeFilter === 'mission') matchesType = isMission;
                                                                 else if (typeFilter === 'standard') matchesType = !isMission;
@@ -1725,6 +1734,57 @@ export default function StudentDashboardPage({
                                                             const dueSoonItems = filtered.filter(a => getStatusCategory(a) === 'dueSoon');
                                                             const activeItems = filtered.filter(a => getStatusCategory(a) === 'active');
                                                             const completedItems = filtered.filter(a => getStatusCategory(a) === 'completed');
+
+                                                            const renderAssignment = (item: any) => {
+                                                                let normalizedStatus = 'active';
+                                                                const lower = String(item.status || '').toLowerCase();
+                                                                if (lower.includes('completed') || lower.includes('done') || lower.includes('success')) {
+                                                                    normalizedStatus = 'completed';
+                                                                } else if (lower.includes('overdue') || lower.includes('danger') || lower.includes('at_risk')) {
+                                                                    normalizedStatus = 'overdue';
+                                                                } else if (lower.includes('warning') || lower.includes('info') || lower.includes('due soon')) {
+                                                                    normalizedStatus = 'due_soon';
+                                                                }
+
+                                                                const isMission = (item as any).source === 'mission' || item.type === 'mission' || ((item as any).metrics && (item as any).metrics.xp);
+
+                                                                return (
+                                                                    <AssignmentRowBase
+                                                                        key={`${item.type}-${item.id}`}
+                                                                        role="student"
+                                                                        title={item.title}
+                                                                        typeLabel={isMission ? 'Mission' : 'Standard'}
+                                                                        className={item.className || item.classroomId}
+                                                                        topic={item.topic || 'General'}
+                                                                        statusLabel={item.status || normalizedStatus}
+                                                                        status={normalizedStatus as any}
+                                                                        dueDate={item.dueDate ? new Date(item.dueDate).toLocaleDateString() : 'No date'}
+                                                                        metrics={
+                                                                            isMission ? {
+                                                                                label1: 'XP Reward',
+                                                                                value1: `+${(item as any).metrics?.xp || 0}`,
+                                                                                label2: 'Coins',
+                                                                                value2: `+${(item as any).metrics?.coins || 0}`,
+                                                                                label3: '',
+                                                                                value3: ''
+                                                                            } : {
+                                                                                label1: 'Questions',
+                                                                                value1: `${(item as any).metrics?.completed || 0}/${(item as any).metrics?.total || 0}`,
+                                                                                label2: '',
+                                                                                value2: '',
+                                                                                label3: '',
+                                                                                value3: ''
+                                                                            }
+                                                                        }
+                                                                        progressPercent={(item as any).metrics?.progress || 0}
+                                                                        onClick={() => {}}
+                                                                        
+                                                                        missionType={isMission ? item.title : undefined}
+                                                                        rewardXp={(item as any).metrics?.xp}
+                                                                        rewardLabel={isMission ? 'Bonus' : undefined}
+                                                                    />
+                                                                );
+                                                            };
 
                                                             return (
                                                                 <div className="space-y-8 pb-10">
@@ -1949,6 +2009,12 @@ export default function StudentDashboardPage({
                                         <div className="p-3 rounded-xl flex items-start gap-2 text-sm" style={{ backgroundColor: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.28)', color: '#fca5a5' }}>
                                             <AlertCircle className="w-5 h-5 shrink-0" />
                                             <p>{joinError}</p>
+                                        </div>
+                                    )}
+                                    {joinSuccess && (
+                                        <div className="flex items-center gap-2 text-xs dark:text-emerald-400 text-emerald-700 dark:bg-emerald-950/20 bg-emerald-50 p-3 rounded-sm border border-emerald-200 dark:border-emerald-900/40 animate-in fade-in slide-in-from-top-1 duration-300">
+                                            <CheckCircle2 className="w-4 h-4 shrink-0" />
+                                            <span className="font-medium">{joinSuccess}</span>
                                         </div>
                                     )}
                                     <div>

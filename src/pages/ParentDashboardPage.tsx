@@ -1,5 +1,6 @@
 // src/pages/ParentDashboardPage.tsx
 import React, { useState } from 'react';
+import { RoadmapPreview } from '../components/ui/RoadmapPreview';
 import {
     LayoutDashboard,
     Users,
@@ -30,7 +31,8 @@ import {
     Heart,
     Sparkles,
     Menu,
-    Plus
+    Plus,
+    Zap
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -74,6 +76,7 @@ import { ClassSummaryCard } from '../components/ClassSummaryCard';
 import { AssignmentFilterBar, StatusFilterOption, TypeFilterOption } from '../components/assignments/AssignmentFilterBar';
 import { AssignmentSearchBar } from '../components/assignments/AssignmentSearchBar';
 import { AssignmentRowBase } from '../components/assignments/AssignmentRowBase';
+import { AssignmentLifecycleTabs, AssignmentLifecycleFilter } from '../components/assignments/AssignmentLifecycleTabs';
 
 // ─── BRAND CONSTANTS ──────────────────────────────────────────────────────────
 const BRAND = '#DB844A';
@@ -670,7 +673,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
     });
     const [eloraError, setEloraError] = useState<string | null>(null);
     const [activityFilter, setActivityFilter] = useState('All');
-    const [parentAssignmentStatusFilter, setParentAssignmentStatusFilter] = useState<StatusFilterOption>('all');
+    const [parentAssignmentStatusFilter, setParentAssignmentStatusFilter] = useState<AssignmentLifecycleFilter>('all');
     const [parentAssignmentTypeFilter, setParentAssignmentTypeFilter] = useState<TypeFilterOption>('all');
     const [parentAssignmentClassFilter, setParentAssignmentClassFilter] = useState<string | null>(null);
     const [msgTab, setMsgTab] = useState('Messages');
@@ -734,7 +737,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
 
     // Ensure demo user is "logged in" for backend headers (but don't persist to localStorage)
     React.useEffect(() => {
-        if (isDemo && currentUser?.id !== 'parent_1' && typeof login === 'function') {
+        if (isDemo && (currentUser?.id !== 'parent_1' || currentUser?.role !== 'parent') && typeof login === 'function') {
             login('parent', undefined, false);
         }
     }, [isDemo, currentUser, login]);

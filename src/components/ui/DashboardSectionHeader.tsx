@@ -20,11 +20,11 @@ export function DashboardSectionHeader({
     variant = 'default',
 }: DashboardSectionHeaderProps) {
     const titleClassName = variant === 'canonical'
-        ? 'text-[22px] leading-tight font-semibold tracking-tight text-slate-800'
-        : 'text-sm font-semibold tracking-tight text-slate-800';
+        ? 'text-[22px] leading-tight font-semibold tracking-tight text-slate-800 dark:text-white'
+        : 'text-sm font-semibold tracking-tight text-slate-800 dark:text-white';
     const subtitleClassName = variant === 'canonical'
-        ? 'mt-1 text-sm text-slate-500 leading-relaxed'
-        : 'mt-1 text-xs text-slate-500 leading-relaxed';
+        ? 'mt-1 text-sm text-slate-500 dark:text-slate-400 leading-relaxed'
+        : 'mt-1 text-xs text-slate-500 dark:text-slate-400 leading-relaxed';
 
     return (
         <div className={`flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between ${className}`.trim()}>

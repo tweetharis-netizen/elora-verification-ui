@@ -180,30 +180,53 @@ export async function generateAssignmentTaskPlan(
   const systemPrompt = buildSystemPrompt();
   const userPrompt = buildUserPrompt(input);
 
-  const rawContent = await callModel({
-    agentName: 'assignment-tasks',
-    messages: [
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: userPrompt },
-    ],
-    temperature: 0.45,
-    maxTokens: 700,
-  });
+  let attempt = 0;
+  const maxAttempts = 3;
+  let lastError = '';
 
-  let parsed: Record<string, unknown>;
-  try {
-    parsed = extractJsonObject(rawContent);
-  } catch (error) {
-    console.error('assignmentTaskPlanAgent: parse failure', {
-      message: error instanceof Error ? error.message : String(error),
-      rawSnippet: rawContent.slice(0, 200),
-    });
-    // Return empty rather than throw — controller will surface a 500
-    return { tasks: [] };
+  while (attempt < maxAttempts) {
+    attempt++;
+    try {
+      const messages = [
+        { role: 'system' as const, content: systemPrompt },
+        { role: 'user' as const, content: userPrompt }
+      ];
+
+      if (attempt > 1) {
+        messages.push({
+          role: 'user' as const,
+          content: `Your previous response failed validation. Error: ${lastError}. Please provide ONLY a valid JSON object with a "tasks" array.`,
+        });
+      }
+
+      const rawContent = await callModel({
+        agentName: 'assignment-tasks',
+        messages,
+        temperature: attempt === 1 ? 0.45 : 0.1,
+        maxTokens: 700,
+        complexity: 'reasoning',
+        retries: 1,
+      });
+
+      const parsed = extractJsonObject(rawContent);
+      const rawTasks = Array.isArray(parsed.tasks) ? parsed.tasks : [];
+      const tasks = normalizeTasks(rawTasks);
+      
+      if (tasks.length === 0) {
+        throw new Error('Model returned no valid tasks.');
+      }
+
+      return { tasks };
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error);
+      console.warn(`[assignmentTaskPlanAgent] attempt ${attempt} failed:`, lastError);
+      
+      if (attempt === maxAttempts) {
+        console.error('assignmentTaskPlanAgent: all attempts failed', { lastError });
+        return { tasks: [] };
+      }
+    }
   }
 
-  const rawTasks = Array.isArray(parsed.tasks) ? parsed.tasks : [];
-  const tasks = normalizeTasks(rawTasks);
-
-  return { tasks };
+  return { tasks: [] };
 }

@@ -11,6 +11,7 @@ import { reviewStudentCopilotReply } from './studentReview.js';
 import type { StudentCopilotReviewContext } from './studentReview.js';
 import { getStudentMemory } from '../../server/memory/studentMemoryStore.js';
 import { getUserPreferenceSignals } from '../../server/memory/copilotPreferenceStore.js';
+import { classifyIntent } from './semanticRouter.js';
 import type {
   LLMMessage,
   LLMResponse,
@@ -24,53 +25,62 @@ import type {
   UserRole,
 } from './types.js';
 
+const callMock = async (args: ProviderCallArgs): Promise<LLMResponse> => {
+  return {
+    content: "This is a mock response.",
+    provider: "mock",
+    model: args.model
+  };
+};
+
 const PROVIDER_CALLS: Record<ProviderName, (args: ProviderCallArgs) => Promise<LLMResponse>> = {
   openrouter: callOpenRouter,
   groq: callGroq,
   gemini: callGemini,
   cohere: callCohere,
+  mock: callMock,
 };
 
 const FALLBACK_CONFIG: Partial<Record<UseCase, UseCaseConfig>> = {
   teacher_planning: {
-    provider: 'groq',
-    model: 'llama-3.1-8b-instant',
+    provider: 'gemini',
+    model: 'gemini-2.5-flash',
     maxTokens: 1000,
     temperature: 0.4,
   },
   student_study_help: {
-    provider: 'groq',
-    model: 'llama-3.1-8b-instant',
+    provider: 'gemini',
+    model: 'gemini-2.5-flash',
     maxTokens: 900,
     temperature: 0.5,
   },
   teacher_unit_planner: {
-    provider: 'groq',
-    model: 'llama-3.1-8b-instant',
+    provider: 'gemini',
+    model: 'gemini-2.5-flash',
     maxTokens: 1100,
     temperature: 0.4,
   },
   teacher_data_triage: {
-    provider: 'groq',
-    model: 'llama-3.1-8b-instant',
+    provider: 'gemini',
+    model: 'gemini-2.5-flash',
     maxTokens: 900,
     temperature: 0.35,
   },
   student_study_mode: {
-    provider: 'groq',
-    model: 'llama-3.1-8b-instant',
+    provider: 'gemini',
+    model: 'gemini-2.5-flash',
     maxTokens: 950,
     temperature: 0.45,
   },
   parent_chat: {
-    provider: 'groq',
-    model: 'llama-3.1-8b-instant',
+    provider: 'gemini',
+    model: 'gemini-2.5-flash',
     maxTokens: 700,
     temperature: 0.4,
   },
   parent_support_mode: {
-    provider: 'groq',
-    model: 'llama-3.1-8b-instant',
+    provider: 'gemini',
+    model: 'gemini-2.5-flash',
     maxTokens: 800,
     temperature: 0.4,
   },
@@ -794,19 +804,19 @@ export async function llmRouter({
   try {
     const lastUser = cleanedMessages.slice().reverse().find((m) => m.role === 'user');
     const lastText = typeof lastUser?.content === 'string' ? lastUser.content : undefined;
+    
+    const intentClass = lastText ? await classifyIntent(lastText) : undefined;
+
     // Only treat a turn as a greeting when it is the first message in the session
-    normalizedContext.isGreeting = Boolean(normalizedContext.isFirstMessage === true && isGreeting(lastText));
-    // Detect capability query (can be any turn, but typically early)
-    normalizedContext.isCapabilityQuery = Boolean(isCapabilityQuery(lastText));
-    // Detect short generic help requests (e.g., "help", "I'm stuck")
-    normalizedContext.isGenericHelp = Boolean(isGenericHelp(lastText));
-    // Detect common task intents for learning support
-    normalizedContext.isStudyPlanning = Boolean(isStudyPlanning(lastText));
-    normalizedContext.isQuizGeneration = Boolean(isQuizGeneration(lastText));
-    normalizedContext.isReviewMyAttempt = Boolean(isReviewMyAttempt(lastText));
-    normalizedContext.isLessonPlanning = Boolean(isLessonPlanning(lastText));
-    normalizedContext.isReportExplanation = Boolean(isReportExplanation(lastText));
-    normalizedContext.shouldPrioritizeClarification = Boolean(shouldPrioritizeClarification(lastText));
+    normalizedContext.isGreeting = Boolean(normalizedContext.isFirstMessage === true && intentClass?.isGreeting);
+    normalizedContext.isCapabilityQuery = Boolean(intentClass?.isCapabilityQuery);
+    normalizedContext.isGenericHelp = Boolean(intentClass?.isGenericHelp);
+    normalizedContext.isStudyPlanning = Boolean(intentClass?.isStudyPlanning);
+    normalizedContext.isQuizGeneration = Boolean(intentClass?.isQuizGeneration);
+    normalizedContext.isReviewMyAttempt = Boolean(intentClass?.isReviewMyAttempt);
+    normalizedContext.isLessonPlanning = Boolean(intentClass?.isLessonPlanning);
+    normalizedContext.isReportExplanation = Boolean(intentClass?.isReportExplanation);
+    normalizedContext.shouldPrioritizeClarification = Boolean(intentClass?.shouldPrioritizeClarification);
     // Detect if web search could be eligible for this query (honesty: may not have live access)
     normalizedContext.shouldUseWebSearch = Boolean(
       shouldUseWebSearch({

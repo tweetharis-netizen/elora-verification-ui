@@ -10,8 +10,8 @@
 // ────────────────────────────────────────────────────────────────────────────
 
 import React, { useState } from 'react';
-import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { useAuth, UserRole } from '../auth/AuthContext';
+import { useLocation, Link } from 'react-router-dom';
+import { UserRole } from '../auth/AuthContext';
 import { ShieldCheck, Mail } from 'lucide-react';
 import { settingsService } from '../services/settingsService';
 
@@ -28,63 +28,32 @@ const DASHBOARD_PATHS: Record<UserRole, string> = {
 };
 
 export default function VerifyPage() {
-    const navigate = useNavigate();
     const location = useLocation();
-    const { login } = useAuth();
+    const [resendStatus, setResendStatus] = useState<'' | 'loading' | 'success' | 'error'>('');
+    const [resendMessage, setResendMessage] = useState('');
 
-    // Extract role and name from navigation state.
-    const state = location.state as { role?: UserRole; name?: string; email?: string } | null;
-    const selectedRole = state?.role ?? 'teacher';
-    const passedName = state?.name ?? '';
-    const passedEmail = state?.email?.trim().toLowerCase() ?? '';
+    const state = location.state as { email?: string } | null;
+    const passedEmail = state?.email?.trim() ?? '';
 
-    const buildUserIdFromEmail = (role: UserRole, rawEmail: string) => {
-        const localPart = rawEmail.split('@')[0] || 'user';
-        const slug = localPart.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-        return `real_${role}_${slug || 'user'}`;
-    };
-
-    const handleVerify = async () => {
-        // Direct transition using the name from signup.
-        const displayName = passedName.trim();
-        const preferredName = displayName || (selectedRole === 'teacher' ? 'Michael' : selectedRole === 'student' ? 'Jordan' : 'Lee');
-        const persistDisplayName = () => {
-            settingsService.updateSettings(selectedRole, { displayName: preferredName });
-        };
-
+    const handleResend = async () => {
+        if (!passedEmail || resendStatus === 'loading') return;
+        setResendStatus('loading');
         try {
-            const response = await fetch('/api/auth/signup', {
+            const response = await fetch('/api/auth/resend-verification', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    id: buildUserIdFromEmail(selectedRole, passedEmail || `${selectedRole}@local.test`),
-                    name: preferredName,
-                    email: passedEmail || `${selectedRole}.${Date.now()}@local.test`,
-                    role: selectedRole,
-                }),
+                body: JSON.stringify({ email: passedEmail }),
             });
-
             if (!response.ok) {
-                throw new Error(`Auth request failed (${response.status})`);
+                const data = await response.json();
+                throw new Error(data.error || 'Failed to resend link');
             }
-
-            const user = await response.json();
-            login(selectedRole, {
-                id: user.id,
-                name: user.name || preferredName,
-                preferredName: user.name || preferredName,
-            });
-            persistDisplayName();
-        } catch {
-            // Preserve preview fallback behavior if backend auth route is unavailable.
-            login(selectedRole, {
-                name: preferredName,
-                preferredName,
-            });
-            persistDisplayName();
+            setResendStatus('success');
+            setResendMessage('Verification link sent!');
+        } catch (err: any) {
+            setResendStatus('error');
+            setResendMessage(err.message || 'Error resending link');
         }
-        
-        navigate(DASHBOARD_PATHS[selectedRole], { replace: true });
     };
 
 
@@ -109,39 +78,40 @@ export default function VerifyPage() {
                     </div>
 
                     <h2 className="font-serif text-2xl text-elora-400 mb-2">
-                        {passedName ? `Confirm your arrival, ${passedName.split(' ')[0]}` : 'Confirm your arrival'}
+                        Verify your email
                     </h2>
                     <p className="text-gray-500 text-sm leading-relaxed">
-                        Check your inbox for a link to your new space.
-                        Click it to continue — or use the shortcut below while we're in preview.
+                        {passedEmail ? (
+                            <>Check your inbox at <strong>{passedEmail}</strong> for a verification link.</>
+                        ) : (
+                            'Check your inbox for a verification link.'
+                        )}
                     </p>
                 </div>
 
-                {/* Mock email pill */}
                 <div className="flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 mb-6">
                     <Mail className="w-4 h-4 text-elora-200 shrink-0" />
-                    <span className="text-sm text-gray-500">Check your inbox for a verification link</span>
+                    <span className="text-sm text-gray-500">
+                        {passedEmail ? `Sent to ${passedEmail}` : 'Email sent'}
+                    </span>
                 </div>
 
-
-
-                {/* Primary CTA */}
-                <button
-                    id="verify-btn"
-                    onClick={handleVerify}
-                    className="w-full bg-elora-400 hover:bg-elora-300 text-white font-medium rounded-xl px-4 py-3.5 transition-colors shadow-sm flex justify-center items-center gap-2"
-                >
-                    <ShieldCheck className="w-4 h-4" />
-                    Enter my dashboard
-                </button>
+                {resendMessage && (
+                    <div className={`mb-4 text-xs font-semibold p-3 rounded-xl border ${resendStatus === 'success' ? 'text-accent-green bg-accent-green/10 border-accent-green/20' : 'text-rose-600 bg-rose-50 border-rose-200'}`}>
+                        {resendMessage}
+                    </div>
+                )}
 
                 <p className="mt-6 text-center text-xs text-gray-400">
                     Didn't get the email?{' '}
-                    <button className="text-elora-200 hover:text-elora-300 font-medium transition-colors">
-                        Resend link
+                    <button 
+                        onClick={handleResend}
+                        disabled={resendStatus === 'loading'}
+                        className="text-elora-200 hover:text-elora-300 font-medium transition-colors disabled:opacity-50"
+                    >
+                        {resendStatus === 'loading' ? 'Resending...' : 'Resend link'}
                     </button>
                 </p>
-
 
             </div>
         </main>

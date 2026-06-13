@@ -64,7 +64,7 @@ export function ClassSummaryCard({
     return (
         <div 
             onClick={onEnter}
-            className={`group relative bg-white rounded-[24px] border border-slate-200/60 shadow-sm hover:shadow-md ${roleStyles.borderHover} hover:-translate-y-1 transition-all duration-300 cursor-pointer overflow-hidden flex flex-col`}
+            className={`group relative bg-white dark:bg-zinc-900 rounded-[24px] border border-slate-200/60 dark:border-zinc-800 shadow-sm hover:shadow-md ${roleStyles.borderHover} hover:-translate-y-1 transition-all duration-300 cursor-pointer overflow-hidden flex flex-col`}
         >
             {/* Header/Banner Area */}
             <div className={`h-24 w-full relative overflow-hidden bg-gradient-to-br transition-all duration-500 ${backgroundGradient}`}>
@@ -92,16 +92,16 @@ export function ClassSummaryCard({
                 <div className="flex flex-col gap-1 mb-4">
                     <div className="flex items-center gap-2">
                         {subject && (
-                            <span className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded-lg text-[11px] font-bold uppercase tracking-wider border border-slate-200">
+                            <span className="px-2 py-0.5 bg-slate-100 dark:bg-zinc-800/50 text-slate-600 dark:text-zinc-400 rounded-lg text-[11px] font-bold uppercase tracking-wider border border-slate-200 dark:border-zinc-700/50">
                                 {subject}
                             </span>
                         )}
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                        <h3 className={`text-[18px] font-bold text-slate-900 leading-tight ${roleStyles.textHover} transition-colors line-clamp-1`}>{name}</h3>
+                        <h3 className={`text-[18px] font-bold text-slate-900 dark:text-zinc-100 leading-tight ${roleStyles.textHover} transition-colors line-clamp-1`}>{name}</h3>
                         {progress !== undefined && (
-                            <div className="shrink-0 flex items-center gap-1.5 px-2 py-0.5 bg-slate-50 border border-slate-100 rounded-full">
-                                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-tighter">Curriculum</span>
+                            <div className="shrink-0 flex items-center gap-1.5 px-2 py-0.5 bg-slate-50 dark:bg-zinc-800/30 border border-slate-100 dark:border-zinc-800/50 rounded-full">
+                                <span className="text-[10px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-tighter">Curriculum</span>
                                 <span className={`text-[11px] font-black ${roleStyles.text}`}>{progress}%</span>
                             </div>
                         )}
@@ -110,7 +110,7 @@ export function ClassSummaryCard({
 
                 {progress !== undefined && (
                     <div className="mb-5 space-y-1.5">
-                        <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div className="w-full h-1.5 bg-slate-100 dark:bg-zinc-800 rounded-full overflow-hidden">
                             <div 
                                 className={`h-full bg-gradient-to-r ${backgroundGradient} transition-all duration-1000 ease-out`} 
                                 style={{ width: `${progress}%` }} 
@@ -125,12 +125,12 @@ export function ClassSummaryCard({
                     </div>
                 )}
 
-                <div className="mt-auto pt-4 border-t border-slate-50 flex items-center justify-between group-hover:bg-[#FDFBF5]/50 -mx-5 -mb-5 px-5 pb-5 transition-colors">
+                <div className="mt-auto pt-4 border-t border-slate-50 dark:border-zinc-800/50 flex items-center justify-between group-hover:bg-[#FDFBF5]/50 dark:group-hover:bg-zinc-800/20 -mx-5 -mb-5 px-5 pb-5 transition-colors">
                     <span className={`text-[13px] font-semibold ${roleStyles.text} flex items-center gap-1`}>
                         Enter Classroom <ChevronRight size={14} />
                     </span>
                     {metaSecondaryNode && (
-                        <div className="text-[12px] font-medium text-slate-400">
+                        <div className="text-[12px] font-medium text-slate-400 dark:text-zinc-500">
                             {metaSecondaryNode}
                         </div>
                     )}

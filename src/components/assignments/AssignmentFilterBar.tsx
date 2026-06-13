@@ -15,6 +15,7 @@ interface AssignmentFilterBarProps {
     
     activeType: TypeFilterOption;
     onTypeChange: (type: TypeFilterOption) => void;
+    accentColor?: string;
 }
 
 const statusOptions = [

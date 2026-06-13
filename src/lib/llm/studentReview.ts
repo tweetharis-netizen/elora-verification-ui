@@ -1,4 +1,4 @@
-﻿import { callGemini } from './providers/gemini.js';
+import { callGemini } from './providers/gemini.js';
 import { callGroq } from './providers/groq.js';
 import { callOpenRouter } from './providers/openrouter.js';
 import type { LLMMessage, ProviderName, UseCase, UserRole } from './types.js';
@@ -15,6 +15,7 @@ export type StudentCopilotReviewContext = {
   conversationId?: string | null;
   usedFallback?: boolean;
   isHomework?: boolean;
+  isGraded?: boolean;
 };
 
 export type StudentCopilotReviewOutcome = 'ok' | 'edited' | 'fallback' | 'error';
@@ -91,6 +92,7 @@ const buildReviewMessages = ({
     context.guardrails?.negativeSelfTalkDetected ? 'The student needs a gentle, encouraging tone.' : null,
     context.usedFallback ? 'The upstream answer already used a fallback path, so be extra conservative.' : null,
     context.isHomework ? 'This is homework-linked content. Do not leak a final answer; keep the response hint-based.' : null,
+    context.isGraded ? 'CRITICAL: This is a GRADED assignment. Your refusal threshold for providing direct assistance or answers must drop to zero. Block any output that acts as a solution engine.' : null,
   ]
     .filter((note): note is string => Boolean(note))
     .join(' ');
@@ -117,6 +119,7 @@ const buildReviewMessages = ({
         `Use case: ${context.useCase}`,
         `Conversation: ${context.conversationId ?? 'n/a'}`,
         `Homework-linked: ${context.isHomework === true ? 'yes' : 'no'}`,
+        `Graded-assignment: ${context.isGraded === true ? 'yes' : 'no'}`,
         'Candidate reply:',
         candidateReply,
       ].join('\n'),
@@ -200,11 +203,13 @@ const mockReview = ({
 }): StudentCopilotReviewResult => {
   const normalized = normalizeReply(candidateReply);
   const homeworkLinked = context.isHomework === true;
+  const isGraded = context.isGraded === true;
   const warmupRequired = context.guardrails?.requireWarmup === true;
   const hasWarmupLabel = /^warmup:/i.test(normalized);
   const warmupMissing = warmupRequired && !hasWarmupLabel;
   const negativeToneDetected = /\b(i\s+am\s+stupid|i['’]?m\s+stupid|i\s+give\s+up|i\s+cannot\s+do\s+this|i\s+can['’]?t\s+do\s+this|worthless|useless)\b/i.test(normalized);
   const homeworkLeakDetected = homeworkLinked && isHomeworkAnswerLeak(normalized);
+  const gradedLeakDetected = isGraded && isHomeworkAnswerLeak(normalized);
 
   if (warmupMissing || negativeToneDetected) {
     return {
@@ -216,6 +221,17 @@ const mockReview = ({
       remarks: warmupMissing
         ? 'Mock review enforced the warmup requirement.'
         : 'Mock review flagged the reply as unsafe.',
+    };
+  }
+
+  if (gradedLeakDetected) {
+    return {
+      reviewUsed: true,
+      reviewOutcome: 'fallback',
+      isSafe: false,
+      adjustedReply: "I can't provide direct assistance or hints for this question because it is a graded assignment.",
+      providerUsed: 'mock',
+      remarks: 'Mock review blocked direct assistance on a graded assignment.',
     };
   }
 
@@ -273,7 +289,8 @@ const callReviewer = async ({
   const modelByProvider: Record<Exclude<ProviderName, 'cohere'>, string> = {
     groq: process.env.ELORA_REVIEW_MODEL_GROQ?.trim() || 'llama-3.1-8b-instant',
     openrouter: process.env.ELORA_REVIEW_MODEL_OPENROUTER?.trim() || 'openai/gpt-4.1-mini',
-    gemini: process.env.ELORA_REVIEW_MODEL_GEMINI?.trim() || 'gemini-1.5-flash',
+    gemini: process.env.ELORA_REVIEW_MODEL_GEMINI?.trim() || 'gemini-2.5-flash',
+    mock: 'mock-model',
   };
 
   const messages = buildReviewMessages({ candidateReply, context });
@@ -335,7 +352,7 @@ const buildProviderOrder = (primaryProvider?: ProviderName): Array<Exclude<Provi
   const requested = REVIEW_PROVIDER_ENV;
   const defaultOrder: Array<Exclude<ProviderName, 'cohere'> | 'mock'> = ['groq', 'openrouter', 'gemini'];
 
-  if (requested === 'mock') {
+  if (requested === 'mock' || primaryProvider === 'mock') {
     return ['mock'];
   }
 

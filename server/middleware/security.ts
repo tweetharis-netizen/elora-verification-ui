@@ -1,0 +1,189 @@
+/**
+ * server/middleware/security.ts
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Centralised security middleware for the Elora platform.
+ *
+ * Provides:
+ *  - Rate-limiter factories (auth, AI, waitlist, global)
+ *  - Input sanitisation helper
+ *  - Turnstile CAPTCHA server-side verifier
+ *  - Security event logger
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+
+import rateLimit from 'express-rate-limit';
+import { Request, Response, NextFunction } from 'express';
+
+// ── Rate Limiter Definitions ──────────────────────────────────────────────────
+
+/**
+ * Strict limiter for authentication endpoints.
+ * 10 attempts per IP per 15 minutes prevents brute-force credential stuffing.
+ */
+export const authRateLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many authentication attempts. Please try again in 15 minutes.' },
+    skipSuccessfulRequests: false,
+});
+
+/**
+ * AI / LLM endpoints are expensive (API key cost, latency).
+ * 30 requests per 10 minutes per IP is generous for real users but kills scrapers.
+ */
+export const aiRateLimiter = rateLimit({
+    windowMs: 10 * 60 * 1000,
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many AI requests. Please slow down and try again shortly.' },
+});
+
+/**
+ * Waitlist / public lead-gen endpoint.
+ * 3 submissions per IP per hour stops spam bots from flooding the inbox.
+ */
+export const waitlistRateLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: 3,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many waitlist submissions from this address. Please try later.' },
+});
+
+/**
+ * General API limiter applied to all routes as a safety net.
+ * 500 requests per 15 minutes per IP.
+ */
+export const globalRateLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 500,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many requests. Please slow down.' },
+});
+
+// ── Input Sanitisation ────────────────────────────────────────────────────────
+
+/**
+ * Strips characters that could be used for XSS injection from a string.
+ * All user-supplied strings that end up in HTML or DB should pass through this.
+ */
+export function sanitizeString(input: unknown): string {
+    if (typeof input !== 'string') return '';
+    return input
+        .trim()
+        .replace(/[<>]/g, '') // strip angle brackets (basic XSS shield)
+        .slice(0, 512);       // hard cap to prevent oversized payloads
+}
+
+/**
+ * Express middleware that sanitises common body fields on every request.
+ * Works as an early-pass cleaner before route handlers receive the data.
+ */
+export function sanitizeInputs(req: Request, _res: Response, next: NextFunction): void {
+    if (req.body && typeof req.body === 'object') {
+        const sanitisable = ['name', 'email', 'role', 'id', 'fullName'];
+        for (const key of sanitisable) {
+            if (key in req.body) {
+                (req.body as Record<string, unknown>)[key] = sanitizeString((req.body as Record<string, unknown>)[key]);
+            }
+        }
+    }
+    next();
+}
+
+// ── Turnstile CAPTCHA Verifier ────────────────────────────────────────────────
+
+const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+
+/** 
+ * Test secret: always succeeds in dev. Replace with real key from Cloudflare dashboard.
+ * https://developers.cloudflare.com/turnstile/get-started/
+ */
+const TURNSTILE_SECRET = process.env.TURNSTILE_SECRET_KEY ?? '1x0000000000000000000000000000000AA';
+
+/**
+ * Verifies a Turnstile token against Cloudflare's API.
+ * Returns true if valid, false otherwise.
+ */
+export async function verifyTurnstileToken(token: string, remoteip?: string): Promise<boolean> {
+    if (!token) return false;
+
+    // In non-production with the dummy test secret, always pass.
+    if (process.env.NODE_ENV !== 'production' && TURNSTILE_SECRET.startsWith('1x000')) {
+        return true;
+    }
+
+    try {
+        const params = new URLSearchParams({ secret: TURNSTILE_SECRET, response: token });
+        if (remoteip) params.append('remoteip', remoteip);
+
+        const res = await fetch(TURNSTILE_VERIFY_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: params,
+        });
+
+        const data = (await res.json()) as { success: boolean; 'error-codes'?: string[] };
+
+        if (!data.success) {
+            securityLog('CAPTCHA_FAIL', remoteip, { codes: data['error-codes'] });
+        }
+
+        return data.success === true;
+    } catch (err) {
+        console.error('[security] Turnstile verification error:', err);
+        return false;
+    }
+}
+
+/**
+ * Express middleware that enforces Turnstile verification on a route.
+ * Expects `captchaToken` in `req.body`.
+ * In development without a real key, the check is bypassed automatically.
+ */
+export async function requireCaptcha(req: Request, res: Response, next: NextFunction): Promise<void> {
+    const { captchaToken } = req.body ?? {};
+
+    // Always enforce in production
+    if (process.env.NODE_ENV === 'production' && !captchaToken) {
+        res.status(400).json({ error: 'CAPTCHA is required.' });
+        return;
+    }
+
+    if (captchaToken) {
+        const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0] || req.socket.remoteAddress;
+        const valid = await verifyTurnstileToken(captchaToken, clientIp);
+        if (!valid) {
+            securityLog('CAPTCHA_REJECTED', clientIp);
+            res.status(400).json({ error: 'CAPTCHA verification failed. Please refresh and try again.' });
+            return;
+        }
+    }
+
+    next();
+}
+
+// ── Security Event Logger ─────────────────────────────────────────────────────
+
+type SecurityEvent =
+    | 'CAPTCHA_FAIL'
+    | 'CAPTCHA_REJECTED'
+    | 'RATE_LIMITED'
+    | 'AUTH_SUCCESS'
+    | 'AUTH_FAIL'
+    | 'INVALID_INPUT';
+
+/**
+ * Lightweight security event logger.
+ * In production, pipe this to a SIEM or logging service (e.g. Datadog, Logtail).
+ */
+export function securityLog(event: SecurityEvent, ip?: string, meta?: Record<string, unknown>): void {
+    const timestamp = new Date().toISOString();
+    const entry = { timestamp, event, ip: ip ?? 'unknown', ...meta };
+    // Use stderr so security events are always visible regardless of log level
+    console.error(`[SECURITY] ${JSON.stringify(entry)}`);
+}

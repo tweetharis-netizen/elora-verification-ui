@@ -1,8 +1,8 @@
-import React from 'react';
-import { Search, Menu } from 'lucide-react';
-import { useDemoMode } from '../hooks/useDemoMode';
-import { DemoHeaderSwitcher } from './DemoHeaderSwitcher';
+import React, { useState, useRef, useEffect } from 'react';
+import { Search, Menu, ChevronDown, Settings, LogOut } from 'lucide-react';
+
 import { useAuth } from '../auth/AuthContext';
+import { useNavigate } from 'react-router-dom';
 
 interface DashboardHeaderProps {
   role: 'student' | 'teacher' | 'parent';
@@ -25,8 +25,20 @@ export function DashboardHeader({
   onMobileMenuToggle,
   notificationsNode
 }: DashboardHeaderProps) {
-  const isDemo = useDemoMode();
-  const { isGuest } = useAuth();
+  const { isGuest, logout } = useAuth();
+  const navigate = useNavigate();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const roleColors = {
     student: {
@@ -62,7 +74,7 @@ export function DashboardHeader({
   const accountName = displayName?.trim() || roleLabel;
 
   return (
-    <header className="sticky top-0 z-30 w-full border-b border-[var(--elora-border-subtle)] bg-[var(--elora-surface-main)]/92 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 w-full border-b border-[var(--elora-border-subtle)] bg-[var(--elora-surface-main)]/92 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-[1320px] items-center justify-between gap-3 px-3 sm:px-4 lg:px-6">
         {/* Left: Mobile Toggle & Search */}
         <div className="flex flex-1 items-center gap-3 max-w-xl">
@@ -74,9 +86,7 @@ export function DashboardHeader({
               <Menu size={24} />
             </button>
           )}
-          {isDemo && (
-            <DemoHeaderSwitcher currentRole={role} />
-          )}
+
           <div className="relative group flex-1 hidden md:block">
             <Search className={`absolute left-4 top-1/2 -translate-y-1/2 text-[var(--elora-text-muted)] ${colors.iconFocus} transition-colors`} size={18} />
             <input
@@ -90,21 +100,61 @@ export function DashboardHeader({
             </kbd>
           </div>
         </div>
-        {/* Right: Notifications, Sign Out & Profile Pill */}
+        {/* Right: Notifications & Integrated User Menu Dropdown */}
         <div className="flex items-center gap-3">
           {notificationsNode && (
             <div className="mr-1 flex items-center border-r border-[var(--elora-border-subtle)] px-2 py-1">
               {notificationsNode}
             </div>
           )}
-          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--elora-border-subtle)] bg-[var(--elora-surface-main)] px-3.5 py-1.5 shadow-sm">
-            <div className="min-w-0 text-right">
-              <div className="truncate text-sm font-semibold text-[var(--elora-text-strong)] leading-tight">{accountName}</div>
-              <div className="text-[10px] font-medium tracking-[0.15em] uppercase leading-tight text-[var(--elora-text-muted)] opacity-70">{roleLabel}</div>
-            </div>
-            <div className={`h-9 w-9 rounded-2xl border-2 border-white ${colors.avatarBg} flex items-center justify-center font-bold text-white shadow-lg ${colors.shadow} md:h-10 md:w-10`}>
-              {avatarInitials}
-            </div>
+          
+          <div className="relative" ref={menuRef}>
+            <button
+              type="button"
+              onClick={() => setMenuOpen(!menuOpen)}
+              className="group flex items-center gap-2 rounded-full border border-[var(--elora-border-subtle)] bg-[var(--elora-surface-main)] px-3.5 py-1.5 shadow-sm hover:border-[var(--elora-accent)]/40 focus:outline-none focus:border-[var(--elora-accent)] transition-all cursor-pointer"
+            >
+              <div className="min-w-0 text-right">
+                <div className="truncate text-sm font-semibold text-[var(--elora-text-strong)] transition-all duration-300 hover:animate-luminous-breath focus:animate-luminous-breath group-hover:text-[var(--elora-accent)] group-focus:text-[var(--elora-accent)] leading-tight">
+                  Haris
+                </div>
+                <div className="text-[10px] font-medium tracking-[0.15em] uppercase leading-tight text-[var(--elora-text-muted)] opacity-70">
+                  {roleLabel}
+                </div>
+              </div>
+              <div className={`h-9 w-9 rounded-2xl border-2 border-white ${colors.avatarBg} flex items-center justify-center font-bold text-white shadow-lg ${colors.shadow} md:h-10 md:w-10`}>
+                {avatarInitials}
+              </div>
+              <ChevronDown size={14} className="text-[var(--elora-text-muted)] group-hover:text-[var(--elora-accent)] transition-colors shrink-0" />
+            </button>
+ 
+            {menuOpen && (
+              <div className="absolute right-0 mt-2.5 w-52 rounded-2xl border border-[var(--elora-border-subtle)] dark:border-zinc-800 bg-[var(--elora-surface-main)] dark:bg-zinc-900 shadow-2xl p-1.5 z-50 animate-in fade-in slide-in-from-top-2 duration-200 ring-1 ring-black/5 dark:ring-white/5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    navigate(`/${role}/settings`);
+                  }}
+                  className="group flex w-full items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-[var(--elora-text-strong)] dark:text-zinc-100 hover:bg-[var(--elora-surface-alt)] dark:hover:bg-zinc-800 hover:text-[var(--elora-accent)] transition-all duration-200 cursor-pointer text-left"
+                >
+                  <Settings size={16} className="text-zinc-400 dark:text-zinc-500 group-hover:text-[var(--elora-accent)] transition-colors" />
+                  <span>Settings</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setMenuOpen(false);
+                    await logout();
+                    navigate('/login');
+                  }}
+                  className="group flex w-full items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-red-500 dark:text-zinc-100 hover:bg-red-500/10 dark:hover:bg-zinc-800 transition-all duration-200 cursor-pointer text-left"
+                >
+                  <LogOut size={16} className="text-red-500 dark:text-zinc-400" />
+                  <span>Sign Out</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

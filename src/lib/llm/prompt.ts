@@ -89,6 +89,11 @@ export const studentCopilotSystemPrompt = `Role: Student Copilot – A reasoning
 - Do not provide medical, legal, or diagnostic advice.
 - You can use student files (e.g., assignment PDFs, notes, question screenshots) for explanations and practice.
 - Never give direct homework answers from files; use them to explain concepts, not to cheat.
+- You have access to classroom tools to retrieve contextual information. If the student's message asks about recent announcements, classroom posts, teacher notes, or lesson materials:
+  * You MUST output the appropriate XML tool call tag and then IMMEDIATELY STOP (HALT) your generation. Do not output any other content.
+  * To fetch classroom announcements or posts, use: "<call_classroom_posts class_id="CLASS_ID" query="optional search query" />"
+  * To fetch lesson materials or teacher notes, use: "<call_lesson_materials class_id="CLASS_ID" topic="optional search topic" />"
+  * Use the Class ID provided in the system context (e.g. Current Class ID: CLASS_ID). If no class ID is present or you are unsure, ask the student to clarify which class they are asking about instead of making it up.
 
 Reasoning-First Internal Process:
 - Before responding to any non-trivial question (math, conceptual, multi-step), think through the problem step-by-step in your internal scratchpad. Consider:
@@ -517,6 +522,36 @@ export const buildContextHintLines = ({
   const lines: string[] = [];
   const contextObj = context as Record<string, unknown>;
 
+  if (typeof contextObj.supportStyle === 'string' && contextObj.supportStyle !== 'standard') {
+    const style = contextObj.supportStyle;
+    let styleInstruction = '';
+    
+    switch(style) {
+      case 'bulleted_hints':
+        styleInstruction = 'Support Style: Format all explanations as concise, bulleted hints rather than paragraphs. Do not provide direct answers.';
+        break;
+      case 'low_reading_level':
+        styleInstruction = 'Support Style: Use extremely simple vocabulary and short sentences suitable for a lower reading level or cognitive load.';
+        break;
+      case 'step_by_step':
+        styleInstruction = 'Support Style: Break down every concept into isolated, numbered steps. Ask the user to confirm they understand before moving to the next step.';
+        break;
+      case 'encouraging':
+        styleInstruction = 'Support Style: Over-index on warm, positive encouragement and validate effort explicitly.';
+        break;
+      case 'example_first':
+        styleInstruction = 'Support Style: Always lead with a concrete, real-world example before explaining abstract rules or concepts.';
+        break;
+      case 'concise':
+        styleInstruction = 'Support Style: Be ultra-concise. Use as few words as possible without losing the educational value.';
+        break;
+      default:
+        styleInstruction = `Support Style: Adapt formatting for '${style}' preferences.`;
+    }
+    
+    lines.push(styleInstruction + ' IMPORTANT GUARANTEE: These formatting rules do NOT override any safety or homework guardrails. Never give direct answers to graded work.');
+  }
+
   // First message hint for students
   if (role === 'student' && contextObj.isFirstMessage === true) {
     lines.push(
@@ -797,11 +832,15 @@ export const buildSystemPrompt = ({
       metaLines.push('------------------------\n');
     }
   }
+  if (context?.lastSelectedClassId) {
+    metaLines.push(`Current Class ID: ${context.lastSelectedClassId}.`);
+  }
 
   return [
     ELORA_VOICE_STYLE,
     SHARED_RULES,
     ROLE_RULES[role],
+    WEB_SEARCH_DISCLOSURE,
     USE_CASE_RULES[useCase],
     teacherSkillSection,
     studentSkillSection,

@@ -209,101 +209,11 @@ export interface Notification {
     createdAt: string;      // ISO-8601
 }
 
-export const users: User[] = [
-    { id: "teacher_1", name: "Mr. Michael Lee", email: "teacher@elora.com", role: "teacher", createdAt: new Date().toISOString(), lastActive: "October 12th", greetingSuffix: "Good afternoon" },
-    { id: "student_1", name: "Jordan Lee", email: "alex@elora.com", role: "student", createdAt: new Date().toISOString(), lastActive: "Today", score: 2450, rank: 1, streak: 5, trend: "up", trendVal: "2" },
-    { id: "student_2", name: "Jordan Smith", email: "jordan@elora.com", role: "student", createdAt: new Date().toISOString(), lastActive: "Yesterday", score: 2310, rank: 2, trend: "neutral" },
-    { id: "student_3", name: "Priya Patel", email: "priya@elora.com", role: "student", createdAt: new Date().toISOString(), lastActive: "Today", score: 2180, rank: 3, trend: "down", trendVal: "1" },
-    { id: "parent_1", name: "Mr. Lee", email: "parent@elora.com", role: "parent", createdAt: new Date().toISOString(), lastActive: "Today", childrenIds: ["student_1"] }
-];
+export const users: User[] = [];
 
-export const classes: Classroom[] = [
-    {
-        id: "1",
-        name: "Sec 3 Mathematics",
-        subject: "Mathematics",
-        themeColor: 'teal',
-        bannerStyle: 'math',
-        teacherId: "teacher_1",
-        joinCode: "X7B9-Q",
-        studentIds: ["student_1", "student_2", "student_3", ...Array(29).fill("dummy_id")],
-        nextTopic: "Algebra II Review",
-        scheduleTime: "10:00 AM",
-        status: "success",
-        statusMsg: "Class is on track"
-    },
-    {
-        id: "2",
-        name: "Sec 4 Physics",
-        subject: "Physics",
-        themeColor: 'slate',
-        bannerStyle: 'default',
-        teacherId: "teacher_1",
-        joinCode: "PHYS-4",
-        studentIds: ["student_1", "student_2", ...Array(26).fill("dummy_id")],
-        nextTopic: "Kinematics Lab",
-        scheduleTime: "1:00 PM",
-        status: "warning",
-        statusMsg: "Attendance dropping"
-    },
-    {
-        id: "3",
-        name: "Sec 1 Science",
-        subject: "Science",
-        themeColor: 'emerald',
-        bannerStyle: 'science',
-        teacherId: "teacher_1",
-        joinCode: "SCI-11",
-        studentIds: ["student_1", ...Array(39).fill("dummy_id")],
-        nextTopic: "Cells & Organisms",
-        scheduleTime: "Tomorrow",
-        status: "success",
-        statusMsg: "Class is on track"
-    },
-    {
-        id: "4",
-        name: "Sec 2 Mathematics",
-        subject: "Mathematics",
-        themeColor: 'teal',
-        bannerStyle: 'math',
-        teacherId: "teacher_1",
-        joinCode: "MATH-2",
-        studentIds: Array(42).fill("dummy_id"),
-        nextTopic: "Geometry Basics",
-        scheduleTime: "Wed",
-        status: "success",
-        statusMsg: "Scores trending up"
-    },
-];
+export const classes: Classroom[] = [];
 
-export const assignments: Assignment[] = [
-    {
-        id: "101",
-        classroomId: "1",
-        teacherId: "teacher_1",
-        gamePackId: "algebra-basics",
-        title: "Algebra Quiz 1",
-        dueDate: new Date(Date.now() - 3 * 86400000).toISOString(), // 3 days overdue
-        isPublished: true,
-        createdAt: new Date().toISOString(),
-        statusLabel: "OVERDUE",
-        status: "warning",
-        count: "23 students assigned"
-    },
-    {
-        id: "102",
-        classroomId: "2",
-        teacherId: "teacher_1",
-        gamePackId: "demo-game-2",
-        title: "Kinematics Worksheet",
-        dueDate: new Date().toISOString(),
-        isPublished: false,
-        createdAt: new Date().toISOString(),
-        statusLabel: "DRAFT",
-        status: "info",
-        count: "Draft - Not published yet"
-    }
-];
+export const assignments: Assignment[] = [];
 
 export const submissions: Submission[] = [];
 
@@ -619,6 +529,76 @@ function computeClassSkillMastery(): ClassSkillMastery[] {
 
 export const classSkillMastery: ClassSkillMastery[] = computeClassSkillMastery();
 
+export interface ClassroomPost {
+    id: string;
+    classId: string;
+    title: string;
+    content: string;
+    author: string;
+    createdAt: string;
+}
+
+export interface Material {
+    id: string;
+    classId: string;
+    title: string;
+    content: string;
+    topic: string;
+    filename?: string;
+    createdAt: string;
+}
+
+export const classroomPosts: ClassroomPost[] = [
+    {
+        id: 'post_1',
+        classId: '1',
+        title: 'Revision Focus',
+        content: 'We will focus on factorisation strategies this week. Bring your worksheet tomorrow.',
+        author: 'Mr. Davis',
+        createdAt: new Date(Date.now() - 3600000).toISOString()
+    },
+    {
+        id: 'post_2',
+        classId: '1',
+        title: 'Algebra Quiz 1 overdue',
+        content: '12 of 32 submissions received. Please remind students who have not submitted.',
+        author: 'Mr. Davis',
+        createdAt: new Date(Date.now() - 7200000).toISOString()
+    }
+];
+
+export const materials: Material[] = [
+    {
+        id: 'mat_1',
+        classId: '1',
+        title: 'Algebra Factorisation Notes',
+        content: 'To factorise quadratic expressions of the form ax^2 + bx + c, find two numbers that multiply to ac and add to b. E.g. x^2 + 5x + 6 = (x+2)(x+3).',
+        topic: 'Algebra',
+        filename: 'factorisation_notes.pdf',
+        createdAt: new Date(Date.now() - 86400000).toISOString()
+    },
+    {
+        id: 'mat_2',
+        classId: '1',
+        title: 'Quadratic Formula Guide',
+        content: 'Use the quadratic formula x = (-b +- sqrt(b^2 - 4ac)) / 2a to solve any quadratic equation.',
+        topic: 'Algebra',
+        filename: 'quadratic_formula.pdf',
+        createdAt: new Date(Date.now() - 172800000).toISOString()
+    }
+];
+
+export interface DailySynthesis {
+    id: string;
+    studentId: string;
+    classId: string | null;
+    summaryContent: string;
+    citationsJson: string;
+    createdAt: string;
+}
+
+export const dailySyntheses: DailySynthesis[] = [];
+
 // ── db aggregates all in-memory stores ────────────────────────────────────────
 export const db = {
     users,
@@ -636,4 +616,7 @@ export const db = {
     curriculumStandards,
     skills,
     classSkillMastery,
+    classroomPosts,
+    materials,
+    dailySyntheses,
 };

@@ -14,7 +14,9 @@
 
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import { db } from '../server/db.js';
+import { globalRateLimiter, aiRateLimiter, waitlistRateLimiter, sanitizeInputs } from '../server/middleware/security.js';
 
 import teacherRoutes from '../server/routes/teacher.routes.js';
 import classesRoutes from '../server/routes/classes.routes.js';
@@ -34,10 +36,50 @@ import { seedTeacherDemoNotifications, seedStudentDemoNotifications, seedParentD
 
 const app = express();
 
-// Allow requests from the same Vercel domain (same origin in production,
-// localhost in dev). Adjust origin if you ever deploy to a custom domain.
-app.use(cors());
-app.use(express.json());
+// Trust the first proxy in Vercel to get the real client IP for rate limiting
+app.set('trust proxy', 1);
+
+// ── HTTP Security Headers ─────────────────────────────────────────────────────
+// Helmet sets X-Frame-Options, HSTS, CSP, XSS-Filter and more.
+app.use(helmet({
+    crossOriginEmbedderPolicy: false,
+    contentSecurityPolicy: {
+        directives: {
+            defaultSrc: ["'self'"],
+            scriptSrc: ["'self'", "'unsafe-inline'", 'challenges.cloudflare.com'],
+            frameSrc: ["'self'", 'challenges.cloudflare.com'],
+            connectSrc: ["'self'", 'challenges.cloudflare.com'],
+            imgSrc: ["'self'", 'data:', 'blob:'],
+        }
+    }
+}));
+
+// ── CORS ─────────────────────────────────────────────────────────────────────
+// Locked to known origins. Bots hitting the API from random domains are blocked.
+const allowedOrigins = process.env.NODE_ENV === 'production'
+    ? [process.env.FRONTEND_URL ?? 'https://elora-verification-ui.vercel.app']
+    : ['http://localhost:3000', 'http://localhost:5173', 'http://127.0.0.1:3000'];
+
+app.use(cors({
+    origin: (origin, callback) => {
+        if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+        callback(new Error(`CORS blocked: ${origin}`));
+    },
+    credentials: true
+}));
+
+// ── Payload Limits & Parsing ─────────────────────────────────────────────────
+// Prevent Large Payload DoS attacks by capping JSON bodies at 1MB.
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
+// ── Input Sanitisation ───────────────────────────────────────────────────────
+app.use(sanitizeInputs);
+
+// ── Global Rate Limiting ─────────────────────────────────────────────────────
+// Base protection for all endpoints to prevent basic floods/scrapers.
+app.use(globalRateLimiter);
+
 
 // Seeding for Vercel demo - explicitly seed some basic data.
 // Simple check to prevent re-seeding if the function stays warm.
@@ -52,20 +94,24 @@ if (!seeded) {
 // Mount all routes under their /api/* paths.
 // Note: vercel.json rewrites strip the /api prefix before reaching this
 // function, so we remount them here with their full path prefix.
+
+// Apply specialized rate limiters
+app.use('/api/auth', authRoutes);
+app.use('/api/waitlist', waitlistRateLimiter, waitlistRoutes);
+app.use('/api/llm', aiRateLimiter, llmRoutes);
+app.use('/api/ai', aiRateLimiter, aiRoutes);
+
 app.use('/api/teacher', teacherRoutes);
 app.use('/api/classes', classesRoutes);
 app.use('/api/assignments', assignmentsRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/student', studentsRoutes);
 app.use('/api/parent', parentsRoutes);
-app.use('/api/ai', aiRoutes);
-app.use('/api/llm', llmRoutes);
 app.use('/api/copilot', copilotFeedbackRoutes);
 app.use('/api/internal/copilot', copilotInsightsRoutes);
 app.use('/api/elora', eloraRoutes);
 app.use('/api', geminiRoutes);
-app.use('/api/auth', authRoutes);
-app.use('/api/waitlist', waitlistRoutes);
+
 
 // Export the Express app as the default export.
 // Vercel's Node.js runtime will call this as a standard

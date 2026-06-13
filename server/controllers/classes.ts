@@ -1,6 +1,6 @@
 import { Response } from 'express';
 import { db, Classroom, Enrollment, users } from '../db.js';
-import { sqliteDb, DEMO_USER_IDS } from '../database.js';
+import { sqliteDb, DEMO_USER_IDS, executeTransaction } from '../database.js';
 import { AuthRequest } from '../middleware/auth.js';
 import { resolveClassThemeSettings } from '../utils/classTheme.js';
 
@@ -58,6 +58,7 @@ export const getClasses = (req: AuthRequest, res: Response) => {
                 time: c.scheduleTime,
                 status: c.status,
                 statusMsg: c.statusMsg,
+                accessCode: (c as any).accessCode,
                 ...classThemeSettings,
                 playfulBackground: (c as any).playfulBackground ?? false,
                 activeAssignments,
@@ -87,6 +88,7 @@ export const getClasses = (req: AuthRequest, res: Response) => {
             status: 'info' as const,
             statusMsg: 'Newly created',
             joinCode: r.join_code,
+            accessCode: r.access_code,
             ...classThemeSettings,
             playfulBackground: false,
             activeAssignments: 0,
@@ -98,14 +100,13 @@ export const getClasses = (req: AuthRequest, res: Response) => {
 };
 
 export const createClass = (req: AuthRequest, res: Response) => {
+    console.log("Create Class Payload:", req.body, "User:", req.user);
     const teacherId = req.user!.id;
     const { name, subject, scheduleTime } = req.body;
     const subjectValue = subject || 'General';
     const classThemeSettings = resolveClassThemeSettings({ subject: subjectValue });
 
-    if (DEMO_USER_IDS.has(teacherId)) {
-        return res.status(403).json({ error: "Demo classes are read-only" });
-    }
+
 
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
     let joinCode = '';
@@ -114,12 +115,39 @@ export const createClass = (req: AuthRequest, res: Response) => {
         if (i === 2) joinCode += '-'; // e.g., ABC-123
     }
 
+    // Force a strictly clean 6-char uppercase alphanumeric access code
+    const rawCode = 'ELR' + Math.random().toString(36).substring(2, 5).toUpperCase();
+    const accessCode = String(rawCode).replace(/[^A-Z0-9]/g, '').trim().toUpperCase().substring(0, 6);
     const id = `class_${Date.now()}`;
 
-    sqliteDb.prepare(`
-        INSERT INTO classes (id, name, subject, teacher_id, join_code, schedule_time)
-        VALUES (?, ?, ?, ?, ?, ?)
-    `).run(id, name, subjectValue, teacherId, joinCode, scheduleTime || null);
+    try {
+        executeTransaction(() => {
+            sqliteDb.prepare(`
+                INSERT INTO classes (id, name, subject, teacher_id, join_code, access_code, schedule_time)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            `).run(id, name, subjectValue, teacherId, joinCode, accessCode, scheduleTime || null);
+        });
+    } catch (error: any) {
+        console.error("SQLite INSERT INTO classes failed:", error);
+        return res.status(500).json({ error: error.message });
+    }
+
+    if (DEMO_USER_IDS.has(teacherId)) {
+        db.classes.push({
+            id,
+            name,
+            subject: subjectValue,
+            themeColor: classThemeSettings.themeColor as any,
+            bannerStyle: classThemeSettings.bannerStyle as any,
+            teacherId,
+            joinCode,
+            studentIds: [],
+            nextTopic: 'TBD',
+            scheduleTime: scheduleTime || 'TBD',
+            status: 'info',
+            statusMsg: 'Newly created',
+        });
+    }
 
     const newClass = {
         id,
@@ -127,6 +155,7 @@ export const createClass = (req: AuthRequest, res: Response) => {
         subject: subjectValue,
         teacherId,
         joinCode,
+        accessCode,
         studentIds: [],
         studentsCount: 0,
         nextTopic: 'TBD',
@@ -143,13 +172,19 @@ export const createClass = (req: AuthRequest, res: Response) => {
 };
 
 export const joinClass = (req: AuthRequest, res: Response) => {
+    console.log('[JOIN CLASS API] User Payload:', JSON.stringify(req.user));
     const studentId = req.user!.id;
-    const { joinCode } = req.body;
+    const rawCode = req.body.accessCode || req.body.access_code;
+    const cleanCode = String(rawCode ?? '').replace(/[^A-Z0-9]/g, '').trim().toUpperCase().substring(0, 6);
+
+    if (!cleanCode) {
+        return res.status(400).json({ message: 'Access code is required.' });
+    }
 
     if (DEMO_USER_IDS.has(studentId)) {
-        const targetClass = db.classes.find(c => c.joinCode.toUpperCase() === joinCode.toUpperCase());
+        const targetClass = db.classes.find(c => (c as any).accessCode?.toUpperCase().replace(/[^A-Z0-9]/g, '') === cleanCode || c.joinCode.toUpperCase().replace(/[^A-Z0-9]/g, '') === cleanCode);
         if (!targetClass) {
-            return res.status(404).json({ message: 'Invalid join code. Please check and try again.' });
+            return res.status(404).json({ message: 'Invalid access code. Please check and try again.' });
         }
 
         const alreadyEnrolled = db.enrollments.find(e => e.classroomId === targetClass.id && e.studentId === studentId);
@@ -181,18 +216,27 @@ export const joinClass = (req: AuthRequest, res: Response) => {
         } });
     }
 
-    const targetClass = sqliteDb.prepare(`SELECT * FROM classes WHERE UPPER(join_code) = UPPER(?)`).get(joinCode) as any;
-    if (!targetClass) {
-        return res.status(404).json({ message: 'Invalid join code. Please check and try again.' });
-    }
+    const targetClass = executeTransaction(() => {
+        const tc = sqliteDb.prepare(`
+            SELECT * FROM classes 
+            WHERE UPPER(REPLACE(REPLACE(access_code, '-', ''), '\r', '')) = ? 
+               OR UPPER(REPLACE(REPLACE(join_code, '-', ''), '\r', '')) = ?
+        `).get(cleanCode, cleanCode) as any;
+        if (!tc) return null;
 
-    const alreadyEnrolled = sqliteDb.prepare(`SELECT * FROM enrollments WHERE class_id = ? AND student_id = ?`).get(targetClass.id, studentId);
-    
-    if (!alreadyEnrolled) {
-        sqliteDb.prepare(`
-            INSERT INTO enrollments (id, class_id, student_id, status, joined_at)
-            VALUES (?, ?, ?, 'active', datetime('now'))
-        `).run(`enroll_${Date.now()}`, targetClass.id, studentId);
+        const alreadyEnrolled = sqliteDb.prepare(`SELECT * FROM enrollments WHERE class_id = ? AND student_id = ?`).get(tc.id, studentId);
+        
+        if (!alreadyEnrolled) {
+            sqliteDb.prepare(`
+                INSERT INTO enrollments (id, class_id, student_id, status, joined_at, enrolled_at)
+                VALUES (?, ?, ?, 'active', datetime('now'), datetime('now'))
+            `).run(`enroll_${Date.now()}`, tc.id, studentId);
+        }
+        return tc;
+    });
+
+    if (!targetClass) {
+        return res.status(404).json({ message: 'Invalid access code. Please check and try again.' });
     }
 
     const classThemeSettings = resolveClassThemeSettings({ subject: targetClass.subject });

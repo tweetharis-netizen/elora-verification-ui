@@ -114,14 +114,14 @@ app.get('/api', (req, res) => {
     res.json({ status: 'API is running', version: '1.0.0' });
 });
 
-// Serve frontend static files robustly
+// Serve static files from the dist directory
 const distPath = path.resolve(process.cwd(), 'dist');
-console.log(`Serving frontend from: ${distPath}`);
+console.log(`DEBUG: Serving static files from: ${distPath}`);
 app.use(express.static(distPath));
 
-// Wildcard catch-all route to serve the frontend index.html for any unmatched non-API routes
+// Always serve index.html for any non-API route
 app.get('*', (req, res) => {
-    res.sendFile(path.resolve(distPath, 'index.html'));
+    res.sendFile(path.join(distPath, 'index.html'));
 });
 
 app.listen(PORT, () => {

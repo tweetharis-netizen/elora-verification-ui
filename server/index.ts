@@ -5,6 +5,14 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import helmet from 'helmet';
 import { globalRateLimiter, aiRateLimiter, waitlistRateLimiter, sanitizeInputs } from './middleware/security.js';
+import fs from 'fs';
+
+const distPath = path.resolve(process.cwd(), 'dist');
+try {
+  console.log(`DEBUG: Listing files in ${distPath}:`, fs.readdirSync(distPath, { recursive: true }));
+} catch (e) {
+  console.error(`DEBUG: Failed to read dist folder at ${distPath}:`, e);
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -47,7 +55,6 @@ const PORT = process.env.PORT || 4000;
 // 2. STATIC ASSETS (Put this FIRST)
 // Express checks: "Is this a JS, CSS, or image file?"
 // If yes, it serves it and stops. The request never reaches the problematic code below.
-const distPath = path.resolve(process.cwd(), 'dist');
 app.use(express.static(distPath, { 
     fallthrough: true // If not a file, keep moving down the waterfall
 }));
@@ -126,11 +133,7 @@ app.get('/api', (req, res) => {
     res.json({ status: 'API is running', version: '1.0.0' });
 });
 
-// 4. CATCH-ALL (Put this LAST)
-// Only if it's NOT a static file and NOT an API route, send index.html
-app.get('*', (req, res) => {
-  res.sendFile(path.resolve(distPath, 'index.html'));
-});
+
 
 app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);

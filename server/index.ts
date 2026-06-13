@@ -85,7 +85,7 @@ app.use(globalRateLimiter);
 // ── Input Sanitisation ────────────────────────────────────────────────────────
 app.use(sanitizeInputs);
 
-// Routes
+// 1. API ROUTES (Process these first)
 app.use('/api/teacher', teacherRoutes);
 app.use('/api/classes', classesRoutes);
 app.use('/api/assignments', assignmentsRoutes);
@@ -114,15 +114,16 @@ app.get('/api', (req, res) => {
     res.json({ status: 'API is running', version: '1.0.0' });
 });
 
-// 1. Static Files (Must be registered FIRST)
+// 2. STATIC ASSETS (Process these second)
+// This tells Express: "If it's a file in /dist, send it. If not, keep looking."
 const distPath = path.resolve(process.cwd(), 'dist');
 console.log(`DEBUG: Serving static files from: ${distPath}`);
 app.use(express.static(distPath));
 
-// 2. Catch-All (Must be registered LAST)
-// Any request that isn't a file in /dist or an API route will hit this
+// 3. CATCH-ALL (Process this LAST)
+// This tells Express: "If you haven't found a file or API route, send index.html"
 app.get('*', (req, res) => {
-    res.sendFile(path.resolve(distPath, 'index.html'));
+  res.sendFile(path.resolve(distPath, 'index.html'));
 });
 
 app.listen(PORT, () => {

@@ -110,6 +110,20 @@ app.use('/api/practice', aiRateLimiter, practiceRoutes);
 app.use('/api/analytics', aiRateLimiter, analyticsRoutes);
 app.use('/api/messages', aiRateLimiter, messagesRoutes);
 
+// ── Serve React Frontend in Production ───────────────────────────────────────
+// In production (Render), serve the static files from the 'dist' directory.
+if (process.env.NODE_ENV === 'production') {
+    const distPath = path.join(process.cwd(), 'dist');
+    app.use(express.static(distPath));
+
+    // Handle SPA routing by returning index.html for all non-API GET requests
+    app.get('*', (req, res) => {
+        if (!req.path.startsWith('/api')) {
+            res.sendFile(path.join(distPath, 'index.html'));
+        }
+    });
+}
+
 app.listen(Number(PORT), '0.0.0.0', () => {
     console.log(`Server is running on http://localhost:${PORT}`);
 

@@ -139,4 +139,30 @@ router.get('/me/:id', (req: Request, res: Response) => {
     res.json(user);
 });
 
+// POST /api/auth/reset-password
+router.post('/reset-password', async (req: Request, res: Response) => {
+    const { email, newPassword } = req.body;
+    
+    if (!email || !newPassword) {
+        return res.status(400).json({ error: 'Missing email or new password' });
+    }
+
+    try {
+        const user = sqliteDb.prepare('SELECT id FROM users WHERE email = ?').get(email) as any;
+        if (!user) {
+            // For prototype simplicity, return 404 if not found
+            return res.status(404).json({ error: 'No account found with this email' });
+        }
+
+        const salt = await bcrypt.genSalt(10);
+        const password_hash = await bcrypt.hash(newPassword, salt);
+        
+        sqliteDb.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(password_hash, user.id);
+        
+        res.json({ success: true });
+    } catch (err: any) {
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
 export default router;

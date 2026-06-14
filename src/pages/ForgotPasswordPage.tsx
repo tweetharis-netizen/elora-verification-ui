@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { EloraLogo } from '../components/EloraLogo';
+import { API_BASE } from '../services/dataService';
 
 type Step = 'email' | 'password' | 'success';
 type FormStatus = 'idle' | 'submitting' | 'error';
@@ -24,16 +25,12 @@ export default function ForgotPasswordPage() {
   const normalizedEmail = useMemo(() => email.trim(), [email]);
 
   useEffect(() => {
-    if (status !== 'submitting') return;
+    // Only use the timer for the email step transition
+    if (status !== 'submitting' || step !== 'email') return;
 
     const timer = window.setTimeout(() => {
-      if (step === 'email') {
-        setStatus('idle');
-        setStep('password');
-      } else if (step === 'password') {
-        setStatus('idle');
-        setStep('success');
-      }
+      setStatus('idle');
+      setStep('password');
     }, 850);
 
     return () => window.clearTimeout(timer);
@@ -51,7 +48,7 @@ export default function ForgotPasswordPage() {
     setStatus('submitting');
   };
 
-  const handlePasswordSubmit = (event: React.FormEvent) => {
+  const handlePasswordSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (password.length < 8) {
       setStatus('error');
@@ -66,6 +63,27 @@ export default function ForgotPasswordPage() {
 
     setErrorMessage('');
     setStatus('submitting');
+    
+    try {
+      const response = await fetch(`${API_BASE}/auth/reset-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: normalizedEmail, newPassword: password }),
+      });
+
+      if (response.ok) {
+        setStatus('idle');
+        setStep('success');
+      } else {
+        const data = await response.json();
+        setStatus('error');
+        setErrorMessage(data.error || 'Failed to reset password. Please try again.');
+      }
+    } catch (err) {
+      console.error(err);
+      setStatus('error');
+      setErrorMessage('Failed to connect to the server.');
+    }
   };
 
   const handleEmailChange = (value: string) => {

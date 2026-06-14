@@ -521,7 +521,7 @@ const PilotProgramSection = () => {
       });
 
       if (response.ok) {
-        setSubmitted(true);
+        setStatus('success');
       } else {
         const data = await response.json();
         alert(data.error || 'Something went wrong. Please try again.');
@@ -538,7 +538,7 @@ const PilotProgramSection = () => {
     <section id="pilot" className="bg-elora-400 text-white py-32 border-b border-white/10 relative overflow-hidden">
       <div className="absolute inset-0 bg-grid pointer-events-none opacity-30"></div>
       <div className="max-w-4xl mx-auto px-6 relative z-10 text-center">
-        {submitted ? (
+        {status === 'success' ? (
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}

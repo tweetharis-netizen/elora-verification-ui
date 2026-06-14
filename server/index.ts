@@ -56,9 +56,14 @@ app.use(helmet({
 
 // ── CORS ─────────────────────────────────────────────────────────────────────
 // Locked to known origins. Bots hitting the API from random domains are blocked.
-const allowedOrigins = process.env.NODE_ENV === 'production'
-    ? [process.env.FRONTEND_URL ?? 'https://elora-verification-ui.vercel.app']
-    : ['http://localhost:3000', 'http://localhost:5173', 'http://127.0.0.1:3000'];
+const allowedOrigins = [
+    process.env.FRONTEND_URL,
+    'https://elora-verification-ui.vercel.app',
+    'https://elora-shbe.onrender.com',
+    'http://localhost:3000',
+    'http://localhost:5173',
+    'http://127.0.0.1:3000'
+].filter(Boolean); // Remove undefined if process.env.FRONTEND_URL is not set
 
 app.use(cors({
     origin: (origin, callback) => {
@@ -105,7 +110,7 @@ app.use('/api/practice', aiRateLimiter, practiceRoutes);
 app.use('/api/analytics', aiRateLimiter, analyticsRoutes);
 app.use('/api/messages', aiRateLimiter, messagesRoutes);
 
-app.listen(PORT, () => {
+app.listen(Number(PORT), '0.0.0.0', () => {
     console.log(`Server is running on http://localhost:${PORT}`);
 
     // Seed initial demo notifications in non-production environments.

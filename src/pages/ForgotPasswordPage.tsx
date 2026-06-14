@@ -1,32 +1,45 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { ArrowLeft, MailCheck } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { EloraLogo } from '../components/EloraLogo';
 
-type FormStatus = 'idle' | 'submitting' | 'success' | 'error';
+type Step = 'email' | 'password' | 'success';
+type FormStatus = 'idle' | 'submitting' | 'error';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function ForgotPasswordPage() {
   const location = useLocation();
+  const navigate = useNavigate();
   const stateEmail = (location.state as { email?: string } | null)?.email ?? '';
+  
+  const [step, setStep] = useState<Step>('email');
   const [email, setEmail] = useState(stateEmail);
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  
   const [status, setStatus] = useState<FormStatus>('idle');
   const [errorMessage, setErrorMessage] = useState('');
+
+  const normalizedEmail = useMemo(() => email.trim(), [email]);
 
   useEffect(() => {
     if (status !== 'submitting') return;
 
     const timer = window.setTimeout(() => {
-      setStatus('success');
+      if (step === 'email') {
+        setStatus('idle');
+        setStep('password');
+      } else if (step === 'password') {
+        setStatus('idle');
+        setStep('success');
+      }
     }, 850);
 
     return () => window.clearTimeout(timer);
-  }, [status]);
+  }, [status, step]);
 
-  const normalizedEmail = useMemo(() => email.trim(), [email]);
-
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleEmailSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     if (!EMAIL_PATTERN.test(normalizedEmail)) {
       setStatus('error');
@@ -38,8 +51,41 @@ export default function ForgotPasswordPage() {
     setStatus('submitting');
   };
 
+  const handlePasswordSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (password.length < 8) {
+      setStatus('error');
+      setErrorMessage('Password must be at least 8 characters long.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setStatus('error');
+      setErrorMessage('Passwords do not match.');
+      return;
+    }
+
+    setErrorMessage('');
+    setStatus('submitting');
+  };
+
   const handleEmailChange = (value: string) => {
     setEmail(value);
+    if (status === 'error') {
+      setStatus('idle');
+      setErrorMessage('');
+    }
+  };
+
+  const handlePasswordChange = (value: string) => {
+    setPassword(value);
+    if (status === 'error') {
+      setStatus('idle');
+      setErrorMessage('');
+    }
+  };
+
+  const handleConfirmPasswordChange = (value: string) => {
+    setConfirmPassword(value);
     if (status === 'error') {
       setStatus('idle');
       setErrorMessage('');
@@ -59,32 +105,97 @@ export default function ForgotPasswordPage() {
           <span className="font-serif text-2xl tracking-tight">Elora</span>
         </Link>
 
-        {status === 'success' ? (
+        {step === 'success' && (
           <div>
-            <div className="w-12 h-12 rounded-full bg-elora-100/20 text-elora-300 flex items-center justify-center mb-5">
-              <MailCheck className="w-6 h-6" aria-hidden="true" />
+            <div className="w-12 h-12 rounded-full bg-[#E5F3EB] text-[#2E7A52] flex items-center justify-center mb-5">
+              <CheckCircle2 className="w-6 h-6" aria-hidden="true" />
             </div>
-            <h1 className="font-serif text-3xl text-elora-400 mb-3">Check your email</h1>
+            <h1 className="font-serif text-3xl text-elora-400 mb-3">Password changed</h1>
             <p className="text-gray-600 leading-relaxed">
-              If an account exists for <span className="font-medium text-gray-800">{normalizedEmail}</span>, we&apos;ve sent a link to reset your password.
+              Your password has been successfully updated. You can now use your new password to sign in to your account.
             </p>
-            <p className="text-sm text-gray-500 mt-3">For security, reset links expire after a short time.</p>
 
-            <Link
-              to="/login"
+            <button
+              onClick={() => navigate('/login')}
               className="mt-8 w-full bg-elora-400 hover:bg-elora-300 text-white font-medium rounded-xl px-4 py-3.5 transition-colors shadow-sm flex justify-center items-center"
             >
-              Back to sign in
-            </Link>
+              Sign in
+            </button>
           </div>
-        ) : (
+        )}
+
+        {step === 'password' && (
+          <>
+            <h1 className="font-serif text-3xl text-elora-400 mb-2">Change password</h1>
+            <p className="text-gray-500 mb-8 text-sm">
+              Enter a new password below to reset your account password for <span className="font-medium text-gray-800">{normalizedEmail}</span>.
+            </p>
+
+            <form onSubmit={handlePasswordSubmit} className="space-y-5" noValidate>
+              <div>
+                <label className="block text-sm font-medium text-elora-400 mb-1.5" htmlFor="new-password">
+                  New password
+                </label>
+                <input
+                  id="new-password"
+                  type="password"
+                  value={password}
+                  onChange={(event) => handlePasswordChange(event.target.value)}
+                  className="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-900 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent transition-all"
+                  placeholder="••••••••"
+                  autoComplete="new-password"
+                  aria-invalid={status === 'error'}
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-elora-400 mb-1.5" htmlFor="confirm-password">
+                  Confirm new password
+                </label>
+                <input
+                  id="confirm-password"
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(event) => handleConfirmPasswordChange(event.target.value)}
+                  className="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-900 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent transition-all"
+                  placeholder="••••••••"
+                  autoComplete="new-password"
+                  aria-invalid={status === 'error'}
+                />
+                {status === 'error' && (
+                  <p className="text-sm text-red-600 mt-2">
+                    {errorMessage}
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={status === 'submitting'}
+                className="w-full bg-elora-400 hover:bg-elora-300 disabled:bg-elora-300/70 disabled:cursor-not-allowed text-white font-medium rounded-xl px-4 py-3.5 transition-colors shadow-sm flex justify-center items-center mt-2"
+              >
+                {status === 'submitting' ? 'Updating...' : 'Update password'}
+              </button>
+            </form>
+
+            <button 
+              onClick={() => { setStep('email'); setStatus('idle'); setErrorMessage(''); }} 
+              className="mt-6 inline-flex items-center gap-2 text-sm font-medium text-elora-200 hover:text-elora-300 transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+              Back
+            </button>
+          </>
+        )}
+
+        {step === 'email' && (
           <>
             <h1 className="font-serif text-3xl text-elora-400 mb-2">Reset your password</h1>
             <p className="text-gray-500 mb-8 text-sm">
-              We&apos;ll send a link to the email address associated with your account.
+              Enter your email address to continue resetting your password.
             </p>
 
-            <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+            <form onSubmit={handleEmailSubmit} className="space-y-5" noValidate>
               <div>
                 <label className="block text-sm font-medium text-elora-400 mb-1.5" htmlFor="forgot-email">
                   Email address
@@ -112,7 +223,7 @@ export default function ForgotPasswordPage() {
                 disabled={status === 'submitting'}
                 className="w-full bg-elora-400 hover:bg-elora-300 disabled:bg-elora-300/70 disabled:cursor-not-allowed text-white font-medium rounded-xl px-4 py-3.5 transition-colors shadow-sm flex justify-center items-center"
               >
-                {status === 'submitting' ? 'Sending...' : 'Send reset link'}
+                {status === 'submitting' ? 'Continuing...' : 'Continue'}
               </button>
             </form>
 

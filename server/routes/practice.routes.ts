@@ -90,16 +90,16 @@ router.post('/generate', requireAuth, requireRole('student'), async (req: any, r
         const studentId: string = req.user!.id;
 
         // 1. Fetch the most recent synthesis for this student (any class)
-        const synthesis = executeTransaction(() => {
-            return db.get(
-                `SELECT summary_content, class_id
+        const synthesis = await executeTransaction(async () => {
+                    return await db.get(
+                                    `SELECT summary_content, class_id
                  FROM daily_synthesis
                  WHERE student_id = ?
                  ORDER BY created_at DESC
                  LIMIT 1`,
-                studentId,
-            ) as { summary_content: string; class_id: string | null } | undefined;
-        });
+                                    studentId,
+                                ) as { summary_content: string; class_id: string | null } | undefined;
+                });
 
         const contextText = synthesis?.summary_content?.trim() ||
             'Algebra: factorisation of quadratic expressions, the quadratic formula, and linear inequalities.';
@@ -177,25 +177,25 @@ router.post('/submit', requireAuth, requireRole('student'), async (req: any, res
         const topicLabel = topic || 'General Practice';
 
         // 2. Verify class_id FK exists and persist within a single transaction
-        const safeClassId = executeTransaction(() => {
-            let sId: string | null = classId ?? null;
-            if (sId) {
-                const classExists = db.get('SELECT id FROM classes WHERE id = ?', sId);
-                if (!classExists) sId = null;
-            }
+        const safeClassId = await executeTransaction(async () => {
+                    let sId: string | null = classId ?? null;
+                    if (sId) {
+                        const classExists = await db.get('SELECT id FROM classes WHERE id = ?', sId);
+                        if (!classExists) sId = null;
+                    }
 
-            db.run(
-                `INSERT INTO assessment_submissions (id, student_id, class_id, topic, score, total_questions, created_at)
+                    await db.run(
+                                    `INSERT INTO assessment_submissions (id, student_id, class_id, topic, score, total_questions, created_at)
                  VALUES (?, ?, ?, ?, ?, ?, datetime('now'))`,
-                submissionId,
-                studentId,
-                sId,
-                topicLabel,
-                correct,
-                totalQuestions,
-            );
-            return sId;
-        });
+                                    submissionId,
+                                    studentId,
+                                    sId,
+                                    topicLabel,
+                                    correct,
+                                    totalQuestions,
+                                );
+                    return sId;
+                });
 
         // 4. Respond
         res.json({

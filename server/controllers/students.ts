@@ -37,7 +37,7 @@ export const getStudentGameSessions = (req: AuthRequest, res: Response) => {
     res.json(sessions);
 };
 
-export const createStudentGameSession = (req: AuthRequest, res: Response): any => {
+export const createStudentGameSession = async (req: AuthRequest, res: Response): Promise<any> => {
     const studentId = req.user!.id;
     const { packId, classId, score, totalQuestions, accuracy, startTime, endTime, status, results } = req.body;
 
@@ -68,19 +68,19 @@ export const createStudentGameSession = (req: AuthRequest, res: Response): any =
             const topicTags = Array.from(new Set((results || []).map((r: any) => r.topicTag).filter(Boolean)));
             const scorePercentage = totalQuestions > 0 ? Math.round((score / totalQuestions) * 100) : 0;
             
-            sqliteDb.prepare(`
+            await sqliteDb.prepare(`
                 INSERT INTO game_sessions (id, student_id, pack_id, class_id, score, topic_tags, results, played_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             `).run(
-                newSession.id,
-                studentId,
-                packId,
-                classId || null,
-                scorePercentage,
-                JSON.stringify(topicTags),
-                JSON.stringify(results || []),
-                newSession.playedAt
-            );
+                            newSession.id,
+                            studentId,
+                            packId,
+                            classId || null,
+                            scorePercentage,
+                            JSON.stringify(topicTags),
+                            JSON.stringify(results || []),
+                            newSession.playedAt
+                        );
         } catch (error) {
             console.error('Error persisting game session to SQLite:', error);
         }
@@ -306,15 +306,15 @@ const toMessageDto = (row: StudentConversationMessageRow) => ({
     createdAt: row.created_at,
 });
 
-const getOwnedConversation = (studentId: string, conversationId: string): StudentConversationRow | undefined => {
-    return db.get(
-        `SELECT * FROM student_conversations WHERE id = ? AND student_id = ?`,
-        conversationId,
-        studentId
-    ) as StudentConversationRow | undefined;
+const getOwnedConversation = async (studentId: string, conversationId: string): Promise<StudentConversationRow | undefined> => {
+    return await db.get(
+            `SELECT * FROM student_conversations WHERE id = ? AND student_id = ?`,
+            conversationId,
+            studentId
+        ) as StudentConversationRow | undefined;
 };
 
-export const listStudentCopilotConversations = (req: AuthRequest, res: Response) => {
+export const listStudentCopilotConversations = async (req: AuthRequest, res: Response) => {
     const studentId = req.user!.id;
     const subject = (req.query.subject as string | undefined) ?? undefined;
     const classId = (req.query.classId as string | undefined) ?? undefined;
@@ -340,7 +340,7 @@ export const listStudentCopilotConversations = (req: AuthRequest, res: Response)
         }
 
         sql += ` ORDER BY updated_at DESC, created_at DESC`;
-        const rows = db.all(sql, ...params) as StudentConversationRow[];
+        const rows = await db.all(sql, ...params) as StudentConversationRow[];
         res.json(rows.map(toConversationDto));
     } catch (error) {
         console.error('Error listing student copilot conversations:', error);
@@ -348,7 +348,7 @@ export const listStudentCopilotConversations = (req: AuthRequest, res: Response)
     }
 };
 
-export const createStudentCopilotConversation = (req: AuthRequest, res: Response) => {
+export const createStudentCopilotConversation = async (req: AuthRequest, res: Response) => {
     const studentId = req.user!.id;
     const { subject, classId, weekKey, title, threadType } = req.body ?? {};
     const normalizedThreadType = String(threadType ?? 'weekly_subject');
@@ -370,26 +370,26 @@ export const createStudentCopilotConversation = (req: AuthRequest, res: Response
                 const demoClass = mockDb.classes.find((row) => String(row.id) === String(classId));
                 const demoTeacherId = demoClass?.teacherId;
                 if (demoClass && demoTeacherId) {
-                    db.run(
-                        `INSERT OR IGNORE INTO classes (id, name, subject, teacher_id, join_code, schedule_time)
+                    await db.run(
+                                            `INSERT OR IGNORE INTO classes (id, name, subject, teacher_id, join_code, schedule_time)
                          VALUES (?, ?, ?, ?, ?, ?)`,
-                        String(demoClass.id),
-                        demoClass.name,
-                        demoClass.subject ?? 'General',
-                        demoTeacherId,
-                        demoClass.joinCode,
-                        demoClass.scheduleTime ?? null
-                    );
+                                            String(demoClass.id),
+                                            demoClass.name,
+                                            demoClass.subject ?? 'General',
+                                            demoTeacherId,
+                                            demoClass.joinCode,
+                                            demoClass.scheduleTime ?? null
+                                        );
                 }
             } else {
-                const enrolled = db.get(
-                    `SELECT e.id
+                const enrolled = await db.get(
+                                    `SELECT e.id
                      FROM enrollments e
                      JOIN classes c ON c.id = e.class_id
                      WHERE e.class_id = ? AND e.student_id = ? AND e.status = 'active'`,
-                    classId,
-                    studentId
-                );
+                                    classId,
+                                    studentId
+                                );
                 if (!enrolled) {
                     return res.status(400).json({ error: 'Invalid classId for this student' });
                 }
@@ -399,22 +399,22 @@ export const createStudentCopilotConversation = (req: AuthRequest, res: Response
         const now = new Date().toISOString();
         const id = createId('scv');
 
-        db.run(
-            `INSERT INTO student_conversations (
+        await db.run(
+                    `INSERT INTO student_conversations (
                 id, student_id, class_id, subject, week_key, title, thread_type, summary, created_at, updated_at, last_message_at
              ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, NULL)`,
-            id,
-            studentId,
-            classId ?? null,
-            subject ?? null,
-            weekKey ?? null,
-            title ?? null,
-            normalizedThreadType,
-            now,
-            now
-        );
+                    id,
+                    studentId,
+                    classId ?? null,
+                    subject ?? null,
+                    weekKey ?? null,
+                    title ?? null,
+                    normalizedThreadType,
+                    now,
+                    now
+                );
 
-        const created = db.get(`SELECT * FROM student_conversations WHERE id = ?`, id) as StudentConversationRow;
+        const created = await db.get(`SELECT * FROM student_conversations WHERE id = ?`, id) as StudentConversationRow;
         res.status(201).json(toConversationDto(created));
     } catch (error) {
         console.error('Error creating student copilot conversation:', error);
@@ -422,7 +422,7 @@ export const createStudentCopilotConversation = (req: AuthRequest, res: Response
     }
 };
 
-export const listStudentCopilotMessages = (req: AuthRequest, res: Response) => {
+export const listStudentCopilotMessages = async (req: AuthRequest, res: Response) => {
     const studentId = req.user!.id;
     const conversationId = req.params.id;
 
@@ -432,10 +432,10 @@ export const listStudentCopilotMessages = (req: AuthRequest, res: Response) => {
             return res.status(404).json({ error: 'Conversation not found' });
         }
 
-        const rows = db.all(
-            `SELECT * FROM student_conversation_messages WHERE conversation_id = ? ORDER BY created_at ASC`,
-            conversationId
-        ) as StudentConversationMessageRow[];
+        const rows = await db.all(
+                    `SELECT * FROM student_conversation_messages WHERE conversation_id = ? ORDER BY created_at ASC`,
+                    conversationId
+                ) as StudentConversationMessageRow[];
 
         res.json(rows.map(toMessageDto));
     } catch (error) {
@@ -444,7 +444,7 @@ export const listStudentCopilotMessages = (req: AuthRequest, res: Response) => {
     }
 };
 
-export const appendStudentCopilotMessage = (req: AuthRequest, res: Response) => {
+export const appendStudentCopilotMessage = async (req: AuthRequest, res: Response) => {
     const studentId = req.user!.id;
     const conversationId = req.params.id;
     const { role, content, intent, source, metadata } = req.body ?? {};
@@ -467,27 +467,27 @@ export const appendStudentCopilotMessage = (req: AuthRequest, res: Response) => 
         const now = new Date().toISOString();
         const metadataJson = metadata ? JSON.stringify(metadata) : null;
 
-        db.run(
-            `INSERT INTO student_conversation_messages (id, conversation_id, role, content, intent, source, metadata_json, created_at)
+        await db.run(
+                    `INSERT INTO student_conversation_messages (id, conversation_id, role, content, intent, source, metadata_json, created_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-            id,
-            conversationId,
-            role,
-            content,
-            intent ?? null,
-            source ?? null,
-            metadataJson,
-            now
-        );
+                    id,
+                    conversationId,
+                    role,
+                    content,
+                    intent ?? null,
+                    source ?? null,
+                    metadataJson,
+                    now
+                );
 
-        db.run(
-            `UPDATE student_conversations SET updated_at = ?, last_message_at = ? WHERE id = ?`,
-            now,
-            now,
-            conversationId
-        );
+        await db.run(
+                    `UPDATE student_conversations SET updated_at = ?, last_message_at = ? WHERE id = ?`,
+                    now,
+                    now,
+                    conversationId
+                );
 
-        const created = db.get(`SELECT * FROM student_conversation_messages WHERE id = ?`, id) as StudentConversationMessageRow;
+        const created = await db.get(`SELECT * FROM student_conversation_messages WHERE id = ?`, id) as StudentConversationMessageRow;
 
         // Guardrails: detect repeated wrong attempts and self-negative language
         let wrongAttemptsCount = 0;
@@ -495,10 +495,10 @@ export const appendStudentCopilotMessage = (req: AuthRequest, res: Response) => 
         let negativeSelfTalkDetected = false;
 
         try {
-            const allRows = db.all(
-                `SELECT * FROM student_conversation_messages WHERE conversation_id = ? ORDER BY created_at DESC LIMIT 200`,
-                conversationId
-            ) as StudentConversationMessageRow[];
+            const allRows = await db.all(
+                            `SELECT * FROM student_conversation_messages WHERE conversation_id = ? ORDER BY created_at DESC LIMIT 200`,
+                            conversationId
+                        ) as StudentConversationMessageRow[];
 
             // Count wrong attempts for the same concept if metadata contains attempt.conceptId
             const newMeta = metadataJson ? JSON.parse(metadataJson) : null;
@@ -550,7 +550,7 @@ export const appendStudentCopilotMessage = (req: AuthRequest, res: Response) => 
                 if (assistantLines.length > 0) summaryParts.push(`Recent guidance: ${assistantLines.slice(-3).join(' | ')}`);
                 const summaryText = summaryParts.join('\n');
 
-                db.run(`UPDATE student_conversations SET summary = ? WHERE id = ?`, summaryText, conversationId);
+                await db.run(`UPDATE student_conversations SET summary = ? WHERE id = ?`, summaryText, conversationId);
             } catch (e) {
                 // non-fatal
                 console.error('Error generating inline summary:', e);
@@ -573,7 +573,7 @@ export const appendStudentCopilotMessage = (req: AuthRequest, res: Response) => 
     }
 };
 
-export const summarizeStudentCopilotConversation = (req: AuthRequest, res: Response) => {
+export const summarizeStudentCopilotConversation = async (req: AuthRequest, res: Response) => {
     const studentId = req.user!.id;
     const conversationId = req.params.id;
 
@@ -581,10 +581,10 @@ export const summarizeStudentCopilotConversation = (req: AuthRequest, res: Respo
         const conversation = getOwnedConversation(studentId, conversationId);
         if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
 
-        const rows = db.all(
-            `SELECT * FROM student_conversation_messages WHERE conversation_id = ? ORDER BY created_at ASC LIMIT 200`,
-            conversationId
-        ) as StudentConversationMessageRow[];
+        const rows = await db.all(
+                    `SELECT * FROM student_conversation_messages WHERE conversation_id = ? ORDER BY created_at ASC LIMIT 200`,
+                    conversationId
+                ) as StudentConversationMessageRow[];
 
         // Simple summarizer: collect recent user asks and assistant guidance
         const userLines: string[] = [];
@@ -600,7 +600,7 @@ export const summarizeStudentCopilotConversation = (req: AuthRequest, res: Respo
 
         const summaryText = parts.join('\n');
 
-        db.run(`UPDATE student_conversations SET summary = ?, updated_at = ? WHERE id = ?`, summaryText, new Date().toISOString(), conversationId);
+        await db.run(`UPDATE student_conversations SET summary = ?, updated_at = ? WHERE id = ?`, summaryText, new Date().toISOString(), conversationId);
 
         res.json({ ok: true, summary: summaryText });
     } catch (error) {

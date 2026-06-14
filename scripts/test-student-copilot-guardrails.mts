@@ -29,7 +29,7 @@ console.log(`📌 Test Conversation ID: ${TEST_CONVERSATION_ID}\n`);
 
 try {
     // Ensure test user exists
-    db.run(
+    await db.run(
         `INSERT OR IGNORE INTO users (id, name, email, role) VALUES (?, ?, ?, ?)`,
         TEST_STUDENT_ID,
         'Test Student',
@@ -40,7 +40,7 @@ try {
 
     // Create test conversation
     const now = new Date().toISOString();
-    db.run(
+    await db.run(
         `INSERT INTO student_conversations (
             id, student_id, subject, week_key, title, thread_type, summary, created_at, updated_at
         ) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
@@ -69,7 +69,7 @@ try {
         const content = `My attempt ${i + 1}: I think the answer is wrong`;
         const metadataJson = JSON.stringify(wrongAttemptMetadata);
 
-        db.run(
+        await db.run(
             `INSERT INTO student_conversation_messages (id, conversation_id, role, content, metadata_json, created_at)
              VALUES (?, ?, ?, ?, ?, ?)`,
             messageId,
@@ -85,7 +85,7 @@ try {
 
     // Now fetch the last message and check for guardrail hints
     // Simulate the append logic to compute guardrails
-    const allMessages = db.all(
+    const allMessages = await db.all(
         `SELECT * FROM student_conversation_messages WHERE conversation_id = ? ORDER BY created_at DESC LIMIT 200`,
         TEST_CONVERSATION_ID
     ) as Array<{
@@ -141,8 +141,8 @@ try {
     console.log(`\n🎉 All guardrail tests passed!\n`);
 
     // Cleanup
-    db.run(`DELETE FROM student_conversation_messages WHERE conversation_id = ?`, TEST_CONVERSATION_ID);
-    db.run(`DELETE FROM student_conversations WHERE id = ?`, TEST_CONVERSATION_ID);
+    await db.run(`DELETE FROM student_conversation_messages WHERE conversation_id = ?`, TEST_CONVERSATION_ID);
+    await db.run(`DELETE FROM student_conversations WHERE id = ?`, TEST_CONVERSATION_ID);
     // Note: keep user for potential future tests
 
     process.exit(0);

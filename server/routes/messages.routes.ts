@@ -15,7 +15,7 @@ router.post('/draft-intervention', requireAuth, requireRole('teacher'), async (r
         }
 
         // Fetch student name from DB for personalization
-        const studentRow = db.get('SELECT name FROM users WHERE id = ? AND role = ?', studentId, 'student') as any;
+        const studentRow = await db.get('SELECT name FROM users WHERE id = ? AND role = ?', studentId, 'student') as any;
         const studentName = studentRow?.name || 'student';
 
         // Construct LLM Prompts exactly as requested

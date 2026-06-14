@@ -36,7 +36,7 @@ router.post('/', async (req: Request, res: Response) => {
     try {
         // 1. Save to database
         try {
-            db.run(`INSERT INTO waitlist (email) VALUES (?)`, email);
+            await db.run(`INSERT INTO waitlist (email) VALUES (?)`, email);
             console.log(`[waitlist] Lead saved: ${email}`);
         } catch (dbErr: any) {
             if (!dbErr.message.includes('UNIQUE')) {

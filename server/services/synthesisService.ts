@@ -4,10 +4,10 @@ import { randomUUID } from 'crypto';
 
 export async function generateDailySynthesis(studentId: string): Promise<any[]> {
     // 1. Get student's enrolled classes
-    const enrollments = db.all(
-        `SELECT class_id FROM enrollments WHERE student_id = ? AND status = 'active'`,
-        studentId
-    ) as Array<{ class_id: string }>;
+    const enrollments = await db.all(
+            `SELECT class_id FROM enrollments WHERE student_id = ? AND status = 'active'`,
+            studentId
+        ) as Array<{ class_id: string }>;
 
     const synthesisResults: any[] = [];
 
@@ -15,19 +15,19 @@ export async function generateDailySynthesis(studentId: string): Promise<any[]> 
         const classId = enrollment.class_id;
 
         // Fetch class info
-        const classInfo = db.get(`SELECT name FROM classes WHERE id = ?`, classId) as { name: string } | undefined;
+        const classInfo = await db.get(`SELECT name FROM classes WHERE id = ?`, classId) as { name: string } | undefined;
         const className = classInfo ? classInfo.name : 'Class';
 
         // 2. Fetch materials and posts
-        const materialsList = db.all(
-            `SELECT id, title, content, topic, created_at FROM materials WHERE class_id = ? ORDER BY created_at DESC LIMIT 5`,
-            classId
-        ) as any[];
+        const materialsList = await db.all(
+                    `SELECT id, title, content, topic, created_at FROM materials WHERE class_id = ? ORDER BY created_at DESC LIMIT 5`,
+                    classId
+                ) as any[];
 
-        const postsList = db.all(
-            `SELECT id, title, content, author, created_at FROM classroom_posts WHERE class_id = ? ORDER BY created_at DESC LIMIT 5`,
-            classId
-        ) as any[];
+        const postsList = await db.all(
+                    `SELECT id, title, content, author, created_at FROM classroom_posts WHERE class_id = ? ORDER BY created_at DESC LIMIT 5`,
+                    classId
+                ) as any[];
 
         if (materialsList.length === 0 && postsList.length === 0) {
             continue; // No content to synthesize for this class
@@ -105,15 +105,15 @@ Only return the raw JSON object. Do not wrap it in markdown code blocks or add a
 
         // 5. Save to database
         const synthesisId = `syn_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
-        db.run(
-            `INSERT INTO daily_synthesis (id, student_id, class_id, summary_content, citations_json, created_at)
+        await db.run(
+                    `INSERT INTO daily_synthesis (id, student_id, class_id, summary_content, citations_json, created_at)
              VALUES (?, ?, ?, ?, ?, datetime('now'))`,
-            synthesisId,
-            studentId,
-            classId,
-            summaryContent,
-            citationsJson
-        );
+                    synthesisId,
+                    studentId,
+                    classId,
+                    summaryContent,
+                    citationsJson
+                );
 
         synthesisResults.push({
             id: synthesisId,

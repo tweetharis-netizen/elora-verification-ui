@@ -26,7 +26,7 @@ router.get('/latest', requireAuth, async (req: any, res: any) => {
         let studentId = req.user!.id;
         
         if (req.user!.role === 'parent' && req.query.studentId) {
-            const link = db.get(`SELECT 1 FROM parent_links WHERE parent_id = ? AND student_id = ?`, req.user!.id, req.query.studentId);
+            const link = await db.get(`SELECT 1 FROM parent_links WHERE parent_id = ? AND student_id = ?`, req.user!.id, req.query.studentId);
             // Allow if link exists, or if demo parent viewing demo student (student_id starts with student_)
             if (!link && !req.query.studentId.toString().startsWith('student_')) {
                 return res.status(403).json({ error: 'Unauthorized to view this student' });
@@ -36,8 +36,8 @@ router.get('/latest', requireAuth, async (req: any, res: any) => {
             return res.status(403).json({ error: 'Requires student role or parent with studentId' });
         }
 
-        const rows = db.all(
-            `SELECT ds.*, c.name as class_name 
+        const rows = await db.all(
+                    `SELECT ds.*, c.name as class_name 
              FROM daily_synthesis ds
              LEFT JOIN classes c ON c.id = ds.class_id
              WHERE ds.student_id = ?
@@ -47,8 +47,8 @@ router.get('/latest', requireAuth, async (req: any, res: any) => {
                  WHERE student_id = ds.student_id AND class_id = ds.class_id
              )
              ORDER BY ds.created_at DESC`,
-            studentId
-        ) as any[];
+                    studentId
+                ) as any[];
 
         // Map to format database response for UI (parse citations_json)
         const formatted = rows.map(r => ({

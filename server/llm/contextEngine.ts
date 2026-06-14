@@ -1,11 +1,11 @@
 import { sqliteDb } from '../database.js';
 
-export const getClassContextForAi = (classId: string): string => {
+export const getClassContextForAi = async (classId: string): Promise<string> => {
     try {
-        const classInfo = sqliteDb.prepare(`SELECT name, subject FROM classes WHERE id = ?`).get(classId) as { name: string; subject: string; } | undefined;
+        const classInfo = await sqliteDb.prepare(`SELECT name, subject FROM classes WHERE id = ?`).get(classId) as { name: string; subject: string; } | undefined;
         if (!classInfo) return '';
 
-        const assignments = sqliteDb.prepare(`
+        const assignments = await sqliteDb.prepare(`
             SELECT title, due_date,
             (SELECT AVG(score) FROM assignment_attempts WHERE assignment_attempts.assignment_id = assignments.id AND score IS NOT NULL) as avg_score
             FROM assignments
@@ -13,7 +13,7 @@ export const getClassContextForAi = (classId: string): string => {
             ORDER BY due_date DESC LIMIT 3
         `).all(classId) as any[];
 
-        const flaggedInsights = sqliteDb.prepare(`
+        const flaggedInsights = await sqliteDb.prepare(`
             SELECT student_id, score, played_at
             FROM game_sessions
             WHERE class_id = ? AND score < 70 AND played_at >= datetime('now', '-14 days')
@@ -38,7 +38,7 @@ export const getClassContextForAi = (classId: string): string => {
             const studentIds = [...new Set(flaggedInsights.map((f: any) => f.student_id))];
             if (studentIds.length > 0) {
                 const placeholders = studentIds.map(() => '?').join(',');
-                const students = sqliteDb.prepare(`SELECT id, name FROM users WHERE id IN (${placeholders})`).all(...studentIds) as { id: string; name: string; }[];
+                const students = await sqliteDb.prepare(`SELECT id, name FROM users WHERE id IN (${placeholders})`).all(...studentIds) as { id: string; name: string; }[];
                 const nameMap = new Map(students.map(s => [s.id, s.name]));
                 
                 for (const f of flaggedInsights) {

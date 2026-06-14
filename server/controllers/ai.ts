@@ -872,7 +872,7 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
 
     if (userRole === 'teacher') {
       try {
-        const classContextStr = buildTeacherClassContextText(authUser.id, lastSelectedClassId as string | undefined);
+        const classContextStr = await buildTeacherClassContextText(authUser.id, lastSelectedClassId as string | undefined);
         contextText = contextText ? `${contextText}\n\n${classContextStr}` : classContextStr;
       } catch (err) {
         console.error('[askEloraHandler] Error building teacher class context:', err);
@@ -900,7 +900,7 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
       if (userRole === 'teacher') {
         classInsightsData = getTeacherClassInsights(authUser.id);
       } else if (userRole === 'student') {
-        classInsightsData = getStudentClassInsights(authUser.id);
+        classInsightsData = await getStudentClassInsights(authUser.id);
       } else if (userRole === 'parent') {
         classInsightsData = getParentClassInsights(authUser.id);
       }
@@ -927,7 +927,7 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
     if (lastSelectedClassId) {
       try {
         const { getClassContextForAi } = await import('../llm/contextEngine.js');
-        const aiClassCtx = getClassContextForAi(lastSelectedClassId as string);
+        const aiClassCtx = await getClassContextForAi(lastSelectedClassId as string);
         if (aiClassCtx) {
           messages.unshift({ role: 'system', content: aiClassCtx });
         }

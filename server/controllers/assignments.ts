@@ -5,7 +5,7 @@ import { db, Submission, Assignment, AssignmentAttempt } from '../db.js';
 import { AuthRequest } from '../middleware/auth.js';
 import { DEMO_USER_IDS, sqliteDb, executeTransaction } from '../database.js';
 
-export const getAssignments = (req: AuthRequest, res: Response) => {
+export const getAssignments = async (req: AuthRequest, res: Response) => {
   const teacherId = req.user!.id;
 
   if (DEMO_USER_IDS.has(teacherId)) {
@@ -19,7 +19,7 @@ export const getAssignments = (req: AuthRequest, res: Response) => {
   }
 
   // Real path
-  const rows = sqliteDb.prepare(`
+  const rows = await sqliteDb.prepare(`
     SELECT a.*, c.name as class_name,
       (SELECT COUNT(*) FROM assignment_attempts aa 
        WHERE aa.assignment_id = a.id) as total_students,
@@ -226,7 +226,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   `);
 
   try {
-    executeTransaction(() => {
+    executeTransaction(async () => {
       insertAssignment.run(
         id,
         classId,
@@ -290,9 +290,9 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
       }
 
       if (status === 'published') {
-        const enrolled = sqliteDb.prepare(
-          `SELECT student_id FROM enrollments WHERE class_id = ? AND status = 'active'`
-        ).all(classId) as { student_id: string }[];
+        const enrolled = await sqliteDb.prepare(
+                  `SELECT student_id FROM enrollments WHERE class_id = ? AND status = 'active'`
+                ).all(classId) as { student_id: string }[];
 
         enrolled.forEach((student, index) => {
           insertAttempt.run(
@@ -310,14 +310,14 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
     return res.status(500).json({ error: message });
   }
 
-  const assignment = sqliteDb.prepare(
-    `SELECT * FROM assignments WHERE id = ?`
-  ).get(id) as any;
+  const assignment = await sqliteDb.prepare(
+      `SELECT * FROM assignments WHERE id = ?`
+    ).get(id) as any;
 
   // Count enrolled students for response
-  const studentCount = sqliteDb.prepare(
-    `SELECT COUNT(*) as count FROM enrollments WHERE class_id = ? AND status = 'active'`
-  ).get(classId) as { count: number };
+  const studentCount = await sqliteDb.prepare(
+      `SELECT COUNT(*) as count FROM enrollments WHERE class_id = ? AND status = 'active'`
+    ).get(classId) as { count: number };
 
   res.status(201).json({
     id: assignment.id,
@@ -371,9 +371,9 @@ export const uploadAssignmentAttachment = async (req: AuthRequest, res: Response
       return res.status(404).json({ error: 'Assignment not found' });
     }
   } else {
-    const assignment = sqliteDb.prepare(
-      `SELECT id FROM assignments WHERE id = ? AND teacher_id = ?`
-    ).get(assignmentId, teacherId);
+    const assignment = await sqliteDb.prepare(
+          `SELECT id FROM assignments WHERE id = ? AND teacher_id = ?`
+        ).get(assignmentId, teacherId);
 
     if (!assignment) {
       return res.status(404).json({ error: 'Assignment not found' });
@@ -392,7 +392,7 @@ export const uploadAssignmentAttachment = async (req: AuthRequest, res: Response
   await fs.writeFile(storagePath, uploadFile.buffer);
 
   if (!DEMO_USER_IDS.has(teacherId)) {
-    sqliteDb.prepare(`
+    await sqliteDb.prepare(`
       INSERT INTO assignment_attachments
         (assignment_id, attachment_id, filename, mime_type, size_bytes, storage_path, uploaded_at)
       VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
@@ -404,13 +404,13 @@ export const uploadAssignmentAttachment = async (req: AuthRequest, res: Response
         storage_path = excluded.storage_path,
         uploaded_at = excluded.uploaded_at
     `).run(
-      assignmentId,
-      attachmentId,
-      uploadFile.originalname,
-      uploadFile.mimetype || null,
-      uploadFile.size,
-      storagePath,
-    );
+            assignmentId,
+            attachmentId,
+            uploadFile.originalname,
+            uploadFile.mimetype || null,
+            uploadFile.size,
+            storagePath,
+          );
   }
 
   return res.status(201).json({
@@ -430,9 +430,9 @@ export const publishAssignment = async (req: AuthRequest, res: Response) => {
     return res.status(403).json({ error: 'Cannot publish demo assignments' });
   }
 
-  const assignment = sqliteDb.prepare(
-    `SELECT * FROM assignments WHERE id = ? AND teacher_id = ?`
-  ).get(id, teacherId) as any;
+  const assignment = await sqliteDb.prepare(
+      `SELECT * FROM assignments WHERE id = ? AND teacher_id = ?`
+    ).get(id, teacherId) as any;
 
   if (!assignment) {
     return res.status(404).json({ error: 'Assignment not found' });
@@ -442,14 +442,14 @@ export const publishAssignment = async (req: AuthRequest, res: Response) => {
     return res.json({ message: 'Already published' });
   }
 
-  sqliteDb.prepare(
-    `UPDATE assignments SET status = 'published' WHERE id = ?`
-  ).run(id);
+  await sqliteDb.prepare(
+        `UPDATE assignments SET status = 'published' WHERE id = ?`
+      ).run(id);
 
   // Auto-create attempts for enrolled students not yet having one
-  const enrolled = sqliteDb.prepare(
-    `SELECT student_id FROM enrollments WHERE class_id = ? AND status = 'active'`
-  ).all(assignment.class_id) as { student_id: string }[];
+  const enrolled = await sqliteDb.prepare(
+      `SELECT student_id FROM enrollments WHERE class_id = ? AND status = 'active'`
+    ).all(assignment.class_id) as { student_id: string }[];
 
   const insertAttempt = sqliteDb.prepare(`
     INSERT OR IGNORE INTO assignment_attempts
@@ -471,7 +471,7 @@ export const publishAssignment = async (req: AuthRequest, res: Response) => {
   res.json({ id, status: 'published' });
 };
 
-export const getStudentAssignments = (req: AuthRequest, res: Response) => {
+export const getStudentAssignments = async (req: AuthRequest, res: Response) => {
   const studentId = req.user!.id;
 
   if (DEMO_USER_IDS.has(studentId)) {
@@ -546,7 +546,7 @@ export const getStudentAssignments = (req: AuthRequest, res: Response) => {
   }
 
   // Real path
-  const attempts = sqliteDb.prepare(`
+  const attempts = await sqliteDb.prepare(`
     SELECT 
       aa.id as attempt_id,
       aa.status as attempt_status,
@@ -622,7 +622,7 @@ export const getStudentAssignments = (req: AuthRequest, res: Response) => {
   });
 
   // ── RECENT PERFORMANCE (Real path) ──
-  const studentSessions = sqliteDb.prepare(`
+  const studentSessions = await sqliteDb.prepare(`
     SELECT score, played_at, results
     FROM game_sessions
     WHERE student_id = ?
@@ -725,7 +725,7 @@ export const getAssignmentResults = (req: AuthRequest, res: Response) => {
     });
 };
 
-export const submitAssignmentAttempt = (req: AuthRequest, res: Response) => {
+export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) => {
   const studentId = req.user!.id;
   const { attemptId } = req.params;
   const { gameSessionId, score } = req.body;
@@ -747,15 +747,15 @@ export const submitAssignmentAttempt = (req: AuthRequest, res: Response) => {
   }
 
   // Real path
-  const attempt = sqliteDb.prepare(
-    `SELECT * FROM assignment_attempts WHERE id = ? AND student_id = ?`
-  ).get(attemptId, studentId) as any;
+  const attempt = await sqliteDb.prepare(
+      `SELECT * FROM assignment_attempts WHERE id = ? AND student_id = ?`
+    ).get(attemptId, studentId) as any;
 
   if (!attempt) {
     return res.status(404).json({ error: 'Attempt not found' });
   }
 
-  sqliteDb.prepare(`
+  await sqliteDb.prepare(`
     UPDATE assignment_attempts
     SET status = 'submitted',
         best_session_id = ?,
@@ -768,7 +768,7 @@ export const submitAssignmentAttempt = (req: AuthRequest, res: Response) => {
   // Link game session to assignment and class for real users
   if (gameSessionId && !DEMO_USER_IDS.has(studentId)) {
     try {
-        const attemptInfo = sqliteDb.prepare(`
+        const attemptInfo = await sqliteDb.prepare(`
             SELECT aa.assignment_id, a.class_id 
             FROM assignment_attempts aa
             JOIN assignments a ON a.id = aa.assignment_id
@@ -776,7 +776,7 @@ export const submitAssignmentAttempt = (req: AuthRequest, res: Response) => {
         `).get(attemptId) as any;
 
         if (attemptInfo) {
-            sqliteDb.prepare(`
+            await sqliteDb.prepare(`
                 UPDATE game_sessions 
                 SET assignment_id = ?, class_id = ?
                 WHERE id = ?
@@ -790,7 +790,7 @@ export const submitAssignmentAttempt = (req: AuthRequest, res: Response) => {
   res.json({ success: true, attemptId, status: 'submitted', score });
 };
 
-export const getAttemptsByAssignment = (req: AuthRequest, res: Response) => {
+export const getAttemptsByAssignment = async (req: AuthRequest, res: Response) => {
   const teacherId = req.user!.id;
   const { id: assignmentId } = req.params;
 
@@ -805,7 +805,7 @@ export const getAttemptsByAssignment = (req: AuthRequest, res: Response) => {
     })));
   }
 
-  const rows = sqliteDb.prepare(`
+  const rows = await sqliteDb.prepare(`
     SELECT 
       aa.id,
       aa.student_id as studentId,

@@ -3,7 +3,7 @@ import { db } from '../db.js';
 import { sqliteDb, DEMO_USER_IDS } from '../database.js';
 import { AuthRequest } from '../middleware/auth.js';
 
-export const getChildren = (req: AuthRequest, res: Response) => {
+export const getChildren = async (req: AuthRequest, res: Response) => {
     const parent = req.user!;
 
     if (DEMO_USER_IDS.has(parent.id)) {
@@ -36,28 +36,28 @@ export const getChildren = (req: AuthRequest, res: Response) => {
     }
 
     // Real path
-    const childrenRows = sqliteDb.prepare(`
+    const childrenRows = await sqliteDb.prepare(`
         SELECT u.id, u.name, u.email
         FROM parent_children pc
         JOIN users u ON u.id = pc.child_id
         WHERE pc.parent_id = ?
     `).all(parent.id) as Array<{ id: string; name: string; email: string }>;
 
-    const response = childrenRows.map((child) => {
-        const classes = sqliteDb.prepare(`
+    const response = await Promise.all(childrenRows.map(async (child) => {
+            const classes = await sqliteDb.prepare(`
             SELECT c.id, c.name, c.subject
             FROM enrollments e
             JOIN classes c ON c.id = e.class_id
             WHERE e.student_id = ? AND e.status = 'active'
         `).all(child.id) as Array<{ id: string; name: string; subject: string }>;
 
-        return {
-            id: child.id,
-            name: child.name,
-            email: child.email,
-            classes,
-        };
-    });
+            return {
+                id: child.id,
+                name: child.name,
+                email: child.email,
+                classes,
+            };
+        }));
 
     res.json(response);
 };
@@ -211,17 +211,17 @@ export const getChildSummary = async (req: AuthRequest, res: Response) => {
 
   // Real path
   // Verify parent-child link
-  const link = sqliteDb.prepare(
-    `SELECT 1 FROM parent_children WHERE parent_id = ? AND child_id = ?`
-  ).get(parent.id, childId);
+  const link = await sqliteDb.prepare(
+      `SELECT 1 FROM parent_children WHERE parent_id = ? AND child_id = ?`
+    ).get(parent.id, childId);
 
   if (!link) {
     return res.status(403).json({ error: 'Not authorized to view this child' });
   }
 
-  const child = sqliteDb.prepare(
-    `SELECT id, name FROM users WHERE id = ?`
-  ).get(childId) as any;
+  const child = await sqliteDb.prepare(
+      `SELECT id, name FROM users WHERE id = ?`
+    ).get(childId) as any;
 
   if (!child) {
     return res.status(404).json({ error: 'Child not found' });
@@ -230,7 +230,7 @@ export const getChildSummary = async (req: AuthRequest, res: Response) => {
   const now = new Date();
 
   // Upcoming: published assignments with not_started or in_progress attempt
-  const upcomingRaw = sqliteDb.prepare(`
+  const upcomingRaw = await sqliteDb.prepare(`
     SELECT 
       aa.id, a.title, c.name as subject,
       a.due_date, aa.status,
@@ -246,7 +246,7 @@ export const getChildSummary = async (req: AuthRequest, res: Response) => {
   `).all(childId) as any[];
 
   // Recent activity: submitted attempts
-  const recentActivityRaw = sqliteDb.prepare(`
+  const recentActivityRaw = await sqliteDb.prepare(`
     SELECT 
       aa.id, a.title, c.name as subject,
       aa.score, aa.submitted_at, aa.status,
@@ -260,7 +260,7 @@ export const getChildSummary = async (req: AuthRequest, res: Response) => {
   `).all(childId) as any[];
 
   // Weak Topics
-  const childSessions = sqliteDb.prepare(`
+  const childSessions = await sqliteDb.prepare(`
       SELECT results FROM game_sessions WHERE student_id = ? ORDER BY played_at DESC LIMIT 20
   `).all(childId) as any[];
 
@@ -288,7 +288,7 @@ export const getChildSummary = async (req: AuthRequest, res: Response) => {
       .map(entry => entry.topic);
 
   // Subject Scores
-  const subjectScoresRaw = sqliteDb.prepare(`
+  const subjectScoresRaw = await sqliteDb.prepare(`
       SELECT c.name, AVG(gs.score) as score
       FROM game_sessions gs
       JOIN classes c ON c.id = gs.class_id
@@ -364,7 +364,7 @@ export const getChildSummary = async (req: AuthRequest, res: Response) => {
 };
 
 
-export const getChildClasses = (req: AuthRequest, res: Response) => {
+export const getChildClasses = async (req: AuthRequest, res: Response) => {
     const parent = req.user!;
     const childId = req.params.id;
 
@@ -388,7 +388,7 @@ export const getChildClasses = (req: AuthRequest, res: Response) => {
         }));
     }
 
-    const rows = sqliteDb.prepare(`
+    const rows = await sqliteDb.prepare(`
         SELECT c.*, u.name as teacher_name, e.joined_at
         FROM classes c
         JOIN enrollments e ON c.id = e.class_id

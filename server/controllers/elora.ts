@@ -10,7 +10,7 @@ import { sqliteDb } from '../database.js';
 
 const DEMO_USER_IDS = new Set(['teacher_1', 'student_1', 'parent_1']);
 
-function getClassDetails(classId: string, teacherId: string) {
+async function getClassDetails(classId: string, teacherId: string) {
     if (DEMO_USER_IDS.has(teacherId)) {
         const c = db.classes.find(cls => cls.id === classId);
         if (!c) return null;
@@ -21,11 +21,11 @@ function getClassDetails(classId: string, teacherId: string) {
             studentCount: c.studentIds.length,
         };
     } else {
-        const c = sqliteDb.prepare(`SELECT * FROM classes WHERE id = ?`).get(classId) as any;
+        const c = await sqliteDb.prepare(`SELECT * FROM classes WHERE id = ?`).get(classId) as any;
         if (!c) return null;
-        const enrollCount = sqliteDb.prepare(
-            `SELECT COUNT(*) as count FROM enrollments WHERE class_id = ? AND status = 'active'`
-        ).get(classId) as any;
+        const enrollCount = await sqliteDb.prepare(
+                    `SELECT COUNT(*) as count FROM enrollments WHERE class_id = ? AND status = 'active'`
+                ).get(classId) as any;
         return {
             id: c.id,
             name: c.name,
@@ -289,7 +289,7 @@ export const getAssignmentObjectiveSuggestions = async (req: Request, res: Respo
         let studentCount: number | undefined = undefined;
 
         if (body.classId) {
-            const classInfo = getClassDetails(body.classId, teacherId);
+            const classInfo = await getClassDetails(body.classId, teacherId);
             if (classInfo) {
                 className = classInfo.name;
                 studentCount = classInfo.studentCount;
@@ -381,7 +381,7 @@ export const getAssignmentTaskSuggestions = async (req: Request, res: Response):
         let studentCount: number | undefined = undefined;
 
         if (body.classId) {
-            const classInfo = getClassDetails(body.classId, teacherId);
+            const classInfo = await getClassDetails(body.classId, teacherId);
             if (classInfo) {
                 className = classInfo.name;
                 studentCount = classInfo.studentCount;
@@ -546,7 +546,7 @@ export const getWizardCopilotSuggestion = async (req: Request, res: Response): P
         const classId = typeof enrichedClass?.id === 'string' ? enrichedClass.id : undefined;
         if (classId) {
             const teacherId = (req.headers['x-user-id'] as string) || 'teacher_1';
-            const classInfo = getClassDetails(classId, teacherId);
+            const classInfo = await getClassDetails(classId, teacherId);
             if (classInfo && enrichedClass) {
                 if (!enrichedClass.name) enrichedClass.name = classInfo.name;
                 if (!enrichedClass.subject) enrichedClass.subject = classInfo.subject;

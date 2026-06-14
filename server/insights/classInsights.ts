@@ -31,7 +31,7 @@ function computeIsWeakest(insights: ClassInsight[]): ClassInsight[] {
   return insights.map(i => ({ ...i, isWeakest: false }));
 }
 
-export const getTeacherClassInsights = (teacherId: string): ClassInsight[] => {
+export const getTeacherClassInsights = async (teacherId: string): Promise<ClassInsight[]> => {
   const isDemo = DEMO_USER_IDS.has(teacherId);
   const now = new Date();
 
@@ -74,45 +74,45 @@ export const getTeacherClassInsights = (teacherId: string): ClassInsight[] => {
     });
     return computeIsWeakest(insights);
   } else {
-    const classRows = sqliteDb.prepare(`SELECT id, name FROM classes WHERE teacher_id = ?`).all(teacherId) as any[];
-    const insights: ClassInsight[] = classRows.map(c => {
-      const classAssignments = sqliteDb.prepare(`SELECT id, due_date as dueDate FROM assignments WHERE class_id = ?`).all(c.id) as any[];
-      
-      let totalAccuracy = 0;
-      let validAttemptCount = 0;
-      let overdueWithoutSubmissionsCount = 0;
+    const classRows = await sqliteDb.prepare(`SELECT id, name FROM classes WHERE teacher_id = ?`).all(teacherId) as any[];
+    const insights: ClassInsight[] = await Promise.all(classRows.map(async c => {
+          const classAssignments = await sqliteDb.prepare(`SELECT id, due_date as dueDate FROM assignments WHERE class_id = ?`).all(c.id) as any[];
+          
+          let totalAccuracy = 0;
+          let validAttemptCount = 0;
+          let overdueWithoutSubmissionsCount = 0;
 
-      for (const assignment of classAssignments) {
-        const dueDate = new Date(assignment.dueDate);
-        const submittedCount = (sqliteDb.prepare(`SELECT COUNT(*) as count FROM assignment_attempts WHERE assignment_id = ? AND status = 'submitted'`).get(assignment.id) as any).count;
-        
-        if (dueDate < now && submittedCount === 0) {
-          overdueWithoutSubmissionsCount++;
-        }
+          for (const assignment of classAssignments) {
+            const dueDate = new Date(assignment.dueDate);
+            const submittedCount = (await sqliteDb.prepare(`SELECT COUNT(*) as count FROM assignment_attempts WHERE assignment_id = ? AND status = 'submitted'`).get(assignment.id) as any).count;
+            
+            if (dueDate < now && submittedCount === 0) {
+              overdueWithoutSubmissionsCount++;
+            }
 
-        const attempts = sqliteDb.prepare(`SELECT best_session_id FROM assignment_attempts WHERE assignment_id = ? AND best_session_id IS NOT NULL`).all(assignment.id) as any[];
-        for (const attempt of attempts) {
-          const session = sqliteDb.prepare(`SELECT accuracy FROM game_sessions WHERE id = ?`).get(attempt.best_session_id) as any;
-          if (session && typeof session.accuracy === 'number') {
-             totalAccuracy += session.accuracy;
-             validAttemptCount++;
+            const attempts = await sqliteDb.prepare(`SELECT best_session_id FROM assignment_attempts WHERE assignment_id = ? AND best_session_id IS NOT NULL`).all(assignment.id) as any[];
+            for (const attempt of attempts) {
+              const session = await sqliteDb.prepare(`SELECT accuracy FROM game_sessions WHERE id = ?`).get(attempt.best_session_id) as any;
+              if (session && typeof session.accuracy === 'number') {
+                 totalAccuracy += session.accuracy;
+                 validAttemptCount++;
+              }
+            }
           }
-        }
-      }
 
-      const avgScore = validAttemptCount > 0 ? Math.round(totalAccuracy / validAttemptCount) : undefined;
-      return {
-        classId: c.id,
-        name: c.name,
-        avgScore,
-        missingCount: overdueWithoutSubmissionsCount
-      };
-    });
+          const avgScore = validAttemptCount > 0 ? Math.round(totalAccuracy / validAttemptCount) : undefined;
+          return {
+            classId: c.id,
+            name: c.name,
+            avgScore,
+            missingCount: overdueWithoutSubmissionsCount
+          };
+        }));
     return computeIsWeakest(insights);
   }
 };
 
-export const getStudentClassInsights = (studentId: string): ClassInsight[] => {
+export const getStudentClassInsights = async (studentId: string): Promise<ClassInsight[]> => {
   const isDemo = DEMO_USER_IDS.has(studentId);
   const now = new Date();
 
@@ -155,49 +155,49 @@ export const getStudentClassInsights = (studentId: string): ClassInsight[] => {
     });
     return computeIsWeakest(insights);
   } else {
-    const classRows = sqliteDb.prepare(`
+    const classRows = await sqliteDb.prepare(`
       SELECT c.id, c.name 
       FROM classes c
       JOIN enrollments e ON c.id = e.class_id
       WHERE e.student_id = ? AND e.status = 'active'
     `).all(studentId) as any[];
 
-    const insights: ClassInsight[] = classRows.map(c => {
-      const classAssignments = sqliteDb.prepare(`SELECT id, due_date as dueDate FROM assignments WHERE class_id = ?`).all(c.id) as any[];
-      
-      let totalAccuracy = 0;
-      let validAttemptCount = 0;
-      let missingCount = 0;
+    const insights: ClassInsight[] = await Promise.all(classRows.map(async c => {
+          const classAssignments = await sqliteDb.prepare(`SELECT id, due_date as dueDate FROM assignments WHERE class_id = ?`).all(c.id) as any[];
+          
+          let totalAccuracy = 0;
+          let validAttemptCount = 0;
+          let missingCount = 0;
 
-      for (const assignment of classAssignments) {
-        const dueDate = new Date(assignment.dueDate);
-        const attempt = sqliteDb.prepare(`SELECT status, best_session_id FROM assignment_attempts WHERE assignment_id = ? AND student_id = ?`).get(assignment.id, studentId) as any;
-        
-        if (dueDate < now && (!attempt || attempt.status !== 'submitted')) {
-          missingCount++;
-        }
+          for (const assignment of classAssignments) {
+            const dueDate = new Date(assignment.dueDate);
+            const attempt = await sqliteDb.prepare(`SELECT status, best_session_id FROM assignment_attempts WHERE assignment_id = ? AND student_id = ?`).get(assignment.id, studentId) as any;
+            
+            if (dueDate < now && (!attempt || attempt.status !== 'submitted')) {
+              missingCount++;
+            }
 
-        if (attempt && attempt.best_session_id) {
-          const session = sqliteDb.prepare(`SELECT accuracy FROM game_sessions WHERE id = ?`).get(attempt.best_session_id) as any;
-          if (session && typeof session.accuracy === 'number') {
-            totalAccuracy += session.accuracy;
-            validAttemptCount++;
+            if (attempt && attempt.best_session_id) {
+              const session = await sqliteDb.prepare(`SELECT accuracy FROM game_sessions WHERE id = ?`).get(attempt.best_session_id) as any;
+              if (session && typeof session.accuracy === 'number') {
+                totalAccuracy += session.accuracy;
+                validAttemptCount++;
+              }
+            }
           }
-        }
-      }
-      const avgScore = validAttemptCount > 0 ? Math.round(totalAccuracy / validAttemptCount) : undefined;
-      return {
-        classId: c.id,
-        name: c.name,
-        avgScore,
-        missingCount
-      };
-    });
+          const avgScore = validAttemptCount > 0 ? Math.round(totalAccuracy / validAttemptCount) : undefined;
+          return {
+            classId: c.id,
+            name: c.name,
+            avgScore,
+            missingCount
+          };
+        }));
     return computeIsWeakest(insights);
   }
 };
 
-export const getParentClassInsights = (parentId: string): ClassInsight[] => {
+export const getParentClassInsights = async (parentId: string): Promise<ClassInsight[]> => {
   const isDemo = DEMO_USER_IDS.has(parentId);
   
   let childIds: string[] = [];
@@ -207,7 +207,7 @@ export const getParentClassInsights = (parentId: string): ClassInsight[] => {
       childIds = parent.childrenIds;
     }
   } else {
-    const rows = sqliteDb.prepare(`SELECT child_id FROM parent_children WHERE parent_id = ?`).all(parentId) as any[];
+    const rows = await sqliteDb.prepare(`SELECT child_id FROM parent_children WHERE parent_id = ?`).all(parentId) as any[];
     childIds = rows.map(r => r.child_id);
   }
 
@@ -216,7 +216,7 @@ export const getParentClassInsights = (parentId: string): ClassInsight[] => {
   const classMap = new Map<string, ClassInsight>();
 
   for (const childId of childIds) {
-    const childInsights = getStudentClassInsights(childId);
+    const childInsights = await getStudentClassInsights(childId);
     for (const insight of childInsights) {
       // If multiple children share a class, average the averages or keep separate?
       // Simplest is to keep them separate with a disambiguated name if needed, but let's just aggregate by classId.

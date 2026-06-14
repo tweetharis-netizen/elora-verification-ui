@@ -1,1 +1,21 @@
-NO ERRORS
+fix_awaits.ts:44:22 - error TS2339: Property 'getModifiers' does not exist on type 'Node<Node>'.
+fix_maps.ts:23:20 - error TS2339: Property 'getModifiers' does not exist on type 'Node<Node>'.
+scripts/test-student-copilot-guardrails.mts:88:25 - error TS2352: Conversion of type 'Promise<any[]>' to type '{ id: string; role: string; content: string; metadata_json: string; created_at: string; }[]' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Type 'Promise<any[]>' is missing the following properties from type '{ id: string; role: string; content: string; metadata_json: string; created_at: string; }[]': length, pop, push, concat, and 29 more.
+C:/Users/tweet/elora(new)/elora-verification-ui/server/controllers/classes.ts:219:25 - error TS1308: 'await' expressions are only allowed within async functions and at the top levels of modules.
+C:/Users/tweet/elora(new)/elora-verification-ui/server/controllers/elora.ts:294:39 - error TS2339: Property 'name' does not exist on type 'Promise<{ id: any; name: any; subject: any; studentCount: any; }>'.
+C:/Users/tweet/elora(new)/elora-verification-ui/server/controllers/elora.ts:295:42 - error TS2339: Property 'studentCount' does not exist on type 'Promise<{ id: any; name: any; subject: any; studentCount: any; }>'.
+C:/Users/tweet/elora(new)/elora-verification-ui/server/controllers/elora.ts:386:39 - error TS2339: Property 'name' does not exist on type 'Promise<{ id: any; name: any; subject: any; studentCount: any; }>'.
+C:/Users/tweet/elora(new)/elora-verification-ui/server/controllers/elora.ts:387:42 - error TS2339: Property 'studentCount' does not exist on type 'Promise<{ id: any; name: any; subject: any; studentCount: any; }>'.
+C:/Users/tweet/elora(new)/elora-verification-ui/server/controllers/elora.ts:551:73 - error TS2339: Property 'name' does not exist on type 'Promise<{ id: any; name: any; subject: any; studentCount: any; }>'.
+C:/Users/tweet/elora(new)/elora-verification-ui/server/controllers/elora.ts:552:79 - error TS2339: Property 'subject' does not exist on type 'Promise<{ id: any; name: any; subject: any; studentCount: any; }>'.
+C:/Users/tweet/elora(new)/elora-verification-ui/server/controllers/elora.ts:553:86 - error TS2339: Property 'studentCount' does not exist on type 'Promise<{ id: any; name: any; subject: any; studentCount: any; }>'.
+C:/Users/tweet/elora(new)/elora-verification-ui/server/controllers/students.ts:40:82 - error TS1064: The return type of an async function or method must be the global Promise<T> type. Did you mean to write 'Promise<any>'?
+C:/Users/tweet/elora(new)/elora-verification-ui/server/llm/contextEngine.ts:3:62 - error TS1064: The return type of an async function or method must be the global Promise<T> type. Did you mean to write 'Promise<string>'?
+C:/Users/tweet/elora(new)/elora-verification-ui/server/services/teacherClassContext.ts:249:14 - error TS2339: Property 'classes' does not exist on type 'Promise<TeacherClassContextData>'.
+C:/Users/tweet/elora(new)/elora-verification-ui/server/services/teacherClassContext.ts:254:37 - error TS2339: Property 'classes' does not exist on type 'Promise<TeacherClassContextData>'.
+C:/Users/tweet/elora(new)/elora-verification-ui/server/services/teacherClassContext.ts:257:10 - error TS2339: Property 'classes' does not exist on type 'Promise<TeacherClassContextData>'.
+C:/Users/tweet/elora(new)/elora-verification-ui/server/services/teacherClassContext.ts:263:14 - error TS2339: Property 'upcomingAssignments' does not exist on type 'Promise<TeacherClassContextData>'.
+C:/Users/tweet/elora(new)/elora-verification-ui/server/services/teacherClassContext.ts:264:14 - error TS2339: Property 'upcomingAssignments' does not exist on type 'Promise<TeacherClassContextData>'.
+C:/Users/tweet/elora(new)/elora-verification-ui/server/services/teacherClassContext.ts:273:14 - error TS2339: Property 'studentsNeedingAttention' does not exist on type 'Promise<TeacherClassContextData>'.
+C:/Users/tweet/elora(new)/elora-verification-ui/server/services/teacherClassContext.ts:274:14 - error TS2339: Property 'studentsNeedingAttention' does not exist on type 'Promise<TeacherClassContextData>'.

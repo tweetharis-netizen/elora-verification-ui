@@ -534,7 +534,7 @@ async function executeCallModel(options: EloraLlmCallOptions): Promise<string> {
 
   if (options.classId) {
     const { getClassContextForAi } = await import('./contextEngine.js');
-    const classContextStr = getClassContextForAi(options.classId);
+    const classContextStr = await getClassContextForAi(options.classId);
     if (classContextStr) {
       const sysMsgIndex = messages.findIndex(m => m.role === 'system');
       if (sysMsgIndex >= 0) {
@@ -659,7 +659,7 @@ export async function* streamModelResponse(
 
   if (options.classId) {
     const { getClassContextForAi } = await import('./contextEngine.js');
-    const classContextStr = getClassContextForAi(options.classId);
+    const classContextStr = await getClassContextForAi(options.classId);
     if (classContextStr) {
       const sysMsgIndex = messages.findIndex(m => m.role === 'system');
       if (sysMsgIndex >= 0) {

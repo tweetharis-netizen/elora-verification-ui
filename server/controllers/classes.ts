@@ -4,7 +4,7 @@ import { sqliteDb, DEMO_USER_IDS, executeTransaction } from '../database.js';
 import { AuthRequest } from '../middleware/auth.js';
 import { resolveClassThemeSettings } from '../utils/classTheme.js';
 
-export const getClasses = (req: AuthRequest, res: Response) => {
+export const getClasses = async (req: AuthRequest, res: Response) => {
     const teacherId = req.user!.id;
 
     if (DEMO_USER_IDS.has(teacherId)) {
@@ -70,11 +70,11 @@ export const getClasses = (req: AuthRequest, res: Response) => {
     }
 
     // Real path: query SQLite
-    const rows = sqliteDb.prepare(
-        `SELECT c.*, 
+    const rows = await sqliteDb.prepare(
+            `SELECT c.*, 
         (SELECT COUNT(*) FROM enrollments e WHERE e.class_id = c.id AND e.status = 'active') as student_count
         FROM classes c WHERE c.teacher_id = ?`
-    ).all(teacherId) as any[];
+        ).all(teacherId) as any[];
 
     const uiClasses = rows.map(r => {
         const classThemeSettings = resolveClassThemeSettings({ subject: r.subject });
@@ -121,8 +121,8 @@ export const createClass = (req: AuthRequest, res: Response) => {
     const id = `class_${Date.now()}`;
 
     try {
-        executeTransaction(() => {
-            sqliteDb.prepare(`
+        executeTransaction(async () => {
+            await sqliteDb.prepare(`
                 INSERT INTO classes (id, name, subject, teacher_id, join_code, access_code, schedule_time)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
             `).run(id, name, subjectValue, teacherId, joinCode, accessCode, scheduleTime || null);
@@ -171,7 +171,7 @@ export const createClass = (req: AuthRequest, res: Response) => {
     res.status(201).json(newClass);
 };
 
-export const joinClass = (req: AuthRequest, res: Response) => {
+export const joinClass = async (req: AuthRequest, res: Response) => {
     console.log('[JOIN CLASS API] User Payload:', JSON.stringify(req.user));
     const studentId = req.user!.id;
     const rawCode = req.body.accessCode || req.body.access_code;
@@ -216,24 +216,24 @@ export const joinClass = (req: AuthRequest, res: Response) => {
         } });
     }
 
-    const targetClass = executeTransaction(() => {
-        const tc = sqliteDb.prepare(`
+    const targetClass = await executeTransaction(async () => {
+            const tc = await sqliteDb.prepare(`
             SELECT * FROM classes 
             WHERE UPPER(REPLACE(REPLACE(access_code, '-', ''), '\r', '')) = ? 
                OR UPPER(REPLACE(REPLACE(join_code, '-', ''), '\r', '')) = ?
         `).get(cleanCode, cleanCode) as any;
-        if (!tc) return null;
+            if (!tc) return null;
 
-        const alreadyEnrolled = sqliteDb.prepare(`SELECT * FROM enrollments WHERE class_id = ? AND student_id = ?`).get(tc.id, studentId);
-        
-        if (!alreadyEnrolled) {
-            sqliteDb.prepare(`
+            const alreadyEnrolled = await sqliteDb.prepare(`SELECT * FROM enrollments WHERE class_id = ? AND student_id = ?`).get(tc.id, studentId);
+            
+            if (!alreadyEnrolled) {
+                await sqliteDb.prepare(`
                 INSERT INTO enrollments (id, class_id, student_id, status, joined_at, enrolled_at)
                 VALUES (?, ?, ?, 'active', datetime('now'), datetime('now'))
             `).run(`enroll_${Date.now()}`, tc.id, studentId);
-        }
-        return tc;
-    });
+            }
+            return tc;
+        });
 
     if (!targetClass) {
         return res.status(404).json({ message: 'Invalid access code. Please check and try again.' });
@@ -252,7 +252,7 @@ export const joinClass = (req: AuthRequest, res: Response) => {
     } });
 };
 
-export const getStudentClasses = (req: AuthRequest, res: Response) => {
+export const getStudentClasses = async (req: AuthRequest, res: Response) => {
     const studentId = req.user!.id;
 
     if (DEMO_USER_IDS.has(studentId)) {
@@ -280,7 +280,7 @@ export const getStudentClasses = (req: AuthRequest, res: Response) => {
         }));
     }
 
-    const rows = sqliteDb.prepare(`
+    const rows = await sqliteDb.prepare(`
         SELECT c.*, u.name as teacher_name, e.joined_at
         FROM classes c
         JOIN enrollments e ON c.id = e.class_id

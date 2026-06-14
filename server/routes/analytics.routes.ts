@@ -106,8 +106,8 @@ router.get('/insights', requireAuth, requireRole('teacher'), async (req: any, re
 
         // 1. Query last 7 days of assessment_submissions for this class
         const rows = classId
-            ? (db.all(
-                `SELECT s.id, s.student_id, u.name AS student_name,
+            ? (await db.all(
+                            `SELECT s.id, s.student_id, u.name AS student_name,
                         s.topic, s.score, s.total_questions, s.created_at
                  FROM assessment_submissions s
                  LEFT JOIN users u ON u.id = s.student_id
@@ -115,17 +115,17 @@ router.get('/insights', requireAuth, requireRole('teacher'), async (req: any, re
                    AND s.created_at >= datetime('now', '-7 days')
                  ORDER BY s.created_at DESC
                  LIMIT 50`,
-                classId,
-              ) as any[])
-            : (db.all(
-                `SELECT s.id, s.student_id, u.name AS student_name,
+                            classId,
+                          ) as any[])
+            : (await db.all(
+                            `SELECT s.id, s.student_id, u.name AS student_name,
                         s.topic, s.score, s.total_questions, s.created_at
                  FROM assessment_submissions s
                  LEFT JOIN users u ON u.id = s.student_id
                  WHERE s.created_at >= datetime('now', '-7 days')
                  ORDER BY s.created_at DESC
                  LIMIT 50`,
-              ) as any[]);
+                          ) as any[]);
 
         // 2. If no data, return fallback immediately (save an LLM call)
         if (rows.length === 0) {

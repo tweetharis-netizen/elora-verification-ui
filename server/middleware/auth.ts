@@ -6,7 +6,7 @@ export interface AuthRequest extends Request {
     user?: User;
 }
 
-export const requireAuth = (req: AuthRequest, res: Response, next: NextFunction) => {
+export const requireAuth = async (req: AuthRequest, res: Response, next: NextFunction) => {
     const userId = req.headers['x-user-id'] as string;
     let userRoleHeader = req.headers['x-user-role'] as string;
 
@@ -21,8 +21,8 @@ export const requireAuth = (req: AuthRequest, res: Response, next: NextFunction)
     // 2. Fall back to SQLite for real users
     if (!user) {
         const sqliteUser = userRoleHeader 
-            ? sqliteDb.prepare('SELECT * FROM users WHERE id = ? COLLATE NOCASE AND role = ? COLLATE NOCASE').get(userId, userRoleHeader) as any
-            : sqliteDb.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
+            ? await sqliteDb.prepare('SELECT * FROM users WHERE id = ? COLLATE NOCASE AND role = ? COLLATE NOCASE').get(userId, userRoleHeader) as any
+            : await sqliteDb.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
             
         if (sqliteUser) {
             if (sqliteUser.is_verified === 0) {
@@ -64,9 +64,9 @@ export const requireAuth = (req: AuthRequest, res: Response, next: NextFunction)
         };
 
         // Ensure FK-dependent writes (e.g. conversation records) do not fail.
-        sqliteDb.prepare(
-            `INSERT OR IGNORE INTO users (id, name, email, role) VALUES (?, ?, ?, ?)`
-        ).run(user.id, user.name, user.email, user.role);
+        await sqliteDb.prepare(
+                    `INSERT OR IGNORE INTO users (id, name, email, role) VALUES (?, ?, ?, ?)`
+                ).run(user.id, user.name, user.email, user.role);
     }
 
     req.user = user;
@@ -74,7 +74,7 @@ export const requireAuth = (req: AuthRequest, res: Response, next: NextFunction)
 };
 
 export const requireRole = (role: UserRole) => {
-    return (req: AuthRequest, res: Response, next: NextFunction) => {
+    return async (req: AuthRequest, res: Response, next: NextFunction) => {
         const currentRole = req.user?.role?.toLowerCase().trim();
         const expectedRole = role.toLowerCase().trim();
 
@@ -87,7 +87,7 @@ export const requireRole = (role: UserRole) => {
         // Re-fetch the authoritative role directly from SQLite using the verified user id.
         if (req.user?.id) {
             try {
-                const dbUser = sqliteDb.prepare('SELECT role FROM users WHERE id = ?').get(req.user.id) as { role: string } | undefined;
+                const dbUser = await sqliteDb.prepare('SELECT role FROM users WHERE id = ?').get(req.user.id) as { role: string } | undefined;
                 if (dbUser?.role && dbUser.role.toLowerCase().trim() === expectedRole) {
                     console.log(`[requireRole] Fallback: header role '${req.user.role}' overridden by DB role '${dbUser.role}' for user ${req.user.id}`);
                     req.user.role = dbUser.role.toLowerCase().trim() as UserRole;

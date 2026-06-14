@@ -21,7 +21,7 @@ export async function validateStudentEnrollment(studentId: string, classId: stri
       throw new Error(`Access Denied: Student ${studentId} is not actively enrolled in class ${classId}`);
     }
   } else {
-    const enrollment = sqliteDb.prepare(`
+    const enrollment = await sqliteDb.prepare(`
       SELECT 1 FROM enrollments 
       WHERE student_id = ? AND class_id = ? AND status = 'active'
     `).get(studentId, classId);
@@ -56,7 +56,7 @@ export async function fetch_recent_classroom_posts(studentId: string, classId: s
       params.push(`%${query}%`, `%${query}%`);
     }
     sql += ` ORDER BY created_at DESC LIMIT 10`;
-    return sqliteDb.prepare(sql).all(...params);
+    return await sqliteDb.prepare(sql).all(...params);
   }
 }
 
@@ -84,6 +84,6 @@ export async function fetch_lesson_materials(studentId: string, classId: string,
       params.push(`%${topic}%`, `%${topic}%`, `%${topic}%`);
     }
     sql += ` ORDER BY created_at DESC LIMIT 10`;
-    return sqliteDb.prepare(sql).all(...params);
+    return await sqliteDb.prepare(sql).all(...params);
   }
 }

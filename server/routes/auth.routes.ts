@@ -20,7 +20,7 @@ router.post('/signup', async (req: Request, res: Response) => {
         const password_hash = await bcrypt.hash(password, salt);
         const verification_token = crypto.randomBytes(32).toString('hex');
 
-        sqliteDb.prepare(`
+        await sqliteDb.prepare(`
             INSERT INTO users (id, name, email, role, password_hash, verification_token)
             VALUES (?, ?, ?, ?, ?, ?)
         `).run(id, name, email, role, password_hash, verification_token);
@@ -46,7 +46,7 @@ router.post('/login', async (req: Request, res: Response) => {
     }
 
     try {
-        const user = sqliteDb.prepare('SELECT * FROM users WHERE email = ?').get(email) as any;
+        const user = await sqliteDb.prepare('SELECT * FROM users WHERE email = ?').get(email) as any;
         
         // If user exists and has a password hash, actually check the password
         if (user && user.password_hash) {
@@ -79,19 +79,19 @@ router.post('/login', async (req: Request, res: Response) => {
 });
 
 // GET /api/auth/verify
-router.get('/verify', (req: Request, res: Response) => {
+router.get('/verify', async (req: Request, res: Response) => {
     const { token } = req.query;
     if (!token || typeof token !== 'string') {
         return res.status(400).send('Invalid or missing token.');
     }
 
     try {
-        const user = sqliteDb.prepare('SELECT id FROM users WHERE verification_token = ?').get(token) as { id: string } | undefined;
+        const user = await sqliteDb.prepare('SELECT id FROM users WHERE verification_token = ?').get(token) as { id: string } | undefined;
         if (!user) {
             return res.status(400).send('Invalid or expired verification token.');
         }
 
-        sqliteDb.prepare('UPDATE users SET is_verified = 1, verification_token = NULL WHERE id = ?').run(user.id);
+        await sqliteDb.prepare('UPDATE users SET is_verified = 1, verification_token = NULL WHERE id = ?').run(user.id);
         
         // Physically redirect the user to /login?verified=true
         res.redirect('/login?verified=true');
@@ -108,7 +108,7 @@ router.post('/resend-verification', async (req: Request, res: Response) => {
     }
 
     try {
-        const user = sqliteDb.prepare('SELECT id, is_verified FROM users WHERE email = ?').get(email) as any;
+        const user = await sqliteDb.prepare('SELECT id, is_verified FROM users WHERE email = ?').get(email) as any;
         if (!user) {
             // For security, return success even if email not found
             return res.json({ success: true });
@@ -119,7 +119,7 @@ router.post('/resend-verification', async (req: Request, res: Response) => {
         }
 
         const verification_token = crypto.randomBytes(32).toString('hex');
-        sqliteDb.prepare('UPDATE users SET verification_token = ? WHERE id = ?').run(verification_token, user.id);
+        await sqliteDb.prepare('UPDATE users SET verification_token = ? WHERE id = ?').run(verification_token, user.id);
 
         await sendVerificationEmail(email, verification_token);
 
@@ -130,9 +130,9 @@ router.post('/resend-verification', async (req: Request, res: Response) => {
 });
 
 // GET /api/auth/me/:id
-router.get('/me/:id', (req: Request, res: Response) => {
+router.get('/me/:id', async (req: Request, res: Response) => {
     const { id } = req.params;
-    const user = sqliteDb.prepare('SELECT * FROM users WHERE id = ?').get(id) as any;
+    const user = await sqliteDb.prepare('SELECT * FROM users WHERE id = ?').get(id) as any;
     if (!user) {
         return res.status(404).json({ error: 'User not found' });
     }
@@ -148,7 +148,7 @@ router.post('/reset-password', async (req: Request, res: Response) => {
     }
 
     try {
-        let user = sqliteDb.prepare('SELECT id FROM users WHERE email = ?').get(email) as any;
+        let user = await sqliteDb.prepare('SELECT id FROM users WHERE email = ?').get(email) as any;
         
         // If not in DB but it's a demo user, insert them into DB so they have a real password!
         if (!user) {
@@ -161,7 +161,7 @@ router.post('/reset-password', async (req: Request, res: Response) => {
             
             if (demoUser) {
                 user = { id: demoUser.id };
-                sqliteDb.prepare(`
+                await sqliteDb.prepare(`
                     INSERT INTO users (id, name, email, role, is_verified)
                     VALUES (?, ?, ?, ?, ?)
                 `).run(demoUser.id, demoUser.name, email.toLowerCase(), demoUser.role, demoUser.is_verified);
@@ -173,7 +173,7 @@ router.post('/reset-password', async (req: Request, res: Response) => {
         const salt = await bcrypt.genSalt(10);
         const password_hash = await bcrypt.hash(newPassword, salt);
         
-        sqliteDb.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(password_hash, user.id);
+        await sqliteDb.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(password_hash, user.id);
         
         res.json({ success: true });
     } catch (err: any) {

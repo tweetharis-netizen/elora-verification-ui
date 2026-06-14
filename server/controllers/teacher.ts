@@ -3,7 +3,7 @@ import { db as mockDb } from '../db.js';
 import { db, DEMO_USER_IDS } from '../database.js';
 import { AuthRequest } from '../middleware/auth.js';
 
-export const getTeacherStats = (req: AuthRequest, res: Response) => {
+export const getTeacherStats = async (req: AuthRequest, res: Response) => {
     const userId = req.user!.id;
     const isDemo = DEMO_USER_IDS.has(userId);
 
@@ -12,10 +12,10 @@ export const getTeacherStats = (req: AuthRequest, res: Response) => {
     }
 
     try {
-        const totalClassesRow = db.get(`SELECT COUNT(*) as count FROM classes WHERE teacher_id = ?`, userId) as any;
+        const totalClassesRow = await db.get(`SELECT COUNT(*) as count FROM classes WHERE teacher_id = ?`, userId) as any;
         const totalClasses = totalClassesRow?.count ?? 0;
         
-        const activeStudentsRow = db.get(`
+        const activeStudentsRow = await db.get(`
             SELECT COUNT(DISTINCT e.student_id) as count 
             FROM enrollments e
             JOIN classes c ON e.class_id = c.id
@@ -23,14 +23,14 @@ export const getTeacherStats = (req: AuthRequest, res: Response) => {
         `, userId) as any;
         const activeStudents = activeStudentsRow?.count ?? 0;
 
-        const assignmentsDueRow = db.get(`
+        const assignmentsDueRow = await db.get(`
             SELECT COUNT(*) as count 
             FROM assignments 
             WHERE teacher_id = ? AND due_date > datetime('now') AND status = 'published'
         `, userId) as any;
         const assignmentsDue = assignmentsDueRow?.count ?? 0;
 
-        const avgScoreRow = db.get(`
+        const avgScoreRow = await db.get(`
             SELECT AVG(aa.score) as avg 
             FROM assignment_attempts aa
             JOIN assignments a ON aa.assignment_id = a.id
@@ -79,7 +79,7 @@ const RECENT_SESSIONS_WINDOW = 10;
 
 // ── Controller ────────────────────────────────────────────────────────────────
 
-export const getInsightsNeedsAttention = (req: AuthRequest, res: Response) => {
+export const getInsightsNeedsAttention = async (req: AuthRequest, res: Response) => {
     const teacherId = req.user!.id;
     const isDemo = DEMO_USER_IDS.has(teacherId);
     
@@ -176,7 +176,7 @@ export const getInsightsNeedsAttention = (req: AuthRequest, res: Response) => {
         // 1. OVERDUE ASSIGNMENTS
         // Assignments with due_date in the past and status 'published'
         // Join with assignment_attempts to see if ANY student has submitted
-        const overdue = db.all(`
+        const overdue = await db.all(`
             SELECT a.id, a.title, a.due_date, c.name as className
             FROM assignments a
             JOIN classes c ON a.class_id = c.id
@@ -185,8 +185,8 @@ export const getInsightsNeedsAttention = (req: AuthRequest, res: Response) => {
               AND a.status = 'published'
         `, teacherId);
 
-        overdue.forEach(asgn => {
-            const attemptSummary = db.get(`
+        overdue.forEach(async asgn => {
+            const attemptSummary = await db.get(`
                 SELECT COUNT(*) as total, 
                        SUM(CASE WHEN status = 'submitted' THEN 1 ELSE 0 END) as submitted
                 FROM assignment_attempts
@@ -206,7 +206,7 @@ export const getInsightsNeedsAttention = (req: AuthRequest, res: Response) => {
         });
 
         // 2. LOW SCORES
-        const lowScoreAssignments = db.all(`
+        const lowScoreAssignments = await db.all(`
             SELECT a.id, a.title, c.name as className, AVG(aa.score) as avgScore
             FROM assignments a
             JOIN classes c ON a.class_id = c.id
@@ -229,7 +229,7 @@ export const getInsightsNeedsAttention = (req: AuthRequest, res: Response) => {
         });
 
         // 3. WEAK TOPICS
-        const activeStudents = db.all(`
+        const activeStudents = await db.all(`
             SELECT DISTINCT e.student_id, u.name as studentName, c.name as className
             FROM enrollments e
             JOIN classes c ON e.class_id = c.id
@@ -237,9 +237,9 @@ export const getInsightsNeedsAttention = (req: AuthRequest, res: Response) => {
             WHERE c.teacher_id = ? AND e.status = 'active'
         `, teacherId) as any[];
 
-        activeStudents.forEach(row => {
+        activeStudents.forEach(async row => {
             // Get last N sessions for this student
-            const sessions = db.all(`
+            const sessions = await db.all(`
                 SELECT results FROM game_sessions 
                 WHERE student_id = ? 
                 ORDER BY played_at DESC 
@@ -365,15 +365,15 @@ const toMessageDto = (row: TeacherConversationMessageRow) => ({
     createdAt: row.created_at,
 });
 
-const getOwnedConversation = (teacherId: string, conversationId: string): TeacherConversationRow | undefined => {
-    return db.get(
-        `SELECT * FROM teacher_conversations WHERE id = ? AND teacher_id = ?`,
-        conversationId,
-        teacherId
-    ) as TeacherConversationRow | undefined;
+const getOwnedConversation = async (teacherId: string, conversationId: string): Promise<TeacherConversationRow | undefined> => {
+    return await db.get(
+            `SELECT * FROM teacher_conversations WHERE id = ? AND teacher_id = ?`,
+            conversationId,
+            teacherId
+        ) as TeacherConversationRow | undefined;
 };
 
-export const listTeacherCopilotConversations = (req: AuthRequest, res: Response) => {
+export const listTeacherCopilotConversations = async (req: AuthRequest, res: Response) => {
     const teacherId = req.user!.id;
     const classId = (req.query.classId as string | undefined) ?? undefined;
     const studentId = (req.query.studentId as string | undefined) ?? undefined;
@@ -394,7 +394,7 @@ export const listTeacherCopilotConversations = (req: AuthRequest, res: Response)
 
         sql += ` ORDER BY updated_at DESC, created_at DESC`;
 
-        const rows = db.all(sql, ...params) as TeacherConversationRow[];
+        const rows = await db.all(sql, ...params) as TeacherConversationRow[];
         res.json(rows.map(toConversationDto));
     } catch (error) {
         console.error('Error listing teacher copilot conversations:', error);
@@ -402,7 +402,7 @@ export const listTeacherCopilotConversations = (req: AuthRequest, res: Response)
     }
 };
 
-export const createTeacherCopilotConversation = (req: AuthRequest, res: Response) => {
+export const createTeacherCopilotConversation = async (req: AuthRequest, res: Response) => {
     const teacherId = req.user!.id;
     const { classId, studentId, title } = req.body ?? {};
     const isDemoTeacher = DEMO_USER_IDS.has(teacherId);
@@ -428,11 +428,11 @@ export const createTeacherCopilotConversation = (req: AuthRequest, res: Response
                 }
                 validatedDemoClass = demoClass;
             } else {
-                const classRow = db.get(
-                    `SELECT id FROM classes WHERE id = ? AND teacher_id = ?`,
-                    normalizedClassId,
-                    teacherId
-                );
+                const classRow = await db.get(
+                                    `SELECT id FROM classes WHERE id = ? AND teacher_id = ?`,
+                                    normalizedClassId,
+                                    teacherId
+                                );
                 if (!classRow) {
                     return res.status(400).json({ error: 'Invalid classId for this teacher' });
                 }
@@ -474,17 +474,17 @@ export const createTeacherCopilotConversation = (req: AuthRequest, res: Response
                     }
                 }
             } else {
-                const student = db.get(`SELECT id FROM users WHERE id = ? AND role = 'student'`, normalizedStudentId);
+                const student = await db.get(`SELECT id FROM users WHERE id = ? AND role = 'student'`, normalizedStudentId);
                 if (!student) {
                     return res.status(400).json({ error: 'Invalid studentId' });
                 }
 
                 if (normalizedClassId) {
-                    const enrolled = db.get(
-                        `SELECT id FROM enrollments WHERE class_id = ? AND student_id = ? AND status = 'active'`,
-                        normalizedClassId,
-                        normalizedStudentId
-                    );
+                    const enrolled = await db.get(
+                                            `SELECT id FROM enrollments WHERE class_id = ? AND student_id = ? AND status = 'active'`,
+                                            normalizedClassId,
+                                            normalizedStudentId
+                                        );
                     if (!enrolled) {
                         return res.status(400).json({ error: 'studentId is not active in classId' });
                     }
@@ -495,45 +495,45 @@ export const createTeacherCopilotConversation = (req: AuthRequest, res: Response
         if (isDemoTeacher) {
             if (validatedDemoClass) {
                 // Demo classes live in memory. Mirror validated rows into SQLite to satisfy FK constraints.
-                db.run(
-                    `INSERT OR IGNORE INTO classes (id, name, subject, teacher_id, join_code, schedule_time)
+                await db.run(
+                                    `INSERT OR IGNORE INTO classes (id, name, subject, teacher_id, join_code, schedule_time)
                      VALUES (?, ?, ?, ?, ?, ?)`,
-                    String(validatedDemoClass.id),
-                    validatedDemoClass.name,
-                    validatedDemoClass.subject ?? 'General',
-                    teacherId,
-                    validatedDemoClass.joinCode,
-                    validatedDemoClass.scheduleTime ?? null
-                );
+                                    String(validatedDemoClass.id),
+                                    validatedDemoClass.name,
+                                    validatedDemoClass.subject ?? 'General',
+                                    teacherId,
+                                    validatedDemoClass.joinCode,
+                                    validatedDemoClass.scheduleTime ?? null
+                                );
             }
 
             if (validatedDemoStudent) {
-                db.run(
-                    `INSERT OR IGNORE INTO users (id, name, email, role)
+                await db.run(
+                                    `INSERT OR IGNORE INTO users (id, name, email, role)
                      VALUES (?, ?, ?, 'student')`,
-                    String(validatedDemoStudent.id),
-                    validatedDemoStudent.name,
-                    validatedDemoStudent.email
-                );
+                                    String(validatedDemoStudent.id),
+                                    validatedDemoStudent.name,
+                                    validatedDemoStudent.email
+                                );
             }
         }
 
         const now = new Date().toISOString();
         const id = createId('tcv');
 
-        db.run(
-            `INSERT INTO teacher_conversations (id, teacher_id, class_id, student_id, title, created_at, updated_at, last_message_at)
+        await db.run(
+                    `INSERT INTO teacher_conversations (id, teacher_id, class_id, student_id, title, created_at, updated_at, last_message_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, NULL)`,
-            id,
-            teacherId,
-            normalizedClassId ?? null,
-            normalizedStudentId ?? null,
-            title ?? null,
-            now,
-            now
-        );
+                    id,
+                    teacherId,
+                    normalizedClassId ?? null,
+                    normalizedStudentId ?? null,
+                    title ?? null,
+                    now,
+                    now
+                );
 
-        const created = db.get(`SELECT * FROM teacher_conversations WHERE id = ?`, id) as TeacherConversationRow;
+        const created = await db.get(`SELECT * FROM teacher_conversations WHERE id = ?`, id) as TeacherConversationRow;
         res.status(201).json(toConversationDto(created));
     } catch (error) {
         console.error('Error creating teacher copilot conversation:', error);
@@ -541,7 +541,7 @@ export const createTeacherCopilotConversation = (req: AuthRequest, res: Response
     }
 };
 
-export const listTeacherCopilotMessages = (req: AuthRequest, res: Response) => {
+export const listTeacherCopilotMessages = async (req: AuthRequest, res: Response) => {
     const teacherId = req.user!.id;
     const conversationId = req.params.id;
 
@@ -551,10 +551,10 @@ export const listTeacherCopilotMessages = (req: AuthRequest, res: Response) => {
             return res.status(404).json({ error: 'Conversation not found' });
         }
 
-        const rows = db.all(
-            `SELECT * FROM teacher_conversation_messages WHERE conversation_id = ? ORDER BY created_at ASC`,
-            conversationId
-        ) as TeacherConversationMessageRow[];
+        const rows = await db.all(
+                    `SELECT * FROM teacher_conversation_messages WHERE conversation_id = ? ORDER BY created_at ASC`,
+                    conversationId
+                ) as TeacherConversationMessageRow[];
 
         res.json(rows.map(toMessageDto));
     } catch (error) {
@@ -563,7 +563,7 @@ export const listTeacherCopilotMessages = (req: AuthRequest, res: Response) => {
     }
 };
 
-export const appendTeacherCopilotMessage = (req: AuthRequest, res: Response) => {
+export const appendTeacherCopilotMessage = async (req: AuthRequest, res: Response) => {
     const teacherId = req.user!.id;
     const conversationId = req.params.id;
     const { role, content, intent, source, metadata } = req.body ?? {};
@@ -586,27 +586,27 @@ export const appendTeacherCopilotMessage = (req: AuthRequest, res: Response) => 
         const now = new Date().toISOString();
         const metadataJson = metadata ? JSON.stringify(metadata) : null;
 
-        db.run(
-            `INSERT INTO teacher_conversation_messages (id, conversation_id, role, content, intent, source, metadata_json, created_at)
+        await db.run(
+                    `INSERT INTO teacher_conversation_messages (id, conversation_id, role, content, intent, source, metadata_json, created_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-            id,
-            conversationId,
-            role,
-            content,
-            intent ?? null,
-            source ?? null,
-            metadataJson,
-            now
-        );
+                    id,
+                    conversationId,
+                    role,
+                    content,
+                    intent ?? null,
+                    source ?? null,
+                    metadataJson,
+                    now
+                );
 
-        db.run(
-            `UPDATE teacher_conversations SET updated_at = ?, last_message_at = ? WHERE id = ?`,
-            now,
-            now,
-            conversationId
-        );
+        await db.run(
+                    `UPDATE teacher_conversations SET updated_at = ?, last_message_at = ? WHERE id = ?`,
+                    now,
+                    now,
+                    conversationId
+                );
 
-        const created = db.get(`SELECT * FROM teacher_conversation_messages WHERE id = ?`, id) as TeacherConversationMessageRow;
+        const created = await db.get(`SELECT * FROM teacher_conversation_messages WHERE id = ?`, id) as TeacherConversationMessageRow;
         res.status(201).json(toMessageDto(created));
     } catch (error) {
         console.error('Error appending teacher copilot message:', error);
@@ -614,7 +614,7 @@ export const appendTeacherCopilotMessage = (req: AuthRequest, res: Response) => 
     }
 };
 
-export const updateTeacherCopilotConversationTitle = (req: AuthRequest, res: Response) => {
+export const updateTeacherCopilotConversationTitle = async (req: AuthRequest, res: Response) => {
     const teacherId = req.user!.id;
     const conversationId = req.params.id;
     const { title } = req.body ?? {};
@@ -632,14 +632,14 @@ export const updateTeacherCopilotConversationTitle = (req: AuthRequest, res: Res
         }
 
         const now = new Date().toISOString();
-        db.run(
-            `UPDATE teacher_conversations SET title = ?, updated_at = ? WHERE id = ?`,
-            trimmedTitle,
-            now,
-            conversationId
-        );
+        await db.run(
+                    `UPDATE teacher_conversations SET title = ?, updated_at = ? WHERE id = ?`,
+                    trimmedTitle,
+                    now,
+                    conversationId
+                );
 
-        const updated = db.get(`SELECT * FROM teacher_conversations WHERE id = ?`, conversationId) as TeacherConversationRow;
+        const updated = await db.get(`SELECT * FROM teacher_conversations WHERE id = ?`, conversationId) as TeacherConversationRow;
         res.json(toConversationDto(updated));
     } catch (error) {
         console.error('Error updating teacher copilot conversation title:', error);
@@ -647,7 +647,7 @@ export const updateTeacherCopilotConversationTitle = (req: AuthRequest, res: Res
     }
 };
 
-export const deleteTeacherCopilotConversation = (req: AuthRequest, res: Response) => {
+export const deleteTeacherCopilotConversation = async (req: AuthRequest, res: Response) => {
     const teacherId = req.user!.id;
     const conversationId = req.params.id;
 
@@ -658,15 +658,15 @@ export const deleteTeacherCopilotConversation = (req: AuthRequest, res: Response
         }
 
         // Delete messages first (in case there is no cascade defined on the FK)
-        db.run(
-            `DELETE FROM teacher_conversation_messages WHERE conversation_id = ?`,
-            conversationId
-        );
+        await db.run(
+                    `DELETE FROM teacher_conversation_messages WHERE conversation_id = ?`,
+                    conversationId
+                );
 
-        db.run(
-            `DELETE FROM teacher_conversations WHERE id = ?`,
-            conversationId
-        );
+        await db.run(
+                    `DELETE FROM teacher_conversations WHERE id = ?`,
+                    conversationId
+                );
 
         res.status(204).send();
     } catch (error) {

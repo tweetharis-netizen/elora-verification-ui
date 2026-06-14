@@ -31,10 +31,10 @@ export interface TeacherClassContextData {
 const WEAK_TOPIC_MIN_FAILURES = 2;
 const RECENT_SESSIONS_WINDOW = 10;
 
-export const fetchTeacherClassContext = (
+export const fetchTeacherClassContext = async (
     teacherId: string,
     selectedClassId?: string | null
-): TeacherClassContextData => {
+): Promise<TeacherClassContextData> => {
     const isDemo = DEMO_USER_IDS.has(teacherId);
 
     const contextData: TeacherClassContextData = {
@@ -143,7 +143,7 @@ export const fetchTeacherClassContext = (
 
         classQuery += ` GROUP BY c.id`;
 
-        const classRows = db.all(classQuery, ...queryParams) as any[];
+        const classRows = await db.all(classQuery, ...queryParams) as any[];
         
         classRows.forEach((r) => {
             contextData.classes.push({
@@ -160,15 +160,15 @@ export const fetchTeacherClassContext = (
             const classIdsArray = Array.from(classIdsToTrack).map((id) => `'${id}'`).join(',');
             
             // 2. Fetch Assignments
-            const assignments = db.all(`
+            const assignments = await db.all(`
                 SELECT a.id, a.title, a.due_date as dueDate, a.class_id as classId, c.name as className
                 FROM assignments a
                 JOIN classes c ON a.class_id = c.id
                 WHERE a.teacher_id = ? AND a.status = 'published' AND a.class_id IN (${classIdsArray})
             `, teacherId) as any[];
 
-            assignments.forEach((asgn) => {
-                const attemptSummary = db.get(`
+            await Promise.all(assignments.map(async (asgn) => {
+                const attemptSummary = await db.get(`
                     SELECT COUNT(*) as total, 
                            SUM(CASE WHEN status = 'submitted' THEN 1 ELSE 0 END) as submitted
                     FROM assignment_attempts
@@ -187,10 +187,10 @@ export const fetchTeacherClassContext = (
                         totalCount: attemptSummary.total || 0,
                     });
                 }
-            });
+            }));
 
             // 3. Fetch Students Needing Attention (Weak Topics)
-            const activeStudents = db.all(`
+            const activeStudents = await db.all(`
                 SELECT DISTINCT e.student_id, u.name as studentName, c.name as className
                 FROM enrollments e
                 JOIN classes c ON e.class_id = c.id
@@ -198,8 +198,8 @@ export const fetchTeacherClassContext = (
                 WHERE c.teacher_id = ? AND e.status = 'active' AND e.class_id IN (${classIdsArray})
             `, teacherId) as any[];
 
-            activeStudents.forEach((row) => {
-                const sessions = db.all(`
+            await Promise.all(activeStudents.map(async (row) => {
+                const sessions = await db.all(`
                     SELECT results FROM game_sessions 
                     WHERE student_id = ? 
                     ORDER BY played_at DESC 
@@ -233,18 +233,18 @@ export const fetchTeacherClassContext = (
                         });
                     }
                 });
-            });
+            }));
         }
     }
 
     return contextData;
 };
 
-export const buildTeacherClassContextText = (
+export const buildTeacherClassContextText = async (
     teacherId: string,
     selectedClassId?: string | null
-): string => {
-    const data = fetchTeacherClassContext(teacherId, selectedClassId);
+): Promise<string> => {
+    const data = await fetchTeacherClassContext(teacherId, selectedClassId);
 
     if (data.classes.length === 0) {
         return `[System Note: The teacher currently has no classes configured or the selected class does not exist.]`;

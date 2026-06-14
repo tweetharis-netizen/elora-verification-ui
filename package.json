@@ -16,7 +16,8 @@
     "lint": "tsc --noEmit",
     "test:copilot": "tsx scripts/test-copilot-v3-behavior.mts && tsx scripts/test-student-modes.mts && tsx scripts/test-copilot-files.mts && tsx scripts/test-copilot-suggestions.mts && tsx scripts/test-copilot-artifacts.mts && tsx scripts/test-copilot-quick-actions.mts && tsx scripts/test-student-copilot-guardrails.mts && tsx scripts/test-student-copilot-review.mts && tsx scripts/test-reference-mentions.mts && tsx scripts/test-copilot-client-wiring.mts && tsx scripts/test-classroom-retrieval.mts",
     "predeploy:copilot": "npm run lint && npm run build && npm run test:copilot",
-    "test": "npm run test:copilot"
+    "test": "npm run test:copilot",
+    "postinstall": "npm run build"
   },
   "dependencies": {
     "@google/genai": "^1.29.0",

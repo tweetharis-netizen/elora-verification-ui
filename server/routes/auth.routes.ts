@@ -46,7 +46,19 @@ router.post('/login', async (req: Request, res: Response) => {
     }
 
     try {
-        // HARDCODED BYPASS FOR DEMO USERS
+        const user = sqliteDb.prepare('SELECT * FROM users WHERE email = ?').get(email) as any;
+        
+        // If user exists and has a password hash, actually check the password
+        if (user && user.password_hash) {
+            const isMatch = await bcrypt.compare(password, user.password_hash);
+            if (!isMatch) {
+                return res.status(401).json({ error: 'Invalid email or password' });
+            }
+            const token = jwt.sign({ id: user.id, role: user.role }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
+            return res.json({ id: user.id, name: user.name, email: user.email, role: user.role, token, is_verified: user.is_verified });
+        }
+
+        // HARDCODED BYPASS FOR DEMO USERS (Fallback if they haven't set a real password yet)
         const demoUsers: Record<string, any> = {
             'teacher@elora.com': { id: 'teacher_1', name: 'Ms. Sarah Jenkins', role: 'teacher', is_verified: 1 },
             'student@elora.com': { id: 'student_1', name: 'Leo Jenkins', role: 'student', is_verified: 1 },
@@ -59,19 +71,7 @@ router.post('/login', async (req: Request, res: Response) => {
             return res.json({ id: demoUser.id, name: demoUser.name, email, role: demoUser.role, token, is_verified: demoUser.is_verified });
         }
 
-        const user = sqliteDb.prepare('SELECT * FROM users WHERE email = ?').get(email) as any;
-        
-        if (!user || !user.password_hash) {
-            return res.status(401).json({ error: 'Invalid email or password' });
-        }
-
-        const isMatch = await bcrypt.compare(password, user.password_hash);
-        if (!isMatch) {
-            return res.status(401).json({ error: 'Invalid email or password' });
-        }
-
-        const token = jwt.sign({ id: user.id, role: user.role }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
-        res.json({ id: user.id, name: user.name, email: user.email, role: user.role, token, is_verified: user.is_verified });
+        return res.status(401).json({ error: 'Invalid email or password' });
     } catch (err: any) {
         console.error('Login error:', err);
         res.status(500).json({ error: 'Internal server error', details: err.message });
@@ -148,10 +148,26 @@ router.post('/reset-password', async (req: Request, res: Response) => {
     }
 
     try {
-        const user = sqliteDb.prepare('SELECT id FROM users WHERE email = ?').get(email) as any;
+        let user = sqliteDb.prepare('SELECT id FROM users WHERE email = ?').get(email) as any;
+        
+        // If not in DB but it's a demo user, insert them into DB so they have a real password!
         if (!user) {
-            // For prototype simplicity, return 404 if not found
-            return res.status(404).json({ error: 'No account found with this email' });
+            const demoUsers: Record<string, any> = {
+                'teacher@elora.com': { id: 'teacher_1', name: 'Ms. Sarah Jenkins', role: 'teacher', is_verified: 1 },
+                'student@elora.com': { id: 'student_1', name: 'Leo Jenkins', role: 'student', is_verified: 1 },
+                'parent@elora.com': { id: 'parent_1', name: 'David Jenkins', role: 'parent', is_verified: 1 }
+            };
+            const demoUser = demoUsers[email.toLowerCase()];
+            
+            if (demoUser) {
+                user = { id: demoUser.id };
+                sqliteDb.prepare(`
+                    INSERT INTO users (id, name, email, role, is_verified)
+                    VALUES (?, ?, ?, ?, ?)
+                `).run(demoUser.id, demoUser.name, email.toLowerCase(), demoUser.role, demoUser.is_verified);
+            } else {
+                return res.status(404).json({ error: 'No account found with this email' });
+            }
         }
 
         const salt = await bcrypt.genSalt(10);

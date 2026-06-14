@@ -15,6 +15,8 @@ import { UserRole } from '../auth/AuthContext';
 import { ShieldCheck, Mail } from 'lucide-react';
 import { settingsService } from '../services/settingsService';
 
+import { API_BASE } from '../services/dataService';
+
 const ROLE_LABELS: Record<UserRole, string> = {
     teacher: 'Teacher',
     student: 'Student',
@@ -39,7 +41,7 @@ export default function VerifyPage() {
         if (!passedEmail || resendStatus === 'loading') return;
         setResendStatus('loading');
         try {
-            const response = await fetch('/api/auth/resend-verification', {
+            const response = await fetch(`${API_BASE}/auth/resend-verification`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email: passedEmail }),

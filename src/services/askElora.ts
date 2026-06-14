@@ -1,6 +1,6 @@
 import { callEloraCopilot } from '../lib/api/eloraCopilotClient';
 import type { LLMMessage, UseCase, GuardianAuditEvent } from '../lib/llm/types';
-import { getAuthHeaders } from './dataService';
+import { getAuthHeaders, API_BASE } from './dataService';
 import { settingsService } from './settingsService';
 import { normalizeReferenceMentions, parseReferenceMentions } from '../lib/mentions/referenceMentions';
 import type { ReferenceMention, CopilotFileAttachment } from '../lib/llm/types';
@@ -153,7 +153,7 @@ const callLegacyAskEndpoint = async (payload: {
   fileAttachments?: CopilotFileAttachment[];
 }): Promise<string> => {
   const authHeaders = getAuthHeaders();
-  const response = await fetch('/api/ai/ask', {
+  const response = await fetch(`${API_BASE}/ai/ask`, {
     method: 'POST',
     headers: {
       ...authHeaders,

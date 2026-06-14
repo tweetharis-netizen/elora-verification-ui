@@ -28,6 +28,7 @@ import TeacherShellLayout from './components/layout/TeacherShellLayout';
 import OurStoryPage from './pages/OurStoryPage';
 import VerifyPage from './pages/VerifyPage';
 import ProtectedRoute from './components/ProtectedRoute';
+import { API_BASE } from './services/dataService';
 import StudentGamePage from './pages/StudentGamePage';
 import AuthGateDemoPage from './pages/AuthGateDemoPage';
 import SettingsPage from './pages/SettingsPage';
@@ -511,7 +512,7 @@ const PilotProgramSection = () => {
 
     setLoading(true);
     try {
-      const response = await fetch('/api/waitlist', {
+      const response = await fetch(`${API_BASE}/waitlist`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

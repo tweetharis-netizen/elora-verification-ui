@@ -5,6 +5,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { Turnstile } from '@marsidev/react-turnstile';
 import { useAuth, UserRole } from './auth/AuthContext';
 import { settingsService } from './services/settingsService';
+import { API_BASE } from './services/dataService';
 
 const DASHBOARD_PATHS: Record<UserRole, string> = {
     teacher: '/dashboard/teacher',
@@ -62,7 +63,7 @@ export default function Login() {
         const fallbackName = displayNameFromEmail(normalizedEmail);
 
         try {
-            const response = await fetch('/api/auth/login', {
+            const response = await fetch(`${API_BASE}/auth/login`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

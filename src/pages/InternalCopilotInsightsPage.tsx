@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
-import { getAuthHeaders } from '../services/dataService';
+import { getAuthHeaders, API_BASE } from '../services/dataService';
 
 type UseCaseSummaryRow = {
   useCase: string;
@@ -94,7 +94,7 @@ export default function InternalCopilotInsightsPage() {
         setLoading(true);
         setError(null);
 
-        const response = await fetch('/api/internal/copilot/insights', {
+        const response = await fetch(`${API_BASE}/internal/copilot/insights`, {
           headers: {
             ...getAuthHeaders(),
             'Content-Type': 'application/json',

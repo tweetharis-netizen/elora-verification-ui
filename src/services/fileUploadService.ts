@@ -1,4 +1,5 @@
 import type { CopilotFileAttachment } from '../lib/llm/types';
+import { API_BASE } from './dataService';
 
 export interface UploadResponse {
   success: boolean;
@@ -11,7 +12,7 @@ export const uploadCopilotFile = async (file: File): Promise<UploadResponse> => 
     const formData = new FormData();
     formData.append('file', file);
 
-    const response = await fetch('/api/files/upload', {
+    const response = await fetch(`${API_BASE}/files/upload`, {
       method: 'POST',
       body: formData,
       // Note: In a real app, you'd include auth headers here

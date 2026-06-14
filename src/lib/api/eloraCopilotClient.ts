@@ -1,4 +1,4 @@
-import { getAuthHeaders } from '../../services/dataService';
+import { getAuthHeaders, API_BASE } from '../../services/dataService';
 import type {
   CopilotFeedbackPayload,
   CopilotFeedbackRating,
@@ -17,7 +17,7 @@ export async function callEloraCopilot(params: {
 }): Promise<string> {
   const authHeaders = getAuthHeaders();
 
-  const response = await fetch(`/api/llm/${params.useCase}`, {
+  const response = await fetch(`${API_BASE}/llm/${params.useCase}`, {
     method: 'POST',
     headers: {
       ...authHeaders,
@@ -63,7 +63,7 @@ export async function sendCopilotFeedback(payload: {
 }): Promise<void> {
   try {
     const authHeaders = getAuthHeaders();
-    const response = await fetch('/api/copilot/feedback', {
+    const response = await fetch(`${API_BASE}/copilot/feedback`, {
       method: 'POST',
       headers: {
         ...authHeaders,

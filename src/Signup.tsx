@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { UserRole } from './auth/AuthContext';
+import { API_BASE } from './services/dataService';
 
 // Signup no longer receives setIsAuthenticated – auth state is managed by AuthContext.
 // The selected role is passed to /verify via navigation state so VerifyPage can pre-fill it.
@@ -31,7 +32,7 @@ export default function Signup() {
     };
 
     try {
-        const response = await fetch('/api/auth/signup', {
+        const response = await fetch(`${API_BASE}/auth/signup`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({

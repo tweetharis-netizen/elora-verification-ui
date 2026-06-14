@@ -1,3 +1,5 @@
+import { API_BASE } from './dataService';
+
 export interface StudentSuggestion {
     kind: 'practice_task' | 'mindset_nudge' | 'review_tip';
     title: string;
@@ -14,7 +16,7 @@ export async function getStudentSuggestion(
     recentPerformance: any
 ): Promise<StudentSuggestion> {
     try {
-        const response = await fetch('/api/elora/suggestions/student', {
+        const response = await fetch(`${API_BASE}/elora/suggestions/student`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',

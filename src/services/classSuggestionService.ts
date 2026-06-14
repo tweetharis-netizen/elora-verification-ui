@@ -12,6 +12,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { TeacherInsight } from './dataService';
+import { API_BASE } from './dataService';
 
 // ── Public types ──────────────────────────────────────────────────────────────
 
@@ -68,7 +69,7 @@ export async function getClassSupportSuggestion(
     insights: TeacherInsight[]
 ): Promise<ClassSuggestion> {
     try {
-        const response = await fetch('/api/elora/suggestions/class', {
+        const response = await fetch(`${API_BASE}/elora/suggestions/class`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',

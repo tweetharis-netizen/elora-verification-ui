@@ -13,6 +13,7 @@
 
 import rateLimit from 'express-rate-limit';
 import { Request, Response, NextFunction } from 'express';
+import { randomUUID } from 'crypto';
 
 // ── Rate Limiter Definitions ──────────────────────────────────────────────────
 
@@ -92,6 +93,14 @@ export function sanitizeInputs(req: Request, _res: Response, next: NextFunction)
             }
         }
     }
+    next();
+}
+
+/**
+ * Assigns a unique request ID to req.requestId.
+ */
+export function generateRequestId(req: Request, _res: Response, next: NextFunction): void {
+    (req as any).requestId = (req.headers['x-request-id'] as string) || randomUUID();
     next();
 }
 

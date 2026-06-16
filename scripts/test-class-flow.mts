@@ -38,14 +38,14 @@ async function runTest() {
   console.log('🧪  [test-class-flow] Starting end-to-end class flow test…');
 
   // ── 1. Insert dummy teacher ──────────────────────────────────────────────
-  sqliteDb.prepare(`
+  await sqliteDb.prepare(`
     INSERT INTO users (id, name, email, role, password_hash)
     VALUES (?, 'Test Teacher', ?, 'teacher', ?)
   `).run(teacherId, `teacher_${Date.now()}@elora-test.local`, hashPassword('testpw'));
   console.log(`  ✓ Created teacher: ${teacherId}`);
 
   // ── 2. Insert dummy student ──────────────────────────────────────────────
-  sqliteDb.prepare(`
+  await sqliteDb.prepare(`
     INSERT INTO users (id, name, email, role, password_hash)
     VALUES (?, 'Test Student', ?, 'student', ?)
   `).run(studentId, `student_${Date.now()}@elora-test.local`, hashPassword('testpw'));
@@ -56,14 +56,14 @@ async function runTest() {
   const rawCode  = 'ELR' + Math.random().toString(36).substring(2, 5).toUpperCase();
   const accessCode = String(rawCode).replace(/[^A-Z0-9]/g, '').trim().toUpperCase().substring(0, 6);
 
-  sqliteDb.prepare(`
+  await sqliteDb.prepare(`
     INSERT INTO classes (id, name, subject, teacher_id, join_code, access_code, schedule_time)
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `).run(classId, 'Test Class', 'Mathematics', teacherId, joinCode, accessCode, null);
   console.log(`  ✓ Created class: ${classId}  access_code="${accessCode}"`);
 
   // Verify the class really exists in the DB
-  const created = sqliteDb.prepare(`SELECT * FROM classes WHERE id = ?`).get(classId) as any;
+  const created = await sqliteDb.prepare(`SELECT * FROM classes WHERE id = ?`).get(classId) as any;
   if (!created) throw new Error(`SQL error: class ${classId} not found after INSERT`);
   if (created.access_code !== accessCode) {
     throw new Error(`SQL error: stored access_code "${created.access_code}" ≠ expected "${accessCode}"`);
@@ -71,7 +71,7 @@ async function runTest() {
 
   // ── 4. joinClass — student looks up class by that exact access_code ──────
   const cleanCode = sanitizeCode(accessCode); // simulates what the controller does
-  const found = sqliteDb
+  const found = await sqliteDb
     .prepare(`
       SELECT * FROM classes 
       WHERE UPPER(REPLACE(REPLACE(access_code, '-', ''), '\r', '')) = ? 
@@ -85,12 +85,12 @@ async function runTest() {
   console.log(`  ✓ joinClass lookup succeeded — found class "${found.name}" (id=${found.id})`);
 
   // ── 5. Enroll the student ─────────────────────────────────────────────────
-  sqliteDb.prepare(`
+  await sqliteDb.prepare(`
     INSERT INTO enrollments (id, class_id, student_id, status, joined_at, enrolled_at)
     VALUES (?, ?, ?, 'active', datetime('now'), datetime('now'))
   `).run(enrollId, found.id, studentId);
 
-  const enrollment = sqliteDb
+  const enrollment = await sqliteDb
     .prepare(`SELECT * FROM enrollments WHERE class_id = ? AND student_id = ?`)
     .get(found.id, studentId) as any;
 
@@ -103,7 +103,7 @@ async function runTest() {
   // Attempt to insert a class with the SAME access_code; must throw UNIQUE error
   let constraintViolated = false;
   try {
-    sqliteDb.prepare(`
+    await sqliteDb.prepare(`
       INSERT INTO classes (id, name, subject, teacher_id, join_code, access_code)
       VALUES ('dupe_test', 'Dupe Class', 'Science', ?, 'DUP-00', ?)
     `).run(teacherId, accessCode);
@@ -124,13 +124,13 @@ async function runTest() {
 
 // ─── cleanup ─────────────────────────────────────────────────────────────────
 
-function cleanup() {
+async function cleanup() {
   try {
-    sqliteDb.prepare(`DELETE FROM enrollments WHERE id = ?`).run(enrollId);
-    sqliteDb.prepare(`DELETE FROM classes     WHERE id = ?`).run(classId);
-    sqliteDb.prepare(`DELETE FROM users       WHERE id = ?`).run(teacherId);
-    sqliteDb.prepare(`DELETE FROM users       WHERE id = ?`).run(studentId);
-    sqliteDb.prepare(`DELETE FROM classes     WHERE id = 'dupe_test'`).run();
+    await sqliteDb.prepare(`DELETE FROM enrollments WHERE id = ?`).run(enrollId);
+    await sqliteDb.prepare(`DELETE FROM classes     WHERE id = ?`).run(classId);
+    await sqliteDb.prepare(`DELETE FROM users       WHERE id = ?`).run(teacherId);
+    await sqliteDb.prepare(`DELETE FROM users       WHERE id = ?`).run(studentId);
+    await sqliteDb.prepare(`DELETE FROM classes     WHERE id = 'dupe_test'`).run();
   } catch {
     // best-effort cleanup
   }
@@ -140,8 +140,8 @@ function cleanup() {
 
 runTest()
   .then(cleanup)
-  .catch((err) => {
+  .catch(async (err) => {
     console.error('\n❌  [TEST FAILED]', err.message ?? err);
-    cleanup();
+    await cleanup();
     process.exit(1);
   });

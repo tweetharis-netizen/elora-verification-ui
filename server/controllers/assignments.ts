@@ -225,9 +225,10 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
     VALUES (?, ?, ?, 'not_started', datetime('now'))
   `);
 
+  const requestId = (req as any).requestId;
   try {
-    executeTransaction(async () => {
-      insertAssignment.run(
+    await executeTransaction(async () => {
+      await insertAssignment.run(
         id,
         classId,
         teacherId,
@@ -250,7 +251,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
 
       for (const objective of normalizedObjectives) {
         if (!objective || typeof objective.id !== 'string' || typeof objective.text !== 'string') continue;
-        insertObjective.run(
+        await insertObjective.run(
           id,
           objective.id,
           objective.text,
@@ -262,7 +263,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
 
       for (const task of normalizedTasks) {
         if (!task || typeof task.id !== 'string' || typeof task.title !== 'string' || typeof task.description !== 'string') continue;
-        insertTask.run(
+        await insertTask.run(
           id,
           task.id,
           task.title,
@@ -275,12 +276,12 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
 
       for (const taskObjective of normalizedTaskObjectives) {
         if (!taskObjective || typeof taskObjective.taskId !== 'string' || typeof taskObjective.objectiveId !== 'string') continue;
-        insertTaskObjective.run(id, taskObjective.taskId, taskObjective.objectiveId);
+        await insertTaskObjective.run(id, taskObjective.taskId, taskObjective.objectiveId);
       }
 
       for (const attachment of normalizedAttachments) {
         if (!attachment || typeof attachment.id !== 'string' || typeof attachment.filename !== 'string') continue;
-        insertAttachment.run(
+        await insertAttachment.run(
           id,
           attachment.id,
           attachment.filename,
@@ -294,18 +295,35 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
                   `SELECT student_id FROM enrollments WHERE class_id = ? AND status = 'active'`
                 ).all(classId) as { student_id: string }[];
 
-        enrolled.forEach((student, index) => {
-          insertAttempt.run(
+        for (let index = 0; index < enrolled.length; index++) {
+          const student = enrolled[index];
+          await insertAttempt.run(
             `att_${Date.now()}_${student.student_id.slice(0,6)}_${index}`,
             id,
             student.student_id,
           );
-        });
+        }
       }
     });
 
-
-  } catch (error) {
+    console.log('[DB-WRITE-SUCCESS]', JSON.stringify({
+      requestId,
+      userId: teacherId,
+      table: 'assignments',
+      action: 'insert',
+      recordId: id,
+      timestamp: new Date().toISOString()
+    }));
+  } catch (error: any) {
+    console.error('[DB-WRITE-FAILURE]', JSON.stringify({
+      requestId,
+      userId: teacherId,
+      table: 'assignments',
+      action: 'insert',
+      recordId: id,
+      error: error.message || String(error),
+      timestamp: new Date().toISOString()
+    }));
     const message = error instanceof Error ? error.message : 'Failed to create assignment';
     return res.status(500).json({ error: message });
   }
@@ -392,25 +410,49 @@ export const uploadAssignmentAttachment = async (req: AuthRequest, res: Response
   await fs.writeFile(storagePath, uploadFile.buffer);
 
   if (!DEMO_USER_IDS.has(teacherId)) {
-    await sqliteDb.prepare(`
-      INSERT INTO assignment_attachments
-        (assignment_id, attachment_id, filename, mime_type, size_bytes, storage_path, uploaded_at)
-      VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
-      ON CONFLICT(assignment_id, attachment_id)
-      DO UPDATE SET
-        filename = excluded.filename,
-        mime_type = excluded.mime_type,
-        size_bytes = excluded.size_bytes,
-        storage_path = excluded.storage_path,
-        uploaded_at = excluded.uploaded_at
-    `).run(
-            assignmentId,
-            attachmentId,
-            uploadFile.originalname,
-            uploadFile.mimetype || null,
-            uploadFile.size,
-            storagePath,
-          );
+    const requestId = (req as any).requestId;
+    try {
+      await sqliteDb.prepare(`
+        INSERT INTO assignment_attachments
+          (assignment_id, attachment_id, filename, mime_type, size_bytes, storage_path, uploaded_at)
+        VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+        ON CONFLICT(assignment_id, attachment_id)
+        DO UPDATE SET
+          filename = excluded.filename,
+          mime_type = excluded.mime_type,
+          size_bytes = excluded.size_bytes,
+          storage_path = excluded.storage_path,
+          uploaded_at = excluded.uploaded_at
+      `).run(
+              assignmentId,
+              attachmentId,
+              uploadFile.originalname,
+              uploadFile.mimetype || null,
+              uploadFile.size,
+              storagePath,
+            );
+      console.log('[DB-WRITE-SUCCESS]', JSON.stringify({
+        requestId,
+        userId: teacherId,
+        table: 'assignment_attachments',
+        action: 'upsert',
+        recordId: attachmentId,
+        assignmentId,
+        timestamp: new Date().toISOString()
+      }));
+    } catch (error: any) {
+      console.error('[DB-WRITE-FAILURE]', JSON.stringify({
+        requestId,
+        userId: teacherId,
+        table: 'assignment_attachments',
+        action: 'upsert',
+        recordId: attachmentId,
+        assignmentId,
+        error: error.message || String(error),
+        timestamp: new Date().toISOString()
+      }));
+      return res.status(500).json({ error: 'Failed to upload attachment' });
+    }
   }
 
   return res.status(201).json({
@@ -442,31 +484,54 @@ export const publishAssignment = async (req: AuthRequest, res: Response) => {
     return res.json({ message: 'Already published' });
   }
 
-  await sqliteDb.prepare(
+  const requestId = (req as any).requestId;
+  try {
+    await executeTransaction(async () => {
+      await sqliteDb.prepare(
         `UPDATE assignments SET status = 'published' WHERE id = ?`
       ).run(id);
 
-  // Auto-create attempts for enrolled students not yet having one
-  const enrolled = await sqliteDb.prepare(
-      `SELECT student_id FROM enrollments WHERE class_id = ? AND status = 'active'`
-    ).all(assignment.class_id) as { student_id: string }[];
+      // Auto-create attempts for enrolled students not yet having one
+      const enrolled = await sqliteDb.prepare(
+        `SELECT student_id FROM enrollments WHERE class_id = ? AND status = 'active'`
+      ).all(assignment.class_id) as { student_id: string }[];
 
-  const insertAttempt = sqliteDb.prepare(`
-    INSERT OR IGNORE INTO assignment_attempts
-      (id, assignment_id, student_id, status, updated_at)
-    VALUES (?, ?, ?, 'not_started', datetime('now'))
-  `);
+      const insertAttempt = sqliteDb.prepare(`
+        INSERT OR IGNORE INTO assignment_attempts
+          (id, assignment_id, student_id, status, updated_at)
+        VALUES (?, ?, ?, 'not_started', datetime('now'))
+      `);
 
-  const insertMany = sqliteDb.transaction((students: { student_id: string }[]) => {
-    for (const s of students) {
-      insertAttempt.run(
-        `att_${Date.now()}_${s.student_id.slice(0,6)}_pub`,
-        id,
-        s.student_id
-      );
-    }
-  });
-  insertMany(enrolled);
+      for (let index = 0; index < enrolled.length; index++) {
+        const s = enrolled[index];
+        await insertAttempt.run(
+          `att_${Date.now()}_${s.student_id.slice(0,6)}_${index}_pub`,
+          id,
+          s.student_id
+        );
+      }
+    });
+
+    console.log('[DB-WRITE-SUCCESS]', JSON.stringify({
+      requestId,
+      userId: teacherId,
+      table: 'assignments',
+      action: 'publish',
+      recordId: id,
+      timestamp: new Date().toISOString()
+    }));
+  } catch (error: any) {
+    console.error('[DB-WRITE-FAILURE]', JSON.stringify({
+      requestId,
+      userId: teacherId,
+      table: 'assignments',
+      action: 'publish',
+      recordId: id,
+      error: error.message || String(error),
+      timestamp: new Date().toISOString()
+    }));
+    return res.status(500).json({ error: 'Failed to publish assignment' });
+  }
 
   res.json({ id, status: 'published' });
 };
@@ -755,19 +820,21 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
     return res.status(404).json({ error: 'Attempt not found' });
   }
 
-  await sqliteDb.prepare(`
-    UPDATE assignment_attempts
-    SET status = 'submitted',
-        best_session_id = ?,
-        score = ?,
-        submitted_at = datetime('now'),
-        updated_at = datetime('now')
-    WHERE id = ?
-  `).run(gameSessionId || null, score || null, attemptId);
+  const requestId = (req as any).requestId;
+  try {
+    await executeTransaction(async () => {
+      await sqliteDb.prepare(`
+        UPDATE assignment_attempts
+        SET status = 'submitted',
+            best_session_id = ?,
+            score = ?,
+            submitted_at = datetime('now'),
+            updated_at = datetime('now')
+        WHERE id = ?
+      `).run(gameSessionId || null, score || null, attemptId);
 
-  // Link game session to assignment and class for real users
-  if (gameSessionId && !DEMO_USER_IDS.has(studentId)) {
-    try {
+      // Link game session to assignment and class for real users
+      if (gameSessionId && !DEMO_USER_IDS.has(studentId)) {
         const attemptInfo = await sqliteDb.prepare(`
             SELECT aa.assignment_id, a.class_id 
             FROM assignment_attempts aa
@@ -782,9 +849,29 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
                 WHERE id = ?
             `).run(attemptInfo.assignment_id, attemptInfo.class_id, gameSessionId);
         }
-    } catch (error) {
-        console.error('Error updating game session linkage:', error);
-    }
+      }
+    });
+
+    console.log('[DB-WRITE-SUCCESS]', JSON.stringify({
+      requestId,
+      userId: studentId,
+      table: 'assignment_attempts',
+      action: 'update',
+      recordId: attemptId,
+      gameSessionId,
+      timestamp: new Date().toISOString()
+    }));
+  } catch (error: any) {
+    console.error('[DB-WRITE-FAILURE]', JSON.stringify({
+      requestId,
+      userId: studentId,
+      table: 'assignment_attempts',
+      action: 'update',
+      recordId: attemptId,
+      error: error.message || String(error),
+      timestamp: new Date().toISOString()
+    }));
+    return res.status(500).json({ error: 'Failed to submit assignment attempt' });
   }
 
   res.json({ success: true, attemptId, status: 'submitted', score });

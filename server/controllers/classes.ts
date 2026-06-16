@@ -99,7 +99,7 @@ export const getClasses = async (req: AuthRequest, res: Response) => {
     res.json(uiClasses);
 };
 
-export const createClass = (req: AuthRequest, res: Response) => {
+export const createClass = async (req: AuthRequest, res: Response) => {
     console.log("Create Class Payload:", req.body, "User:", req.user);
     const teacherId = req.user!.id;
     const { name, subject, scheduleTime } = req.body;
@@ -120,15 +120,32 @@ export const createClass = (req: AuthRequest, res: Response) => {
     const accessCode = String(rawCode).replace(/[^A-Z0-9]/g, '').trim().toUpperCase().substring(0, 6);
     const id = `class_${Date.now()}`;
 
+    const requestId = (req as any).requestId;
     try {
-        executeTransaction(async () => {
+        await executeTransaction(async () => {
             await sqliteDb.prepare(`
                 INSERT INTO classes (id, name, subject, teacher_id, join_code, access_code, schedule_time)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
             `).run(id, name, subjectValue, teacherId, joinCode, accessCode, scheduleTime || null);
         });
+        console.log('[DB-WRITE-SUCCESS]', JSON.stringify({
+            requestId,
+            userId: teacherId,
+            table: 'classes',
+            action: 'insert',
+            recordId: id,
+            timestamp: new Date().toISOString()
+        }));
     } catch (error: any) {
-        console.error("SQLite INSERT INTO classes failed:", error);
+        console.error('[DB-WRITE-FAILURE]', JSON.stringify({
+            requestId,
+            userId: teacherId,
+            table: 'classes',
+            action: 'insert',
+            recordId: id,
+            error: error.message || String(error),
+            timestamp: new Date().toISOString()
+        }));
         return res.status(500).json({ error: error.message });
     }
 
@@ -216,7 +233,11 @@ export const joinClass = async (req: AuthRequest, res: Response) => {
         } });
     }
 
-    const targetClass = await executeTransaction(async () => {
+    const requestId = (req as any).requestId;
+    let targetClass: any = null;
+    let enrollmentId: string | null = null;
+    try {
+        targetClass = await executeTransaction(async () => {
             const tc = await sqliteDb.prepare(`
             SELECT * FROM classes 
             WHERE UPPER(REPLACE(REPLACE(access_code, '-', ''), '\r', '')) = ? 
@@ -227,13 +248,37 @@ export const joinClass = async (req: AuthRequest, res: Response) => {
             const alreadyEnrolled = await sqliteDb.prepare(`SELECT * FROM enrollments WHERE class_id = ? AND student_id = ?`).get(tc.id, studentId);
             
             if (!alreadyEnrolled) {
+                enrollmentId = `enroll_${Date.now()}`;
                 await sqliteDb.prepare(`
                 INSERT INTO enrollments (id, class_id, student_id, status, joined_at, enrolled_at)
                 VALUES (?, ?, ?, 'active', datetime('now'), datetime('now'))
-            `).run(`enroll_${Date.now()}`, tc.id, studentId);
+            `).run(enrollmentId, tc.id, studentId);
             }
             return tc;
         });
+
+        if (enrollmentId) {
+            console.log('[DB-WRITE-SUCCESS]', JSON.stringify({
+                requestId,
+                userId: studentId,
+                table: 'enrollments',
+                action: 'insert',
+                recordId: enrollmentId,
+                classId: targetClass?.id,
+                timestamp: new Date().toISOString()
+            }));
+        }
+    } catch (error: any) {
+        console.error('[DB-WRITE-FAILURE]', JSON.stringify({
+            requestId,
+            userId: studentId,
+            table: 'enrollments',
+            action: 'insert',
+            error: error.message || String(error),
+            timestamp: new Date().toISOString()
+        }));
+        return res.status(500).json({ error: error.message });
+    }
 
     if (!targetClass) {
         return res.status(404).json({ message: 'Invalid access code. Please check and try again.' });

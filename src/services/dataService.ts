@@ -162,7 +162,7 @@ const requestJson = async <T>(url: string, init: RequestInit): Promise<T> => {
 
 // In production (Vercel), /api/* is handled by the serverless function on the
 // same domain. In local dev, Vite's proxy forwards /api/* to localhost:4000.
-export const API_BASE = import.meta.env.VITE_API_URL || '/api';
+export const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) || '/api';
 
 // ── Shared interfaces ─────────────────────────────────────────────────────────
 

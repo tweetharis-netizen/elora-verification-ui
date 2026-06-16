@@ -3,7 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import path from 'path';
 import helmet from 'helmet';
-import { globalRateLimiter, aiRateLimiter, waitlistRateLimiter, sanitizeInputs } from './middleware/security.js';
+import { globalRateLimiter, aiRateLimiter, waitlistRateLimiter, sanitizeInputs, generateRequestId } from './middleware/security.js';
 
 // Load environment variables from .env and .env.local
 dotenv.config();
@@ -79,6 +79,9 @@ app.use(cors({
 // 1 MB cap prevents large-payload DoS attacks.
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
+// ── Request ID Generator ──────────────────────────────────────────────────────
+app.use(generateRequestId);
 
 // ── Global Rate Limiter ───────────────────────────────────────────────────────
 app.use(globalRateLimiter);

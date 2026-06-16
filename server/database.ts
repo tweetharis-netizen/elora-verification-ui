@@ -348,9 +348,16 @@ function polyfillResult(res: any) {
   return res || [];
 }
 
+export const translateSql = (query: string): string => {
+    return query
+        .replace(/datetime\('now'\)/gi, 'CURRENT_TIMESTAMP')
+        .replace(/datetime\('now',\s*'(-?\d+)\s+days'\)/gi, "(CURRENT_TIMESTAMP + INTERVAL '$1 days')");
+};
+
 const mapParams = (query: string) => {
+    const translated = translateSql(query);
     let i = 1;
-    return query.replace(/\?/g, () => `$${i++}`);
+    return translated.replace(/\?/g, () => `$${i++}`);
 }
 
 export const sqliteDb = {
@@ -372,7 +379,8 @@ export const sqliteDb = {
         };
     },
     exec: async (query: string): Promise<any> => {
-        return await sql.unsafe(query);
+        const translated = translateSql(query);
+        return await sql.unsafe(translated);
     },
     transaction: (fn: any) => {
         return async (...args: any[]) => {

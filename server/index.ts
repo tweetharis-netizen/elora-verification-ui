@@ -89,13 +89,12 @@ app.use(globalRateLimiter);
 // ── Input Sanitisation ────────────────────────────────────────────────────────
 app.use(sanitizeInputs);
 
-// Routes
+// ── API Route Declarations ───────────────────────────────────────────────────
 app.use('/api/teacher', teacherRoutes);
 app.use('/api/classes', classesRoutes);
 app.use('/api/assignments', assignmentsRoutes);
 app.use('/api/student', studentsRoutes);
 app.use('/api/parent', parentsRoutes);
-// AI routes: 30 req / 10 min — stops API key drain from scrapers
 app.use('/api/ai', aiRateLimiter, aiRoutes);
 app.use('/api/llm', aiRateLimiter, llmRoutes);
 app.use('/api/copilot', copilotFeedbackRoutes);
@@ -104,7 +103,6 @@ app.use('/api/elora', eloraRoutes);
 app.use('/api', geminiRoutes);
 app.use('/api/notifications', notificationsRoutes);
 app.use('/api/auth', authRoutes);
-// Waitlist: 3 req / hr — prevents inbox spam flood
 app.use('/api/waitlist', waitlistRateLimiter, waitlistRoutes);
 app.use('/api/files', filesRoutes);
 app.use('/api/standards', standardsRoutes);
@@ -113,19 +111,40 @@ app.use('/api/practice', aiRateLimiter, practiceRoutes);
 app.use('/api/analytics', aiRateLimiter, analyticsRoutes);
 app.use('/api/messages', aiRateLimiter, messagesRoutes);
 
-// ── Serve React Frontend in Production ───────────────────────────────────────
-// In production (Render), serve the static files from the 'dist' directory.
-if (process.env.NODE_ENV === 'production') {
-    const distPath = path.join(process.cwd(), 'dist');
-    app.use(express.static(distPath));
+// ── API 404 Handler ──────────────────────────────────────────────────────────
+app.all('/api/*', (req, res) => {
+    res.status(404).json({ error: `Not Found: ${req.method} ${req.path}` });
+});
 
-    // Handle SPA routing by returning index.html for all non-API GET requests
-    app.get('*', (req, res) => {
-        if (!req.path.startsWith('/api')) {
-            res.sendFile(path.join(distPath, 'index.html'));
-        }
+// ── API Global Error Handler ──────────────────────────────────────────────────
+app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    console.error('API Error:', err);
+    const requestId = (req as any).requestId;
+    const userId = (req as any).user?.id || 'anonymous';
+    
+    console.error('[API-ERROR]', JSON.stringify({
+        requestId,
+        userId,
+        path: req.path,
+        method: req.method,
+        error: err.message || String(err),
+        timestamp: new Date().toISOString()
+    }));
+
+    res.status(500).json({ 
+        error: 'Internal Server Error',
+        details: err.message || String(err)
     });
-}
+});
+
+// ── Static File Serving ──────────────────────────────────────────────────────
+const distPath = path.join(process.cwd(), 'dist');
+app.use(express.static(distPath));
+
+// ── SPA Catch-All Route ──────────────────────────────────────────────────────
+app.get('*', (req, res) => {
+    res.sendFile(path.join(distPath, 'index.html'));
+});
 
 app.listen(Number(PORT), '0.0.0.0', () => {
     console.log(`Server is running on http://localhost:${PORT}`);

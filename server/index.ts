@@ -138,12 +138,12 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
 });
 
 // ── Static File Serving ──────────────────────────────────────────────────────
-const distPath = path.join(process.cwd(), 'dist');
+const distPath = path.resolve(process.cwd(), 'dist');
 app.use(express.static(distPath));
 
 // ── SPA Catch-All Route ──────────────────────────────────────────────────────
 app.get('*', (req, res) => {
-    res.sendFile(path.join(distPath, 'index.html'));
+    res.sendFile(path.resolve(distPath, 'index.html'));
 });
 
 app.listen(Number(PORT), '0.0.0.0', () => {

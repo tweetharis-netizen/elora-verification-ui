@@ -1,8 +1,8 @@
-import { Response } from 'express';
+import { Response, Request } from 'express';
+import { randomUUID } from 'crypto';
 import { db as mockDb } from '../db.js';
 import { db, DEMO_USER_IDS } from '../database.js';
 import { AuthRequest } from '../middleware/auth.js';
-import { supabase } from '../supabase.js';
 
 export const getTeacherStats = async (req: AuthRequest, res: Response) => {
     const userId = req.user!.id;
@@ -724,16 +724,13 @@ export const createTeacherHint = async (req: Request, res: Response) => {
             return res.status(400).json({ error: 'Missing required fields' });
         }
 
-        const { error: insertError } = await supabase.from('teacher_hints').insert({
-            student_id: studentId,
-            teacher_id: teacherId,
-            hint_text: overrideText
+        mockDb.activeTeacherHints.push({
+            id: randomUUID(),
+            studentId,
+            teacherId,
+            overrideText,
+            timestamp: new Date().toISOString()
         });
-
-        if (insertError) {
-            console.error('Failed to insert teacher hint into Supabase:', insertError);
-            throw new Error('Database insertion failed');
-        }
 
         res.json({ success: true });
     } catch (error) {

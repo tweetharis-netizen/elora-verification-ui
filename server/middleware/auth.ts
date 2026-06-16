@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { db, UserRole, User } from '../db.js';
-import { sqliteDb } from '../database.js';
+import { supabase } from '../supabase.js';
 
 export interface AuthRequest extends Request {
     user?: User;
@@ -22,21 +22,37 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
     // 2. Fall back to SQLite/Postgres for real users
     if (!user) {
         try {
-            const sqliteUser = userRoleHeader 
-                ? await sqliteDb.prepare('SELECT * FROM users WHERE LOWER(id) = LOWER(?) AND LOWER(role) = LOWER(?)').get(userId, userRoleHeader) as any
-                : await sqliteDb.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
+            let supabaseUser;
+            if (userRoleHeader) {
+                const { data, error } = await supabase
+                    .from('users')
+                    .select('*')
+                    .ilike('id', userId)
+                    .ilike('role', userRoleHeader)
+                    .single();
+                if (error && error.code !== 'PGRST116') throw error;
+                supabaseUser = data;
+            } else {
+                const { data, error } = await supabase
+                    .from('users')
+                    .select('*')
+                    .eq('id', userId)
+                    .single();
+                if (error && error.code !== 'PGRST116') throw error;
+                supabaseUser = data;
+            }
                 
-            if (sqliteUser) {
-                if (sqliteUser.is_verified === 0) {
+            if (supabaseUser) {
+                if (supabaseUser.is_verified === 0 || supabaseUser.is_verified === false) {
                     res.status(403).json({ error: 'Please verify your email address before accessing the dashboard.' });
                     return;
                 }
                 user = {
-                    id: sqliteUser.id,
-                    name: sqliteUser.name,
-                    email: sqliteUser.email,
-                    role: sqliteUser.role as UserRole,
-                    createdAt: sqliteUser.created_at,
+                    id: supabaseUser.id,
+                    name: supabaseUser.name,
+                    email: supabaseUser.email,
+                    role: supabaseUser.role as UserRole,
+                    createdAt: supabaseUser.created_at,
                     lastActive: 'Today',
                 };
             }
@@ -69,9 +85,15 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
         };
 
         // Ensure FK-dependent writes (e.g. conversation records) do not fail.
-        await sqliteDb.prepare(
-                    `INSERT OR IGNORE INTO users (id, name, email, role) VALUES (?, ?, ?, ?)`
-                ).run(user.id, user.name, user.email, user.role);
+        try {
+            const { error } = await supabase.from('users').upsert(
+                { id: user.id, name: user.name, email: user.email, role: user.role },
+                { onConflict: 'id' }
+            );
+            if (error) throw error;
+        } catch (err) {
+            console.error('[Auth Error] Failed to auto-provision fallback user:', err);
+        }
     }
 
     req.user = user;
@@ -92,7 +114,9 @@ export const requireRole = (role: UserRole) => {
         // Re-fetch the authoritative role directly from SQLite using the verified user id.
         if (req.user?.id) {
             try {
-                const dbUser = await sqliteDb.prepare('SELECT role FROM users WHERE id = ?').get(req.user.id) as { role: string } | undefined;
+                const { data: dbUser, error } = await supabase.from('users').select('role').eq('id', req.user.id).single();
+                if (error && error.code !== 'PGRST116') throw error;
+
                 if (dbUser?.role && dbUser.role.toLowerCase().trim() === expectedRole) {
                     console.log(`[requireRole] Fallback: header role '${req.user.role}' overridden by DB role '${dbUser.role}' for user ${req.user.id}`);
                     req.user.role = dbUser.role.toLowerCase().trim() as UserRole;

@@ -309,8 +309,10 @@ router.get('/insights', requireAuth, requireRole('teacher'), async (req: any, re
     }
 });
 
+import * as crypto from 'crypto';
+
 // ── POST /api/analytics/track ────────────────────────────────────────────────
-router.post('/track', requireAuth, async (req: any, res: any) => {
+router.post('/track', requireAuth, (req: any, res: any) => {
     try {
         const { eventName, userId, role, metadata } = req.body;
         
@@ -318,20 +320,19 @@ router.post('/track', requireAuth, async (req: any, res: any) => {
             return res.status(400).json({ error: 'Missing required fields' });
         }
 
-        const { error: insertError } = await supabase.from('analytics_events').insert({
-            event_name: eventName,
-            user_id: userId,
+        const newEvent = {
+            id: crypto.randomUUID(),
+            eventName,
+            userId,
             role: role || req.user?.role || 'unknown',
-            metadata: metadata || {}
-        });
+            metadata: metadata || {},
+            timestamp: new Date().toISOString()
+        };
 
-        if (insertError) {
-            console.error('Failed to track analytics event in Supabase:', insertError);
-            throw new Error('Database insertion failed');
-        }
+        db.analyticsEvents.push(newEvent);
         
         // Non-blocking response
-        res.status(202).json({ success: true });
+        res.status(202).json({ success: true, id: newEvent.id });
     } catch (error: any) {
         console.error('[analytics/track] Error:', error);
         res.status(500).json({ error: 'Failed to track event' });
@@ -339,7 +340,7 @@ router.post('/track', requireAuth, async (req: any, res: any) => {
 });
 
 // ── POST /api/analytics/feedback ─────────────────────────────────────────────
-router.post('/feedback', requireAuth, async (req: any, res: any) => {
+router.post('/feedback', requireAuth, (req: any, res: any) => {
     try {
         const { messageId, rating, context } = req.body;
         
@@ -347,20 +348,18 @@ router.post('/feedback', requireAuth, async (req: any, res: any) => {
             return res.status(400).json({ error: 'Missing messageId or rating' });
         }
 
-        const { error: insertError } = await supabase.from('copilot_feedback').insert({
-            message_id: messageId,
-            user_id: req.user?.id,
+        const newFeedback = {
+            id: crypto.randomUUID(),
+            messageId,
             rating: String(rating),
-            context: context || ''
-        });
+            context: context || '',
+            timestamp: new Date().toISOString()
+        };
 
-        if (insertError) {
-            console.error('Failed to submit copilot feedback to Supabase:', insertError);
-            throw new Error('Database insertion failed');
-        }
+        db.copilotFeedbacks.push(newFeedback);
         
         // Non-blocking response
-        res.status(202).json({ success: true });
+        res.status(202).json({ success: true, id: newFeedback.id });
     } catch (error: any) {
         console.error('[analytics/feedback] Error:', error);
         res.status(500).json({ error: 'Failed to submit feedback' });

@@ -1,7 +1,6 @@
 import { Request, Response } from 'express';
 import { randomUUID } from 'crypto';
 import { db } from '../db.js';
-import { supabase } from '../supabase.js';
 import { DEFAULT_USE_CASE_BY_ROLE, isUseCase } from '../../src/lib/llm/config.js';
 import { llmRouter, LLMTemporarilyUnavailableError } from '../../src/lib/llm/router.js';
 import { classifySafety } from '../../src/lib/llm/safetyClassifier.js';
@@ -929,29 +928,15 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
 
     // TEACHER TELEMETRY PHASE 2: Context Override
     if (userRole === 'student') {
-      try {
-        const { data: hints, error: hintsError } = await supabase
-          .from('teacher_hints')
-          .select('*')
-          .eq('student_id', authUser.id)
-          .eq('resolved', false)
-          .limit(1);
-          
-        if (!hintsError && hints && hints.length > 0) {
-          const hint = hints[0];
-          messages.push({
-            role: 'system',
-            content: `CRITICAL: The student's teacher has provided the following guidance: '${hint.hint_text}'. You must naturally weave this advice into your next response to the student, mentioning that their teacher suggested it. Once delivered, mark the hint as resolved.`
-          });
-          
-          // Clear the consumed hint so it doesn't repeat indefinitely
-          await supabase
-            .from('teacher_hints')
-            .update({ resolved: true })
-            .eq('id', hint.id);
-        }
-      } catch (err) {
-        console.error('[askEloraHandler] Error checking teacher hints:', err);
+      const activeHintIndex = db.activeTeacherHints.findIndex(h => h.studentId === authUser.id);
+      if (activeHintIndex !== -1) {
+        const hint = db.activeTeacherHints[activeHintIndex];
+        messages.push({
+          role: 'system',
+          content: `CRITICAL: The student's teacher has provided the following guidance: '${hint.overrideText}'. You must naturally weave this advice into your next response to the student, mentioning that their teacher suggested it. Once delivered, mark the hint as resolved.`
+        });
+        // Clear the consumed hint so it doesn't repeat indefinitely
+        db.activeTeacherHints.splice(activeHintIndex, 1);
       }
     }
 

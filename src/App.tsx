@@ -11,7 +11,6 @@ import Signup from './Signup';
 import Login from './Login';
 import { Turnstile } from '@marsidev/react-turnstile';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import ResetPasswordPage from './pages/ResetPasswordPage';
 import TeacherDashboardPage from './pages/TeacherDashboardPage';
 import TeacherClassroomPage from './pages/TeacherClassroomPage';
 import TeacherCopilotPage from './pages/TeacherCopilotPage';
@@ -814,7 +813,6 @@ export default function App() {
         <Route path="/signup" element={<Signup />} />
         <Route path="/login" element={<Login />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/verify" element={<VerifyPage />} />
         <Route path="/our-story" element={<OurStoryPage />} />
         <Route element={<ProtectedRoute allowedRole="teacher" />}>

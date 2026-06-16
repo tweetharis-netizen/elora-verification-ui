@@ -664,8 +664,6 @@ export const deleteTeacherCopilotConversation = async (req: AuthRequest, res: Re
                     conversationId
                 );
 
-                );
-
         await db.run(
                     `DELETE FROM teacher_conversations WHERE id = ?`,
                     conversationId
@@ -715,7 +713,7 @@ export const getTeacherTelemetry = async (req: AuthRequest, res: Response) => {
     }
 };
 
-export const createTeacherHint = async (req: Request, res: Response) => {
+export const createTeacherHint = async (req: AuthRequest, res: Response) => {
     try {
         const { studentId, overrideText } = req.body;
         const teacherId = req.user?.id;
@@ -729,7 +727,7 @@ export const createTeacherHint = async (req: Request, res: Response) => {
             studentId,
             teacherId,
             overrideText,
-            timestamp: new Date().toISOString()
+            createdAt: new Date().toISOString()
         });
 
         res.json({ success: true });

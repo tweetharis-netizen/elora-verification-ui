@@ -3,7 +3,7 @@ import { useAuth } from '../auth/AuthContext';
 import posthog from 'posthog-js';
 
 export function useAnalytics() {
-    const { currentUser, token } = useAuth();
+    const { currentUser } = useAuth();
 
     useEffect(() => {
         if (currentUser) {
@@ -14,7 +14,7 @@ export function useAnalytics() {
     }, [currentUser]);
 
     const trackEvent = useCallback(async (eventName: string, metadata: Record<string, any> = {}) => {
-        if (!currentUser || !token) return;
+        if (!currentUser) return;
 
         // Track in PostHog
         posthog.capture(eventName, metadata);
@@ -24,7 +24,8 @@ export function useAnalytics() {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`
+                'x-user-id': currentUser.id,
+                'x-user-role': currentUser.role
             },
             body: JSON.stringify({
                 eventName,
@@ -35,17 +36,18 @@ export function useAnalytics() {
         }).catch(err => {
             console.error('[Analytics] Failed to track event:', err);
         });
-    }, [currentUser, token]);
+    }, [currentUser]);
 
     const submitFeedback = useCallback(async (messageId: string, rating: 'up' | 'down', context: string = '') => {
-        if (!token) return;
+        if (!currentUser) return;
 
         // Non-blocking fire-and-forget fetch
         fetch('/api/analytics/feedback', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`
+                'x-user-id': currentUser.id,
+                'x-user-role': currentUser.role
             },
             body: JSON.stringify({
                 messageId,
@@ -55,7 +57,7 @@ export function useAnalytics() {
         }).catch(err => {
             console.error('[Analytics] Failed to submit feedback:', err);
         });
-    }, [token]);
+    }, [currentUser]);
 
     return {
         trackEvent,

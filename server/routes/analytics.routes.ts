@@ -11,6 +11,7 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { db } from '../database.js';
+import { db as mockDb } from '../db.js';
 import { callModel } from '../llm/eloraLlmClient.js';
 import { supabase } from '../supabase.js';
 
@@ -126,93 +127,6 @@ router.get('/insights', requireAuth, requireRole('teacher'), async (req: any, re
                  ORDER BY s.created_at DESC
                  LIMIT 50`,
                           ) as any[]);
-
-        // 2. If no data, return fallback immediately (save an LLM call)
-        if (rows.length === 0) {
-            return res.json(buildFallbackInsights(classId));
-        }
-
-        // 3. Build a concise text summary for the LLM
-        const summaryLines = rows.map(r => {
-            const pct = Math.round((r.score / (r.total_questions || 3)) * 100);
-            return `- ${r.student_name ?? r.student_id}: ${pct}% on "${r.topic}" (${r.score}/${r.total_questions ?? 3})`;
-        });
-        const dataText = summaryLines.join('\n');
-
-        // 4. Call LLM
-        const systemPrompt = [
-            'You are an educational data analyst assistant for a classroom teacher.',
-            'Analyze these recent assessment scores from student practice sessions.',
-            'Identify struggling students or widespread topic misunderstandings.',
-            'Return ONLY a valid JSON array (no markdown, no prose) of 1-3 concise, actionable insights.',
-            'Each element must have exactly these fields:',
-            '  "type": one of "alert", "success", "info"',
-            '  "message": a 1-2 sentence actionable observation for the teacher',
-            '  "targetTopic": the main topic or student name this insight relates to',
-            'Use "alert" for problems, "success" for positive trends, "info" for neutral observations.',
-            'Be specific and mention student names or topics where relevant.',
-        ].join('\n');
-
-        const userPrompt = `Assessment data (last 7 days):\n${dataText}\n\nGenerate 1-3 actionable insights now.`;
-
-        let rawOutput: string;
-        try {
-            rawOutput = await callModel({
-                agentName: 'daily-synthesis', // reuse existing agent slot (fast, low-temperature)
-                messages: [
-                    { role: 'system', content: systemPrompt },
-                    { role: 'user', content: userPrompt },
-                ],
-                temperature: 0.25,
-                maxTokens: 600,
-                complexity: 'fast',
-            });
-        } catch (llmError) {
-            console.warn('[analytics/insights] LLM call failed, using rule-based fallback:', llmError);
-            rawOutput = '';
-        }
-
-        // 5. Parse and respond
-        const aiInsights = parseInsights(rawOutput, rows);
-        if (aiInsights.length === 0) {
-            // Rule-based fallback: derive simple insights from raw scores
-            const avgPct = rows.reduce((acc, r) => acc + Math.round((r.score / (r.total_questions || 3)) * 100), 0) / rows.length;
-            const ruleInsights: AiClassInsight[] = [];
-
-            if (avgPct < 60) {
-                ruleInsights.push({
-                    type: 'alert',
-                    message: `Class average is ${Math.round(avgPct)}% — below the 60% threshold. Consider scheduling a targeted review session.`,
-                    targetTopic: rows[0]?.topic ?? 'General',
-                });
-            } else if (avgPct >= 80) {
-                ruleInsights.push({
-                    type: 'success',
-                    message: `Strong performance overall — class average is ${Math.round(avgPct)}%. Students are showing solid understanding of recent material.`,
-                    targetTopic: rows[0]?.topic ?? 'General',
-                });
-            } else {
-                ruleInsights.push({
-                    type: 'info',
-                    message: `Class average is ${Math.round(avgPct)}% across ${rows.length} submissions in the last 7 days. Some students may benefit from additional practice.`,
-                    targetTopic: rows[0]?.topic ?? 'General',
-                });
-            }
-
-            // Flag any student below 50%
-            const struggling = rows.filter(r => Math.round((r.score / (r.total_questions || 3)) * 100) < 50);
-            if (struggling.length > 0) {
-                const s = struggling[0];
-                const pct = Math.round((s.score / (s.total_questions || 3)) * 100);
-                ruleInsights.push({
-                    type: 'alert',
-                    message: `${s.student_name ?? s.student_id} scored ${pct}% on "${s.topic}" — below the 50% threshold. They may need targeted support.`,
-                    targetTopic: s.topic ?? 'General',
-                    studentId: s.student_id,
-                    score: pct
-                });
-                          ) as any[]);
-
         // 2. If no data, return fallback immediately (save an LLM call)
         if (rows.length === 0) {
             return res.json(buildFallbackInsights(classId));
@@ -329,7 +243,7 @@ router.post('/track', requireAuth, (req: any, res: any) => {
             timestamp: new Date().toISOString()
         };
 
-        db.analyticsEvents.push(newEvent);
+        mockDb.analyticsEvents.push(newEvent);
         
         // Non-blocking response
         res.status(202).json({ success: true, id: newEvent.id });
@@ -356,7 +270,7 @@ router.post('/feedback', requireAuth, (req: any, res: any) => {
             timestamp: new Date().toISOString()
         };
 
-        db.copilotFeedbacks.push(newFeedback);
+        mockDb.copilotFeedbacks.push(newFeedback);
         
         // Non-blocking response
         res.status(202).json({ success: true, id: newFeedback.id });

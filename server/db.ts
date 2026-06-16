@@ -654,6 +654,8 @@ export const db = {
     classroomPosts,
     materials,
     dailySyntheses,
+    analyticsEvents,
+    copilotFeedbacks,
     studentTelemetry: [],
     activeTeacherHints: [] as TeacherHint[],
 };

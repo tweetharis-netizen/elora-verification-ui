@@ -95,7 +95,7 @@ router.post('/login', async (req: Request, res: Response) => {
 });
 
 // GET /api/auth/verify
-router.get('/verify', (req: Request, res: Response) => {
+router.get('/verify', async (req: Request, res: Response) => {
     const { token } = req.query;
     if (!token || typeof token !== 'string') {
         return res.status(400).send('Invalid or missing token.');
@@ -155,7 +155,7 @@ router.post('/resend-verification', async (req: Request, res: Response) => {
 });
 
 // GET /api/auth/me/:id
-router.get('/me/:id', (req: Request, res: Response) => {
+router.get('/me/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
         const { data: user, error } = await supabase.from('users').select('*').eq('id', id).single();

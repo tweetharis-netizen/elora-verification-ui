@@ -163,6 +163,18 @@ function queryInMemory(queryText: string, params: any[]): any {
             const found = tableData.filter((r: any) => r.access_code === val);
             return found;
         }
+
+        // SELECT * FROM users WHERE id = ? or LOWER(id) = LOWER(?)
+        if (tableName === 'users' && (normalized.includes('id =') || normalized.includes('lower(id) ='))) {
+            const val = params[0];
+            return tableData.filter((r: any) => String(r.id).toLowerCase() === String(val).toLowerCase());
+        }
+
+        // SELECT * FROM users WHERE email = ?
+        if (tableName === 'users' && normalized.includes('email =')) {
+            const val = params[0];
+            return tableData.filter((r: any) => String(r.email).toLowerCase() === String(val).toLowerCase());
+        }
         
         // SELECT * FROM classes WHERE UPPER(REPLACE(REPLACE(access_code, '-', ''), '\r', '')) = ? OR UPPER(REPLACE(REPLACE(join_code, '-', ''), '\r', '')) = ?
         if (tableName === 'classes' && normalized.includes('REPLACE(access_code')) {

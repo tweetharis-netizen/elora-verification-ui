@@ -19,25 +19,29 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
     // 1. Try demo (in-memory) users first
     let user = db.users.find(u => u.id === userId && (!userRoleHeader || u.role.toLowerCase() === userRoleHeader.toLowerCase()));
 
-    // 2. Fall back to SQLite for real users
+    // 2. Fall back to SQLite/Postgres for real users
     if (!user) {
-        const sqliteUser = userRoleHeader 
-            ? await sqliteDb.prepare('SELECT * FROM users WHERE id = ? COLLATE NOCASE AND role = ? COLLATE NOCASE').get(userId, userRoleHeader) as any
-            : await sqliteDb.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
-            
-        if (sqliteUser) {
-            if (sqliteUser.is_verified === 0) {
-                res.status(403).json({ error: 'Please verify your email address before accessing the dashboard.' });
-                return;
+        try {
+            const sqliteUser = userRoleHeader 
+                ? await sqliteDb.prepare('SELECT * FROM users WHERE LOWER(id) = LOWER(?) AND LOWER(role) = LOWER(?)').get(userId, userRoleHeader) as any
+                : await sqliteDb.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
+                
+            if (sqliteUser) {
+                if (sqliteUser.is_verified === 0) {
+                    res.status(403).json({ error: 'Please verify your email address before accessing the dashboard.' });
+                    return;
+                }
+                user = {
+                    id: sqliteUser.id,
+                    name: sqliteUser.name,
+                    email: sqliteUser.email,
+                    role: sqliteUser.role as UserRole,
+                    createdAt: sqliteUser.created_at,
+                    lastActive: 'Today',
+                };
             }
-            user = {
-                id: sqliteUser.id,
-                name: sqliteUser.name,
-                email: sqliteUser.email,
-                role: sqliteUser.role as UserRole,
-                createdAt: sqliteUser.created_at,
-                lastActive: 'Today',
-            };
+        } catch (err) {
+            console.error('[requireAuth] Database user query failed:', err);
         }
     }
 

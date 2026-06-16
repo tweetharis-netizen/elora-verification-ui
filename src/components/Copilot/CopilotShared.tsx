@@ -23,12 +23,15 @@ import {
     FileText,
     MessageSquare,
     TrendingUp,
-    History
+    History,
+    ThumbsUp,
+    ThumbsDown
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { EloraLogo } from '../EloraLogo';
 import { CopilotFeedbackRow } from './CopilotFeedbackRow';
 import { sendCopilotFeedback } from '../../lib/api/eloraCopilotClient';
+import { useAnalytics } from '../../hooks/useAnalytics';
 import { getRoleSidebarTheme, type RoleSidebarTheme, type EloraRole } from '../../lib/roleTheme';
 import type { 
     CopilotFeedbackReason, 
@@ -1013,6 +1016,8 @@ export const CopilotMessageBubble: React.FC<{
     onSuggestionClick,
     feedbackSource,
 }) => {
+        const { submitFeedback } = useAnalytics();
+        const [feedbackGiven, setFeedbackGiven] = useState<'up' | 'down' | null>(null);
         void showFeedback;
         if (message.role === 'system') {
             return (
@@ -1046,11 +1051,19 @@ export const CopilotMessageBubble: React.FC<{
                                     // Extract both citations and home actions from message content
                                     const { cleanContent: contentAfterCitations, citations } = extractTrailingCitations(message.content);
                                     const { cleanContent, homeActions } = extractTrailingHomeActions(contentAfterCitations);
-                                    return cleanContent.split('**').map((part, i) => {
-                                        const nodes = processJargonTags(processNodesReplaceCitations([part], citations));
-                                        return i % 2 === 1
-                                            ? <strong key={part + i} className="font-bold text-slate-900">{nodes}</strong>
-                                            : <span key={`plain-${i}`}>{nodes}</span>;
+                                    
+                                    const sanitizedContent = cleanContent
+                                        .replace(/[*#`]/g, '')
+                                        .replace(/\n+/g, '\n\n')
+                                        .trim();
+
+                                    return sanitizedContent.split('\n\n').map((paragraph, i) => {
+                                        const nodes = processJargonTags(processNodesReplaceCitations([paragraph], citations));
+                                        return (
+                                            <div key={`p-${i}`} className="mb-4 last:mb-0">
+                                                {nodes}
+                                            </div>
+                                        );
                                     });
                                 })()
                             }
@@ -1100,17 +1113,41 @@ export const CopilotMessageBubble: React.FC<{
                         />
                     )}
 
-                    {/* Feedback row — only shown for ~1-in-20 assistant messages */}
-                    {message.role === 'assistant' && copilotRole && (
-                        <div className="mt-2 animate-in fade-in duration-500 delay-300">
-                            <CopilotFeedbackRow
-                                messageId={message.id}
-                                role={copilotRole}
-                                useCase={message.useCase ?? DEFAULT_USE_CASE_BY_ROLE[copilotRole]}
-                                threadId={message.conversationId}
-                                source={feedbackSource ?? message.feedbackSource ?? message.source}
-                                onFeedback={handleFeedback}
-                            />
+                    {/* Inline Feedback UI */}
+                    {message.role === 'assistant' && (
+                        <div className="mt-2 flex items-center gap-2 pl-2 animate-in fade-in duration-500 delay-300">
+                            <button
+                                onClick={() => {
+                                    if (feedbackGiven) return;
+                                    setFeedbackGiven('up');
+                                    submitFeedback(message.id, 'up');
+                                }}
+                                disabled={feedbackGiven !== null}
+                                className={`p-1.5 rounded-md transition-colors ${
+                                    feedbackGiven === 'up' 
+                                        ? 'bg-teal-50 text-teal-600 dark:bg-teal-900/30 dark:text-teal-400' 
+                                        : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300'
+                                } ${feedbackGiven && feedbackGiven !== 'up' ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                title="Good response"
+                            >
+                                <ThumbsUp className="w-4 h-4" />
+                            </button>
+                            <button
+                                onClick={() => {
+                                    if (feedbackGiven) return;
+                                    setFeedbackGiven('down');
+                                    submitFeedback(message.id, 'down');
+                                }}
+                                disabled={feedbackGiven !== null}
+                                className={`p-1.5 rounded-md transition-colors ${
+                                    feedbackGiven === 'down' 
+                                        ? 'bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400' 
+                                        : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300'
+                                } ${feedbackGiven && feedbackGiven !== 'down' ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                title="Bad response"
+                            >
+                                <ThumbsDown className="w-4 h-4" />
+                            </button>
                         </div>
                     )}
                 </div>

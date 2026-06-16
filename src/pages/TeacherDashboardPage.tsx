@@ -81,6 +81,8 @@ import {
 import { ClassroomBreadcrumb } from '../components/layout/ClassroomBreadcrumb';
 import { ClassSummaryCard } from '../components/ClassSummaryCard';
 import { PracticeGeneratorDrawer, type PracticeGeneratorForm } from '../components/PracticeGeneratorDrawer';
+import { FrictionAlerts } from '../components/teacher/FrictionAlerts';
+
 const DevShortcut = () => {
     // DO NOT RENDER IN PRODUCTION
     if (!import.meta.env.DEV) return null;
@@ -2140,6 +2142,9 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                         </section>
 
 
+
+                                        {/* ── Live Friction Alerts (Teacher Telemetry) ── */}
+                                        <FrictionAlerts />
 
                                         {/* ── Needs Attention (live data) ── */}
                                         <DashboardCard variant="canonical" bodyClassName="p-3.5">

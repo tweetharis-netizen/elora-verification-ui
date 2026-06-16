@@ -135,6 +135,38 @@ export interface TeacherNudge {
     createdAt: string;
 }
 
+export interface CopilotTelemetry {
+    id: string;
+    userId: string;
+    prompt: string;
+    timestamp: string;
+}
+
+export interface TeacherHint {
+    id: string;
+    studentId: string;
+    teacherId: string;
+    overrideText: string;
+    createdAt: string;
+}
+
+export interface AnalyticsEvent {
+    id: string;
+    eventName: string;
+    userId: string;
+    role: string;
+    metadata: any;
+    timestamp: string;
+}
+
+export interface CopilotFeedback {
+    id: string;
+    messageId: string;
+    rating: string;
+    context: string;
+    timestamp: string;
+}
+
 // ── Curriculum Standards & Mastery ───────────────────────────────────────────
 export type BloomLevel = 'Remember' | 'Understand' | 'Apply' | 'Analyze' | 'Evaluate' | 'Create';
 
@@ -208,6 +240,9 @@ export interface Notification {
     isRead: boolean;        // false by default
     createdAt: string;      // ISO-8601
 }
+
+export const analyticsEvents: AnalyticsEvent[] = [];
+export const copilotFeedbacks: CopilotFeedback[] = [];
 
 export const users: User[] = [];
 
@@ -611,6 +646,201 @@ export const db = {
     enrollments,
     assignmentAttempts,
     parentNudges,
+}
+
+// ── db object is defined AFTER all seed data (see bottom of file) ────────────
+
+// ── Curriculum Standards seed data ────────────────────────────────────────────
+export const curriculumSkills: Skill[] = [
+    // Sec 3 Math – Algebra
+    { id: 'sk-s3m-alg-1', standardId: 'MOE-S3-MATH-1.1', label: 'Expand and simplify algebraic expressions', bloomLevel: 'Apply' },
+    { id: 'sk-s3m-alg-2', standardId: 'MOE-S3-MATH-1.1', label: 'Factorise quadratic expressions', bloomLevel: 'Apply' },
+    { id: 'sk-s3m-alg-3', standardId: 'MOE-S3-MATH-1.2', label: 'Solve quadratic equations by factorisation', bloomLevel: 'Apply' },
+    { id: 'sk-s3m-alg-4', standardId: 'MOE-S3-MATH-1.2', label: 'Solve quadratic equations using the formula', bloomLevel: 'Apply' },
+    { id: 'sk-s3m-alg-5', standardId: 'MOE-S3-MATH-1.3', label: 'Interpret graphs of quadratic functions', bloomLevel: 'Analyze' },
+    // Sec 3 Math – Geometry
+    { id: 'sk-s3m-geo-1', standardId: 'MOE-S3-MATH-2.1', label: 'Apply properties of similar triangles', bloomLevel: 'Apply' },
+    { id: 'sk-s3m-geo-2', standardId: 'MOE-S3-MATH-2.1', label: 'Calculate scale factors and missing lengths', bloomLevel: 'Apply' },
+    { id: 'sk-s3m-geo-3', standardId: 'MOE-S3-MATH-2.2', label: 'Apply Pythagoras theorem in 2D and 3D problems', bloomLevel: 'Apply' },
+    // Sec 3 Math – Statistics
+    { id: 'sk-s3m-stat-1', standardId: 'MOE-S3-MATH-3.1', label: 'Calculate mean, median, mode for grouped data', bloomLevel: 'Understand' },
+    { id: 'sk-s3m-stat-2', standardId: 'MOE-S3-MATH-3.1', label: 'Interpret and draw cumulative frequency graphs', bloomLevel: 'Analyze' },
+    // Sec 4 Physics – Kinematics
+    { id: 'sk-s4p-kin-1', standardId: 'MOE-S4-PHYS-1.1', label: 'Describe and interpret displacement-time graphs', bloomLevel: 'Analyze' },
+    { id: 'sk-s4p-kin-2', standardId: 'MOE-S4-PHYS-1.1', label: 'Calculate velocity and acceleration from graphs', bloomLevel: 'Apply' },
+    { id: 'sk-s4p-kin-3', standardId: 'MOE-S4-PHYS-1.2', label: 'Apply equations of uniformly accelerated motion', bloomLevel: 'Apply' },
+    // Sec 4 Physics – Forces
+    { id: 'sk-s4p-for-1', standardId: 'MOE-S4-PHYS-2.1', label: "State Newton's three laws of motion", bloomLevel: 'Remember' },
+    { id: 'sk-s4p-for-2', standardId: 'MOE-S4-PHYS-2.1', label: "Apply Newton's 2nd law to solve problems", bloomLevel: 'Apply' },
+    { id: 'sk-s4p-for-3', standardId: 'MOE-S4-PHYS-2.2', label: 'Analyse free-body diagrams and resultant forces', bloomLevel: 'Analyze' },
+    // Sec 1 Science – Cells
+    { id: 'sk-s1s-cel-1', standardId: 'MOE-S1-SCI-1.1', label: 'Identify parts of a plant and animal cell', bloomLevel: 'Remember' },
+    { id: 'sk-s1s-cel-2', standardId: 'MOE-S1-SCI-1.1', label: 'Explain the function of each organelle', bloomLevel: 'Understand' },
+    { id: 'sk-s1s-cel-3', standardId: 'MOE-S1-SCI-1.2', label: 'Compare plant and animal cells', bloomLevel: 'Analyze' },
+    // Sec 1 Science – Matter
+    { id: 'sk-s1s-mat-1', standardId: 'MOE-S1-SCI-2.1', label: 'Classify substances as elements, compounds, or mixtures', bloomLevel: 'Understand' },
+    { id: 'sk-s1s-mat-2', standardId: 'MOE-S1-SCI-2.1', label: 'Describe physical and chemical changes', bloomLevel: 'Understand' },
+    // Sec 2 Math – Geometry
+    { id: 'sk-s2m-geo-1', standardId: 'MOE-S2-MATH-1.1', label: 'Calculate angles in polygons', bloomLevel: 'Apply' },
+    { id: 'sk-s2m-geo-2', standardId: 'MOE-S2-MATH-1.1', label: 'Prove congruence and similarity conditions', bloomLevel: 'Analyze' },
+    { id: 'sk-s2m-geo-3', standardId: 'MOE-S2-MATH-1.2', label: 'Calculate area and perimeter of composite figures', bloomLevel: 'Apply' },
+];
+
+// Re-export as `skills` for the db object
+export const skills: Skill[] = curriculumSkills;
+
+export const curriculumStandards: CurriculumStandard[] = [
+    // Sec 3 Math
+    { id: 'MOE-S3-MATH-1.1', code: 'S3M-ALG-1.1', subject: 'Mathematics', level: 'Sec 3', strand: 'Algebra', description: 'Manipulate and simplify algebraic expressions including quadratics', skillIds: ['sk-s3m-alg-1', 'sk-s3m-alg-2'] },
+    { id: 'MOE-S3-MATH-1.2', code: 'S3M-ALG-1.2', subject: 'Mathematics', level: 'Sec 3', strand: 'Algebra', description: 'Solve quadratic equations and inequalities', skillIds: ['sk-s3m-alg-3', 'sk-s3m-alg-4'] },
+    { id: 'MOE-S3-MATH-1.3', code: 'S3M-ALG-1.3', subject: 'Mathematics', level: 'Sec 3', strand: 'Algebra', description: 'Understand and interpret quadratic graphs', skillIds: ['sk-s3m-alg-5'] },
+    { id: 'MOE-S3-MATH-2.1', code: 'S3M-GEO-2.1', subject: 'Mathematics', level: 'Sec 3', strand: 'Geometry', description: 'Similarity and congruence of triangles and other figures', skillIds: ['sk-s3m-geo-1', 'sk-s3m-geo-2'] },
+    { id: 'MOE-S3-MATH-2.2', code: 'S3M-GEO-2.2', subject: 'Mathematics', level: 'Sec 3', strand: 'Geometry', description: "Pythagoras' theorem and its applications", skillIds: ['sk-s3m-geo-3'] },
+    { id: 'MOE-S3-MATH-3.1', code: 'S3M-STAT-3.1', subject: 'Mathematics', level: 'Sec 3', strand: 'Statistics', description: 'Data analysis including measures of central tendency and cumulative frequency', skillIds: ['sk-s3m-stat-1', 'sk-s3m-stat-2'] },
+    // Sec 4 Physics
+    { id: 'MOE-S4-PHYS-1.1', code: 'S4P-KIN-1.1', subject: 'Physics', level: 'Sec 4', strand: 'Kinematics', description: 'Motion graphs and interpretation of displacement, velocity, and acceleration', skillIds: ['sk-s4p-kin-1', 'sk-s4p-kin-2'] },
+    { id: 'MOE-S4-PHYS-1.2', code: 'S4P-KIN-1.2', subject: 'Physics', level: 'Sec 4', strand: 'Kinematics', description: 'Equations of uniformly accelerated motion', skillIds: ['sk-s4p-kin-3'] },
+    { id: 'MOE-S4-PHYS-2.1', code: 'S4P-FOR-2.1', subject: 'Physics', level: 'Sec 4', strand: 'Forces', description: "Newton's laws of motion and their applications", skillIds: ['sk-s4p-for-1', 'sk-s4p-for-2'] },
+    { id: 'MOE-S4-PHYS-2.2', code: 'S4P-FOR-2.2', subject: 'Physics', level: 'Sec 4', strand: 'Forces', description: 'Free-body diagrams and resultant forces', skillIds: ['sk-s4p-for-3'] },
+    // Sec 1 Science
+    { id: 'MOE-S1-SCI-1.1', code: 'S1S-CEL-1.1', subject: 'Science', level: 'Sec 1', strand: 'Biology – Cells', description: 'Cell structure and function in plant and animal cells', skillIds: ['sk-s1s-cel-1', 'sk-s1s-cel-2'] },
+    { id: 'MOE-S1-SCI-1.2', code: 'S1S-CEL-1.2', subject: 'Science', level: 'Sec 1', strand: 'Biology – Cells', description: 'Differences and similarities between plant and animal cells', skillIds: ['sk-s1s-cel-3'] },
+    { id: 'MOE-S1-SCI-2.1', code: 'S1S-MAT-2.1', subject: 'Science', level: 'Sec 1', strand: 'Chemistry – Matter', description: 'Classification and changes of matter', skillIds: ['sk-s1s-mat-1', 'sk-s1s-mat-2'] },
+    // Sec 2 Math
+    { id: 'MOE-S2-MATH-1.1', code: 'S2M-GEO-1.1', subject: 'Mathematics', level: 'Sec 2', strand: 'Geometry', description: 'Angles in polygons and properties of congruence and similarity', skillIds: ['sk-s2m-geo-1', 'sk-s2m-geo-2'] },
+    { id: 'MOE-S2-MATH-1.2', code: 'S2M-GEO-1.2', subject: 'Mathematics', level: 'Sec 2', strand: 'Geometry', description: 'Area and perimeter of plane figures', skillIds: ['sk-s2m-geo-3'] },
+];
+
+/**
+ * Computes class-level skill mastery from game session results.
+ * Called once on startup so the Mission Builder always has mastery data.
+ */
+function computeClassSkillMastery(): ClassSkillMastery[] {
+    const now = new Date().toISOString();
+    const result: ClassSkillMastery[] = [];
+
+    // Build a simple topic → skillId map from the skills seed
+    const topicToSkillId: Record<string, string> = {
+        'Algebra – Factorisation': 'sk-s3m-alg-2',
+        'Quadratic Equations': 'sk-s3m-alg-3',
+        'Linear Inequalities': 'sk-s3m-alg-4',
+    };
+
+    // Aggregate correct/total per classId × skillId
+    type Agg = { correct: number; total: number };
+    const agg: Record<string, Agg> = {};
+
+    // Pull game sessions that belong to assignments linked to classrooms
+    for (const attempt of assignmentAttempts) {
+        const assignment = assignments.find(a => a.id === attempt.assignmentId);
+        if (!assignment) continue;
+        const classId = assignment.classroomId;
+
+        const session = gameSessions.find(g => g.id === attempt.bestAttemptId);
+        if (!session) continue;
+
+        for (const r of session.results) {
+            const skillId = topicToSkillId[r.topicTag];
+            if (!skillId) continue;
+            const key = `${classId}::${skillId}`;
+            if (!agg[key]) agg[key] = { correct: 0, total: 0 };
+            agg[key].total += 1;
+            if (r.isCorrect) agg[key].correct += 1;
+        }
+    }
+
+    for (const [key, { correct, total }] of Object.entries(agg)) {
+        const [classId, skillId] = key.split('::');
+        result.push({ classId, skillId, masteryPct: Math.round((correct / total) * 100), lastUpdatedAt: now });
+    }
+
+    return result;
+}
+
+export const classSkillMastery: ClassSkillMastery[] = computeClassSkillMastery();
+
+export interface ClassroomPost {
+    id: string;
+    classId: string;
+    title: string;
+    content: string;
+    author: string;
+    createdAt: string;
+}
+
+export interface Material {
+    id: string;
+    classId: string;
+    title: string;
+    content: string;
+    topic: string;
+    filename?: string;
+    createdAt: string;
+}
+
+export const classroomPosts: ClassroomPost[] = [
+    {
+        id: 'post_1',
+        classId: '1',
+        title: 'Revision Focus',
+        content: 'We will focus on factorisation strategies this week. Bring your worksheet tomorrow.',
+        author: 'Mr. Davis',
+        createdAt: new Date(Date.now() - 3600000).toISOString()
+    },
+    {
+        id: 'post_2',
+        classId: '1',
+        title: 'Algebra Quiz 1 overdue',
+        content: '12 of 32 submissions received. Please remind students who have not submitted.',
+        author: 'Mr. Davis',
+        createdAt: new Date(Date.now() - 7200000).toISOString()
+    }
+];
+
+export const materials: Material[] = [
+    {
+        id: 'mat_1',
+        classId: '1',
+        title: 'Algebra Factorisation Notes',
+        content: 'To factorise quadratic expressions of the form ax^2 + bx + c, find two numbers that multiply to ac and add to b. E.g. x^2 + 5x + 6 = (x+2)(x+3).',
+        topic: 'Algebra',
+        filename: 'factorisation_notes.pdf',
+        createdAt: new Date(Date.now() - 86400000).toISOString()
+    },
+    {
+        id: 'mat_2',
+        classId: '1',
+        title: 'Quadratic Formula Guide',
+        content: 'Use the quadratic formula x = (-b +- sqrt(b^2 - 4ac)) / 2a to solve any quadratic equation.',
+        topic: 'Algebra',
+        filename: 'quadratic_formula.pdf',
+        createdAt: new Date(Date.now() - 172800000).toISOString()
+    }
+];
+
+export interface DailySynthesis {
+    id: string;
+    studentId: string;
+    classId: string | null;
+    summaryContent: string;
+    citationsJson: string;
+    createdAt: string;
+}
+
+export const dailySyntheses: DailySynthesis[] = [];
+
+// ── db aggregates all in-memory stores ────────────────────────────────────────
+export const db = {
+    users,
+    classes,
+    assignments,
+    submissions,
+    activities,
+    stats,
+    gameSessions,
+    enrollments,
+    assignmentAttempts,
+    parentNudges,
     teacherNudges,
     notifications,
     curriculumStandards,
@@ -619,4 +849,6 @@ export const db = {
     classroomPosts,
     materials,
     dailySyntheses,
+    studentTelemetry: [],
+    activeTeacherHints: [] as TeacherHint[],
 };

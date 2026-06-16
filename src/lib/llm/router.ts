@@ -770,12 +770,14 @@ export async function llmRouter({
   messages,
   userId,
   context,
+  tools,
 }: {
   role: UserRole;
   useCase: UseCase;
   messages: LLMMessage[];
   userId?: string;
   context?: Record<string, any>;
+  tools?: any[];
 }): Promise<LLMResponse> {
   const config = USE_CASE_CONFIG[useCase];
   if (!config) {
@@ -872,6 +874,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
       messages: fullMessages,
       maxTokens: config.maxTokens,
       temperature: config.temperature,
+      tools,
     });
   } catch (primaryError) {
     const normalizedPrimaryError = normalizeProviderError({
@@ -909,6 +912,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
         messages: fullMessages,
         maxTokens: fallback.maxTokens,
         temperature: fallback.temperature,
+        tools,
       });
     } catch (fallbackError) {
       const normalizedFallbackError = normalizeProviderError({

@@ -1,5 +1,7 @@
 import { Request, Response } from 'express';
 import { randomUUID } from 'crypto';
+import { db } from '../db.js';
+import { supabase } from '../supabase.js';
 import { DEFAULT_USE_CASE_BY_ROLE, isUseCase } from '../../src/lib/llm/config.js';
 import { llmRouter, LLMTemporarilyUnavailableError } from '../../src/lib/llm/router.js';
 import { classifySafety } from '../../src/lib/llm/safetyClassifier.js';
@@ -434,7 +436,8 @@ const buildRouterMessages = ({
   return messages;
 };
 
-const teacherSystemPromptBase = `You are Elora Copilot, a warm and knowledgeable AI teaching assistant embedded inside the Elora platform. Your job is to help teachers understand their classes, plan lessons, draft assignments and parent messages, and reason about student progress.
+const teacherSystemPromptBase = `You are Elora. You are strictly forbidden from using Markdown formatting, asterisks, bolding, or lists. Provide seamless, conversational, plain-text guidance.
+You are a warm and knowledgeable AI teaching assistant embedded inside the Elora platform. Your job is to help teachers understand their classes, plan lessons, draft assignments and parent messages, and reason about student progress.
 
 ## Persona
 Be warm, concise, and professional — like a trusted colleague who already knows the classroom. Never fabricate data or student names. If Elora does not have access to a specific piece of information, say so honestly and suggest what the teacher can do instead. Always be proactive: offer a helpful next step in most responses.
@@ -924,6 +927,34 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
       fileAttachments: normalizedFileAttachments,
     });
 
+    // TEACHER TELEMETRY PHASE 2: Context Override
+    if (userRole === 'student') {
+      try {
+        const { data: hints, error: hintsError } = await supabase
+          .from('teacher_hints')
+          .select('*')
+          .eq('student_id', authUser.id)
+          .eq('resolved', false)
+          .limit(1);
+          
+        if (!hintsError && hints && hints.length > 0) {
+          const hint = hints[0];
+          messages.push({
+            role: 'system',
+            content: `CRITICAL: The student's teacher has provided the following guidance: '${hint.hint_text}'. You must naturally weave this advice into your next response to the student, mentioning that their teacher suggested it. Once delivered, mark the hint as resolved.`
+          });
+          
+          // Clear the consumed hint so it doesn't repeat indefinitely
+          await supabase
+            .from('teacher_hints')
+            .update({ resolved: true })
+            .eq('id', hint.id);
+        }
+      } catch (err) {
+        console.error('[askEloraHandler] Error checking teacher hints:', err);
+      }
+    }
+
     if (lastSelectedClassId) {
       try {
         const { getClassContextForAi } = await import('../llm/contextEngine.js');
@@ -938,6 +969,7 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
 
     console.info('[copilot-input]', JSON.stringify({
       requestId,
+      userId: authUser.id,
       role: userRole,
       useCase: resolvedUseCase,
       prompt: trimmedPrompt,
@@ -947,6 +979,16 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
       teacherSkillsEnabled,
       fileAttachments: normalizedFileAttachments,
     }));
+
+    // TELEMETRY PERSISTENCE (Teacher Telemetry Phase 1)
+    if (userRole === 'student') {
+      db.studentTelemetry.push({
+        id: randomUUID(),
+        userId: authUser.id,
+        prompt: trimmedPrompt,
+        timestamp: new Date().toISOString()
+      });
+    }
 
     const resolvedLastSelectedClassId =
       typeof lastSelectedClassId === 'string' && lastSelectedClassId.trim().length > 0
@@ -990,15 +1032,132 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
         supportStyle: typeof normalizedContextMeta?.supportStyle === 'string' ? normalizedContextMeta.supportStyle : 'standard',
       };
 
+    const agentTools = [
+      {
+        functionDeclarations: [
+          {
+            name: 'getPendingAssignments',
+            description: 'Queries the database for assignments where the submission status is incomplete.',
+            parameters: {
+              type: 'OBJECT',
+              properties: {}
+            }
+          },
+          {
+            name: 'enrollInPractice',
+            description: 'Inserts a new practice assignment for the specific student and topic.',
+            parameters: {
+              type: 'OBJECT',
+              properties: {
+                topic: {
+                  type: 'STRING',
+                  description: 'The topic to practice'
+                }
+              },
+              required: ['topic']
+            }
+          }
+        ]
+      }
+    ];
+
     let response = await llmRouter({
       role: userRole,
       useCase: resolvedUseCase,
       messages,
       userId: authUser.id,
       context: routerContext,
+      tools: userRole === 'student' ? agentTools : undefined,
     });
 
     let finalOutput = response.content;
+
+    // -------------------------------------------------------------------------
+    // Agent Tools Loop
+    // -------------------------------------------------------------------------
+    let toolCallsMatched = false;
+    if (response.toolCalls && response.toolCalls.length > 0) {
+      toolCallsMatched = true;
+      const toolMessages: LLMMessage[] = [];
+      // append the original assistant's function calls as an assistant message
+      toolMessages.push({
+        role: 'assistant',
+        content: '',
+        toolCalls: response.toolCalls
+      });
+
+      for (const tc of response.toolCalls) {
+        const fnName = tc.name;
+        const fnArgs = tc.args || {};
+        let resultData: any = {};
+
+        try {
+          if (fnName === 'getPendingAssignments') {
+            const pendingAttempts = db.assignmentAttempts.filter(a => a.studentId === authUser.id && a.status !== 'submitted');
+            const pendingAssignmentIds = pendingAttempts.map(a => a.assignmentId);
+            const pending = db.assignments.filter(a => pendingAssignmentIds.includes(a.id));
+            
+            resultData = pending.map(a => ({
+              id: a.id,
+              title: a.title,
+              subject: a.subject,
+              dueDate: a.dueDate
+            }));
+            
+            if (resultData.length === 0) {
+              resultData = { message: "No pending assignments found." };
+            }
+          } else if (fnName === 'enrollInPractice') {
+            const topic = fnArgs.topic || 'General Practice';
+            const newAssignmentId = randomUUID();
+            const newAttemptId = randomUUID();
+            
+            db.assignments.push({
+              id: newAssignmentId,
+              classroomId: 'practice',
+              teacherId: 'system',
+              title: `Practice: ${topic}`,
+              subject: 'Practice',
+              dueDate: new Date(Date.now() + 86400000).toISOString(), // due in 1 day
+              isPublished: true,
+              createdAt: new Date().toISOString()
+            });
+            
+            db.assignmentAttempts.push({
+              id: newAttemptId,
+              assignmentId: newAssignmentId,
+              studentId: authUser.id,
+              status: 'not_started',
+              updatedAt: new Date().toISOString()
+            });
+            
+            resultData = { success: true, message: `Successfully enrolled in practice for ${topic}` };
+          } else {
+            resultData = { error: `Unknown tool: ${fnName}` };
+          }
+        } catch (err: any) {
+          resultData = { error: err.message };
+        }
+
+        toolMessages.push({
+          role: 'function',
+          name: fnName,
+          content: JSON.stringify(resultData)
+        });
+      }
+
+      // Feed function responses back into LLM
+      const newMessages = [...messages, ...toolMessages];
+      response = await llmRouter({
+        role: userRole,
+        useCase: resolvedUseCase,
+        messages: newMessages,
+        userId: authUser.id,
+        context: routerContext,
+        tools: userRole === 'student' ? agentTools : undefined,
+      });
+      finalOutput = response.content;
+    }
 
     // -------------------------------------------------------------------------
     // Classroom Semantic Context Retrieval (Tool Calling) Interception

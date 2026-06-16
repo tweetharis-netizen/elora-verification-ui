@@ -10,6 +10,8 @@ import {
 	appendTeacherCopilotMessage,
 	updateTeacherCopilotConversationTitle,
 	deleteTeacherCopilotConversation,
+	getTeacherTelemetry,
+	createTeacherHint,
 } from '../controllers/teacher.js';
 import { getClasses as getTeacherClasses } from '../controllers/classes.js';
 
@@ -18,6 +20,8 @@ const router = Router();
 router.get('/stats', requireAuth, requireRole('teacher'), getTeacherStats);
 router.get('/classes', requireAuth, requireRole('teacher'), getTeacherClasses);
 router.get('/insights/needs-attention', requireAuth, requireRole('teacher'), getInsightsNeedsAttention);
+router.get('/telemetry', requireAuth, requireRole('teacher'), getTeacherTelemetry);
+router.post('/intervene', requireAuth, requireRole('teacher'), createTeacherHint);
 router.post('/nudges', requireAuth, requireRole('teacher'), sendTeacherNudge);
 router.get('/copilot/conversations', requireAuth, requireRole('teacher'), listTeacherCopilotConversations);
 router.post('/copilot/conversations', requireAuth, requireRole('teacher'), createTeacherCopilotConversation);

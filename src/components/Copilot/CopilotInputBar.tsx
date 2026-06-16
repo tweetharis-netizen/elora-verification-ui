@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { ArrowRight, Sparkles, Paperclip, X, FileText, Image as ImageIcon, AlertCircle } from 'lucide-react';
+import { ArrowRight, Sparkles, Paperclip, X, FileText, Image as ImageIcon, AlertCircle, Mic } from 'lucide-react';
 import type { CopilotFileAttachment } from '../../lib/llm/types';
 import { CopilotPrivacyNote } from './CopilotShared';
 export const CopilotInputBar: React.FC<{
@@ -35,7 +35,38 @@ export const CopilotInputBar: React.FC<{
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [localError, setLocalError] = useState<string | null>(null);
+    const [isListening, setIsListening] = useState(false);
 
+    const isSpeechSupported = !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
+
+    const handleVoiceInput = () => {
+        const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+        if (!SpeechRecognition) return;
+
+        const recognition = new SpeechRecognition();
+        recognition.continuous = false;
+        recognition.interimResults = false;
+
+        recognition.onstart = () => {
+            setIsListening(true);
+        };
+
+        recognition.onresult = (event: any) => {
+            const transcript = event.results[0][0].transcript;
+            onChange(value + (value ? ' ' : '') + transcript);
+            setIsListening(false);
+        };
+
+        recognition.onerror = () => {
+            setIsListening(false);
+        };
+
+        recognition.onend = () => {
+            setIsListening(false);
+        };
+
+        recognition.start();
+    };
 
     const renderHighlights = () => {
         const regex = /(@[\w:-]+)/g;
@@ -152,7 +183,7 @@ export const CopilotInputBar: React.FC<{
                             }
                         }}
                         placeholder={placeholder}
-                        className="w-full bg-transparent px-5 py-4 text-base font-medium outline-none pr-24 resize-none min-h-[56px] max-h-32 z-10 placeholder:text-slate-500 dark:placeholder:text-[var(--elora-text-secondary)]"
+                        className="w-full bg-transparent px-5 py-4 text-base font-medium outline-none pr-32 resize-none min-h-[56px] max-h-32 z-10 placeholder:text-slate-500 dark:placeholder:text-[var(--elora-text-secondary)]"
                         rows={1}
                         style={{ 
                             color: hasMentions ? 'transparent' : 'var(--elora-text-strong, #1e293b)', 
@@ -162,6 +193,21 @@ export const CopilotInputBar: React.FC<{
                 </div>
                 
                 <div className="absolute right-2 top-2 flex items-center gap-1.5 z-20">
+                    {isSpeechSupported && (
+                        <button
+                            onClick={handleVoiceInput}
+                            disabled={isThinking || isUploading || files.length >= 5}
+                            className={`w-10 h-10 flex items-center justify-center rounded-xl transition-all duration-300 ${
+                                isListening 
+                                    ? 'animate-luminous-breath bg-teal-50' 
+                                    : 'text-slate-400 hover:text-slate-600 hover:bg-slate-50'
+                            } active:scale-90 disabled:opacity-50`}
+                            style={isListening ? { color: themeColor } : {}}
+                            title="Voice Input"
+                        >
+                            <Mic size={20} strokeWidth={2} />
+                        </button>
+                    )}
                     <button
                         onClick={() => {
                             setLocalError(null);

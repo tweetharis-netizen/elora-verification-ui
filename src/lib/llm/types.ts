@@ -1,8 +1,10 @@
-export type LLMRole = 'system' | 'user' | 'assistant';
+export type LLMRole = 'system' | 'user' | 'assistant' | 'function';
 
 export interface LLMMessage {
   role: LLMRole;
   content: string;
+  name?: string; // For function role
+  toolCalls?: any[]; // For assistant role with tools
 }
 
 export type UserRole = 'teacher' | 'student' | 'parent';
@@ -84,6 +86,7 @@ export interface LLMResponse {
   reviewUsed?: boolean;
   reviewOutcome?: 'ok' | 'edited' | 'fallback' | 'error';
   reviewRemarks?: string;
+  toolCalls?: any[];
 }
 
 export interface UseCaseConfig {
@@ -98,6 +101,7 @@ export interface ProviderCallArgs {
   messages: LLMMessage[];
   maxTokens?: number;
   temperature?: number;
+  tools?: any[];
 }
 
 export interface UserProfile {

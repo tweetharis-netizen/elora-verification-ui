@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { db as mockDb } from '../db.js';
 import { db, DEMO_USER_IDS } from '../database.js';
 import { AuthRequest } from '../middleware/auth.js';
+import { supabase } from '../supabase.js';
 
 export const getTeacherStats = async (req: AuthRequest, res: Response) => {
     const userId = req.user!.id;
@@ -663,6 +664,8 @@ export const deleteTeacherCopilotConversation = async (req: AuthRequest, res: Re
                     conversationId
                 );
 
+                );
+
         await db.run(
                     `DELETE FROM teacher_conversations WHERE id = ?`,
                     conversationId
@@ -672,5 +675,69 @@ export const deleteTeacherCopilotConversation = async (req: AuthRequest, res: Re
     } catch (error) {
         console.error('Error deleting teacher copilot conversation:', error);
         res.status(500).json({ error: 'Failed to delete conversation' });
+    }
+};
+
+export const getTeacherTelemetry = async (req: AuthRequest, res: Response) => {
+    const teacherId = req.user!.id;
+    const isDemo = DEMO_USER_IDS.has(teacherId);
+
+    try {
+        // 1. Get the teacher's classes
+        const myClasses = mockDb.classes.filter(c => c.teacherId === teacherId);
+        const myClassIds = new Set(myClasses.map(c => c.id));
+
+        // 2. Get students enrolled in these classes
+        const enrolledStudentIds = new Set<string>();
+        mockDb.enrollments
+            .filter(e => myClassIds.has(e.classroomId) && e.status === 'active')
+            .forEach(e => enrolledStudentIds.add(e.studentId));
+
+        // 3. Filter telemetry for those students
+        const telemetry = mockDb.studentTelemetry
+            .filter(t => enrolledStudentIds.has(t.userId))
+            .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+            .slice(0, 10)
+            .map(t => {
+                const student = mockDb.users.find(u => u.id === t.userId);
+                return {
+                    id: t.id,
+                    studentName: student?.name || 'Unknown Student',
+                    prompt: t.prompt,
+                    timestamp: t.timestamp
+                };
+            });
+
+        res.json(telemetry);
+    } catch (error) {
+        console.error('Error fetching teacher telemetry:', error);
+        res.status(500).json({ error: 'Failed to fetch teacher telemetry' });
+    }
+};
+
+export const createTeacherHint = async (req: Request, res: Response) => {
+    try {
+        const { studentId, overrideText } = req.body;
+        const teacherId = req.user?.id;
+
+        if (!teacherId || !studentId || !overrideText) {
+            return res.status(400).json({ error: 'Missing required fields' });
+        }
+
+        const { error: insertError } = await supabase.from('teacher_hints').insert({
+            student_id: studentId,
+            teacher_id: teacherId,
+            hint_text: overrideText
+        });
+
+        if (insertError) {
+            console.error('Failed to insert teacher hint into Supabase:', insertError);
+            throw new Error('Database insertion failed');
+        }
+
+        res.json({ success: true });
+    } catch (error) {
+        console.error('Failed to create teacher hint:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 };

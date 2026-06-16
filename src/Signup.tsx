@@ -45,8 +45,19 @@ export default function Signup() {
         });
 
         if (!response.ok) {
-            const data = await response.json();
-            throw new Error(data.error || `Auth request failed (${response.status})`);
+            let errMsg = `Auth request failed (${response.status})`;
+            try {
+                const data = await response.json();
+                errMsg = data.error || errMsg;
+            } catch (_) {
+                try {
+                    const text = await response.text();
+                    if (text && text.length < 200) {
+                        errMsg = text;
+                    }
+                } catch (__) {}
+            }
+            throw new Error(errMsg);
         }
 
         // Navigate to /verify and pass the email in router state.

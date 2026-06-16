@@ -25,15 +25,34 @@ router.post('/signup', async (req: Request, res: Response) => {
             VALUES (?, ?, ?, ?, ?, ?)
         `).run(id, name, email, role, password_hash, verification_token);
         
-        await sendVerificationEmail(email, verification_token);
+        try {
+            await sendVerificationEmail(email, verification_token);
+        } catch (emailErr: any) {
+            const emailMsg = emailErr?.message || String(emailErr || '');
+            console.warn('[SMTP] Failed to send email, printing verification URL to console:', emailMsg);
+            console.log(`[SMTP Verification Link]: http://localhost:3000/api/auth/verify?token=${verification_token}`);
+            // If running locally or without full production configs, let signup succeed
+            if (!process.env.POSTGRES_URL || process.env.NODE_ENV !== 'production') {
+                console.log('[Signup] Local/Dev environment detected. Allowing signup to succeed without SMTP.');
+            } else {
+                throw emailErr;
+            }
+        }
 
         const token = jwt.sign({ id, role }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
         res.status(201).json({ id, name, email, role, token, is_verified: 0 });
     } catch (err: any) {
-        if (err.message.includes('UNIQUE constraint failed')) {
+        console.error('Signup error:', err);
+        const errMsg = err?.message || String(err || '');
+        if (
+            errMsg.includes('UNIQUE constraint failed') || 
+            err?.code === '23505' || 
+            errMsg.includes('duplicate key') || 
+            errMsg.includes('already exists')
+        ) {
             return res.status(400).json({ error: 'Email already exists' });
         }
-        res.status(500).json({ error: 'Internal server error' });
+        res.status(500).json({ error: 'Internal server error', details: errMsg });
     }
 });
 
@@ -74,7 +93,8 @@ router.post('/login', async (req: Request, res: Response) => {
         return res.status(401).json({ error: 'Invalid email or password' });
     } catch (err: any) {
         console.error('Login error:', err);
-        res.status(500).json({ error: 'Internal server error', details: err.message });
+        const errMsg = err?.message || String(err || '');
+        res.status(500).json({ error: 'Internal server error', details: errMsg });
     }
 });
 
@@ -96,6 +116,7 @@ router.get('/verify', async (req: Request, res: Response) => {
         // Physically redirect the user to /login?verified=true
         res.redirect('/login?verified=true');
     } catch (err: any) {
+        console.error('Verification error:', err);
         res.status(500).send('Internal server error');
     }
 });
@@ -121,22 +142,39 @@ router.post('/resend-verification', async (req: Request, res: Response) => {
         const verification_token = crypto.randomBytes(32).toString('hex');
         await sqliteDb.prepare('UPDATE users SET verification_token = ? WHERE id = ?').run(verification_token, user.id);
 
-        await sendVerificationEmail(email, verification_token);
+        try {
+            await sendVerificationEmail(email, verification_token);
+        } catch (emailErr: any) {
+            const emailMsg = emailErr?.message || String(emailErr || '');
+            console.warn('[SMTP] Failed to resend verification email:', emailMsg);
+            console.log(`[SMTP Verification Link]: http://localhost:3000/api/auth/verify?token=${verification_token}`);
+            if (process.env.NODE_ENV === 'production') {
+                throw emailErr;
+            }
+        }
 
         res.json({ success: true });
     } catch (err: any) {
-        res.status(500).json({ error: 'Internal server error' });
+        console.error('Resend verification error:', err);
+        const errMsg = err?.message || String(err || '');
+        res.status(500).json({ error: 'Internal server error', details: errMsg });
     }
 });
 
 // GET /api/auth/me/:id
 router.get('/me/:id', async (req: Request, res: Response) => {
     const { id } = req.params;
-    const user = await sqliteDb.prepare('SELECT * FROM users WHERE id = ?').get(id) as any;
-    if (!user) {
-        return res.status(404).json({ error: 'User not found' });
+    try {
+        const user = await sqliteDb.prepare('SELECT * FROM users WHERE id = ?').get(id) as any;
+        if (!user) {
+            return res.status(404).json({ error: 'User not found' });
+        }
+        res.json(user);
+    } catch (err: any) {
+        console.error('Fetch me error:', err);
+        const errMsg = err?.message || String(err || '');
+        res.status(500).json({ error: 'Internal server error', details: errMsg });
     }
-    res.json(user);
 });
 
 // POST /api/auth/reset-password
@@ -177,7 +215,9 @@ router.post('/reset-password', async (req: Request, res: Response) => {
         
         res.json({ success: true });
     } catch (err: any) {
-        res.status(500).json({ error: 'Internal server error' });
+        console.error('Reset password error:', err);
+        const errMsg = err?.message || String(err || '');
+        res.status(500).json({ error: 'Internal server error', details: errMsg });
     }
 });
 

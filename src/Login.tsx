@@ -75,8 +75,19 @@ export default function Login() {
             });
 
             if (!response.ok) {
-                const errData = await response.json().catch(() => ({}));
-                throw new Error(errData.error || `Auth request failed (${response.status})`);
+                let errMsg = `Auth request failed (${response.status})`;
+                try {
+                    const data = await response.json();
+                    errMsg = data.error || errMsg;
+                } catch (_) {
+                    try {
+                        const text = await response.text();
+                        if (text && text.length < 200) {
+                            errMsg = text;
+                        }
+                    } catch (__) {}
+                }
+                throw new Error(errMsg);
             }
 
             const user = await response.json();

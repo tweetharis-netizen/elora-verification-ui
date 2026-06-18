@@ -14,11 +14,13 @@ const DEFAULT_USE_CASE_BY_ROLE: Record<'teacher' | 'student' | 'parent', UseCase
 export interface AskEloraOptions {
   message: string;
   role: 'teacher' | 'student' | 'parent';
+  tier?: 'pulse' | 'prism';
   useCase?: UseCase;
   context?: string;
   contextMeta?: {
     role?: 'teacher' | 'student' | 'parent';
     isDemo?: boolean;
+    isEphemeral?: boolean;
     dashboardSource?: string | null;
     roleContextId?: string | null;
     roleContextLabel?: string | null;
@@ -43,6 +45,7 @@ export interface AskEloraOptions {
   referenceMentions?: ReferenceMention[];
   fileAttachments?: CopilotFileAttachment[];
   helpAbuseCount?: number;
+  isEphemeral?: boolean;
 }
 
 const truncate = (value: string, max: number): string => {
@@ -140,6 +143,7 @@ const buildMessages = ({
 const callLegacyAskEndpoint = async (payload: {
   message: string;
   role: AskEloraOptions['role'];
+  tier?: 'pulse' | 'prism';
   useCase?: UseCase;
   context?: string;
   contextMeta?: AskEloraOptions['contextMeta'];
@@ -151,6 +155,7 @@ const callLegacyAskEndpoint = async (payload: {
   isHomework?: boolean;
   referenceMentions?: ReferenceMention[];
   fileAttachments?: CopilotFileAttachment[];
+  isEphemeral?: boolean;
 }): Promise<string> => {
   const authHeaders = getAuthHeaders();
   const response = await fetch(`${API_BASE}/ai/ask`, {
@@ -162,6 +167,7 @@ const callLegacyAskEndpoint = async (payload: {
     body: JSON.stringify({
       prompt: payload.message,
       role: payload.role,
+      tier: payload.tier,
       useCase: payload.useCase,
       context: payload.context,
       contextMeta: payload.contextMeta,
@@ -173,6 +179,7 @@ const callLegacyAskEndpoint = async (payload: {
       isHomework: payload.isHomework,
       referenceMentions: payload.referenceMentions,
       fileAttachments: payload.fileAttachments,
+      isEphemeral: payload.isEphemeral,
     }),
   });
 
@@ -200,6 +207,7 @@ const callLegacyAskEndpoint = async (payload: {
 export async function askElora({
   message,
   role,
+  tier,
   useCase,
   context,
   contextMeta,
@@ -212,6 +220,7 @@ export async function askElora({
   guardrails,
   referenceMentions,
   fileAttachments,
+  isEphemeral,
 }: AskEloraOptions): Promise<string> {
   const resolvedUseCase = useCase ?? DEFAULT_USE_CASE_BY_ROLE[role];
   const normalizedMentions = normalizeReferenceMentions(referenceMentions);
@@ -439,10 +448,12 @@ export async function askElora({
         helpAbuseCount: typeof (arguments[0] as any)?.helpAbuseCount === 'number' ? (arguments[0] as any).helpAbuseCount : undefined,
         isHomework,
         userProfile: buildUserProfileHint(role, contextMeta),
+        tier,
         guardrails,
         referenceMentions: inferredMentions,
         fileAttachments,
         copilotContextSummary,
+        isEphemeral,
       },
     });
 
@@ -453,6 +464,7 @@ export async function askElora({
     return callLegacyAskEndpoint({
       message,
       role,
+      tier,
       useCase: resolvedUseCase,
       context,
       contextMeta,
@@ -464,6 +476,7 @@ export async function askElora({
       isHomework,
       referenceMentions: inferredMentions,
       fileAttachments,
+      isEphemeral,
     });
   }
 }

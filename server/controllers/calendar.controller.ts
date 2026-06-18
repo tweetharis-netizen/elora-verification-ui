@@ -1,0 +1,196 @@
+import { Request, Response } from 'express';
+import { randomUUID } from 'crypto';
+import { db, CalendarEvent } from '../db.js';
+import { isDemoContext } from '../middleware/context.js';
+
+export const createCalendarEvent = async (
+    userId: string,
+    title: string,
+    date: string,
+    eventType: 'personal' | 'assignment' | 'remediation',
+    isDemo: boolean
+): Promise<CalendarEvent | null> => {
+    try {
+        const event: CalendarEvent = {
+            id: randomUUID(),
+            userId,
+            title,
+            date,
+            eventType,
+            createdAt: new Date().toISOString()
+        };
+
+        if (isDemo) {
+            db.calendarEvents.push(event);
+            return event;
+        }
+
+        let SupabaseClient: any = null;
+        try {
+            const { supabase } = await import('../supabase.js' as any);
+            SupabaseClient = supabase;
+        } catch (e) {}
+
+        if (SupabaseClient) {
+            // Note: Ensuring calendar_events table exists in Supabase.
+            // If it doesn't, this will fail gracefully due to the try-catch wrapper.
+            const { data, error } = await SupabaseClient
+                .from('calendar_events')
+                .insert([event])
+                .select()
+                .single();
+            if (error) {
+                if (error.code === '42P01') {
+                    console.warn('[calendar.controller] calendar_events table missing in Supabase');
+                } else {
+                    throw error;
+                }
+            }
+            return data || event; // fallback to object if select fails but insert succeeds
+        }
+        
+        return null;
+    } catch (error) {
+        console.error('[createCalendarEvent] Error:', error);
+        return null;
+    }
+};
+
+export const getCalendarEvents = async (req: Request, res: Response) => {
+    try {
+        const userId = (req as any).user?.id || req.headers['x-user-id'] as string;
+        if (!userId) {
+            return res.status(401).json({ error: 'Unauthorized' });
+        }
+
+        if (isDemoContext(req)) {
+            const events = db.calendarEvents.filter(e => e.userId === userId);
+            // Sort closest upcoming first
+            events.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+            return res.json(events);
+        }
+
+        let SupabaseClient: any = null;
+        try {
+            const { supabase } = await import('../supabase.js' as any);
+            SupabaseClient = supabase;
+        } catch (e) {}
+
+        if (SupabaseClient) {
+            const { data, error } = await SupabaseClient
+                .from('calendar_events')
+                .select('*')
+                .eq('userId', userId)
+                .order('date', { ascending: true });
+                
+            if (error) {
+                if (error.code === '42P01') {
+                     // Table missing gracefully return empty array
+                     return res.json([]);
+                }
+                throw error;
+            }
+            return res.json(data || []);
+        }
+
+        return res.json([]);
+
+    } catch (error: any) {
+        console.error('[getCalendarEvents] Error:', error);
+        res.status(500).json({ error: 'Internal server error', details: error.message });
+    }
+};
+
+export const updateCalendarEvent = async (
+    userId: string,
+    eventId: string,
+    updates: Partial<CalendarEvent>,
+    isDemo: boolean
+): Promise<CalendarEvent | null> => {
+    try {
+        if (isDemo) {
+            const eventIndex = db.calendarEvents.findIndex(e => e.id === eventId && e.userId === userId);
+            if (eventIndex > -1) {
+                db.calendarEvents[eventIndex] = { ...db.calendarEvents[eventIndex], ...updates };
+                return db.calendarEvents[eventIndex];
+            }
+            return null;
+        }
+
+        let SupabaseClient: any = null;
+        try {
+            const { supabase } = await import('../supabase.js' as any);
+            SupabaseClient = supabase;
+        } catch (e) {}
+
+        if (SupabaseClient) {
+            const { data, error } = await SupabaseClient
+                .from('calendar_events')
+                .update(updates)
+                .eq('id', eventId)
+                .eq('userId', userId)
+                .select()
+                .single();
+
+            if (error) {
+                if (error.code === '42P01') {
+                    console.warn('[calendar.controller] calendar_events table missing in Supabase during update');
+                } else {
+                    throw error;
+                }
+            }
+            return data;
+        }
+
+        return null;
+    } catch (error) {
+        console.error('[updateCalendarEvent] Error:', error);
+        return null;
+    }
+};
+
+export const deleteCalendarEvent = async (
+    userId: string,
+    eventId: string,
+    isDemo: boolean
+): Promise<boolean> => {
+    try {
+        if (isDemo) {
+            const eventIndex = db.calendarEvents.findIndex(e => e.id === eventId && e.userId === userId);
+            if (eventIndex > -1) {
+                db.calendarEvents.splice(eventIndex, 1);
+                return true;
+            }
+            return false;
+        }
+
+        let SupabaseClient: any = null;
+        try {
+            const { supabase } = await import('../supabase.js' as any);
+            SupabaseClient = supabase;
+        } catch (e) {}
+
+        if (SupabaseClient) {
+            const { error } = await SupabaseClient
+                .from('calendar_events')
+                .delete()
+                .eq('id', eventId)
+                .eq('userId', userId);
+
+            if (error) {
+                if (error.code === '42P01') {
+                    console.warn('[calendar.controller] calendar_events table missing in Supabase during delete');
+                    return false;
+                } else {
+                    throw error;
+                }
+            }
+            return true;
+        }
+
+        return false;
+    } catch (error) {
+        console.error('[deleteCalendarEvent] Error:', error);
+        return false;
+    }
+};

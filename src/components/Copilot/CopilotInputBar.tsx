@@ -17,20 +17,25 @@ export const CopilotInputBar: React.FC<{
     role?: 'teacher' | 'student' | 'parent';
     showPrivacyNote?: boolean;
     containerClassName?: string;
+    tier?: 'pulse' | 'prism';
+    onTierChange?: (tier: 'pulse' | 'prism') => void;
 }> = ({ 
     value, 
     onChange, 
     onSend, 
     isThinking, 
     themeColor, 
-    placeholder = 'Message Elora...', 
+    placeholder, 
     microcopy,
     files = [],
     onFileAttach,
     onFileRemove,
     isUploading = false,
-    role = 'student'
-    , showPrivacyNote = true, containerClassName,
+    role = 'student',
+    showPrivacyNote = true,
+    containerClassName,
+    tier = 'pulse',
+    onTierChange,
 }) => {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -120,6 +125,13 @@ export const CopilotInputBar: React.FC<{
         if (fileInputRef.current) fileInputRef.current.value = '';
     };
 
+    // Dynamic Greetings
+    const dynamicPlaceholder = placeholder || (
+        role === 'student' ? "What are we focusing on today?" :
+        role === 'teacher' ? "Classroom command center online." :
+        "Elora liaison ready."
+    );
+
     return (
         <div className="flex flex-col gap-2 pb-1">
 
@@ -182,7 +194,7 @@ export const CopilotInputBar: React.FC<{
                                 }
                             }
                         }}
-                        placeholder={placeholder}
+                        placeholder={dynamicPlaceholder}
                         className="w-full bg-transparent px-5 py-4 text-base font-medium outline-none pr-32 resize-none min-h-[56px] max-h-32 z-10 placeholder:text-slate-500 dark:placeholder:text-[var(--elora-text-secondary)]"
                         rows={1}
                         style={{ 
@@ -197,15 +209,17 @@ export const CopilotInputBar: React.FC<{
                         <button
                             onClick={handleVoiceInput}
                             disabled={isThinking || isUploading || files.length >= 5}
-                            className={`w-10 h-10 flex items-center justify-center rounded-xl transition-all duration-300 ${
+                            className={`w-10 h-10 flex items-center justify-center rounded-xl transition-all duration-300 relative ${
                                 isListening 
-                                    ? 'animate-luminous-breath bg-teal-50' 
+                                    ? 'bg-gradient-to-tr from-teal-500/20 to-fuchsia-500/20 shadow-[0_0_15px_rgba(20,184,166,0.3)] border border-teal-500/30' 
                                     : 'text-slate-400 hover:text-slate-600 hover:bg-slate-50'
                             } active:scale-90 disabled:opacity-50`}
-                            style={isListening ? { color: themeColor } : {}}
                             title="Voice Input"
                         >
-                            <Mic size={20} strokeWidth={2} />
+                            {isListening && (
+                                <span className="absolute inset-0 rounded-xl bg-gradient-to-tr from-teal-500 to-fuchsia-500 opacity-20 animate-pulse" />
+                            )}
+                            <Mic size={20} strokeWidth={2} className={isListening ? 'text-teal-600 dark:text-teal-400 drop-shadow-md z-10' : ''} />
                         </button>
                     )}
                     <button

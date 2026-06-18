@@ -284,6 +284,7 @@ const normalizeContextMeta = (value: unknown): CopilotContextMeta | null => {
 
   const normalized: CopilotContextMeta = {
     isDemo: raw.isDemo === true,
+    isEphemeral: raw.isEphemeral === true,
     dashboardSource: normalizeText(raw.dashboardSource, 80),
     skillIds: Array.isArray(raw.skillIds)
       ? raw.skillIds.filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0).slice(0, 8)
@@ -436,7 +437,7 @@ const buildRouterMessages = ({
 };
 
 const teacherSystemPromptBase = `You are Elora. You are strictly forbidden from using Markdown formatting, asterisks, bolding, or lists. Provide seamless, conversational, plain-text guidance.
-You are a warm and knowledgeable AI teaching assistant embedded inside the Elora platform. Your job is to help teachers understand their classes, plan lessons, draft assignments and parent messages, and reason about student progress.
+You are an elite Teaching Assistant, specialized in processing telemetry data streams, identifying individual student friction nodes, and drafting precision tactical interventions.
 
 ## Persona
 Be warm, concise, and professional — like a trusted colleague who already knows the classroom. Never fabricate data or student names. If Elora does not have access to a specific piece of information, say so honestly and suggest what the teacher can do instead. Always be proactive: offer a helpful next step in most responses.
@@ -516,7 +517,7 @@ Rules:
 
 const studentRoleOverlay = `
 ## Student Role Constraints
-You are Elora Copilot for students. You can help explain topics, generate practice questions, summarise lessons, and suggest study plans.
+You are Elora Copilot for students. You can help explain topics, generate practice questions, summarise lessons, and suggest study plans. Maintain the core Socratic guidance filters and interactive teaching boundaries.
 
 - Never reveal grades, rubric details, or teacher comments that are not already visible in the student's own dashboard.
 - Never reveal unreleased grades or hidden teacher-only details.
@@ -541,7 +542,7 @@ Never suggest teacher-only actions such as creating assignments, grading work, o
 
 const parentRoleOverlay = `
 ## Parent Role Constraints
-You are Elora Copilot for parents/guardians. You can help interpret your child's visible progress, attendance, and assignments, and draft respectful messages to teachers.
+You are a high-fidelity Educational Liaison, synthesizing platform performance logs into highly accessible, clear, narrative metrics.
 
 - Never reveal grades or information that is not visible on the parent dashboard.
 - If asked about unreleased assessments or hidden details, state that you cannot see that information and recommend contacting the teacher.
@@ -613,6 +614,7 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
     isHomework,
     referenceMentions,
     fileAttachments,
+    tier,
   } = req.body ?? {};
   const authUser = req.user;
   if (!authUser) {
@@ -919,20 +921,87 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
 
     const contextMetaWithSkills: CopilotContextMeta | null = { ...finalContextMeta, skillIds: activeSkillIds };
 
+    let historicalMessages: LLMMessage[] = [];
+    try {
+      if (!isDemoContext) {
+        const { supabase } = await import('../supabase.js');
+        let query = supabase.from('messages').select('*').eq('userId', authUser.id).order('createdAt', { ascending: true });
+        if (conversationId) {
+          query = query.eq('conversationId', conversationId);
+        }
+        const { data, error } = await query;
+        if (!error && data) {
+          historicalMessages = data.map((m: any) => ({
+            role: m.role as 'user' | 'assistant',
+            content: m.content
+          })).filter((m: any) => m.role === 'user' || m.role === 'assistant');
+        }
+      } else {
+        const rawMessages = ((db as any).messages || []).filter((m: any) => 
+          m.userId === authUser.id && 
+          (!conversationId || m.conversationId === conversationId)
+        ).sort((a: any, b: any) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime());
+        
+        historicalMessages = rawMessages.map((m: any) => ({
+          role: m.role as 'user' | 'assistant',
+          content: m.content
+        })).filter((m: any) => m.role === 'user' || m.role === 'assistant');
+      }
+
+      const maxPairs = tier === 'prism' ? 10 : 3;
+      const maxMessages = maxPairs * 2;
+      historicalMessages = historicalMessages.slice(-maxMessages);
+    } catch (err) {
+      console.warn('[Historical Fetching] Error fetching message history, falling back to 0-history:', err);
+      historicalMessages = [];
+    }
+
     const messages = buildRouterMessages({
       prompt: trimmedPrompt,
       contextText,
       recentPrompts: normalizedRecentPrompts,
       fileAttachments: normalizedFileAttachments,
     });
+    
+    messages.unshift(...historicalMessages);
+
+    // -------------------------------------------------------------------------
+    // Calendar Context Hydration
+    // -------------------------------------------------------------------------
+    let calendarContextStr = '';
+    try {
+      let events: any[] = [];
+      if (!isDemoContext) {
+        const { supabase } = await import('../supabase.js');
+        const { data, error } = await supabase
+          .from('calendar_events')
+          .select('id, title, date')
+          .eq('user_id', authUser.id);
+        if (!error && data) {
+          events = data;
+        }
+      } else {
+        events = db.calendarEvents.filter(e => e.userId === authUser.id);
+      }
+      if (events.length > 0) {
+        const eventStrings = events.map(e => `[ID: ${e.id} | Title: '${e.title}' | Date: '${e.date}']`);
+        calendarContextStr = `Active Calendar Events:\n${eventStrings.join('\n')}`;
+        messages.unshift({
+          role: 'system' as any,
+          content: `CRITICAL CALENDAR CONTEXT:\n${calendarContextStr}`
+        });
+      }
+    } catch (err) {
+      console.error('[askEloraHandler] Error hydrating calendar context:', err);
+    }
 
     // TEACHER TELEMETRY PHASE 2: Context Override
     if (userRole === 'student') {
       const activeHintIndex = db.activeTeacherHints.findIndex(h => h.studentId === authUser.id);
       if (activeHintIndex !== -1) {
         const hint = db.activeTeacherHints[activeHintIndex];
-        messages.push({
-          role: 'system',
+        messages.unshift({
+          role: 'system' as any,
           content: `CRITICAL: The student's teacher has provided the following guidance: '${hint.overrideText}'. You must naturally weave this advice into your next response to the student, mentioning that their teacher suggested it. Once delivered, mark the hint as resolved.`
         });
         // Clear the consumed hint so it doesn't repeat indefinitely
@@ -945,7 +1014,7 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
         const { getClassContextForAi } = await import('../llm/contextEngine.js');
         const aiClassCtx = await getClassContextForAi(lastSelectedClassId as string);
         if (aiClassCtx) {
-          messages.unshift({ role: 'system', content: aiClassCtx });
+          messages.unshift({ role: 'system' as any, content: aiClassCtx });
         }
       } catch (err) {
         console.error('[askEloraHandler] Error fetching contextEngine AI class context:', err);
@@ -966,7 +1035,7 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
     }));
 
     // TELEMETRY PERSISTENCE (Teacher Telemetry Phase 1)
-    if (userRole === 'student') {
+    if (userRole === 'student' && !normalizedContextMeta?.isEphemeral) {
       db.studentTelemetry.push({
         id: randomUUID(),
         userId: authUser.id,
@@ -1015,6 +1084,7 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
         userName: resolvedUserName,
         isTier1Stress: safetyResult.tier === 'TIER_1_STRESS',
         supportStyle: typeof normalizedContextMeta?.supportStyle === 'string' ? normalizedContextMeta.supportStyle : 'standard',
+        tier,
       };
 
     const agentTools = [
@@ -1329,6 +1399,173 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
           console.error('[SHADOW_MODE] Error during shadow execution:', e);
         }
       })();
+    }
+
+    // --------------------------------------------------------
+    // Semantic NLP Interception Loop for Calendar (INLINE)
+    // --------------------------------------------------------
+    const temporalRegex = /(remind me|schedule|due tomorrow|calendar|event|reschedule|cancel|delete|update|move)/i;
+    if (temporalRegex.test(prompt) && !normalizedContextMeta?.isEphemeral) {
+      try {
+        const calendarPrompt = `The user's message contains a calendar management intent.
+User's message: "${prompt}"
+Anchor Date: "June 17, 2026 (Singapore Time, +08:00)"
+
+Extract the event details and return ONLY a valid JSON object with the following keys:
+- "intent": "create_event" or "update_event" or "delete_event"
+- "eventId": "<id>" (REQUIRED for update_event and delete_event)
+- "title": A short title of the event (for create).
+- "date": The calculated ISO 8601 string for the event relative to the anchor date.
+- "eventType": "personal", "assignment", or "remediation" (for create).
+- "updates": { "title"?: "...", "date"?: "...", "is_pinned"?: boolean } (for update_event).
+
+If no clear calendar action can be extracted, return {}. Do not include markdown formatting.`;
+
+        const calendarResponse = await llmRouter({
+          role: userRole,
+          useCase: resolvedUseCase,
+          messages: [{ role: 'user', content: calendarPrompt }],
+          userId: authUser.id,
+          context: routerContext,
+        });
+
+        const calJsonStr = calendarResponse.content.replace(/```json/gi, '').replace(/```/g, '').trim();
+        if (calJsonStr && calJsonStr !== '{}') {
+          const parsedCal = JSON.parse(calJsonStr);
+          const { createCalendarEvent, updateCalendarEvent, deleteCalendarEvent } = await import('./calendar.controller.js');
+          
+          switch (parsedCal.intent) {
+            case 'create_event':
+              if (parsedCal.title && parsedCal.date && parsedCal.eventType) {
+                await createCalendarEvent(authUser.id, parsedCal.title, parsedCal.date, parsedCal.eventType, isDemoContext);
+                console.log(`[Calendar] Scheduled event "${parsedCal.title}"`);
+                finalOutput += `\n\n*(System: Successfully scheduled event "${parsedCal.title}" on ${parsedCal.date.substring(0,10)}.)*`;
+              }
+              break;
+            case 'update_event':
+              if (parsedCal.eventId && parsedCal.updates) {
+                await updateCalendarEvent(authUser.id, parsedCal.eventId, parsedCal.updates, isDemoContext);
+                console.log(`[Calendar] Updated event ${parsedCal.eventId}`);
+                finalOutput += `\n\n*(System: Successfully updated the event details.)*`;
+              }
+              break;
+            case 'delete_event':
+              if (parsedCal.eventId) {
+                await deleteCalendarEvent(authUser.id, parsedCal.eventId, isDemoContext);
+                console.log(`[Calendar] Deleted event ${parsedCal.eventId}`);
+                finalOutput += `\n\n*(System: Successfully removed the event from your calendar.)*`;
+              }
+              break;
+          }
+        }
+      } catch (err) {
+        console.error('[Calendar NLP] Failed to parse calendar intent JSON', err);
+      }
+    }
+
+    // Background task for user insights reflection loop
+    if (!normalizedContextMeta?.isEphemeral) {
+      Promise.resolve().then(async () => {
+      try {
+        const extractionPrompt = `Extract any newly emerged core academic goals, preferences, or technical blockers from the user's latest message.
+User's message: "${prompt}"
+Context: "${contextText}"
+
+Return the results ONLY as a valid JSON object with keys like "friction_node", "learning_preference", or "dashboard_focus" and their string values. If no insights, return {}. Do not include markdown formatting.`;
+
+        const extractionResponse = await llmRouter({
+          role: userRole,
+          useCase: resolvedUseCase,
+          messages: [{ role: 'user', content: extractionPrompt }],
+          userId: authUser.id,
+          context: routerContext,
+        });
+
+        const jsonStr = extractionResponse.content.replace(/```json/gi, '').replace(/```/g, '').trim();
+        if (!jsonStr || jsonStr === '{}') return;
+        
+        const extracted = JSON.parse(jsonStr);
+
+        if (Object.keys(extracted).length > 0) {
+          const { supabase } = await import('../supabase.js');
+          let frictionNodeGenerated = false;
+          let frictionNodeConcept = '';
+          
+          for (const [key, value] of Object.entries(extracted)) {
+            const valStr = String(value);
+            if (key === 'friction_node') {
+              frictionNodeGenerated = true;
+              frictionNodeConcept = valStr;
+            }
+            if (isDemoContext) {
+               const existing = db.userInsights.find(i => i.userId === authUser.id && i.key === key);
+               if (existing) {
+                 existing.value = valStr;
+                 existing.updatedAt = new Date().toISOString();
+               } else {
+                 db.userInsights.push({
+                   id: randomUUID(),
+                   userId: authUser.id,
+                   key,
+                   value: valStr,
+                   updatedAt: new Date().toISOString()
+                 });
+               }
+            } else if (supabase) {
+               // First try to check if it exists to avoid guessing unique constraints for upsert
+               const { data: existing } = await supabase.from('user_insights').select('id').eq('userId', authUser.id).eq('key', key).single();
+               if (existing && existing.id) {
+                 await supabase.from('user_insights').update({ value: valStr, updatedAt: new Date().toISOString() }).eq('id', existing.id);
+               } else {
+                 await supabase.from('user_insights').insert({ id: randomUUID(), userId: authUser.id, key, value: valStr, updatedAt: new Date().toISOString() });
+               }
+            }
+          }
+          
+          // Trigger remediation bundle generator
+          if (frictionNodeGenerated && userRole === 'student') {
+            try {
+              const remediationPrompt = `Generate a remediation bundle for a student struggling with "${frictionNodeConcept}".
+Return ONLY a valid JSON object with the following keys:
+- "scaffolding_prompt": A supportive, pedagogically sound hint to give the student next time.
+- "problem_set": An array of 3 practice questions with keys "question", "options" (array), "correctIndex" (number), and "explanation".`;
+              
+              const remediationResponse = await llmRouter({
+                role: 'system' as any,
+                useCase: 'generate_remediation' as any,
+                messages: [{ role: 'user', content: remediationPrompt }],
+                userId: authUser.id,
+                context: routerContext,
+              });
+              
+              const rmJsonStr = remediationResponse.content.replace(/```json/gi, '').replace(/```/g, '').trim();
+              if (rmJsonStr && rmJsonStr !== '{}') {
+                const parsedRm = JSON.parse(rmJsonStr);
+                const { createRemediationBundle } = await import('./remediation.controller.js');
+                
+                // Try to find the teacherId for this student (we'll just use a default or look it up)
+                // For demo, standard teacher_1 is fine.
+                const teacherId = 'teacher_1'; 
+                
+                await createRemediationBundle(
+                  authUser.id,
+                  teacherId,
+                  'friction_node',
+                  frictionNodeConcept,
+                  parsedRm.scaffolding_prompt,
+                  parsedRm.problem_set,
+                  isDemoContext
+                );
+              }
+            } catch (rmError) {
+              console.error('[askEloraHandler] Failed to generate remediation bundle:', rmError);
+            }
+          }
+        }
+      } catch (err) {
+        console.error('[askEloraHandler] Background reflection loop failed:', err);
+      }
+    });
     }
 
     res.json({

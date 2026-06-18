@@ -93,6 +93,9 @@ import {
     demoStudentClasses
 } from '../demo/demoStudentScenarioA';
 import { RankBadge } from '../components/student/RankBadge';
+import { ScheduleTracker } from '../components/dashboard/ScheduleTracker';
+import { FocusRunway } from '../components/quests/FocusRunway';
+import { PrismCanvas } from '../components/workspace/PrismCanvas';
 
 
 
@@ -237,6 +240,36 @@ export default function StudentDashboardPage({
     const [assignmentStatusFilter, setAssignmentStatusFilter] = useState<'all' | 'overdue' | 'in_progress' | 'not_started' | 'completed'>('all');
     const { data: rosterStudentClasses, refetch: refetchStudentClasses } = useStudentClasses();
     const [isSignOutOpen, setIsSignOutOpen] = useState(false);
+    const [activeDocumentId, setActiveDocumentId] = useState<string | null>(null);
+
+    const [isCreatingDocument, setIsCreatingDocument] = useState(false);
+
+    const handleCreateDocument = async () => {
+        if (isCreatingDocument) return;
+        setIsCreatingDocument(true);
+        try {
+            const res = await fetch('/api/documents', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title: 'Untitled Document', content: '' }),
+            });
+            if (!res.ok) {
+                throw new Error(`Server returned ${res.status}`);
+            }
+            const doc = await res.json();
+            const docId: string | undefined = doc?.id ?? doc?.documentId;
+            if (!docId) {
+                throw new Error('Server response missing document ID');
+            }
+            setActiveDocumentId(docId);
+        } catch (err) {
+            console.error('[PrismCanvas] Failed to create document:', err);
+            // Fallback: open a client-side-only ephemeral canvas so UX never dead-ends
+            setActiveDocumentId(`local-${Date.now()}`);
+        } finally {
+            setIsCreatingDocument(false);
+        }
+    };
 
     // Synchronize activeTab state and handle hash deep-linking (e.g. from Copilot navigation)
     useEffect(() => {
@@ -427,6 +460,10 @@ export default function StudentDashboardPage({
     const [gameSessions, setGameSessions] = useState<dataService.GameSession[]>([]);
     const [streakData, setStreakData] = useState<dataService.StudentStreak | null>(null);
     const [nudges, setNudges] = useState<dataService.ParentNudge[]>([]);
+    const [userInsights, setUserInsights] = useState<dataService.UserInsight[]>([]);
+    const [focusBundles, setFocusBundles] = useState<dataService.RemediationBundle[]>([]);
+    const [prismQuests, setPrismQuests] = useState<dataService.PrismQuest[]>([]);
+    const [activeQuestId, setActiveQuestId] = useState<string | null>(null);
 
     // Backend Notification records for this student (from the unified /api/notifications endpoint)
     const {
@@ -446,26 +483,39 @@ export default function StudentDashboardPage({
             try {
                 setLoading(true);
                 if (isDemo) {
+                    const insights = await dataService.getUserInsights().catch(() => []);
                     setAssignments(demoStudentData.assignments);
                     setRecentPerformance(demoStudentData.recentPerformance);
                     setStreakData(demoStudentStreak);
                     setGameSessions(demoGameSessions);
                     setNudges(demoStudentNudges);
                     setStudentClasses(demoStudentClasses);
+                    setUserInsights(insights);
+                    const quests = await dataService.getPrismQuests().catch(() => []);
+                    dataService.fetchRemediationBundles()
+                        .then(bundles => setFocusBundles(bundles.filter(b => b.status === 'dispatched')))
+                        .catch(e => console.error(e));
+                    setPrismQuests(quests);
                     setLoading(false);
                     return;
                 }
-                const [studentData, sessions, streak, nudgesData] = await Promise.all([
+                const [studentData, sessions, streak, nudgesData, insightsData, remediationData, questsData] = await Promise.all([
                     dataService.getStudentAssignments(),
                     dataService.getStudentGameSessions(),
                     dataService.getStudentStreak(),
-                    dataService.getStudentNudges()
+                    dataService.getStudentNudges(),
+                    dataService.getUserInsights().catch(() => []),
+                    dataService.fetchRemediationBundles().catch(() => []),
+                    dataService.getPrismQuests().catch(() => [])
                 ]);
                 setAssignments(studentData.assignments);
                 setRecentPerformance(studentData.recentPerformance);
                 setGameSessions(sessions);
                 setStreakData(streak);
                 setNudges(nudgesData);
+                setUserInsights(insightsData);
+                setFocusBundles((remediationData as dataService.RemediationBundle[] ?? []).filter(b => b.status === 'dispatched'));
+                setPrismQuests(questsData);
             } catch (err: any) {
                 console.warn('Student API unavailable, showing empty state:', err);
                 setAssignments([]);
@@ -474,6 +524,8 @@ export default function StudentDashboardPage({
                 setGameSessions([]);
                 setNudges([]);
                 setStudentClasses([]);
+                setUserInsights([]);
+                setFocusBundles([]);
             } finally {
                 setLoading(false);
             }
@@ -565,7 +617,8 @@ export default function StudentDashboardPage({
     // ── Student Focus (mini health) model ─────────────────────────────────
     // IMPORTANT: must remain above any early returns to obey Rules of Hooks.
     const studentFocus = React.useMemo(() => {
-        const primaryWeakTopic = recentPerformance?.weakTopics?.[0] ?? null;
+        const frictionNodeInsight = userInsights.find(i => i.key === 'friction_node');
+        const primaryWeakTopic = frictionNodeInsight ? frictionNodeInsight.value : (recentPerformance?.weakTopics?.[0] ?? null);
 
         // Inline avg score so we don't depend on a variable computed below early returns
         const scores = recentPerformance?.scores ?? [];
@@ -938,8 +991,31 @@ export default function StudentDashboardPage({
 
     const useLocalShell = !embeddedInShell;
 
+    if (activeQuestId) {
+        const quest = prismQuests.find(q => q.id === activeQuestId);
+        if (quest) {
+            return (
+                <FocusRunway 
+                    questions={quest.questions} 
+                    onComplete={() => setActiveQuestId(null)} 
+                />
+            );
+        }
+    }
+
     return (
         <div className="flex flex-col min-h-screen font-sans overflow-x-hidden" style={{ backgroundColor: theme.appBg, color: theme.textPrimary }}>
+            {/* ── PrismCanvas Full-Screen Overlay ── */}
+            <AnimatePresence>
+                {activeDocumentId && (
+                    <PrismCanvas
+                        key={activeDocumentId}
+                        documentId={activeDocumentId}
+                        onClose={() => setActiveDocumentId(null)}
+                    />
+                )}
+            </AnimatePresence>
+
             <div className="flex flex-1">
                 {/* MOBILE BACKDROP (Surface 0) */}
                 {useLocalShell && isMobileMenuOpen && (
@@ -1161,17 +1237,37 @@ export default function StudentDashboardPage({
                                                 <p className="text-white/80 text-sm md:text-base max-w-xl leading-relaxed font-medium">
                                                     You've mastered <span className="text-white font-extrabold">{performanceSummary.topicsMastered} topics</span>. Let's keep growing!
                                                 </p>
-                                                <div className="mt-auto pt-4 border-t border-purple-300/30">
+                                                <div className="mt-auto pt-4 border-t border-purple-300/30 grid grid-cols-2 gap-3">
                                                     <button
                                                         onClick={() => {
                                                             navigate(isDemo ? '/student/demo/classes' : '/student/classes');
                                                             setActiveTab('classes');
                                                             window.scrollTo({ top: 0, behavior: 'smooth' });
                                                         }}
-                                                        className="w-full py-3 text-sm font-semibold text-white hover:bg-purple-50/20 transition-colors inline-flex items-center justify-center gap-2"
+                                                        className="w-full py-3 text-sm font-semibold text-white bg-purple-500/20 hover:bg-purple-500/40 rounded-xl transition-colors inline-flex items-center justify-center gap-2"
                                                     >
                                                         <BookOpen size={16} />
                                                         Enter Classes
+                                                    </button>
+                                                    <button
+                                                        onClick={handleCreateDocument}
+                                                        disabled={isCreatingDocument}
+                                                        className="w-full py-3 text-sm font-semibold text-white bg-white/10 hover:bg-white/20 rounded-xl transition-colors inline-flex items-center justify-center gap-2 border border-white/20 disabled:opacity-60"
+                                                    >
+                                                        {isCreatingDocument ? (
+                                                            <>
+                                                                <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                                                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
+                                                                </svg>
+                                                                Opening…
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                <FileText size={16} />
+                                                                Blank Document
+                                                            </>
+                                                        )}
                                                     </button>
                                                 </div>
                                             </div>
@@ -1234,9 +1330,114 @@ export default function StudentDashboardPage({
                                         </div>
                                     </div>
 
-                                    {/* ROW 3: MAIN DASHBOARD CONTENT GRID */}
                                     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,3fr)] gap-6">
                                         <div className="space-y-6 xl:order-2">
+                                            {/* ── Assignment Data Grid (Prism Quests) ── */}
+                                            {prismQuests.filter(q => studentClasses.some(c => c.id === q.targetClassId)).length > 0 && (
+                                                <section className="border border-neutral-200 bg-white rounded-xl shadow-[0_2px_10px_rgb(0,0,0,0.02)] overflow-hidden flex flex-col mt-10">
+                                                    <div className="px-4 py-3 border-b border-neutral-200 flex items-center justify-between bg-neutral-50/50">
+                                                        <div className="flex items-center gap-2">
+                                                            <div className="w-5 h-5 rounded-md bg-neutral-100 flex items-center justify-center">
+                                                                <Sparkles size={12} className="text-neutral-600" />
+                                                            </div>
+                                                            <h3 className="text-[13px] font-semibold tracking-tight text-neutral-800">Assigned Quests</h3>
+                                                        </div>
+                                                        <span className="text-[10px] font-mono text-neutral-500 uppercase tracking-widest px-2 py-0.5 rounded border border-neutral-200 bg-white">Data Grid</span>
+                                                    </div>
+                                                    <div className="flex flex-col divide-y divide-neutral-100">
+                                                        {/* Header Row */}
+                                                        <div className="grid grid-cols-12 gap-4 px-4 py-2 bg-neutral-50/30 text-[10px] font-mono font-medium text-neutral-500 uppercase tracking-wider">
+                                                            <div className="col-span-5 md:col-span-5">Title</div>
+                                                            <div className="hidden md:block md:col-span-3">Subject</div>
+                                                            <div className="col-span-4 md:col-span-2">Status</div>
+                                                            <div className="col-span-3 md:col-span-2 text-right">Action</div>
+                                                        </div>
+                                                        
+                                                        {/* Data Rows */}
+                                                        {prismQuests.filter(q => studentClasses.some(c => c.id === q.targetClassId)).map(quest => {
+                                                            const relatedClass = studentClasses.find(c => c.id === quest.targetClassId);
+                                                            return (
+                                                                <div 
+                                                                    key={quest.id} 
+                                                                    onClick={() => setActiveQuestId(quest.id)}
+                                                                    className="grid grid-cols-12 gap-4 px-4 py-2.5 items-center hover:bg-neutral-50 cursor-pointer transition-colors group"
+                                                                >
+                                                                    <div className="col-span-5 md:col-span-5 flex flex-col justify-center">
+                                                                        <div className="text-[13px] font-medium text-neutral-900 truncate">{quest.topic}</div>
+                                                                        <div className="text-[11px] text-neutral-400 mt-0.5 font-mono">{quest.questions.length} Nodes</div>
+                                                                    </div>
+                                                                    <div className="hidden md:block md:col-span-3">
+                                                                        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-neutral-200 bg-white text-neutral-600 text-[11px] font-medium">
+                                                                            <BookOpen size={10} className="opacity-70" />
+                                                                            <span className="truncate max-w-[120px]">{relatedClass?.name || 'General'}</span>
+                                                                        </div>
+                                                                    </div>
+                                                                    <div className="col-span-4 md:col-span-2 flex items-center">
+                                                                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-purple-50/50 border border-purple-100/50 text-purple-700 text-[10px] font-semibold uppercase tracking-wider">
+                                                                            <div className="w-1.5 h-1.5 rounded-full bg-purple-500 animate-pulse" />
+                                                                            Available
+                                                                        </span>
+                                                                    </div>
+                                                                    <div className="col-span-3 md:col-span-2 flex justify-end">
+                                                                        <div className="w-7 h-7 rounded border border-neutral-200 flex items-center justify-center text-neutral-400 group-hover:bg-neutral-900 group-hover:border-neutral-900 group-hover:text-white transition-all">
+                                                                            <Play size={12} fill="currentColor" />
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                </section>
+                                            )}
+
+                                            {/* FOCUS MODULE (REMEDIATION) */}
+                                            {focusBundles.length > 0 && (
+                                                <section className="border rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden flex flex-col hover:shadow-md transition-all mt-10" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
+                                                    <div className="px-4 py-4 border-b flex items-center justify-between bg-indigo-50 border-indigo-100">
+                                                        <div className="flex items-center gap-2.5">
+                                                            <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+                                                                <Target size={18} />
+                                                            </div>
+                                                            <h3 className="text-sm font-semibold tracking-tight text-indigo-900">Focus Module Dispatched</h3>
+                                                        </div>
+                                                        <span className="text-[11px] font-semibold text-indigo-700 px-2 py-0.5 bg-indigo-100 rounded-md uppercase tracking-widest">
+                                                            Teacher Nudge
+                                                        </span>
+                                                    </div>
+                                                    <div className="p-4 space-y-3">
+                                                        {focusBundles.map(bundle => (
+                                                            <div key={bundle.id} className="p-4 rounded-xl border border-indigo-100 bg-white hover:border-indigo-200 transition-colors shadow-sm relative group">
+                                                                <div className="flex items-start justify-between gap-4">
+                                                                    <div>
+                                                                        <h4 className="text-[14px] font-semibold text-slate-900 mb-1">Target: {bundle.concept_target}</h4>
+                                                                        <p className="text-[12px] text-slate-600 line-clamp-2">{bundle.scaffolding_prompt}</p>
+                                                                    </div>
+                                                                    <button
+                                                                        onClick={async () => {
+                                                                            try {
+                                                                                await dataService.resolveRemediation(bundle.id);
+                                                                                setFocusBundles(prev => prev.filter(b => b.id !== bundle.id));
+                                                                                navigate(isDemo ? '/student/demo/copilot' : '/student/copilot', {
+                                                                                    state: {
+                                                                                        source: 'focus-module',
+                                                                                        scaffoldingPrompt: bundle.scaffolding_prompt,
+                                                                                    }
+                                                                                });
+                                                                            } catch (e) {
+                                                                                console.error('Failed to resolve bundle', e);
+                                                                            }
+                                                                        }}
+                                                                        className="shrink-0 px-3 py-1.5 text-[11px] font-semibold bg-indigo-600 text-white hover:bg-indigo-700 rounded-lg shadow-sm transition-colors"
+                                                                    >
+                                                                        Complete Module
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                </section>
+                                            )}
+
                                             {/* TODAY'S TASKS - Moved Higher as First Priority Card */}
                                             <section id="tasks-section" className="border rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden flex flex-col hover:shadow-md transition-all mt-10" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
                                                 <div className="px-4 py-4 border-b flex items-center justify-between" style={{ borderColor: theme.cardBorder, backgroundColor: theme.cardBgMuted }}>
@@ -1454,94 +1655,9 @@ export default function StudentDashboardPage({
                                         {/* RIGHT SIDEBAR COLUMN */}
                                         <div className="space-y-6 xl:order-1">
                                             {/* FULL SCHEDULE (Upcoming Assignments) - Moved to Sidebar for balance */}
-                                            <section className="border rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden hover:shadow-md transition-all mt-10" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
-                                                <div className="px-6 py-5 border-b flex items-center justify-between" style={{ borderColor: theme.cardBorder, backgroundColor: theme.cardBgMuted }}>
-                                                    <div className="flex items-center gap-2.5">
-                                                        <div className="w-8 h-8 rounded-lg bg-purple-50 text-[#68507B] flex items-center justify-center">
-                                                            <CalendarDays size={18} />
-                                                        </div>
-                                                        <h3 className="text-sm font-semibold tracking-tight" style={{ color: theme.textPrimary }}>Upcoming</h3>
-                                                    </div>
-                                                    <button
-                                                        onClick={() => setActiveTab('assignments')}
-                                                        className="text-[10px] font-semibold text-[#68507B] hover:opacity-70 transition-all uppercase tracking-widest flex items-center gap-1.5"
-                                                    >
-                                                        VIEW ALL <ChevronRight size={12} strokeWidth={3} />
-                                                    </button>
-                                                </div>
+                                            {/* FULL SCHEDULE (Rolling Chrono-Timeline) */}
+                                            <ScheduleTracker userId={currentUser?.id || 'student_1'} className="mt-10" />
 
-                                                <div className="divide-y divide-slate-50">
-                                                    {(() => {
-                                                        const displayedUpcoming = isComingUpExpanded ? upcomingItems : upcomingItems.slice(0, INITIAL_VISIBLE_COUNT);
-                                                        const hasMoreUpcoming = upcomingItems.length > INITIAL_VISIBLE_COUNT;
-
-                                                        return (
-                                                            <>
-                                                                {displayedUpcoming.map(item => {
-                                                                    const hours = (item as any).hoursUntilDue;
-                                                                    const isOverdue = item.status === 'Overdue';
-                                                                    const isUrgent = !isOverdue && hours < 24;
-                                                                    const isSoon = !isOverdue && hours >= 24 && hours < 48;
-
-                                                                    let statusClasses = 'bg-indigo-50 text-indigo-800 border-indigo-200';
-                                                                    if (isOverdue) statusClasses = 'bg-rose-50 text-[#9F1239] border-rose-200';
-                                                                    else if (isUrgent) statusClasses = 'bg-rose-50 text-[#9F1239] border-rose-200';
-                                                                    else if (isSoon) statusClasses = 'bg-amber-50 text-amber-800 border-amber-200';
-
-                                                                    return (
-                                                                        <div
-                                                                            key={item.id}
-                                                                            onClick={() => handleLaunchGame(item.gamePackId || 'practice-general', (item as any).attemptId)}
-                                                                            className="p-5 transition-colors cursor-pointer group"
-                                                                            style={{ backgroundColor: 'transparent' }}
-                                                                        >
-                                                                            <div className="flex justify-between items-start gap-4">
-                                                                                <div className="flex-1 min-w-0">
-                                                                                    <h4 className="text-[14px] font-semibold transition-colors leading-snug" style={{ color: theme.textPrimary }}>{item.title}</h4>
-                                                                                    <div className="flex items-center gap-2 mt-1.5">
-                                                                                        <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">{item.subjectClass}</span>
-                                                                                        <div className="w-1 h-1 rounded-full bg-slate-200" />
-                                                                                        <span className={`text-[11px] font-semibold ${isOverdue || isUrgent ? 'text-[#9F1239]' : 'text-slate-500'}`}>
-                                                                                            {item.dueDate}
-                                                                                        </span>
-                                                                                    </div>
-                                                                                </div>
-                                                                                <span className={`px-2 py-1 rounded-lg text-[9px] font-extrabold border uppercase tracking-wider shadow-[0_8px_30px_rgb(0,0,0,0.04)] ${statusClasses}`}>
-                                                                                    {item.status}
-                                                                                </span>
-                                                                            </div>
-                                                                        </div>
-                                                                    );
-                                                                })}
-
-                                                                {hasMoreUpcoming && (
-                                                                    <div className="p-3" style={{ backgroundColor: theme.cardBgMuted }}>
-                                                                        <button
-                                                                            onClick={() => setIsComingUpExpanded(!isComingUpExpanded)}
-                                                                            className="w-full py-2.5 flex items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-wider rounded-xl transition-all"
-                                                                            style={{ backgroundColor: theme.cardBg, border: `1px solid ${theme.cardBorder}`, color: theme.textMuted }}
-                                                                        >
-                                                                            {isComingUpExpanded ? (
-                                                                                <> <ChevronUp size={14} /> Show less </>
-                                                                            ) : (
-                                                                                <> <ChevronDown size={14} /> Show {upcomingItems.length - INITIAL_VISIBLE_COUNT} more </>
-                                                                            )}
-                                                                        </button>
-                                                                    </div>
-                                                                )}
-                                                            </>
-                                                        );
-                                                    })()}
-                                                    {upcomingItems.length === 0 && (
-                                                        <div className="p-10 text-center">
-                                                            <SectionEmpty
-                                                                headline="No upcoming assignments"
-                                                                detail="Your schedule is looking clear for now."
-                                                            />
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            </section>
 
                                             {/* MESSAGES FROM HOME */}
                                             <section className="border rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden hover:shadow-md transition-all" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
@@ -2080,6 +2196,34 @@ export default function StudentDashboardPage({
                     </div>
                 );
             })()}
+
+            {/* FOCUS RUNWAY OVERLAY */}
+            {activeQuestId && (
+                <div className="fixed inset-0 z-[100] bg-slate-950 flex flex-col">
+                    <button 
+                        onClick={() => setActiveQuestId(null)}
+                        className="absolute top-6 right-6 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors z-[110]"
+                    >
+                        <X size={20} />
+                    </button>
+                    <div className="flex-1 w-full h-full relative z-[105]">
+                        <FocusRunway 
+                            questions={prismQuests.find(q => q.id === activeQuestId)?.questions || []} 
+                            onComplete={() => setActiveQuestId(null)} 
+                        />
+                    </div>
+                </div>
+            )}
+
+            {/* PRISM CANVAS */}
+            <AnimatePresence>
+                {activeDocumentId && (
+                    <PrismCanvas 
+                        documentId={activeDocumentId}
+                        onClose={() => setActiveDocumentId(null)}
+                    />
+                )}
+            </AnimatePresence>
 
             <AuthGateModal
                 isOpen={isGateOpen}

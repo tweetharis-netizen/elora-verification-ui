@@ -1,0 +1,50 @@
+import { Request, Response, NextFunction } from 'express';
+
+/**
+ * Determines if the given request belongs to a demo context
+ * based on the user ID prefix or environment configuration.
+ *
+ * Demo IDs typically start with:
+ * 'teacher_', 'student_', or 'parent_'
+ */
+export const isDemoContext = (req: Request | string): boolean => {
+    const userId = typeof req === 'string' ? req : (
+        (req as any).user?.id || req.headers['x-user-id'] as string
+    );
+    
+    if (!userId) return false;
+    
+    // Explicit demo user prefixes
+    if (userId.startsWith('teacher_') || 
+        userId.startsWith('student_') || 
+        userId.startsWith('parent_')) {
+        return true;
+    }
+    
+    // Fallback if environment mandates demo behavior globally
+    if (process.env.DEMO_MODE === 'true' || process.env.NODE_ENV !== 'production') {
+        // Only if it's a known generic demo string, we might enforce it, 
+        // but typically we rely strictly on the ID prefix for the boundary.
+    }
+    
+    return false;
+};
+
+/**
+ * Middleware to enforce a strict boundary preventing demo accounts
+ * from hitting production database flows.
+ */
+export const enforceDemoBoundary = (req: Request, res: Response, next: NextFunction) => {
+    (req as any).isDemoContext = isDemoContext(req);
+    next();
+};
+
+/**
+ * Express middleware that explicitly requires a real environment (blocks demo).
+ */
+export const requireRealEnvironment = (req: Request, res: Response, next: NextFunction) => {
+    if (isDemoContext(req)) {
+        return res.status(403).json({ error: 'This operation is not permitted for demo accounts.' });
+    }
+    next();
+};

@@ -216,6 +216,7 @@ export type StudentQuestionMode = 'exploratory' | 'details' | 'dig_deeper' | 'wr
 
 export type CopilotContextMeta = {
   isDemo?: boolean;
+  isEphemeral?: boolean;
   dashboardSource?: string;
   skillIds?: string[];
   roleContextId?: string;

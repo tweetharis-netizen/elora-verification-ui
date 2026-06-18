@@ -280,4 +280,168 @@ router.post('/feedback', requireAuth, (req: any, res: any) => {
     }
 });
 
+// ── Types ─────────────────────────────────────────────────────────────────────
+
+export interface CompositionMetrics {
+    studentId: string;
+    studentName: string;
+    /** 0–100. Derived from: active typing events vs total content length. */
+    authenticityScore: number;
+    /** Count of completed Socratic AI critique interlocks from the session log. */
+    socraticInterlocks: number;
+    /** Count of paste events (large-clipboard injections detected server-side). */
+    pasteEvents: number;
+    /** Active composition time in minutes (estimated). */
+    activeMinutes: number;
+    /** Human-readable verdict. */
+    status: 'Verified' | 'Review Required';
+}
+
+// ── Deterministic demo seed ───────────────────────────────────────────────────
+
+const DEMO_COMPOSITION_METRICS: CompositionMetrics[] = [
+    {
+        studentId: 'student_1',
+        studentName: 'Alex Chen',
+        authenticityScore: 91,
+        socraticInterlocks: 4,
+        pasteEvents: 0,
+        activeMinutes: 38,
+        status: 'Verified',
+    },
+    {
+        studentId: 'student_2',
+        studentName: 'Priya Nair',
+        authenticityScore: 74,
+        socraticInterlocks: 2,
+        pasteEvents: 1,
+        activeMinutes: 22,
+        status: 'Verified',
+    },
+    {
+        studentId: 'student_3',
+        studentName: 'Jordan Lee',
+        authenticityScore: 38,
+        socraticInterlocks: 0,
+        pasteEvents: 3,
+        activeMinutes: 7,
+        status: 'Review Required',
+    },
+    {
+        studentId: 'student_4',
+        studentName: 'Sarah Lim',
+        authenticityScore: 88,
+        socraticInterlocks: 3,
+        pasteEvents: 0,
+        activeMinutes: 31,
+        status: 'Verified',
+    },
+    {
+        studentId: 'student_5',
+        studentName: 'Marcus Tan',
+        authenticityScore: 55,
+        socraticInterlocks: 1,
+        pasteEvents: 2,
+        activeMinutes: 14,
+        status: 'Review Required',
+    },
+];
+
+// ── GET /api/analytics/composition/:assignmentId ──────────────────────────────
+//
+// Aggregates PrismDocument telemetry + analyticsEvents into per-student
+// CompositionMetrics. Falls back to rich synthetic demo data when the
+// in-memory store has no matching documents for this assignment.
+//
+router.get('/composition/:assignmentId', requireAuth, requireRole('teacher'), async (req: any, res: any) => {
+    try {
+        const { assignmentId } = req.params as { assignmentId: string };
+
+        // ── 1. Pull documents linked to this assignment from the in-memory store.
+        //       (In production this would be a Supabase query on prism_documents.)
+        const docs = mockDb.prismDocuments.filter(
+            (d: any) => !d.assignmentId || d.assignmentId === assignmentId
+        );
+
+        // ── 2. Pull SOCRATIC_CRITIQUE_GENERATED events from the analytics store.
+        const socraticEvents = mockDb.analyticsEvents.filter(
+            (e: any) =>
+                e.eventName === 'SOCRATIC_CRITIQUE_GENERATED' &&
+                (!e.metadata?.assignmentId || e.metadata?.assignmentId === assignmentId)
+        );
+
+        // ── 3. If there are no real documents, return rich demo data so the
+        //       teacher dashboard is never staring at an empty grid.
+        if (docs.length === 0) {
+            return res.json({
+                assignmentId,
+                isDemo: true,
+                students: DEMO_COMPOSITION_METRICS,
+                generatedAt: new Date().toISOString(),
+            });
+        }
+
+        // ── 4. Aggregate metrics per student.
+        const studentMap = new Map<string, CompositionMetrics>();
+
+        for (const doc of docs) {
+            const studentId: string = (doc as any).studentId;
+            const content: string = (doc as any).content ?? '';
+
+            // Find the user display name from db.users (falls back gracefully).
+            const userRecord = mockDb.users.find((u: any) => u.id === studentId);
+            const studentName: string = userRecord?.name ?? studentId;
+
+            // ── Authenticity heuristic:
+            //    contentLength ≥ 100 chars → full organic score baseline 80.
+            //    Each 10-char block of organic content adds 0.2 pts up to 95.
+            //    Paste events subtract 15 pts each. Floor is 5.
+            const contentLength = content.length;
+            const pasteEvents = socraticEvents
+                .filter((e: any) => e.userId === studentId && e.metadata?.eventClass === 'paste')
+                .length;
+
+            const socraticInterlocks = socraticEvents
+                .filter((e: any) => e.userId === studentId && e.metadata?.eventClass !== 'paste')
+                .length;
+
+            const baseScore = Math.min(95, 60 + Math.floor(contentLength / 10) * 0.2);
+            const pasteDeduction = pasteEvents * 15;
+            const socraticBonus = socraticInterlocks * 3;
+            const rawAuthenticity = baseScore - pasteDeduction + socraticBonus;
+            const authenticityScore = Math.max(5, Math.min(100, Math.round(rawAuthenticity)));
+
+            // ── Active time estimate: ~1 min per 25 chars typed organically.
+            const activeMinutes = Math.max(1, Math.round((contentLength * (1 - pasteEvents * 0.2)) / 25));
+
+            const status: 'Verified' | 'Review Required' =
+                pasteEvents >= 2 || authenticityScore < 50 ? 'Review Required' : 'Verified';
+
+            studentMap.set(studentId, {
+                studentId,
+                studentName,
+                authenticityScore,
+                socraticInterlocks,
+                pasteEvents,
+                activeMinutes,
+                status,
+            });
+        }
+
+        const students = Array.from(studentMap.values()).sort(
+            (a, b) => a.authenticityScore - b.authenticityScore // Surface lowest-authenticity students first
+        );
+
+        return res.json({
+            assignmentId,
+            isDemo: false,
+            students,
+            generatedAt: new Date().toISOString(),
+        });
+    } catch (error: any) {
+        console.error('[analytics/composition] Error:', error);
+        res.status(500).json({ error: error.message ?? 'Failed to compute composition metrics' });
+    }
+});
+
 export default router;

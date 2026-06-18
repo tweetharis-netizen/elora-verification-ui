@@ -3,12 +3,13 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { db, Submission, Assignment, AssignmentAttempt } from '../db.js';
 import { AuthRequest } from '../middleware/auth.js';
-import { DEMO_USER_IDS, sqliteDb, executeTransaction } from '../database.js';
+import { sqliteDb, executeTransaction } from '../database.js';
+import { isDemoContext } from '../middleware/context.js';
 
 export const getAssignments = async (req: AuthRequest, res: Response) => {
   const teacherId = req.user!.id;
 
-  if (DEMO_USER_IDS.has(teacherId)) {
+  if (isDemoContext(req)) {
     // existing in-memory logic unchanged
     const myAssignments = db.assignments.filter(a => a.teacherId === teacherId);
     const result = myAssignments.map(a => {
@@ -129,7 +130,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   }
 
   // Demo path: use existing in-memory logic unchanged
-  if (DEMO_USER_IDS.has(teacherId)) {
+  if (isDemoContext(req)) {
     const isPublished = publish !== false;
     const newAssignment: Assignment = {
         id: `assign_${Date.now()}`,
@@ -383,7 +384,7 @@ export const uploadAssignmentAttachment = async (req: AuthRequest, res: Response
     return res.status(400).json({ error: 'No file uploaded' });
   }
 
-  if (DEMO_USER_IDS.has(teacherId)) {
+  if (isDemoContext(req)) {
     const assignment = db.assignments.find((item) => item.id === assignmentId && item.teacherId === teacherId);
     if (!assignment) {
       return res.status(404).json({ error: 'Assignment not found' });
@@ -409,7 +410,7 @@ export const uploadAssignmentAttachment = async (req: AuthRequest, res: Response
   await fs.mkdir(uploadRoot, { recursive: true });
   await fs.writeFile(storagePath, uploadFile.buffer);
 
-  if (!DEMO_USER_IDS.has(teacherId)) {
+  if (!isDemoContext(req)) {
     const requestId = (req as any).requestId;
     try {
       await sqliteDb.prepare(`
@@ -468,7 +469,7 @@ export const publishAssignment = async (req: AuthRequest, res: Response) => {
   const teacherId = req.user!.id;
   const { id } = req.params;
 
-  if (DEMO_USER_IDS.has(teacherId)) {
+  if (isDemoContext(req)) {
     return res.status(403).json({ error: 'Cannot publish demo assignments' });
   }
 
@@ -539,7 +540,7 @@ export const publishAssignment = async (req: AuthRequest, res: Response) => {
 export const getStudentAssignments = async (req: AuthRequest, res: Response) => {
   const studentId = req.user!.id;
 
-  if (DEMO_USER_IDS.has(studentId)) {
+  if (isDemoContext(req)) {
     const attempts = db.assignmentAttempts.filter(aa => aa.studentId === studentId);
 
     const uiAssignments = attempts.map(attempt => {
@@ -795,7 +796,7 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
   const { attemptId } = req.params;
   const { gameSessionId, score } = req.body;
 
-  if (DEMO_USER_IDS.has(studentId)) {
+  if (isDemoContext(req)) {
     const attempt = db.assignmentAttempts.find(aa => aa.id === attemptId && aa.studentId === studentId);
     if (!attempt) {
         res.status(404).json({ error: 'Assignment attempt not found' });
@@ -834,7 +835,7 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
       `).run(gameSessionId || null, score || null, attemptId);
 
       // Link game session to assignment and class for real users
-      if (gameSessionId && !DEMO_USER_IDS.has(studentId)) {
+      if (gameSessionId && !isDemoContext(req)) {
         const attemptInfo = await sqliteDb.prepare(`
             SELECT aa.assignment_id, a.class_id 
             FROM assignment_attempts aa
@@ -881,7 +882,7 @@ export const getAttemptsByAssignment = async (req: AuthRequest, res: Response) =
   const teacherId = req.user!.id;
   const { id: assignmentId } = req.params;
 
-  if (DEMO_USER_IDS.has(teacherId)) {
+  if (isDemoContext(req)) {
     const attempts = db.assignmentAttempts.filter(aa => aa.assignmentId === assignmentId);
     return res.json(attempts.map(aa => ({
       id: aa.id,

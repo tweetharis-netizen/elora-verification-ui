@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
     ChevronDown,
+    Ghost,
 } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { useDemoMode } from '../hooks/useDemoMode';
@@ -203,6 +204,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         preferredSubjectId?: string;
         weakTopic?: string | null;
         topTasks?: Array<{ title?: string; className?: string }>;
+        scaffoldingPrompt?: string;
     };
 
     const navState = (location.state as StudentCopilotNavState | null) ?? null;
@@ -264,11 +266,13 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         fetchData();
     }, [isDemo, navigate]);
 
+    const [isEphemeral, setIsEphemeral] = useState(false);
     const [messages, setMessages] = useState<Message[]>([]);
     const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
     const [activeConversationTitle, setActiveConversationTitle] = useState<string>('Active Thread');
-    const [inputValue, setInputValue] = useState('');
+    const [inputValue, setInputValue] = useState(navState?.scaffoldingPrompt ?? '');
     const [isThinking, setIsThinking] = useState(false);
+    const [tier, setTier] = useState<'pulse' | 'prism'>('pulse');
     const [serviceNotice, setServiceNotice] = useState<string | null>(null);
     const [attachedFiles, setAttachedFiles] = useState<CopilotFileAttachment[]>([]);
     const [isUploading, setIsUploading] = useState(false);
@@ -314,6 +318,8 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     
     const filteredPending = filteredAssignments.filter(a => ['not_started', 'danger', 'warning', 'info'].includes(a.status || ''));
     const hasStudentContextData = assignments.length > 0 || subjects.length > 0;
+    
+    const activeThemeColor = isEphemeral ? '#171717' : '#68507B';
 
     // Thread management helpers
     const hasMessagesInActiveThread = messages.some(m => m.role === 'user' || m.role === 'assistant');
@@ -658,8 +664,10 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         setIsThinking(true);
         setServiceNotice(null);
 
+        setServiceNotice(null);
+
         try {
-            if (conversationIdForMessage && !isDemo) {
+            if (conversationIdForMessage && !isDemo && !isEphemeral) {
                 try {
                     await dataService.appendStudentConversationMessage(conversationIdForMessage, {
                         role: 'user',
@@ -694,6 +702,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             const response = await askElora({
                 message: query,
                 role: 'student',
+                tier,
                 useCase: resolvedUseCase,
                 context: contextStr,
                 contextMeta: !isDemo ? {
@@ -708,7 +717,8 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     selectedStudentName: currentUser?.name ?? null,
                     selectedChildId: null,
                     selectedSubject: selectedSubjectId === 'all' ? undefined : selectedSubjectName,
-                } : undefined,
+                    isEphemeral,
+                } : { isEphemeral, isDemo },
                 isFirstMessage,
                 recentUserPrompts,
                 lastSelectedClassId: subjectFilter ?? null,
@@ -733,7 +743,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 },
             };
 
-            if (conversationIdForMessage && !isDemo) {
+            if (conversationIdForMessage && !isDemo && !isEphemeral) {
                 try {
                     await dataService.appendStudentConversationMessage(conversationIdForMessage, {
                         role: 'assistant',
@@ -818,7 +828,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 onRename={handleRenameThread}
                 onPin={handlePinThread}
                 role="student"
-                themeColor="#68507B"
+                themeColor={activeThemeColor}
                 isLoading={isThreadsLoading}
                 canCreateNewChat={canCreateNewChat}
                 classes={subjects.map((subject) => ({ id: subject, name: subject }))}
@@ -834,7 +844,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             isSidebarOpen={isSidebarOpen}
             setIsSidebarOpen={setIsSidebarOpen}
             isDemo={isDemo}
-            themeColor="#68507B"
+            themeColor={activeThemeColor}
             logout={logout}
             navigate={navigate}
             hideContextSidebar={true}
@@ -845,11 +855,32 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             contentMaxWidth="max-w-none"
             chatAreaClassName={isDemo ? undefined : "flex-1 h-full flex flex-col min-w-0 bg-slate-50 dark:bg-[var(--elora-chat-canvas)] relative overflow-hidden transition-colors duration-500"}
         >
-            <CopilotMobileHeader themeColor="#68507B" />
+            <div className="absolute top-3 right-4 z-50 md:top-5 md:right-8">
+                <button
+                    onClick={() => {
+                        const nextEphemeral = !isEphemeral;
+                        setIsEphemeral(nextEphemeral);
+                        if (nextEphemeral) {
+                            setMessages([]);
+                            setActiveConversationId(null);
+                            setActiveConversationTitle('Ghost Session');
+                        }
+                    }}
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-full border transition-colors text-xs font-mono shadow-sm ${
+                        isEphemeral
+                            ? 'bg-[#171717] border-neutral-800 text-white hover:bg-black'
+                            : 'bg-white border-neutral-200 text-neutral-600 hover:bg-neutral-50'
+                    }`}
+                >
+                    <Ghost size={14} className={isEphemeral ? 'text-white' : 'text-neutral-500'} />
+                    Ghost Session
+                </button>
+            </div>
 
+            <CopilotMobileHeader themeColor={activeThemeColor} />
 
             {showAuthGate ? (
-                <CopilotAuthGate role="Student" themeColor="#68507B" />
+                <CopilotAuthGate role="Student" themeColor={activeThemeColor} />
             ) : (
                 <CopilotLayoutShell role="student" leftRail={sidebarContent}>
                     <div className="flex-1 h-full flex flex-col min-h-0 bg-[#fbfcf8] dark:bg-[var(--elora-chat-canvas)] relative overflow-hidden transition-colors duration-500">
@@ -874,11 +905,25 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                 {messages.length === 0 ? (
                                     <div className="flex-1 flex items-center justify-center">
                                         <CopilotEmptyState
-                                            themeColor="#68507B"
+                                            themeColor={activeThemeColor}
                                             userName={currentUser?.name}
-                                            title={threads.length === 0 ? 'No Copilot conversations yet. Try one of the suggestions below to get started.' : undefined}
-                                            description="I can explain tricky topics, quiz you, and help build a realistic revision plan."
-                                            prompts={currentPrompts}
+                                            title={
+                                                isEphemeral
+                                                    ? 'Ghost Session active. Chat history will not be saved.'
+                                                    : threads.length === 0 ? 'No Copilot conversations yet. Try one of the suggestions below to get started.' : undefined
+                                            }
+                                            description={
+                                                filteredPending.length > 0 
+                                                ? `Ready to tackle your upcoming task: ${filteredPending[0].title}?`
+                                                : weakTopic 
+                                                    ? `Let's work on mastering ${weakTopic} today.`
+                                                    : "I can explain tricky topics, quiz you, and help build a realistic revision plan."
+                                            }
+                                            prompts={
+                                                filteredPending.length > 0
+                                                ? [`Help me start ${filteredPending[0].title}`, `Quiz me on ${filteredPending[0].subject}`, 'Give me a 20-minute revision plan']
+                                                : currentPrompts
+                                            }
                                             handleSend={handleSend}
                                         />
                                     </div>
@@ -893,7 +938,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                             <CopilotMessageBubble
                                                 key={msg.id}
                                                 message={msg}
-                                                themeColor="#68507B"
+                                                themeColor={activeThemeColor}
                                                 shouldAutoExpandSteps={messages.filter(m => m.role === 'assistant' && m.steps && m.steps.length > 0).findIndex(m => m.id === msg.id) < 3}
                                                 copilotRole="student"
                                                 showFeedback={msg.showFeedback}
@@ -910,7 +955,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                         ))}
                                         {isThinking && (
                                             <CopilotThinkingBubble
-                                                themeColor="#68507B"
+                                                themeColor={activeThemeColor}
                                                 assistantName="Elora"
                                             />
                                         )}
@@ -930,13 +975,15 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                         onChange={setInputValue}
                                         onSend={() => handleSend(inputValue)}
                                         isThinking={isThinking}
-                                        themeColor="#68507B"
+                                        themeColor={activeThemeColor}
                                         placeholder="Ask about a topic, assignment, or study plan..."
                                         files={attachedFiles}
                                         onFileAttach={handleFileAttach}
                                         onFileRemove={handleFileRemove}
                                         isUploading={isUploading}
                                         role="student"
+                                        tier={tier}
+                                        onTierChange={setTier}
                                         showPrivacyNote={false}
                                         containerClassName="rounded-[32px]"
                                     />
@@ -963,7 +1010,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 onSelectTask={handleSelectTask}
                 onSelectSprint={handleSelectSprint}
                 onSelectTopic={handleSelectTopic}
-                themeColor="#68507B"
+                themeColor={activeThemeColor}
             />
         </CopilotLayout>
     );

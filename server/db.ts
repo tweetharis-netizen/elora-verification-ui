@@ -16,6 +16,17 @@ export interface User {
     childrenIds?: string[];
 }
 
+export interface CalendarEvent {
+    id: string;
+    userId: string;
+    title: string;
+    date: string;
+    eventType: 'personal' | 'assignment' | 'remediation';
+    createdAt: string;
+    is_pinned?: boolean;
+    alarm_config?: any;
+}
+
 export interface Classroom {
     id: string;
     name: string;
@@ -167,6 +178,52 @@ export interface CopilotFeedback {
     timestamp: string;
 }
 
+export interface UserInsight {
+    id: string;
+    userId: string;
+    key: string;
+    value: string;
+    updatedAt: string;
+}
+
+export interface RemediationBundle {
+    id: string;
+    student_id: string;
+    teacher_id: string;
+    insight_key: string;
+    concept_target: string;
+    scaffolding_prompt: string;
+    problem_set: any;
+    status: 'pending' | 'dispatched' | 'resolved';
+    created_at: string;
+}
+
+export interface QuestQuestion {
+    prompt: string;
+    correctAnswer: string;
+    distractors: string[];
+    factoid: string;
+}
+
+export interface PrismQuest {
+    id: string;
+    topic: string;
+    gradeLevel: string;
+    targetClassId?: string;
+    status: 'draft' | 'published';
+    questions: QuestQuestion[];
+    createdAt: string;
+}
+
+export interface PrismDocument {
+    id: string;
+    studentId: string;
+    assignmentId?: string;
+    title: string;
+    content: string;
+    lastSaved: string;
+}
+
 // ── Curriculum Standards & Mastery ───────────────────────────────────────────
 export type BloomLevel = 'Remember' | 'Understand' | 'Apply' | 'Analyze' | 'Evaluate' | 'Create';
 
@@ -243,6 +300,12 @@ export interface Notification {
 
 export const analyticsEvents: AnalyticsEvent[] = [];
 export const copilotFeedbacks: CopilotFeedback[] = [];
+export const userInsights: UserInsight[] = [
+    { id: '1', userId: 'student_1', key: 'friction_node', value: 'Algebra Factorisation', updatedAt: new Date().toISOString() },
+    { id: '2', userId: 'student_1', key: 'learning_preference', value: 'Needs step-by-step guidance for math problems', updatedAt: new Date().toISOString() },
+    { id: '3', userId: 'teacher_1', key: 'dashboard_focus', value: 'Monitor students struggling with Algebra', updatedAt: new Date().toISOString() },
+    { id: '4', userId: 'parent_1', key: 'dashboard_focus', value: 'Keep track of math assignments', updatedAt: new Date().toISOString() },
+];
 
 export const users: User[] = [];
 
@@ -634,6 +697,9 @@ export interface DailySynthesis {
 
 export const dailySyntheses: DailySynthesis[] = [];
 
+export const prismQuests: PrismQuest[] = [];
+export const prismDocuments: PrismDocument[] = [];
+
 // ── db aggregates all in-memory stores ────────────────────────────────────────
 export const db = {
     users,
@@ -654,8 +720,14 @@ export const db = {
     classroomPosts,
     materials,
     dailySyntheses,
+    prismQuests,
+    prismDocuments,
     analyticsEvents,
     copilotFeedbacks,
+    userInsights,
     studentTelemetry: [],
     activeTeacherHints: [] as TeacherHint[],
+    
+    remediationBundles: [] as RemediationBundle[],
+    calendarEvents: [] as CalendarEvent[],
 };

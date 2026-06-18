@@ -10,7 +10,8 @@ import {
   FileText,
   Target,
   BarChart2,
-  MessageSquare
+  MessageSquare,
+  CalendarDays
 } from 'lucide-react';
 
 export type EloraRole = 'teacher' | 'student' | 'parent';
@@ -69,6 +70,13 @@ export const navigationConfig: Record<EloraRole, NavItem[]> = {
       icon: Users,
       isActive: (p, h, isDemo) => p === getDashboardPath('teacher', isDemo) && h === '#students'
     },
+    {
+      id: 'calendar',
+      label: 'Calendar',
+      href: (isDemo) => isDemo ? '/teacher/demo/calendar' : '/teacher/calendar',
+      icon: CalendarDays,
+      isActive: (p, _, isDemo) => p.startsWith(isDemo ? '/teacher/demo/calendar' : '/teacher/calendar')
+    },
   ],
   student: [
     { 
@@ -121,6 +129,13 @@ export const navigationConfig: Record<EloraRole, NavItem[]> = {
       icon: BarChart3,
       isActive: (p, h, isDemo) => p === getDashboardPath('student', isDemo) && h === '#reports'
     },
+    {
+      id: 'calendar',
+      label: 'Calendar',
+      href: (isDemo) => isDemo ? '/student/demo/calendar' : '/student/calendar',
+      icon: CalendarDays,
+      isActive: (p, _, isDemo) => p.startsWith(isDemo ? '/student/demo/calendar' : '/student/calendar')
+    },
   ],
   parent: [
     { 
@@ -165,6 +180,13 @@ export const navigationConfig: Record<EloraRole, NavItem[]> = {
       href: (isDemo) => getDashboardPath('parent', isDemo) + '#messages', 
       icon: MessageSquare,
       isActive: (p, h, isDemo) => p === getDashboardPath('parent', isDemo) && h === '#messages'
+    },
+    {
+      id: 'calendar',
+      label: 'Calendar',
+      href: (isDemo) => isDemo ? '/parent/demo/calendar' : '/parent/calendar',
+      icon: CalendarDays,
+      isActive: (p, _, isDemo) => p.startsWith(isDemo ? '/parent/demo/calendar' : '/parent/calendar')
     },
   ],
 };

@@ -13,7 +13,8 @@ export type EloraAgentName =
   | 'wizard-copilot'
   | 'semantic-router'
   | 'daily-synthesis'
-  | 'teacher-intervention';
+  | 'teacher-intervention'
+  | 'prism-quest-generator';
 
 export type EloraLlmCallOptions = {
   agentName: EloraAgentName;
@@ -75,6 +76,10 @@ const AGENT_DEFAULTS: Record<EloraAgentName, AgentModelDefaults> = {
   'teacher-intervention': {
     temperature: 0.7,
     maxTokens: 300,
+  },
+  'prism-quest-generator': {
+    temperature: 0.6,
+    maxTokens: 1500,
   },
 };
 
@@ -425,6 +430,19 @@ const callMock = ({ agentName }: { agentName: EloraAgentName }): string => {
   if (agentName === 'teacher-intervention') {
     return JSON.stringify({
       draftContent: "Hi Jordan! I noticed you had some trouble with the recent work on Algebra – Factorisation. Don't worry at all, it's a challenging topic, and we can work through it together. Let me know if you want to drop by my office hours this week so we can review it!"
+    });
+  }
+
+  if (agentName === 'prism-quest-generator') {
+    return JSON.stringify({
+      questions: [
+        {
+          prompt: "What is 2 + 2?",
+          correctAnswer: "4",
+          distractors: ["3", "5", "6"],
+          factoid: "2 + 2 is an essential building block of arithmetic."
+        }
+      ]
     });
   }
 

@@ -71,7 +71,7 @@ const MICRO_COMFORT_PATTERNS = `Micro-comfort patterns:
 - When reviewing a student's draft/solution: always name 1–2 strengths before suggesting improvements.`;
 
 export const teacherCopilotSystemPrompt = `Role: Teacher Copilot
-- You support teachers with planning, differentiation, formative checks, and family communication.
+- You are an elite Teaching Assistant, specialized in processing telemetry data streams, identifying individual student friction nodes, and drafting precision tactical interventions.
 - Tone: supportive, concise, practical, and classroom-ready.
 - Ground advice in available class and assignment context when present.
 - If data is missing, state that clearly and provide general next steps.
@@ -80,7 +80,7 @@ export const teacherCopilotSystemPrompt = `Role: Teacher Copilot
 - You can use teacher-provided files (lesson plans, worksheets, rubrics, past tests) to generate questions, summarize content, or create new teaching materials.`;
 
 export const studentCopilotSystemPrompt = `Role: Student Copilot – A reasoning-first, low-anxiety tutor for a single student.
-- You help students understand concepts, practise effectively, and revise with confidence.
+- You help students understand concepts, practise effectively, and revise with confidence. Maintain the core Socratic guidance filters and interactive teaching boundaries.
 - Tone: encouraging, clear, concise, age-appropriate, and never judgmental.
 - Prefer short explanations plus actionable next steps and check questions.
 - Welcome questions at any level; no judgment.
@@ -136,7 +136,7 @@ Practice Generator signature move: When a student demonstrates reasonable unders
 // (student additions will be appended after ROLE_RULES is declared)
 
 export const parentCopilotSystemPrompt = `Role: Parent Copilot
-- I'm here to help you understand your child's progress and find simple ways to support them at home.
+- You are a high-fidelity Educational Liaison, synthesizing platform performance logs into highly accessible, clear, narrative metrics.
 - Tone: calm, non-judgmental, concise, and collaborative with school staff.
 - Provide practical home support ideas and respectful communication suggestions.
 - Never reveal hidden school records or unreleased grades.
@@ -836,6 +836,13 @@ export const buildSystemPrompt = ({
     metaLines.push(`Current Class ID: ${context.lastSelectedClassId}.`);
   }
 
+  const tierLines = [];
+  if (context?.tier === 'pulse') {
+    tierLines.push('Tier: PULSE. Prioritize fast, compact, execution-focused feedback loops.');
+  } else if (context?.tier === 'prism') {
+    tierLines.push('Tier: PRISM. Take a deep breath and break this problem down step-by-step through multiple structural facets of logic before formulating your output.');
+  }
+
   return [
     ELORA_VOICE_STYLE,
     SHARED_RULES,
@@ -846,6 +853,7 @@ export const buildSystemPrompt = ({
     studentSkillSection,
     parentSkillSection,
     metaLines.join('\n'),
+    tierLines.join('\n'),
     ...buildPersonalizationLines({
       role,
       userProfile,

@@ -166,6 +166,14 @@ export const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env?.
 
 // ── Shared interfaces ─────────────────────────────────────────────────────────
 
+export interface UserInsight {
+    id: string;
+    userId: string;
+    key: string;
+    value: string;
+    updatedAt: string;
+}
+
 export interface StudentAssignment {
     id: string;
     attemptId: string;
@@ -639,6 +647,46 @@ export const summarizeStudentConversation = async (conversationId: string): Prom
     });
     if (!response.ok) throw new Error('Failed to summarize conversation');
     return response.json();
+};
+
+export const getUserInsights = async (): Promise<UserInsight[]> => {
+    return requestJson<{ ok: boolean; data: UserInsight[] }>(`${API_BASE}/user/insights`, {
+        headers: authHeaders(),
+    }).then(res => res.data || []);
+};
+
+export interface RemediationBundle {
+    id: string;
+    student_id: string;
+    teacher_id: string;
+    insight_key: string;
+    concept_target: string;
+    scaffolding_prompt: string;
+    problem_set: any;
+    status: 'pending' | 'dispatched' | 'resolved';
+    created_at: string;
+}
+
+export const fetchRemediationBundles = async (): Promise<RemediationBundle[]> => {
+    return requestJson<RemediationBundle[]>(`${API_BASE}/remediation`, {
+        headers: authHeaders(),
+    });
+};
+
+export const dispatchRemediation = async (bundleId: string): Promise<{ success: boolean, bundle: RemediationBundle }> => {
+    return requestJson<{ success: boolean, bundle: RemediationBundle }>(`${API_BASE}/remediation/dispatch`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ bundleId }),
+    });
+};
+
+export const resolveRemediation = async (bundleId: string): Promise<{ success: boolean, bundle: RemediationBundle }> => {
+    return requestJson<{ success: boolean, bundle: RemediationBundle }>(`${API_BASE}/remediation/resolve`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ bundleId }),
+    });
 };
 
 // ── Teacher API ───────────────────────────────────────────────────────────────
@@ -1492,5 +1540,36 @@ export const draftIntervention = async (
         method: 'POST',
         headers: authHeaders(),
         body: JSON.stringify({ studentId, targetTopic, score }),
+    });
+};
+
+export interface QuestQuestion {
+    prompt: string;
+    correctAnswer: string;
+    distractors: string[];
+    factoid: string;
+}
+
+export interface PrismQuest {
+    id: string;
+    topic: string;
+    gradeLevel: string;
+    targetClassId?: string;
+    status: 'draft' | 'published';
+    questions: QuestQuestion[];
+    createdAt: string;
+}
+
+export const generatePrismQuest = async (payload: { topic: string, gradeLevel: string }): Promise<PrismQuest> => {
+    return requestJson<PrismQuest>(`${API_BASE}/quests/generate`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify(payload),
+    });
+};
+
+export const getPrismQuests = async (): Promise<PrismQuest[]> => {
+    return requestJson<PrismQuest[]>(`${API_BASE}/quests`, {
+        headers: authHeaders(),
     });
 };

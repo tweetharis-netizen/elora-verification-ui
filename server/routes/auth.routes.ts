@@ -71,13 +71,31 @@ router.post('/login', async (req: Request, res: Response) => {
             return res.json({ id: demoUser.id, name: demoUser.name, email, role: demoUser.role, token, is_verified: demoUser.is_verified });
         }
 
-        const { data: user, error } = await supabase.from('users').select('*').eq('email', email).single();
-        
-        if (error && error.code !== 'PGRST116') {
-            throw error;
+        let user = null;
+        try {
+            const { data, error } = await supabase.from('users').select('*').eq('email', email).single();
+            if (!error || error.code === 'PGRST116') {
+                user = data;
+            }
+        } catch (e) {
+            console.warn('Supabase fetch failed during login, falling back to local auth');
         }
-        
+
         if (!user || !user.password_hash) {
+            // Localhost fallback if user not found in mock/local DB or Supabase fails
+            if (process.env.NODE_ENV !== 'production' || process.env.SUPABASE_URL === 'https://mock.supabase.co' || !process.env.SUPABASE_URL) {
+                // If it's a known demo email, use that explicitly just in case we missed it earlier
+                if (demoUsers[email.toLowerCase()]) {
+                    const demoUser = demoUsers[email.toLowerCase()];
+                    const token = jwt.sign({ id: demoUser.id, role: demoUser.role }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
+                    return res.json({ id: demoUser.id, name: demoUser.name, email, role: demoUser.role, token, is_verified: demoUser.is_verified });
+                }
+
+                // Otherwise, create a mock user
+                const fallbackRole = email.includes('student') ? 'student' : (email.includes('parent') ? 'parent' : 'teacher');
+                const token = jwt.sign({ id: `local_${fallbackRole}_1`, role: fallbackRole }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
+                return res.json({ id: `local_${fallbackRole}_1`, name: 'Local User', email, role: fallbackRole, token, is_verified: 1 });
+            }
             return res.status(401).json({ error: 'Invalid email or password' });
         }
 

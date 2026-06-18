@@ -130,6 +130,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
     const [hasShownGreeting, setHasShownGreeting] = useState(false);
     const [inputValue, setInputValue] = useState('');
     const [isThinking, setIsThinking] = useState(false);
+    const [tier, setTier] = useState<'pulse' | 'prism'>('pulse');
     const [serviceNotice, setServiceNotice] = useState<string | null>(null);
     const [attachedFiles, setAttachedFiles] = useState<CopilotFileAttachment[]>([]);
     const [isUploading, setIsUploading] = useState(false);
@@ -315,6 +316,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
             const response = await askElora({
                 message: query,
                 role: 'parent',
+                tier,
                 useCase: resolvedUseCase,
                 context: contextStr,
                 contextMeta: !isDemo ? {
@@ -672,6 +674,8 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                                     onFileRemove={handleFileRemove}
                                     isUploading={isUploading}
                                     role="parent"
+                                    tier={tier}
+                                    onTierChange={setTier}
                                     showPrivacyNote={false}
                                     containerClassName="rounded-[32px]"
                                 />

@@ -22,9 +22,11 @@ import llmRoutes from './routes/llm.routes.js';
 import copilotFeedbackRoutes from './routes/copilotFeedback.routes.js';
 import copilotInsightsRoutes from './routes/copilotInsights.routes.js';
 import notificationsRoutes from './routes/notifications.routes.js';
+import userRoutes from './routes/user.routes.js';
 
 import eloraRoutes from './routes/elora.routes.js';
 import geminiRoutes from './routes/geminiRoutes.js';
+import remediationRoutes from './routes/remediation.routes.js';
 import authRoutes from './routes/auth.routes.js';
 import waitlistRoutes from './routes/waitlist.routes.js';
 import filesRoutes from './routes/files.routes.js';
@@ -33,6 +35,9 @@ import synthesisRoutes from './routes/synthesis.routes.js';
 import practiceRoutes from './routes/practice.routes.js';
 import analyticsRoutes from './routes/analytics.routes.js';
 import messagesRoutes from './routes/messages.routes.js';
+import calendarRoutes from './routes/calendar.routes.js';
+import questRoutes from './routes/quest.routes.js';
+import documentRoutes from './routes/document.routes.js';
 
 const app = express();
 app.set('trust proxy', 1);
@@ -101,7 +106,10 @@ app.use('/api/copilot', copilotFeedbackRoutes);
 app.use('/api/internal/copilot', copilotInsightsRoutes);
 app.use('/api/elora', eloraRoutes);
 app.use('/api', geminiRoutes);
+app.use('/api/remediation', remediationRoutes);
+app.use('/api/user', userRoutes);
 app.use('/api/notifications', notificationsRoutes);
+app.use('/api/calendar', calendarRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/waitlist', waitlistRateLimiter, waitlistRoutes);
 app.use('/api/files', filesRoutes);
@@ -110,6 +118,8 @@ app.use('/api/synthesis', synthesisRoutes);
 app.use('/api/practice', aiRateLimiter, practiceRoutes);
 app.use('/api/analytics', aiRateLimiter, analyticsRoutes);
 app.use('/api/messages', aiRateLimiter, messagesRoutes);
+app.use('/api/quests', aiRateLimiter, questRoutes);
+app.use('/api/documents', documentRoutes);
 
 // ── API 404 Handler ──────────────────────────────────────────────────────────
 app.all('/api/*', (req, res) => {

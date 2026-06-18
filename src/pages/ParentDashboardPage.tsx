@@ -1,5 +1,6 @@
 // src/pages/ParentDashboardPage.tsx
 import React, { useState } from 'react';
+import * as dataService from '../services/dataService';
 import { RoadmapPreview } from '../components/ui/RoadmapPreview';
 import {
     LayoutDashboard,
@@ -797,6 +798,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
         return () => window.removeEventListener('elora-children-updated', updateList);
     }, [activeChildId]);
     const [summaryData, setSummaryData] = useState<ParentChildSummary | null>(null);
+    const [userInsights, setUserInsights] = useState<dataService.UserInsight[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [isSendingNudge, setIsSendingNudge] = useState(false);
@@ -851,15 +853,20 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
         setLoadError(null);
 
         if (isDemo) {
+            dataService.getUserInsights().then(setUserInsights).catch(() => {});
             setSummaryData(demoChildSummary);
             setLastUpdated('Just now');
             setIsLoading(false);
             return;
         }
 
-        getParentChildSummary(activeChildId).then(data => {
+        Promise.all([
+            getParentChildSummary(activeChildId),
+            dataService.getUserInsights().catch(() => [])
+        ]).then(([data, uInsights]) => {
             console.log('[ParentDashboard] Summary received for:', activeChildId);
             setSummaryData(data);
+            setUserInsights(uInsights);
             setLastUpdated(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
         }).catch(err => {
             console.error('[ParentDashboard] Error loading summary:', err);
@@ -925,7 +932,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
 
     const tips = React.useMemo(() => {
         if (!activeChildId) return [];
-        return [
+        const baseTips = [
             {
                 id: 'tip-1',
                 title: 'Building consistency',
@@ -937,7 +944,21 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                 body: "Celebrate small wins! A positive remark about their effort in tough subjects can boost their confidence significantly."
             }
         ];
-    }, [activeChildId, activeChild?.name, weakTopics]);
+
+        const focusInsight = userInsights.find(i => i.key === 'dashboard_focus');
+        if (focusInsight) {
+            return [
+                {
+                    id: 'tip-focus',
+                    title: 'Current Focus Area',
+                    body: focusInsight.value
+                },
+                ...baseTips
+            ];
+        }
+
+        return baseTips;
+    }, [activeChildId, activeChild?.name, weakTopics, userInsights]);
 
     const parentInitials = parentName
         .split(' ')

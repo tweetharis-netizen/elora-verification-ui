@@ -21,6 +21,7 @@ import StudentClassroomPage from './pages/StudentClassroomPage';
 import ParentDashboardPage from './pages/ParentDashboardPage';
 import ParentClassroomPage from './pages/ParentClassroomPage';
 import ParentCopilotPage from './pages/ParentCopilotPage';
+import CalendarWorkspacePage from './pages/CalendarWorkspacePage';
 import InternalCopilotInsightsPage from './pages/InternalCopilotInsightsPage';
 import StudentShellLayout from './components/layout/StudentShellLayout';
 import ParentShellLayout from './components/layout/ParentShellLayout';
@@ -32,6 +33,7 @@ import { API_BASE } from './services/dataService';
 import StudentGamePage from './pages/StudentGamePage';
 import AuthGateDemoPage from './pages/AuthGateDemoPage';
 import SettingsPage from './pages/SettingsPage';
+import SandboxPage from './pages/SandboxPage';
 import { EloraLogo } from './components/EloraLogo';
 import { useAuth } from './auth/AuthContext';
 import { ThemeProvider } from './theme/ThemeProvider';
@@ -815,6 +817,7 @@ export default function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/verify" element={<VerifyPage />} />
         <Route path="/our-story" element={<OurStoryPage />} />
+        <Route path="/demo" element={<SandboxPage />} />
         <Route element={<ProtectedRoute allowedRole="teacher" />}>
           <Route element={<TeacherShellLayout />}>
             <Route path="/dashboard/teacher" element={<TeacherDashboardPage embeddedInShell />} />
@@ -827,6 +830,7 @@ export default function App() {
             <Route path="/teacher/classes/:classId" element={<TeacherClassroomPage embeddedInShell />} />
             <Route path="/teacher/work" element={<Navigate to="/dashboard/teacher" replace />} />
             <Route path="/teacher/copilot" element={<TeacherCopilotPage embeddedInShell />} />
+            <Route path="/teacher/calendar" element={<CalendarWorkspacePage role="teacher" embeddedInShell />} />
             <Route path="/teacher/settings" element={<SettingsPage role="teacher" />} />
             <Route path="/teacher/reports" element={<Navigate to="/dashboard/teacher#reports" replace />} />
           </Route>
@@ -839,6 +843,7 @@ export default function App() {
             <Route path="/student/class/:classId" element={<StudentClassroomPage />} />
             <Route path="/student/assignments" element={<StudentDashboardPage activeTab="assignments" embeddedInShell />} />
             <Route path="/student/copilot" element={<StudentCopilotPage embeddedInShell />} />
+            <Route path="/student/calendar" element={<CalendarWorkspacePage role="student" embeddedInShell />} />
             <Route path="/student/settings" element={<SettingsPage role="student" />} />
           </Route>
           <Route path="/play/:packId" element={<StudentGamePage />} />
@@ -849,6 +854,7 @@ export default function App() {
             <Route path="/dashboard/parent" element={<ParentDashboardPage embeddedInShell />} />
             <Route path="/parent/child/:childId/class/:classId" element={<ParentClassroomPage />} />
             <Route path="/parent/copilot" element={<ParentCopilotPage embeddedInShell />} />
+            <Route path="/parent/calendar" element={<CalendarWorkspacePage role="parent" embeddedInShell />} />
             <Route path="/parent/settings" element={<SettingsPage role="parent" />} />
           </Route>
         </Route>

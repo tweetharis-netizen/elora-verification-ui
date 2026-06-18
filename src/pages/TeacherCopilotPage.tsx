@@ -197,6 +197,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const [messages, setMessages] = useState<Message[]>([]);
     const [inputValue, setInputValue] = useState('');
     const [isThinking, setIsThinking] = useState(false);
+    const [tier, setTier] = useState<'pulse' | 'prism'>('pulse');
     const [activeCopilotUseCase, setActiveCopilotUseCase] = useState<UseCase>('teacher_chat');
     const [selectedClassId, setSelectedClassId] = useState<string | null>(isDemo ? 'demo-class-1' : initialPreferredClassId);
     const { data: teacherClasses } = useTeacherClasses();
@@ -734,6 +735,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             const response = await askElora({
                 message: query,
                 role: 'teacher',
+                tier,
                 useCase: resolvedUseCase,
                 context: contextStr,
                 contextMeta: !isDemo ? {
@@ -935,6 +937,8 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                         themeColor="#14b8a6"
                                         placeholder="Ask about class progress, lesson ideas, or student support..."
                                         role="teacher"
+                                        tier={tier}
+                                        onTierChange={setTier}
                                         showPrivacyNote={false}
                                         containerClassName="rounded-[32px]"
                                     />

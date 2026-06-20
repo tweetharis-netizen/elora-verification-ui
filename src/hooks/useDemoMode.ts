@@ -7,5 +7,6 @@
 // This is a tiny, pure hook with no side-effects.
 
 export function useDemoMode(): boolean {
-    return false;
+    const loc = window.location.pathname;
+    return loc.startsWith('/demo') || loc.startsWith('/student/demo') || loc.startsWith('/teacher/demo');
 }

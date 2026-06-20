@@ -92,10 +92,10 @@ export default function StudentShellLayout() {
   }, [isDemo, currentUser, navigate]);
 
   const navItems: NavItemConfig[] = useMemo(() => {
-    const base = isDemo ? '/student/demo' : '/dashboard/student';
-    const classes = isDemo ? '/student/demo/classes' : '/student/classes';
-    const assignments = isDemo ? '/student/demo/assignments' : '/student/assignments';
-    const copilot = isDemo ? '/student/demo/copilot' : '/student/copilot';
+    const base = isDemo ? '/demo/student' : '/dashboard/student';
+    const classes = isDemo ? '/demo/student' : '/student/classes';
+    const assignments = isDemo ? '/demo/student' : '/student/assignments';
+    const copilot = isDemo ? '/demo/student' : '/student/copilot';
 
     return [
       {
@@ -110,7 +110,7 @@ export default function StudentShellLayout() {
         label: 'My Classes',
         icon: BookOpen,
         to: classes,
-        isActive: (p) => p === classes || p.startsWith(isDemo ? '/student/demo/class/' : '/student/class/'),
+        isActive: (p) => p === classes || p.startsWith(isDemo ? '/demo/student/class/' : '/student/class/'),
       },
       {
         id: 'copilot',
@@ -144,8 +144,8 @@ export default function StudentShellLayout() {
         id: 'calendar',
         label: 'Calendar',
         icon: CalendarDays,
-        to: isDemo ? '/student/demo/calendar' : '/student/calendar',
-        isActive: (p) => p.startsWith(isDemo ? '/student/demo/calendar' : '/student/calendar'),
+        to: isDemo ? '/demo/student' : '/student/calendar',
+        isActive: (p) => p.startsWith(isDemo ? '/demo/student' : '/student/calendar'),
       },
     ];
   }, [isDemo]);
@@ -192,7 +192,7 @@ export default function StudentShellLayout() {
         }}
       >
         <div className={`h-16 flex items-center border-b ${sidebarTheme.headerBorder} px-8 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
-          <Link to={isDemo ? '/student/demo' : '/dashboard/student'} className="flex items-center text-slate-900 hover:text-slate-950 transition-colors overflow-hidden shrink-0">
+          <Link to={isDemo ? '/demo/student' : '/dashboard/student'} className="flex items-center text-slate-900 hover:text-slate-950 transition-colors overflow-hidden shrink-0">
             <EloraLogo className="w-10 h-10 text-current drop-shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-transform hover:scale-105" withWordmark={isSidebarOpen} />
           </Link>
 
@@ -252,7 +252,7 @@ export default function StudentShellLayout() {
           <div className="space-y-1.5 pt-1">
             <button
               type="button"
-              onClick={() => navigate(isDemo ? '/student/demo/settings' : '/student/settings')}
+              onClick={() => navigate(isDemo ? '/demo/student' : '/student/settings')}
               className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
               title={!isSidebarOpen ? 'Settings' : undefined}
             >

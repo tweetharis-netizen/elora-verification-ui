@@ -40,6 +40,8 @@ interface TeacherTelemetryGridProps {
   assignmentId?: string;
   /** If true, header is collapsed and component is rendered in an inline card mode. */
   compact?: boolean;
+  /** Optional demo data to inject directly (skips network request) */
+  demoData?: CompositionResponse;
 }
 
 // ── Skeleton row ──────────────────────────────────────────────────────────────
@@ -224,6 +226,7 @@ const GridRow = ({ student, index }: { student: CompositionMetrics; index: numbe
 export function TeacherTelemetryGrid({
   assignmentId = 'demo',
   compact = false,
+  demoData,
 }: TeacherTelemetryGridProps) {
   const [data, setData] = useState<CompositionResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -231,6 +234,13 @@ export function TeacherTelemetryGrid({
   const [refreshedAt, setRefreshedAt] = useState<Date | null>(null);
 
   const fetch = useCallback(async () => {
+    if (demoData) {
+      setLoading(false);
+      setData(demoData);
+      setRefreshedAt(new Date());
+      return;
+    }
+
     setLoading(true);
     setError(null);
     try {
@@ -254,7 +264,7 @@ export function TeacherTelemetryGrid({
     } finally {
       setLoading(false);
     }
-  }, [assignmentId]);
+  }, [assignmentId, demoData]);
 
   useEffect(() => {
     void fetch();

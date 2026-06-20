@@ -53,6 +53,11 @@ interface PrismCanvasProps {
   initialTitle?: string;
   initialContent?: string;
   onClose: () => void;
+  inline?: boolean;
+  demoMode?: boolean;
+  demoComments?: SocraticComment[];
+  onAskEloraDemo?: (prompt: string, selectionText: string) => void;
+  hideGutter?: boolean;
 }
 
 // ─── Socratic system instruction ───────────────────────────────────────────────
@@ -71,13 +76,18 @@ export function PrismCanvas({
   initialTitle = 'Untitled Document',
   initialContent = '',
   onClose,
+  inline = false,
+  demoMode = false,
+  demoComments = [],
+  onAskEloraDemo,
+  hideGutter = false,
 }: PrismCanvasProps) {
   const [title, setTitle] = useState(initialTitle);
   const [content, setContent] = useState(initialContent);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('saved');
 
   // Socratic Margin state
-  const [comments, setComments] = useState<SocraticComment[]>([]);
+  const [comments, setComments] = useState<SocraticComment[]>(demoComments);
   const [anchor, setAnchor] = useState<SelectionAnchor | null>(null);
   const [promptInput, setPromptInput] = useState('');
   const [showPromptInput, setShowPromptInput] = useState(false);
@@ -92,6 +102,7 @@ export function PrismCanvas({
   useEffect(() => {
     let isMounted = true;
     const fetchDoc = async () => {
+      if (demoMode) return; // Skip fetch in demo mode
       try {
         const res = await fetch(`/api/documents/${documentId}`);
         if (res.ok) {
@@ -107,7 +118,7 @@ export function PrismCanvas({
     };
     if (documentId) fetchDoc();
     return () => { isMounted = false; };
-  }, [documentId]);
+  }, [documentId, demoMode]);
 
   // ── Auto-resize textarea ──────────────────────────────────────────────────────
   useEffect(() => {
@@ -216,9 +227,18 @@ export function PrismCanvas({
   const submitSocraticPrompt = useCallback(async () => {
     if (!anchor || !promptInput.trim() || isSubmittingPrompt) return;
 
-    const commentId = crypto.randomUUID();
     const selectionText = anchor.selectedText;
     const userPrompt = promptInput.trim();
+
+    if (demoMode && onAskEloraDemo) {
+      setAnchor(null);
+      setShowPromptInput(false);
+      setPromptInput('');
+      onAskEloraDemo(userPrompt, selectionText);
+      return;
+    }
+
+    const commentId = crypto.randomUUID();
 
     // Compute the topOffset: position of the selection relative to the editor scroll container
     const range = anchor.range;
@@ -359,11 +379,11 @@ export function PrismCanvas({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: 8 }}
+      initial={inline ? undefined : { opacity: 0, y: 8 }}
+      animate={inline ? undefined : { opacity: 1, y: 0 }}
+      exit={inline ? undefined : { opacity: 0, y: 8 }}
       transition={{ duration: 0.18, ease: 'easeOut' }}
-      className="fixed inset-0 z-50 flex flex-col"
+      className={`${inline ? 'w-full h-full border rounded-2xl overflow-hidden' : 'fixed inset-0 z-50'} flex flex-col`}
       style={{ background: '#FDFBF5' }}
     >
       {/* ── Top Bar ─────────────────────────────────────────────────────────── */}
@@ -563,14 +583,15 @@ export function PrismCanvas({
         </main>
 
         {/* ── Right: Socratic Gutter (30%) ────────────────────────────────── */}
-        <aside
-          className="shrink-0 overflow-y-auto relative"
-          style={{
-            width: '30%',
-            minWidth: 260,
-            background: '#FAFAF9',
-          }}
-        >
+        {!hideGutter && (
+          <aside
+            className="shrink-0 overflow-y-auto relative"
+            style={{
+              width: '30%',
+              minWidth: 260,
+              background: '#FAFAF9',
+            }}
+          >
           {/* Gutter header */}
           <div
             className="sticky top-0 z-10 px-4 pt-4 pb-3"
@@ -706,6 +727,7 @@ export function PrismCanvas({
             </AnimatePresence>
           </div>
         </aside>
+        )}
       </div>
     </motion.div>
   );

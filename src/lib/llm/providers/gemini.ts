@@ -84,7 +84,10 @@ const extractToolCalls = (payload: any): any[] | undefined => {
 
 export async function callGemini(args: ProviderCallArgs): Promise<LLMResponse> {
   const apiKey = readGeminiKey();
-  const endpoint = `${GEMINI_BASE_URL}/${args.model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const isStreaming = !!args.onChunk;
+  const endpoint = isStreaming 
+    ? `${GEMINI_BASE_URL}/${args.model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`
+    : `${GEMINI_BASE_URL}/${args.model}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
   const contents = toGeminiContents(args.messages);
   const systemInstruction = extractSystemInstruction(args.messages);
@@ -124,6 +127,46 @@ export async function callGemini(args: ProviderCallArgs): Promise<LLMResponse> {
   if (!response.ok) {
     const errorPayload = await response.text();
     throw new Error(`[gemini] Request failed (${response.status}): ${errorPayload}`);
+  }
+
+  if (isStreaming && response.body) {
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder("utf-8");
+    let accumulatedContent = "";
+    let buffer = "";
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        
+        let newlineIndex;
+        while ((newlineIndex = buffer.indexOf('\n')) >= 0) {
+          const line = buffer.slice(0, newlineIndex).trim();
+          buffer = buffer.slice(newlineIndex + 1);
+          if (line.startsWith('data: ') && line !== 'data: [DONE]') {
+             try {
+                const data = JSON.parse(line.slice(6));
+                const textPart = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (textPart) {
+                   accumulatedContent += textPart;
+                   args.onChunk?.(textPart);
+                }
+             } catch (e) {
+                // Ignore partial JSON
+             }
+          }
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+
+    return {
+      content: accumulatedContent,
+      raw: {},
+    };
   }
 
   const data = await response.json();

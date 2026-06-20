@@ -46,6 +46,7 @@ export interface AskEloraOptions {
   fileAttachments?: CopilotFileAttachment[];
   helpAbuseCount?: number;
   isEphemeral?: boolean;
+  onChunk?: (chunk: string) => void;
 }
 
 const truncate = (value: string, max: number): string => {
@@ -221,6 +222,7 @@ export async function askElora({
   referenceMentions,
   fileAttachments,
   isEphemeral,
+  onChunk,
 }: AskEloraOptions): Promise<string> {
   const resolvedUseCase = useCase ?? DEFAULT_USE_CASE_BY_ROLE[role];
   const normalizedMentions = normalizeReferenceMentions(referenceMentions);
@@ -455,6 +457,7 @@ export async function askElora({
         copilotContextSummary,
         isEphemeral,
       },
+      onChunk,
     });
 
     return content || 'No suggestion generated.';

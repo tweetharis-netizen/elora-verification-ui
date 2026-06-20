@@ -37,6 +37,11 @@ import SandboxPage from './pages/SandboxPage';
 import { EloraLogo } from './components/EloraLogo';
 import { useAuth } from './auth/AuthContext';
 import { ThemeProvider } from './theme/ThemeProvider';
+import { DemoProvider, DemoAuthProvider } from './contexts/DemoContext';
+import StudentDemoPage from './pages/demo/StudentDemoPage';
+import TeacherDemoPage from './pages/demo/TeacherDemoPage';
+import ParentDemoPage from './pages/demo/ParentDemoPage';
+import DemoFocusLayout from './layouts/DemoFocusLayout';
 
 // ─── Homepage components ──────────────────────────────────────────────────────
 
@@ -278,8 +283,8 @@ const PerspectivesSection = () => {
         'Triage which students are behind from messy data.',
         'Generate respectful parent email drafts you can edit.',
       ],
-      link: '/login',
-      cta: 'Log in as Teacher'
+      link: '/demo/teacher',
+      cta: 'Enter Teacher Demo'
     },
     {
       title: 'Student',
@@ -293,8 +298,8 @@ const PerspectivesSection = () => {
         'Practise with step-by-step study mode.',
         'Get quick recaps of what you have learned.',
       ],
-      link: '/login',
-      cta: 'Log in as Student'
+      link: '/demo/student',
+      cta: 'Enter Student Demo'
     },
     {
       title: 'Parent',
@@ -308,8 +313,8 @@ const PerspectivesSection = () => {
         'Turn concerns into clear next steps.',
         'Understand school updates without dashboard overload.',
       ],
-      link: '/login',
-      cta: 'Log in as Parent'
+      link: '/demo/parent',
+      cta: 'Enter Parent Demo'
     },
   ];
 
@@ -355,9 +360,9 @@ const PerspectivesSection = () => {
               
               <Link
                 to={p.link}
-                className="inline-flex items-center gap-2 text-[#DDB76A] font-bold text-sm hover:gap-3 transition-all mt-auto"
+                className="inline-flex items-center gap-1.5 text-neutral-400 hover:text-white transition-colors duration-200 font-bold text-sm mt-auto"
               >
-                {p.cta} <ChevronRight className="w-4 h-4" />
+                {p.cta} <ChevronRight className="w-4 h-4 shrink-0" />
               </Link>
             </motion.div>
           ))}
@@ -818,6 +823,22 @@ export default function App() {
         <Route path="/verify" element={<VerifyPage />} />
         <Route path="/our-story" element={<OurStoryPage />} />
         <Route path="/demo" element={<SandboxPage />} />
+        <Route
+          path="/demo/*"
+          element={
+            <DemoProvider>
+              <DemoAuthProvider>
+                <Routes>
+                  <Route element={<DemoFocusLayout />}>
+                    <Route path="student" element={<StudentDemoPage />} />
+                    <Route path="teacher" element={<TeacherDemoPage />} />
+                    <Route path="parent" element={<ParentDemoPage />} />
+                  </Route>
+                </Routes>
+              </DemoAuthProvider>
+            </DemoProvider>
+          }
+        />
         <Route element={<ProtectedRoute allowedRole="teacher" />}>
           <Route element={<TeacherShellLayout />}>
             <Route path="/dashboard/teacher" element={<TeacherDashboardPage embeddedInShell />} />

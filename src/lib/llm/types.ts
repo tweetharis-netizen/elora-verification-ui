@@ -102,6 +102,7 @@ export interface ProviderCallArgs {
   maxTokens?: number;
   temperature?: number;
   tools?: any[];
+  onChunk?: (chunk: string) => void;
 }
 
 export interface UserProfile {

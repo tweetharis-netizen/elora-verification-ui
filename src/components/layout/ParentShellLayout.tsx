@@ -88,7 +88,7 @@ export default function ParentShellLayout() {
     }
   }, [isDemo, currentUser, navigate]);
 
-  const dashboardPath = isDemo ? '/parent/demo' : '/dashboard/parent';
+  const dashboardPath = isDemo ? '/demo/parent' : '/dashboard/parent';
 
   const navItems: ParentNavItem[] = useMemo(() => {
     return [
@@ -103,8 +103,8 @@ export default function ParentShellLayout() {
         id: 'copilot',
         label: 'Copilot',
         icon: Sparkles,
-        to: isDemo ? '/parent/demo/copilot' : '/parent/copilot',
-        isActive: (p) => p.startsWith(isDemo ? '/parent/demo/copilot' : '/parent/copilot'),
+        to: isDemo ? '/demo/parent' : '/parent/copilot',
+        isActive: (p) => p.startsWith(isDemo ? '/demo/parent' : '/parent/copilot'),
       },
       {
         id: 'children',
@@ -138,8 +138,8 @@ export default function ParentShellLayout() {
         id: 'calendar',
         label: 'Calendar',
         icon: CalendarDays,
-        to: isDemo ? '/parent/demo/calendar' : '/parent/calendar',
-        isActive: (p) => p.startsWith(isDemo ? '/parent/demo/calendar' : '/parent/calendar'),
+        to: isDemo ? '/demo/parent' : '/parent/calendar',
+        isActive: (p) => p.startsWith(isDemo ? '/demo/parent' : '/parent/calendar'),
       },
     ];
   }, [dashboardPath, isDemo]);
@@ -185,7 +185,7 @@ export default function ParentShellLayout() {
         }}
       >
         <div className={`h-16 flex items-center border-b ${sidebarTheme.headerBorder} px-8 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
-          <Link to={isDemo ? '/parent/demo' : '/dashboard/parent'} className="flex items-center text-slate-900 hover:text-slate-950 transition-colors overflow-hidden shrink-0">
+          <Link to={isDemo ? '/demo/parent' : '/dashboard/parent'} className="flex items-center text-slate-900 hover:text-slate-950 transition-colors overflow-hidden shrink-0">
             <EloraLogo className="w-10 h-10 text-current drop-shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-transform hover:scale-105" withWordmark={isSidebarOpen} />
           </Link>
 
@@ -245,7 +245,7 @@ export default function ParentShellLayout() {
           <div className="space-y-1.5 pt-1">
             <button
               type="button"
-              onClick={() => navigate(isDemo ? '/parent/demo/settings' : '/parent/settings')}
+              onClick={() => navigate(isDemo ? '/demo/parent' : '/parent/settings')}
               className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
               title={!isSidebarOpen ? 'Settings' : undefined}
             >

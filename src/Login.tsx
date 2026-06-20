@@ -208,11 +208,11 @@ export default function Login() {
         const fallbackName = displayNameFromEmail(normalizedEmail);
 
         // ── Engage the Prism Gate immediately — before any network call ──
-        // The gate fires on click, then Promise.all guarantees both the API
-        // response AND the 1800ms cinematic sequence complete before navigation.
         setIsAuthenticating(true);
 
-        const authCall = async () => {
+        const startTime = Date.now();
+
+        try {
             const response = await fetch(`${API_BASE}/auth/login`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -238,13 +238,13 @@ export default function Login() {
                 throw new Error(errMsg);
             }
 
-            return response.json();
-        };
+            const user = await response.json();
 
-        const minWait = new Promise<void>((r) => setTimeout(r, 1800));
+            const elapsed = Date.now() - startTime;
+            if (elapsed < 1800) {
+                await new Promise((r) => setTimeout(r, 1800 - elapsed));
+            }
 
-        try {
-            const [user] = await Promise.all([authCall(), minWait]);
             login(selectedRole, {
                 id: user.id,
                 name: user.name || fallbackName,

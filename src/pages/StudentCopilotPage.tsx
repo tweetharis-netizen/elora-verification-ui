@@ -270,7 +270,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const [messages, setMessages] = useState<Message[]>([]);
     const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
     const [activeConversationTitle, setActiveConversationTitle] = useState<string>('Active Thread');
-    const [inputValue, setInputValue] = useState(navState?.scaffoldingPrompt ?? '');
+    const [scaffoldingPrompt, setScaffoldingPrompt] = useState(navState?.scaffoldingPrompt ?? '');
     const [isThinking, setIsThinking] = useState(false);
     const [tier, setTier] = useState<'pulse' | 'prism'>('pulse');
     const [serviceNotice, setServiceNotice] = useState<string | null>(null);
@@ -620,7 +620,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         if (updatedFreeformCount >= 2) {
             setShowActionProposal(true);
             // Reset input but don't send the message yet
-            setInputValue('');
+            setScaffoldingPrompt('');
             return;
         }
 
@@ -660,7 +660,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         };
 
         setMessages(prev => [...prev, newUserMsg]);
-        setInputValue('');
+        setScaffoldingPrompt('');
         setIsThinking(true);
         setServiceNotice(null);
 
@@ -943,7 +943,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                                 copilotRole="student"
                                                 showFeedback={msg.showFeedback}
                                                 onSuggestionClick={(text) => {
-                                                    setInputValue(text);
+                                                    setScaffoldingPrompt(text);
                                                     setTimeout(() => {
                                                         const el = document.querySelector('textarea');
                                                         el?.focus();
@@ -971,9 +971,8 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
 
                                 <div className="flex-1">
                                     <CopilotInputBar
-                                        value={inputValue}
-                                        onChange={setInputValue}
-                                        onSend={() => handleSend(inputValue)}
+                                        initialValue={scaffoldingPrompt}
+                                        onSend={handleSend}
                                         isThinking={isThinking}
                                         themeColor={activeThemeColor}
                                         placeholder="Ask about a topic, assignment, or study plan..."

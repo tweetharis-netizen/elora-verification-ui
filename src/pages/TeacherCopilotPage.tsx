@@ -195,7 +195,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
 
     // ── Core chat state ──
     const [messages, setMessages] = useState<Message[]>([]);
-    const [inputValue, setInputValue] = useState('');
+    const [scaffoldingPrompt, setScaffoldingPrompt] = useState('');
     const [isThinking, setIsThinking] = useState(false);
     const [tier, setTier] = useState<'pulse' | 'prism'>('pulse');
     const [activeCopilotUseCase, setActiveCopilotUseCase] = useState<UseCase>('teacher_chat');
@@ -670,7 +670,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         };
 
         setMessages((prev) => [...prev, newUserMsg]);
-        setInputValue('');
+        setScaffoldingPrompt('');
         setIsThinking(true);
         if (!isDemo && ensuredConversationId) {
             try {
@@ -900,7 +900,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                                 copilotRole="teacher"
                                                 showFeedback={message.showFeedback}
                                                 onSuggestionClick={(text) => {
-                                                    setInputValue(text);
+                                                    setScaffoldingPrompt(text);
                                                     // Give a small delay to allow react to render the input value then scroll
                                                     setTimeout(() => {
                                                         const el = document.querySelector('textarea');
@@ -930,9 +930,8 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
 
                                 <div className="flex-1">
                                     <CopilotInputBar
-                                        value={inputValue}
-                                        onChange={setInputValue}
-                                        onSend={() => handleSend(inputValue)}
+                                        initialValue={scaffoldingPrompt}
+                                        onSend={handleSend}
                                         isThinking={isThinking}
                                         themeColor="#14b8a6"
                                         placeholder="Ask about class progress, lesson ideas, or student support..."

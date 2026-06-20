@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, memo } from 'react';
+import ReactMarkdown from 'react-markdown';
 import { useNavigate } from 'react-router-dom';
 import {
     Sparkles,
@@ -996,17 +997,7 @@ export const CopilotSuggestionsBar: React.FC<{
 /**
  * A message bubble in the chat
  */
-export const CopilotMessageBubble: React.FC<{
-    message: Message,
-    themeColor?: string,
-    shouldAutoExpandSteps?: boolean,
-    thinkingStripHeader?: string,
-    copilotRole?: 'teacher' | 'student' | 'parent',
-    /** Deprecated flag retained for backward compatibility. Feedback controls now render for every assistant answer. */
-    showFeedback?: boolean;
-    onSuggestionClick?: (label: string) => void;
-    feedbackSource?: string;
-}> = ({
+export const CopilotMessageBubble = memo(({
     message,
     themeColor = '#14b8a6',
     shouldAutoExpandSteps = false,
@@ -1015,6 +1006,15 @@ export const CopilotMessageBubble: React.FC<{
     showFeedback = false,
     onSuggestionClick,
     feedbackSource,
+}: {
+    message: Message,
+    themeColor?: string,
+    shouldAutoExpandSteps?: boolean,
+    thinkingStripHeader?: string,
+    copilotRole?: 'teacher' | 'student' | 'parent',
+    showFeedback?: boolean;
+    onSuggestionClick?: (label: string) => void;
+    feedbackSource?: string;
 }) => {
         const { submitFeedback } = useAnalytics();
         const [feedbackGiven, setFeedbackGiven] = useState<'up' | 'down' | null>(null);
@@ -1045,26 +1045,37 @@ export const CopilotMessageBubble: React.FC<{
                             }`}
                         style={message.role === 'user' ? { backgroundColor: themeColor } : {}}
                     >
-                        <div className="whitespace-pre-wrap">
+                        <div className="text-inherit max-w-none">
                             {
                                 (() => {
                                     // Extract both citations and home actions from message content
                                     const { cleanContent: contentAfterCitations, citations } = extractTrailingCitations(message.content);
-                                    const { cleanContent, homeActions } = extractTrailingHomeActions(contentAfterCitations);
+                                    const { cleanContent } = extractTrailingHomeActions(contentAfterCitations);
                                     
-                                    const sanitizedContent = cleanContent
-                                        .replace(/[*#`]/g, '')
-                                        .replace(/\n+/g, '\n\n')
-                                        .trim();
+                                    const markdownComponents: any = {
+                                        p: ({ children, ...props }: any) => {
+                                            const processed = processJargonTags(processNodesReplaceCitations(React.Children.toArray(children), citations));
+                                            return <p className="mb-4 last:mb-0 leading-relaxed" {...props}>{processed}</p>;
+                                        },
+                                        li: ({ children, ...props }: any) => {
+                                            const processed = processJargonTags(processNodesReplaceCitations(React.Children.toArray(children), citations));
+                                            return <li className="mb-1" {...props}>{processed}</li>;
+                                        },
+                                        ul: ({ children, ...props }: any) => <ul className="list-disc pl-6 mb-4" {...props}>{children}</ul>,
+                                        ol: ({ children, ...props }: any) => <ol className="list-decimal pl-6 mb-4" {...props}>{children}</ol>,
+                                        h1: ({ children, ...props }: any) => <h1 className="text-xl font-bold mb-3 mt-4" {...props}>{children}</h1>,
+                                        h2: ({ children, ...props }: any) => <h2 className="text-lg font-bold mb-3 mt-4" {...props}>{children}</h2>,
+                                        h3: ({ children, ...props }: any) => <h3 className="text-base font-bold mb-2 mt-3" {...props}>{children}</h3>,
+                                        strong: ({ children, ...props }: any) => <strong className="font-bold" {...props}>{children}</strong>,
+                                        a: ({ children, ...props }: any) => <a className="text-teal-600 dark:text-teal-400 hover:underline" {...props}>{children}</a>,
+                                        code: ({ inline, children, ...props }: any) => inline ? (
+                                            <code className="bg-black/5 dark:bg-white/10 rounded px-1.5 py-0.5 text-[0.9em]" {...props}>{children}</code>
+                                        ) : (
+                                            <pre className="bg-slate-800 text-slate-50 dark:bg-black/50 rounded-xl p-4 overflow-x-auto text-[0.9em] mb-4 shadow-sm"><code {...props}>{children}</code></pre>
+                                        ),
+                                    };
 
-                                    return sanitizedContent.split('\n\n').map((paragraph, i) => {
-                                        const nodes = processJargonTags(processNodesReplaceCitations([paragraph], citations));
-                                        return (
-                                            <div key={`p-${i}`} className="mb-4 last:mb-0">
-                                                {nodes}
-                                            </div>
-                                        );
-                                    });
+                                    return <ReactMarkdown components={markdownComponents}>{cleanContent}</ReactMarkdown>;
                                 })()
                             }
                         </div>
@@ -1153,7 +1164,7 @@ export const CopilotMessageBubble: React.FC<{
                 </div>
             </div>
         );
-    };
+    });
 
 /**
  * Returns true with ~5% probability (≈1-in-20).

@@ -771,6 +771,7 @@ export async function llmRouter({
   userId,
   context,
   tools,
+  onChunk,
 }: {
   role: UserRole;
   useCase: UseCase;
@@ -778,6 +779,7 @@ export async function llmRouter({
   userId?: string;
   context?: Record<string, any>;
   tools?: any[];
+  onChunk?: (chunk: string) => void;
 }): Promise<LLMResponse> {
   const config = USE_CASE_CONFIG[useCase];
   if (!config) {
@@ -875,6 +877,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
       maxTokens: config.maxTokens,
       temperature: config.temperature,
       tools,
+      onChunk,
     });
   } catch (primaryError) {
     const normalizedPrimaryError = normalizeProviderError({

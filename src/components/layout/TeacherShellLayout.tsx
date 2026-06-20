@@ -98,12 +98,12 @@ export default function TeacherShellLayout() {
   }, [isDemo, pathname]);
 
   const navItems: NavItemConfig[] = useMemo(() => {
-    const dashboard = isDemo ? '/teacher/demo' : '/dashboard/teacher';
-    const overview = isDemo ? '/teacher/demo' : '/teacher/overview';
-    const classes = isDemo ? '/teacher/demo/classes' : '/teacher/classes';
-    const assignments = isDemo ? '/teacher/demo/assignments' : '/teacher/assignments';
-    const copilot = isDemo ? '/teacher/demo/copilot' : '/teacher/copilot';
-    const reports = isDemo ? '/teacher/demo#reports' : '/teacher/reports';
+    const dashboard = isDemo ? '/demo/teacher' : '/dashboard/teacher';
+    const overview = isDemo ? '/demo/teacher' : '/teacher/overview';
+    const classes = isDemo ? '/demo/teacher' : '/teacher/classes';
+    const assignments = isDemo ? '/demo/teacher' : '/teacher/assignments';
+    const copilot = isDemo ? '/demo/teacher' : '/teacher/copilot';
+    const reports = isDemo ? '/demo/teacher' : '/teacher/reports';
 
     return [
       {
@@ -118,7 +118,7 @@ export default function TeacherShellLayout() {
         label: 'My Classes',
         icon: BookOpen,
         to: classes,
-        isActive: (p) => p === classes || p.startsWith(isDemo ? '/teacher/demo/class/' : '/teacher/classes/'),
+        isActive: (p) => p === classes || p.startsWith(isDemo ? '/demo/teacher/class/' : '/teacher/classes/'),
       },
       {
         id: 'assignments',
@@ -134,15 +134,15 @@ export default function TeacherShellLayout() {
         to: copilot,
         state: classContextId
           ? {
-              source: 'teacher-class-context',
-              preferredClassId: classContextId,
-              contextMode: 'class',
-            }
+               source: 'teacher-class-context',
+               preferredClassId: classContextId,
+               contextMode: 'class',
+             }
           : {
-              source: 'teacher-overview-context',
-              preferredClassId: null,
-              contextMode: 'all-classes',
-            },
+               source: 'teacher-overview-context',
+               preferredClassId: null,
+               contextMode: 'all-classes',
+             },
         isActive: (p) => p.startsWith(copilot),
       },
       {
@@ -156,8 +156,8 @@ export default function TeacherShellLayout() {
         id: 'calendar',
         label: 'Calendar',
         icon: CalendarDays,
-        to: isDemo ? '/teacher/demo/calendar' : '/teacher/calendar',
-        isActive: (p) => p.startsWith(isDemo ? '/teacher/demo/calendar' : '/teacher/calendar'),
+        to: isDemo ? '/demo/teacher' : '/teacher/calendar',
+        isActive: (p) => p.startsWith(isDemo ? '/demo/teacher' : '/teacher/calendar'),
       },
     ];
   }, [classContextId, isDemo]);
@@ -204,7 +204,7 @@ export default function TeacherShellLayout() {
         }}
       >
         <div className={`h-16 flex items-center border-b ${sidebarTheme.headerBorder} px-8 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
-          <Link to={isDemo ? '/teacher/demo' : '/dashboard/teacher'} className="flex items-center text-slate-900 hover:text-slate-950 transition-colors overflow-hidden shrink-0">
+          <Link to={isDemo ? '/demo/teacher' : '/dashboard/teacher'} className="flex items-center text-slate-900 hover:text-slate-950 transition-colors overflow-hidden shrink-0">
             <EloraLogo className="w-10 h-10 text-current drop-shadow-sm transition-transform hover:scale-105" withWordmark={isSidebarOpen} />
           </Link>
 
@@ -262,7 +262,7 @@ export default function TeacherShellLayout() {
           <div className="space-y-1.5 pt-1">
             <button
               type="button"
-              onClick={() => navigate(isDemo ? '/teacher/demo/settings' : '/teacher/settings')}
+              onClick={() => navigate(isDemo ? '/demo/teacher' : '/teacher/settings')}
               className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
               title={!isSidebarOpen ? 'Settings' : undefined}
             >

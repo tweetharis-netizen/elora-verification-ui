@@ -225,7 +225,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
     return;
   }
 
-  const { role, messages, userId, context } = req.body ?? {};
+  const { role, messages, userId, context, stream } = req.body ?? {};
 
   if (!isUserRole(role)) {
     res.status(400).json({ error: 'Field "role" must be one of teacher, student, parent.' });
@@ -252,12 +252,22 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
     : [];
 
   try {
+    if (stream) {
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Connection', 'keep-alive');
+      res.flushHeaders();
+    }
+
     const result = await llmRouter({
       role,
       useCase: rawUseCase as UseCase,
       messages,
       userId: resolvedUserId,
       context: normalizedContext,
+      onChunk: stream ? (chunk) => {
+        res.write(`data: ${JSON.stringify({ chunk })}\n\n`);
+      } : undefined,
     });
 
     console.info('[copilot-mentions]', JSON.stringify({
@@ -267,12 +277,22 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       mentionsCount: normalizedMentions.length,
     }));
 
-    res.status(200).json({
-      content: result.content,
-      reviewUsed: result.reviewUsed ?? false,
-      reviewOutcome: result.reviewOutcome,
-      reviewRemarks: result.reviewRemarks,
-    });
+    if (stream) {
+      res.write(`data: ${JSON.stringify({ 
+        content: result.content, 
+        reviewUsed: result.reviewUsed ?? false, 
+        reviewOutcome: result.reviewOutcome, 
+        reviewRemarks: result.reviewRemarks 
+      })}\n\n`);
+      res.end();
+    } else {
+      res.status(200).json({
+        content: result.content,
+        reviewUsed: result.reviewUsed ?? false,
+        reviewOutcome: result.reviewOutcome,
+        reviewRemarks: result.reviewRemarks,
+      });
+    }
   } catch (error) {
     if (error instanceof LLMTemporarilyUnavailableError) {
       console.error('[llm-route] provider temporarily unavailable', {
@@ -288,7 +308,12 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
         userMessage: extractLastUserMessage(messages),
       });
 
-      res.status(200).json({ content: fallbackContent });
+      if (stream) {
+        res.write(`data: ${JSON.stringify({ content: fallbackContent })}\n\n`);
+        res.end();
+      } else {
+        res.status(200).json({ content: fallbackContent });
+      }
       return;
     }
 
@@ -299,6 +324,11 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       error,
     });
 
-    res.status(500).json({ error: 'Elora Copilot is temporarily unavailable.' });
+    if (stream) {
+      res.write(`data: ${JSON.stringify({ error: 'Elora Copilot is temporarily unavailable.' })}\n\n`);
+      res.end();
+    } else {
+      res.status(500).json({ error: 'Elora Copilot is temporarily unavailable.' });
+    }
   }
 };

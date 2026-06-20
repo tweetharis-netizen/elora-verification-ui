@@ -1,11 +1,10 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import { ArrowRight, Sparkles, Paperclip, X, FileText, Image as ImageIcon, AlertCircle, Mic } from 'lucide-react';
 import type { CopilotFileAttachment } from '../../lib/llm/types';
 import { CopilotPrivacyNote } from './CopilotShared';
 export const CopilotInputBar: React.FC<{
-    value: string;
-    onChange: (val: string) => void;
-    onSend: () => void;
+    initialValue?: string;
+    onSend: (val: string) => void;
     isThinking: boolean;
     themeColor: string;
     placeholder?: string;
@@ -20,9 +19,8 @@ export const CopilotInputBar: React.FC<{
     tier?: 'pulse' | 'prism';
     onTierChange?: (tier: 'pulse' | 'prism') => void;
 }> = ({ 
-    value, 
-    onChange, 
-    onSend, 
+    initialValue = '',
+    onSend,
     isThinking, 
     themeColor, 
     placeholder, 
@@ -39,8 +37,15 @@ export const CopilotInputBar: React.FC<{
 }) => {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const [value, setValue] = useState(initialValue);
     const [localError, setLocalError] = useState<string | null>(null);
     const [isListening, setIsListening] = useState(false);
+
+    useEffect(() => {
+        if (initialValue !== undefined) {
+            setValue(initialValue);
+        }
+    }, [initialValue]);
 
     const isSpeechSupported = !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
 
@@ -58,7 +63,7 @@ export const CopilotInputBar: React.FC<{
 
         recognition.onresult = (event: any) => {
             const transcript = event.results[0][0].transcript;
-            onChange(value + (value ? ' ' : '') + transcript);
+            setValue(value + (value ? ' ' : '') + transcript);
             setIsListening(false);
         };
 
@@ -182,13 +187,14 @@ export const CopilotInputBar: React.FC<{
                     <textarea
                         ref={textareaRef}
                         value={value}
-                        onChange={(e) => onChange(e.target.value)}
+                        onChange={(e) => setValue(e.target.value)}
                         onInput={handleInput}
                         onKeyDown={(e) => {
                             if (e.key === 'Enter' && !e.shiftKey) {
                                 e.preventDefault();
                                 if ((value.trim() || files.length > 0) && !isThinking && !isUploading) {
-                                    onSend();
+                                    onSend(value);
+                                    setValue('');
                                     setLocalError(null);
                                     if (textareaRef.current) textareaRef.current.style.height = '56px';
                                 }
@@ -238,7 +244,8 @@ export const CopilotInputBar: React.FC<{
                     <button
                         onClick={() => {
                             if ((value.trim() || files.length > 0) && !isThinking && !isUploading) {
-                                onSend();
+                                onSend(value);
+                                setValue('');
                                 setLocalError(null);
                                 if (textareaRef.current) textareaRef.current.style.height = '56px';
                             }

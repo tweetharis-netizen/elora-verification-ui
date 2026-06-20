@@ -128,7 +128,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
 
     const [messages, setMessages] = useState<Message[]>([]);
     const [hasShownGreeting, setHasShownGreeting] = useState(false);
-    const [inputValue, setInputValue] = useState('');
+    const [scaffoldingPrompt, setScaffoldingPrompt] = useState('');
     const [isThinking, setIsThinking] = useState(false);
     const [tier, setTier] = useState<'pulse' | 'prism'>('pulse');
     const [serviceNotice, setServiceNotice] = useState<string | null>(null);
@@ -288,7 +288,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
         };
 
         setMessages(prev => [...prev, newUserMsg]);
-        setInputValue('');
+        setScaffoldingPrompt('');
         setIsThinking(true);
         setServiceNotice(null);
 
@@ -621,7 +621,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                                                 copilotRole="parent"
                                                 showFeedback={msg.showFeedback}
                                                 onSuggestionClick={(text) => {
-                                                    setInputValue(text);
+                                                    setScaffoldingPrompt(text);
                                                     setTimeout(() => {
                                                         const el = document.querySelector('textarea');
                                                         el?.focus();
@@ -662,9 +662,8 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                                 )}
 
                                 <CopilotInputBar
-                                    value={inputValue}
-                                    onChange={setInputValue}
-                                    onSend={() => handleSend(inputValue)}
+                                    initialValue={scaffoldingPrompt}
+                                    onSend={handleSend}
                                     isThinking={isThinking}
                                     themeColor="#D97706"
                                     placeholder={`Ask about ${childName}'s progress or what to do at home...`}

@@ -14,8 +14,10 @@ export async function callEloraCopilot(params: {
   messages: LLMMessage[];
   userId?: string;
   context?: Record<string, any>;
+  onChunk?: (chunk: string) => void;
 }): Promise<string> {
   const authHeaders = getAuthHeaders();
+  const isStreaming = !!params.onChunk;
 
   const response = await fetch(`${API_BASE}/llm/${params.useCase}`, {
     method: 'POST',
@@ -23,15 +25,56 @@ export async function callEloraCopilot(params: {
       ...authHeaders,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify(params),
+    body: JSON.stringify({ ...params, stream: isStreaming }),
   });
 
-  const data = await response.json().catch(() => ({}));
-
   if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
     const message = typeof data?.error === 'string' ? data.error : 'Elora Copilot request failed.';
     throw new Error(message);
   }
+
+  if (isStreaming && response.body) {
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let accumulatedContent = '';
+    let buffer = '';
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        
+        let newlineIndex;
+        while ((newlineIndex = buffer.indexOf('\n')) >= 0) {
+          const line = buffer.slice(0, newlineIndex).trim();
+          buffer = buffer.slice(newlineIndex + 1);
+          if (line.startsWith('data: ')) {
+            try {
+              const data = JSON.parse(line.slice(6));
+              if (data.chunk) {
+                accumulatedContent += data.chunk;
+                params.onChunk?.(data.chunk);
+              }
+              if (typeof data.content === 'string') {
+                return data.content;
+              }
+            } catch (e) {
+              // Ignore partial JSON
+            }
+          }
+        }
+      }
+    } catch (error) {
+      console.warn('Streaming failed, falling back to accumulated content', error);
+    } finally {
+      reader.releaseLock();
+    }
+    return accumulatedContent;
+  }
+
+  const data = await response.json().catch(() => ({}));
 
   const normalizedContent = typeof data?.content === 'string' ? data.content.trim() : '';
   if (normalizedContent) {

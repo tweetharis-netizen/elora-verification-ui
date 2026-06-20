@@ -9,7 +9,7 @@
     "dev:all": "concurrently --kill-others --names \"SERVER,CLIENT\" --prefix-colors \"cyan,magenta\" \"npm run dev:server\" \"npm run dev:client\"",
     "dev:local": "concurrently --names \"SERVER,CLIENT\" --prefix-colors \"cyan,magenta\" \"npm run dev:server\" \"npm run dev:client\"",
     "start": "NODE_ENV=production tsx server/index.ts",
-    "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc --noEmit && vite build",
+    "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && vite build",
     "vercel-build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist",

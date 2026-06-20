@@ -187,6 +187,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 /** Convenience hook – throws if used outside <AuthProvider>. */
 export function useAuth(): AuthState {
     const ctx = useContext(AuthContext);
+    const isDemoRoute = typeof window !== 'undefined' && window.location.pathname.startsWith('/demo');
+    
+    if (isDemoRoute) {
+        const roleMatch = window.location.pathname.match(/^\/demo\/(teacher|student|parent)/);
+        const role = (roleMatch?.[1] as UserRole) || 'teacher';
+        const demoUser = DEMO_USERS[role] || DEMO_USERS.teacher;
+
+        return {
+            currentUser: demoUser,
+            isAuthLoading: false,
+            isVerified: true,
+            isGuest: true,
+            role: role,
+            login: () => {},
+            updateProfile: () => {},
+            logout: () => {},
+            mockVerify: () => {},
+        };
+    }
+
     if (!ctx) throw new Error('useAuth must be called inside <AuthProvider>');
     return ctx;
 }

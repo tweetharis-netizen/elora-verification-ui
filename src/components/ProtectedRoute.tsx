@@ -17,6 +17,11 @@ export default function ProtectedRoute({ children, allowedRole }: ProtectedRoute
     const { isVerified, isAuthLoading, role } = useAuth();
     const location = useLocation();
 
+    if (location.pathname.startsWith('/demo')) {
+        if (children) return <>{children}</>;
+        return <Outlet />;
+    }
+
     if (isAuthLoading) {
         return (
             <div className="min-h-screen w-full bg-[#FDFBF5]" aria-busy="true" />

@@ -53,9 +53,10 @@ export async function callEloraCopilot(params: {
           if (line.startsWith('data: ')) {
             try {
               const data = JSON.parse(line.slice(6));
-              if (data.chunk) {
-                accumulatedContent += data.chunk;
-                params.onChunk?.(data.chunk);
+              const chunk = data.text || data.chunk;
+              if (chunk) {
+                accumulatedContent += chunk;
+                params.onChunk?.(chunk);
               }
               if (typeof data.content === 'string') {
                 return data.content;
@@ -68,6 +69,9 @@ export async function callEloraCopilot(params: {
       }
     } catch (error) {
       console.warn('Streaming failed, falling back to accumulated content', error);
+      if (!accumulatedContent) {
+        throw error;
+      }
     } finally {
       reader.releaseLock();
     }

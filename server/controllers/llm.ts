@@ -267,7 +267,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       userId: resolvedUserId,
       context: normalizedContext,
       onChunk: stream ? (chunk) => {
-        res.write(`data: ${JSON.stringify({ chunk })}\n\n`);
+        res.write(`data: ${JSON.stringify({ text: chunk })}\n\n`);
       } : undefined,
     });
 

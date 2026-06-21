@@ -43,10 +43,7 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
             }
                 
             if (supabaseUser) {
-                if (supabaseUser.is_verified === 0 || supabaseUser.is_verified === false) {
-                    res.status(403).json({ error: 'Please verify your email address before accessing the dashboard.' });
-                    return;
-                }
+
                 user = {
                     id: supabaseUser.id,
                     name: supabaseUser.name,

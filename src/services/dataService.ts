@@ -14,10 +14,21 @@ import {
     demoClassroomStreamItems,
     demoClassroomPeople,
 } from '../demo/demoTeacherScenarioA';
+import { supabase } from '../lib/supabase';
 
 // ── Module-level current-user slot ────────────────────────────────────────────
 
 let _currentUser: CurrentUser | null = null;
+let _accessToken: string | null = null;
+
+// Keep token synced synchronously for authHeaders
+supabase.auth.getSession().then(({ data: { session } }) => {
+    _accessToken = session?.access_token || null;
+});
+
+supabase.auth.onAuthStateChange((event, session) => {
+    _accessToken = session?.access_token || null;
+});
 
 /**
  * Called by AuthProvider whenever the user changes (login / logout / refresh).
@@ -35,11 +46,15 @@ function authHeaders(): Record<string, string> {
     if (!_currentUser) {
         throw new RedirectError('/login');
     }
-    return {
+    const headers: Record<string, string> = {
         'x-user-id': _currentUser.id,
         'x-user-role': _currentUser.role,
         'Content-Type': 'application/json',
     };
+    if (_accessToken) {
+        headers['Authorization'] = `Bearer ${_accessToken}`;
+    }
+    return headers;
 }
 
 export function getAuthHeaders(): Record<string, string> {

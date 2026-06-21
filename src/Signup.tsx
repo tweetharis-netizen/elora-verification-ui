@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { UserRole } from './auth/AuthContext';
-import { API_BASE } from './services/dataService';
+import { supabase } from './lib/supabase';
 
 // Signup no longer receives setIsAuthenticated – auth state is managed by AuthContext.
 // The selected role is passed to /verify via navigation state so VerifyPage can pre-fill it.
@@ -25,43 +25,27 @@ export default function Signup() {
       return;
     }
 
-    const buildUserIdFromEmail = (role: UserRole, rawEmail: string) => {
-        const localPart = rawEmail.split('@')[0] || 'user';
-        const slug = localPart.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-        return `real_${role}_${slug || 'user'}`;
-    };
-
     try {
-        const response = await fetch(`${API_BASE}/auth/signup`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                id: buildUserIdFromEmail(selectedRole, email),
-                name: fullName,
-                email: email,
-                role: selectedRole,
-                password: password,
-            }),
+        const { error: signUpError } = await supabase.auth.signUp({
+            email,
+            password,
+            options: {
+                data: {
+                    role: selectedRole,
+                    name: fullName
+                }
+            }
         });
 
-        if (!response.ok) {
-            let errMsg = `Auth request failed (${response.status})`;
-            try {
-                const data = await response.json();
-                errMsg = data.error || errMsg;
-            } catch (_) {
-                try {
-                    const text = await response.text();
-                    if (text && text.length < 200) {
-                        errMsg = text;
-                    }
-                } catch (__) {}
+        if (signUpError) {
+            if (signUpError.message.toLowerCase().includes('already exists') || signUpError.message.toLowerCase().includes('already registered')) {
+                throw new Error("An account with this email already exists. Please log in.");
             }
-            throw new Error(errMsg);
+            throw signUpError;
         }
 
-        // Navigate to /verify and pass the email in router state.
-        navigate('/verify', { state: { email } });
+        // Navigate to login page
+        navigate('/login', { state: { email, role: selectedRole } });
     } catch (err: any) {
         console.error('Signup failed', err);
         setError(err.message || 'Signup failed. Please try again.');

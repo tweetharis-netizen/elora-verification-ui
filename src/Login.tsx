@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Turnstile } from '@marsidev/react-turnstile';
 import { useAuth, UserRole } from './auth/AuthContext';
 import { settingsService } from './services/settingsService';
-import { API_BASE } from './services/dataService';
+import { supabase } from './lib/supabase';
 
 const DASHBOARD_PATHS: Record<UserRole, string> = {
     teacher: '/dashboard/teacher',
@@ -213,43 +213,31 @@ export default function Login() {
         const startTime = Date.now();
 
         try {
-            const response = await fetch(`${API_BASE}/auth/login`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    email: normalizedEmail,
-                    password,
-                }),
+            const { data, error: signInError } = await supabase.auth.signInWithPassword({
+                email: normalizedEmail,
+                password,
             });
 
-            if (!response.ok) {
-                let errMsg = `Auth request failed (${response.status})`;
-                try {
-                    const data = await response.json();
-                    errMsg = data.error || errMsg;
-                } catch (_) {
-                    try {
-                        const text = await response.text();
-                        if (text && text.length < 200) errMsg = text;
-                    } catch (__) {}
-                }
-                throw new Error(errMsg);
+            if (signInError) {
+                throw new Error("Invalid credentials. Please check your email and password.");
             }
 
-            const user = await response.json();
+            const user = data.user;
+            const userRole = (user?.user_metadata?.role as UserRole) || selectedRole;
+            const userName = user?.user_metadata?.name || fallbackName;
 
             const elapsed = Date.now() - startTime;
             if (elapsed < 1800) {
                 await new Promise((r) => setTimeout(r, 1800 - elapsed));
             }
 
-            await login(selectedRole, {
-                id: user.id,
-                name: user.name || fallbackName,
-                preferredName: user.name || fallbackName,
+            await login(userRole, {
+                id: user!.id,
+                name: userName,
+                preferredName: userName,
             });
-            settingsService.updateSettings(selectedRole, { displayName: user.name || fallbackName });
-            navigate(DASHBOARD_PATHS[selectedRole], { replace: true });
+            settingsService.updateSettings(userRole, { displayName: userName });
+            navigate(DASHBOARD_PATHS[userRole], { replace: true });
         } catch (err: any) {
             setIsAuthenticating(false);
             setError(err.message || 'Authentication failed. Please check your credentials.');

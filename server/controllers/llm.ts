@@ -260,16 +260,37 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       res.flushHeaders();
     }
 
-    const result = await llmRouter({
-      role,
-      useCase: rawUseCase as UseCase,
-      messages,
-      userId: resolvedUserId,
-      context: normalizedContext,
-      onChunk: stream ? (chunk) => {
-        res.write(`data: ${JSON.stringify({ text: chunk })}\n\n`);
-      } : undefined,
-    });
+    let result;
+    try {
+      result = await llmRouter({
+        role,
+        useCase: rawUseCase as UseCase,
+        messages,
+        userId: resolvedUserId,
+        context: normalizedContext,
+        onChunk: stream ? (chunk) => {
+          res.write(`data: ${JSON.stringify({ text: chunk })}\n\n`);
+        } : undefined,
+      });
+    } catch (llmError) {
+      if (stream) {
+        if (llmError instanceof LLMTemporarilyUnavailableError) {
+          const fallbackContent = buildDegradedModeContent({
+            useCase: rawUseCase as UseCase,
+            role,
+            userMessage: extractLastUserMessage(messages),
+          });
+          res.write(`data: ${JSON.stringify({ content: fallbackContent })}\n\n`);
+          res.write('data: [DONE]\n\n');
+          res.end();
+          return;
+        }
+        res.write(`data: ${JSON.stringify({ error: "LLM_TIMEOUT" })}\n\n`);
+        res.end();
+        return;
+      }
+      throw llmError;
+    }
 
     console.info('[copilot-mentions]', JSON.stringify({
       role,
@@ -285,6 +306,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
         reviewOutcome: result.reviewOutcome, 
         reviewRemarks: result.reviewRemarks 
       })}\n\n`);
+      res.write('data: [DONE]\n\n');
       res.end();
     } else {
       res.status(200).json({

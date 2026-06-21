@@ -1020,13 +1020,20 @@ export const CopilotMessageBubble = memo(({
         const [feedbackGiven, setFeedbackGiven] = useState<'up' | 'down' | null>(null);
         void showFeedback;
         if (message.role === 'system') {
+            const isInterruption = message.content.includes("interrupted") || message.content.includes("interruption");
             return (
-                <div className="flex justify-center my-6 animate-in fade-in duration-700">
-                    <div className="text-[11px] font-bold text-slate-400 flex items-center gap-4 text-center uppercase tracking-[0.2em]">
-                        <span className="h-[1px] w-12 bg-slate-200" />
-                        {message.content}
-                        <span className="h-[1px] w-12 bg-slate-200" />
-                    </div>
+                <div className="flex justify-center my-4 w-full animate-in fade-in duration-700">
+                    {isInterruption ? (
+                        <div className="text-[13px] font-semibold text-rose-600 bg-rose-50/70 dark:bg-rose-950/20 border border-rose-100 dark:border-rose-900/30 rounded-xl px-5 py-2.5 text-center shadow-sm max-w-md">
+                            ⚠️ {message.content}
+                        </div>
+                    ) : (
+                        <div className="text-[11px] font-bold text-slate-400 flex items-center gap-4 text-center uppercase tracking-[0.2em]">
+                            <span className="h-[1px] w-12 bg-slate-200" />
+                            {message.content}
+                            <span className="h-[1px] w-12 bg-slate-200" />
+                        </div>
+                    )}
                 </div>
             );
         }

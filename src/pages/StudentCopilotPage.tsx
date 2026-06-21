@@ -604,6 +604,9 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     };
 
     const handleSend = async (text: string) => {
+        if (isThinking) {
+            return;
+        }
         const { message: normalizedMessage, useCase: resolvedUseCase } = resolveStudentPromptConfig({
             rawText: text,
             activeUseCase: activeCopilotUseCase,
@@ -758,6 +761,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             setMessages(prev => [...prev, eloraMsg]);
             setAttachedFiles([]);
         } catch (error: unknown) {
+            setIsThinking(false);
             if (error instanceof dataService.RedirectError) {
                 navigate(error.to);
                 return;
@@ -767,8 +771,8 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             setServiceNotice(dataService.getFriendlyServiceErrorMessage(normalized));
             const errorMsg: Message = {
                 id: (Date.now() + 1).toString(),
-                role: 'assistant',
-                content: "I'm sorry, I'm having trouble connecting right now. Can we try again in a moment?"
+                role: 'system',
+                content: "Connection to Elora was interrupted. Please try asking that again."
             };
             setMessages(prev => [...prev, errorMsg]);
         } finally {

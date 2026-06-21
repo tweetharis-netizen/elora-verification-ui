@@ -44,34 +44,43 @@ export async function callEloraCopilot(params: {
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
+
         buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n\n');
         
-        let newlineIndex;
-        while ((newlineIndex = buffer.indexOf('\n')) >= 0) {
-          const line = buffer.slice(0, newlineIndex).trim();
-          buffer = buffer.slice(newlineIndex + 1);
-          if (line.startsWith('data: ')) {
+        // Keep the last incomplete chunk in the buffer
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          const trimmedLine = line.trim();
+          if (trimmedLine.startsWith('data: ')) {
+            const dataStr = trimmedLine.slice(6);
+            if (dataStr === '[DONE]') {
+              return accumulatedContent;
+            }
             try {
-              const data = JSON.parse(line.slice(6));
-              const chunk = data.text || data.chunk;
+              const parsed = JSON.parse(dataStr);
+              if (parsed.error) {
+                throw new Error(parsed.error);
+              }
+              const chunk = parsed.text || parsed.chunk;
               if (chunk) {
                 accumulatedContent += chunk;
                 params.onChunk?.(chunk);
               }
-              if (typeof data.content === 'string') {
-                return data.content;
+              if (typeof parsed.content === 'string') {
+                accumulatedContent = parsed.content;
               }
             } catch (e) {
-              // Ignore partial JSON
+              console.error("Stream parse error:", e);
+              throw e;
             }
           }
         }
       }
     } catch (error) {
-      console.warn('Streaming failed, falling back to accumulated content', error);
-      if (!accumulatedContent) {
-        throw error;
-      }
+      console.warn('Streaming failed', error);
+      throw error;
     } finally {
       reader.releaseLock();
     }

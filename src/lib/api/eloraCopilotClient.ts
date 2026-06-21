@@ -14,10 +14,8 @@ export async function callEloraCopilot(params: {
   messages: LLMMessage[];
   userId?: string;
   context?: Record<string, any>;
-  onChunk?: (chunk: string) => void;
 }): Promise<string> {
   const authHeaders = getAuthHeaders();
-  const isStreaming = !!params.onChunk;
 
   const response = await fetch(`${API_BASE}/llm/${params.useCase}`, {
     method: 'POST',
@@ -25,69 +23,15 @@ export async function callEloraCopilot(params: {
       ...authHeaders,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ ...params, stream: isStreaming }),
+    body: JSON.stringify(params),
   });
 
+  const data = await response.json().catch(() => ({}));
+
   if (!response.ok) {
-    const data = await response.json().catch(() => ({}));
     const message = typeof data?.error === 'string' ? data.error : 'Elora Copilot request failed.';
     throw new Error(message);
   }
-
-  if (isStreaming && response.body) {
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder('utf-8');
-    let accumulatedContent = '';
-    let buffer = '';
-
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n\n');
-        
-        // Keep the last incomplete chunk in the buffer
-        buffer = lines.pop() || '';
-
-        for (const line of lines) {
-          const trimmedLine = line.trim();
-          if (trimmedLine.startsWith('data: ')) {
-            const dataStr = trimmedLine.slice(6);
-            if (dataStr === '[DONE]') {
-              return accumulatedContent;
-            }
-            try {
-              const parsed = JSON.parse(dataStr);
-              if (parsed.error) {
-                throw new Error(parsed.error);
-              }
-              const chunk = parsed.text || parsed.chunk;
-              if (chunk) {
-                accumulatedContent += chunk;
-                params.onChunk?.(chunk);
-              }
-              if (typeof parsed.content === 'string') {
-                accumulatedContent = parsed.content;
-              }
-            } catch (e) {
-              console.error("Stream parse error:", e);
-              throw e;
-            }
-          }
-        }
-      }
-    } catch (error) {
-      console.warn('Streaming failed', error);
-      throw error;
-    } finally {
-      reader.releaseLock();
-    }
-    return accumulatedContent;
-  }
-
-  const data = await response.json().catch(() => ({}));
 
   const normalizedContent = typeof data?.content === 'string' ? data.content.trim() : '';
   if (normalizedContent) {

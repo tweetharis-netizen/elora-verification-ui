@@ -225,7 +225,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
     return;
   }
 
-  const { role, messages, userId, context, stream } = req.body ?? {};
+  const { role, messages, userId, context } = req.body ?? {};
 
   if (!isUserRole(role)) {
     res.status(400).json({ error: 'Field "role" must be one of teacher, student, parent.' });
@@ -252,45 +252,13 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
     : [];
 
   try {
-    if (stream) {
-      res.setHeader('Content-Type', 'text/event-stream');
-      res.setHeader('Cache-Control', 'no-cache, no-transform');
-      res.setHeader('Connection', 'keep-alive');
-      res.setHeader('X-Accel-Buffering', 'no'); // Crucial for Nginx/Render bypass
-      res.flushHeaders();
-    }
-
-    let result;
-    try {
-      result = await llmRouter({
-        role,
-        useCase: rawUseCase as UseCase,
-        messages,
-        userId: resolvedUserId,
-        context: normalizedContext,
-        onChunk: stream ? (chunk) => {
-          res.write(`data: ${JSON.stringify({ text: chunk })}\n\n`);
-        } : undefined,
-      });
-    } catch (llmError) {
-      if (stream) {
-        if (llmError instanceof LLMTemporarilyUnavailableError) {
-          const fallbackContent = buildDegradedModeContent({
-            useCase: rawUseCase as UseCase,
-            role,
-            userMessage: extractLastUserMessage(messages),
-          });
-          res.write(`data: ${JSON.stringify({ content: fallbackContent })}\n\n`);
-          res.write('data: [DONE]\n\n');
-          res.end();
-          return;
-        }
-        res.write(`data: ${JSON.stringify({ error: "LLM_TIMEOUT" })}\n\n`);
-        res.end();
-        return;
-      }
-      throw llmError;
-    }
+    const result = await llmRouter({
+      role,
+      useCase: rawUseCase as UseCase,
+      messages,
+      userId: resolvedUserId,
+      context: normalizedContext,
+    });
 
     console.info('[copilot-mentions]', JSON.stringify({
       role,
@@ -299,23 +267,12 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       mentionsCount: normalizedMentions.length,
     }));
 
-    if (stream) {
-      res.write(`data: ${JSON.stringify({ 
-        content: result.content, 
-        reviewUsed: result.reviewUsed ?? false, 
-        reviewOutcome: result.reviewOutcome, 
-        reviewRemarks: result.reviewRemarks 
-      })}\n\n`);
-      res.write('data: [DONE]\n\n');
-      res.end();
-    } else {
-      res.status(200).json({
-        content: result.content,
-        reviewUsed: result.reviewUsed ?? false,
-        reviewOutcome: result.reviewOutcome,
-        reviewRemarks: result.reviewRemarks,
-      });
-    }
+    res.status(200).json({
+      content: result.content,
+      reviewUsed: result.reviewUsed ?? false,
+      reviewOutcome: result.reviewOutcome,
+      reviewRemarks: result.reviewRemarks,
+    });
   } catch (error) {
     if (error instanceof LLMTemporarilyUnavailableError) {
       console.error('[llm-route] provider temporarily unavailable', {
@@ -331,12 +288,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
         userMessage: extractLastUserMessage(messages),
       });
 
-      if (stream) {
-        res.write(`data: ${JSON.stringify({ content: fallbackContent })}\n\n`);
-        res.end();
-      } else {
-        res.status(200).json({ content: fallbackContent });
-      }
+      res.status(200).json({ content: fallbackContent });
       return;
     }
 
@@ -347,11 +299,6 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       error,
     });
 
-    if (stream) {
-      res.write(`data: ${JSON.stringify({ error: 'Elora Copilot is temporarily unavailable.' })}\n\n`);
-      res.end();
-    } else {
-      res.status(500).json({ error: 'Elora Copilot is temporarily unavailable.' });
-    }
+    res.status(500).json({ error: 'Elora Copilot is temporarily unavailable.' });
   }
 };

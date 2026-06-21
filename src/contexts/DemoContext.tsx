@@ -155,7 +155,7 @@ export const DemoAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     isVerified: true,
     isGuest: true,
     role: role,
-    login: () => {},
+    login: () => Promise.resolve(currentUser),
     updateProfile: () => {},
     logout: () => {},
     mockVerify: () => {},

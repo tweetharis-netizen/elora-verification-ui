@@ -219,8 +219,6 @@ export default function Login() {
                 body: JSON.stringify({
                     email: normalizedEmail,
                     password,
-                    role: selectedRole,
-                    captchaToken,
                 }),
             });
 
@@ -245,7 +243,7 @@ export default function Login() {
                 await new Promise((r) => setTimeout(r, 1800 - elapsed));
             }
 
-            login(selectedRole, {
+            await login(selectedRole, {
                 id: user.id,
                 name: user.name || fallbackName,
                 preferredName: user.name || fallbackName,

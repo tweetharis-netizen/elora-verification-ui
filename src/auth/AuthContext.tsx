@@ -12,7 +12,7 @@ import React, {
     useEffect,
     ReactNode,
 } from 'react';
-import { setCurrentUser as dsSetCurrentUser } from '../services/dataService';
+import { setCurrentUser as dsSetCurrentUser, API_BASE } from '../services/dataService';
 import { isDemoUserId } from '../utils/demoContext';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -79,11 +79,11 @@ interface AuthState {
     /** The current user's role (null when not logged in). */
     role: UserRole | null;
     /**
-     * Signs in as one of the three demo users matching the given role.
+     * Signs in as one of the three demo users matching the given role or via backend credentials.
      * By default, persists to localStorage and syncs headers to dataService.
      * Pass persist=false for temporary/demo logins that shouldn't affect localStorage.
      */
-    login: (role: UserRole, data?: Partial<CurrentUser>, persist?: boolean) => void;
+    login: (role: UserRole, data?: Partial<CurrentUser> & { email?: string; password?: string }, persist?: boolean) => Promise<CurrentUser>;
     /** Updates the current user profile (e.g. preferredName, assistantName). */
     updateProfile: (data: Partial<CurrentUser>) => void;
     /** Signs out, clears storage and resets dataService headers. */
@@ -125,15 +125,55 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setIsAuthLoading(false);
     }, []);
 
-    const login = (role: UserRole, data?: Partial<CurrentUser>, persist = true) => {
-        const baseUser = DEMO_USERS[role];
-        const user: CurrentUser = {
-            ...baseUser,
-            ...data,
-            role: role,
-            id: data?.id || baseUser.id,
-            name: data?.name || baseUser.name,
-        };
+    const login = async (
+        role: UserRole,
+        data?: Partial<CurrentUser> & { email?: string; password?: string },
+        persist = true
+    ) => {
+        let user: CurrentUser;
+
+        if (data?.email && data?.password) {
+            // Real login: Send payload to backend
+            const response = await fetch(`${API_BASE}/auth/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: data.email, password: data.password }),
+            });
+
+            if (!response.ok) {
+                let errMsg = `Auth request failed (${response.status})`;
+                try {
+                    const resData = await response.json();
+                    errMsg = resData.error || errMsg;
+                } catch (_) {
+                    try {
+                        const text = await response.text();
+                        if (text && text.length < 200) errMsg = text;
+                    } catch (__) {}
+                }
+                throw new Error(errMsg);
+            }
+
+            const resUser = await response.json();
+            user = {
+                id: resUser.id,
+                name: resUser.name || data.name || resUser.email || 'User',
+                role: resUser.role || role,
+                preferredName: resUser.name || data.name || resUser.email || 'User',
+                assistantName: 'Elora',
+            };
+        } else {
+            // Demo/mock fallback
+            const baseUser = DEMO_USERS[role];
+            user = {
+                ...baseUser,
+                ...data,
+                role: role,
+                id: data?.id || baseUser.id,
+                name: data?.name || baseUser.name,
+            };
+        }
+
         setCurrentUser(user);
 
         // Only persist to localStorage if persist=true (default).
@@ -144,6 +184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         dsSetCurrentUser(user);
         setIsGuest(!persist || isDemoUserId(user.id));
+        return user;
     };
 
     const updateProfile = (data: Partial<CurrentUser>) => {
@@ -172,7 +213,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         updateProfile,
         logout,
         // backward compat alias
-        mockVerify: login,
+        mockVerify: (role: UserRole) => {
+            login(role, undefined, false);
+        },
     };
 
     return (
@@ -200,7 +243,7 @@ export function useAuth(): AuthState {
             isVerified: true,
             isGuest: true,
             role: role,
-            login: () => {},
+            login: () => Promise.resolve(demoUser),
             updateProfile: () => {},
             logout: () => {},
             mockVerify: () => {},

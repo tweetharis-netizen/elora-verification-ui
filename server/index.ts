@@ -2,8 +2,8 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import path from 'path';
-import helmet from 'helmet';
 import { fileURLToPath } from 'url';
+import helmet from 'helmet';
 import { globalRateLimiter, aiRateLimiter, waitlistRateLimiter, sanitizeInputs, generateRequestId } from './middleware/security.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -124,6 +124,11 @@ app.use('/api/analytics', aiRateLimiter, analyticsRoutes);
 app.use('/api/messages', aiRateLimiter, messagesRoutes);
 app.use('/api/quests', aiRateLimiter, questRoutes);
 app.use('/api/documents', documentRoutes);
+
+// Default API route to verify API is running
+app.get('/api', (req, res) => {
+    res.json({ status: 'API is running', version: '1.0.0' });
+});
 
 // ── API 404 Handler ──────────────────────────────────────────────────────────
 app.all('/api/*', (req, res) => {

@@ -6,6 +6,7 @@
   "scripts": {
     "dev:server": "tsx watch server/index.ts",
     "dev:client": "vite --port=3000 --host 0.0.0.0",
+    "dev": "concurrently --names \"SERVER,CLIENT\" --prefix-colors \"cyan,magenta\" \"npm run dev:server\" \"npm run dev:client\"",
     "dev:all": "concurrently --kill-others --names \"SERVER,CLIENT\" --prefix-colors \"cyan,magenta\" \"npm run dev:server\" \"npm run dev:client\"",
     "dev:local": "concurrently --names \"SERVER,CLIENT\" --prefix-colors \"cyan,magenta\" \"npm run dev:server\" \"npm run dev:client\"",
     "start": "NODE_ENV=production tsx server/index.ts",

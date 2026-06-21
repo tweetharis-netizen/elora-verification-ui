@@ -306,7 +306,7 @@ const callGemini = async ({
         contents,
         generationConfig: {
           temperature,
-          maxOutputTokens: maxTokens,
+          maxOutputTokens: 2048,
         },
       }),
     }),
@@ -719,7 +719,7 @@ export async function* streamModelResponse(
           contents,
           generationConfig: {
             temperature,
-            maxOutputTokens: maxTokens,
+            maxOutputTokens: 2048,
           },
         }),
       });

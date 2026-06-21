@@ -3,11 +3,15 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import path from 'path';
 import helmet from 'helmet';
+import { fileURLToPath } from 'url';
 import { globalRateLimiter, aiRateLimiter, waitlistRateLimiter, sanitizeInputs, generateRequestId } from './middleware/security.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 // Load environment variables from .env and .env.local
 dotenv.config();
-dotenv.config({ path: path.join(process.cwd(), '.env.local'), override: true });
+dotenv.config({ path: path.resolve(__dirname, '../.env.local'), override: true });
 
 import { db } from './db.js';
 import { seedTeacherDemoNotifications, seedParentDemoNotifications, seedStudentDemoNotifications } from './demo/seedNotifications.js';
@@ -148,12 +152,12 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
 });
 
 // ── Static File Serving ──────────────────────────────────────────────────────
-const distPath = path.resolve(process.cwd(), 'dist');
+const distPath = path.resolve(__dirname, '../dist');
 app.use(express.static(distPath));
 
 // ── SPA Catch-All Route ──────────────────────────────────────────────────────
 app.get('*', (req, res) => {
-    res.sendFile(path.resolve(distPath, 'index.html'));
+    res.sendFile(path.join(distPath, 'index.html'));
 });
 
 app.listen(Number(PORT), '0.0.0.0', () => {

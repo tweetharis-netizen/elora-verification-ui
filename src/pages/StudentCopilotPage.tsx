@@ -761,7 +761,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             setMessages(prev => [...prev, eloraMsg]);
             setAttachedFiles([]);
         } catch (error: unknown) {
-            setIsThinking(false);
+            console.error('API call failed:', error);
             if (error instanceof dataService.RedirectError) {
                 navigate(error.to);
                 return;
@@ -771,8 +771,8 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             setServiceNotice(dataService.getFriendlyServiceErrorMessage(normalized));
             const errorMsg: Message = {
                 id: (Date.now() + 1).toString(),
-                role: 'system',
-                content: "Connection to Elora was interrupted. Please try asking that again."
+                role: 'assistant',
+                content: "I'm sorry, I'm having trouble connecting right now..."
             };
             setMessages(prev => [...prev, errorMsg]);
         } finally {

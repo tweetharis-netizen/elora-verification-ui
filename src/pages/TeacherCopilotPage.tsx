@@ -797,6 +797,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 }
             }
         } catch (error: unknown) {
+            console.error('API call failed:', error);
             if (error instanceof dataService.RedirectError) { navigate(error.to); return; }
             const normalized = dataService.toEloraServiceError(error);
             setServiceNotice(dataService.getFriendlyServiceErrorMessage(normalized));
@@ -805,7 +806,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 {
                     id: Date.now().toString() + '-err',
                     role: 'assistant',
-                    content: "I'm sorry, I'm having trouble connecting right now. Please try again!",
+                    content: "I'm sorry, I'm having trouble connecting right now...",
                 },
             ]);
         } finally {

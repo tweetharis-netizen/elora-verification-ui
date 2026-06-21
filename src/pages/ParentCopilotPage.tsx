@@ -388,6 +388,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                 return next.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
             });
         } catch (error: unknown) {
+            console.error('API call failed:', error);
             if (error instanceof dataService.RedirectError) {
                 navigate(error.to);
                 return;
@@ -398,7 +399,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
             const errorMsg: Message = {
                 id: Date.now().toString() + '-err',
                 role: 'assistant',
-                content: "I'm having a little trouble connecting to my brain right now. Please try again or check your connection!"
+                content: "I'm sorry, I'm having trouble connecting right now..."
             };
             setMessages(prev => [...prev, errorMsg]);
         } finally {

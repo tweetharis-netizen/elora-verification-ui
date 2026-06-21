@@ -1,10 +1,12 @@
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { useDemoState } from '../../contexts/DemoContext';
+import { useDemoTelemetry } from '../../contexts/DemoTelemetryContext';
 import { TeacherTelemetryGrid } from '../../components/dashboard/TeacherTelemetryGrid';
 
 export default function TeacherDemoPage() {
   const { teacherGrid, simulatePlagiarism } = useDemoState();
+  const { authenticityScore } = useDemoTelemetry();
 
   const handleSimulatePlagiarism = () => {
     simulatePlagiarism();
@@ -13,9 +15,22 @@ export default function TeacherDemoPage() {
   const demoData = {
     assignmentId: 'demo',
     isDemo: true,
-    students: teacherGrid,
+    students: teacherGrid.map(s => {
+      // Map the live context score to the primary demo student (Jordan Vance)
+      if (s.studentId === 'student_2') {
+        return {
+          ...s,
+          authenticityScore: authenticityScore,
+          status: authenticityScore < 50 ? 'Review Required' as const : s.status,
+          pasteEvents: authenticityScore < 50 ? s.pasteEvents + 1 : s.pasteEvents
+        };
+      }
+      return s;
+    }),
     generatedAt: new Date().toISOString()
   };
+
+  const isAnomaly = authenticityScore < 50;
 
   return (
     <div className="max-w-6xl mx-auto p-8 w-full min-h-screen">
@@ -42,7 +57,9 @@ export default function TeacherDemoPage() {
       </div>
 
       {/* Real TeacherTelemetryGrid Component Injection */}
-      <TeacherTelemetryGrid demoData={demoData} />
+      <div className={isAnomaly ? "animate-pulse ring-2 ring-amethyst-500 rounded-lg transition-all duration-500" : "transition-all duration-500"}>
+        <TeacherTelemetryGrid demoData={demoData} />
+      </div>
     </div>
   );
 }

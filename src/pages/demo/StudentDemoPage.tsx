@@ -2,12 +2,14 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, Check, Cloud, CornerDownRight } from 'lucide-react';
 import { useDemoState } from '../../contexts/DemoContext';
+import { useDemoTelemetry } from '../../contexts/DemoTelemetryContext';
 import { useEloraTheme } from '@/theme/ThemeProvider';
 import { PrismCanvas } from '../../components/workspace/PrismCanvas';
 import { CopilotMessageBubble } from '../../components/Copilot/CopilotShared';
 
 export default function StudentDemoPage() {
   const { triggerSocraticInterlock } = useDemoState();
+  const { triggerPasteTrap, incrementInterlocks } = useDemoTelemetry();
   const [interlockTriggered, setInterlockTriggered] = useState(false);
   const { themeName } = useEloraTheme();
 
@@ -46,6 +48,15 @@ export default function StudentDemoPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isThinking, streamedResponse]);
 
+  // The Invisible Paste Trap
+  useEffect(() => {
+    const handlePaste = () => {
+      triggerPasteTrap();
+    };
+    document.addEventListener('paste', handlePaste);
+    return () => document.removeEventListener('paste', handlePaste);
+  }, [triggerPasteTrap]);
+
   const handleAskEloraDemo = (prompt: string, selectionText: string) => {
     if (isThinking || isStreaming) return;
     
@@ -61,6 +72,7 @@ export default function StudentDemoPage() {
 
     if (!interlockTriggered) {
       triggerSocraticInterlock();
+      incrementInterlocks();
       setInterlockTriggered(true);
     }
 

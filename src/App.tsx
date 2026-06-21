@@ -42,6 +42,7 @@ import StudentDemoPage from './pages/demo/StudentDemoPage';
 import TeacherDemoPage from './pages/demo/TeacherDemoPage';
 import ParentDemoPage from './pages/demo/ParentDemoPage';
 import DemoFocusLayout from './layouts/DemoFocusLayout';
+import { DemoTelemetryProvider } from './contexts/DemoTelemetryContext';
 
 // ─── Homepage components ──────────────────────────────────────────────────────
 
@@ -826,17 +827,19 @@ export default function App() {
         <Route
           path="/demo/*"
           element={
-            <DemoProvider>
-              <DemoAuthProvider>
-                <Routes>
-                  <Route element={<DemoFocusLayout />}>
-                    <Route path="student" element={<StudentDemoPage />} />
-                    <Route path="teacher" element={<TeacherDemoPage />} />
-                    <Route path="parent" element={<ParentDemoPage />} />
-                  </Route>
-                </Routes>
-              </DemoAuthProvider>
-            </DemoProvider>
+            <DemoTelemetryProvider>
+              <DemoProvider>
+                <DemoAuthProvider>
+                  <Routes>
+                    <Route element={<DemoFocusLayout />}>
+                      <Route path="student" element={<StudentDemoPage />} />
+                      <Route path="teacher" element={<TeacherDemoPage />} />
+                      <Route path="parent" element={<ParentDemoPage />} />
+                    </Route>
+                  </Routes>
+                </DemoAuthProvider>
+              </DemoProvider>
+            </DemoTelemetryProvider>
           }
         />
         <Route element={<ProtectedRoute allowedRole="teacher" />}>

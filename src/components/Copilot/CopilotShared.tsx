@@ -1192,6 +1192,7 @@ export const CopilotEmptyState: React.FC<{
     userName?: string;
     customGreeting?: string;
     role?: 'Student' | 'Teacher' | 'Parent';
+    hidePrompts?: boolean;
 }> = ({
     themeColor = '#14b8a6',
     title,
@@ -1200,7 +1201,8 @@ export const CopilotEmptyState: React.FC<{
     handleSend,
     userName,
     customGreeting,
-    role = 'Student'
+    role = 'Student',
+    hidePrompts = false
 }) => {
         const finalTitle = title || `${buildUnifiedGreeting(userName)}!`;
         
@@ -1235,23 +1237,25 @@ export const CopilotEmptyState: React.FC<{
                         {description}
                     </p>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full">
-                        {finalPrompts.map((prompt, idx) => (
-                            <button
-                                key={idx}
-                                onClick={() => handleSend(prompt)}
-                                className="text-left px-5 py-4 rounded-2xl bg-white dark:bg-[var(--elora-surface-main)] border border-slate-100 dark:border-[var(--elora-border-subtle)] shadow-[0_2px_8px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.2)] hover:shadow-[0_8px_20px_rgba(0,0,0,0.07)] dark:hover:shadow-[0_8px_20px_rgba(0,0,0,0.3)] hover:border-teal-200 dark:hover:border-teal-600/50 hover:bg-teal-50/60 dark:hover:bg-teal-950/20 group transition-all duration-300 active:scale-[0.98]"
-                            >
-                                <p className="text-[13px] font-bold text-slate-700 dark:text-[var(--elora-text-strong)] group-hover:text-teal-700 dark:group-hover:text-teal-400 transition-colors leading-snug">
-                                    {prompt}
-                                </p>
-                                <div className="flex items-center gap-1.5 mt-2 opacity-0 group-hover:opacity-100 transition-all transform translate-x-[-10px] group-hover:translate-x-0 duration-300">
-                                    <span className="text-[9px] font-extrabold text-teal-600 dark:text-teal-400 uppercase tracking-widest">Ask this</span>
-                                    <ArrowRight size={11} className="text-teal-600 dark:text-teal-400" />
-                                </div>
-                            </button>
-                        ))}
-                    </div>
+                    {!hidePrompts && (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full">
+                            {finalPrompts.map((prompt, idx) => (
+                                <button
+                                    key={idx}
+                                    onClick={() => handleSend(prompt)}
+                                    className="text-left px-5 py-4 rounded-2xl bg-white dark:bg-[var(--elora-surface-main)] border border-slate-100 dark:border-[var(--elora-border-subtle)] shadow-[0_2px_8px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.2)] hover:shadow-[0_8px_20px_rgba(0,0,0,0.07)] dark:hover:shadow-[0_8px_20px_rgba(0,0,0,0.3)] hover:border-teal-200 dark:hover:border-teal-600/50 hover:bg-teal-50/60 dark:hover:bg-teal-950/20 group transition-all duration-300 active:scale-[0.98]"
+                                >
+                                    <p className="text-[13px] font-bold text-slate-700 dark:text-[var(--elora-text-strong)] group-hover:text-teal-700 dark:group-hover:text-teal-400 transition-colors leading-snug">
+                                        {prompt}
+                                    </p>
+                                    <div className="flex items-center gap-1.5 mt-2 opacity-0 group-hover:opacity-100 transition-all transform translate-x-[-10px] group-hover:translate-x-0 duration-300">
+                                        <span className="text-[9px] font-extrabold text-teal-600 dark:text-teal-400 uppercase tracking-widest">Ask this</span>
+                                        <ArrowRight size={11} className="text-teal-600 dark:text-teal-400" />
+                                    </div>
+                                </button>
+                            ))}
+                        </div>
+                    )}
                 </div>
             </div>
         );

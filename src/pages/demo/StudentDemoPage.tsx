@@ -10,7 +10,7 @@ import { CopilotInputBar } from '../../components/Copilot/CopilotInputBar';
 
 export default function StudentDemoPage() {
   const { triggerSocraticInterlock } = useDemoState();
-  const { triggerPasteTrap, incrementInterlocks, authenticityScore, socraticInterlocks } = useDemoTelemetry();
+  const { triggerPasteTrap, incrementInterlocks, authenticityScore, socraticInterlocks, demoMessageCount } = useDemoTelemetry();
   const [interlockTriggered, setInterlockTriggered] = useState(false);
   const { themeName } = useEloraTheme();
   const [isAnomalyDetected, setIsAnomalyDetected] = useState(false);
@@ -223,6 +223,7 @@ export default function StudentDemoPage() {
                 description="Highlight text in your workspace to request dialectic feedback."
                 handleSend={(prompt) => handleAskEloraDemo(prompt, '')}
                 role="Student"
+                hidePrompts={demoMessageCount === 0}
               />
             ) : (
               <AnimatePresence initial={false}>

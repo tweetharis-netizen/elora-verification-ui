@@ -184,6 +184,35 @@ export const CopilotInputBar: React.FC<{
         "Elora liaison ready."
     );
 
+    const themeStyles = {
+        student: {
+            ring: 'focus-within:border-teal-500 dark:focus-within:border-teal-500 focus-within:ring-teal-500/30 dark:focus-within:ring-teal-500/20',
+            buttonActive: 'bg-teal-500 hover:bg-teal-600 text-white',
+            textGradient: 'bg-gradient-to-r from-teal-600 to-emerald-600 text-transparent bg-clip-text',
+            border: 'border-teal-500/30'
+        },
+        teacher: {
+            ring: 'focus-within:border-amethyst-500 dark:focus-within:border-amethyst-500 focus-within:ring-amethyst-500/30 dark:focus-within:ring-amethyst-500/20',
+            buttonActive: 'bg-amethyst-500 hover:bg-amethyst-600 text-white',
+            textGradient: 'bg-gradient-to-r from-amethyst-600 to-purple-600 text-transparent bg-clip-text',
+            border: 'border-amethyst-500/30'
+        },
+        parent: {
+            ring: 'focus-within:border-amber-500 dark:focus-within:border-amber-500 focus-within:ring-amber-500/30 dark:focus-within:ring-amber-500/20',
+            buttonActive: 'bg-amber-500 hover:bg-amber-600 text-white',
+            textGradient: 'bg-gradient-to-r from-amber-600 to-orange-600 text-transparent bg-clip-text',
+            border: 'border-amber-500/30'
+        }
+    };
+    const activeTheme = themeStyles[role] || themeStyles.student;
+
+    const isWelcomeGuideActive = demoTelemetry?.demoMessageCount === 0;
+    const welcomeChips = role === 'student' 
+        ? ["I'm overwhelmed, where do I start?"]
+        : role === 'teacher'
+            ? ["Draft an intervention plan"]
+            : ["How can I support my child today?"];
+
     if (isDemoLocked) {
         return (
             <div className="bg-white/80 dark:bg-gray-900/80 backdrop-blur border border-amethyst-200 dark:border-purple-800 rounded-xl p-6 text-center shadow-lg transition-all animate-in fade-in zoom-in duration-500">
@@ -212,7 +241,32 @@ export const CopilotInputBar: React.FC<{
                 </div>
             )}
 
-            <div className={`relative group shadow-2xl shadow-slate-200/50 dark:shadow-sm dark:shadow-black/30 rounded-2xl bg-white dark:bg-[var(--elora-surface-main)] border border-slate-200 dark:border-[var(--elora-border-subtle)] focus-within:border-slate-300 dark:focus-within:border-[#14b8a6] focus-within:ring-4 focus-within:ring-slate-500/5 dark:focus-within:ring-teal-500/10 transition-all duration-300 ${containerClassName ?? ''}`}>
+            {isWelcomeGuideActive && (
+                <div className={`absolute bottom-full left-0 mb-4 w-full bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl border ${activeTheme.border} shadow-2xl rounded-2xl p-5 transform transition-all duration-500 ease-out animate-in fade-in slide-in-from-bottom-2 z-40`}>
+                    <div className="flex flex-col gap-2">
+                        <h4 className={`text-lg font-bold tracking-tight ${activeTheme.textGradient}`}>Welcome to the Prism Node.</h4>
+                        <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Select a prompt below to see Elora in action, or type your own.</p>
+                        <div className="flex flex-wrap gap-2 mt-2">
+                            {welcomeChips.map((chip, i) => (
+                                <button
+                                    key={i}
+                                    onClick={() => {
+                                        demoTelemetry?.incrementDemoMessageCount();
+                                        onSend(chip);
+                                        setValue('');
+                                        setLocalError(null);
+                                    }}
+                                    className={`px-4 py-2 rounded-xl border ${activeTheme.border} bg-white dark:bg-gray-800 text-sm font-bold shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5`}
+                                >
+                                    <span className={activeTheme.textGradient}>{chip}</span>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            <div className={`relative group shadow-2xl shadow-slate-200/50 dark:shadow-sm dark:shadow-black/30 rounded-2xl bg-white dark:bg-[var(--elora-surface-main)] border border-slate-200 dark:border-[var(--elora-border-subtle)] focus-within:ring-4 transition-all duration-300 ${activeTheme.ring} ${containerClassName ?? ''}`}>
                 {/* File Attachments Area */}
                 {files.length > 0 && (
                     <div className="flex flex-wrap gap-2 px-4 pt-3 animate-in fade-in slide-in-from-top-1 duration-300">
@@ -366,10 +420,9 @@ export const CopilotInputBar: React.FC<{
                         aria-label="Send message"
                         className={`w-10 h-10 flex items-center justify-center rounded-xl transition-all duration-300 shadow-sm ${
                             (value.trim() || files.length > 0) && !isThinking && !isUploading
-                                ? 'text-white shadow-lg active:scale-90'
+                                ? `${activeTheme.buttonActive} shadow-lg active:scale-90`
                                 : 'bg-slate-50 text-slate-300'
                         }`}
-                        style={(value.trim() || files.length > 0) && !isThinking && !isUploading ? { backgroundColor: themeColor } : {}}
                     >
                         <ArrowRight size={20} strokeWidth={2.5} />
                     </button>

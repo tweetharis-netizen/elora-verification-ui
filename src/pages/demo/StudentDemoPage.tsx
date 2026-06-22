@@ -125,7 +125,7 @@ export default function StudentDemoPage() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto p-8 w-full min-h-screen flex flex-col relative">
+    <div className="max-w-7xl mx-auto p-8 w-full min-h-screen flex flex-col relative">
       {/* Sleek, minimalist toggle switch at the absolute top-right of the screen */}
       <div className="absolute top-4 right-8 z-50 flex items-center gap-2 select-none">
         <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">
@@ -188,11 +188,11 @@ export default function StudentDemoPage() {
       >
         {/* Centered Presentation Viewport Container (matching PrismCanvas size) */}
         <div 
-          className="flex-grow flex flex-col lg:flex-row overflow-hidden border rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.02)] min-h-[600px] bg-white border-slate-200"
+          className="flex-grow grid grid-cols-12 overflow-hidden border rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.02)] min-h-[600px] bg-white border-slate-200"
         >
         
-        {/* Left Section: Prism Canvas Editor (70% width) */}
-        <main className="flex-1 lg:w-[70%] flex flex-col min-h-0 relative">
+        {/* Left Section: Prism Canvas Editor (col-span-8) */}
+        <main className="col-span-8 flex flex-col min-h-0 relative">
           <PrismCanvas 
             documentId="demo-doc" 
             initialTitle="The Cuban Missile Crisis"
@@ -205,9 +205,9 @@ export default function StudentDemoPage() {
           />
         </main>
 
-        {/* Right Section: Socratic Gutter (30% width) - Live Copilot UI matching */}
+        {/* Right Section: Socratic Gutter (col-span-4) - Live Copilot UI matching */}
         <aside 
-          className="w-full lg:w-[30%] flex flex-col min-h-0 bg-[#FAFAF9]"
+          className="col-span-4 flex flex-col min-h-0 bg-[#FAFAF9] border-l border-slate-200"
         >
           {/* Gutter Header */}
           <div className="px-5 pt-5 pb-3 border-b border-slate-200 shrink-0">

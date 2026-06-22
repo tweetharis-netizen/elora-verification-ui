@@ -1,19 +1,36 @@
-import React, { useState } from 'react';
+import React, { useEffect } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { Sidebar } from '../components/layout/Sidebar';
 import { DashboardHeader } from '../components/DashboardHeader';
 import { EloraRole } from '../config/navigation';
 
 export default function DemoFocusLayout() {
   const { pathname } = useLocation();
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const isStudent = pathname.includes('/student');
   const isTeacher = pathname.includes('/teacher');
   const isParent = pathname.includes('/parent');
 
   const role: EloraRole = isParent ? 'parent' : isTeacher ? 'teacher' : 'student';
+
+  // Force light theme attribute and styles on document root while demo is mounted
+  useEffect(() => {
+    const root = document.documentElement;
+    const previousTheme = root.getAttribute('data-theme');
+    
+    root.setAttribute('data-theme', 'light');
+    root.style.setProperty('--elora-bg', '#ffffff');
+    root.style.setProperty('--elora-surface-main', '#ffffff');
+    root.style.setProperty('--elora-surface-alt', '#f8fafc');
+    root.style.setProperty('--elora-border-subtle', '#e2e8f0');
+    root.style.setProperty('--elora-text-strong', '#111827');
+    root.style.setProperty('--elora-text-muted', '#475569');
+
+    return () => {
+      if (previousTheme) {
+        root.setAttribute('data-theme', previousTheme);
+      }
+    };
+  }, []);
 
   // Enforce background colors of the real app content area
   const bgClass = isParent
@@ -69,38 +86,50 @@ export default function DemoFocusLayout() {
   );
 
   return (
-    <div className="flex h-screen min-h-screen overflow-hidden bg-[var(--elora-surface-main)] font-sans">
+    <div className="flex flex-col h-screen min-h-screen overflow-hidden bg-[#fcfcfc] text-slate-900 font-sans relative demo-focus-root" data-theme="light">
       <style>{`
-        .demo-sidebar-wrapper nav a {
-          pointer-events: none;
-          opacity: 0.8;
+        /* Force light mode overrides for the demo focus root */
+        .demo-focus-root,
+        .demo-focus-root * {
+          color-scheme: light !important;
+        }
+        /* Override specific dark selectors inside demo focus root */
+        [data-theme="dark"] .demo-focus-root,
+        .demo-focus-root [data-theme="dark"] {
+          background-color: #fcfcfc !important;
+          color: #0f172a !important;
+        }
+        /* Ensure any classes with hardcoded dark styles are overridden */
+        [data-theme="dark"] .demo-focus-root .bg-white {
+          background-color: #ffffff !important;
+        }
+        [data-theme="dark"] .demo-focus-root .border-slate-200 {
+          border-color: #e2e8f0 !important;
+        }
+        [data-theme="dark"] .demo-focus-root .text-slate-600 {
+          color: #475569 !important;
+        }
+        [data-theme="dark"] .demo-focus-root .text-slate-500 {
+          color: #64748b !important;
+        }
+        [data-theme="dark"] .demo-focus-root .bg-[#FAFAF9] {
+          background-color: #fafaf9 !important;
+        }
+        [data-theme="dark"] .demo-focus-root .border-neutral-200 {
+          border-color: #e5e7eb !important;
         }
       `}</style>
       
-      {/* ── SIDEBAR ── */}
-      <div className="hidden md:block demo-sidebar-wrapper">
-        <Sidebar
-          role={role}
-          isSidebarOpen={isSidebarOpen}
-          setIsSidebarOpen={setIsSidebarOpen}
-          isMobileMenuOpen={isMobileMenuOpen}
-          setIsMobileMenuOpen={setIsMobileMenuOpen}
-          isDemo={true}
-          logout={() => {}}
-          userName={userName}
-        />
-      </div>
-
       {/* ── MAIN CONTENT AREA ── */}
-      <main className={`flex-1 flex flex-col min-h-0 overflow-hidden ${bgClass}`}>
+      <main className={`flex-1 flex flex-col min-h-0 overflow-hidden w-full ${bgClass}`}>
         <DashboardHeader
           role={role}
           displayName={userName}
           roleLabel={roleLabel}
           avatarInitials={avatarInitials}
           searchPlaceholder={searchPlaceholder}
-          onMobileMenuToggle={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
           notificationsNode={viewSwitcher}
+          isDemoMode={true}
         />
 
         {/* Content Area */}

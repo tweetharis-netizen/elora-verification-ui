@@ -186,53 +186,27 @@ export const CopilotInputBar: React.FC<{
 
     const isDemo = !!demoTelemetry;
 
-    const themeStyles = {
-        student: {
-            ring: 'focus-within:border-[#68507B] dark:focus-within:border-[#68507B] focus-within:ring-[#68507B]/30 dark:focus-within:ring-[#68507B]/20',
-            buttonActive: 'bg-[#68507B] hover:bg-[#46315C] text-white',
-            textGradient: 'bg-gradient-to-r from-[#68507B] to-[#46315C] text-transparent bg-clip-text',
-            border: 'border-[#68507B]/30'
-        },
-        teacher: {
-            ring: 'focus-within:border-[#2D6A6A] dark:focus-within:border-[#2D6A6A] focus-within:ring-[#2D6A6A]/30 dark:focus-within:ring-[#2D6A6A]/20',
-            buttonActive: 'bg-[#2D6A6A] hover:bg-[#1d4745] text-white',
-            textGradient: 'bg-gradient-to-r from-[#2D6A6A] to-[#1d4745] text-transparent bg-clip-text',
-            border: 'border-[#2D6A6A]/30'
-        },
-        parent: {
-            ring: 'focus-within:border-[#DB844A] dark:focus-within:border-[#DB844A] focus-within:ring-[#DB844A]/30 dark:focus-within:ring-[#DB844A]/20',
-            buttonActive: 'bg-[#DB844A] hover:bg-[#b06737] text-white',
-            textGradient: 'bg-gradient-to-r from-[#DB844A] to-[#b06737] text-transparent bg-clip-text',
-            border: 'border-[#DB844A]/30'
-        },
-        standard: {
-            ring: 'focus-within:border-slate-300 dark:focus-within:border-[#14b8a6] focus-within:ring-slate-500/5 dark:focus-within:ring-teal-500/10',
-            buttonActive: 'text-white', // Background color set via inline style for standard
-            textGradient: '',
-            border: ''
-        }
-    };
-    const activeTheme = isDemo ? (themeStyles[role] || themeStyles.student) : themeStyles.standard;
-
-    const isWelcomeGuideActive = isDemo && demoTelemetry?.demoMessageCount === 0;
-    const welcomeChips = role === 'student' 
-        ? ["I'm overwhelmed, where do I start?"]
-        : role === 'teacher'
-            ? ["Draft an intervention plan"]
-            : ["How can I support my child today?"];
-
     if (isDemoLocked) {
         return (
-            <div className="bg-white/80 dark:bg-gray-900/80 backdrop-blur border border-amethyst-200 dark:border-purple-800 rounded-xl p-6 text-center shadow-lg transition-all animate-in fade-in zoom-in duration-500">
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2 tracking-tight">Your trial conversation has concluded.</h3>
-                <p className="text-slate-500 dark:text-slate-400 mb-4 text-sm font-medium">To keep accessing Elora's deep dialectic assistance, create a free account.</p>
-                <Link 
-                    to="/signup" 
-                    className="inline-flex items-center gap-2 bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-5 py-2.5 rounded-lg font-bold text-sm transition-all shadow hover:shadow-md"
-                >
-                    <Sparkles size={16} />
-                    Create Free Account to Continue
-                </Link>
+            <div className="flex flex-col gap-2 pb-1 relative">
+                <div className={`relative group shadow-sm dark:shadow-sm dark:shadow-black/30 rounded-2xl bg-slate-50/80 dark:bg-[var(--elora-surface-main)] border border-slate-200 dark:border-[var(--elora-border-subtle)] transition-all duration-300 ${containerClassName ?? ''}`}>
+                    <div className="relative min-h-[56px] w-full flex items-center justify-between px-5 py-3">
+                        <div className="flex items-center gap-3">
+                            <Sparkles className="text-purple-500 opacity-80 shrink-0" size={20} />
+                            <div className="flex flex-col">
+                                <span className="text-sm font-bold text-slate-700 dark:text-slate-300">Your trial conversation has concluded</span>
+                                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">To keep accessing Elora's deep dialectic assistance, create a free account.</span>
+                            </div>
+                        </div>
+                        <Link 
+                            to="/signup" 
+                            className="shrink-0 ml-4 flex items-center gap-2 bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-2 rounded-xl font-bold text-sm transition-all shadow hover:shadow-md"
+                        >
+                            Create Free Account
+                        </Link>
+                    </div>
+                </div>
+                {showPrivacyNote && <CopilotPrivacyNote themeColor={themeColor} role={role} />}
             </div>
         );
     }
@@ -249,32 +223,9 @@ export const CopilotInputBar: React.FC<{
                 </div>
             )}
 
-            {isWelcomeGuideActive && (
-                <div className={`absolute bottom-full left-0 mb-4 w-full bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl border ${activeTheme.border} shadow-2xl rounded-2xl p-5 transform transition-all duration-500 ease-out animate-in fade-in slide-in-from-bottom-2 z-40`}>
-                    <div className="flex flex-col gap-2">
-                        <h4 className={`text-lg font-bold tracking-tight ${activeTheme.textGradient}`}>Welcome to the Prism Node.</h4>
-                        <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Select a prompt below to see Elora in action, or type your own.</p>
-                        <div className="flex flex-wrap gap-2 mt-2">
-                            {welcomeChips.map((chip, i) => (
-                                <button
-                                    key={i}
-                                    onClick={() => {
-                                        demoTelemetry?.incrementDemoMessageCount();
-                                        onSend(chip);
-                                        setValue('');
-                                        setLocalError(null);
-                                    }}
-                                    className={`px-4 py-2 rounded-xl border ${activeTheme.border} bg-white dark:bg-gray-800 text-sm font-bold shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5`}
-                                >
-                                    <span className={activeTheme.textGradient}>{chip}</span>
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-                </div>
-            )}
 
-            <div className={`relative group shadow-2xl shadow-slate-200/50 dark:shadow-sm dark:shadow-black/30 rounded-2xl bg-white dark:bg-[var(--elora-surface-main)] border border-slate-200 dark:border-[var(--elora-border-subtle)] focus-within:ring-4 transition-all duration-300 ${activeTheme.ring} ${containerClassName ?? ''}`}>
+
+            <div className={`relative group shadow-2xl shadow-slate-200/50 dark:shadow-sm dark:shadow-black/30 rounded-2xl bg-white dark:bg-[var(--elora-surface-main)] border border-slate-200 dark:border-[var(--elora-border-subtle)] focus-within:ring-4 focus-within:border-slate-300 dark:focus-within:border-[#14b8a6] focus-within:ring-slate-500/5 dark:focus-within:ring-teal-500/10 transition-all duration-300 ${containerClassName ?? ''}`}>
                 {/* File Attachments Area */}
                 {files.length > 0 && (
                     <div className="flex flex-wrap gap-2 px-4 pt-3 animate-in fade-in slide-in-from-top-1 duration-300">
@@ -428,10 +379,10 @@ export const CopilotInputBar: React.FC<{
                         aria-label="Send message"
                         className={`w-10 h-10 flex items-center justify-center rounded-xl transition-all duration-300 shadow-sm ${
                             (value.trim() || files.length > 0) && !isThinking && !isUploading
-                                ? `${activeTheme.buttonActive} shadow-lg active:scale-90`
+                                ? `text-white shadow-lg active:scale-90`
                                 : 'bg-slate-50 text-slate-300'
                         }`}
-                        style={!isDemo && (value.trim() || files.length > 0) && !isThinking && !isUploading ? { backgroundColor: themeColor } : {}}
+                        style={(value.trim() || files.length > 0) && !isThinking && !isUploading ? { backgroundColor: themeColor } : {}}
                     >
                         <ArrowRight size={20} strokeWidth={2.5} />
                     </button>

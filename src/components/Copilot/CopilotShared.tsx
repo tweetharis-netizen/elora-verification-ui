@@ -1210,16 +1210,16 @@ export const CopilotEmptyState: React.FC<{
         const finalTitle = title || `${buildUnifiedGreeting(userName)}!`;
         
         let finalPrompts = prompts;
-        if (!finalPrompts || finalPrompts.length === 0) {
+        if (isDemo) {
             if (role === 'Student') {
                 finalPrompts = ["I'm overwhelmed, where do I start?", "Test me on a core concept."];
             } else if (role === 'Teacher') {
-                finalPrompts = ["Draft an intervention plan for @BioTech 101", "Which students need my attention?"];
+                finalPrompts = ["Draft an intervention plan", "Which students need my attention?"];
             } else if (role === 'Parent') {
                 finalPrompts = ["How can I support my child today?", "Explain the Socratic Interlocks."];
-            } else {
-                finalPrompts = [];
             }
+        } else if (!finalPrompts) {
+            finalPrompts = [];
         }
 
         return (
@@ -1246,34 +1246,14 @@ export const CopilotEmptyState: React.FC<{
                                 <button
                                     key={idx}
                                     onClick={() => handleSend(prompt)}
-                                    className={`text-left px-5 py-4 rounded-2xl bg-white dark:bg-[var(--elora-surface-main)] border border-slate-100 dark:border-[var(--elora-border-subtle)] shadow-[0_2px_8px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.2)] hover:shadow-[0_8px_20px_rgba(0,0,0,0.07)] dark:hover:shadow-[0_8px_20px_rgba(0,0,0,0.3)] group transition-all duration-300 active:scale-[0.98] ${
-                                        isDemo && role === 'Student' ? 'hover:border-[#68507B]/50 hover:bg-[#68507B]/10 dark:hover:bg-[#68507B]/20' : 
-                                        isDemo && role === 'Teacher' ? 'hover:border-[#2D6A6A]/50 hover:bg-[#2D6A6A]/10 dark:hover:bg-[#2D6A6A]/20' : 
-                                        isDemo && role === 'Parent' ? 'hover:border-[#DB844A]/50 hover:bg-[#DB844A]/10 dark:hover:bg-[#DB844A]/20' : 
-                                        'hover:border-slate-300 dark:hover:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800'
-                                    }`}
+                                    className={`text-left px-5 py-4 rounded-2xl bg-white dark:bg-[var(--elora-surface-main)] border border-slate-100 dark:border-[var(--elora-border-subtle)] shadow-[0_2px_8px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.2)] hover:shadow-[0_8px_20px_rgba(0,0,0,0.07)] dark:hover:shadow-[0_8px_20px_rgba(0,0,0,0.3)] group transition-all duration-300 active:scale-[0.98] hover:border-slate-300 dark:hover:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800`}
                                 >
-                                    <p className={`text-[13px] font-bold text-slate-700 dark:text-[var(--elora-text-strong)] transition-colors leading-snug ${
-                                        isDemo && role === 'Student' ? 'group-hover:text-[#68507B] dark:group-hover:text-[#8D769A]' : 
-                                        isDemo && role === 'Teacher' ? 'group-hover:text-[#2D6A6A] dark:group-hover:text-[#4a9f9f]' : 
-                                        isDemo && role === 'Parent' ? 'group-hover:text-[#DB844A] dark:group-hover:text-[#E89B71]' : 
-                                        'group-hover:text-slate-900 dark:group-hover:text-slate-200'
-                                    }`}>
+                                    <p className={`text-[13px] font-bold text-slate-700 dark:text-[var(--elora-text-strong)] transition-colors leading-snug group-hover:text-slate-900 dark:group-hover:text-slate-200`}>
                                         {prompt}
                                     </p>
                                     <div className="flex items-center gap-1.5 mt-2 opacity-0 group-hover:opacity-100 transition-all transform translate-x-[-10px] group-hover:translate-x-0 duration-300">
-                                        <span className={`text-[9px] font-extrabold uppercase tracking-widest ${
-                                            isDemo && role === 'Student' ? 'text-[#68507B] dark:text-[#8D769A]' : 
-                                            isDemo && role === 'Teacher' ? 'text-[#2D6A6A] dark:text-[#4a9f9f]' : 
-                                            isDemo && role === 'Parent' ? 'text-[#DB844A] dark:text-[#E89B71]' : 
-                                            'text-slate-500 dark:text-slate-400'
-                                        }`}>Ask this</span>
-                                        <ArrowRight size={11} className={
-                                            isDemo && role === 'Student' ? 'text-[#68507B] dark:text-[#8D769A]' : 
-                                            isDemo && role === 'Teacher' ? 'text-[#2D6A6A] dark:text-[#4a9f9f]' : 
-                                            isDemo && role === 'Parent' ? 'text-[#DB844A] dark:text-[#E89B71]' : 
-                                            'text-slate-500 dark:text-slate-400'
-                                        } />
+                                        <span className={`text-[9px] font-extrabold uppercase tracking-widest text-slate-500 dark:text-slate-400`}>Ask this</span>
+                                        <ArrowRight size={11} className="text-slate-500 dark:text-slate-400" />
                                     </div>
                                 </button>
                             ))}

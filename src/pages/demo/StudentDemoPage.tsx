@@ -5,7 +5,8 @@ import { useDemoState } from '../../contexts/DemoContext';
 import { useDemoTelemetry } from '../../contexts/DemoTelemetryContext';
 import { useEloraTheme } from '@/theme/ThemeProvider';
 import { PrismCanvas } from '../../components/workspace/PrismCanvas';
-import { CopilotMessageBubble } from '../../components/Copilot/CopilotShared';
+import { CopilotMessageBubble, CopilotEmptyState } from '../../components/Copilot/CopilotShared';
+import { CopilotInputBar } from '../../components/Copilot/CopilotInputBar';
 
 export default function StudentDemoPage() {
   const { triggerSocraticInterlock } = useDemoState();
@@ -26,13 +27,7 @@ export default function StudentDemoPage() {
     role: 'user' | 'assistant';
     content: string;
     showInterlock?: boolean;
-  }>>([
-    {
-      id: 'welcome',
-      role: 'assistant',
-      content: 'Welcome Jordan! Highlight any portion of your essay in the workspace, then click [ Ask Elora ] to receive guided dialectic feedback on logic, clarity, or depth.',
-    }
-  ]);
+  }>>([]);
 
   const typingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const streamingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -195,8 +190,8 @@ export default function StudentDemoPage() {
         <main className="col-span-8 flex flex-col min-h-0 relative">
           <PrismCanvas 
             documentId="demo-doc" 
-            initialTitle="The Cuban Missile Crisis"
-            initialContent={`The Cuban Missile Crisis of October 1962 was a direct and dangerous confrontation between the United States and the Soviet Union during the Cold War. It was the moment when the two superpowers came closest to nuclear conflict. The crisis was initiated when American U-2 spy planes photographed Soviet medium-range ballistic missile sites under construction in Cuba.\n\nPresident John F. Kennedy decided to implement a naval "quarantine" of Cuba to prevent further Soviet military shipments.\n\nThis quarantine was a critical turning point that effectively halted Soviet cargo ships. Rather than declaring an outright blockade, which would have been an act of war under international law, the administration used the term "quarantine" to signal strength while leaving room for diplomatic resolution. The intense secret negotiations that followed led to the removal of the missiles in exchange for a public pledge from the US not to invade Cuba, and a private agreement to dismantle American Jupiter missiles in Turkey.`}
+            initialTitle="Independent Study: Bio-Polymers"
+            initialContent={""}
             onClose={() => {}}
             inline={true}
             demoMode={true}
@@ -221,7 +216,16 @@ export default function StudentDemoPage() {
 
           {/* Chat message bubbles list */}
           <div className="flex-1 overflow-y-auto p-4 space-y-4 flex flex-col justify-start">
-            <AnimatePresence initial={false}>
+            {messages.length === 0 && !isThinking && !isStreaming ? (
+              <CopilotEmptyState
+                themeColor="#7c3aed"
+                title="Socratic Guide"
+                description="Highlight text in your workspace to request dialectic feedback."
+                handleSend={(prompt) => handleAskEloraDemo(prompt, '')}
+                role="Student"
+              />
+            ) : (
+              <AnimatePresence initial={false}>
               {messages.map((msg) => {
                 const isUser = msg.role === 'user';
                 return (
@@ -260,6 +264,7 @@ export default function StudentDemoPage() {
                 );
               })}
             </AnimatePresence>
+            )}
             
             {isThinking && (
               <motion.div
@@ -276,6 +281,16 @@ export default function StudentDemoPage() {
             
             <div ref={messagesEndRef} className="h-4 shrink-0" />
           </div>
+
+          <div className="p-4 bg-white border-t border-slate-200 shrink-0">
+            <CopilotInputBar
+              onSend={(text) => handleAskEloraDemo(text, '')}
+              isThinking={isThinking || isStreaming}
+              themeColor="#7c3aed"
+              role="student"
+            />
+          </div>
+
         </aside>
       </div>
       </div>

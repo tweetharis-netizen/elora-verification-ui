@@ -1187,10 +1187,11 @@ export const CopilotEmptyState: React.FC<{
     themeColor?: string;
     title?: string;
     description: string;
-    prompts: string[];
+    prompts?: string[];
     handleSend: (p: string) => void;
     userName?: string;
     customGreeting?: string;
+    role?: 'Student' | 'Teacher' | 'Parent';
 }> = ({
     themeColor = '#14b8a6',
     title,
@@ -1198,9 +1199,23 @@ export const CopilotEmptyState: React.FC<{
     prompts,
     handleSend,
     userName,
-    customGreeting
+    customGreeting,
+    role = 'Student'
 }) => {
         const finalTitle = title || `${buildUnifiedGreeting(userName)}!`;
+        
+        let finalPrompts = prompts;
+        if (!finalPrompts || finalPrompts.length === 0) {
+            if (role === 'Student') {
+                finalPrompts = ["I'm overwhelmed, where do I start?", "Test me on a core concept."];
+            } else if (role === 'Teacher') {
+                finalPrompts = ["Draft an intervention plan for @BioTech 101", "Which students need my attention?"];
+            } else if (role === 'Parent') {
+                finalPrompts = ["How can I support my child today?", "Explain the Socratic Interlocks."];
+            } else {
+                finalPrompts = [];
+            }
+        }
 
         return (
             <div className="flex flex-col items-center justify-center w-full px-6 py-6 md:py-10 animate-in fade-in zoom-in-95 duration-700">
@@ -1221,7 +1236,7 @@ export const CopilotEmptyState: React.FC<{
                     </p>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full">
-                        {prompts.map((prompt, idx) => (
+                        {finalPrompts.map((prompt, idx) => (
                             <button
                                 key={idx}
                                 onClick={() => handleSend(prompt)}

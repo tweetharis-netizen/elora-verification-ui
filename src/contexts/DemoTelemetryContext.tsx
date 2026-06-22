@@ -9,8 +9,10 @@ interface DemoTelemetryContextType {
   authenticityScore: number;
   socraticInterlocks: number;
   recentEvents: TelemetryEvent[];
+  demoMessageCount: number;
   triggerPasteTrap: () => void;
   incrementInterlocks: () => void;
+  incrementDemoMessageCount: () => void;
 }
 
 const DemoTelemetryContext = createContext<DemoTelemetryContextType | undefined>(undefined);
@@ -19,6 +21,7 @@ export const DemoTelemetryProvider: React.FC<{ children: ReactNode }> = ({ child
   const [authenticityScore, setAuthenticityScore] = useState(100);
   const [socraticInterlocks, setSocraticInterlocks] = useState(0);
   const [recentEvents, setRecentEvents] = useState<TelemetryEvent[]>([]);
+  const [demoMessageCount, setDemoMessageCount] = useState(0);
 
   const addEvent = useCallback((action: string) => {
     setRecentEvents((prev) => [
@@ -37,14 +40,20 @@ export const DemoTelemetryProvider: React.FC<{ children: ReactNode }> = ({ child
     addEvent('Socratic Interlock engaged.');
   }, [addEvent]);
 
+  const incrementDemoMessageCount = useCallback(() => {
+    setDemoMessageCount((prev) => prev + 1);
+  }, []);
+
   return (
     <DemoTelemetryContext.Provider
       value={{
         authenticityScore,
         socraticInterlocks,
         recentEvents,
+        demoMessageCount,
         triggerPasteTrap,
         incrementInterlocks,
+        incrementDemoMessageCount,
       }}
     >
       {children}
@@ -52,10 +61,6 @@ export const DemoTelemetryProvider: React.FC<{ children: ReactNode }> = ({ child
   );
 };
 
-export const useDemoTelemetry = (): DemoTelemetryContextType => {
-  const context = useContext(DemoTelemetryContext);
-  if (!context) {
-    throw new Error('useDemoTelemetry must be used within a DemoTelemetryProvider');
-  }
-  return context;
+export const useDemoTelemetry = (): DemoTelemetryContextType | null => {
+  return useContext(DemoTelemetryContext) ?? null;
 };

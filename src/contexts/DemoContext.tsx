@@ -21,6 +21,7 @@ export interface ParentDigest {
 interface DemoContextType {
   teacherGrid: CompositionMetrics[];
   parentDigest: ParentDigest;
+  mockClasses: Array<{ id: string; name: string }>;
   simulatePlagiarism: () => void;
   triggerSocraticInterlock: () => void;
 }
@@ -73,6 +74,12 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
     socraticInterlocksCount: 3
   });
 
+  const [mockClasses] = useState([
+    { id: 'c1', name: 'BioTech 101' },
+    { id: 'c2', name: 'AP Physics' },
+    { id: 'c3', name: 'Literature' }
+  ]);
+
   const simulatePlagiarism = () => {
     setTeacherGrid((prev) =>
       prev.map((s) => {
@@ -114,6 +121,7 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
       value={{
         teacherGrid,
         parentDigest,
+        mockClasses,
         simulatePlagiarism,
         triggerSocraticInterlock
       }}
@@ -124,11 +132,7 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
 };
 
 export const useDemoState = () => {
-  const context = useContext(DemoContext);
-  if (!context) {
-    throw new Error('useDemoState must be used within a DemoProvider');
-  }
-  return context;
+  return useContext(DemoContext) ?? null;
 };
 
 export const DemoAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {

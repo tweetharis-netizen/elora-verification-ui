@@ -184,29 +184,37 @@ export const CopilotInputBar: React.FC<{
         "Elora liaison ready."
     );
 
+    const isDemo = !!demoTelemetry;
+
     const themeStyles = {
         student: {
-            ring: 'focus-within:border-teal-500 dark:focus-within:border-teal-500 focus-within:ring-teal-500/30 dark:focus-within:ring-teal-500/20',
-            buttonActive: 'bg-teal-500 hover:bg-teal-600 text-white',
-            textGradient: 'bg-gradient-to-r from-teal-600 to-emerald-600 text-transparent bg-clip-text',
-            border: 'border-teal-500/30'
+            ring: 'focus-within:border-[#68507B] dark:focus-within:border-[#68507B] focus-within:ring-[#68507B]/30 dark:focus-within:ring-[#68507B]/20',
+            buttonActive: 'bg-[#68507B] hover:bg-[#46315C] text-white',
+            textGradient: 'bg-gradient-to-r from-[#68507B] to-[#46315C] text-transparent bg-clip-text',
+            border: 'border-[#68507B]/30'
         },
         teacher: {
-            ring: 'focus-within:border-amethyst-500 dark:focus-within:border-amethyst-500 focus-within:ring-amethyst-500/30 dark:focus-within:ring-amethyst-500/20',
-            buttonActive: 'bg-amethyst-500 hover:bg-amethyst-600 text-white',
-            textGradient: 'bg-gradient-to-r from-amethyst-600 to-purple-600 text-transparent bg-clip-text',
-            border: 'border-amethyst-500/30'
+            ring: 'focus-within:border-[#2D6A6A] dark:focus-within:border-[#2D6A6A] focus-within:ring-[#2D6A6A]/30 dark:focus-within:ring-[#2D6A6A]/20',
+            buttonActive: 'bg-[#2D6A6A] hover:bg-[#1d4745] text-white',
+            textGradient: 'bg-gradient-to-r from-[#2D6A6A] to-[#1d4745] text-transparent bg-clip-text',
+            border: 'border-[#2D6A6A]/30'
         },
         parent: {
-            ring: 'focus-within:border-amber-500 dark:focus-within:border-amber-500 focus-within:ring-amber-500/30 dark:focus-within:ring-amber-500/20',
-            buttonActive: 'bg-amber-500 hover:bg-amber-600 text-white',
-            textGradient: 'bg-gradient-to-r from-amber-600 to-orange-600 text-transparent bg-clip-text',
-            border: 'border-amber-500/30'
+            ring: 'focus-within:border-[#DB844A] dark:focus-within:border-[#DB844A] focus-within:ring-[#DB844A]/30 dark:focus-within:ring-[#DB844A]/20',
+            buttonActive: 'bg-[#DB844A] hover:bg-[#b06737] text-white',
+            textGradient: 'bg-gradient-to-r from-[#DB844A] to-[#b06737] text-transparent bg-clip-text',
+            border: 'border-[#DB844A]/30'
+        },
+        standard: {
+            ring: 'focus-within:border-slate-300 dark:focus-within:border-[#14b8a6] focus-within:ring-slate-500/5 dark:focus-within:ring-teal-500/10',
+            buttonActive: 'text-white', // Background color set via inline style for standard
+            textGradient: '',
+            border: ''
         }
     };
-    const activeTheme = themeStyles[role] || themeStyles.student;
+    const activeTheme = isDemo ? (themeStyles[role] || themeStyles.student) : themeStyles.standard;
 
-    const isWelcomeGuideActive = demoTelemetry?.demoMessageCount === 0;
+    const isWelcomeGuideActive = isDemo && demoTelemetry?.demoMessageCount === 0;
     const welcomeChips = role === 'student' 
         ? ["I'm overwhelmed, where do I start?"]
         : role === 'teacher'
@@ -423,6 +431,7 @@ export const CopilotInputBar: React.FC<{
                                 ? `${activeTheme.buttonActive} shadow-lg active:scale-90`
                                 : 'bg-slate-50 text-slate-300'
                         }`}
+                        style={!isDemo && (value.trim() || files.length > 0) && !isThinking && !isUploading ? { backgroundColor: themeColor } : {}}
                     >
                         <ArrowRight size={20} strokeWidth={2.5} />
                     </button>

@@ -53,7 +53,6 @@ export function Sidebar({
 
   return (
     <>
-      <div className="bg-red-600 text-white p-6 font-black text-2xl z-50 absolute top-0 left-0">TRACER BULLET: SIDEBAR.TSX IS ACTIVE</div>
       {/* Mobile Backdrop */}
       {isMobileMenuOpen && (
         <div

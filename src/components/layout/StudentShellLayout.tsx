@@ -281,18 +281,20 @@ export default function StudentShellLayout() {
         </div>
       </aside>
 
-      <main className="flex-1 flex min-h-0 flex-col overflow-hidden" style={{ backgroundColor: theme.appBgMuted }}>
-        <DashboardHeader
-          role="student"
-          displayName={displayName}
-          roleLabel="STUDENT"
-          avatarInitials={initials || 'S'}
-          onMobileMenuToggle={() => setIsMobileMenuOpen(true)}
-        />
-        <div className="flex-1 min-h-0 flex flex-col">
-          <Outlet />
-        </div>
-      </main>
+      {useMemo(() => (
+        <main className="flex-1 flex min-h-0 flex-col overflow-hidden" style={{ backgroundColor: theme.appBgMuted }}>
+          <DashboardHeader
+            role="student"
+            displayName={displayName}
+            roleLabel="STUDENT"
+            avatarInitials={initials || 'S'}
+            onMobileMenuToggle={() => setIsMobileMenuOpen(true)}
+          />
+          <div className="flex-1 min-h-0 flex flex-col">
+            <Outlet />
+          </div>
+        </main>
+      ), [theme.appBgMuted, displayName, initials, setIsMobileMenuOpen])}
       
       <SignOutModal isOpen={isSignOutOpen} onClose={() => setIsSignOutOpen(false)} />
     </div>

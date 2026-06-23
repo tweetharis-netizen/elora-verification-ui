@@ -291,21 +291,23 @@ export default function TeacherShellLayout() {
         </div>
       </aside>
 
-      <main
-        className={`flex-1 flex min-h-0 flex-col overflow-hidden ${isTeacherCopilotFullMode ? 'h-screen' : 'min-h-screen'}`}
-        style={{ backgroundColor: theme.appBgMuted }}
-      >
-        <DashboardHeader
-          role="teacher"
-          displayName={displayName}
-          roleLabel="TEACHER"
-          avatarInitials={initials || 'T'}
-          onMobileMenuToggle={() => setIsMobileMenuOpen(true)}
-        />
-        <div className={`flex-1 min-h-0 overflow-y-auto transition-opacity duration-300 ease-out motion-safe:animate-in motion-safe:fade-in ${isTeacherCopilotFullMode ? 'overflow-hidden' : ''}`}>
-          <Outlet />
-        </div>
-      </main>
+      {useMemo(() => (
+        <main
+          className={`flex-1 flex min-h-0 flex-col overflow-hidden ${isTeacherCopilotFullMode ? 'h-screen' : 'min-h-screen'}`}
+          style={{ backgroundColor: theme.appBgMuted }}
+        >
+          <DashboardHeader
+            role="teacher"
+            displayName={displayName}
+            roleLabel="TEACHER"
+            avatarInitials={initials || 'T'}
+            onMobileMenuToggle={() => setIsMobileMenuOpen(true)}
+          />
+          <div className={`flex-1 min-h-0 overflow-y-auto transition-opacity duration-300 ease-out motion-safe:animate-in motion-safe:fade-in ${isTeacherCopilotFullMode ? 'overflow-hidden' : ''}`}>
+            <Outlet />
+          </div>
+        </main>
+      ), [isTeacherCopilotFullMode, theme.appBgMuted, displayName, initials, setIsMobileMenuOpen])}
 
       <SignOutModal isOpen={isSignOutOpen} onClose={() => setIsSignOutOpen(false)} />
     </div>

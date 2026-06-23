@@ -276,19 +276,21 @@ export default function ParentShellLayout() {
         </div>
       </aside>
 
-      <main className="flex-1 flex min-h-0 flex-col overflow-hidden" style={{ backgroundColor: theme.appBgMuted }}>
-        <DashboardHeader
-          role="parent"
-          displayName={parentName}
-          roleLabel="PARENT"
-          avatarInitials={parentInitials || 'P'}
-          searchPlaceholder="Search kids' progress..."
-          onMobileMenuToggle={() => setIsMobileMenuOpen(true)}
-        />
-        <div className="flex-1 min-h-0 flex flex-col min-w-0 overflow-hidden">
-          <Outlet />
-        </div>
-      </main>
+      {useMemo(() => (
+        <main className="flex-1 flex min-h-0 flex-col overflow-hidden" style={{ backgroundColor: theme.appBgMuted }}>
+          <DashboardHeader
+            role="parent"
+            displayName={parentName}
+            roleLabel="PARENT"
+            avatarInitials={parentInitials || 'P'}
+            searchPlaceholder="Search kids' progress..."
+            onMobileMenuToggle={() => setIsMobileMenuOpen(true)}
+          />
+          <div className="flex-1 min-h-0 flex flex-col min-w-0 overflow-hidden">
+            <Outlet />
+          </div>
+        </main>
+      ), [theme.appBgMuted, parentName, parentInitials, setIsMobileMenuOpen])}
     </div>
   );
 }

@@ -1,0 +1,167 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export interface Database {
+  public: {
+    Tables: {
+      users: {
+        Row: {
+          id: string
+          role: 'teacher' | 'student' | 'parent'
+          full_name: string
+          avatar_url: string | null
+          created_at: string
+        }
+        Insert: {
+          id: string
+          role: 'teacher' | 'student' | 'parent'
+          full_name: string
+          avatar_url?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          role?: 'teacher' | 'student' | 'parent'
+          full_name?: string
+          avatar_url?: string | null
+          created_at?: string
+        }
+      }
+      classes: {
+        Row: {
+          id: string
+          teacher_id: string
+          name: string
+          subject: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          teacher_id: string
+          name: string
+          subject: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          teacher_id?: string
+          name?: string
+          subject?: string
+          created_at?: string
+        }
+      }
+      enrollments: {
+        Row: {
+          class_id: string
+          student_id: string
+          joined_at: string
+        }
+        Insert: {
+          class_id: string
+          student_id: string
+          joined_at?: string
+        }
+        Update: {
+          class_id?: string
+          student_id?: string
+          joined_at?: string
+        }
+      }
+      assignments: {
+        Row: {
+          id: string
+          class_id: string
+          title: string
+          prompt_content: string | null
+          due_date: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          class_id: string
+          title: string
+          prompt_content?: string | null
+          due_date?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          class_id?: string
+          title?: string
+          prompt_content?: string | null
+          due_date?: string | null
+          created_at?: string
+        }
+      }
+      telemetry_logs: {
+        Row: {
+          id: string
+          student_id: string
+          assignment_id: string
+          authenticity_score: number | null
+          socratic_interlocks: number
+          paste_events: number
+          status: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          student_id: string
+          assignment_id: string
+          authenticity_score?: number | null
+          socratic_interlocks?: number
+          paste_events?: number
+          status: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          student_id?: string
+          assignment_id?: string
+          authenticity_score?: number | null
+          socratic_interlocks?: number
+          paste_events?: number
+          status?: string
+          created_at?: string
+        }
+      }
+      chat_messages: {
+        Row: {
+          id: string
+          user_id: string
+          role: 'user' | 'assistant'
+          content: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          role: 'user' | 'assistant'
+          content: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          role?: 'user' | 'assistant'
+          content?: string
+          created_at?: string
+        }
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      [_ in never]: never
+    }
+  }
+}

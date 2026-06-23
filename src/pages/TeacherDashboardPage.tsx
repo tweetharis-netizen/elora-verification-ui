@@ -60,16 +60,8 @@ import { DashboardSectionHeader } from '../components/ui/DashboardSectionHeader'
 import { RoadmapPreview } from '../components/ui/RoadmapPreview';
 import DashboardGreeting from '../components/DashboardGreeting';
 import { ClassSelector } from '../components/classroom/ClassSelector';
-import {
-    demoStats,
-    demoClasses,
-    demoAssignments,
-    demoInsights,
-    demoTeacherName,
-    DEMO_CLASS_LEVEL,
-    demoClassroomPractices,
-} from '../demo/demoTeacherScenarioA';
 import { getRoleSidebarTheme, type RoleSidebarTheme } from '../lib/roleTheme';
+import { supabase } from '../lib/supabase';
 import {
     ClassroomHeader,
     ClassroomTabs,
@@ -549,14 +541,14 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
     // ── Real data state ──
     const [teacherName, setTeacherName] = useState<string>(() => {
-        if (isDemo) return demoTeacherName;
+        if (isDemo) return "Dr. Elizabeth";
         const settings = loadSettings(currentRole);
         return settings.displayName || fallbackName;
     });
 
     useEffect(() => {
         if (isDemo) {
-            setTeacherName(demoTeacherName);
+            setTeacherName("Dr. Elizabeth");
             return;
         }
 
@@ -643,7 +635,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
 
     // Ref so the "Ask again" button can call fetchEloraSuggestion defined inside useEffect.
-    const fetchEloraSuggestionRef = React.useRef<((data?: dataService.TeacherInsight[]) => Promise<void>) | null>(null);
+    const fetchEloraSuggestionRef = React.useRef<((data?: dataService.TeacherInsight[], classes?: dataService.TeacherClass[]) => Promise<void>) | null>(null);
 
     // Use the unified notifications hook
     const {
@@ -664,13 +656,8 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     const [availablePacks, setAvailablePacks] = useState<Partial<dataService.GamePack>[]>([]);
 
     useEffect(() => {
-        if (isDemo) {
-            setMyClasses(demoClasses);
-            return;
-        }
-
         setMyClasses(rosterTeacherClasses);
-    }, [isDemo, rosterTeacherClasses]);
+    }, [rosterTeacherClasses]);
 
     // ── Drill Down State ──
     const assignmentsSectionRef = React.useRef<HTMLElement>(null);
@@ -1022,45 +1009,56 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
             setLoading(true);
             setInsightsLoading(true);
 
-            // Load the beautiful demo data shapes (stats, classes, assignments, insights)
-            // for BOTH logged-in/verified users and demo mode to ensure visual sync,
-            // but preserve the logged-in user's profile display name.
-            setStats(demoStats);
-            setMyClasses(demoClasses);
-            setUpcomingAssignments(
-                demoAssignments.map((a) => ({
+            try {
+                const [
+                    { data: realStats },
+                    { data: realClasses },
+                    { data: realAssignments },
+                    { data: realInsights },
+                    packs,
+                    uInsights,
+                    remediationData
+                ] = await Promise.all([
+                    supabase.from('teacher_stats').select('*'),
+                    supabase.from('classes').select('*'),
+                    supabase.from('assignments').select('*'),
+                    supabase.from('insights').select('*'),
+                    dataService.getAvailableGamePacks(),
+                    dataService.getUserInsights().catch(() => []),
+                    dataService.fetchRemediationBundles().catch(() => [])
+                ]);
+
+                setStats(realStats || []);
+                setMyClasses(realClasses || []);
+                setUpcomingAssignments((realAssignments || []).map((a: any) => ({
                     id: a.id,
                     title: a.title,
                     class: a.className,
                     due: a.statusLabel,
                     status: a.status,
-                    submitted: 0,
-                    total: 32,
-                }))
-            );
-            setInsights(demoInsights);
+                    submitted: a.submitted || 0,
+                    total: a.total || 0,
+                })));
+                setInsights(realInsights || []);
 
-            if (isDemo) {
-                setTeacherName(demoTeacherName);
-            } else {
                 setTeacherName(currentUser?.preferredName || currentUser?.name || 'Teacher');
-            }
-
-            try {
-                const [packs, uInsights, remediationData] = await Promise.all([
-                    dataService.getAvailableGamePacks(),
-                    dataService.getUserInsights().catch(() => []),
-                    dataService.fetchRemediationBundles().catch(() => [])
-                ]);
+                
                 setAvailablePacks(packs);
                 setUserInsights(uInsights);
                 setPendingBundles((remediationData as dataService.RemediationBundle[]).filter((b: dataService.RemediationBundle) => b.status === 'pending'));
+
+                if (fetchEloraSuggestionRef.current) {
+                    fetchEloraSuggestionRef.current(realInsights || [], realClasses || []);
+                }
             } catch (err) {
-                console.warn("Failed to load available packs, falling back to empty list", err);
+                console.warn("Failed to fetch real data from Supabase", err);
+                setStats([]);
+                setMyClasses([]);
+                setUpcomingAssignments([]);
+                setInsights([]);
                 setAvailablePacks([]);
             }
 
-            fetchEloraSuggestion(demoInsights, demoClasses);
             setLoading(false);
             setInsightsLoading(false);
             return;
@@ -1906,10 +1904,36 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                         {/* ── Active View Content ── */}
                         {activeTab === 'dashboard' ? (
                             <div className="space-y-4">
-                                {/* ── [Row 0] Hero & Quick Pulse ── */}
-                                <div className="bg-[#2D6A6A] rounded-3xl px-5 md:px-6 py-5 md:py-6 relative overflow-hidden shadow-lg border border-[#2D6A6A] min-h-[180px]">
-                                    <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-white/5 rounded-full -translate-y-1/2 translate-x-1/4 blur-3xl opacity-40" />
-                                    <div className="absolute bottom-0 left-0 w-48 h-48 bg-teal-400/10 rounded-full translate-y-1/2 -translate-x-1/4 blur-2xl opacity-40" />
+                                {!loading && myClasses.length === 0 ? (
+                                    <div className="flex flex-col items-center justify-center py-20 px-4 bg-white/50 backdrop-blur border border-slate-200 rounded-2xl p-12 text-center shadow-sm relative overflow-hidden mt-6">
+                                        <div className="absolute inset-0 bg-[url('/noise.png')] opacity-5 mix-blend-overlay"></div>
+                                        <div className="relative z-10 max-w-lg mx-auto flex flex-col items-center">
+                                            <div className="w-20 h-20 bg-teal-500/10 border border-teal-500/20 rounded-2xl rotate-3 flex items-center justify-center mb-8 shadow-sm">
+                                                <div className="w-16 h-16 bg-white rounded-xl -rotate-6 flex items-center justify-center shadow-md">
+                                                    <Sparkles className="w-8 h-8 text-teal-600" />
+                                                </div>
+                                            </div>
+                                            <h2 className="text-[2rem] font-serif tracking-tight text-slate-900 mb-4 leading-tight">
+                                                A blank canvas.
+                                            </h2>
+                                            <p className="text-slate-500 mb-10 text-[15px] max-w-md">
+                                                We haven't found any active classes yet. Summon Elora to instantly scaffold your curriculum, draft assignments, and set up your term.
+                                            </p>
+                                            <button 
+                                                className="px-6 py-3.5 bg-slate-900 text-white rounded-xl font-medium shadow-md hover:bg-slate-800 transition-all active:scale-95 flex items-center gap-2"
+                                                onClick={() => { /* Handled by global FAB now */ }}
+                                            >
+                                                <Sparkles size={18} className="text-teal-400" />
+                                                Summon Elora
+                                            </button>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <>
+                                        {/* ── [Row 0] Hero & Quick Pulse ── */}
+                                        <div className="bg-[#2D6A6A] rounded-3xl px-5 md:px-6 py-5 md:py-6 relative overflow-hidden shadow-lg border border-[#2D6A6A] min-h-[180px]">
+                                            <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-white/5 rounded-full -translate-y-1/2 translate-x-1/4 blur-3xl opacity-40" />
+                                            <div className="absolute bottom-0 left-0 w-48 h-48 bg-teal-400/10 rounded-full translate-y-1/2 -translate-x-1/4 blur-2xl opacity-40" />
 
                                     <div className="relative z-10 flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between h-full">
                                         <div className="min-w-0">
@@ -2242,9 +2266,9 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                 onRetry={() => {
                                                     setInsightsLoading(true);
                                                     setInsightsError(null);
-                                                    // Force demo data refresh
+                                                    // Force data refresh
                                                     setTimeout(() => {
-                                                        setInsights(demoInsights);
+                                                        refetchTeacherClasses();
                                                         setInsightsLoading(false);
                                                     }, 500);
                                                 }}
@@ -2367,6 +2391,8 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                 {/* Quick Actions (below fold) - Removed per request */}
 
                                 {/* AI Generation Panel (toggled) */}
+                                    </>
+                                )}
                             </div>) : activeTab === 'classes' ? (
                                 <div id="classes-section" className="flex flex-col gap-6">
                                     <div className="flex items-center justify-between mb-2">

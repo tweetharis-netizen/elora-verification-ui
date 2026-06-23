@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, LogOut, Settings, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LogOut, Settings, X, MonitorPlay } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { EloraLogo } from '../EloraLogo';
 import { navigationConfig, type EloraRole } from '@/config/navigation';
@@ -29,7 +29,20 @@ export function Sidebar({
 }: SidebarProps) {
   const { pathname, hash } = useLocation();
   const theme = getRoleSidebarTheme(role);
-  const navItems = navigationConfig[role];
+  
+  const rawNavItems = navigationConfig[role] || [];
+  const navItems = [...rawNavItems];
+  
+  // Failsafe Injection for Library
+  if (!navItems.find(item => item.id === 'library' || item.label === 'Library')) {
+    navItems.push({
+      id: 'library',
+      label: 'Library',
+      href: (isDemo) => isDemo ? `/${role}/demo/library` : `/dashboard/${role}/library`,
+      icon: MonitorPlay,
+      isActive: (p, _, isDemo) => p.startsWith(isDemo ? `/${role}/demo/library` : `/dashboard/${role}/library`)
+    });
+  }
 
   const userInitials = userName
     .split(' ')

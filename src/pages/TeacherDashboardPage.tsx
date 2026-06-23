@@ -32,6 +32,7 @@ import {
     RefreshCw,
     UserMinus,
     Target,
+    MonitorPlay,
 } from 'lucide-react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
@@ -710,7 +711,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     const [selectedItem, setSelectedItem] = useState<Record<string, unknown> | null>(null);
     const [generatorPrefill, setGeneratorPrefill] = useState<Partial<PracticeGeneratorForm> | undefined>(undefined);
     const [showPracticeGeneratorDrawer, setShowPracticeGeneratorDrawer] = useState(false);
-    const [activeTab, setActiveTab] = useState<'dashboard' | 'classes' | 'classroom' | 'assignments' | 'settings'>(() => {
+    const [activeTab, setActiveTab] = useState<'dashboard' | 'classes' | 'classroom' | 'assignments' | 'settings' | 'library'>(() => {
         if (forcedClassroomMode) return 'classroom';
         if (props.activeTab === 'classes') return 'classes';
         if (props.activeTab === 'assignments') return 'assignments';
@@ -1832,6 +1833,19 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                 <PanelLeftOpen size={20} />
                             </button>
                         )}
+                        <NavItem
+                            icon={<MonitorPlay size={20} />}
+                            label="Library"
+                            active={activeTab === 'library'}
+                            onClick={() => {
+                                setIsMobileMenuOpen(false);
+                                navigate(isDemo ? '/teacher/demo/library' : '/teacher/library');
+                                setActiveTab('library');
+                                setShowPracticeGeneratorDrawer(false);
+                            }}
+                            collapsed={!isSidebarOpen}
+                            theme={sidebarTheme}
+                        />
                         <NavItem
                             icon={<Settings size={20} />}
                             label="Settings"

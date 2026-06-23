@@ -135,13 +135,6 @@ export default function StudentShellLayout() {
         isActive: (p) => p === assignments,
       },
       {
-        id: 'library',
-        label: 'Library',
-        icon: MonitorPlay,
-        to: library,
-        isActive: (p) => p.startsWith(library),
-      },
-      {
         id: 'reports',
         label: 'Reports',
         icon: TrendingUp,
@@ -254,21 +247,20 @@ export default function StudentShellLayout() {
 
             return <React.Fragment key={item.id}>{sidebarItem}</React.Fragment>;
           })}
-          
-          <SidebarItem
-            icon={MonitorPlay}
-            label="Library"
-            to="/student/library"
-            active={pathname.includes('/library')}
-            collapsed={!isSidebarOpen}
-            onNavigate={() => setIsMobileMenuOpen(false)}
-            theme={sidebarTheme}
-            roleAccent={theme.roleAccents.student}
-          />
         </nav>
 
         <div className={`mt-auto space-y-3 border-t border-slate-200/70 px-3 py-3 ${sidebarTheme.footerBorder}`}>
           <div className="space-y-1.5 pt-1">
+            <button
+              type="button"
+              onClick={() => navigate(isDemo ? '/student/demo/library' : '/student/library')}
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+              title={!isSidebarOpen ? 'Library' : undefined}
+            >
+              <MonitorPlay size={18} className="shrink-0" />
+              {isSidebarOpen && <span className="whitespace-nowrap">Library</span>}
+            </button>
+
             <button
               type="button"
               onClick={() => navigate(isDemo ? '/demo/student' : '/student/settings')}

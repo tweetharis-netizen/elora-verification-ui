@@ -135,13 +135,6 @@ export default function ParentShellLayout() {
         isActive: (p, h) => p === dashboardPath && h === '#messages',
       },
       {
-        id: 'library',
-        label: 'Library',
-        icon: MonitorPlay,
-        to: isDemo ? '/parent/demo/library' : '/parent/library',
-        isActive: (p) => p.startsWith(isDemo ? '/parent/demo/library' : '/parent/library'),
-      },
-      {
         id: 'calendar',
         label: 'Calendar',
         icon: CalendarDays,
@@ -246,21 +239,20 @@ export default function ParentShellLayout() {
 
             return <React.Fragment key={item.id}>{sidebarItem}</React.Fragment>;
           })}
-          
-          <SidebarItem
-            icon={MonitorPlay}
-            label="Library"
-            to="/parent/library"
-            active={pathname.includes('/library')}
-            collapsed={!isSidebarOpen}
-            onNavigate={() => setIsMobileMenuOpen(false)}
-            theme={sidebarTheme}
-            roleAccent={theme.roleAccents.parent}
-          />
         </nav>
 
         <div className={`mt-auto space-y-3 border-t border-slate-200/70 px-3 py-3 ${sidebarTheme.footerBorder}`}>
           <div className="space-y-1.5 pt-1">
+            <button
+              type="button"
+              onClick={() => navigate(isDemo ? '/parent/demo/library' : '/parent/library')}
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+              title={!isSidebarOpen ? 'Library' : undefined}
+            >
+              <MonitorPlay size={18} className="shrink-0" />
+              {isSidebarOpen && <span className="whitespace-nowrap">Library</span>}
+            </button>
+
             <button
               type="button"
               onClick={() => navigate(isDemo ? '/demo/parent' : '/parent/settings')}

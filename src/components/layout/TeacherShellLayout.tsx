@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, ChevronLeft, ChevronRight, FileText, LayoutDashboard, LogOut, Settings, Sparkles, TrendingUp, X, CalendarDays } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, FileText, LayoutDashboard, LogOut, Settings, Sparkles, TrendingUp, X, CalendarDays, MonitorPlay } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
 import { useDemoMode } from '@/hooks/useDemoMode';
 import { useSidebarState } from '@/hooks/useSidebarState';
@@ -102,6 +102,7 @@ export default function TeacherShellLayout() {
     const overview = isDemo ? '/demo/teacher' : '/teacher/overview';
     const classes = isDemo ? '/demo/teacher' : '/teacher/classes';
     const assignments = isDemo ? '/demo/teacher' : '/teacher/assignments';
+    const library = isDemo ? '/teacher/demo/library' : '/teacher/library';
     const copilot = isDemo ? '/demo/teacher' : '/teacher/copilot';
     const reports = isDemo ? '/demo/teacher' : '/teacher/reports';
 
@@ -126,6 +127,13 @@ export default function TeacherShellLayout() {
         icon: FileText,
         to: assignments,
         isActive: (p) => p === assignments || p.startsWith(`${assignments}/`),
+      },
+      {
+        id: 'library',
+        label: 'Library',
+        icon: MonitorPlay,
+        to: library,
+        isActive: (p) => p.startsWith(library),
       },
       {
         id: 'copilot',

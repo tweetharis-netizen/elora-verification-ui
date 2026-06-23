@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, ChevronLeft, ChevronRight, FileText, Gamepad2, LayoutDashboard, LogOut, Settings, Sparkles, TrendingUp, X, CalendarDays } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, FileText, Gamepad2, LayoutDashboard, LogOut, Settings, Sparkles, TrendingUp, X, CalendarDays, MonitorPlay } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
 import { useSidebarState } from '@/hooks/useSidebarState';
 import { useDemoMode } from '@/hooks/useDemoMode';
@@ -95,6 +95,7 @@ export default function StudentShellLayout() {
     const base = isDemo ? '/demo/student' : '/dashboard/student';
     const classes = isDemo ? '/demo/student' : '/student/classes';
     const assignments = isDemo ? '/demo/student' : '/student/assignments';
+    const library = isDemo ? '/student/demo/library' : '/student/library';
     const copilot = isDemo ? '/demo/student' : '/student/copilot';
 
     return [
@@ -132,6 +133,13 @@ export default function StudentShellLayout() {
         icon: FileText,
         to: assignments,
         isActive: (p) => p === assignments,
+      },
+      {
+        id: 'library',
+        label: 'Library',
+        icon: MonitorPlay,
+        to: library,
+        isActive: (p) => p.startsWith(library),
       },
       {
         id: 'reports',

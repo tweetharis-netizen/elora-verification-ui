@@ -18,19 +18,16 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
     mockLibraryContent.filter(res => categories.includes(res.category));
 
   const renderRow = (title: string, resources: LibraryResource[], roleColor: string) => (
-    <div className="mb-10">
-      <h3 className="font-serif italic text-2xl mb-4 text-slate-800">{title}</h3>
-      <div className="flex overflow-x-auto gap-6 pb-6 scrollbar-hide">
+    <div className="mb-8">
+      <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-200 mb-4 mt-8">{title}</h2>
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         {resources.map((res) => (
           <div 
             key={res.id}
             onClick={() => setActiveVideo(res)}
-            className={cn(
-              "w-72 flex-shrink-0 bg-white/80 dark:bg-gray-800/80 backdrop-blur-xl border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden shadow-sm hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1 cursor-pointer group",
-              roleColor
-            )}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm cursor-pointer hover:shadow-md transition-shadow group"
           >
-            <div className="relative aspect-video bg-slate-100 overflow-hidden">
+            <div className="relative aspect-video bg-slate-100 rounded-lg overflow-hidden mb-4">
               <img 
                 src={`https://img.youtube.com/vi/${res.yt_id}/maxresdefault.jpg`} 
                 alt={res.title}
@@ -40,12 +37,12 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                 <PlayCircle className="w-12 h-12 text-white/90" />
               </div>
             </div>
-            <div className="p-5">
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">{res.channel}</p>
-              <h4 className="font-sans text-lg font-medium text-slate-800 line-clamp-2 leading-tight">{res.title}</h4>
-              <div className="mt-4 flex flex-wrap gap-2">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">{res.channel}</p>
+              <h4 className="font-sans text-base font-medium text-slate-800 dark:text-slate-100 line-clamp-2 leading-tight">{res.title}</h4>
+              <div className="mt-3 flex flex-wrap gap-2">
                 {res.tags.map(tag => (
-                  <span key={tag} className="text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-500 px-2 py-1 rounded">
+                  <span key={tag} className="text-[10px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 px-2 py-1 rounded">
                     {tag}
                   </span>
                 ))}

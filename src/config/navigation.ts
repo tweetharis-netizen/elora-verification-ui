@@ -11,7 +11,8 @@ import {
   Target,
   BarChart2,
   MessageSquare,
-  CalendarDays
+  CalendarDays,
+  Library
 } from 'lucide-react';
 
 export type EloraRole = 'teacher' | 'student' | 'parent';
@@ -61,6 +62,13 @@ export const navigationConfig: Record<EloraRole, NavItem[]> = {
       href: (isDemo) => getDashboardPath('teacher', isDemo) + '#assignments', 
       icon: FileText,
       isActive: (p, h, isDemo) => p === getDashboardPath('teacher', isDemo) && h === '#assignments'
+    },
+    {
+      id: 'library',
+      label: 'Library',
+      href: (isDemo) => isDemo ? '/teacher/demo/library' : '/teacher/library',
+      icon: Library,
+      isActive: (p, _, isDemo) => p.startsWith(isDemo ? '/teacher/demo/library' : '/teacher/library')
     },
 
     { 
@@ -114,6 +122,13 @@ export const navigationConfig: Record<EloraRole, NavItem[]> = {
       href: (isDemo) => getDashboardPath('student', isDemo) + '#assignments', 
       icon: BookOpen,
       isActive: (p, h, isDemo) => p === getDashboardPath('student', isDemo) && h === '#assignments'
+    },
+    {
+      id: 'library',
+      label: 'Library',
+      href: (isDemo) => isDemo ? '/student/demo/library' : '/student/library',
+      icon: Library,
+      isActive: (p, _, isDemo) => p.startsWith(isDemo ? '/student/demo/library' : '/student/library')
     },
     { 
       id: 'games', 
@@ -173,6 +188,13 @@ export const navigationConfig: Record<EloraRole, NavItem[]> = {
       href: (isDemo) => getDashboardPath('parent', isDemo) + '#assignments', 
       icon: FileText,
       isActive: (p, h, isDemo) => p === getDashboardPath('parent', isDemo) && h === '#assignments'
+    },
+    {
+      id: 'library',
+      label: 'Library',
+      href: (isDemo) => isDemo ? '/parent/demo/library' : '/parent/library',
+      icon: Library,
+      isActive: (p, _, isDemo) => p.startsWith(isDemo ? '/parent/demo/library' : '/parent/library')
     },
     { 
       id: 'messages', 

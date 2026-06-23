@@ -34,6 +34,7 @@ import StudentGamePage from './pages/StudentGamePage';
 import AuthGateDemoPage from './pages/AuthGateDemoPage';
 import SettingsPage from './pages/SettingsPage';
 import SandboxPage from './pages/SandboxPage';
+import LibraryPage from './pages/LibraryPage';
 import { EloraLogo } from './components/EloraLogo';
 import { useAuth } from './auth/AuthContext';
 import { ThemeProvider } from './theme/ThemeProvider';
@@ -855,6 +856,7 @@ export default function App() {
             <Route path="/teacher/work" element={<Navigate to="/dashboard/teacher" replace />} />
             <Route path="/teacher/copilot" element={<TeacherCopilotPage embeddedInShell />} />
             <Route path="/teacher/calendar" element={<CalendarWorkspacePage role="teacher" embeddedInShell />} />
+            <Route path="/teacher/library" element={<LibraryPage role="teacher" embeddedInShell />} />
             <Route path="/teacher/settings" element={<SettingsPage role="teacher" />} />
             <Route path="/teacher/reports" element={<Navigate to="/dashboard/teacher#reports" replace />} />
           </Route>
@@ -868,6 +870,7 @@ export default function App() {
             <Route path="/student/assignments" element={<StudentDashboardPage activeTab="assignments" embeddedInShell />} />
             <Route path="/student/copilot" element={<StudentCopilotPage embeddedInShell />} />
             <Route path="/student/calendar" element={<CalendarWorkspacePage role="student" embeddedInShell />} />
+            <Route path="/student/library" element={<LibraryPage role="student" embeddedInShell />} />
             <Route path="/student/settings" element={<SettingsPage role="student" />} />
           </Route>
           <Route path="/play/:packId" element={<StudentGamePage />} />
@@ -879,6 +882,7 @@ export default function App() {
             <Route path="/parent/child/:childId/class/:classId" element={<ParentClassroomPage />} />
             <Route path="/parent/copilot" element={<ParentCopilotPage embeddedInShell />} />
             <Route path="/parent/calendar" element={<CalendarWorkspacePage role="parent" embeddedInShell />} />
+            <Route path="/parent/library" element={<LibraryPage role="parent" embeddedInShell />} />
             <Route path="/parent/settings" element={<SettingsPage role="parent" />} />
           </Route>
         </Route>

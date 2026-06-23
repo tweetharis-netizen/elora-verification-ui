@@ -120,7 +120,7 @@ export default function StudentDemoPage() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto p-8 w-full min-h-screen flex flex-col relative">
+    <div className="w-full h-full flex flex-col relative">
       {/* Sleek, minimalist toggle switch at the absolute top-right of the screen */}
       <div className="absolute top-4 right-8 z-50 flex items-center gap-2 select-none">
         <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">
@@ -129,7 +129,7 @@ export default function StudentDemoPage() {
         <button
           onClick={() => setIsXRayActive(prev => !prev)}
           className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-            isXRayActive ? 'bg-[#7c3aed]' : 'bg-slate-200 dark:bg-slate-800'
+            isXRayActive ? 'bg-[#8D769A]' : 'bg-slate-200 dark:bg-slate-800'
           }`}
           role="switch"
           aria-checked={isXRayActive}
@@ -149,7 +149,7 @@ export default function StudentDemoPage() {
             {/* Row 1: Authenticity Score */}
             <div className="flex justify-between items-center text-sm">
               <span className="text-gray-500 dark:text-gray-400">Authenticity Score</span>
-              <span className={`font-mono font-semibold ${authenticityScore < 50 ? "text-[#7c3aed] dark:text-purple-400 font-bold" : "text-gray-900 dark:text-gray-100"}`}>
+              <span className={`font-mono font-semibold ${authenticityScore < 50 ? "text-[#8D769A] dark:text-purple-400 font-bold" : "text-gray-900 dark:text-gray-100"}`}>
                 {authenticityScore}%
               </span>
             </div>
@@ -165,7 +165,7 @@ export default function StudentDemoPage() {
             {/* Row 3: Network State */}
             <div className="flex justify-between items-center text-sm">
               <span className="text-gray-500 dark:text-gray-400">Network State</span>
-              <span className={`font-mono font-semibold ${isAnomalyDetected ? "text-[#7c3aed] dark:text-[#a58ec9] font-bold" : "text-gray-600 dark:text-gray-400"}`}>
+              <span className={`font-mono font-semibold ${isAnomalyDetected ? "text-[#8D769A] dark:text-[#a58ec9] font-bold" : "text-gray-600 dark:text-gray-400"}`}>
                 {isAnomalyDetected ? "Intercepting..." : "Monitoring"}
               </span>
             </div>
@@ -175,50 +175,22 @@ export default function StudentDemoPage() {
 
       {/* Pulse Wrapper */}
       <div 
-        className={`flex-grow flex flex-col rounded-2xl transition-all duration-500 ${
+        className={`flex-grow w-full h-full flex flex-col transition-all duration-500 ${
           isAnomalyDetected 
             ? 'ring-2 ring-amethyst-500 shadow-[0_0_20px_rgba(139,92,246,0.2)]' 
             : 'ring-0 ring-transparent shadow-none'
         }`}
       >
-        {/* Centered Presentation Viewport Container (matching PrismCanvas size) */}
         <div 
-          className="flex-grow grid grid-cols-12 overflow-hidden border rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.02)] min-h-[600px] bg-white border-slate-200"
+          className="w-full h-full flex flex-col bg-white dark:bg-gray-900"
         >
-        
-        {/* Left Section: Prism Canvas Editor (col-span-8) */}
-        <main className="col-span-8 flex flex-col min-h-0 relative">
-          <PrismCanvas 
-            documentId="demo-doc" 
-            initialTitle="Independent Study: Bio-Polymers"
-            initialContent={""}
-            onClose={() => {}}
-            inline={true}
-            demoMode={true}
-            hideGutter={true}
-            onAskEloraDemo={handleAskEloraDemo}
-          />
-        </main>
-
-        {/* Right Section: Socratic Gutter (col-span-4) - Live Copilot UI matching */}
-        <aside 
-          className="col-span-4 flex flex-col min-h-0 bg-[#FAFAF9] border-l border-slate-200"
-        >
-          {/* Gutter Header */}
-          <div className="px-5 pt-5 pb-3 border-b border-slate-200 shrink-0">
-            <p className="text-[10px] font-mono font-bold uppercase tracking-widest text-neutral-400">
-              Socratic Margin
-            </p>
-            <h2 className="text-[11px] font-mono text-neutral-500 mt-1 leading-normal">
-              Elora Guide assists with dialectic feedback.
-            </h2>
-          </div>
 
           {/* Chat message bubbles list */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 flex flex-col justify-start">
+          <div className="flex-1 overflow-y-auto p-4 flex flex-col items-center justify-start">
+            <div className="w-full max-w-4xl flex flex-col space-y-4">
             {messages.length === 0 && !isThinking && !isStreaming ? (
               <CopilotEmptyState
-                themeColor="#7c3aed"
+                themeColor="#8D769A"
                 title="Socratic Guide"
                 description="Highlight text in your workspace to request dialectic feedback."
                 handleSend={(prompt) => handleAskEloraDemo(prompt, '')}
@@ -243,13 +215,13 @@ export default function StudentDemoPage() {
                         content: msg.content,
                         steps: []
                       }}
-                      themeColor="#7c3aed"
+                      themeColor="#8D769A"
                       copilotRole="student"
                     />
                     
                     {/* Streamed critique active cursor - handled inside content in real app, but simulated here for demo */}
                     {!isUser && isStreaming && msg.content === streamedResponse && (
-                      <span className="inline-block w-1 h-3 bg-purple-500 ml-0.5 animate-pulse absolute bottom-4 right-4" />
+                      <span className="inline-block w-1 h-3 bg-[#8D769A] ml-0.5 animate-pulse absolute bottom-4 right-4" />
                     )}
 
                     {/* interlock badge */}
@@ -273,27 +245,29 @@ export default function StudentDemoPage() {
                 animate={{ opacity: 1, y: 0 }}
                 className="flex items-center gap-2 text-neutral-400 text-xs font-mono"
               >
-                <div className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-bounce" style={{ animationDelay: '0ms' }} />
-                <div className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-bounce" style={{ animationDelay: '150ms' }} />
-                <div className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-bounce" style={{ animationDelay: '300ms' }} />
+                <div className="w-1.5 h-1.5 rounded-full bg-[#8D769A] animate-bounce" style={{ animationDelay: '0ms' }} />
+                <div className="w-1.5 h-1.5 rounded-full bg-[#8D769A] animate-bounce" style={{ animationDelay: '150ms' }} />
+                <div className="w-1.5 h-1.5 rounded-full bg-[#8D769A] animate-bounce" style={{ animationDelay: '300ms' }} />
                 <span className="ml-1">Elora is analyzing...</span>
               </motion.div>
             )}
             
             <div ref={messagesEndRef} className="h-4 shrink-0" />
+            </div>
           </div>
 
-          <div className="p-4 bg-white border-t border-slate-200 shrink-0">
-            <CopilotInputBar
-              onSend={(text) => handleAskEloraDemo(text, '')}
-              isThinking={isThinking || isStreaming}
-              themeColor="#7c3aed"
-              role="student"
-            />
+          <div className="p-4 bg-white dark:bg-gray-900 border-t border-slate-200 dark:border-slate-800 shrink-0 flex justify-center">
+            <div className="w-full max-w-4xl">
+              <CopilotInputBar
+                onSend={(text) => handleAskEloraDemo(text, '')}
+                isThinking={isThinking || isStreaming}
+                themeColor="#8D769A"
+                role="student"
+              />
+            </div>
           </div>
 
-        </aside>
-      </div>
+        </div>
       </div>
     </div>
   );

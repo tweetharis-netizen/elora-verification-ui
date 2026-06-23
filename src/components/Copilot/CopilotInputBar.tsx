@@ -43,6 +43,7 @@ export const CopilotInputBar: React.FC<{
     const [value, setValue] = useState(initialValue);
     const [localError, setLocalError] = useState<string | null>(null);
     const [isListening, setIsListening] = useState(false);
+    const [isFocused, setIsFocused] = useState(false);
     const [mentionSearch, setMentionSearch] = useState<string | null>(null);
     const [mentionIndex, setMentionIndex] = useState<number>(0);
 
@@ -225,7 +226,13 @@ export const CopilotInputBar: React.FC<{
 
 
 
-            <div className={`relative group shadow-2xl shadow-slate-200/50 dark:shadow-sm dark:shadow-black/30 rounded-2xl bg-white dark:bg-[var(--elora-surface-main)] border border-slate-200 dark:border-[var(--elora-border-subtle)] focus-within:ring-4 focus-within:border-slate-300 dark:focus-within:border-[#14b8a6] focus-within:ring-slate-500/5 dark:focus-within:ring-teal-500/10 transition-all duration-300 ${containerClassName ?? ''}`}>
+            <div 
+                className={`relative group shadow-2xl shadow-slate-200/50 dark:shadow-sm dark:shadow-black/30 rounded-2xl bg-white dark:bg-[var(--elora-surface-main)] border transition-all duration-300 ${containerClassName ?? ''}`}
+                style={{
+                    borderColor: isFocused ? themeColor : 'var(--elora-border-subtle, #e2e8f0)',
+                    boxShadow: isFocused ? `0 0 0 4px ${themeColor}15` : undefined
+                }}
+            >
                 {/* File Attachments Area */}
                 {files.length > 0 && (
                     <div className="flex flex-wrap gap-2 px-4 pt-3 animate-in fade-in slide-in-from-top-1 duration-300">
@@ -265,6 +272,8 @@ export const CopilotInputBar: React.FC<{
                         value={value}
                         onChange={(e) => setValue(e.target.value)}
                         onInput={handleInput}
+                        onFocus={() => setIsFocused(true)}
+                        onBlur={() => setIsFocused(false)}
                         onKeyDown={(e) => {
                             if (mentionSearch !== null && filteredMentions.length > 0) {
                                 if (e.key === 'ArrowDown') {

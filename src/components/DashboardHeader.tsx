@@ -106,7 +106,7 @@ export function DashboardHeader({
         </div>
         {/* Right: Notifications & Integrated User Menu Dropdown */}
         <div className="flex items-center gap-3">
-          {notificationsNode && (
+          {notificationsNode && !isDemoMode && (
             <div className="mr-1 flex items-center border-r border-[var(--elora-border-subtle)] px-2 py-1">
               {notificationsNode}
             </div>

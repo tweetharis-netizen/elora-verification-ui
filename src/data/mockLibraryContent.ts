@@ -14,7 +14,7 @@ export const mockLibraryContent: LibraryResource[] = [
     channel: 'Kurzgesagt',
     yt_id: 'lXfEK8G8CUI',
     tags: ['Biology', 'Science'],
-    category: 'STEM'
+    category: 'foundational'
   },
   {
     id: 'res-2',
@@ -22,7 +22,7 @@ export const mockLibraryContent: LibraryResource[] = [
     channel: '3Blue1Brown',
     yt_id: 'aircAruvnKk',
     tags: ['Math', 'Computer Science'],
-    category: 'STEM'
+    category: 'advanced'
   },
   {
     id: 'res-3',
@@ -30,7 +30,7 @@ export const mockLibraryContent: LibraryResource[] = [
     channel: 'CrashCourse',
     yt_id: 'kKKM8Y-u7ds',
     tags: ['Physics', 'Science'],
-    category: 'STEM'
+    category: 'remediation'
   },
   {
     id: 'res-4',
@@ -38,6 +38,38 @@ export const mockLibraryContent: LibraryResource[] = [
     channel: 'Veritasium',
     yt_id: 'HeQX2HjkcNo',
     tags: ['Math', 'Logic'],
-    category: 'STEM'
+    category: 'enrichment'
+  },
+  {
+    id: 'res-5',
+    title: 'How the heart works',
+    channel: 'TED-Ed',
+    yt_id: 'ruM4Xxhx32U',
+    tags: ['Biology', 'Health'],
+    category: 'foundational'
+  },
+  {
+    id: 'res-6',
+    title: 'Derivative formulas through geometry',
+    channel: 'Khan Academy',
+    yt_id: 'rAof9Ld5sOg',
+    tags: ['Calculus', 'Math'],
+    category: 'advanced'
+  },
+  {
+    id: 'res-7',
+    title: 'Ecology: Crash Course History of Science #38',
+    channel: 'CrashCourse',
+    yt_id: 'sjE-Pkjp3u4',
+    tags: ['Ecology', 'Science'],
+    category: 'remediation'
+  },
+  {
+    id: 'res-8',
+    title: 'Black Holes Explained – From Birth to Death',
+    channel: 'Kurzgesagt',
+    yt_id: 'e-P5IFTqB98',
+    tags: ['Space', 'Physics'],
+    category: 'enrichment'
   }
 ];

@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useAuth } from '@/auth/AuthContext';
 import { mockLibraryContent, LibraryResource } from '@/data/mockLibraryContent';
-import { PlayCircle } from 'lucide-react';
+import { PlayCircle, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface LibraryPageProps {
@@ -12,6 +12,10 @@ interface LibraryPageProps {
 export default function LibraryPage({ role: propRole, embeddedInShell }: LibraryPageProps) {
   const { role: authRole } = useAuth();
   const role = propRole || authRole || 'student';
+  const [activeVideo, setActiveVideo] = useState<LibraryResource | null>(null);
+
+  const filterByCategory = (categories: string[]) => 
+    mockLibraryContent.filter(res => categories.includes(res.category));
 
   const renderRow = (title: string, resources: LibraryResource[], roleColor: string) => (
     <div className="mb-10">
@@ -20,6 +24,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
         {resources.map((res) => (
           <div 
             key={res.id}
+            onClick={() => setActiveVideo(res)}
             className={cn(
               "w-80 flex-shrink-0 bg-white/80 backdrop-blur-xl border border-slate-200 rounded-2xl overflow-hidden shadow-sm hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1 cursor-pointer group",
               roleColor
@@ -56,36 +61,62 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
   if (role === 'student') {
     rows = (
       <>
-        {renderRow("Recommended for You", mockLibraryContent, "hover:ring-2 hover:ring-teal-400")}
-        {renderRow("Advanced Mastery", [...mockLibraryContent].reverse(), "hover:ring-2 hover:ring-teal-400")}
+        {renderRow("Recommended for You", filterByCategory(['remediation']), "hover:ring-2 hover:ring-teal-400")}
+        {renderRow("Expand Your Mastery", filterByCategory(['enrichment', 'advanced']), "hover:ring-2 hover:ring-teal-400")}
       </>
     );
   } else if (role === 'teacher') {
     rows = (
       <>
-        {renderRow("Class-Wide Remediation", mockLibraryContent, "hover:ring-2 hover:ring-amethyst-400")}
-        {renderRow("Lesson Plan Resources", [...mockLibraryContent].reverse(), "hover:ring-2 hover:ring-amethyst-400")}
+        {renderRow("Class-Wide Remediation", filterByCategory(['remediation']), "hover:ring-2 hover:ring-amethyst-400")}
+        {renderRow("Lesson Plan Resources", filterByCategory(['foundational']), "hover:ring-2 hover:ring-amethyst-400")}
       </>
     );
   } else if (role === 'parent') {
     rows = (
       <>
-        {renderRow("Explain it Like I'm 5", mockLibraryContent, "hover:ring-2 hover:ring-amber-400")}
-        {renderRow("Dinner Table Starters", [...mockLibraryContent].reverse(), "hover:ring-2 hover:ring-amber-400")}
+        {renderRow("Explain it Like I'm 5", filterByCategory(['foundational']), "hover:ring-2 hover:ring-amber-400")}
+        {renderRow("Dinner Table Starters", filterByCategory(['enrichment']), "hover:ring-2 hover:ring-amber-400")}
       </>
     );
   }
 
   return (
-    <div className={cn("min-h-screen bg-[#fcfcfc] p-8 md:p-12", embeddedInShell && "p-6 md:p-8")}>
-      <div className="max-w-7xl mx-auto">
-        <header className="mb-12">
-          <h1 className="text-4xl md:text-5xl font-serif italic text-slate-900 tracking-tight">The Prism Library</h1>
-          <p className="mt-4 text-slate-500 text-lg">Curated, high-quality STEM resources matched to your learning path.</p>
-        </header>
+    <>
+      <div className={cn("min-h-screen bg-[#fcfcfc] p-8 md:p-12", embeddedInShell && "p-6 md:p-8")}>
+        <div className="max-w-7xl mx-auto">
+          <header className="mb-12">
+            <h1 className="text-4xl md:text-5xl font-serif italic text-slate-900 tracking-tight">The Prism Library</h1>
+            <p className="mt-4 text-slate-500 text-lg">Curated, high-quality STEM resources matched to your learning path.</p>
+          </header>
 
-        {rows}
+          {rows}
+        </div>
       </div>
-    </div>
+
+      {activeVideo && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 backdrop-blur-3xl p-8">
+          <button 
+            onClick={() => setActiveVideo(null)}
+            className="absolute top-8 right-8 text-white/50 hover:text-white transition-colors"
+          >
+            <X className="w-8 h-8" />
+          </button>
+          <div className={cn(
+            "w-full max-w-6xl aspect-video rounded-2xl border border-white/10 overflow-hidden shadow-2xl",
+            role === 'teacher' ? 'shadow-[0_0_80px_rgba(139,92,246,0.3)]' : 
+            role === 'student' ? 'shadow-[0_0_80px_rgba(45,212,191,0.3)]' : 
+            'shadow-[0_0_80px_rgba(251,191,36,0.3)]'
+          )}>
+            <iframe
+              className="w-full h-full"
+              src={`https://www.youtube.com/embed/${activeVideo.yt_id}?autoplay=1`}
+              title={activeVideo.title}
+              allow="autoplay; fullscreen"
+            ></iframe>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

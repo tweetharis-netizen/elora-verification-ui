@@ -61,6 +61,35 @@ CREATE TABLE public.chat_messages (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
+-- 7. Knowledge Nodes Table
+CREATE TABLE public.knowledge_nodes (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    student_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    subject_concept TEXT NOT NULL,
+    firmness_level INTEGER CHECK (firmness_level >= 1 AND firmness_level <= 100),
+    unlocked_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 8. Teacher Workflows Table
+CREATE TABLE public.teacher_workflows (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    teacher_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    workflow_name TEXT NOT NULL,
+    trigger_condition JSONB,
+    action_payload JSONB,
+    is_active BOOLEAN DEFAULT true NOT NULL
+);
+
+-- 9. Breakthrough Events Table
+CREATE TABLE public.breakthrough_events (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    student_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    parent_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    narrative_summary TEXT NOT NULL,
+    related_assignment_id UUID REFERENCES public.assignments(id) ON DELETE SET NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
 -- Row Level Security (RLS) Setup
 
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
@@ -69,6 +98,9 @@ ALTER TABLE public.enrollments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.assignments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.telemetry_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.chat_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.knowledge_nodes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.teacher_workflows ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.breakthrough_events ENABLE ROW LEVEL SECURITY;
 
 -- Basic RLS Policies
 
@@ -152,3 +184,32 @@ USING (auth.uid() = student_id);
 CREATE POLICY "Users can manage their own chat messages"
 ON public.chat_messages FOR ALL
 USING (auth.uid() = user_id);
+
+-- Knowledge Nodes
+CREATE POLICY "Students can view their own knowledge nodes"
+ON public.knowledge_nodes FOR SELECT
+USING (auth.uid() = student_id);
+
+CREATE POLICY "Teachers can view knowledge nodes of their students"
+ON public.knowledge_nodes FOR SELECT
+USING (
+    EXISTS (
+        SELECT 1 FROM public.enrollments e
+        JOIN public.classes c ON e.class_id = c.id
+        WHERE e.student_id = knowledge_nodes.student_id AND c.teacher_id = auth.uid()
+    )
+);
+
+-- Teacher Workflows
+CREATE POLICY "Teachers can manage their own workflows"
+ON public.teacher_workflows FOR ALL
+USING (auth.uid() = teacher_id);
+
+-- Breakthrough Events
+CREATE POLICY "Parents can view breakthrough events for their children"
+ON public.breakthrough_events FOR SELECT
+USING (auth.uid() = parent_id);
+
+CREATE POLICY "Students can view their own breakthrough events"
+ON public.breakthrough_events FOR SELECT
+USING (auth.uid() = student_id);

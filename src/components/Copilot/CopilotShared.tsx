@@ -98,7 +98,7 @@ export type Message = {
 export const CopilotPrivacyNote: React.FC<{
     themeColor: string;
     role?: 'teacher' | 'student' | 'parent';
-}> = ({ themeColor, role = 'student' }) => {
+}> = React.memo(({ themeColor, role = 'student' }) => {
     // Keep this intentionally minimal and skip rendering for roles that do not need footer guidance.
     const roleMessageByRole: Record<'teacher' | 'student' | 'parent', string> = {
         teacher: 'Attach class materials when needed. Elora only uses them to answer this thread.',
@@ -117,12 +117,12 @@ export const CopilotPrivacyNote: React.FC<{
         <span>{note}</span>
     </div>
     );
-};
+});
 
 /** Small context chips bar that shows active sources the Copilot is using */
 export const CopilotContextBar: React.FC<{
     sources?: { id: string; label: string; type?: string }[];
-}> = ({ sources = [] }) => {
+}> = React.memo(({ sources = [] }) => {
     if (!sources || sources.length === 0) return null;
     return (
         <div className="flex flex-wrap gap-2 items-center mb-3">
@@ -134,13 +134,13 @@ export const CopilotContextBar: React.FC<{
             ))}
         </div>
     );
-};
+});
 
 /** Simple Artifact Studio panel (right-hand) to show generated artifacts */
 export const ArtifactStudio: React.FC<{
     artifacts: { id: string; title: string; summary: string; content: string; kind?: string }[];
     onClose?: () => void;
-}> = ({ artifacts, onClose }) => {
+}> = React.memo(({ artifacts, onClose }) => {
     if (!artifacts || artifacts.length === 0) return null;
     return (
         <aside className="fixed right-6 top-24 w-[360px] max-h-[70vh] overflow-y-auto bg-white border border-slate-100 rounded-xl shadow-lg p-4 z-50">
@@ -168,7 +168,7 @@ export const ArtifactStudio: React.FC<{
             </div>
         </aside>
     );
-};
+});
 
 export type CopilotLayoutShellProps = {
     role: 'teacher' | 'student' | 'parent';
@@ -362,7 +362,7 @@ const CitationPopover: React.FC<{ citation: Citation; index: number; children: R
 };
 
 /** Home Action Card component for parent copilot - displays time-bound home activities */
-export const HomeActionCard: React.FC<{ actions: HomeAction[] }> = ({ actions }) => {
+export const HomeActionCard: React.FC<{ actions: HomeAction[] }> = React.memo(({ actions }) => {
     if (!actions || actions.length === 0) return null;
     
     return (
@@ -393,7 +393,7 @@ export const HomeActionCard: React.FC<{ actions: HomeAction[] }> = ({ actions })
             <p className="text-xs text-slate-500 mt-3">💡 These activities don't require special equipment and fit into your daily routine.</p>
         </div>
     );
-};
+});
 
 /**
  * Replace citation tokens like `[^1]` inside an array of nodes (strings or React nodes).
@@ -472,7 +472,7 @@ export const handleFeedback = (feedback: {
 };
 
 /** Skeleton placeholder rows shown while threads are loading in the sidebar. */
-export const ThreadSkeleton: React.FC = () => (
+export const ThreadSkeleton: React.FC = React.memo(() => (
     <div className="space-y-2 px-1" aria-hidden="true">
         {[80, 60, 70].map((w, i) => (
             <div key={i} className="flex flex-col gap-1.5 px-3 py-2.5 rounded-xl bg-white border border-slate-100">
@@ -481,7 +481,7 @@ export const ThreadSkeleton: React.FC = () => (
             </div>
         ))}
     </div>
-);
+));
 
 /** 
  * A premium divider with a label used to expand/collapse long history.
@@ -493,7 +493,7 @@ export const HistoryDivider: React.FC<{
     label?: string;
     expandLabel?: string;
     collapseLabel?: string;
-}> = ({ 
+}> = React.memo(({ 
     onClick, 
     isExpanded, 
     expandLabel = "View Full History",
@@ -517,7 +517,7 @@ export const HistoryDivider: React.FC<{
             <div className="h-[1px] flex-1 bg-gradient-to-l from-transparent to-slate-200 group-hover:to-teal-200 transition-colors" />
         </button>
     );
-};
+});
 
 export const getParentGreeting = (childFirstName?: string) => {
     const hour = new Date().getHours();
@@ -587,7 +587,7 @@ export const buildUnifiedGreeting = (userName?: string): string => {
     return `${prefix}${greeting}, ${parts[0]}`;
 };
 
-export const CopilotLayoutShell: React.FC<CopilotLayoutShellProps> = ({ role, leftRail, children }) => {
+export const CopilotLayoutShell: React.FC<CopilotLayoutShellProps> = React.memo(({ role, leftRail, children }) => {
     const roleBgClass = 'bg-[#fbfcf8]';
 
     return (
@@ -600,7 +600,7 @@ export const CopilotLayoutShell: React.FC<CopilotLayoutShellProps> = ({ role, le
             </section>
         </div>
     );
-};
+    });
 
 
 // --- Shared Components ---
@@ -626,7 +626,7 @@ export const CopilotLayout: React.FC<{
     contentMaxWidth?: string;
     sidebarClassName?: string;
     chatAreaClassName?: string;
-}> = ({
+}> = React.memo(({
     sidebar,
     children,
     isSidebarOpen,
@@ -885,7 +885,7 @@ export const CopilotLayout: React.FC<{
                 </div>
             </div>
         );
-    };
+    });
 
 /**
  * Mobile Header with Copilot branding

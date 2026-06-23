@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo, useRef, ReactNode } from 'react';
 
 interface TelemetryEvent {
   time: string;
@@ -30,9 +30,13 @@ export const DemoTelemetryProvider: React.FC<{ children: ReactNode }> = ({ child
     ].slice(0, 10)); // Keep last 10 events
   }, []);
 
+  const trapTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const triggerPasteTrap = useCallback(() => {
-    setAuthenticityScore(12);
-    addEvent('Paste Trap Triggered: Attempted shortcut intercepted.');
+    if (trapTimeoutRef.current) clearTimeout(trapTimeoutRef.current);
+    trapTimeoutRef.current = setTimeout(() => {
+      setAuthenticityScore(12);
+      addEvent('Paste Trap Triggered: Attempted shortcut intercepted.');
+    }, 150);
   }, [addEvent]);
 
   const incrementInterlocks = useCallback(() => {
@@ -44,18 +48,18 @@ export const DemoTelemetryProvider: React.FC<{ children: ReactNode }> = ({ child
     setDemoMessageCount((prev) => prev + 1);
   }, []);
 
+  const value = useMemo(() => ({
+    authenticityScore,
+    socraticInterlocks,
+    recentEvents,
+    demoMessageCount,
+    triggerPasteTrap,
+    incrementInterlocks,
+    incrementDemoMessageCount,
+  }), [authenticityScore, socraticInterlocks, recentEvents, demoMessageCount, triggerPasteTrap, incrementInterlocks, incrementDemoMessageCount]);
+
   return (
-    <DemoTelemetryContext.Provider
-      value={{
-        authenticityScore,
-        socraticInterlocks,
-        recentEvents,
-        demoMessageCount,
-        triggerPasteTrap,
-        incrementInterlocks,
-        incrementDemoMessageCount,
-      }}
-    >
+    <DemoTelemetryContext.Provider value={value}>
       {children}
     </DemoTelemetryContext.Provider>
   );

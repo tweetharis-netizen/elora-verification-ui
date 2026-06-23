@@ -21,7 +21,7 @@ export const CopilotInputBar: React.FC<{
     containerClassName?: string;
     tier?: 'pulse' | 'prism';
     onTierChange?: (tier: 'pulse' | 'prism') => void;
-}> = ({ 
+}> = React.memo(({ 
     initialValue = '',
     onSend,
     isThinking, 
@@ -423,4 +423,4 @@ export const CopilotInputBar: React.FC<{
             {showPrivacyNote && <CopilotPrivacyNote themeColor={themeColor} role={role} />}
         </div>
     );
-};
+});

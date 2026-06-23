@@ -10,11 +10,11 @@ import { CopilotInputBar } from '../../components/Copilot/CopilotInputBar';
 
 export default function StudentDemoPage() {
   const { triggerSocraticInterlock } = useDemoState();
-  const { triggerPasteTrap, incrementInterlocks, authenticityScore, socraticInterlocks, demoMessageCount } = useDemoTelemetry();
+  const { triggerPasteTrap, incrementInterlocks, demoMessageCount } = useDemoTelemetry();
   const [interlockTriggered, setInterlockTriggered] = useState(false);
   const { themeName } = useEloraTheme();
   const [isAnomalyDetected, setIsAnomalyDetected] = useState(false);
-  const [isXRayActive, setIsXRayActive] = useState(false);
+
 
   // Typewriter and streaming states
   const [isThinking, setIsThinking] = useState(false);
@@ -121,57 +121,7 @@ export default function StudentDemoPage() {
 
   return (
     <div className="w-full h-full flex flex-col relative">
-      {/* Sleek, minimalist toggle switch at the absolute top-right of the screen */}
-      <div className="absolute top-4 right-8 z-50 flex items-center gap-2 select-none">
-        <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">
-          Prism X-Ray
-        </span>
-        <button
-          onClick={() => setIsXRayActive(prev => !prev)}
-          className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-            isXRayActive ? 'bg-[#8D769A]' : 'bg-slate-200 dark:bg-slate-800'
-          }`}
-          role="switch"
-          aria-checked={isXRayActive}
-        >
-          <span
-            className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-              isXRayActive ? 'translate-x-4' : 'translate-x-0'
-            }`}
-          />
-        </button>
-      </div>
 
-      {/* Floating X-Ray Card Overlay */}
-      {isXRayActive && (
-        <div className="absolute top-16 right-4 w-72 bg-white/90 dark:bg-gray-900/90 backdrop-blur-xl border border-gray-200 dark:border-gray-800 rounded-2xl shadow-2xl p-5 z-50">
-          <div className="space-y-3">
-            {/* Row 1: Authenticity Score */}
-            <div className="flex justify-between items-center text-sm">
-              <span className="text-gray-500 dark:text-gray-400">Authenticity Score</span>
-              <span className={`font-mono font-semibold ${authenticityScore < 50 ? "text-[#8D769A] dark:text-purple-400 font-bold" : "text-gray-900 dark:text-gray-100"}`}>
-                {authenticityScore}%
-              </span>
-            </div>
-
-            {/* Row 2: Socratic Interlocks */}
-            <div className="flex justify-between items-center text-sm">
-              <span className="text-gray-500 dark:text-gray-400">Socratic Interlocks</span>
-              <span className="font-mono font-semibold text-gray-900 dark:text-gray-100">
-                {socraticInterlocks}
-              </span>
-            </div>
-
-            {/* Row 3: Network State */}
-            <div className="flex justify-between items-center text-sm">
-              <span className="text-gray-500 dark:text-gray-400">Network State</span>
-              <span className={`font-mono font-semibold ${isAnomalyDetected ? "text-[#8D769A] dark:text-[#a58ec9] font-bold" : "text-gray-600 dark:text-gray-400"}`}>
-                {isAnomalyDetected ? "Intercepting..." : "Monitoring"}
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Pulse Wrapper */}
       <div 

@@ -12,7 +12,7 @@ import {
   BarChart2,
   MessageSquare,
   CalendarDays,
-  Library
+  MonitorPlay
 } from 'lucide-react';
 
 export type EloraRole = 'teacher' | 'student' | 'parent';
@@ -67,7 +67,7 @@ export const navigationConfig: Record<EloraRole, NavItem[]> = {
       id: 'library',
       label: 'Library',
       href: (isDemo) => isDemo ? '/teacher/demo/library' : '/teacher/library',
-      icon: Library,
+      icon: MonitorPlay,
       isActive: (p, _, isDemo) => p.startsWith(isDemo ? '/teacher/demo/library' : '/teacher/library')
     },
 
@@ -127,7 +127,7 @@ export const navigationConfig: Record<EloraRole, NavItem[]> = {
       id: 'library',
       label: 'Library',
       href: (isDemo) => isDemo ? '/student/demo/library' : '/student/library',
-      icon: Library,
+      icon: MonitorPlay,
       isActive: (p, _, isDemo) => p.startsWith(isDemo ? '/student/demo/library' : '/student/library')
     },
     { 
@@ -193,7 +193,7 @@ export const navigationConfig: Record<EloraRole, NavItem[]> = {
       id: 'library',
       label: 'Library',
       href: (isDemo) => isDemo ? '/parent/demo/library' : '/parent/library',
-      icon: Library,
+      icon: MonitorPlay,
       isActive: (p, _, isDemo) => p.startsWith(isDemo ? '/parent/demo/library' : '/parent/library')
     },
     { 

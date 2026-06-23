@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '@/auth/AuthContext';
 import { mockLibraryContent, LibraryResource } from '@/data/mockLibraryContent';
-import { PlayCircle, X, Library } from 'lucide-react';
+import { PlayCircle, X, MonitorPlay } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface LibraryPageProps {
@@ -26,7 +26,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
             key={res.id}
             onClick={() => setActiveVideo(res)}
             className={cn(
-              "w-80 flex-shrink-0 bg-white/80 backdrop-blur-xl border border-slate-200 rounded-2xl overflow-hidden shadow-sm hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1 cursor-pointer group",
+              "w-72 flex-shrink-0 bg-white/80 dark:bg-gray-800/80 backdrop-blur-xl border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden shadow-sm hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1 cursor-pointer group",
               roleColor
             )}
           >
@@ -61,22 +61,22 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
   if (role === 'student') {
     rows = (
       <>
-        {renderRow("Recommended for You", filterByCategory(['remediation']), "hover:ring-2 hover:ring-teal-400")}
-        {renderRow("Expand Your Mastery", filterByCategory(['enrichment', 'advanced']), "hover:ring-2 hover:ring-teal-400")}
+        {renderRow("Recommended for You", filterByCategory(['remediation']), "hover:ring-2 hover:ring-teal-500")}
+        {renderRow("Deep Dive STEM", filterByCategory(['enrichment', 'advanced']), "hover:ring-2 hover:ring-teal-500")}
       </>
     );
   } else if (role === 'teacher') {
     rows = (
       <>
-        {renderRow("Class-Wide Remediation", filterByCategory(['remediation']), "hover:ring-2 hover:ring-amethyst-400")}
-        {renderRow("Lesson Plan Resources", filterByCategory(['foundational']), "hover:ring-2 hover:ring-amethyst-400")}
+        {renderRow("Class-Wide Remediation", filterByCategory(['remediation']), "hover:ring-2 hover:ring-amethyst-500")}
+        {renderRow("Lesson Plan Resources", filterByCategory(['foundational']), "hover:ring-2 hover:ring-amethyst-500")}
       </>
     );
   } else if (role === 'parent') {
     rows = (
       <>
-        {renderRow("Explain it Like I'm 5", filterByCategory(['foundational']), "hover:ring-2 hover:ring-amber-400")}
-        {renderRow("Dinner Table Starters", filterByCategory(['enrichment']), "hover:ring-2 hover:ring-amber-400")}
+        {renderRow("Explain it Like I'm 5", filterByCategory(['foundational']), "hover:ring-2 hover:ring-amber-500")}
+        {renderRow("Dinner Table Starters", filterByCategory(['enrichment']), "hover:ring-2 hover:ring-amber-500")}
       </>
     );
   }
@@ -86,16 +86,16 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
       <div className={cn("flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8", embeddedInShell && "py-6")}>
         <div className="flex items-center gap-3 mb-8">
           <div className="p-2.5 bg-white/50 backdrop-blur border border-slate-200 rounded-xl text-slate-700 shadow-sm">
-            <Library className="w-5 h-5" />
+            <MonitorPlay className="w-5 h-5" />
           </div>
-          <h1 className="text-2xl font-serif font-medium text-slate-900">The Prism Library</h1>
+          <h1 className="text-2xl font-serif font-medium text-slate-900 dark:text-white">Library</h1>
         </div>
 
         {rows}
       </div>
 
       {activeVideo && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 backdrop-blur-3xl p-8">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 backdrop-blur-3xl p-4 sm:p-8">
           <button 
             onClick={() => setActiveVideo(null)}
             className="absolute top-8 right-8 text-white/50 hover:text-white transition-colors"
@@ -103,7 +103,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
             <X className="w-8 h-8" />
           </button>
           <div className={cn(
-            "w-full max-w-6xl aspect-video rounded-2xl border border-white/10 overflow-hidden shadow-2xl",
+            "w-full max-w-5xl aspect-video rounded-2xl overflow-hidden border border-white/10",
             role === 'teacher' ? 'shadow-[0_0_80px_rgba(139,92,246,0.3)]' : 
             role === 'student' ? 'shadow-[0_0_80px_rgba(45,212,191,0.3)]' : 
             'shadow-[0_0_80px_rgba(251,191,36,0.3)]'

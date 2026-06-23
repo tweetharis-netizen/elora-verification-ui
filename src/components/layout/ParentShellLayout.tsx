@@ -246,6 +246,17 @@ export default function ParentShellLayout() {
 
             return <React.Fragment key={item.id}>{sidebarItem}</React.Fragment>;
           })}
+          
+          <SidebarItem
+            icon={MonitorPlay}
+            label="Library"
+            to="/parent/library"
+            active={pathname.includes('/library')}
+            collapsed={!isSidebarOpen}
+            onNavigate={() => setIsMobileMenuOpen(false)}
+            theme={sidebarTheme}
+            roleAccent={theme.roleAccents.parent}
+          />
         </nav>
 
         <div className={`mt-auto space-y-3 border-t border-slate-200/70 px-3 py-3 ${sidebarTheme.footerBorder}`}>

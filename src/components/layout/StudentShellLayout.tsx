@@ -254,6 +254,17 @@ export default function StudentShellLayout() {
 
             return <React.Fragment key={item.id}>{sidebarItem}</React.Fragment>;
           })}
+          
+          <SidebarItem
+            icon={MonitorPlay}
+            label="Library"
+            to="/student/library"
+            active={pathname.includes('/library')}
+            collapsed={!isSidebarOpen}
+            onNavigate={() => setIsMobileMenuOpen(false)}
+            theme={sidebarTheme}
+            roleAccent={theme.roleAccents.student}
+          />
         </nav>
 
         <div className={`mt-auto space-y-3 border-t border-slate-200/70 px-3 py-3 ${sidebarTheme.footerBorder}`}>

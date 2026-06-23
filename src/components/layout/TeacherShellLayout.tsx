@@ -264,6 +264,17 @@ export default function TeacherShellLayout() {
 
             return <React.Fragment key={item.id}>{sidebarLink}</React.Fragment>;
           })}
+          
+          <SidebarLink
+            icon={MonitorPlay}
+            label="Library"
+            to="/teacher/library"
+            active={pathname.includes('/library')}
+            collapsed={!isSidebarOpen}
+            onNavigate={() => setIsMobileMenuOpen(false)}
+            theme={sidebarTheme}
+            roleAccent={theme.roleAccents.teacher}
+          />
         </nav>
 
         <div className={`mt-auto space-y-3 border-t border-slate-200/70 px-3 py-3 ${sidebarTheme.footerBorder}`}>

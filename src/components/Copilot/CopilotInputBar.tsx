@@ -179,13 +179,20 @@ export const CopilotInputBar: React.FC<{
     };
 
     // Dynamic Greetings
-    const dynamicPlaceholder = placeholder || (
-        role === 'student' ? "What are we focusing on today?" :
-        role === 'teacher' ? "Classroom command center online." :
-        "Elora liaison ready."
-    );
-
     const isDemo = !!demoTelemetry;
+
+    let defaultPlaceholder = "Ask Elora, find a lesson...";
+    if (isDemo) {
+        if (role === 'student') {
+            defaultPlaceholder = "Ask a question, or try clicking a suggestion above...";
+        } else if (role === 'teacher') {
+            defaultPlaceholder = "Ask Elora to plan a lesson, analyze a student, or draft an email...";
+        } else if (role === 'parent') {
+            defaultPlaceholder = "Ask Elora about your child's progress, or how to support them...";
+        }
+    }
+
+    const dynamicPlaceholder = placeholder || defaultPlaceholder;
 
     if (isDemoLocked) {
         return (

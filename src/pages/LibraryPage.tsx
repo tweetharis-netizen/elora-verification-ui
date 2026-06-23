@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '@/auth/AuthContext';
 import { mockLibraryContent, LibraryResource } from '@/data/mockLibraryContent';
-import { PlayCircle, X } from 'lucide-react';
+import { PlayCircle, X, Library } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface LibraryPageProps {
@@ -83,15 +83,15 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
 
   return (
     <>
-      <div className={cn("min-h-screen bg-[#fcfcfc] p-8 md:p-12", embeddedInShell && "p-6 md:p-8")}>
-        <div className="max-w-7xl mx-auto">
-          <header className="mb-12">
-            <h1 className="text-4xl md:text-5xl font-serif italic text-slate-900 tracking-tight">The Prism Library</h1>
-            <p className="mt-4 text-slate-500 text-lg">Curated, high-quality STEM resources matched to your learning path.</p>
-          </header>
-
-          {rows}
+      <div className={cn("flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8", embeddedInShell && "py-6")}>
+        <div className="flex items-center gap-3 mb-8">
+          <div className="p-2.5 bg-white/50 backdrop-blur border border-slate-200 rounded-xl text-slate-700 shadow-sm">
+            <Library className="w-5 h-5" />
+          </div>
+          <h1 className="text-2xl font-serif font-medium text-slate-900">The Prism Library</h1>
         </div>
+
+        {rows}
       </div>
 
       {activeVideo && (

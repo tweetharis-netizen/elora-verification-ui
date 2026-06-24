@@ -229,7 +229,7 @@ export default function Login() {
             
             settingsService.updateSettings(selectedRole, { displayName: bypassedName });
             
-            window.location.href = `/${selectedRole.toLowerCase()}/dashboard`;
+            window.location.href = '/dashboard/teacher';
             return;
         }
 
@@ -281,7 +281,7 @@ export default function Login() {
                     await new Promise((r) => setTimeout(r, 1800 - elapsed));
                 }
 
-                window.location.href = `/${targetDashboard}/dashboard`;
+                window.location.href = '/dashboard/teacher';
                 return;
             }
 

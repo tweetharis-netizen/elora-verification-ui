@@ -237,13 +237,16 @@ export default function Login() {
                 const userRole = targetDashboard as UserRole;
                 const bypassedId = buildUserIdFromEmail(userRole, normalizedEmail);
                 const bypassedName = displayNameFromEmail(normalizedEmail);
-
-                // Authenticate in current session context to bypass ProtectedRoute
-                await login(userRole, {
+                const userObj = {
                     id: bypassedId,
                     name: bypassedName,
+                    role: userRole,
                     preferredName: bypassedName,
-                });
+                    assistantName: 'Elora',
+                };
+
+                // Manually inject session into localStorage to bypass AuthContext/ProtectedRoute server requests
+                localStorage.setItem('elora_current_user', JSON.stringify(userObj));
                 settingsService.updateSettings(userRole, { displayName: bypassedName });
 
                 const elapsed = Date.now() - startTime;
@@ -251,7 +254,7 @@ export default function Login() {
                     await new Promise((r) => setTimeout(r, 1800 - elapsed));
                 }
 
-                navigate(`/${targetDashboard}/dashboard`);
+                window.location.href = `/${targetDashboard}/dashboard`;
                 return;
             }
 

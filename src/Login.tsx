@@ -517,8 +517,12 @@ export default function Login() {
                         {authMode === 'forgot' && (
                             <button
                                 type="button"
+                                /* FOR PROTOTYPE ONLY - DO NOT ADD BACKEND CALLS */
                                 onClick={(e) => {
                                     e.preventDefault();
+                                    setError('');
+                                    // Lock-down comment for future developers:
+                                    // PURE FRONTEND JUMP - DO NOT ADD NETWORK CALLS
                                     setAuthMode('reset');
                                 }}
                                 className="mt-3 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300"
@@ -529,13 +533,17 @@ export default function Login() {
                         {authMode === 'reset' && (
                             <button
                                 type="button"
+                                /* FOR PROTOTYPE ONLY - DO NOT ADD BACKEND CALLS */
                                 onClick={(e) => {
                                     e.preventDefault();
+                                    setError('');
                                     if (newPassword) {
+                                        // Save locally as a temporary bypass:
                                         localStorage.setItem(`elora_pitch_pass_${email}`, newPassword);
                                     }
                                     setAuthMode('login');
-                                    setNewPassword(''); // clear the input
+                                    setNewPassword(''); // clear input
+                                    // Lock-down success toast/message goes here
                                 }}
                                 className="mt-3 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300"
                             >

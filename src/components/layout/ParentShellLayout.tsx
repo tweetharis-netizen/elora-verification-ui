@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BarChart2, ChevronLeft, ChevronRight, FileText, LayoutDashboard, LogOut, MessageSquare, Settings, Sparkles, Users, X, CalendarDays, MonitorPlay } from 'lucide-react';
+import { BarChart2, BookOpen, ChevronLeft, ChevronRight, FileText, LayoutDashboard, LogOut, MessageSquare, Settings, Sparkles, Users, X, CalendarDays } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
 import { useDemoMode } from '@/hooks/useDemoMode';
 import { useSidebarState } from '@/hooks/useSidebarState';
@@ -100,6 +100,13 @@ export default function ParentShellLayout() {
         icon: LayoutDashboard,
         to: `${dashboardPath}#overview`,
         isActive: (p, h) => p === dashboardPath && (!h || h === '#overview'),
+      },
+      {
+        id: 'library',
+        label: 'Library',
+        icon: BookOpen,
+        to: isDemo ? '/demo/parent/library' : '/parent/library',
+        isActive: (p) => p.startsWith(isDemo ? '/demo/parent/library' : '/parent/library'),
       },
       {
         id: 'copilot',

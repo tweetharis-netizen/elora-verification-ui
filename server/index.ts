@@ -55,10 +55,28 @@ app.use(helmet({
     contentSecurityPolicy: {
         directives: {
             defaultSrc: ["'self'"],
-            scriptSrc: ["'self'", "'unsafe-inline'", 'challenges.cloudflare.com'],
-            frameSrc: ["'self'", 'challenges.cloudflare.com'],
-            connectSrc: ["'self'", 'challenges.cloudflare.com'],
-            imgSrc: ["'self'", 'data:', 'blob:'],
+            scriptSrc: [
+                "'self'",
+                "'unsafe-inline'",
+                'challenges.cloudflare.com',
+                'https://us-assets.i.posthog.com',
+                'https://eu-assets.i.posthog.com',
+            ],
+            frameSrc: ["'self'", 'challenges.cloudflare.com', 'https://challenges.cloudflare.com'],
+            connectSrc: [
+                "'self'",
+                // Supabase — REST, Auth, Storage, Edge Functions
+                'https://*.supabase.co',
+                'wss://*.supabase.co',
+                // PostHog analytics ingestion
+                'https://*.posthog.com',
+                'https://us.i.posthog.com',
+                'https://eu.i.posthog.com',
+                // Cloudflare Turnstile
+                'https://challenges.cloudflare.com',
+                'https://*.cloudflare.com',
+            ],
+            imgSrc: ["'self'", 'data:', 'blob:', 'https://*.supabase.co'],
         }
     }
 }));

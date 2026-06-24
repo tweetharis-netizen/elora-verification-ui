@@ -221,25 +221,36 @@ export default function Login() {
         const startTime = Date.now();
 
         try {
-            const { data, error: signInError } = await supabase.auth.signInWithPassword({
+            const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
                 email: normalizedEmail,
                 password,
             });
 
-            if (signInError) {
-                throw new Error(signInError.message || "Invalid credentials. Please check your email and password.");
+            if (authError) {
+                throw authError;
             }
 
-            const user = data.user;
+            const user = authData.user;
             
             // ── Fetch dynamic role ──
-            const { data: dbUser } = await supabase
-                .from('users')
-                .select('role')
-                .eq('id', user.id)
-                .single();
-            const userRole = (dbUser?.role as UserRole) || 'student';
+            let userRole: UserRole = 'student';
             const userName = user?.user_metadata?.name || fallbackName;
+
+            try {
+                const { data: dbUser, error: roleError } = await supabase
+                    .from('users')
+                    .select('role')
+                    .eq('id', user.id)
+                    .single();
+                
+                if (roleError) {
+                    console.error("Role fetch failed:", roleError);
+                } else if (dbUser?.role) {
+                    userRole = dbUser.role as UserRole;
+                }
+            } catch (roleErr) {
+                console.error("Role fetch exception:", roleErr);
+            }
 
             const elapsed = Date.now() - startTime;
             if (elapsed < 1800) {

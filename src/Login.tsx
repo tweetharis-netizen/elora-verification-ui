@@ -228,7 +228,7 @@ export default function Login() {
 
             if (authError) {
                 setIsAuthenticating(false);
-                setError("Invalid email or password. Please try again.");
+                setError(authError?.message || "Unknown error");
                 return;
             }
 
@@ -273,7 +273,7 @@ export default function Login() {
             navigate(`/dashboard/${userRole}`, { replace: true });
         } catch (err: any) {
             setIsAuthenticating(false);
-            setError(err?.message || "An unexpected error occurred. Please try again.");
+            setError(err?.message || "Unknown error");
         }
     };
 
@@ -455,7 +455,6 @@ export default function Login() {
                                 onClick={(e) => {
                                     e.preventDefault();
                                     setAuthMode('reset');
-                                    setSuccessMsg('Enter your new password.');
                                 }}
                                 className="mt-3 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
@@ -466,29 +465,10 @@ export default function Login() {
                             <button
                                 type="button"
                                 disabled={!captchaToken || isAuthenticating}
-                                onClick={async (e) => {
+                                onClick={(e) => {
                                     e.preventDefault();
-                                    if (newPassword !== confirmPassword) {
-                                        setError('Passwords do not match.');
-                                        return;
-                                    }
-                                    if (newPassword.length < 8) {
-                                        setError('Password must be at least 8 characters long.');
-                                        return;
-                                    }
-                                    setIsAuthenticating(true);
-                                    try {
-                                        await new Promise(r => setTimeout(r, 800));
-                                        setSuccessMsg('Password updated!');
-                                        setAuthMode('login');
-                                        setPassword('');
-                                        setNewPassword('');
-                                        setConfirmPassword('');
-                                    } catch (err: any) {
-                                        setError(err.message || 'Failed to reset password.');
-                                    } finally {
-                                        setIsAuthenticating(false);
-                                    }
+                                    setSuccessMsg('Password updated successfully!');
+                                    setAuthMode('login');
                                 }}
                                 className="mt-3 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300 disabled:opacity-50 disabled:cursor-not-allowed"
                             >

@@ -85,6 +85,7 @@ export default function TeacherShellLayout() {
   const [isSignOutOpen, setIsSignOutOpen] = useState(false);
   const { theme } = useEloraTheme();
   const isTeacherCopilotFullMode = pathname.includes('/copilot');
+  const isDemoMode = pathname.includes('/demo');
 
   const classContextId = useMemo(() => {
     const classPrefix = isDemo ? '/teacher/demo/class/' : '/teacher/classes/';
@@ -261,15 +262,17 @@ export default function TeacherShellLayout() {
 
         <div className={`mt-auto space-y-3 border-t border-slate-200/70 px-3 py-3 ${sidebarTheme.footerBorder}`}>
           <div className="space-y-1.5 pt-1">
-            <button
-              type="button"
-              onClick={() => navigate(isDemo ? '/teacher/demo/library' : '/teacher/library')}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
-              title={!isSidebarOpen ? 'Library' : undefined}
-            >
-              <MonitorPlay size={18} className="shrink-0" />
-              {isSidebarOpen && <span className="whitespace-nowrap">Library</span>}
-            </button>
+            {!isDemoMode && (
+              <button
+                type="button"
+                onClick={() => navigate(isDemo ? '/teacher/demo/library' : '/teacher/library')}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                title={!isSidebarOpen ? 'Library' : undefined}
+              >
+                <MonitorPlay size={18} className="shrink-0" />
+                {isSidebarOpen && <span className="whitespace-nowrap">Library</span>}
+              </button>
+            )}
 
             <button
               type="button"

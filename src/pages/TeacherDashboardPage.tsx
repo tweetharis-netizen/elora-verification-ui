@@ -1010,6 +1010,23 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
             setLoading(true);
             setInsightsLoading(true);
 
+            if (localStorage.getItem('elora_auth_bypass') === 'true') {
+                setStats([
+                    { id: '1', label: 'Student Engagement', value: '85%', trend: 'up', trendValue: '+2% this week', icon: 'trending-up', status: 'neutral' },
+                    { id: '2', label: 'Average Score', value: '78%', trend: 'down', trendValue: '-1% this week', icon: 'bar-chart', status: 'warning' }
+                ] as any[]);
+                setMyClasses([{ id: 'mock-class-1', name: 'Period 1: Algebra', studentsCount: 28, subject: 'Math', grade: '9th' } as any]);
+                setUpcomingAssignments([]);
+                setInsights([]);
+                setAvailablePacks([]);
+                setUserInsights([]);
+                setPendingBundles([]);
+                setTeacherName(currentUser?.preferredName || currentUser?.name || 'Elora Founder');
+                setLoading(false);
+                setInsightsLoading(false);
+                return;
+            }
+
             try {
                 const [
                     { data: realStats },
@@ -1106,7 +1123,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     }, [isDemo, currentUser, navigate, rosterTeacherClasses]);
 
     // ── Map real class data → performance display shape ──
-    const classPerformance = myClasses.map((cls) => ({
+    const classPerformance = (myClasses || []).map((cls) => ({
         id: cls.id,
         name: cls.name,
         // Use real average score from backend if available, otherwise default to 0
@@ -1179,7 +1196,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         };
     }, [activeTab]);
 
-    const reviewClasses = React.useMemo(() => Array.from(new Set(reviewItems.map((item) => item.className))), [reviewItems]);
+    const reviewClasses = React.useMemo(() => Array.from(new Set((reviewItems || []).map((item) => item.className))), [reviewItems]);
     const normalizedReviewSearch = reviewSearchQuery.trim().toLowerCase();
     const filteredReviewItems = React.useMemo(() => {
         return reviewItems.filter((item) => {
@@ -1378,7 +1395,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     }, "post classroom announcements");
 
     const classroomFeedCards = React.useMemo(() => {
-        const announcementCards = teacherAnnouncements.map((item) => ({
+        const announcementCards = (teacherAnnouncements || []).map((item) => ({
             id: item.id,
             title: item.title,
             body: item.body,
@@ -1386,7 +1403,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
             tone: 'announcement' as const,
         }));
 
-        const insightCards = selectedClassroomInsights.slice(0, 3).map((insight, index) => ({
+        const insightCards = (selectedClassroomInsights || []).slice(0, 3).map((insight, index) => ({
             id: `${insight.id}-${index}`,
             title: insight.studentName ? `${insight.studentName} needs support` : 'Class insight',
             body: insight.detail || insight.topicTag || 'Teacher insight',
@@ -1394,7 +1411,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
             tone: insight.type === 'needs_attention' ? ('alert' as const) : ('info' as const),
         }));
 
-        const upcomingCards = selectedClassroomUpcoming.slice(0, 2).map((assignment) => ({
+        const upcomingCards = (selectedClassroomUpcoming || []).slice(0, 2).map((assignment) => ({
             id: assignment.id,
             title: assignment.title,
             body: assignment.due && assignment.due.toLowerCase().includes('overdue') ? assignment.due : `Due ${assignment.due || assignment.status}`,
@@ -1560,7 +1577,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                             Topics Needing Attention
                                         </h3>
                                         <div className="flex flex-wrap gap-2">
-                                            {assignmentResults.weakTopics.map(topic => (
+                                            {(assignmentResults?.weakTopics || []).map(topic => (
                                                 <span key={topic} className="px-3 py-1 bg-white text-orange-700 rounded-full text-sm font-medium border border-orange-200">
                                                     {topic}
                                                 </span>
@@ -1594,7 +1611,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                 </tr>
                                             </thead>
                                             <tbody className="divide-y divide-[#EAE7DD]">
-                                                {assignmentResults.students.map((student) => {
+                                                {(assignmentResults?.students || []).map((student) => {
                                                     // Inline telemetry: derive a stable demo auth score per student
                                                     const authScore = student.score !== null
                                                         ? Math.min(100, Math.max(60, Math.round(student.score * 0.94 + 4)))
@@ -2160,7 +2177,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                         className="bg-white border border-[#EAE7DD] rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 font-medium text-slate-700"
                                                     >
                                                         <option value="all">All Classes</option>
-                                                        {availableClasses.map(cls => (
+                                                        {(availableClasses || []).map(cls => (
                                                             <option key={cls} value={cls}>{cls}</option>
                                                         ))}
                                                     </select>
@@ -2189,7 +2206,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     />
                                                 ) : (
                                                     <div className="space-y-3">
-                                                        {filteredAssignments.map((item) => {
+                                                        {(filteredAssignments || []).map((item) => {
                                                             const statusLower = item.status.toLowerCase();
                                                                 let statusType: 'overdue' | 'due_soon' | 'completed' | 'active' | 'attention' = 'active';
                                                                 if (['needs attention', 'warning', 'overdue'].includes(statusLower)) statusType = 'overdue';
@@ -2327,7 +2344,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                             ) : (
                                                 <div className="p-5 bg-[#FDFBF5]/30 dark:bg-transparent transition-colors duration-300">
                                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                        {myClasses.map(cls => (
+                                                        {(myClasses || []).map(cls => (
                                                             <ClassSummaryCard
                                                                 key={cls.id}
                                                                 role="teacher"
@@ -2432,7 +2449,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                 />
                                             </div>
                                         ) : (
-                                            myClasses.map(cls => (
+                                            (myClasses || []).map(cls => (
                                                 <ClassSummaryCard
                                                     key={cls.id}
                                                     role="teacher"
@@ -2669,7 +2686,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                                         <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-rose-600 border-b border-slate-100 pb-2 flex items-center gap-2">
                                                                             <AlertCircle size={16} /> Needs Attention
                                                                         </h3>
-                                                                        <div className="space-y-3">{overdueItems.map(renderAssignment)}</div>
+                                                                        <div className="space-y-3">{(overdueItems || []).map(renderAssignment)}</div>
                                                                     </div>
                                                                 )}
                                                                 {dueSoonItems.length > 0 && (
@@ -2677,7 +2694,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                                         <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-amber-600 border-b border-slate-100 pb-2 flex items-center gap-2">
                                                                             <Clock size={16} /> Due Soon
                                                                         </h3>
-                                                                        <div className="space-y-3">{dueSoonItems.map(renderAssignment)}</div>
+                                                                        <div className="space-y-3">{(dueSoonItems || []).map(renderAssignment)}</div>
                                                                     </div>
                                                                 )}
                                                                 {activeItems.length > 0 && (
@@ -2685,7 +2702,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                                         <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-teal-700 border-b border-slate-100 pb-2 flex items-center gap-2">
                                                                             <FileText size={16} /> Active Assignments
                                                                         </h3>
-                                                                        <div className="space-y-3">{activeItems.map(renderAssignment)}</div>
+                                                                        <div className="space-y-3">{(activeItems || []).map(renderAssignment)}</div>
                                                                     </div>
                                                                 )}
                                                                 {completedItems.length > 0 && (
@@ -2693,7 +2710,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                                         <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-emerald-600 border-b border-slate-100 pb-2 flex items-center gap-2">
                                                                             <CheckCircle2 size={16} /> Completed
                                                                         </h3>
-                                                                        <div className="space-y-3">{completedItems.map(renderAssignment)}</div>
+                                                                        <div className="space-y-3">{(completedItems || []).map(renderAssignment)}</div>
                                                                     </div>
                                                                 )}
                                                                 {currentItems.length === 0 && (
@@ -2762,7 +2779,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                         </div>
                                                         <div className="p-4 space-y-3">
                                                             {selectedClassroomUpcoming.length > 0 ? (
-                                                                selectedClassroomUpcoming.map((assignment) => {
+                                                                (selectedClassroomUpcoming || []).map((assignment) => {
                                                                     const dueText = assignment.due || 'soon';
                                                                     const isOverdue = dueText.toLowerCase().includes('overdue');
 
@@ -2964,7 +2981,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                             className="w-full px-4 py-3 rounded-xl border border-[#EAE7DD] text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 bg-white"
                                         >
                                             <option value="" disabled>-- Select work to assign --</option>
-                                            {availablePacks.map(p => (
+                                            {(availablePacks || []).map(p => (
                                                 <option key={p.id} value={p.id}>{p.title} ({p.topic})</option>
                                             ))}
                                         </select>

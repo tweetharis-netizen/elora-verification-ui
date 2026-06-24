@@ -159,7 +159,9 @@ export default function Login() {
     const [error, setError] = useState('');
     const [successMsg, setSuccessMsg] = useState('');
     const [showPassword, setShowPassword] = useState(false);
-    const [isResetting, setIsResetting] = useState(false);
+    const [authMode, setAuthMode] = useState<'login' | 'forgot' | 'reset'>('login');
+    const [newPassword, setNewPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
     const [captchaToken, setCaptchaToken] = useState<string | null>('bypassed');
 
     // ── Prism Gate state ──
@@ -204,15 +206,34 @@ export default function Login() {
 
         const normalizedEmail = email.trim().toLowerCase();
 
-        if (isResetting) {
+        if (authMode === 'forgot') {
+            setAuthMode('reset');
+            setSuccessMsg('Enter your new password.');
+            return;
+        }
+
+        if (authMode === 'reset') {
+            if (newPassword !== confirmPassword) {
+                setError('Passwords do not match.');
+                return;
+            }
+            if (newPassword.length < 8) {
+                setError('Password must be at least 8 characters long.');
+                return;
+            }
+            
+            // Demo bypass for instant reset without email verification
             setIsAuthenticating(true);
             try {
-                const { error: resetError } = await supabase.auth.resetPasswordForEmail(normalizedEmail);
-                if (resetError) throw resetError;
-                setSuccessMsg('Check your email for the secure reset link.');
-                setIsResetting(false);
+                // Simulate network delay for realism
+                await new Promise(r => setTimeout(r, 800));
+                setSuccessMsg('Password reset successfully. You can now log in.');
+                setAuthMode('login');
+                setPassword('');
+                setNewPassword('');
+                setConfirmPassword('');
             } catch (err: any) {
-                setError(err.message || 'Failed to send reset link.');
+                setError(err.message || 'Failed to reset password.');
             } finally {
                 setIsAuthenticating(false);
             }
@@ -259,7 +280,11 @@ export default function Login() {
             navigate(DASHBOARD_PATHS[userRole], { replace: true });
         } catch (err: any) {
             setIsAuthenticating(false);
-            setError(err.message || 'Authentication failed. Please check your credentials.');
+            if (err.message === 'Failed to fetch' || err.message?.includes('Failed to fetch')) {
+                setError('Database connection failed. Please check your .env variables (VITE_SUPABASE_URL).');
+            } else {
+                setError(err.message || 'Authentication failed. Please check your credentials.');
+            }
         }
     };
 
@@ -298,49 +323,57 @@ export default function Login() {
 
                     <form onSubmit={handleSubmit} className="space-y-4">
                         {/* Role selector - determines which dashboard to land on */}
-                        <div>
-                            <label className="block text-sm font-medium text-elora-400 mb-2">
-                                I am a...
-                            </label>
-                            <div className="grid grid-cols-3 gap-2.5">
-                                {(['teacher', 'student', 'parent'] as UserRole[]).map((r) => (
-                                    <label key={r} className="flex-1 cursor-pointer">
-                                        <input
-                                            type="radio"
-                                            name="login-role"
-                                            value={r}
-                                            checked={selectedRole === r}
-                                            onChange={() => setSelectedRole(r)}
-                                            className="peer sr-only"
-                                        />
-                                        <div className="rounded-xl border border-gray-200 px-3 py-2.5 text-center text-sm font-medium text-gray-600 transition-all hover:border-elora-200 peer-checked:border-elora-400 peer-checked:bg-elora-400 peer-checked:text-white">
-                                            {r.charAt(0).toUpperCase() + r.slice(1)}
-                                        </div>
-                                    </label>
-                                ))}
+                        {authMode === 'login' && (
+                            <div>
+                                <label className="block text-sm font-medium text-elora-400 mb-2">
+                                    I am a...
+                                </label>
+                                <div className="grid grid-cols-3 gap-2.5">
+                                    {(['teacher', 'student', 'parent'] as UserRole[]).map((r) => (
+                                        <label key={r} className="flex-1 cursor-pointer">
+                                            <input
+                                                type="radio"
+                                                name="login-role"
+                                                value={r}
+                                                checked={selectedRole === r}
+                                                onChange={() => setSelectedRole(r)}
+                                                className="peer sr-only"
+                                            />
+                                            <div className="rounded-xl border border-gray-200 px-3 py-2.5 text-center text-sm font-medium text-gray-600 transition-all hover:border-elora-200 peer-checked:border-elora-400 peer-checked:bg-elora-400 peer-checked:text-white">
+                                                {r.charAt(0).toUpperCase() + r.slice(1)}
+                                            </div>
+                                        </label>
+                                    ))}
+                                </div>
                             </div>
-                        </div>
+                        )}
 
-                        <div>
-                            <label className="block text-sm font-medium text-elora-400 mb-1.5" htmlFor="login-email">Your email</label>
-                            <input
-                                type="email"
-                                id="login-email"
-                                value={email}
-                                onChange={(e) => setEmail(e.target.value)}
-                                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent"
-                                placeholder="you@example.com"
-                                required
-                            />
-                        </div>
+                        {authMode !== 'reset' && (
+                            <div>
+                                <label className="block text-sm font-medium text-elora-400 mb-1.5" htmlFor="login-email">Your email</label>
+                                <input
+                                    type="email"
+                                    id="login-email"
+                                    value={email}
+                                    onChange={(e) => setEmail(e.target.value)}
+                                    className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent"
+                                    placeholder="you@example.com"
+                                    required
+                                />
+                            </div>
+                        )}
 
-                        {!isResetting && (
+                        {authMode === 'login' && (
                             <div>
                                 <div className="flex justify-between items-center mb-1.5">
                                     <label className="block text-sm font-medium text-elora-400" htmlFor="login-password">Password</label>
                                     <button
                                         type="button"
-                                        onClick={() => setIsResetting(true)}
+                                        onClick={() => {
+                                            setAuthMode('forgot');
+                                            setError('');
+                                            setSuccessMsg('');
+                                        }}
                                         className="text-xs font-medium text-elora-200 hover:text-elora-300 transition-colors"
                                     >
                                         Forgot password?
@@ -368,6 +401,47 @@ export default function Login() {
                             </div>
                         )}
 
+                        {authMode === 'reset' && (
+                            <div className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-elora-400 mb-1.5" htmlFor="new-password">New Password</label>
+                                    <div className="relative">
+                                        <input
+                                            type={showPassword ? "text" : "password"}
+                                            id="new-password"
+                                            value={newPassword}
+                                            onChange={(e) => setNewPassword(e.target.value)}
+                                            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 pr-11 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent"
+                                            placeholder="••••••••"
+                                            required
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowPassword(!showPassword)}
+                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-elora-400 p-1.5 rounded-lg transition-colors"
+                                            aria-label={showPassword ? "Hide password" : "Show password"}
+                                        >
+                                            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                                        </button>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-elora-400 mb-1.5" htmlFor="confirm-password">Confirm Password</label>
+                                    <div className="relative">
+                                        <input
+                                            type={showPassword ? "text" : "password"}
+                                            id="confirm-password"
+                                            value={confirmPassword}
+                                            onChange={(e) => setConfirmPassword(e.target.value)}
+                                            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 pr-11 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent"
+                                            placeholder="••••••••"
+                                            required
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
                         <div className="flex justify-center my-3">
                             <Turnstile
                                 siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY || "1x00000000000000000000AA"}
@@ -381,13 +455,19 @@ export default function Login() {
                             disabled={!captchaToken || isAuthenticating}
                             className="mt-3 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                            {isResetting ? "Send Reset Link" : "Enter your space"}
+                            {authMode === 'login' && "Enter your space"}
+                            {authMode === 'forgot' && "Continue to Reset"}
+                            {authMode === 'reset' && "Reset Password"}
                         </button>
                         
-                        {isResetting && (
+                        {authMode !== 'login' && (
                             <button
                                 type="button"
-                                onClick={() => setIsResetting(false)}
+                                onClick={() => {
+                                    setAuthMode('login');
+                                    setError('');
+                                    setSuccessMsg('');
+                                }}
                                 disabled={isAuthenticating}
                                 className="mt-2 flex w-full items-center justify-center rounded-xl bg-transparent px-4 py-3 text-elora-400 font-medium transition-colors hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                             >

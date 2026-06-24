@@ -1,49 +1,37 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { ArrowLeft, MailCheck } from 'lucide-react';
+import React, { useState } from 'react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
 import { EloraLogo } from '../components/EloraLogo';
 
-type FormStatus = 'idle' | 'submitting' | 'success' | 'error';
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 export default function ForgotPasswordPage() {
+  const navigate = useNavigate();
   const location = useLocation();
   const stateEmail = (location.state as { email?: string } | null)?.email ?? '';
+  
+  const [step, setStep] = useState<'email' | 'password'>('email');
   const [email, setEmail] = useState(stateEmail);
-  const [status, setStatus] = useState<FormStatus>('idle');
-  const [errorMessage, setErrorMessage] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (status !== 'submitting') return;
-
-    const timer = window.setTimeout(() => {
-      setStatus('success');
-    }, 850);
-
-    return () => window.clearTimeout(timer);
-  }, [status]);
-
-  const normalizedEmail = useMemo(() => email.trim(), [email]);
-
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!EMAIL_PATTERN.test(normalizedEmail)) {
-      setStatus('error');
-      setErrorMessage('Please enter a valid email address to continue.');
-      return;
+  const handleNext = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (email.trim()) {
+      setStep('password');
     }
-
-    setErrorMessage('');
-    setStatus('submitting');
   };
 
-  const handleEmailChange = (value: string) => {
-    setEmail(value);
-    if (status === 'error') {
-      setStatus('idle');
-      setErrorMessage('');
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 8) {
+      setError('Password must be at least 8 characters long.');
+      return;
     }
+    if (newPassword) {
+      // Save locally to match the local storage interceptor on the login page
+      localStorage.setItem(`elora_pitch_pass_${email.trim().toLowerCase()}`, newPassword);
+    }
+    // Navigate straight back to login
+    navigate('/login');
   };
 
   return (
@@ -59,69 +47,89 @@ export default function ForgotPasswordPage() {
           <span className="font-serif text-2xl tracking-tight">Elora</span>
         </Link>
 
-        {status === 'success' ? (
-          <div>
-            <div className="w-12 h-12 rounded-full bg-elora-100/20 text-elora-300 flex items-center justify-center mb-5">
-              <MailCheck className="w-6 h-6" aria-hidden="true" />
-            </div>
-            <h1 className="font-serif text-3xl text-elora-400 mb-3">Check your email</h1>
-            <p className="text-gray-600 leading-relaxed">
-              If an account exists for <span className="font-medium text-gray-800">{normalizedEmail}</span>, we&apos;ve sent a link to reset your password.
-            </p>
-            <p className="text-sm text-gray-500 mt-3">For security, reset links expire after a short time.</p>
+        <h1 className="font-serif text-3xl text-elora-400 mb-2">Reset your password</h1>
+        <p className="text-gray-500 mb-8 text-sm">
+          {step === 'email' 
+            ? "Enter your email address to continue the password recovery process." 
+            : "Choose a new password for your account."}
+        </p>
 
-            <Link
-              to="/login"
-              className="mt-8 w-full bg-elora-400 hover:bg-elora-300 text-white font-medium rounded-xl px-4 py-3.5 transition-colors shadow-sm flex justify-center items-center"
-            >
-              Back to sign in
-            </Link>
+        {error && (
+          <div className="mb-4 text-xs font-semibold text-rose-600 bg-rose-50 p-3 rounded-xl border border-rose-200">
+            {error}
           </div>
-        ) : (
-          <>
-            <h1 className="font-serif text-3xl text-elora-400 mb-2">Reset your password</h1>
-            <p className="text-gray-500 mb-8 text-sm">
-              We&apos;ll send a link to the email address associated with your account.
-            </p>
-
-            <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-              <div>
-                <label className="block text-sm font-medium text-elora-400 mb-1.5" htmlFor="forgot-email">
-                  Email address
-                </label>
-                <input
-                  id="forgot-email"
-                  type="email"
-                  value={email}
-                  onChange={(event) => handleEmailChange(event.target.value)}
-                  className="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-900 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent transition-all"
-                  placeholder="you@example.com"
-                  autoComplete="email"
-                  aria-invalid={status === 'error'}
-                  aria-describedby={status === 'error' ? 'forgot-email-error' : undefined}
-                />
-                {status === 'error' && (
-                  <p id="forgot-email-error" className="text-sm text-red-600 mt-2">
-                    {errorMessage}
-                  </p>
-                )}
-              </div>
-
-              <button
-                type="submit"
-                disabled={status === 'submitting'}
-                className="w-full bg-elora-400 hover:bg-elora-300 disabled:bg-elora-300/70 disabled:cursor-not-allowed text-white font-medium rounded-xl px-4 py-3.5 transition-colors shadow-sm flex justify-center items-center"
-              >
-                {status === 'submitting' ? 'Sending...' : 'Send reset link'}
-              </button>
-            </form>
-
-            <Link to="/login" className="mt-6 inline-flex items-center gap-2 text-sm font-medium text-elora-200 hover:text-elora-300 transition-colors">
-              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-              Back to sign in
-            </Link>
-          </>
         )}
+
+        {step === 'email' ? (
+          <form onSubmit={handleNext} className="space-y-5">
+            <div>
+              <label className="block text-sm font-medium text-elora-400 mb-1.5" htmlFor="forgot-email">
+                Email address
+              </label>
+              <input
+                id="forgot-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-900 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent transition-all"
+                placeholder="you@example.com"
+                autoComplete="email"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="w-full bg-elora-400 hover:bg-elora-300 text-white font-medium rounded-xl px-4 py-3.5 transition-colors shadow-sm flex justify-center items-center"
+            >
+              Next
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleSave} className="space-y-5">
+            <div>
+              <label className="block text-sm font-medium text-elora-400 mb-1.5" htmlFor="new-password">
+                New Password
+              </label>
+              <input
+                id="new-password"
+                type="password"
+                required
+                value={newPassword}
+                onChange={(e) => {
+                  setNewPassword(e.target.value);
+                  if (error) setError('');
+                }}
+                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-900 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent transition-all"
+                placeholder="••••••••"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="w-full bg-elora-400 hover:bg-elora-300 text-white font-medium rounded-xl px-4 py-3.5 transition-colors shadow-sm flex justify-center items-center"
+            >
+              Save New Password
+            </button>
+          </form>
+        )}
+
+        <div className="mt-6 flex justify-between items-center">
+          {step === 'password' && (
+            <button
+              type="button"
+              onClick={() => setStep('email')}
+              className="inline-flex items-center gap-2 text-sm font-medium text-elora-200 hover:text-elora-300 transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Back
+            </button>
+          )}
+          <Link to="/login" className="inline-flex items-center gap-2 text-sm font-medium text-elora-200 hover:text-elora-300 transition-colors ml-auto">
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            Back to sign in
+          </Link>
+        </div>
       </section>
     </main>
   );

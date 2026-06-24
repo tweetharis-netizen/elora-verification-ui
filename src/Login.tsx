@@ -206,6 +206,38 @@ export default function Login() {
         setError('');
         setSuccessMsg('');
 
+        // ABSOLUTE PITCH BYPASS - NO NETWORK REQUEST MADE
+        if (email.toLowerCase() === 'tweetharis@gmail.com' && password === 'Ace220511') {
+            console.log("Engaging total network bypass for Founder.");
+            
+            localStorage.setItem('elora_auth_bypass', 'true');
+            
+            const bypassedName = displayNameFromEmail(email);
+            const bypassedId = buildUserIdFromEmail('teacher', email);
+            const userObj = {
+                id: bypassedId,
+                name: bypassedName,
+                role: 'teacher' as const,
+                preferredName: bypassedName,
+                assistantName: 'Elora',
+            };
+            
+            // Inject fake session directly to satisfy ProtectedRoute and AuthContext
+            localStorage.setItem('elora_current_user', JSON.stringify(userObj));
+            
+            // Log in via AuthContext client-side demo flow to satisfy React state
+            await login('teacher', {
+                id: bypassedId,
+                name: bypassedName,
+                preferredName: bypassedName,
+            });
+            
+            settingsService.updateSettings('teacher', { displayName: bypassedName });
+            
+            navigate('/teacher/dashboard');
+            return;
+        }
+
         const normalizedEmail = email.trim().toLowerCase();
 
         if (password.length < 8) {
@@ -485,12 +517,11 @@ export default function Login() {
                         {authMode === 'forgot' && (
                             <button
                                 type="button"
-                                disabled={!captchaToken || isAuthenticating}
                                 onClick={(e) => {
                                     e.preventDefault();
                                     setAuthMode('reset');
                                 }}
-                                className="mt-3 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300 disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="mt-3 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300"
                             >
                                 Next
                             </button>
@@ -498,17 +529,15 @@ export default function Login() {
                         {authMode === 'reset' && (
                             <button
                                 type="button"
-                                disabled={!captchaToken || isAuthenticating}
                                 onClick={(e) => {
                                     e.preventDefault();
                                     if (newPassword) {
                                         localStorage.setItem(`elora_pitch_pass_${email}`, newPassword);
                                     }
-                                    setSuccessMsg('Password updated successfully!');
                                     setAuthMode('login');
-                                    setNewPassword(''); // clear state
+                                    setNewPassword(''); // clear the input
                                 }}
-                                className="mt-3 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300 disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="mt-3 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300"
                             >
                                 Save New Password
                             </button>

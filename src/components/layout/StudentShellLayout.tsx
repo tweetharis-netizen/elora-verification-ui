@@ -13,6 +13,7 @@ import { demoStudentName } from '@/demo/demoStudentScenarioA';
 import { settingsService } from '@/services/settingsService';
 import { useEloraTheme } from '@/theme/ThemeProvider';
 import { SignOutModal } from '@/components/auth/SignOutModal';
+import { GlobalCopilot } from './GlobalCopilot';
 
 type NavItemConfig = {
   id: string;
@@ -300,6 +301,9 @@ export default function StudentShellLayout() {
       ), [theme.appBgMuted, displayName, initials, setIsMobileMenuOpen])}
       
       <SignOutModal isOpen={isSignOutOpen} onClose={() => setIsSignOutOpen(false)} />
+      
+      {/* Global Copilot Drawer */}
+      <GlobalCopilot role="student" />
     </div>
   );
 }

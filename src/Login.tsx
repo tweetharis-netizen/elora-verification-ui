@@ -263,7 +263,14 @@ export default function Login() {
             }
 
             const user = data.user;
-            const userRole = (user?.user_metadata?.role as UserRole) || selectedRole;
+            
+            // ── Fetch dynamic role ──
+            const { data: dbUser } = await supabase
+                .from('users')
+                .select('role')
+                .eq('id', user.id)
+                .single();
+            const userRole = (dbUser?.role as UserRole) || 'student';
             const userName = user?.user_metadata?.name || fallbackName;
 
             const elapsed = Date.now() - startTime;
@@ -277,7 +284,7 @@ export default function Login() {
                 preferredName: userName,
             });
             settingsService.updateSettings(userRole, { displayName: userName });
-            navigate(DASHBOARD_PATHS[userRole], { replace: true });
+            navigate(`/dashboard/${userRole}`, { replace: true });
         } catch (err: any) {
             setIsAuthenticating(false);
             const msg = err.message || '';

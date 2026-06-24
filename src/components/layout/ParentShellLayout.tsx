@@ -11,6 +11,7 @@ import { settingsService } from '@/services/settingsService';
 import { EloraLogo } from '@/components/EloraLogo';
 import { AuthGate } from '@/components/auth/AuthGate';
 import { useEloraTheme } from '@/theme/ThemeProvider';
+import { GlobalCopilot } from './GlobalCopilot';
 
 type ParentNavItem = {
   id: string;
@@ -294,6 +295,9 @@ export default function ParentShellLayout() {
           </div>
         </main>
       ), [theme.appBgMuted, parentName, parentInitials, setIsMobileMenuOpen])}
+      
+      {/* Global Copilot Drawer */}
+      <GlobalCopilot role="parent" />
     </div>
   );
 }

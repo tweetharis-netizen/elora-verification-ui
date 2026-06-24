@@ -13,6 +13,7 @@ import { SignOutModal } from '@/components/auth/SignOutModal';
 import { demoTeacherName } from '@/demo/demoTeacherScenarioA';
 import { settingsService } from '@/services/settingsService';
 import { useEloraTheme } from '@/theme/ThemeProvider';
+import { GlobalCopilot } from './GlobalCopilot';
 
 type NavItemConfig = {
   id: string;
@@ -313,6 +314,9 @@ export default function TeacherShellLayout() {
       ), [isTeacherCopilotFullMode, theme.appBgMuted, displayName, initials, setIsMobileMenuOpen])}
 
       <SignOutModal isOpen={isSignOutOpen} onClose={() => setIsSignOutOpen(false)} />
+      
+      {/* Global Copilot Drawer */}
+      <GlobalCopilot role="teacher" />
     </div>
   );
 }

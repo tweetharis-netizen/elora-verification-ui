@@ -33,7 +33,8 @@ import {
     Sparkles,
     Menu,
     Plus,
-    Zap
+    Zap,
+    MonitorPlay
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -988,7 +989,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
 
     // Keep dashboard resilient if any unsupported page id is set.
     React.useEffect(() => {
-        const validPages = ['overview', 'children', 'progress', 'assignments', 'messages'];
+        const validPages = ['overview', 'children', 'progress', 'assignments', 'messages', 'settings', 'library'];
         if (!validPages.includes(activePage)) {
             setActivePage('overview');
         }
@@ -1142,6 +1143,19 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                             </button>
                         )}
 
+                        <SidebarItem
+                            icon={MonitorPlay}
+                            label="Library"
+                            active={activePage === 'library'}
+                            onClick={() => {
+                                setIsMobileMenuOpen(false);
+                                navigate(isDemo ? '/parent/demo/library' : '/parent/library');
+                                setActivePage('library');
+                            }}
+                            collapsed={!isSidebarOpen}
+                            theme={sidebarTheme}
+                            className={isSidebarOpen ? "justify-center" : ""}
+                        />
                         <SidebarItem
                             icon={Settings}
                             label="Settings"

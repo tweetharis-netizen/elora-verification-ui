@@ -43,8 +43,10 @@ import {
     Flame,
     CalendarDays,
     Users,
-    Plus
-, SlidersHorizontal} from 'lucide-react';
+    Plus,
+    SlidersHorizontal,
+    MonitorPlay
+} from 'lucide-react';
 import {
     BarChart,
     Bar,
@@ -235,7 +237,7 @@ export default function StudentDashboardPage({
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const sidebarTheme = getRoleSidebarTheme('student');
     const { theme } = useEloraTheme();
-    const [activeTab, setActiveTab] = useState<'dashboard' | 'assignments' | 'classes' | 'settings'>(initialTab);
+    const [activeTab, setActiveTab] = useState<'dashboard' | 'assignments' | 'classes' | 'settings' | 'library'>(initialTab);
     const [activeClassFilter, setActiveClassFilter] = useState<string | null>(null);
     const [assignmentStatusFilter, setAssignmentStatusFilter] = useState<'all' | 'overdue' | 'in_progress' | 'not_started' | 'completed'>('all');
     const { data: rosterStudentClasses, refetch: refetchStudentClasses } = useStudentClasses();
@@ -1154,6 +1156,19 @@ export default function StudentDashboardPage({
                                 <PanelLeftOpen size={22} className="group-hover:scale-110 transition-transform" />
                             </button>
                         )}
+
+                        <SidebarItem
+                            icon={MonitorPlay}
+                            label="Library"
+                            active={activeTab === 'library'}
+                            onClick={() => {
+                                navigate(isDemo ? '/student/demo/library' : '/student/library');
+                                setActiveTab('library');
+                            }}
+                            collapsed={!isSidebarOpen}
+                            theme={sidebarTheme}
+                            className={!isSidebarOpen ? "justify-center" : ""}
+                        />
 
                         <SidebarItem
                             icon={Settings}

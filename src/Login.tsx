@@ -456,8 +456,8 @@ export default function Login() {
                             className="mt-3 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             {authMode === 'login' && "Enter your space"}
-                            {authMode === 'forgot' && "Continue to Reset"}
-                            {authMode === 'reset' && "Reset Password"}
+                            {authMode === 'forgot' && "Next"}
+                            {authMode === 'reset' && "Save"}
                         </button>
                         
                         {authMode !== 'login' && (

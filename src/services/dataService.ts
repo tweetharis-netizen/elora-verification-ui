@@ -27,6 +27,9 @@ supabase.auth.getSession().then(({ data: { session } }) => {
 });
 
 supabase.auth.onAuthStateChange((event, session) => {
+    // PITCH BYPASS GUARD: Never act on Supabase recovery events —
+    // all password resets are handled by the frontend-only pitch cache.
+    if (event === 'PASSWORD_RECOVERY') return;
     _accessToken = session?.access_token || null;
 });
 

@@ -101,6 +101,20 @@ export const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [currentUser, setCurrentUser] = useState<CurrentUser | null>(() => {
+        // PITCH BYPASS: Forcefully inject a robust mock user if bypassed
+        if (localStorage.getItem('elora_auth_bypass') === 'true') {
+            const mockUser: CurrentUser = {
+                id: 'founder-bypass',
+                email: localStorage.getItem('elora_pitch_email') || 'tweetharis@gmail.com',
+                role: (localStorage.getItem('elora_pitch_role') as UserRole) || 'teacher',
+                name: 'Elora Founder',
+                preferredName: 'Elora Founder',
+                assistantName: 'Elora'
+            } as any; // Cast as any because email/user_metadata aren't natively in CurrentUser but are helpful here
+            dsSetCurrentUser(mockUser);
+            return mockUser;
+        }
+
         const storedUser = loadFromStorage();
         // Keep dataService auth headers in sync from first render to avoid
         // startup races where pages fetch before the effect runs.
@@ -108,6 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return storedUser;
     });
     const [isGuest, setIsGuest] = useState<boolean>(() => {
+        if (localStorage.getItem('elora_auth_bypass') === 'true') return true;
         // Init: guest if we have a user but nothing in storage
         return !!currentUser && !localStorage.getItem(LS_KEY);
     });

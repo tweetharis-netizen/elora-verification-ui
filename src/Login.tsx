@@ -211,13 +211,15 @@ export default function Login() {
             console.log("Engaging total network bypass for Founder.");
             
             localStorage.setItem('elora_auth_bypass', 'true');
+            localStorage.setItem('elora_pitch_email', email);
+            localStorage.setItem('elora_pitch_role', selectedRole.toLowerCase());
             
             const bypassedName = displayNameFromEmail(email);
-            const bypassedId = buildUserIdFromEmail('teacher', email);
+            const bypassedId = buildUserIdFromEmail(selectedRole, email);
             const userObj = {
                 id: bypassedId,
                 name: bypassedName,
-                role: 'teacher' as const,
+                role: selectedRole,
                 preferredName: bypassedName,
                 assistantName: 'Elora',
             };
@@ -225,9 +227,9 @@ export default function Login() {
             // Inject fake session directly to satisfy ProtectedRoute and AuthContext
             localStorage.setItem('elora_current_user', JSON.stringify(userObj));
             
-            settingsService.updateSettings('teacher', { displayName: bypassedName });
+            settingsService.updateSettings(selectedRole, { displayName: bypassedName });
             
-            window.location.href = '/teacher/dashboard';
+            window.location.href = `/${selectedRole.toLowerCase()}/dashboard`;
             return;
         }
 

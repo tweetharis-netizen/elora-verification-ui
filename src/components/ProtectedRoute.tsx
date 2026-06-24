@@ -38,22 +38,25 @@ export default function ProtectedRoute({ children, allowedRole }: ProtectedRoute
     }
 
     if (!isVerified) {
-        // Not logged in → render 403 inline
+        // Not logged in → render 403 Tines-inspired UI
         return (
-            <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900 p-4">
-                <div className="max-w-md w-full bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 p-8 text-center">
+            <div className="min-h-screen bg-[#2D213F] flex items-center justify-center p-4">
+                <div className="bg-white rounded-2xl shadow-xl max-w-md w-full text-center p-8">
                     <div className="flex justify-center mb-6">
-                        <Lock className="w-16 h-16 text-slate-400 animate-pulse" />
+                        <Lock className="w-16 h-16 text-gray-300" />
                     </div>
-                    <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-4">
-                        Access Restricted. Please log in to view this secure environment.
+                    <h2 className="text-2xl font-bold text-gray-900 mb-2">
+                        Access Restricted
                     </h2>
-                    <Link
-                        to="/"
-                        className="inline-block px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors"
+                    <p className="text-gray-600 mb-8">
+                        You must be logged in with verified credentials to view this space.
+                    </p>
+                    <button
+                        onClick={() => window.location.href = '/login'}
+                        className="inline-block w-full px-6 py-3 bg-[#2D213F] hover:bg-[#3d2d55] text-white font-semibold rounded-lg transition-colors"
                     >
                         Return to Login
-                    </Link>
+                    </button>
                 </div>
             </div>
         );

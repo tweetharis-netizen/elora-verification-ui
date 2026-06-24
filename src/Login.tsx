@@ -208,40 +208,6 @@ export default function Login() {
 
         const normalizedEmail = email.trim().toLowerCase();
 
-        if (authMode === 'forgot') {
-            setAuthMode('reset');
-            setSuccessMsg('Enter your new password.');
-            return;
-        }
-
-        if (authMode === 'reset') {
-            if (newPassword !== confirmPassword) {
-                setError('Passwords do not match.');
-                return;
-            }
-            if (newPassword.length < 8) {
-                setError('Password must be at least 8 characters long.');
-                return;
-            }
-            
-            // Demo bypass for instant reset without email verification
-            setIsAuthenticating(true);
-            try {
-                // Simulate network delay for realism
-                await new Promise(r => setTimeout(r, 800));
-                setSuccessMsg('Password updated!');
-                setAuthMode('login');
-                setPassword('');
-                setNewPassword('');
-                setConfirmPassword('');
-            } catch (err: any) {
-                setError(err.message || 'Failed to reset password.');
-            } finally {
-                setIsAuthenticating(false);
-            }
-            return;
-        }
-
         if (password.length < 8) {
             setError('Password must be at least 8 characters long.');
             return;
@@ -462,15 +428,62 @@ export default function Login() {
                             />
                         </div>
 
-                        <button
-                            type="submit"
-                            disabled={!captchaToken || isAuthenticating}
-                            className="mt-3 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300 disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                            {authMode === 'login' && "Enter your space"}
-                            {authMode === 'forgot' && "Next"}
-                            {authMode === 'reset' && "Save"}
-                        </button>
+                        {authMode === 'login' && (
+                            <button
+                                type="submit"
+                                disabled={!captchaToken || isAuthenticating}
+                                className="mt-3 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                Enter your space
+                            </button>
+                        )}
+                        {authMode === 'forgot' && (
+                            <button
+                                type="button"
+                                disabled={!captchaToken || isAuthenticating}
+                                onClick={(e) => {
+                                    e.preventDefault();
+                                    setAuthMode('reset');
+                                    setSuccessMsg('Enter your new password.');
+                                }}
+                                className="mt-3 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                Next
+                            </button>
+                        )}
+                        {authMode === 'reset' && (
+                            <button
+                                type="button"
+                                disabled={!captchaToken || isAuthenticating}
+                                onClick={async (e) => {
+                                    e.preventDefault();
+                                    if (newPassword !== confirmPassword) {
+                                        setError('Passwords do not match.');
+                                        return;
+                                    }
+                                    if (newPassword.length < 8) {
+                                        setError('Password must be at least 8 characters long.');
+                                        return;
+                                    }
+                                    setIsAuthenticating(true);
+                                    try {
+                                        await new Promise(r => setTimeout(r, 800));
+                                        setSuccessMsg('Password updated!');
+                                        setAuthMode('login');
+                                        setPassword('');
+                                        setNewPassword('');
+                                        setConfirmPassword('');
+                                    } catch (err: any) {
+                                        setError(err.message || 'Failed to reset password.');
+                                    } finally {
+                                        setIsAuthenticating(false);
+                                    }
+                                }}
+                                className="mt-3 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                Save
+                            </button>
+                        )}
                         
                         {authMode !== 'login' && (
                             <button

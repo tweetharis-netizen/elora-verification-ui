@@ -159,6 +159,8 @@ export default function Login() {
     const [error, setError] = useState('');
     const [successMsg, setSuccessMsg] = useState('');
     const [showPassword, setShowPassword] = useState(false);
+    
+    // Pitch-bypass password reset UI state
     const [authMode, setAuthMode] = useState<'login' | 'forgot' | 'reset'>('login');
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');

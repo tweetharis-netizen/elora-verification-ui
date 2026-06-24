@@ -227,7 +227,7 @@ export default function Login() {
             try {
                 // Simulate network delay for realism
                 await new Promise(r => setTimeout(r, 800));
-                setSuccessMsg('Password reset successfully. You can now log in.');
+                setSuccessMsg('Password updated!');
                 setAuthMode('login');
                 setPassword('');
                 setNewPassword('');

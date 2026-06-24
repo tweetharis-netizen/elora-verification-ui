@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { BarChart2, ChevronLeft, ChevronRight, FileText, LayoutDashboard, LogOut, MessageSquare, Settings, Sparkles, Users, X, CalendarDays, MonitorPlay } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
 import { useDemoMode } from '@/hooks/useDemoMode';
@@ -244,17 +244,14 @@ export default function ParentShellLayout() {
 
         <div className={`mt-auto space-y-3 border-t border-slate-200/70 px-3 py-3 ${sidebarTheme.footerBorder}`}>
           <div className="space-y-1.5 pt-1">
-            {!isDemoMode && (
-              <button
-                type="button"
-                onClick={() => navigate(isDemo ? '/parent/demo/library' : '/parent/library')}
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
-                title={!isSidebarOpen ? 'Library' : undefined}
-              >
-                <MonitorPlay size={18} className="shrink-0" />
-                {isSidebarOpen && <span className="whitespace-nowrap">Library</span>}
-              </button>
-            )}
+            <NavLink
+              to="/parent/library"
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+              title={!isSidebarOpen ? 'Library' : undefined}
+            >
+              <MonitorPlay size={18} className="shrink-0" />
+              {isSidebarOpen && <span className="whitespace-nowrap">Library</span>}
+            </NavLink>
 
             <button
               type="button"

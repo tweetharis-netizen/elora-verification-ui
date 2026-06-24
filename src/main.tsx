@@ -5,19 +5,32 @@ import posthog from 'posthog-js';
 import { PostHogProvider } from 'posthog-js/react';
 import { AuthProvider } from './auth/AuthContext';
 import App from './App.tsx';
+import ErrorBoundary from './components/ErrorBoundary';
 import './index.css';
+
+window.addEventListener('error', (event) => {
+  document.body.innerHTML = `
+    <div style="background:#2D213F; color:white; padding:2rem; font-family:sans-serif; min-height:100vh;">
+      <h1 style="color:#ff6b6b;">FATAL REACT CRASH</h1>
+      <p>The app failed to mount. Here is the raw error:</p>
+      <pre style="background:#1a1025; padding:1rem; border-radius:8px; overflow-x:auto;">${event.error?.stack || event.message}</pre>
+    </div>
+  `;
+});
 
 posthog.init(import.meta.env.VITE_POSTHOG_KEY, { api_host: import.meta.env.VITE_POSTHOG_HOST });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <PostHogProvider client={posthog}>
-      <BrowserRouter>
-        {/* AuthProvider wraps the whole app so all routes can access auth state */}
-        <AuthProvider>
-          <App />
-        </AuthProvider>
-      </BrowserRouter>
-    </PostHogProvider>
+    <ErrorBoundary>
+      <PostHogProvider client={posthog}>
+        <BrowserRouter>
+          {/* AuthProvider wraps the whole app so all routes can access auth state */}
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </BrowserRouter>
+      </PostHogProvider>
+    </ErrorBoundary>
   </StrictMode>,
 );

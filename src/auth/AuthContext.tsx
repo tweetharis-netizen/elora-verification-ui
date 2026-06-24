@@ -233,6 +233,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         },
     };
 
+    if (localStorage.getItem('elora_auth_bypass') === 'true') {
+        // Force render children immediately to unblock the tree
+        return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+    }
+
     return (
         <AuthContext.Provider value={value}>
             {children}

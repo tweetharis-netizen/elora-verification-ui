@@ -280,10 +280,13 @@ export default function Login() {
             navigate(DASHBOARD_PATHS[userRole], { replace: true });
         } catch (err: any) {
             setIsAuthenticating(false);
-            if (err.message === 'Failed to fetch' || err.message?.includes('Failed to fetch')) {
-                setError('Database connection failed. Please check your .env variables (VITE_SUPABASE_URL).');
+            const msg = err.message || '';
+            if (msg.toLowerCase().includes('fetch') || msg.toLowerCase().includes('network')) {
+                setError('CRITICAL: Cannot reach Supabase. Ensure VITE_SUPABASE_URL is set and database is active.');
+            } else if (msg.includes('Invalid login credentials')) {
+                setError('Invalid email or password. Please try again.');
             } else {
-                setError(err.message || 'Authentication failed. Please check your credentials.');
+                setError(msg);
             }
         }
     };

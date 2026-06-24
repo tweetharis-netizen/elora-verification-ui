@@ -490,13 +490,15 @@ export default function Login() {
                             </div>
                         )}
 
-                        <div className="flex justify-center my-3">
-                            <Turnstile
-                                siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY || "1x00000000000000000000AA"}
-                                onSuccess={(token) => setCaptchaToken(token)}
-                                options={{ theme: 'light' }}
-                            />
-                        </div>
+                        {authMode === 'login' && (
+                            <div className="flex justify-center my-3">
+                                <Turnstile
+                                    siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY || "1x00000000000000000000AA"}
+                                    onSuccess={(token) => setCaptchaToken(token)}
+                                    options={{ theme: 'light' }}
+                                />
+                            </div>
+                        )}
 
                         {authMode === 'login' && (
                             <button

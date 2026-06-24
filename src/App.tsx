@@ -813,6 +813,21 @@ const Home = () => {
 export default function App() {
   const { role } = useAuth();
 
+  // PITCH BYPASS: Intercept any Supabase PASSWORD_RECOVERY deep-link.
+  // When the user clicks a real Supabase reset-password email, Supabase
+  // redirects back to the app with #access_token=...&type=recovery in the
+  // URL hash. We immediately strip the hash and send them to our own
+  // frontend-only /forgot-password page so the Supabase-hosted recovery UI
+  // NEVER renders.
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (hash && hash.includes('type=recovery')) {
+      // Clear the dangerous hash so Supabase's client SDK can't act on it
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      // Redirect to our frontend-only pitch password reset page
+      window.location.replace('/forgot-password');
+    }
+  }, []);
 
   return (
     <ThemeProvider role={role}>

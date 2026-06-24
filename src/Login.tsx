@@ -201,7 +201,7 @@ export default function Login() {
         return words.map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
     };
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
         setSuccessMsg('');
@@ -221,29 +221,38 @@ export default function Login() {
         const startTime = Date.now();
 
         try {
+            // 1. Strict Auth Verification (Works for ANY registered user)
             const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
                 email: normalizedEmail,
                 password,
             });
 
-            if (authError) {
-                setIsAuthenticating(false);
-                setError(authError?.message || "Unknown error");
-                return;
-            }
+            if (authError) throw authError;
+            if (!authData.user) throw new Error("Authentication failed.");
 
             const user = authData.user;
-            
-            // ── Fetch dynamic role ──
             const userName = user?.user_metadata?.name || fallbackName;
 
-            // Seamless pitch routing
-            let userRole: UserRole = 'student';
-            if (normalizedEmail === 'tweetharis@gmail.com' || normalizedEmail.includes('teacher')) {
-                userRole = 'teacher';
-            } else if (normalizedEmail.includes('parent')) {
-                userRole = 'parent';
+            // 2. Safe Dynamic Role Fetch
+            let targetDashboard = 'student'; // Failsafe default
+
+            try {
+                const { data: roleData, error: roleError } = await supabase
+                    .from('users')
+                    .select('role')
+                    .eq('id', user.id)
+                    .single();
+
+                if (roleData?.role) {
+                    targetDashboard = roleData.role.toLowerCase();
+                } else if (roleError) {
+                    console.warn("Role fetch returned an error:", roleError.message);
+                }
+            } catch (dbErr) {
+                console.warn("Could not reach users table. RLS or network issue.");
             }
+
+            const userRole = targetDashboard as UserRole;
 
             const elapsed = Date.now() - startTime;
             if (elapsed < 1800) {
@@ -256,10 +265,12 @@ export default function Login() {
                 preferredName: userName,
             });
             settingsService.updateSettings(userRole, { displayName: userName });
-            navigate(`/dashboard/${userRole}`, { replace: true });
+
+            // 3. Route to the exact dashboard
+            navigate(`/${targetDashboard}/dashboard`);
         } catch (err: any) {
             setIsAuthenticating(false);
-            setError(err?.message || "Unknown error");
+            setError(err.message || "Invalid email or password.");
         }
     };
 
@@ -296,7 +307,7 @@ export default function Login() {
                         </div>
                     )}
 
-                    <form onSubmit={handleSubmit} className="space-y-4">
+                    <form onSubmit={handleLogin} className="space-y-4">
                         {/* Role selector - determines which dashboard to land on */}
                         {authMode === 'login' && (
                             <div>
@@ -458,7 +469,7 @@ export default function Login() {
                                 }}
                                 className="mt-3 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
-                                Save
+                                Save New Password
                             </button>
                         )}
                         

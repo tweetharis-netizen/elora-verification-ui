@@ -255,14 +255,7 @@ export default function Login() {
             navigate(`/dashboard/${userRole}`, { replace: true });
         } catch (err: any) {
             setIsAuthenticating(false);
-            const msg = err.message || '';
-            if (msg.toLowerCase().includes('fetch') || msg.toLowerCase().includes('network')) {
-                setError('CRITICAL: Cannot reach Supabase. Ensure VITE_SUPABASE_URL is set and database is active.');
-            } else if (msg.includes('Invalid login credentials')) {
-                setError('Invalid email or password. Please try again.');
-            } else {
-                setError(msg);
-            }
+            setError(err?.message || "Invalid email or password. Please try again.");
         }
     };
 

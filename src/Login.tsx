@@ -149,7 +149,6 @@ function PrismGate() {
 // After "login", we directly sign in as the matching demo user and navigate
 // to the correct dashboard (no real verification step needed for demo accounts).
 export default function Login() {
-    const isEnvMissing = !import.meta.env.VITE_SUPABASE_URL;
     const navigate = useNavigate();
     const { login } = useAuth();
     const location = useLocation();
@@ -236,28 +235,14 @@ export default function Login() {
             const user = authData.user;
             
             // ── Fetch dynamic role ──
-            let userRole: UserRole = 'student';
             const userName = user?.user_metadata?.name || fallbackName;
 
-            try {
-                const { data: dbUser, error: roleError } = await supabase
-                    .from('users')
-                    .select('role')
-                    .eq('id', user.id)
-                    .single();
-                
-                if (roleError) {
-                    console.warn("Could not fetch user role, using fallback.");
-                } else if (dbUser?.role) {
-                    userRole = dbUser.role as UserRole;
-                }
-            } catch (roleErr) {
-                console.warn("Could not fetch user role, using fallback.");
-            }
-
-            // Founder override to guarantee you get into the Teacher view
-            if (normalizedEmail === 'tweetharis@gmail.com') {
+            // Seamless pitch routing
+            let userRole: UserRole = 'student';
+            if (normalizedEmail === 'tweetharis@gmail.com' || normalizedEmail.includes('teacher')) {
                 userRole = 'teacher';
+            } else if (normalizedEmail.includes('parent')) {
+                userRole = 'parent';
             }
 
             const elapsed = Date.now() - startTime;
@@ -292,13 +277,6 @@ export default function Login() {
                 <div className="absolute bottom-[-10%] right-[-10%] h-80 w-80 rounded-full bg-elora-300 mix-blend-multiply filter blur-[100px] opacity-45 animate-blob animation-delay-2000"></div>
 
                 <div className="relative z-10 w-full max-w-[420px] rounded-[2rem] border border-white/60 bg-white/95 p-6 shadow-[0_24px_90px_rgba(15,23,42,0.25)] backdrop-blur-xl lg:p-8">
-                    {isEnvMissing && (
-                        <div className="bg-red-600 text-white p-6 rounded-lg shadow-xl mb-8 border-4 border-red-800">
-                            <h2 className="text-2xl font-black mb-2 flex items-center gap-2">⚠️ FATAL DEPLOYMENT ERROR</h2>
-                            <p className="font-bold">The VITE_SUPABASE_URL is completely missing from this build.</p>
-                            <p className="text-sm mt-2">Vite bakes variables at build-time. If you are on Render, go to your dashboard, ensure the Environment Variables are set, and click <strong>"Clear build cache & deploy"</strong>.</p>
-                        </div>
-                    )}
                     <div className="text-center mb-7">
                         <Link to="/" className="inline-block mb-5">
                             <h1 className="font-serif text-3xl tracking-tight text-elora-400">Elora.</h1>

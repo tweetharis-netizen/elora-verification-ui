@@ -15,6 +15,12 @@ interface ProtectedRouteProps {
 }
 
 export default function ProtectedRoute({ children, allowedRole }: ProtectedRouteProps) {
+    // PITCH BYPASS: Let the user through if the local override is set
+    if (localStorage.getItem('elora_auth_bypass') === 'true') {
+        if (children) return <>{children}</>;
+        return <Outlet />;
+    }
+
     const { isVerified, isAuthLoading, role } = useAuth();
     const location = useLocation();
 

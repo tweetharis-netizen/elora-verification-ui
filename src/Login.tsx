@@ -225,16 +225,9 @@ export default function Login() {
             // Inject fake session directly to satisfy ProtectedRoute and AuthContext
             localStorage.setItem('elora_current_user', JSON.stringify(userObj));
             
-            // Log in via AuthContext client-side demo flow to satisfy React state
-            await login('teacher', {
-                id: bypassedId,
-                name: bypassedName,
-                preferredName: bypassedName,
-            });
-            
             settingsService.updateSettings('teacher', { displayName: bypassedName });
             
-            navigate('/teacher/dashboard');
+            window.location.href = '/teacher/dashboard';
             return;
         }
 

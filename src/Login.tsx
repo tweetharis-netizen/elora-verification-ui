@@ -227,7 +227,9 @@ export default function Login() {
             });
 
             if (authError) {
-                throw authError;
+                setIsAuthenticating(false);
+                setError("Invalid email or password. Please try again.");
+                return;
             }
 
             const user = authData.user;
@@ -244,12 +246,17 @@ export default function Login() {
                     .single();
                 
                 if (roleError) {
-                    console.error("Role fetch failed:", roleError);
+                    console.warn("Could not fetch user role, using fallback.");
                 } else if (dbUser?.role) {
                     userRole = dbUser.role as UserRole;
                 }
             } catch (roleErr) {
-                console.error("Role fetch exception:", roleErr);
+                console.warn("Could not fetch user role, using fallback.");
+            }
+
+            // Founder override to guarantee you get into the Teacher view
+            if (normalizedEmail === 'tweetharis@gmail.com') {
+                userRole = 'teacher';
             }
 
             const elapsed = Date.now() - startTime;
@@ -258,7 +265,7 @@ export default function Login() {
             }
 
             await login(userRole, {
-                id: user!.id,
+                id: user.id,
                 name: userName,
                 preferredName: userName,
             });
@@ -266,29 +273,7 @@ export default function Login() {
             navigate(`/dashboard/${userRole}`, { replace: true });
         } catch (err: any) {
             setIsAuthenticating(false);
-            
-            // If it's a network error, bypass the backend and force the login
-            if (err?.message?.toLowerCase().includes('fetch') || err?.message?.toLowerCase().includes('network')) {
-                console.warn("Network blocked. Engaging Prototype Fallback.");
-                
-                // Route dynamically based on what they typed in the email box
-                let fallbackRole: UserRole = 'student'; // default
-                if (normalizedEmail.toLowerCase().includes('teacher')) fallbackRole = 'teacher';
-                if (normalizedEmail.toLowerCase().includes('parent')) fallbackRole = 'parent';
-                
-                // Force auth state for the prototype
-                login(fallbackRole, {
-                    id: 'mock-user-id',
-                    name: fallbackRole === 'teacher' ? 'Ms. Davis' : fallbackRole === 'parent' ? 'Mr. Smith' : 'Alex',
-                    preferredName: fallbackRole === 'teacher' ? 'Ms. Davis' : fallbackRole === 'parent' ? 'Mr. Smith' : 'Alex',
-                });
-                
-                // Force navigate to the dashboard
-                navigate(`/dashboard/${fallbackRole}`, { replace: true });
-                return;
-            }
-            
-            setError(err?.message || "Invalid email or password. Please try again.");
+            setError(err?.message || "An unexpected error occurred. Please try again.");
         }
     };
 

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, ChevronLeft, ChevronRight, FileText, LayoutDashboard, LogOut, Settings, Sparkles, TrendingUp, X, CalendarDays } from 'lucide-react';
+import { BookOpen, Library, ChevronLeft, ChevronRight, FileText, LayoutDashboard, LogOut, Settings, Sparkles, TrendingUp, X, CalendarDays } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
 import { useDemoMode } from '@/hooks/useDemoMode';
 import { useSidebarState } from '@/hooks/useSidebarState';
@@ -119,7 +119,7 @@ export default function TeacherShellLayout() {
       {
         id: 'library',
         label: 'Library',
-        icon: BookOpen,
+        icon: Library,
         to: isDemo ? '/demo/teacher/library' : '/teacher/library',
         isActive: (p) => p.startsWith(isDemo ? '/demo/teacher/library' : '/teacher/library'),
       },

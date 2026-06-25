@@ -24,19 +24,6 @@ export function GlobalCopilot({ role }: GlobalCopilotProps) {
 
   return (
     <>
-      {/* Persistent Copilot FAB */}
-      <div className="fixed bottom-6 right-6 z-[80]">
-        <motion.button
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-          onClick={() => setIsCopilotOpen(true)}
-          className="flex h-14 w-14 items-center justify-center rounded-full bg-elora-400 text-white shadow-[0_8px_30px_rgb(0,0,0,0.12)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.2)] border border-white/10 transition-shadow"
-          aria-label="Open Elora Copilot"
-        >
-          <Sparkles className="h-6 w-6 text-accent-yellow" />
-        </motion.button>
-      </div>
-
       {/* Global Copilot Drawer */}
       <AnimatePresence>
         {isCopilotOpen && (

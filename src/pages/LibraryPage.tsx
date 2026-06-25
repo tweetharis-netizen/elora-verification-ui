@@ -308,9 +308,10 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
               <div className="relative pt-[56.25%]">
                 <iframe
                   className="absolute inset-0 w-full h-full"
-                  src={`https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0`}
-                  title={activeVideo.title}
-                  allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+                  src={`https://www.youtube.com/embed/${videoId.length === 11 ? videoId : getYouTubeId(videoId)}?rel=0&modestbranding=1&autoplay=1`}
+                  title="Elora Educational Player"
+                  frameBorder="0"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                   allowFullScreen
                 />
               </div>

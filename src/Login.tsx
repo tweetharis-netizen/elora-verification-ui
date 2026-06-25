@@ -228,8 +228,13 @@ export default function Login() {
             localStorage.setItem('elora_current_user', JSON.stringify(userObj));
             
             settingsService.updateSettings(selectedRole, { displayName: bypassedName });
-            
-            window.location.href = '/dashboard/teacher';
+
+            // Dispatch a storage event so AuthContext instantly picks up the bypass
+            // flag without requiring a hard reload
+            window.dispatchEvent(new Event('storage'));
+
+            // Soft navigate — preserves Framer Motion / CSS transition animations
+            navigate(`/${selectedRole.toLowerCase()}/dashboard`);
             return;
         }
 

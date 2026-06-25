@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useAuth } from '@/auth/AuthContext';
 import { mockLibraryContent, LibraryResource } from '@/data/mockLibraryContent';
-import { PlayCircle, X, MonitorPlay } from 'lucide-react';
+import { MonitorPlay, Search, X, Play } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface LibraryPageProps {
@@ -9,111 +9,333 @@ interface LibraryPageProps {
   embeddedInShell?: boolean;
 }
 
+// ─── YouTube helpers ──────────────────────────────────────────────────────────
+/**
+ * Accepts either a raw YouTube URL or a bare video ID.
+ * Returns the 11-char video ID, or null on failure.
+ */
+const getYouTubeId = (urlOrId: string): string | null => {
+  // If it's already an 11-char bare ID, return it directly
+  if (/^[a-zA-Z0-9_-]{11}$/.test(urlOrId)) return urlOrId;
+  const regExp =
+    /^.*(youtu\.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
+  const match = urlOrId.match(regExp);
+  return match && match[2].length === 11 ? match[2] : null;
+};
+
+const getThumbnailUrl = (ytId: string) =>
+  `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`;
+
+// ─── Role accent map ──────────────────────────────────────────────────────────
+const ROLE_ACCENT: Record<string, { ring: string; glow: string; badge: string }> = {
+  teacher: {
+    ring: 'ring-violet-400',
+    glow: 'shadow-[0_0_80px_rgba(139,92,246,0.35)]',
+    badge: 'bg-violet-50 text-violet-600 border border-violet-100',
+  },
+  student: {
+    ring: 'ring-teal-400',
+    glow: 'shadow-[0_0_80px_rgba(45,212,191,0.35)]',
+    badge: 'bg-teal-50 text-teal-600 border border-teal-100',
+  },
+  parent: {
+    ring: 'ring-amber-400',
+    glow: 'shadow-[0_0_80px_rgba(251,191,36,0.35)]',
+    badge: 'bg-amber-50 text-amber-600 border border-amber-100',
+  },
+};
+
 export default function LibraryPage({ role: propRole, embeddedInShell }: LibraryPageProps) {
   const { role: authRole } = useAuth();
-  const role = propRole || authRole || 'student';
+  const role = propRole ?? authRole ?? 'student';
+
   const [activeVideo, setActiveVideo] = useState<LibraryResource | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
 
-  const filterByCategory = (categories: string[]) => 
-    mockLibraryContent.filter(res => categories.includes(res.category));
+  const accent = ROLE_ACCENT[role] ?? ROLE_ACCENT.student;
 
-  const renderRow = (title: string, resources: LibraryResource[], roleColor: string) => (
-    <div className="mb-8">
-      <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-200 mb-4 mt-8">{title}</h2>
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-        {resources.map((res) => (
-          <div 
-            key={res.id}
-            onClick={() => setActiveVideo(res)}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm cursor-pointer hover:shadow-md transition-shadow group"
-          >
-            <div className="relative aspect-video bg-slate-100 rounded-lg overflow-hidden mb-4">
-              <img 
-                src={`https://img.youtube.com/vi/${res.yt_id}/maxresdefault.jpg`} 
-                alt={res.title}
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-              />
-              <div className="absolute inset-0 bg-black/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                <PlayCircle className="w-12 h-12 text-white/90" />
-              </div>
+  // ─── Filter data ─────────────────────────────────────────────────────────────
+  const filteredContent = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return mockLibraryContent;
+    return mockLibraryContent.filter(
+      (r) =>
+        r.title.toLowerCase().includes(q) ||
+        r.channel.toLowerCase().includes(q) ||
+        r.tags.some((t) => t.toLowerCase().includes(q)) ||
+        r.category.toLowerCase().includes(q),
+    );
+  }, [searchTerm]);
+
+  const filterByCategory = (cats: string[]) =>
+    filteredContent.filter((r) => cats.includes(r.category));
+
+  // ─── Row sections per role ────────────────────────────────────────────────────
+  const rowConfig: { title: string; categories: string[] }[] =
+    role === 'teacher'
+      ? [
+          { title: 'Class-Wide Remediation', categories: ['remediation'] },
+          { title: 'Lesson Plan Resources', categories: ['foundational'] },
+          { title: 'Advanced & Enrichment', categories: ['enrichment', 'advanced'] },
+        ]
+      : role === 'student'
+      ? [
+          { title: 'Recommended for You', categories: ['remediation'] },
+          { title: 'Deep Dive STEM', categories: ['enrichment', 'advanced'] },
+        ]
+      : [
+          { title: "Explain It Like I'm 5", categories: ['foundational'] },
+          { title: 'Dinner Table Starters', categories: ['enrichment'] },
+        ];
+
+  // ─── Card ─────────────────────────────────────────────────────────────────────
+  const VideoCard = ({ res }: { res: LibraryResource }) => {
+    const videoId = getYouTubeId(res.yt_id);
+    const thumb = videoId ? getThumbnailUrl(videoId) : undefined;
+    const hasError = imgErrors[res.id];
+
+    return (
+      <div
+        onClick={() => videoId && setActiveVideo(res)}
+        className={cn(
+          'group relative bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden',
+          'cursor-pointer transition-all duration-300 ease-out',
+          'hover:shadow-xl hover:-translate-y-1 hover:border-gray-200',
+          !videoId && 'opacity-60 cursor-not-allowed',
+        )}
+        role="button"
+        tabIndex={0}
+        aria-label={`Play ${res.title}`}
+        onKeyDown={(e) => e.key === 'Enter' && videoId && setActiveVideo(res)}
+      >
+        {/* ── Thumbnail ── */}
+        <div className="relative aspect-video bg-slate-100 overflow-hidden">
+          {thumb && !hasError ? (
+            <img
+              src={thumb}
+              alt={res.title}
+              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+              onError={() => setImgErrors((prev) => ({ ...prev, [res.id]: true }))}
+            />
+          ) : (
+            /* Fallback gradient placeholder */
+            <div className="w-full h-full bg-gradient-to-br from-slate-200 via-slate-100 to-slate-200 flex items-center justify-center">
+              <MonitorPlay className="w-10 h-10 text-slate-400" />
             </div>
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">{res.channel}</p>
-              <h4 className="font-sans text-base font-medium text-slate-800 dark:text-slate-100 line-clamp-2 leading-tight">{res.title}</h4>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {res.tags.map(tag => (
-                  <span key={tag} className="text-[10px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 px-2 py-1 rounded">
-                    {tag}
-                  </span>
-                ))}
-              </div>
+          )}
+
+          {/* Glassmorphism play overlay */}
+          <div
+            className={cn(
+              'absolute inset-0 flex items-center justify-center',
+              'opacity-0 group-hover:opacity-100 transition-opacity duration-300',
+              'bg-gradient-to-b from-black/10 via-black/30 to-black/50',
+            )}
+          >
+            <div
+              className={cn(
+                'flex items-center justify-center w-14 h-14 rounded-full',
+                'bg-white/20 backdrop-blur-md border border-white/40',
+                'shadow-[0_4px_24px_rgba(0,0,0,0.25)]',
+                'transition-transform duration-300 group-hover:scale-110',
+              )}
+            >
+              <Play className="w-6 h-6 text-white fill-white ml-1" />
             </div>
           </div>
-        ))}
-      </div>
-    </div>
-  );
 
-  let rows = null;
-  if (role === 'student') {
-    rows = (
-      <>
-        {renderRow("Recommended for You", filterByCategory(['remediation']), "hover:ring-2 hover:ring-teal-500")}
-        {renderRow("Deep Dive STEM", filterByCategory(['enrichment', 'advanced']), "hover:ring-2 hover:ring-teal-500")}
-      </>
+          {/* Duration / channel pill */}
+          <span
+            className={cn(
+              'absolute top-2.5 left-2.5 text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full',
+              'bg-black/40 backdrop-blur-sm text-white/90 border border-white/10',
+            )}
+          >
+            {res.channel}
+          </span>
+        </div>
+
+        {/* ── Card Body ── */}
+        <div className="p-4">
+          <h4 className="font-sans text-[15px] font-semibold text-slate-800 leading-snug line-clamp-2 mb-3">
+            {res.title}
+          </h4>
+          <div className="flex flex-wrap gap-1.5">
+            {res.tags.map((tag) => (
+              <span
+                key={tag}
+                className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200"
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
     );
-  } else if (role === 'teacher') {
-    rows = (
-      <>
-        {renderRow("Class-Wide Remediation", filterByCategory(['remediation']), "hover:ring-2 hover:ring-amethyst-500")}
-        {renderRow("Lesson Plan Resources", filterByCategory(['foundational']), "hover:ring-2 hover:ring-amethyst-500")}
-      </>
+  };
+
+  // ─── Row ──────────────────────────────────────────────────────────────────────
+  const renderRow = (title: string, resources: LibraryResource[]) => {
+    if (resources.length === 0) return null;
+    return (
+      <section key={title} className="mb-10">
+        <div className="flex items-center gap-3 mb-5">
+          <h2 className="text-base font-semibold text-slate-700 tracking-tight">{title}</h2>
+          <div className="h-px flex-1 bg-slate-100" />
+          <span className="text-xs text-slate-400 tabular-nums">{resources.length} video{resources.length !== 1 ? 's' : ''}</span>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {resources.map((res) => (
+            <VideoCard key={res.id} res={res} />
+          ))}
+        </div>
+      </section>
     );
-  } else if (role === 'parent') {
-    rows = (
-      <>
-        {renderRow("Explain it Like I'm 5", filterByCategory(['foundational']), "hover:ring-2 hover:ring-amber-500")}
-        {renderRow("Dinner Table Starters", filterByCategory(['enrichment']), "hover:ring-2 hover:ring-amber-500")}
-      </>
-    );
-  }
+  };
+
+  const totalResults = filteredContent.length;
+  const hasResults = totalResults > 0;
 
   return (
     <>
-      <div className={cn("flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8", embeddedInShell && "py-6")}>
-        <div className="flex items-center gap-3 mb-8">
-          <div className="p-2.5 bg-white/50 backdrop-blur border border-slate-200 rounded-xl text-slate-700 shadow-sm">
-            <MonitorPlay className="w-5 h-5" />
+      <div
+        className={cn(
+          'flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8',
+          embeddedInShell && 'py-6',
+        )}
+      >
+        {/* ── Header ─────────────────────────────────────────────────────────── */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-white/50 backdrop-blur border border-slate-200 rounded-xl text-slate-700 shadow-sm">
+              <MonitorPlay className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-serif font-medium text-slate-900 dark:text-white leading-none">
+                Library
+              </h1>
+              <p className="text-xs text-slate-400 mt-0.5">
+                {totalResults} resource{totalResults !== 1 ? 's' : ''} available
+              </p>
+            </div>
           </div>
-          <h1 className="text-2xl font-serif font-medium text-slate-900 dark:text-white">Library</h1>
+
+          {/* ── Search bar ─────────────────────────────────────────────────── */}
+          <div className="relative w-full sm:w-72">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+            <input
+              id="library-search"
+              type="text"
+              placeholder="Search by title, tag, channel…"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className={cn(
+                'w-full pl-10 pr-9 py-2.5 text-sm rounded-xl',
+                'bg-white border border-slate-200 text-slate-800 placeholder:text-slate-400',
+                'shadow-sm focus:outline-none focus:ring-2 transition-shadow duration-200',
+                accent.ring,
+              )}
+            />
+            {searchTerm && (
+              <button
+                onClick={() => setSearchTerm('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+                aria-label="Clear search"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
 
-        {rows}
+        {/* ── Content Rows ───────────────────────────────────────────────────── */}
+        {hasResults ? (
+          rowConfig.map(({ title, categories }) =>
+            renderRow(title, filterByCategory(categories)),
+          )
+        ) : (
+          /* Empty state */
+          <div className="flex flex-col items-center justify-center py-24 text-center">
+            <div className="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center mb-5 shadow-inner">
+              <Search className="w-7 h-7 text-slate-400" />
+            </div>
+            <p className="text-lg font-semibold text-slate-700 mb-1">No results found</p>
+            <p className="text-sm text-slate-400">
+              Try a different title, tag, or channel name.
+            </p>
+            <button
+              onClick={() => setSearchTerm('')}
+              className="mt-5 text-sm font-medium text-violet-600 hover:text-violet-800 transition-colors underline underline-offset-2"
+            >
+              Clear search
+            </button>
+          </div>
+        )}
       </div>
 
-      {activeVideo && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 backdrop-blur-3xl p-4 sm:p-8">
-          <button 
+      {/* ── Cinematic Modal ──────────────────────────────────────────────────────── */}
+      {activeVideo && (() => {
+        const videoId = getYouTubeId(activeVideo.yt_id);
+        if (!videoId) return null;
+        return (
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-[#2D213F]/90 backdrop-blur-sm p-4"
             onClick={() => setActiveVideo(null)}
-            className="absolute top-8 right-8 text-white/50 hover:text-white transition-colors"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Playing: ${activeVideo.title}`}
           >
-            <X className="w-8 h-8" />
-          </button>
-          <div className={cn(
-            "w-full max-w-5xl aspect-video rounded-2xl overflow-hidden border border-white/10",
-            role === 'teacher' ? 'shadow-[0_0_80px_rgba(139,92,246,0.3)]' : 
-            role === 'student' ? 'shadow-[0_0_80px_rgba(45,212,191,0.3)]' : 
-            'shadow-[0_0_80px_rgba(251,191,36,0.3)]'
-          )}>
-            <iframe
-              className="w-full h-full"
-              src={`https://www.youtube.com/embed/${activeVideo.yt_id}?autoplay=1`}
-              title={activeVideo.title}
-              allow="autoplay; fullscreen"
-            ></iframe>
+            <div
+              className={cn(
+                'w-full max-w-4xl bg-black rounded-2xl overflow-hidden relative',
+                'shadow-2xl ring-1 ring-white/10',
+                accent.glow,
+              )}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Close button */}
+              <button
+                onClick={() => setActiveVideo(null)}
+                className="absolute top-3 right-3 z-10 flex items-center justify-center w-8 h-8 rounded-full bg-black/50 hover:bg-black/80 text-white transition-colors border border-white/10"
+                aria-label="Close video"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              {/* 16:9 iframe */}
+              <div className="relative pt-[56.25%]">
+                <iframe
+                  className="absolute inset-0 w-full h-full"
+                  src={`https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0`}
+                  title={activeVideo.title}
+                  allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+                  allowFullScreen
+                />
+              </div>
+
+              {/* Metadata bar */}
+              <div className="px-5 py-3 flex items-center gap-3 border-t border-white/10">
+                <div className="flex-1 min-w-0">
+                  <p className="text-white text-sm font-semibold truncate">{activeVideo.title}</p>
+                  <p className="text-white/50 text-xs">{activeVideo.channel}</p>
+                </div>
+                <div className="flex flex-wrap gap-1.5 justify-end">
+                  {activeVideo.tags.slice(0, 3).map((tag) => (
+                    <span
+                      key={tag}
+                      className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 text-white/70 border border-white/10"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </>
   );
 }

@@ -1195,7 +1195,7 @@ export default function StudentDashboardPage({
                 </aside>}
 
                 {/* MAIN CONTENT AREA - Surface 2 (Calm Content) */}
-                <main id="main-content" className="flex-1 flex flex-col min-w-0 min-h-screen overflow-x-hidden" style={{ backgroundColor: theme.appBgMuted }}>
+                <main id="main-content" className="flex-1 flex flex-col min-w-0 min-h-screen overflow-x-hidden overflow-y-auto" style={{ backgroundColor: theme.appBgMuted }}>
                     <div className="flex-1 flex flex-col">
 
                         {/* FIXED TOP HEADER - Standard Elora Shell Pattern */}

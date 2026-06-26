@@ -5,16 +5,45 @@ export interface LibraryResource {
   category: string;
   tags: string[];
   yt_id: string;
+  series?: { title: string; part: number; totalParts: number; nextVideoId: string | null };
 }
 
 const baseVideos: LibraryResource[] = [
   {
-    id: "res-1",
+    id: "res-series-1",
     title: "But what is a neural network? | Chapter 1, Deep learning",
     channel: "3Blue1Brown",
     category: "advanced",
     tags: ["Math", "Computer Science", "AI"],
-    yt_id: "aircAruvnKk"
+    yt_id: "aircAruvnKk",
+    series: { title: "Deep Learning", part: 1, totalParts: 4, nextVideoId: "IHZwWFHWa-w" }
+  },
+  {
+    id: "res-series-2",
+    title: "Gradient descent, how neural networks learn | Chapter 2",
+    channel: "3Blue1Brown",
+    category: "advanced",
+    tags: ["Math", "Computer Science", "AI"],
+    yt_id: "IHZwWFHWa-w",
+    series: { title: "Deep Learning", part: 2, totalParts: 4, nextVideoId: "Ilg3gGewQ5U" }
+  },
+  {
+    id: "res-series-3",
+    title: "What is backpropagation really doing? | Chapter 3",
+    channel: "3Blue1Brown",
+    category: "advanced",
+    tags: ["Math", "Computer Science", "AI"],
+    yt_id: "Ilg3gGewQ5U",
+    series: { title: "Deep Learning", part: 3, totalParts: 4, nextVideoId: "tIeHLnjs5U8" }
+  },
+  {
+    id: "res-series-4",
+    title: "Backpropagation calculus | Chapter 4",
+    channel: "3Blue1Brown",
+    category: "advanced",
+    tags: ["Math", "Computer Science", "AI"],
+    yt_id: "tIeHLnjs5U8",
+    series: { title: "Deep Learning", part: 4, totalParts: 4, nextVideoId: null }
   },
   {
     id: "res-2",

@@ -416,6 +416,28 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                     </span>
                   ))}
                 </div>
+                {/* Series progress + Next Episode button */}
+                {activeVideo.series && (
+                  <div className="flex items-center gap-3 ml-4 pl-4 border-l border-white/10 shrink-0">
+                    <span className="text-xs text-white/50 font-medium whitespace-nowrap">
+                      {activeVideo.series.title} &bull; Part {activeVideo.series.part} of {activeVideo.series.totalParts}
+                    </span>
+                    {activeVideo.series.nextVideoId && (
+                      <button
+                        onClick={() => {
+                          const nextVid = mockLibraryContent.find(v => v.yt_id === activeVideo.series!.nextVideoId);
+                          if (nextVid) setActiveVideo(nextVid);
+                        }}
+                        className={cn(
+                          "px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider text-white transition-all hover:scale-105 whitespace-nowrap",
+                          accent.activeTab
+                        )}
+                      >
+                        Next Episode ➔
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           </div>

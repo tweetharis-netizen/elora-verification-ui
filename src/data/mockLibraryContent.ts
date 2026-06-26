@@ -71,5 +71,37 @@ export const mockLibraryContent: LibraryResource[] = [
     category: "foundational",
     tags: ["Biology", "Health"],
     yt_id: "ruM4Xxhx32U"
+  },
+  {
+    id: "res-9",
+    title: "The incredible potential of 3D bioprinting",
+    channel: "TED",
+    category: "advanced",
+    tags: ["BioTech", "3D Printing", "Science"],
+    yt_id: "uHbsQZgqTqw"
+  },
+  {
+    id: "res-10",
+    title: "How I Built a Million Dollar Startup at 16",
+    channel: "Entrepreneur",
+    category: "enrichment",
+    tags: ["Entrepreneurship", "Future Skills"],
+    yt_id: "g3X-I_yR0x0"
+  },
+  {
+    id: "res-11",
+    title: "AI in Education: The Samsung Case Study",
+    channel: "Tech Insiders",
+    category: "remediation",
+    tags: ["AI Integration", "Pedagogy"],
+    yt_id: "F9ceWwGz_oI"
+  },
+  {
+    id: "res-12",
+    title: "Introduction to Machine Learning Models",
+    channel: "Simplilearn",
+    category: "foundational",
+    tags: ["Machine Learning", "Computer Science", "AI"],
+    yt_id: "ukzFI9rgwfU"
   }
 ];

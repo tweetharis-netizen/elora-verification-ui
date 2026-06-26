@@ -59,7 +59,13 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
     }
   }, []);
 
-  const MOCK_ACTIVE_CLASSES = ['Math', 'Physics'];
+  const ROLE_ACTIVE_CONTEXT: Record<string, { title: string; tags: string[] }> = {
+    teacher: { title: 'Curriculum & AI Integration', tags: ['Pedagogy', 'AI Integration', 'Curriculum'] },
+    student: { title: 'Deep Dive: Advanced Tech', tags: ['BioTech', '3D Printing', 'Machine Learning'] },
+    parent: { title: 'Future-Ready Skills', tags: ['Entrepreneurship', 'Future Skills'] }
+  };
+
+  const activeContext = ROLE_ACTIVE_CONTEXT[role] || ROLE_ACTIVE_CONTEXT.student;
 
   // ─── Derive unique category tabs dynamically from tag data ─────────────────
   const categoryTabs = useMemo(() => {
@@ -89,7 +95,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
   const filterByCategory = (cats: string[]) =>
     filteredContent.filter((r) => cats.includes(r.category));
 
-  const curatedContent = filteredContent.filter(r => r.tags.some(t => MOCK_ACTIVE_CLASSES.includes(t)));
+  const curatedContent = filteredContent.filter(r => r.tags.some(t => activeContext.tags.includes(t)));
 
   // ─── Row sections per role ────────────────────────────────────────────────────
   const rowConfig: { title: string; categories: string[] }[] =
@@ -301,7 +307,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
             {hasResults && searchTerm === '' && activeCategory === 'All' && curatedContent.length > 0 && (
               <div className="mb-12 bg-slate-50 p-6 rounded-[24px] border border-slate-100">
                 <div className="flex items-center gap-3 mb-5">
-                  <h2 className="text-lg font-bold text-slate-800 tracking-tight">Synced with Your Active Classes</h2>
+                  <h2 className="text-lg font-bold text-slate-800 tracking-tight">{activeContext.title}</h2>
                   <span className="text-xs font-semibold px-2 py-1 rounded-full bg-slate-200 text-slate-600">Smart Curated</span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -386,7 +392,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
               <div className="relative pt-[56.25%]">
                 <iframe
                   className="absolute inset-0 w-full h-full"
-                  src={`https://www.youtube-nocookie.com/embed/${videoId}?rel=0&modestbranding=1&autoplay=1`}
+                  src={`https://www.youtube.com/embed/${videoId}?rel=0&modestbranding=1&autoplay=1&origin=${window.location.origin}`}
                   title="Elora Educational Player"
                   frameBorder="0"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"

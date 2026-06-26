@@ -1007,7 +1007,7 @@ export default function StudentDashboardPage({
     }
 
     return (
-        <div className="flex min-h-screen w-full bg-slate-50 font-sans" style={{ color: theme.textPrimary }}>
+        <div className="flex h-screen w-full bg-slate-50 overflow-hidden font-sans" style={{ color: theme.textPrimary }}>
             {/* ── PrismCanvas Full-Screen Overlay ── */}
             <AnimatePresence>
                 {activeDocumentId && (
@@ -1028,13 +1028,13 @@ export default function StudentDashboardPage({
 
                 {/* SIDEBAR SURFACE (Surface 1) */}
                 {useLocalShell && (
-                    <div className="sticky top-0 h-screen flex-shrink-0">
+                    <div className="flex-none h-full">
                         <aside
                             id="student-sidebar"
                             className={`fixed inset-y-0 left-0 z-[70] flex flex-col transition-all transition-colors duration-300 ease-in-out md:translate-x-0
                                 ${isSidebarOpen ? 'w-64' : 'w-20'} 
                                 ${sidebarTheme.asideBg} shadow-xl
-                                md:sticky md:top-0 md:h-screen
+                                h-full
                                 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}
                             `}
                         >
@@ -1197,8 +1197,9 @@ export default function StudentDashboardPage({
                 </div>)}
 
                 {/* FIXED TOP HEADER - Standard Elora Shell Pattern */}
-                <main id="main-content" className="flex-1 w-full pb-32 bg-[#F8FAFC]" style={{ backgroundColor: theme.appBgMuted }}>
-                    {useLocalShell && <DashboardHeader
+                <main id="main-content" className="flex-1 h-full overflow-y-auto relative scroll-smooth bg-[#F8FAFC]" style={{ backgroundColor: theme.appBgMuted }}>
+                    <div className="w-full min-h-full pb-32">
+                        {useLocalShell && <DashboardHeader
                         role="student"
                         displayName={displayName}
                         roleLabel="STUDENT"
@@ -2033,6 +2034,7 @@ export default function StudentDashboardPage({
 
                             <div className="h-8"></div>
                     </DashboardShell>
+                    </div>
                 </main>
 
             {/* DETAIL MODAL */}

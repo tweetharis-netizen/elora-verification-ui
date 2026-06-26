@@ -1060,7 +1060,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
     const useLocalShell = !embeddedInShell;
 
     return (
-        <div className="flex min-h-screen w-full bg-slate-50 font-sans text-slate-900">
+        <div className="flex h-screen w-full bg-slate-50 overflow-hidden font-sans text-slate-900">
             {isDemo && (
                 <>
                     <DemoBanner />
@@ -1076,13 +1076,13 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
 
                 {/* ── SIDEBAR ─────────────────────────────────────────────────────── */}
                 {useLocalShell && (
-                    <div className="sticky top-0 h-screen flex-shrink-0">
+                    <div className="flex-none h-full">
                         <aside
                             id="parent-sidebar"
                             className={`fixed inset-y-0 left-0 z-[70] flex flex-col transition-all transition-colors duration-300 ease-in-out 
                                 ${isSidebarOpen ? 'w-64' : 'w-20'} 
                                 ${sidebarTheme.asideBg} shadow-2xl shadow-slate-900/20
-                                md:sticky md:top-0 md:h-screen md:translate-x-0 
+                                h-full md:translate-x-0 
                                 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}
                                 ${sidebarTheme.text}
                             `}
@@ -1183,8 +1183,9 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                 </div>)}
 
                 {/* MAIN CONTENT AREA - Handles the Y-axis scroll */}
-                <main className="flex-1 w-full pb-32 bg-[#F8FAFC]">
-                    {useLocalShell && <DashboardHeader
+                <main className="flex-1 h-full overflow-y-auto relative scroll-smooth bg-[#F8FAFC]">
+                    <div className="w-full min-h-full pb-32">
+                        {useLocalShell && <DashboardHeader
                         role="parent"
                         displayName={parentName}
                         roleLabel="PARENT"
@@ -1778,6 +1779,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                             )}
 
                     </DashboardShell>
+                    </div>
                 </main>
 
                 {/* ── SEND A NUDGE MODAL ──────────────────────────────────────────── */}

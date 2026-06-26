@@ -1685,7 +1685,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     }
 
     return (
-        <div className="flex min-h-screen w-full bg-slate-50 font-sans text-slate-900">
+        <div className="flex h-screen w-full bg-slate-50 overflow-hidden font-sans text-slate-900">
             {/* Demo banner & Role Switcher – only shown in demo mode */}
             {!embeddedInShell && isDemo && (
                 <>
@@ -1728,9 +1728,9 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
                 {/* ── Sidebar ── */}
                 {!embeddedInShell && (
-                    <div className="sticky top-0 h-screen flex-shrink-0">
+                    <div className="flex-none h-full">
                         <aside
-                            className={`${sidebarTheme.asideBg} ${sidebarTheme.text} flex flex-col md:h-screen fixed inset-y-0 left-0 z-40 md:sticky md:translate-x-0 transition-all transition-colors duration-300 ease-in-out ${isSidebarOpen ? 'w-64' : 'w-20'} ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'} md:flex shrink-0 shadow-xl`}
+                            className={`${sidebarTheme.asideBg} ${sidebarTheme.text} flex flex-col h-full fixed inset-y-0 left-0 z-40 md:translate-x-0 transition-all transition-colors duration-300 ease-in-out ${isSidebarOpen ? 'w-64' : 'w-20'} ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'} md:flex shrink-0 shadow-xl`}
                         >
                     {/* Logo & Close toggle */}
                     <div className={`h-24 flex items-center border-b ${sidebarTheme.headerBorder} px-8 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
@@ -1889,7 +1889,8 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 </div>)}
 
                 {/* MAIN CONTENT AREA - Handles the Y-axis scroll */}
-                <main className="flex-1 w-full pb-32 bg-[#F8FAFC]">
+                <main className="flex-1 h-full overflow-y-auto relative scroll-smooth bg-[#F8FAFC]">
+                    <div className="w-full min-h-full pb-32">
                     {!embeddedInShell && (
                         <DashboardHeader
                             role="teacher"
@@ -2880,6 +2881,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                 </div>
                             ) : null}
                     </DashboardShell>
+                    </div>
                 </main>
 
                 {/* ── Detail Modal ── */}

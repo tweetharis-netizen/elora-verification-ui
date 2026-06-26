@@ -227,12 +227,13 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
 
   return (
     <>
-      <div
-        className={cn(
-          'flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8',
-          embeddedInShell && 'py-6',
-        )}
-      >
+      <div className={cn("flex-1 w-full min-h-0", embeddedInShell ? "h-full overflow-y-auto" : "min-h-screen")}>
+        <div
+          className={cn(
+            'w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8',
+            embeddedInShell && 'py-6',
+          )}
+        >
         {/* Header */}
         <div className="flex items-center gap-3 mb-6">
           <div className="p-2.5 bg-white/50 backdrop-blur border border-slate-200 rounded-xl text-slate-700 shadow-sm">
@@ -359,6 +360,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
           </div>
         )}
       </div>
+    </div>
 
       {/* Cinematic Modal */}
       {activeVideo && (() => {

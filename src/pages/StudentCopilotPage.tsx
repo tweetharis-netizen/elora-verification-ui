@@ -933,11 +933,13 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                     </div>
                                 ) : (
                                     <div className="space-y-4">
-                                        <div className="mb-6 md:mb-8">
-                                            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#68507B] mb-2">
-                                                {activeConversationTitle}
-                                            </p>
-                                        </div>
+                                        {activeConversationTitle && activeConversationTitle.toLowerCase() !== 'all subjects' && (
+                                            <div className="mb-6 md:mb-8">
+                                                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#68507B] mb-2">
+                                                    {activeConversationTitle}
+                                                </p>
+                                            </div>
+                                        )}
                                         {messages.map((msg) => (
                                             <CopilotMessageBubble
                                                 key={msg.id}

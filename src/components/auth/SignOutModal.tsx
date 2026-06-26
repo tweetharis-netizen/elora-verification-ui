@@ -25,12 +25,15 @@ export const SignOutModal: React.FC<SignOutModalProps> = ({
     navigate('/');
   };
 
-  const title = isGuest ? 'Leave demo?' : 'Sign out?';
-  const description = isGuest 
+  const isDemoRoute = window.location.pathname.startsWith('/demo');
+  const showDemoText = isGuest && isDemoRoute;
+
+  const title = showDemoText ? 'Leave demo?' : 'Sign out?';
+  const description = showDemoText 
     ? 'Reset your demo sandbox and return to the homepage. Your demo session will be cleared.'
     : 'Are you sure you want to sign out of your account? You will need to log back in to access your dashboard.';
   
-  const primaryActionLabel = isGuest ? 'Leave demo' : 'Sign out';
+  const primaryActionLabel = showDemoText ? 'Leave demo' : 'Sign out';
 
   return (
     <AnimatePresence>

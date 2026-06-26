@@ -23,7 +23,7 @@ const getYouTubeId = (urlOrId: string): string | null => {
   return match && match[2].length === 11 ? match[2] : null;
 };
 
-const getThumbnailUrl = (ytId: string) => `https://img.youtube.com/vi/${ytId}/0.jpg`;
+const getThumbnailUrl = (ytId: string) => `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`;
 
 // ─── Role accent map ──────────────────────────────────────────────────────────
 const ROLE_ACCENT: Record<string, { ring: string; glow: string; badge: string; hoverShadow: string; activeTab: string; borderLeft: string }> = {
@@ -391,10 +391,11 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
               <div className="relative pt-[56.25%]">
                 <iframe
                   className="absolute inset-0 w-full h-full"
-                  src={`https://www.youtube.com/embed/${videoId}?autoplay=1`}
+                  src={`https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0&modestbranding=1`}
                   title="Elora Educational Player"
                   frameBorder="0"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  referrerPolicy="strict-origin-when-cross-origin"
                   allowFullScreen
                 />
               </div>

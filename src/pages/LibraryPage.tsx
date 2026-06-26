@@ -27,21 +27,27 @@ const getThumbnailUrl = (ytId: string) =>
   `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`;
 
 // ─── Role accent map ──────────────────────────────────────────────────────────
-const ROLE_ACCENT: Record<string, { ring: string; glow: string; badge: string }> = {
+const ROLE_ACCENT: Record<string, { ring: string; glow: string; badge: string; hoverShadow: string; activeTab: string }> = {
   teacher: {
-    ring: 'ring-violet-400',
-    glow: 'shadow-[0_0_80px_rgba(139,92,246,0.35)]',
-    badge: 'bg-violet-50 text-violet-600 border border-violet-100',
+    ring: 'focus:ring-teal-500',
+    glow: 'shadow-[0_0_80px_rgba(20,184,166,0.3)]',
+    badge: 'bg-teal-50 text-teal-600 border border-teal-100',
+    hoverShadow: 'hover:shadow-teal-500/15',
+    activeTab: 'bg-teal-600 text-white border-teal-600 shadow-sm'
   },
   student: {
-    ring: 'ring-teal-400',
-    glow: 'shadow-[0_0_80px_rgba(45,212,191,0.35)]',
-    badge: 'bg-teal-50 text-teal-600 border border-teal-100',
+    ring: 'focus:ring-violet-500',
+    glow: 'shadow-[0_0_80px_rgba(139,92,246,0.3)]',
+    badge: 'bg-violet-50 text-violet-600 border border-violet-100',
+    hoverShadow: 'hover:shadow-violet-500/15',
+    activeTab: 'bg-violet-600 text-white border-violet-600 shadow-sm'
   },
   parent: {
-    ring: 'ring-amber-400',
-    glow: 'shadow-[0_0_80px_rgba(251,191,36,0.35)]',
+    ring: 'focus:ring-amber-500',
+    glow: 'shadow-[0_0_80px_rgba(245,158,11,0.3)]',
     badge: 'bg-amber-50 text-amber-600 border border-amber-100',
+    hoverShadow: 'hover:shadow-amber-500/15',
+    activeTab: 'bg-amber-500 text-white border-amber-500 shadow-sm'
   },
 };
 
@@ -103,7 +109,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
         ];
 
   // ─── Card ─────────────────────────────────────────────────────────────────────
-  const VideoCard = ({ res }: { res: LibraryResource }) => {
+  const VideoCard = ({ res, accent }: { res: LibraryResource; accent: typeof ROLE_ACCENT['teacher'] }) => {
     const videoId = getYouTubeId(res.yt_id);
     const thumb = videoId ? getThumbnailUrl(videoId) : undefined;
     const hasError = imgErrors[res.id];
@@ -112,7 +118,8 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
       <div
         onClick={() => videoId && setActiveVideo(res)}
         className={cn(
-          'group relative bg-white rounded-[24px] shadow-sm hover:shadow-2xl hover:shadow-violet-500/10 transition-all duration-500 cursor-pointer',
+          'group relative bg-white rounded-[24px] shadow-sm hover:shadow-2xl transition-all duration-500 cursor-pointer',
+          accent.hoverShadow,
           !videoId && 'opacity-60 cursor-not-allowed',
         )}
         role="button"
@@ -200,7 +207,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {resources.map((res) => (
-            <VideoCard key={res.id} res={res} />
+            <VideoCard key={res.id} res={res} accent={accent} />
           ))}
         </div>
       </section>
@@ -244,7 +251,12 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
               placeholder="Search by title, tag, channel..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="bg-slate-50 border-transparent focus:bg-white focus:ring-2 focus:ring-violet-500 rounded-full px-5 py-2 w-full pl-11 pr-10 text-sm text-slate-800 placeholder:text-slate-400 shadow-sm focus:outline-none transition-all duration-200"
+              className={cn(
+                'w-full pl-10 pr-9 py-2.5 text-sm rounded-full',
+                'bg-slate-50 border-transparent text-slate-800 placeholder:text-slate-400',
+                'focus:bg-white focus:outline-none focus:ring-2 transition-all duration-200',
+                accent.ring
+              )}
             />
             {searchTerm && (
               <button
@@ -269,7 +281,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                   className={cn(
                     'px-3.5 py-1.5 rounded-full text-xs font-semibold tracking-wide border transition-all duration-200',
                     isActive
-                      ? 'bg-slate-800 text-white border-slate-800 shadow-sm'
+                      ? accent.activeTab
                       : 'bg-white text-slate-500 border-slate-200 hover:border-slate-300 hover:text-slate-700 hover:bg-slate-50',
                   )}
                   aria-pressed={isActive}
@@ -340,7 +352,10 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
             aria-label={`Playing: ${activeVideo.title}`}
           >
             <div
-              className="w-full max-w-5xl bg-black rounded-[32px] overflow-hidden relative shadow-[0_0_80px_rgba(139,92,246,0.3)] ring-1 ring-white/10"
+              className={cn(
+                'w-full max-w-5xl bg-black rounded-[32px] overflow-hidden relative ring-1 ring-white/10',
+                accent.glow
+              )}
               onClick={(e) => e.stopPropagation()}
             >
               {/* Close button */}

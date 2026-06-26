@@ -1006,7 +1006,7 @@ export default function StudentDashboardPage({
     }
 
     return (
-        <div className="flex flex-col min-h-screen font-sans overflow-x-hidden" style={{ backgroundColor: theme.appBg, color: theme.textPrimary }}>
+        <div className="flex h-screen w-full bg-slate-50 overflow-hidden font-sans" style={{ color: theme.textPrimary }}>
             {/* ── PrismCanvas Full-Screen Overlay ── */}
             <AnimatePresence>
                 {activeDocumentId && (
@@ -1017,8 +1017,6 @@ export default function StudentDashboardPage({
                     />
                 )}
             </AnimatePresence>
-
-            <div className="flex flex-1">
                 {/* MOBILE BACKDROP (Surface 0) */}
                 {useLocalShell && isMobileMenuOpen && (
                     <div
@@ -1194,30 +1192,32 @@ export default function StudentDashboardPage({
                     </div>
                 </aside>}
 
-                {/* MAIN CONTENT AREA - Surface 2 (Calm Content) */}
-                <main id="main-content" className="flex-1 flex flex-col min-w-0 min-h-screen overflow-x-hidden overflow-y-auto pb-24" style={{ backgroundColor: theme.appBgMuted }}>
-                    <div className="flex-1 flex flex-col">
+                {/* 2. RIGHT-SIDE WRAPPER (Strict h-screen bounds) */}
+                <div className="flex flex-col flex-1 min-w-0 h-screen overflow-hidden">
+                    {/* FIXED TOP HEADER - Standard Elora Shell Pattern */}
+                    {useLocalShell && <DashboardHeader
+                        role="student"
+                        displayName={displayName}
+                        roleLabel="STUDENT"
+                        avatarInitials={studentInitial}
+                        onMobileMenuToggle={() => setIsMobileMenuOpen(true)}
+                        notificationsNode={
+                            <NotificationsPopover
+                                items={popoverNotifications}
+                                unreadCount={notificationsUnreadCount}
+                                onMarkAllRead={handleMarkAllNotificationsRead}
+                                onNotificationClick={handleNotificationClick}
+                                badgeColor="bg-orange-500"
+                                unreadDotColor="bg-orange-500"
+                                unreadBgColor="bg-orange-50/20"
+                                headerTextColor="text-[#68507B]"
+                            />
+                        }
+                    />}
 
-                        {/* FIXED TOP HEADER - Standard Elora Shell Pattern */}
-                        {useLocalShell && <DashboardHeader
-                            role="student"
-                            displayName={displayName}
-                            roleLabel="STUDENT"
-                            avatarInitials={studentInitial}
-                            onMobileMenuToggle={() => setIsMobileMenuOpen(true)}
-                            notificationsNode={
-                                <NotificationsPopover
-                                    items={popoverNotifications}
-                                    unreadCount={notificationsUnreadCount}
-                                    onMarkAllRead={handleMarkAllNotificationsRead}
-                                    onNotificationClick={handleNotificationClick}
-                                    badgeColor="bg-orange-500"
-                                    unreadDotColor="bg-orange-500"
-                                    unreadBgColor="bg-orange-50/20"
-                                    headerTextColor="text-[#68507B]"
-                                />
-                            }
-                        />}
+                    {/* 3. MAIN CONTENT AREA - Handles the Y-axis scroll */}
+                    <main id="main-content" className="flex-1 overflow-y-auto w-full pb-32" style={{ backgroundColor: theme.appBgMuted }}>
+                        <div className="flex-1 flex flex-col">
 
                         {/* CONTENT SHELL AREA */}
                         <div className="max-w-[1400px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
@@ -2221,7 +2221,7 @@ export default function StudentDashboardPage({
                     >
                         <X size={20} />
                     </button>
-                    <div className="flex-1 w-full h-full relative z-[105]">
+                    <div className="flex-1 w-full h-full relative z-[105] overflow-y-auto">
                         <FocusRunway 
                             questions={prismQuests.find(q => q.id === activeQuestId)?.questions || []} 
                             onComplete={() => setActiveQuestId(null)} 

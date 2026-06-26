@@ -1685,14 +1685,13 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     }
 
     return (
-        <div className={`flex flex-col bg-[#FDFBF5] font-sans text-slate-900 ${embeddedInShell ? 'min-h-0 h-full' : 'min-h-screen'}`}>
+        <div className="flex h-screen w-full bg-slate-50 overflow-hidden font-sans text-slate-900">
             {/* Demo banner & Role Switcher – only shown in demo mode */}
             {!embeddedInShell && isDemo && (
                 <>
                     <DemoBanner />
                 </>
             )}
-            <div className={`flex ${embeddedInShell ? 'flex-1 min-h-0' : 'flex-1'}`}>
                 {/* Mobile Sidebar */}
                 <div className={`fixed inset-0 z-50 transition-opacity duration-300 md:hidden ${isMobileMenuOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
                     <div 
@@ -1886,8 +1885,10 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                     </div>
                 </aside>}
 
-                {/* ── Main Content ── */}
-                <main className="flex-1 flex flex-col min-w-0 overflow-y-auto pb-24 bg-[#F8FAFC]">
+                {/* 2. RIGHT-SIDE WRAPPER (Strict h-screen bounds) */}
+                <div className="flex flex-col flex-1 min-w-0 h-screen overflow-hidden">
+                    {/* 3. MAIN CONTENT AREA - Handles the Y-axis scroll */}
+                    <main className="flex-1 overflow-y-auto w-full pb-32 bg-[#F8FAFC]">
                     {!embeddedInShell && (
                         <DashboardHeader
                             role="teacher"

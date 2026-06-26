@@ -100,18 +100,17 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
   const rowConfig: { title: string; categories: string[] }[] =
     role === 'teacher'
       ? [
-          { title: 'Class-Wide Remediation', categories: ['remediation'] },
-          { title: 'Lesson Plan Resources', categories: ['foundational'] },
-          { title: 'Advanced & Enrichment', categories: ['enrichment', 'advanced'] },
+          { title: 'Curriculum & Pedagogy', categories: ['foundational', 'remediation'] },
+          { title: 'Advanced Tech & AI Integration', categories: ['advanced', 'enrichment'] },
         ]
       : role === 'student'
       ? [
-          { title: 'Recommended for You', categories: ['remediation'] },
-          { title: 'Deep Dive STEM', categories: ['enrichment', 'advanced'] },
+          { title: 'Deep Dive: STEM & BioTech', categories: ['advanced'] },
+          { title: 'Foundational Knowledge', categories: ['foundational', 'remediation'] },
         ]
       : [
-          { title: "Explain It Like I'm 5", categories: ['foundational'] },
-          { title: 'Dinner Table Starters', categories: ['enrichment'] },
+          { title: 'Future-Ready Skills', categories: ['enrichment'] },
+          { title: 'Explain It Like I\'m 5', categories: ['foundational'] },
         ];
 
   // ─── Card ─────────────────────────────────────────────────────────────────────

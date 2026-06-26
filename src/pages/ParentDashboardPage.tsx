@@ -1059,14 +1059,12 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
     const useLocalShell = !embeddedInShell;
 
     return (
-        <div className="flex flex-col min-h-screen bg-[#FDFBF5] font-sans text-slate-900 overflow-x-hidden">
+        <div className="flex h-screen w-full bg-slate-50 overflow-hidden font-sans text-slate-900">
             {isDemo && (
                 <>
                     <DemoBanner />
                 </>
             )}
-
-            <div className="flex flex-1">
                 {/* MOBILE BACKDROP */}
                 {useLocalShell && isMobileMenuOpen && (
                     <div
@@ -1180,8 +1178,10 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                     </div>
                 </aside>}
 
-                {/* ── MAIN CONTENT ────────────────────────────────────────────────── */}
-                <main className="flex-1 flex flex-col min-w-0 overflow-y-auto pb-24">
+                {/* 2. RIGHT-SIDE WRAPPER (Strict h-screen bounds) */}
+                <div className="flex flex-col flex-1 min-w-0 h-screen overflow-hidden">
+                    {/* 3. MAIN CONTENT AREA - Handles the Y-axis scroll */}
+                    <main className="flex-1 overflow-y-auto w-full pb-32">
                     {useLocalShell && <DashboardHeader
                         role="parent"
                         displayName={parentName}

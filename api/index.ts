@@ -53,7 +53,7 @@ app.use(helmet({
                 'https://us-assets.i.posthog.com',
                 'https://eu-assets.i.posthog.com',
             ],
-            frameSrc: ["'self'", 'challenges.cloudflare.com', 'https://challenges.cloudflare.com'],
+            frameSrc: ["'self'", 'challenges.cloudflare.com', 'https://challenges.cloudflare.com', 'https://www.youtube.com', 'https://www.youtube-nocookie.com'],
             connectSrc: [
                 "'self'",
                 // Supabase — REST, Auth, Storage, Edge Functions
@@ -67,7 +67,7 @@ app.use(helmet({
                 'https://challenges.cloudflare.com',
                 'https://*.cloudflare.com',
             ],
-            imgSrc: ["'self'", 'data:', 'blob:', 'https://*.supabase.co'],
+            imgSrc: ["'self'", 'data:', 'blob:', 'https://*.supabase.co', 'https://img.youtube.com', 'https://i.ytimg.com'],
         }
     }
 }));

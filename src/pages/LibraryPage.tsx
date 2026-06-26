@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useAuth } from '@/auth/AuthContext';
 import { mockLibraryContent, LibraryResource } from '@/data/mockLibraryContent';
 import { MonitorPlay, Search, X, Play } from 'lucide-react';
@@ -27,27 +27,15 @@ const getThumbnailUrl = (ytId: string) =>
   `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`;
 
 // ─── Role accent map ──────────────────────────────────────────────────────────
-const ROLE_ACCENT: Record<string, { ring: string; glow: string; badge: string; hoverShadow: string; activeTab: string }> = {
+const ROLE_ACCENT: Record<string, { ring: string; glow: string; badge: string; hoverShadow: string; activeTab: string; borderLeft: string }> = {
   teacher: {
-    ring: 'focus:ring-teal-500',
-    glow: 'shadow-[0_0_80px_rgba(20,184,166,0.3)]',
-    badge: 'bg-teal-50 text-teal-600 border border-teal-100',
-    hoverShadow: 'hover:shadow-teal-500/15',
-    activeTab: 'bg-teal-600 text-white border-teal-600 shadow-sm'
+    ring: 'focus:ring-teal-500', glow: 'shadow-[0_0_80px_rgba(20,184,166,0.3)]', badge: 'bg-teal-50 text-teal-600 border border-teal-100', hoverShadow: 'hover:shadow-teal-500/15', activeTab: 'bg-teal-600 text-white border-teal-600 shadow-sm', borderLeft: 'border-l-[4px] border-l-teal-500'
   },
   student: {
-    ring: 'focus:ring-violet-500',
-    glow: 'shadow-[0_0_80px_rgba(139,92,246,0.3)]',
-    badge: 'bg-violet-50 text-violet-600 border border-violet-100',
-    hoverShadow: 'hover:shadow-violet-500/15',
-    activeTab: 'bg-violet-600 text-white border-violet-600 shadow-sm'
+    ring: 'focus:ring-violet-500', glow: 'shadow-[0_0_80px_rgba(139,92,246,0.3)]', badge: 'bg-violet-50 text-violet-600 border border-violet-100', hoverShadow: 'hover:shadow-violet-500/15', activeTab: 'bg-violet-600 text-white border-violet-600 shadow-sm', borderLeft: 'border-l-[4px] border-l-violet-500'
   },
   parent: {
-    ring: 'focus:ring-amber-500',
-    glow: 'shadow-[0_0_80px_rgba(245,158,11,0.3)]',
-    badge: 'bg-amber-50 text-amber-600 border border-amber-100',
-    hoverShadow: 'hover:shadow-amber-500/15',
-    activeTab: 'bg-amber-500 text-white border-amber-500 shadow-sm'
+    ring: 'focus:ring-amber-500', glow: 'shadow-[0_0_80px_rgba(245,158,11,0.3)]', badge: 'bg-amber-50 text-amber-600 border border-amber-100', hoverShadow: 'hover:shadow-amber-500/15', activeTab: 'bg-amber-500 text-white border-amber-500 shadow-sm', borderLeft: 'border-l-[4px] border-l-amber-500'
   },
 };
 
@@ -61,6 +49,17 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
   const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
 
   const accent = ROLE_ACCENT[role] ?? ROLE_ACCENT.student;
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const targetVideoId = params.get('videoId');
+    if (targetVideoId) {
+      const targetVideo = mockLibraryContent.find(v => getYouTubeId(v.yt_id) === targetVideoId);
+      if (targetVideo) setActiveVideo(targetVideo);
+    }
+  }, []);
+
+  const MOCK_ACTIVE_CLASSES = ['Math', 'Physics'];
 
   // ─── Derive unique category tabs dynamically from tag data ─────────────────
   const categoryTabs = useMemo(() => {
@@ -89,6 +88,8 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
 
   const filterByCategory = (cats: string[]) =>
     filteredContent.filter((r) => cats.includes(r.category));
+
+  const curatedContent = filteredContent.filter(r => r.tags.some(t => MOCK_ACTIVE_CLASSES.includes(t)));
 
   // ─── Row sections per role ────────────────────────────────────────────────────
   const rowConfig: { title: string; categories: string[] }[] =
@@ -120,6 +121,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
         className={cn(
           'group relative bg-white rounded-[24px] shadow-sm hover:shadow-2xl transition-all duration-500 cursor-pointer',
           accent.hoverShadow,
+          accent.borderLeft,
           !videoId && 'opacity-60 cursor-not-allowed',
         )}
         role="button"
@@ -295,9 +297,22 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
 
         {/* Content Rows / Premium Empty State */}
         {hasResults ? (
-          rowConfig.map(({ title, categories }) =>
-            renderRow(title, filterByCategory(categories)),
-          )
+          <>
+            {hasResults && searchTerm === '' && activeCategory === 'All' && curatedContent.length > 0 && (
+              <div className="mb-12 bg-slate-50 p-6 rounded-[24px] border border-slate-100">
+                <div className="flex items-center gap-3 mb-5">
+                  <h2 className="text-lg font-bold text-slate-800 tracking-tight">Synced with Your Active Classes</h2>
+                  <span className="text-xs font-semibold px-2 py-1 rounded-full bg-slate-200 text-slate-600">Smart Curated</span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {curatedContent.slice(0, 3).map(res => <VideoCard key={`curated-${res.id}`} res={res} accent={accent} />)}
+                </div>
+              </div>
+            )}
+            {rowConfig.map(({ title, categories }) =>
+              renderRow(title, filterByCategory(categories)),
+            )}
+          </>
         ) : (
           <div className="flex flex-col items-center justify-center py-24 text-center">
             <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-slate-100 to-slate-50 flex items-center justify-center mb-6 shadow-inner border border-slate-100">
@@ -371,7 +386,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
               <div className="relative pt-[56.25%]">
                 <iframe
                   className="absolute inset-0 w-full h-full"
-                  src={`https://www.youtube.com/embed/${videoId}`}
+                  src={`https://www.youtube.com/embed/${videoId}?rel=0&modestbranding=1&autoplay=1&origin=${window.location.origin}`}
                   title="Elora Educational Player"
                   frameBorder="0"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"

@@ -55,6 +55,7 @@ import { useNotifications } from '../hooks/useNotifications';
 import { getNotificationDefaultDestination } from '../utils/notificationUi';
 import { EloraLogo } from '../components/EloraLogo';
 import { DashboardHeader } from '../components/DashboardHeader';
+import { DashboardShell } from '../components/ui/DashboardShell';
 import { SignOutModal } from '../components/auth/SignOutModal';
 import { AssignmentRow } from '../components/assignments/AssignmentRow';
 import DashboardGreeting from '../components/DashboardGreeting';
@@ -1182,7 +1183,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                 </div>)}
 
                 {/* MAIN CONTENT AREA - Handles the Y-axis scroll */}
-                <main className="flex-1 w-full pb-32">
+                <main className="flex-1 w-full pb-32 bg-[#F8FAFC]">
                     {useLocalShell && <DashboardHeader
                         role="parent"
                         displayName={parentName}
@@ -1203,8 +1204,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                             />
                         }
                     />}
-                    <div className="flex-1 p-6 lg:p-8">
-                        <div className="max-w-[1400px] mx-auto space-y-6">
+                    <DashboardShell className="p-3 lg:p-4" contentClassName="space-y-4">
 
                             {activePage === 'overview' && (
                                 <div className="bg-[#DB844A] rounded-3xl px-6 md:px-8 py-4 md:py-5 relative overflow-hidden shadow-lg border border-[#DB844A] flex flex-col min-h-[140px]">
@@ -1777,8 +1777,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                 </div>
                             )}
 
-                        </div>
-                    </div>
+                    </DashboardShell>
                 </main>
 
                 {/* ── SEND A NUDGE MODAL ──────────────────────────────────────────── */}

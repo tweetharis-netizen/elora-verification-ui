@@ -75,6 +75,7 @@ import { useNotifications } from '../hooks/useNotifications';
 import { getNotificationDefaultDestination } from '../utils/notificationUi';
 import { EloraLogo } from '../components/EloraLogo';
 import { DashboardHeader } from '../components/DashboardHeader';
+import { DashboardShell } from '../components/ui/DashboardShell';
 import { SectionSkeleton, SectionEmpty, SectionError } from '../components/ui/SectionStates';
 import { DashboardTour } from '../components/DashboardTour';
 import { useDemoMode } from '../hooks/useDemoMode';
@@ -1196,7 +1197,7 @@ export default function StudentDashboardPage({
                 </div>)}
 
                 {/* FIXED TOP HEADER - Standard Elora Shell Pattern */}
-                <main id="main-content" className="flex-1 w-full pb-32" style={{ backgroundColor: theme.appBgMuted }}>
+                <main id="main-content" className="flex-1 w-full pb-32 bg-[#F8FAFC]" style={{ backgroundColor: theme.appBgMuted }}>
                     {useLocalShell && <DashboardHeader
                         role="student"
                         displayName={displayName}
@@ -1216,10 +1217,7 @@ export default function StudentDashboardPage({
                             />
                         }
                     />}
-                    <div className="flex-1 flex flex-col">
-
-                        {/* CONTENT SHELL AREA */}
-                        <div className="max-w-[1400px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+                    <DashboardShell className="p-3 lg:p-4" contentClassName="space-y-4">
                             {activeTab === 'dashboard' && (
                                 <DashboardTour
                                     role="student"
@@ -2034,8 +2032,7 @@ export default function StudentDashboardPage({
                             ) : null}
 
                             <div className="h-8"></div>
-                        </div>
-                    </div>
+                    </DashboardShell>
                 </main>
 
             {/* DETAIL MODAL */}

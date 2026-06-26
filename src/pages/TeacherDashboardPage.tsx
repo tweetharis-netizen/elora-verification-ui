@@ -1523,7 +1523,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                     </aside>
                 )}
 
-                <main className={`flex-1 flex flex-col overflow-hidden ${embeddedInShell ? 'min-h-0' : 'h-screen'}`}>
+                <main className={`flex-1 flex flex-col overflow-y-auto pb-24 ${embeddedInShell ? 'min-h-0' : 'h-screen'}`}>
                     {/* Header */}
                     <header className={`h-20 bg-white border-b border-[#EAE7DD] px-8 flex items-center justify-between shrink-0 z-10 ${embeddedInShell ? '' : 'sticky top-0'}`}>
                         <div className="flex items-center gap-4">
@@ -1887,7 +1887,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 </aside>}
 
                 {/* ── Main Content ── */}
-                <main className="flex-1 flex flex-col min-w-0 overflow-hidden bg-[#F8FAFC]">
+                <main className="flex-1 flex flex-col min-w-0 overflow-y-auto pb-24 bg-[#F8FAFC]">
                     {!embeddedInShell && (
                         <DashboardHeader
                             role="teacher"

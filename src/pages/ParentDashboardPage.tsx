@@ -1181,7 +1181,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                 </aside>}
 
                 {/* ── MAIN CONTENT ────────────────────────────────────────────────── */}
-                <main className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+                <main className="flex-1 flex flex-col min-w-0 overflow-y-auto pb-24">
                     {useLocalShell && <DashboardHeader
                         role="parent"
                         displayName={parentName}

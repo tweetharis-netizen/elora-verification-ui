@@ -202,18 +202,20 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
 
   // ─── Row ──────────────────────────────────────────────────────────────────────
   const renderRow = (title: string, resources: LibraryResource[]) => {
-    if (resources.length === 0) return null;
+    // Only show the first 6 heavily curated items in the default view
+    const slicedResources = resources.slice(0, 6);
+    if (slicedResources.length === 0) return null;
     return (
       <section key={title} className="mb-10">
         <div className="flex items-center gap-3 mb-5">
           <h2 className="text-base font-semibold text-slate-700 tracking-tight">{title}</h2>
           <div className="h-px flex-1 bg-slate-100" />
           <span className="text-xs text-slate-400 tabular-nums">
-            {resources.length} video{resources.length !== 1 ? 's' : ''}
+            {resources.length} video{resources.length !== 1 ? 's' : ''} available
           </span>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {resources.map((res) => (
+          {slicedResources.map((res) => (
             <VideoCard key={res.id} res={res} accent={accent} />
           ))}
         </div>

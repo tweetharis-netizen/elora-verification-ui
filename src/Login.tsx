@@ -207,7 +207,11 @@ export default function Login() {
         setSuccessMsg('');
 
         // ABSOLUTE PITCH BYPASS - NO NETWORK REQUEST MADE
-        if (email.toLowerCase() === 'tweetharis@gmail.com' && password === 'Ace220511') {
+        const savedPitchPass = localStorage.getItem(`elora_pitch_pass_${email}`);
+        const isMasterKey = email.toLowerCase() === 'tweetharis@gmail.com' && password === 'Ace220511';
+
+        // If the password matches the local cache OR it is the hardcoded Master Key
+        if (password === savedPitchPass || isMasterKey) {
             console.log("Engaging total network bypass for Founder.");
             
             localStorage.setItem('elora_auth_bypass', 'true');

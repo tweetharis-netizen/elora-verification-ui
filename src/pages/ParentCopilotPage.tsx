@@ -612,26 +612,31 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                                 ) : (
                                     <div className="space-y-4">
 
-                                        {messages.map((msg) => (
-                                            <CopilotMessageBubble
-                                                key={msg.id}
-                                                message={msg}
-                                                themeColor="#D97706"
-                                                thinkingStripHeader="How I found this"
-                                                shouldAutoExpandSteps={messages.filter(m => m.role === 'assistant' && m.steps && m.steps.length > 0).findIndex(m => m.id === msg.id) < 3}
-                                                copilotRole="parent"
-                                                showFeedback={msg.showFeedback}
-                                                onSuggestionClick={(text) => {
-                                                    setScaffoldingPrompt(text);
-                                                    setTimeout(() => {
-                                                        const el = document.querySelector('textarea');
-                                                        el?.focus();
-                                                        el?.setSelectionRange(text.length, text.length);
-                                                    }, 50);
-                                                }}
-                                                feedbackSource="parent_copilot_page"
-                                            />
-                                        ))}
+                                        {messages.map((msg) => {
+                                            const lastAsstIdx = messages.map(m => m.role).lastIndexOf('assistant');
+                                            const isLastAsst = msg.role === 'assistant' && messages.indexOf(msg) === lastAsstIdx;
+                                            return (
+                                                <CopilotMessageBubble
+                                                    key={msg.id}
+                                                    message={msg}
+                                                    themeColor="#D97706"
+                                                    thinkingStripHeader="How I found this"
+                                                    shouldAutoExpandSteps={messages.filter(m => m.role === 'assistant' && m.steps && m.steps.length > 0).findIndex(m => m.id === msg.id) < 3}
+                                                    copilotRole="parent"
+                                                    showFeedback={msg.showFeedback}
+                                                    isLastAssistantMessage={isLastAsst}
+                                                    onSuggestionClick={(text) => {
+                                                        setScaffoldingPrompt(text);
+                                                        setTimeout(() => {
+                                                            const el = document.querySelector('textarea');
+                                                            el?.focus();
+                                                            el?.setSelectionRange(text.length, text.length);
+                                                        }, 50);
+                                                    }}
+                                                    feedbackSource="parent_copilot_page"
+                                                />
+                                            );
+                                        })}
                                         {isThinking && (
                                             <CopilotThinkingBubble
                                                 themeColor="#D97706"

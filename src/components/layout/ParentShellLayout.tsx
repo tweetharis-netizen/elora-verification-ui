@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BarChart2, BookOpen, Library, ChevronLeft, ChevronRight, FileText, LayoutDashboard, LogOut, MessageSquare, Settings, Sparkles, Users, X, CalendarDays } from 'lucide-react';
+import { BarChart2, BookOpen, Library, ChevronLeft, ChevronRight, FileText, LayoutDashboard, LogOut, MessageSquare, NotebookPen, Settings, Sparkles, Users, X, CalendarDays } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
 import { useDemoMode } from '@/hooks/useDemoMode';
 import { useSidebarState } from '@/hooks/useSidebarState';
@@ -151,6 +151,13 @@ export default function ParentShellLayout() {
         icon: CalendarDays,
         to: isDemo ? '/demo/parent' : '/parent/calendar',
         isActive: (p) => p.startsWith(isDemo ? '/demo/parent' : '/parent/calendar'),
+      },
+      {
+        id: 'docs',
+        label: 'Docs',
+        icon: NotebookPen,
+        to: isDemo ? '/demo/parent' : '/parent/docs',
+        isActive: (p) => p.startsWith(isDemo ? '/demo/parent' : '/parent/docs'),
       },
     ];
   }, [dashboardPath, isDemo]);

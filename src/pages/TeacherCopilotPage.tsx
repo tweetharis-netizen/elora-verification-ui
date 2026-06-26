@@ -893,25 +893,30 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                     </div>
                                 ) : (
                                     <div className="space-y-4">
-                                        {messages.map((message) => (
-                                            <CopilotMessageBubble
-                                                key={message.id}
-                                                message={message}
-                                                themeColor="#14b8a6"
-                                                copilotRole="teacher"
-                                                showFeedback={message.showFeedback}
-                                                onSuggestionClick={(text) => {
-                                                    setScaffoldingPrompt(text);
-                                                    // Give a small delay to allow react to render the input value then scroll
-                                                    setTimeout(() => {
-                                                        const el = document.querySelector('textarea');
-                                                        el?.focus();
-                                                        el?.setSelectionRange(text.length, text.length);
-                                                    }, 50);
-                                                }}
-                                                feedbackSource="teacher_copilot_page"
-                                            />
-                                        ))}
+                                        {messages.map((message) => {
+                                            const lastAsstIdx = messages.map(m => m.role).lastIndexOf('assistant');
+                                            const isLastAsst = message.role === 'assistant' && messages.indexOf(message) === lastAsstIdx;
+                                            return (
+                                                <CopilotMessageBubble
+                                                    key={message.id}
+                                                    message={message}
+                                                    themeColor="#14b8a6"
+                                                    copilotRole="teacher"
+                                                    showFeedback={message.showFeedback}
+                                                    isLastAssistantMessage={isLastAsst}
+                                                    onSuggestionClick={(text) => {
+                                                        setScaffoldingPrompt(text);
+                                                        // Give a small delay to allow react to render the input value then scroll
+                                                        setTimeout(() => {
+                                                            const el = document.querySelector('textarea');
+                                                            el?.focus();
+                                                            el?.setSelectionRange(text.length, text.length);
+                                                        }, 50);
+                                                    }}
+                                                    feedbackSource="teacher_copilot_page"
+                                                />
+                                            );
+                                        })}
                                         {isThinking && (
                                             <CopilotThinkingBubble
                                                 themeColor="#14b8a6"

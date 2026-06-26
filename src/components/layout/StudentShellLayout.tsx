@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, Library, ChevronLeft, ChevronRight, FileText, Gamepad2, LayoutDashboard, LogOut, Settings, Sparkles, TrendingUp, X, CalendarDays } from 'lucide-react';
+import { BookOpen, Library, ChevronLeft, ChevronRight, FileText, Gamepad2, LayoutDashboard, LogOut, NotebookPen, Settings, Sparkles, TrendingUp, X, CalendarDays } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
 import { useSidebarState } from '@/hooks/useSidebarState';
 import { useDemoMode } from '@/hooks/useDemoMode';
@@ -156,6 +156,13 @@ export default function StudentShellLayout() {
         icon: CalendarDays,
         to: isDemo ? '/demo/student' : '/student/calendar',
         isActive: (p) => p.startsWith(isDemo ? '/demo/student' : '/student/calendar'),
+      },
+      {
+        id: 'docs',
+        label: 'Docs',
+        icon: NotebookPen,
+        to: isDemo ? '/demo/student' : '/student/docs',
+        isActive: (p) => p.startsWith(isDemo ? '/demo/student' : '/student/docs'),
       },
     ];
   }, [isDemo]);

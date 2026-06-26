@@ -1007,6 +1007,7 @@ export const CopilotMessageBubble = memo(({
     showFeedback = false,
     onSuggestionClick,
     feedbackSource,
+    isLastAssistantMessage = false,
 }: {
     message: Message,
     themeColor?: string,
@@ -1016,6 +1017,8 @@ export const CopilotMessageBubble = memo(({
     showFeedback?: boolean;
     onSuggestionClick?: (label: string) => void;
     feedbackSource?: string;
+    /** True when this is the last assistant message — triggers fallback suggestion chips */
+    isLastAssistantMessage?: boolean;
 }) => {
         const { submitFeedback } = useAnalytics();
         const [feedbackGiven, setFeedbackGiven] = useState<'up' | 'down' | null>(null);
@@ -1123,7 +1126,7 @@ export const CopilotMessageBubble = memo(({
                         ) : null;
                     })()}
 
-                    {/* Follow-up suggestion chips */}
+                    {/* Follow-up suggestion chips – server-parsed */}
                     {message.role === 'assistant' && message.suggestions && message.suggestions.length > 0 && onSuggestionClick && (
                         <CopilotSuggestionsBar
                             suggestions={message.suggestions}
@@ -1131,6 +1134,62 @@ export const CopilotMessageBubble = memo(({
                             themeColor={themeColor}
                         />
                     )}
+
+                    {/* Fallback suggestion chips – shown on last AI message when no server chips exist */}
+                    {message.role === 'assistant' &&
+                        isLastAssistantMessage &&
+                        (!message.suggestions || message.suggestions.length === 0) &&
+                        message.content.trim().length > 0 &&
+                        onSuggestionClick && (() => {
+                            const FALLBACK: Record<string, string[]> = {
+                                teacher: [
+                                    'Explain this simply',
+                                    'Give me a lesson plan example',
+                                    'How can I differentiate this?',
+                                ],
+                                student: [
+                                    'Explain this simply',
+                                    'Give me an example',
+                                    'Quiz me on this',
+                                ],
+                                parent: [
+                                    'What can I do at home?',
+                                    'Explain this simply',
+                                    'How do I talk to the teacher?',
+                                ],
+                            };
+                            const chips = FALLBACK[copilotRole ?? 'teacher'] ?? FALLBACK['teacher'];
+                            return (
+                                <div className="flex flex-wrap gap-2 mt-4 animate-in fade-in slide-in-from-bottom-1 duration-400">
+                                    {chips.map((chip) => (
+                                        <button
+                                            key={chip}
+                                            onClick={() => onSuggestionClick(chip)}
+                                            className="shrink-0 px-4 py-2 text-[12px] font-semibold rounded-full border shadow-sm transition-all duration-300 active:scale-95"
+                                            style={{
+                                                backgroundColor: 'transparent',
+                                                color: themeColor,
+                                                borderColor: themeColor + '50',
+                                            }}
+                                            onMouseEnter={(e) => {
+                                                e.currentTarget.style.backgroundColor = themeColor;
+                                                e.currentTarget.style.color = '#ffffff';
+                                                e.currentTarget.style.borderColor = themeColor;
+                                                e.currentTarget.style.boxShadow = `0 4px 14px ${themeColor}50`;
+                                            }}
+                                            onMouseLeave={(e) => {
+                                                e.currentTarget.style.backgroundColor = 'transparent';
+                                                e.currentTarget.style.color = themeColor;
+                                                e.currentTarget.style.borderColor = themeColor + '50';
+                                                e.currentTarget.style.boxShadow = '';
+                                            }}
+                                        >
+                                            {chip}
+                                        </button>
+                                    ))}
+                                </div>
+                            );
+                        })()}
 
                     {/* Inline Feedback UI */}
                     {message.role === 'assistant' && (

@@ -940,25 +940,30 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                                 </p>
                                             </div>
                                         )}
-                                        {messages.map((msg) => (
-                                            <CopilotMessageBubble
-                                                key={msg.id}
-                                                message={msg}
-                                                themeColor={activeThemeColor}
-                                                shouldAutoExpandSteps={messages.filter(m => m.role === 'assistant' && m.steps && m.steps.length > 0).findIndex(m => m.id === msg.id) < 3}
-                                                copilotRole="student"
-                                                showFeedback={msg.showFeedback}
-                                                onSuggestionClick={(text) => {
-                                                    setScaffoldingPrompt(text);
-                                                    setTimeout(() => {
-                                                        const el = document.querySelector('textarea');
-                                                        el?.focus();
-                                                        el?.setSelectionRange(text.length, text.length);
-                                                    }, 50);
-                                                }}
-                                                feedbackSource="student_copilot_page"
-                                            />
-                                        ))}
+                                        {messages.map((msg) => {
+                                            const lastAsstIdx = messages.map(m => m.role).lastIndexOf('assistant');
+                                            const isLastAsst = msg.role === 'assistant' && messages.indexOf(msg) === lastAsstIdx;
+                                            return (
+                                                <CopilotMessageBubble
+                                                    key={msg.id}
+                                                    message={msg}
+                                                    themeColor={activeThemeColor}
+                                                    shouldAutoExpandSteps={messages.filter(m => m.role === 'assistant' && m.steps && m.steps.length > 0).findIndex(m => m.id === msg.id) < 3}
+                                                    copilotRole="student"
+                                                    showFeedback={msg.showFeedback}
+                                                    isLastAssistantMessage={isLastAsst}
+                                                    onSuggestionClick={(text) => {
+                                                        setScaffoldingPrompt(text);
+                                                        setTimeout(() => {
+                                                            const el = document.querySelector('textarea');
+                                                            el?.focus();
+                                                            el?.setSelectionRange(text.length, text.length);
+                                                        }, 50);
+                                                    }}
+                                                    feedbackSource="student_copilot_page"
+                                                />
+                                            );
+                                        })}
                                         {isThinking && (
                                             <CopilotThinkingBubble
                                                 themeColor={activeThemeColor}

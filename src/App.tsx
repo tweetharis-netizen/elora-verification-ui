@@ -35,6 +35,7 @@ import AuthGateDemoPage from './pages/AuthGateDemoPage';
 import SettingsPage from './pages/SettingsPage';
 import SandboxPage from './pages/SandboxPage';
 import LibraryPage from './pages/LibraryPage';
+import DocsPage from './pages/DocsPage';
 import { EloraLogo } from './components/EloraLogo';
 import { useAuth } from './auth/AuthContext';
 import { ThemeProvider } from './theme/ThemeProvider';
@@ -876,6 +877,7 @@ export default function App() {
               <Route path="/teacher/library" element={<LibraryPage role="teacher" embeddedInShell />} />
               <Route path="/teacher/settings" element={<SettingsPage role="teacher" />} />
               <Route path="/teacher/reports" element={<Navigate to="/dashboard/teacher#reports" replace />} />
+              <Route path="/teacher/docs" element={<DocsPage />} />
             </Route>
           </Route>
 
@@ -889,6 +891,7 @@ export default function App() {
               <Route path="/student/calendar" element={<CalendarWorkspacePage role="student" embeddedInShell />} />
               <Route path="/student/library" element={<LibraryPage role="student" embeddedInShell />} />
               <Route path="/student/settings" element={<SettingsPage role="student" />} />
+              <Route path="/student/docs" element={<DocsPage />} />
             </Route>
             <Route path="/play/:packId" element={<StudentGamePage />} />
           </Route>
@@ -901,6 +904,7 @@ export default function App() {
               <Route path="/parent/calendar" element={<CalendarWorkspacePage role="parent" embeddedInShell />} />
               <Route path="/parent/library" element={<LibraryPage role="parent" embeddedInShell />} />
               <Route path="/parent/settings" element={<SettingsPage role="parent" />} />
+              <Route path="/parent/docs" element={<DocsPage />} />
             </Route>
           </Route>
 

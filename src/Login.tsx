@@ -234,7 +234,8 @@ export default function Login() {
             window.dispatchEvent(new Event('storage'));
 
             // Soft navigate — preserves Framer Motion / CSS transition animations
-            navigate(`/${selectedRole.toLowerCase()}/dashboard`);
+            // CORRECT ROUTE: /dashboard/{role}
+            navigate(`/dashboard/${selectedRole.toLowerCase()}`);
             return;
         }
 
@@ -335,8 +336,8 @@ export default function Login() {
             });
             settingsService.updateSettings(userRole, { displayName: userName });
 
-            // 3. Route to the exact dashboard
-            navigate(`/${targetDashboard}/dashboard`);
+            // 3. Route to the exact dashboard — CORRECT: /dashboard/{role}
+            navigate(`/dashboard/${targetDashboard}`);
         } catch (err: any) {
             setIsAuthenticating(false);
             setError(err.message || "Invalid email or password.");

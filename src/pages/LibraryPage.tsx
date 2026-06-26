@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+﻿import React, { useState, useMemo } from 'react';
 import { useAuth } from '@/auth/AuthContext';
 import { mockLibraryContent, LibraryResource } from '@/data/mockLibraryContent';
 import { MonitorPlay, Search, X, Play } from 'lucide-react';
@@ -51,22 +51,35 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
 
   const [activeVideo, setActiveVideo] = useState<LibraryResource | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [activeCategory, setActiveCategory] = useState('All');
   const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
 
   const accent = ROLE_ACCENT[role] ?? ROLE_ACCENT.student;
 
-  // ─── Filter data ─────────────────────────────────────────────────────────────
+  // ─── Derive unique category tabs dynamically from tag data ─────────────────
+  const categoryTabs = useMemo(() => {
+    const allTags = mockLibraryContent.flatMap((r) => r.tags);
+    const unique = Array.from(new Set(allTags)).sort();
+    return ['All', ...unique];
+  }, []);
+
+  // ─── Dual-axis filter: search term AND active category tab ─────────────────
   const filteredContent = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
-    if (!q) return mockLibraryContent;
-    return mockLibraryContent.filter(
-      (r) =>
-        r.title.toLowerCase().includes(q) ||
-        r.channel.toLowerCase().includes(q) ||
-        r.tags.some((t) => t.toLowerCase().includes(q)) ||
-        r.category.toLowerCase().includes(q),
-    );
-  }, [searchTerm]);
+    return mockLibraryContent.filter((r) => {
+      const matchesSearch =
+        searchTerm === '' ||
+        r.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        r.channel.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        r.tags.some((t) => t.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        r.category.toLowerCase().includes(searchTerm.toLowerCase());
+
+      const matchesCategory =
+        activeCategory === 'All' ||
+        r.tags.some((t) => t.toLowerCase() === activeCategory.toLowerCase());
+
+      return matchesSearch && matchesCategory;
+    });
+  }, [searchTerm, activeCategory]);
 
   const filterByCategory = (cats: string[]) =>
     filteredContent.filter((r) => cats.includes(r.category));
@@ -109,7 +122,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
         aria-label={`Play ${res.title}`}
         onKeyDown={(e) => e.key === 'Enter' && videoId && setActiveVideo(res)}
       >
-        {/* ── Thumbnail ── */}
+        {/* Thumbnail */}
         <div className="relative aspect-video bg-slate-100 overflow-hidden">
           {thumb && !hasError ? (
             <img
@@ -119,7 +132,6 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
               onError={() => setImgErrors((prev) => ({ ...prev, [res.id]: true }))}
             />
           ) : (
-            /* Fallback gradient placeholder */
             <div className="w-full h-full bg-gradient-to-br from-slate-200 via-slate-100 to-slate-200 flex items-center justify-center">
               <MonitorPlay className="w-10 h-10 text-slate-400" />
             </div>
@@ -145,7 +157,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
             </div>
           </div>
 
-          {/* Duration / channel pill */}
+          {/* Channel pill */}
           <span
             className={cn(
               'absolute top-2.5 left-2.5 text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full',
@@ -156,7 +168,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
           </span>
         </div>
 
-        {/* ── Card Body ── */}
+        {/* Card Body */}
         <div className="p-4">
           <h4 className="font-sans text-[15px] font-semibold text-slate-800 leading-snug line-clamp-2 mb-3">
             {res.title}
@@ -184,7 +196,9 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
         <div className="flex items-center gap-3 mb-5">
           <h2 className="text-base font-semibold text-slate-700 tracking-tight">{title}</h2>
           <div className="h-px flex-1 bg-slate-100" />
-          <span className="text-xs text-slate-400 tabular-nums">{resources.length} video{resources.length !== 1 ? 's' : ''}</span>
+          <span className="text-xs text-slate-400 tabular-nums">
+            {resources.length} video{resources.length !== 1 ? 's' : ''}
+          </span>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {resources.map((res) => (
@@ -206,8 +220,8 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
           embeddedInShell && 'py-6',
         )}
       >
-        {/* ── Header ─────────────────────────────────────────────────────────── */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
           <div className="flex items-center gap-3">
             <div className="p-2.5 bg-white/50 backdrop-blur border border-slate-200 rounded-xl text-slate-700 shadow-sm">
               <MonitorPlay className="w-5 h-5" />
@@ -222,13 +236,13 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
             </div>
           </div>
 
-          {/* ── Search bar ─────────────────────────────────────────────────── */}
+          {/* Search bar */}
           <div className="relative w-full sm:w-72">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
             <input
               id="library-search"
               type="text"
-              placeholder="Search by title, tag, channel…"
+              placeholder="Search by title, tag, channel..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className={cn(
@@ -250,32 +264,76 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
           </div>
         </div>
 
-        {/* ── Content Rows ───────────────────────────────────────────────────── */}
+        {/* Category Tab Bar */}
+        <div className="flex items-center gap-2 flex-wrap mb-8">
+          {categoryTabs.map((tab) => {
+            const isActive = tab === activeCategory;
+            return (
+              <button
+                key={tab}
+                id={`library-tab-${tab.toLowerCase()}`}
+                onClick={() => setActiveCategory(tab)}
+                className={cn(
+                  'px-3.5 py-1.5 rounded-full text-xs font-semibold tracking-wide border transition-all duration-200',
+                  isActive
+                    ? 'bg-slate-800 text-white border-slate-800 shadow-sm'
+                    : 'bg-white text-slate-500 border-slate-200 hover:border-slate-300 hover:text-slate-700 hover:bg-slate-50',
+                )}
+                aria-pressed={isActive}
+              >
+                {tab}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Content Rows / Premium Empty State */}
         {hasResults ? (
           rowConfig.map(({ title, categories }) =>
             renderRow(title, filterByCategory(categories)),
           )
         ) : (
-          /* Empty state */
           <div className="flex flex-col items-center justify-center py-24 text-center">
-            <div className="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center mb-5 shadow-inner">
-              <Search className="w-7 h-7 text-slate-400" />
+            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-slate-100 to-slate-50 flex items-center justify-center mb-6 shadow-inner border border-slate-100">
+              <Search className="w-8 h-8 text-slate-300" />
             </div>
-            <p className="text-lg font-semibold text-slate-700 mb-1">No results found</p>
-            <p className="text-sm text-slate-400">
-              Try a different title, tag, or channel name.
+            <p className="text-lg font-semibold text-slate-800 mb-1">
+              {searchTerm
+                ? (
+                  <>No resources found for <span className="text-violet-600">"{searchTerm}"</span></>
+                )
+                : (
+                  <>No resources in <span className="text-violet-600">{activeCategory}</span></>
+                )}
             </p>
-            <button
-              onClick={() => setSearchTerm('')}
-              className="mt-5 text-sm font-medium text-violet-600 hover:text-violet-800 transition-colors underline underline-offset-2"
-            >
-              Clear search
-            </button>
+            <p className="text-sm text-slate-400 max-w-xs mt-1">
+              {searchTerm
+                ? 'Try adjusting your search - different keywords, a channel name, or a subject tag.'
+                : 'Try selecting a different category or clearing your filters.'}
+            </p>
+            <div className="flex items-center gap-3 mt-6">
+              {searchTerm && (
+                <button
+                  onClick={() => setSearchTerm('')}
+                  className="text-sm font-semibold text-violet-600 hover:text-violet-800 transition-colors underline underline-offset-4"
+                >
+                  Clear search
+                </button>
+              )}
+              {activeCategory !== 'All' && (
+                <button
+                  onClick={() => setActiveCategory('All')}
+                  className="text-sm font-semibold text-slate-500 hover:text-slate-700 transition-colors underline underline-offset-4"
+                >
+                  Show all categories
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>
 
-      {/* ── Cinematic Modal ──────────────────────────────────────────────────────── */}
+      {/* Cinematic Modal */}
       {activeVideo && (() => {
         const videoId = getYouTubeId(activeVideo.yt_id);
         if (!videoId) return null;
@@ -308,7 +366,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
               <div className="relative pt-[56.25%]">
                 <iframe
                   className="absolute inset-0 w-full h-full"
-                  src={`https://www.youtube.com/embed/${videoId.length === 11 ? videoId : getYouTubeId(videoId)}?rel=0&modestbranding=1&autoplay=1`}
+                  src={`https://www.youtube.com/embed/${videoId}?rel=0&modestbranding=1&autoplay=1`}
                   title="Elora Educational Player"
                   frameBorder="0"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"

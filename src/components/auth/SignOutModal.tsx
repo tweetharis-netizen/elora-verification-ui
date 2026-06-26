@@ -16,8 +16,8 @@ export const SignOutModal: React.FC<SignOutModalProps> = ({
   const { role, isGuest, logout } = useAuth();
   const navigate = useNavigate();
 
-  // Theme color based on role (swapped teacher and student as requested)
-  const themeColor = role === 'student' ? '#0d9488' : (role === 'parent' ? '#DB844A' : '#68507B');
+  // Theme color based on role (matching AuthGateModal & Login card)
+  const themeColor = role === 'student' ? '#68507B' : (role === 'parent' ? '#DB844A' : '#0d9488');
 
   const handleSignOut = () => {
     logout();

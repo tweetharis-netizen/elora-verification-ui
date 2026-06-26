@@ -27,8 +27,8 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
   // Capitalize role for AuthGateContent
   const displayRole = (role ? role.charAt(0).toUpperCase() + role.slice(1) : 'Teacher') as 'Teacher' | 'Student' | 'Parent';
   
-  // Theme color based on role (swapped teacher and student)
-  const themeColor = role === 'student' ? '#0d9488' : (role === 'parent' ? '#DB844A' : '#68507B');
+  // Theme color based on role
+  const themeColor = role === 'student' ? '#68507B' : (role === 'parent' ? '#DB844A' : '#0d9488');
 
   const normalizedAction = actionName.toLowerCase();
   const gateCopy = (() => {

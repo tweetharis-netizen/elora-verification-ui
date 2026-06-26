@@ -16,28 +16,8 @@ export const SignOutModal: React.FC<SignOutModalProps> = ({
   const { role, isGuest, logout } = useAuth();
   const navigate = useNavigate();
 
-  const ROLE_CLASSES = {
-    student: {
-      bar: 'bg-violet-600',
-      iconBg: 'bg-violet-50',
-      icon: 'text-violet-600',
-      button: 'bg-violet-600 hover:bg-violet-700 focus:ring-violet-500',
-    },
-    parent: {
-      bar: 'bg-amber-500',
-      iconBg: 'bg-amber-50',
-      icon: 'text-amber-500',
-      button: 'bg-amber-500 hover:bg-amber-600 focus:ring-amber-500',
-    },
-    teacher: {
-      bar: 'bg-teal-600',
-      iconBg: 'bg-teal-50',
-      icon: 'text-teal-600',
-      button: 'bg-teal-600 hover:bg-teal-700 focus:ring-teal-500',
-    },
-  };
-
-  const theme = ROLE_CLASSES[role as keyof typeof ROLE_CLASSES] || ROLE_CLASSES.student;
+  // Theme color based on role (swapped teacher and student as requested)
+  const themeColor = role === 'student' ? '#0d9488' : (role === 'parent' ? '#DB844A' : '#68507B');
 
   const handleSignOut = () => {
     logout();
@@ -76,7 +56,7 @@ export const SignOutModal: React.FC<SignOutModalProps> = ({
             className="relative w-full max-w-md overflow-hidden bg-white rounded-2xl shadow-[0_32px_64px_-16px_rgba(40,25,61,0.25)] border border-[#EAE7DD]"
           >
             {/* Top color bar matching role */}
-            <div className={`h-2 w-full ${theme.bar}`} />
+            <div className="h-2 w-full" style={{ backgroundColor: themeColor }} />
 
             <div className="absolute top-6 right-4 z-10">
               <button
@@ -89,8 +69,8 @@ export const SignOutModal: React.FC<SignOutModalProps> = ({
 
             <div className="p-8 pb-10">
               <div className="flex flex-col items-center text-center">
-                <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mb-6 shadow-sm border border-slate-100 ${theme.iconBg}`}>
-                    <LogOut size={32} className={theme.icon} />
+                <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-6 shadow-sm border border-slate-100" style={{ backgroundColor: `${themeColor}10` }}>
+                    <LogOut size={32} style={{ color: themeColor }} />
                 </div>
                 
                 <h2 className="text-2xl font-bold text-slate-800 mb-3 tracking-tight">{title}</h2>
@@ -101,7 +81,8 @@ export const SignOutModal: React.FC<SignOutModalProps> = ({
                 <div className="flex flex-col gap-3 w-full">
                   <button
                     onClick={handleSignOut}
-                    className={`w-full py-3.5 px-4 rounded-xl text-white font-bold text-[15px] shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 ${theme.button}`}
+                    className="w-full py-3.5 px-4 rounded-xl text-white font-bold text-[15px] shadow-sm transition-all hover:-translate-y-0.5 active:translate-y-0"
+                    style={{ backgroundColor: themeColor }}
                   >
                     {primaryActionLabel}
                   </button>

@@ -78,7 +78,7 @@ export const mockLibraryContent: LibraryResource[] = [
     channel: "TED",
     category: "advanced",
     tags: ["BioTech", "3D Printing", "Science"],
-    yt_id: "uHbsQZgqTqw"
+    yt_id: "OgrDOZJBJE0"
   },
   {
     id: "res-10",
@@ -86,7 +86,7 @@ export const mockLibraryContent: LibraryResource[] = [
     channel: "Entrepreneur",
     category: "enrichment",
     tags: ["Entrepreneurship", "Future Skills"],
-    yt_id: "g3X-I_yR0x0"
+    yt_id: "viTQyOweod8"
   },
   {
     id: "res-11",
@@ -94,7 +94,7 @@ export const mockLibraryContent: LibraryResource[] = [
     channel: "Tech Insiders",
     category: "remediation",
     tags: ["AI Integration", "Pedagogy"],
-    yt_id: "F9ceWwGz_oI"
+    yt_id: "8kEwNLMWfFs"
   },
   {
     id: "res-12",
@@ -102,6 +102,6 @@ export const mockLibraryContent: LibraryResource[] = [
     channel: "Simplilearn",
     category: "foundational",
     tags: ["Machine Learning", "Computer Science", "AI"],
-    yt_id: "ukzFI9rgwfU"
+    yt_id: "rfc47UgajHM"
   }
 ];

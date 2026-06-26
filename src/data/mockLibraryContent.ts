@@ -74,34 +74,34 @@ export const mockLibraryContent: LibraryResource[] = [
   },
   {
     id: "res-9",
-    title: "The incredible potential of 3D bioprinting",
-    channel: "TED",
+    title: "Genetic Engineering Will Change Everything Forever – CRISPR",
+    channel: "Kurzgesagt",
     category: "advanced",
-    tags: ["BioTech", "3D Printing", "Science"],
-    yt_id: "OgrDOZJBJE0"
+    tags: ["BioTech", "Science", "Genetics"],
+    yt_id: "jAhjPd4uNFY"
   },
   {
     id: "res-10",
-    title: "How I Built a Million Dollar Startup at 16",
-    channel: "Entrepreneur",
+    title: "How to Start a Startup: Lecture 1",
+    channel: "Y Combinator",
     category: "enrichment",
     tags: ["Entrepreneurship", "Future Skills"],
-    yt_id: "viTQyOweod8"
+    yt_id: "CBYhVcO4WgI"
   },
   {
     id: "res-11",
-    title: "AI in Education: The Samsung Case Study",
-    channel: "Tech Insiders",
+    title: "Attention in neural networks, visually explained",
+    channel: "3Blue1Brown",
     category: "remediation",
-    tags: ["AI Integration", "Pedagogy"],
-    yt_id: "8kEwNLMWfFs"
+    tags: ["AI Integration", "Computer Science"],
+    yt_id: "eMlx5fFNoYc"
   },
   {
     id: "res-12",
-    title: "Introduction to Machine Learning Models",
-    channel: "Simplilearn",
+    title: "How Machines Learn",
+    channel: "CGP Grey",
     category: "foundational",
-    tags: ["Machine Learning", "Computer Science", "AI"],
-    yt_id: "rfc47UgajHM"
+    tags: ["Machine Learning", "AI"],
+    yt_id: "R9OHn5ZF4Uo"
   }
 ];

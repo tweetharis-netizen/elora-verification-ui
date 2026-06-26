@@ -10,6 +10,7 @@ import { DashboardHeader } from '@/components/DashboardHeader';
 import { settingsService } from '@/services/settingsService';
 import { EloraLogo } from '@/components/EloraLogo';
 import { AuthGate } from '@/components/auth/AuthGate';
+import { SignOutModal } from '@/components/auth/SignOutModal';
 import { useEloraTheme } from '@/theme/ThemeProvider';
 import { GlobalCopilot } from './GlobalCopilot';
 
@@ -76,6 +77,7 @@ export default function ParentShellLayout() {
   const isDemo = useDemoMode();
   const [isSidebarOpen, setIsSidebarOpen] = useSidebarState(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isSignOutOpen, setIsSignOutOpen] = useState(false);
   const sidebarTheme = getRoleSidebarTheme('parent');
   const { theme } = useEloraTheme();
   const isDemoMode = pathname.includes('/demo');
@@ -266,10 +268,7 @@ export default function ParentShellLayout() {
 
             <button
               type="button"
-              onClick={() => {
-                logout();
-                navigate('/login');
-              }}
+              onClick={() => setIsSignOutOpen(true)}
               className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
               title={!isSidebarOpen ? 'Sign out' : undefined}
             >
@@ -297,6 +296,7 @@ export default function ParentShellLayout() {
       ), [theme.appBgMuted, parentName, parentInitials, setIsMobileMenuOpen])}
       
       {/* Global Copilot Drawer */}
+      <SignOutModal isOpen={isSignOutOpen} onClose={() => setIsSignOutOpen(false)} />
       <GlobalCopilot role="parent" />
     </div>
   );

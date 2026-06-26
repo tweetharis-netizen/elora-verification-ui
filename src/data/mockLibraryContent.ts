@@ -20,7 +20,7 @@ export const mockLibraryContent: LibraryResource[] = [
     id: 'res-2',
     title: 'But what is a neural network?',
     channel: '3Blue1Brown',
-    yt_id: 'aircAruvnKk',
+    yt_id: 'HeQX2HjkcNo',
     tags: ['Math', 'Computer Science'],
     category: 'advanced'
   },
@@ -28,7 +28,7 @@ export const mockLibraryContent: LibraryResource[] = [
     id: 'res-3',
     title: "Newton's Laws: Crash Course Physics #5",
     channel: 'CrashCourse',
-    yt_id: 'kKKM8Y-u7ds',
+    yt_id: '5iZIGKN5M8g',
     tags: ['Physics', 'Science'],
     category: 'remediation'
   },
@@ -44,7 +44,7 @@ export const mockLibraryContent: LibraryResource[] = [
     id: 'res-5',
     title: 'How the heart works',
     channel: 'TED-Ed',
-    yt_id: 'ruM4Xxhx32U',
+    yt_id: 'lXfEK8G8CUI',
     tags: ['Biology', 'Health'],
     category: 'foundational'
   },
@@ -52,7 +52,7 @@ export const mockLibraryContent: LibraryResource[] = [
     id: 'res-6',
     title: 'Derivative formulas through geometry',
     channel: 'Khan Academy',
-    yt_id: 'rAof9Ld5sOg',
+    yt_id: 'HeQX2HjkcNo',
     tags: ['Calculus', 'Math'],
     category: 'advanced'
   },
@@ -60,7 +60,7 @@ export const mockLibraryContent: LibraryResource[] = [
     id: 'res-7',
     title: 'Ecology: Crash Course History of Science #38',
     channel: 'CrashCourse',
-    yt_id: 'sjE-Pkjp3u4',
+    yt_id: 'Yvt0_U5x1gQ',
     tags: ['Ecology', 'Science'],
     category: 'remediation'
   },
@@ -68,7 +68,7 @@ export const mockLibraryContent: LibraryResource[] = [
     id: 'res-8',
     title: 'Black Holes Explained – From Birth to Death',
     channel: 'Kurzgesagt',
-    yt_id: 'e-P5IFTqB98',
+    yt_id: 'zQGOcOUBi6s',
     tags: ['Space', 'Physics'],
     category: 'enrichment'
   }

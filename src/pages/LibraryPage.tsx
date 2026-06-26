@@ -1,4 +1,4 @@
-﻿import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useAuth } from '@/auth/AuthContext';
 import { mockLibraryContent, LibraryResource } from '@/data/mockLibraryContent';
 import { MonitorPlay, Search, X, Play } from 'lucide-react';
@@ -112,9 +112,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
       <div
         onClick={() => videoId && setActiveVideo(res)}
         className={cn(
-          'group relative bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden',
-          'cursor-pointer transition-all duration-300 ease-out',
-          'hover:shadow-xl hover:-translate-y-1 hover:border-gray-200',
+          'group relative bg-white rounded-[24px] shadow-sm hover:shadow-2xl hover:shadow-violet-500/10 transition-all duration-500 cursor-pointer',
           !videoId && 'opacity-60 cursor-not-allowed',
         )}
         role="button"
@@ -123,12 +121,12 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
         onKeyDown={(e) => e.key === 'Enter' && videoId && setActiveVideo(res)}
       >
         {/* Thumbnail */}
-        <div className="relative aspect-video bg-slate-100 overflow-hidden">
+        <div className="relative aspect-video bg-slate-100 rounded-t-[24px] overflow-hidden">
           {thumb && !hasError ? (
             <img
               src={thumb}
               alt={res.title}
-              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
               onError={() => setImgErrors((prev) => ({ ...prev, [res.id]: true }))}
             />
           ) : (
@@ -170,14 +168,14 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
 
         {/* Card Body */}
         <div className="p-4">
-          <h4 className="font-sans text-[15px] font-semibold text-slate-800 leading-snug line-clamp-2 mb-3">
+          <h4 className="text-slate-900 font-bold text-lg leading-tight line-clamp-2 mb-3">
             {res.title}
           </h4>
           <div className="flex flex-wrap gap-1.5">
             {res.tags.map((tag) => (
               <span
                 key={tag}
-                className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200"
+                className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium"
               >
                 {tag}
               </span>
@@ -221,70 +219,66 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
         )}
       >
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-white/50 backdrop-blur border border-slate-200 rounded-xl text-slate-700 shadow-sm">
-              <MonitorPlay className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-serif font-medium text-slate-900 dark:text-white leading-none">
-                Library
-              </h1>
-              <p className="text-xs text-slate-400 mt-0.5">
-                {totalResults} resource{totalResults !== 1 ? 's' : ''} available
-              </p>
-            </div>
+        <div className="flex items-center gap-3 mb-6">
+          <div className="p-2.5 bg-white/50 backdrop-blur border border-slate-200 rounded-xl text-slate-700 shadow-sm">
+            <MonitorPlay className="w-5 h-5" />
           </div>
+          <div>
+            <h1 className="text-2xl font-serif font-medium text-slate-900 dark:text-white leading-none">
+              Library
+            </h1>
+            <p className="text-xs text-slate-400 mt-0.5">
+              {totalResults} resource{totalResults !== 1 ? 's' : ''} available
+            </p>
+          </div>
+        </div>
 
+        {/* Consolidated Search & Category Tabs */}
+        <div className="flex flex-col md:flex-row md:items-center gap-4 mb-8">
           {/* Search bar */}
-          <div className="relative w-full sm:w-72">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+          <div className="relative w-full md:w-80 shrink-0">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
             <input
               id="library-search"
               type="text"
               placeholder="Search by title, tag, channel..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className={cn(
-                'w-full pl-10 pr-9 py-2.5 text-sm rounded-xl',
-                'bg-white border border-slate-200 text-slate-800 placeholder:text-slate-400',
-                'shadow-sm focus:outline-none focus:ring-2 transition-shadow duration-200',
-                accent.ring,
-              )}
+              className="bg-slate-50 border-transparent focus:bg-white focus:ring-2 focus:ring-violet-500 rounded-full px-5 py-2 w-full pl-11 pr-10 text-sm text-slate-800 placeholder:text-slate-400 shadow-sm focus:outline-none transition-all duration-200"
             />
             {searchTerm && (
               <button
                 onClick={() => setSearchTerm('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
                 aria-label="Clear search"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4" />
               </button>
             )}
           </div>
-        </div>
 
-        {/* Category Tab Bar */}
-        <div className="flex items-center gap-2 flex-wrap mb-8">
-          {categoryTabs.map((tab) => {
-            const isActive = tab === activeCategory;
-            return (
-              <button
-                key={tab}
-                id={`library-tab-${tab.toLowerCase()}`}
-                onClick={() => setActiveCategory(tab)}
-                className={cn(
-                  'px-3.5 py-1.5 rounded-full text-xs font-semibold tracking-wide border transition-all duration-200',
-                  isActive
-                    ? 'bg-slate-800 text-white border-slate-800 shadow-sm'
-                    : 'bg-white text-slate-500 border-slate-200 hover:border-slate-300 hover:text-slate-700 hover:bg-slate-50',
-                )}
-                aria-pressed={isActive}
-              >
-                {tab}
-              </button>
-            );
-          })}
+          {/* Category Tab Bar */}
+          <div className="flex items-center gap-2 flex-wrap flex-1">
+            {categoryTabs.map((tab) => {
+              const isActive = tab === activeCategory;
+              return (
+                <button
+                  key={tab}
+                  id={`library-tab-${tab.toLowerCase()}`}
+                  onClick={() => setActiveCategory(tab)}
+                  className={cn(
+                    'px-3.5 py-1.5 rounded-full text-xs font-semibold tracking-wide border transition-all duration-200',
+                    isActive
+                      ? 'bg-slate-800 text-white border-slate-800 shadow-sm'
+                      : 'bg-white text-slate-500 border-slate-200 hover:border-slate-300 hover:text-slate-700 hover:bg-slate-50',
+                  )}
+                  aria-pressed={isActive}
+                >
+                  {tab}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Content Rows / Premium Empty State */}
@@ -346,11 +340,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
             aria-label={`Playing: ${activeVideo.title}`}
           >
             <div
-              className={cn(
-                'w-full max-w-4xl bg-black rounded-2xl overflow-hidden relative',
-                'shadow-2xl ring-1 ring-white/10',
-                accent.glow,
-              )}
+              className="w-full max-w-5xl bg-black rounded-[32px] overflow-hidden relative shadow-[0_0_80px_rgba(139,92,246,0.3)] ring-1 ring-white/10"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Close button */}
@@ -366,7 +356,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
               <div className="relative pt-[56.25%]">
                 <iframe
                   className="absolute inset-0 w-full h-full"
-                  src={`https://www.youtube.com/embed/${videoId}?rel=0&modestbranding=1&autoplay=1`}
+                  src={`https://www.youtube.com/embed/${videoId}`}
                   title="Elora Educational Player"
                   frameBorder="0"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"

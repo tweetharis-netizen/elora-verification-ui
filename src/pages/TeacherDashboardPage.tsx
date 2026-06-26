@@ -1685,7 +1685,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     }
 
     return (
-        <div className="flex h-screen w-full bg-slate-50 overflow-hidden font-sans text-slate-900">
+        <div className="flex min-h-screen w-full bg-slate-50 font-sans text-slate-900">
             {/* Demo banner & Role Switcher – only shown in demo mode */}
             {!embeddedInShell && isDemo && (
                 <>
@@ -1727,9 +1727,11 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 <SignOutModal isOpen={isSignOutOpen} onClose={() => setIsSignOutOpen(false)} />
 
                 {/* ── Sidebar ── */}
-                {!embeddedInShell && <aside
-                    className={`${sidebarTheme.asideBg} ${sidebarTheme.text} flex flex-col md:min-h-screen fixed inset-y-0 left-0 z-40 md:sticky md:translate-x-0 transition-all transition-colors duration-300 ease-in-out ${isSidebarOpen ? 'w-64' : 'w-20'} ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'} md:flex shrink-0 shadow-xl`}
-                >
+                {!embeddedInShell && (
+                    <div className="sticky top-0 h-screen flex-shrink-0">
+                        <aside
+                            className={`${sidebarTheme.asideBg} ${sidebarTheme.text} flex flex-col md:h-screen fixed inset-y-0 left-0 z-40 md:sticky md:translate-x-0 transition-all transition-colors duration-300 ease-in-out ${isSidebarOpen ? 'w-64' : 'w-20'} ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'} md:flex shrink-0 shadow-xl`}
+                        >
                     {/* Logo & Close toggle */}
                     <div className={`h-24 flex items-center border-b ${sidebarTheme.headerBorder} px-8 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
                         <Link to="/" className="flex items-center text-slate-900 hover:text-slate-950 transition-colors overflow-hidden shrink-0">
@@ -1883,12 +1885,11 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                             {isSidebarOpen && <span className="whitespace-nowrap">Sign out</span>}
                         </button>
                     </div>
-                </aside>}
+                </aside>
+                </div>)}
 
-                {/* 2. RIGHT-SIDE WRAPPER (Strict h-screen bounds) */}
-                <div className="flex flex-col flex-1 min-w-0 h-screen overflow-hidden">
-                    {/* 3. MAIN CONTENT AREA - Handles the Y-axis scroll */}
-                    <main className="flex-1 overflow-y-auto w-full pb-32 bg-[#F8FAFC]">
+                {/* MAIN CONTENT AREA - Handles the Y-axis scroll */}
+                <main className="flex-1 w-full pb-32 bg-[#F8FAFC]">
                     {!embeddedInShell && (
                         <DashboardHeader
                             role="teacher"
@@ -3316,7 +3317,6 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                         setGeneratorPrefill(undefined);
                     }}
                 />
-            </div>
 
             <AuthGateModal
                 isOpen={isGateOpen}

@@ -1059,7 +1059,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
     const useLocalShell = !embeddedInShell;
 
     return (
-        <div className="flex h-screen w-full bg-slate-50 overflow-hidden font-sans text-slate-900">
+        <div className="flex min-h-screen w-full bg-slate-50 font-sans text-slate-900">
             {isDemo && (
                 <>
                     <DemoBanner />
@@ -1074,16 +1074,18 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                 )}
 
                 {/* ── SIDEBAR ─────────────────────────────────────────────────────── */}
-                {useLocalShell && <aside
-                    id="parent-sidebar"
-                    className={`fixed inset-y-0 left-0 z-[70] flex flex-col transition-all transition-colors duration-300 ease-in-out 
-                        ${isSidebarOpen ? 'w-64' : 'w-20'} 
-                        ${sidebarTheme.asideBg} shadow-2xl shadow-slate-900/20
-                        md:sticky md:top-0 md:min-h-screen md:translate-x-0 
-                        ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}
-                        ${sidebarTheme.text}
-                    `}
-                >
+                {useLocalShell && (
+                    <div className="sticky top-0 h-screen flex-shrink-0">
+                        <aside
+                            id="parent-sidebar"
+                            className={`fixed inset-y-0 left-0 z-[70] flex flex-col transition-all transition-colors duration-300 ease-in-out 
+                                ${isSidebarOpen ? 'w-64' : 'w-20'} 
+                                ${sidebarTheme.asideBg} shadow-2xl shadow-slate-900/20
+                                md:sticky md:top-0 md:h-screen md:translate-x-0 
+                                ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}
+                                ${sidebarTheme.text}
+                            `}
+                        >
                     {/* Logo + Header area */}
                     <div className={`h-24 flex items-center border-b ${sidebarTheme.headerBorder} px-8 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
                         <Link to="/" className="flex items-center text-slate-900 hover:text-slate-950 transition-colors overflow-hidden">
@@ -1176,12 +1178,11 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                             {isSidebarOpen && <span className="whitespace-nowrap">Sign out</span>}
                         </button>
                     </div>
-                </aside>}
+                </aside>
+                </div>)}
 
-                {/* 2. RIGHT-SIDE WRAPPER (Strict h-screen bounds) */}
-                <div className="flex flex-col flex-1 min-w-0 h-screen overflow-hidden">
-                    {/* 3. MAIN CONTENT AREA - Handles the Y-axis scroll */}
-                    <main className="flex-1 overflow-y-auto w-full pb-32">
+                {/* MAIN CONTENT AREA - Handles the Y-axis scroll */}
+                <main className="flex-1 w-full pb-32">
                     {useLocalShell && <DashboardHeader
                         role="parent"
                         displayName={parentName}
@@ -1202,7 +1203,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                             />
                         }
                     />}
-                    <div className="flex-1 overflow-y-auto p-6 lg:p-8">
+                    <div className="flex-1 p-6 lg:p-8">
                         <div className="max-w-[1400px] mx-auto space-y-6">
 
                             {activePage === 'overview' && (
@@ -1924,7 +1925,6 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                 onClose={closeGate} 
                 actionName={gateActionName} 
             />
-            </div>
         </div>
     );
 }

@@ -1006,7 +1006,7 @@ export default function StudentDashboardPage({
     }
 
     return (
-        <div className="flex h-screen w-full bg-slate-50 overflow-hidden font-sans" style={{ color: theme.textPrimary }}>
+        <div className="flex min-h-screen w-full bg-slate-50 font-sans" style={{ color: theme.textPrimary }}>
             {/* ── PrismCanvas Full-Screen Overlay ── */}
             <AnimatePresence>
                 {activeDocumentId && (
@@ -1026,15 +1026,17 @@ export default function StudentDashboardPage({
                 )}
 
                 {/* SIDEBAR SURFACE (Surface 1) */}
-                {useLocalShell && <aside
-                    id="student-sidebar"
-                    className={`fixed inset-y-0 left-0 z-[70] flex flex-col transition-all transition-colors duration-300 ease-in-out md:translate-x-0
-                        ${isSidebarOpen ? 'w-64' : 'w-20'} 
-                        ${sidebarTheme.asideBg} shadow-xl
-                        md:sticky md:top-0 md:min-h-screen
-                        ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}
-                    `}
-                >
+                {useLocalShell && (
+                    <div className="sticky top-0 h-screen flex-shrink-0">
+                        <aside
+                            id="student-sidebar"
+                            className={`fixed inset-y-0 left-0 z-[70] flex flex-col transition-all transition-colors duration-300 ease-in-out md:translate-x-0
+                                ${isSidebarOpen ? 'w-64' : 'w-20'} 
+                                ${sidebarTheme.asideBg} shadow-xl
+                                md:sticky md:top-0 md:h-screen
+                                ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}
+                            `}
+                        >
                     {/* Logo & Close toggle */}
                     <div className={`h-16 flex items-center border-b ${sidebarTheme.headerBorder} px-8 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
                         <Link to="/" className="flex items-center text-slate-900 hover:text-slate-950 transition-colors overflow-hidden shrink-0">
@@ -1190,11 +1192,11 @@ export default function StudentDashboardPage({
                             {isSidebarOpen && <span className="whitespace-nowrap">Sign out</span>}
                         </button>
                     </div>
-                </aside>}
+                </aside>
+                </div>)}
 
-                {/* 2. RIGHT-SIDE WRAPPER (Strict h-screen bounds) */}
-                <div className="flex flex-col flex-1 min-w-0 h-screen overflow-hidden">
-                    {/* FIXED TOP HEADER - Standard Elora Shell Pattern */}
+                {/* FIXED TOP HEADER - Standard Elora Shell Pattern */}
+                <main id="main-content" className="flex-1 w-full pb-32" style={{ backgroundColor: theme.appBgMuted }}>
                     {useLocalShell && <DashboardHeader
                         role="student"
                         displayName={displayName}
@@ -1214,10 +1216,7 @@ export default function StudentDashboardPage({
                             />
                         }
                     />}
-
-                    {/* 3. MAIN CONTENT AREA - Handles the Y-axis scroll */}
-                    <main id="main-content" className="flex-1 overflow-y-auto w-full pb-32" style={{ backgroundColor: theme.appBgMuted }}>
-                        <div className="flex-1 flex flex-col">
+                    <div className="flex-1 flex flex-col">
 
                         {/* CONTENT SHELL AREA */}
                         <div className="max-w-[1400px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
@@ -2038,7 +2037,6 @@ export default function StudentDashboardPage({
                         </div>
                     </div>
                 </main>
-            </div>
 
             {/* DETAIL MODAL */}
             {

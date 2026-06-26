@@ -2,74 +2,74 @@ export interface LibraryResource {
   id: string;
   title: string;
   channel: string;
-  yt_id: string;
-  tags: string[];
   category: string;
+  tags: string[];
+  yt_id: string;
 }
 
 export const mockLibraryContent: LibraryResource[] = [
   {
-    id: 'res-1',
-    title: 'The Immune System',
-    channel: 'Kurzgesagt',
-    yt_id: 'lXfEK8G8CUI',
-    tags: ['Biology', 'Science'],
-    category: 'foundational'
+    id: "res-1",
+    title: "But what is a neural network? | Chapter 1, Deep learning",
+    channel: "3Blue1Brown",
+    category: "advanced",
+    tags: ["Math", "Computer Science", "AI"],
+    yt_id: "aircAruvnKk"
   },
   {
-    id: 'res-2',
-    title: 'But what is a neural network?',
-    channel: '3Blue1Brown',
-    yt_id: 'HeQX2HjkcNo',
-    tags: ['Math', 'Computer Science'],
-    category: 'advanced'
-  },
-  {
-    id: 'res-3',
-    title: "Newton's Laws: Crash Course Physics #5",
-    channel: 'CrashCourse',
-    yt_id: '5iZIGKN5M8g',
-    tags: ['Physics', 'Science'],
-    category: 'remediation'
-  },
-  {
-    id: 'res-4',
+    id: "res-2",
     title: "Math's Fatal Flaw",
-    channel: 'Veritasium',
-    yt_id: 'HeQX2HjkcNo',
-    tags: ['Math', 'Logic'],
-    category: 'enrichment'
+    channel: "Veritasium",
+    category: "enrichment",
+    tags: ["Math", "Logic"],
+    yt_id: "HeQX2HjkcNo"
   },
   {
-    id: 'res-5',
-    title: 'How the heart works',
-    channel: 'TED-Ed',
-    yt_id: 'lXfEK8G8CUI',
-    tags: ['Biology', 'Health'],
-    category: 'foundational'
+    id: "res-3",
+    title: "Newton's Laws: Crash Course Physics #5",
+    channel: "CrashCourse",
+    category: "remediation",
+    tags: ["Physics", "Science"],
+    yt_id: "kKKM8Y-u7ds"
   },
   {
-    id: 'res-6',
-    title: 'Derivative formulas through geometry',
-    channel: 'Khan Academy',
-    yt_id: 'HeQX2HjkcNo',
-    tags: ['Calculus', 'Math'],
-    category: 'advanced'
+    id: "res-4",
+    title: "The Immune System Explained I – Bacteria Infection",
+    channel: "Kurzgesagt",
+    category: "foundational",
+    tags: ["Biology", "Health"],
+    yt_id: "lXfEK8G8CUI"
   },
   {
-    id: 'res-7',
-    title: 'Ecology: Crash Course History of Science #38',
-    channel: 'CrashCourse',
-    yt_id: 'Yvt0_U5x1gQ',
-    tags: ['Ecology', 'Science'],
-    category: 'remediation'
+    id: "res-5",
+    title: "Ecology: Crash Course History of Science #38",
+    channel: "CrashCourse",
+    category: "remediation",
+    tags: ["Ecology", "Science", "History"],
+    yt_id: "Yvt0_U5x1gQ"
   },
   {
-    id: 'res-8',
-    title: 'Black Holes Explained – From Birth to Death',
-    channel: 'Kurzgesagt',
-    yt_id: 'zQGOcOUBi6s',
-    tags: ['Space', 'Physics'],
-    category: 'enrichment'
+    id: "res-6",
+    title: "Early Computing: Crash Course Computer Science #1",
+    channel: "CrashCourse",
+    category: "foundational",
+    tags: ["Computer Science", "History"],
+    yt_id: "O5nskjZ_GoI"
+  },
+  {
+    id: "res-7",
+    title: "Black Holes Explained – From Birth to Death",
+    channel: "Kurzgesagt",
+    category: "enrichment",
+    tags: ["Space", "Physics"],
+    yt_id: "e-P5IFTqB98"
+  },
+  {
+    id: "res-8",
+    title: "How the heart works",
+    channel: "TED-Ed",
+    category: "foundational",
+    tags: ["Biology", "Health"],
+    yt_id: "ruM4Xxhx32U"
   }
 ];

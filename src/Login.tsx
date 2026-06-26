@@ -214,16 +214,18 @@ export default function Login() {
         if (password === savedPitchPass || isMasterKey) {
             console.log("Engaging total network bypass for Founder.");
             
+            // Ensure we grab the exact tab the user clicked in the UI
+            const targetRole = selectedRole ? selectedRole.toLowerCase() : 'teacher';
+            
             localStorage.setItem('elora_auth_bypass', 'true');
-            localStorage.setItem('elora_pitch_email', email);
-            localStorage.setItem('elora_pitch_role', selectedRole.toLowerCase());
+            localStorage.setItem('elora_pitch_role', targetRole); // Force the context to recognize the new role
             
             const bypassedName = displayNameFromEmail(email);
-            const bypassedId = buildUserIdFromEmail(selectedRole, email);
+            const bypassedId = buildUserIdFromEmail(targetRole as UserRole, email);
             const userObj = {
                 id: bypassedId,
                 name: bypassedName,
-                role: selectedRole,
+                role: targetRole,
                 preferredName: bypassedName,
                 assistantName: 'Elora',
             };
@@ -231,15 +233,10 @@ export default function Login() {
             // Inject fake session directly to satisfy ProtectedRoute and AuthContext
             localStorage.setItem('elora_current_user', JSON.stringify(userObj));
             
-            settingsService.updateSettings(selectedRole, { displayName: bypassedName });
+            settingsService.updateSettings(targetRole as UserRole, { displayName: bypassedName });
 
-            // Dispatch a storage event so AuthContext instantly picks up the bypass
-            // flag without requiring a hard reload
             window.dispatchEvent(new Event('storage'));
-
-            // Soft navigate — preserves Framer Motion / CSS transition animations
-            // CORRECT ROUTE: /dashboard/{role}
-            navigate(`/dashboard/${selectedRole.toLowerCase()}`);
+            navigate(`/dashboard/${targetRole}`);
             return;
         }
 

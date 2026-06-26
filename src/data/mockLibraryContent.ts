@@ -7,7 +7,7 @@ export interface LibraryResource {
   yt_id: string;
 }
 
-export const mockLibraryContent: LibraryResource[] = [
+const baseVideos: LibraryResource[] = [
   {
     id: "res-1",
     title: "But what is a neural network? | Chapter 1, Deep learning",
@@ -105,3 +105,13 @@ export const mockLibraryContent: LibraryResource[] = [
     yt_id: "R9OHn5ZF4Uo"
   }
 ];
+
+// Multiply the seed data 25 times to create volume for the prototype pitch
+export const mockLibraryContent: LibraryResource[] = Array.from({ length: 25 }).flatMap((_, generationIndex) => 
+  baseVideos.map((video, videoIndex) => ({
+    ...video,
+    id: `res-${generationIndex}-${videoIndex}`,
+    // Optionally append a volume number to the title to show the search engine working across a massive dataset
+    title: generationIndex === 0 ? video.title : `${video.title} (Vol. ${generationIndex + 1})`
+  }))
+);

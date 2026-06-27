@@ -5,6 +5,9 @@ import { settingsService } from './settingsService';
 import { normalizeReferenceMentions, parseReferenceMentions } from '../lib/mentions/referenceMentions';
 import type { ReferenceMention, CopilotFileAttachment } from '../lib/llm/types';
 
+// DIAGNOSTIC LOG
+console.log('[DEBUG] API Key status:', typeof process !== 'undefined' ? !!process?.env?.API_KEY : !!(import.meta as any).env?.VITE_API_KEY);
+
 const DEFAULT_USE_CASE_BY_ROLE: Record<'teacher' | 'student' | 'parent', UseCase> = {
   teacher: 'teacher_chat',
   student: 'student_chat',
@@ -216,11 +219,13 @@ export async function askElora(
   let role = roleParam || 'student';
   let history = historyParam || [];
   let attachedDoc = attachedDocParam || null;
+  let options: AskEloraOptions | null = null;
 
   if (typeof optionsOrText === 'string') {
     text = optionsOrText;
   } else {
     const opts = optionsOrText as AskEloraOptions;
+    options = opts;
     text = opts.message || "";
     role = opts.role || 'student';
     if (opts.history) history = opts.history;
@@ -248,8 +253,22 @@ export async function askElora(
      }
   }
 
-  // 3. Conversational Fallback (Friendly, not robotic)
-  return "I'm here to help. What's on your mind regarding your current work?";
+  // 3. Conversational Fallback - wrapped in Try-Catch to expose silent API failures
+  try {
+    const useCase = options?.useCase || DEFAULT_USE_CASE_BY_ROLE[role as keyof typeof DEFAULT_USE_CASE_BY_ROLE] || 'student_chat';
+    
+    // Attempt the live API call
+    const response = await callEloraCopilot({
+      messages: buildMessages({ message: text, context: options?.context, recentUserPrompts: options?.recentUserPrompts }),
+      role: role as 'student'|'teacher'|'parent',
+      useCase: useCase
+    });
+    
+    return response.content || "I'm here to help. What's on your mind regarding your current work?";
+  } catch (error: any) {
+    // CRITICAL: Force the UI to display the technical error
+    return `DEBUG ERROR: ${error.message}. API Connectivity Issue.`;
+  }
 }
 
 // Guardian Agent stub for audit logging

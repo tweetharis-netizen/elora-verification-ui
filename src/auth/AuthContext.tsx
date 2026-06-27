@@ -103,12 +103,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [currentUser, setCurrentUser] = useState<CurrentUser | null>(() => {
         // PITCH BYPASS: Forcefully inject a robust mock user if bypassed
         if (localStorage.getItem('elora_auth_bypass') === 'true') {
+            const email = localStorage.getItem('elora_pitch_email') || 'tweetharis@gmail.com';
+            let extractedName = email.split('@')[0];
+            extractedName = extractedName.charAt(0).toUpperCase() + extractedName.slice(1);
+            
             const mockUser: CurrentUser = {
                 id: 'founder-bypass',
-                email: localStorage.getItem('elora_pitch_email') || 'tweetharis@gmail.com',
+                email: email,
                 role: (localStorage.getItem('elora_pitch_role') as UserRole) || 'teacher',
-                name: 'Elora Founder',
-                preferredName: 'Elora Founder',
+                name: extractedName,
+                preferredName: extractedName,
                 assistantName: 'Elora'
             } as any; // Cast as any because email/user_metadata aren't natively in CurrentUser but are helpful here
             dsSetCurrentUser(mockUser);

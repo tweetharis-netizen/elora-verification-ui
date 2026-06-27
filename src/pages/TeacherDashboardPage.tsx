@@ -1047,6 +1047,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
             setInsightsLoading(true);
 
             if (localStorage.getItem('elora_auth_bypass') === 'true') {
+                setTeacherName(currentUser?.preferredName || currentUser?.name || 'Teacher');
                 setStats([
                     { id: '1', label: 'Student Engagement', value: '85%', trend: 'up', trendValue: '+2% this week', icon: 'trending-up', status: 'neutral' },
                     { id: '2', label: 'Average Score', value: '78%', trend: 'down', trendValue: '-1% this week', icon: 'bar-chart', status: 'warning' }

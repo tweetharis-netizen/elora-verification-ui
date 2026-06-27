@@ -121,7 +121,7 @@ export function DashboardHeader({
               >
                 <div className="min-w-0 text-right">
                   <div className="truncate text-sm font-semibold text-[var(--elora-text-strong)] transition-all duration-300 hover:animate-luminous-breath focus:animate-luminous-breath group-hover:text-[var(--elora-accent)] group-focus:text-[var(--elora-accent)] leading-tight">
-                    Haris
+                    {accountName}
                   </div>
                   <div className="text-[10px] font-medium tracking-[0.15em] uppercase leading-tight text-[var(--elora-text-muted)] opacity-70">
                     {roleLabel}

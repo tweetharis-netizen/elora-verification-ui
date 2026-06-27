@@ -9,10 +9,18 @@ export interface LibraryResource {
   yt_id: string;
   series?: { title: string; part: number; totalParts: number; nextVideoId: string | null };
   // ─── Assignment-specific fields ───────────────────────────────────────────
-  difficulty?: 'Beginner' | 'Intermediate' | 'Advanced';
+  difficulty?: 'Beginner' | 'Foundational' | 'Intermediate' | 'Advanced';
   xp?: number;
   thumbnail?: string;
   description?: string;
+  /** Assignment format: open-ended essay or multiple-choice question */
+  format?: 'essay' | 'mcq';
+  /** MCQ answer options (for format === 'mcq') */
+  options?: string[];
+  /** The correct answer string (must match one of options) */
+  correctAnswer?: string;
+  /** Progressive hints shown one at a time on request */
+  hints?: string[];
 }
 
 const baseVideos: LibraryResource[] = [
@@ -154,10 +162,73 @@ const generatedVideos: LibraryResource[] = Array.from({ length: 25 }).flatMap((_
 
 // ─── Gamified Assignment Items ────────────────────────────────────────────────
 const assignmentItems: LibraryResource[] = [
+  // ─── MCQ Assignments ──────────────────────────────────────────────────
+  {
+    id: 'assign-mcq-1',
+    title: 'Cellular Respiration Basics',
+    type: 'assignment',
+    format: 'mcq',
+    channel: 'Elora Challenge',
+    category: 'foundational',
+    tags: ['Biology', 'Health', 'Science'],
+    yt_id: '',
+    difficulty: 'Foundational',
+    xp: 50,
+    thumbnail: 'https://images.unsplash.com/photo-1530026405186-ed1f139313f8?q=80&w=800&auto=format&fit=crop',
+    description: 'Test your knowledge of cellular respiration. Which organelle is primarily responsible for producing ATP through aerobic respiration?',
+    options: ['Mitochondria', 'Nucleus', 'Ribosome', 'Chloroplast'],
+    correctAnswer: 'Mitochondria',
+    hints: [
+      'Think about where the majority of energy (ATP) is produced in a eukaryotic cell.',
+      'It is often called the powerhouse of the cell.',
+    ],
+  },
+  {
+    id: 'assign-mcq-2',
+    title: 'Newton\'s Third Law in Action',
+    type: 'assignment',
+    format: 'mcq',
+    channel: 'Elora Challenge',
+    category: 'foundational',
+    tags: ['Physics', 'Science'],
+    yt_id: '',
+    difficulty: 'Foundational',
+    xp: 50,
+    thumbnail: 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?q=80&w=800&auto=format&fit=crop',
+    description: 'A rocket launches by expelling gas downward. Which law of motion best explains why the rocket moves upward?',
+    options: ['Newton\'s First Law', 'Newton\'s Second Law', 'Newton\'s Third Law', 'Law of Gravitation'],
+    correctAnswer: 'Newton\'s Third Law',
+    hints: [
+      'Consider what happens to every action in classical mechanics.',
+      'For every action, there is an equal and opposite ____.',
+    ],
+  },
+  {
+    id: 'assign-mcq-3',
+    title: 'Machine Learning Fundamentals: Supervised vs Unsupervised',
+    type: 'assignment',
+    format: 'mcq',
+    channel: 'Elora Challenge',
+    category: 'advanced',
+    tags: ['Machine Learning', 'AI', 'Computer Science'],
+    yt_id: '',
+    difficulty: 'Intermediate',
+    xp: 100,
+    thumbnail: 'https://images.unsplash.com/photo-1555949963-ff9fe0c870eb?q=80&w=800&auto=format&fit=crop',
+    description: 'Which of the following machine learning tasks is an example of unsupervised learning?',
+    options: ['Email spam classification', 'Image recognition with labels', 'Customer segmentation by purchasing behavior', 'Predicting house prices from historical data'],
+    correctAnswer: 'Customer segmentation by purchasing behavior',
+    hints: [
+      'Unsupervised learning does not use labeled training data.',
+      'Think about grouping items without knowing in advance what the groups should be.',
+    ],
+  },
+  // ─── Open-Essay Assignments ──────────────────────────────────────────────
   {
     id: 'assign-1',
     title: 'Sustainable Nanocellulose Composites in Automotive Manufacturing',
     type: 'assignment',
+    format: 'essay',
     channel: 'Elora Challenge',
     category: 'advanced',
     tags: ['Advanced Materials', 'BioTech', 'Engineering'],
@@ -166,11 +237,13 @@ const assignmentItems: LibraryResource[] = [
     xp: 500,
     thumbnail: 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?q=80&w=800&auto=format&fit=crop',
     description: 'Design a lightweight, bio-based replacement for traditional plastics using nanocellulose composite technology. Your solution must address structural integrity, cost efficiency, and end-of-life recyclability for use in automotive body panels.',
+    hints: ['Consider the mechanical properties required for automotive panels.', 'Research the lifecycle impact of bio-based composites vs. petroleum plastics.'],
   },
   {
     id: 'assign-2',
     title: 'AI Ethics Audit: Bias Detection in Educational Recommendation Systems',
     type: 'assignment',
+    format: 'essay',
     channel: 'Elora Challenge',
     category: 'advanced',
     tags: ['AI', 'Computer Science', 'Ethics'],
@@ -179,11 +252,13 @@ const assignmentItems: LibraryResource[] = [
     xp: 350,
     thumbnail: 'https://images.unsplash.com/photo-1677442136019-21780ecad995?q=80&w=800&auto=format&fit=crop',
     description: 'Conduct a structured audit of a hypothetical AI-powered learning recommendation engine. Identify potential sources of algorithmic bias, propose mitigation strategies, and draft an ethics policy brief suitable for a school board audience.',
+    hints: ['Start by defining what fairness means in the context of educational AI.', 'Consider demographic parity, equal opportunity, and individual fairness as frameworks.'],
   },
   {
     id: 'assign-3',
     title: 'Cellular Automata & The Game of Life',
     type: 'assignment',
+    format: 'essay',
     channel: 'Elora Challenge',
     category: 'foundational',
     tags: ['Computer Science', 'Math', 'Logic'],
@@ -192,6 +267,7 @@ const assignmentItems: LibraryResource[] = [
     xp: 150,
     thumbnail: 'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=800&auto=format&fit=crop',
     description: "Implement Conway's Game of Life and analyze the emergent behavior of simple cellular automata rules. Design a starting seed that results in a stable oscillator.",
+    hints: ["Search for 'still life' patterns in Conway's Game of Life.", 'A blinker is a simple period-2 oscillator — try starting there.'],
   },
 ];
 

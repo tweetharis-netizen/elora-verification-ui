@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useAuth } from '@/auth/AuthContext';
 import { mockLibraryContent, LibraryResource } from '@/data/mockLibraryContent';
-import { MonitorPlay, Search, X, Play, Sparkles } from 'lucide-react';
+import { MonitorPlay, Search, X, Play, Sparkles, School, CheckCircle2, XCircle, Lightbulb } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface LibraryPageProps {
@@ -49,19 +49,56 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
   const [filter, setFilter] = useState<'all' | 'assignment'>('all');
   const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
   
-  // Submission state
+  // Essay submission state
   const [documentTitle, setDocumentTitle] = useState('');
   const [solutionBody, setSolutionBody] = useState('');
 
+  // MCQ state
+  const [selectedOption, setSelectedOption] = useState<string | null>(null);
+  const [mcqSubmitted, setMcqSubmitted] = useState(false);
+  const [hintIndex, setHintIndex] = useState(0);
+  const [shownHints, setShownHints] = useState<string[]>([]);
+
+  /** Reset all per-assignment state when opening a new challenge */
+  const openAssignment = (item: LibraryResource) => {
+    setSelectedOption(null);
+    setMcqSubmitted(false);
+    setHintIndex(0);
+    setShownHints([]);
+    setDocumentTitle('');
+    setSolutionBody('');
+    setActiveAssignment(item);
+  };
+
+  const handleShowHint = () => {
+    if (!activeAssignment?.hints) return;
+    if (hintIndex < activeAssignment.hints.length) {
+      setShownHints(prev => [...prev, activeAssignment.hints![hintIndex]]);
+      setHintIndex(i => i + 1);
+    }
+  };
+
+  const handleSubmitMcq = () => {
+    if (!selectedOption) return;
+    setMcqSubmitted(true);
+    if (selectedOption === activeAssignment?.correctAnswer) {
+      console.log(`Correct! Awarding ${activeAssignment.xp} XP`);
+    }
+  };
+
   const handleSubmitAssignment = () => {
-    // 1. Logic to save the student's draft to local state or a dummy API
     console.log("Submitting:", documentTitle, solutionBody);
-    
-    // 2. Trigger a success toast or animation
     alert(`Success! You earned ${activeAssignment?.xp} XP for completing: ${activeAssignment?.title}`);
     setActiveAssignment(null);
     setDocumentTitle('');
     setSolutionBody('');
+  };
+
+  const handleAssignToClass = () => {
+    // Reuse your logic from the Teacher Dashboard creation wizard
+    // Push the current assignment object into the global assignments state (or call your API)
+    alert(`Assignment "${activeAssignment?.title}" pushed to your class dashboard.`);
+    setActiveAssignment(null);
   };
 
   const accent = ROLE_ACCENT[role] ?? ROLE_ACCENT.student;
@@ -145,7 +182,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
       <div
         onClick={() => {
           if (isAssignment) {
-            setActiveAssignment(res);
+            openAssignment(res);
           } else if (videoId) {
             setActiveVideo(res);
           }
@@ -161,7 +198,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
         aria-label={isAssignment ? `Open assignment: ${res.title}` : `Play ${res.title}`}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
-            if (isAssignment) setActiveAssignment(res);
+            if (isAssignment) openAssignment(res);
             else if (videoId) setActiveVideo(res);
           }
         }}
@@ -539,15 +576,32 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                 <span className={cn("px-3 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider", accent.badge)}>
                   {activeAssignment.difficulty}
                 </span>
+                {activeAssignment.format === 'mcq' && (
+                  <span className="px-2.5 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200">
+                    MCQ
+                  </span>
+                )}
                 <h2 className="text-xl font-bold text-slate-800 line-clamp-1">{activeAssignment.title}</h2>
               </div>
-              <button
-                onClick={() => setActiveAssignment(null)}
-                className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-full transition-colors shrink-0"
-                aria-label="Close challenge"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                {/* Teacher-only: Assign to Class */}
+                {role === 'teacher' && (
+                  <button
+                    onClick={handleAssignToClass}
+                    className="flex items-center gap-2 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold rounded-xl transition-all hover:-translate-y-0.5 shadow-sm hover:shadow-md"
+                  >
+                    <School className="w-4 h-4" />
+                    Assign to Class
+                  </button>
+                )}
+                <button
+                  onClick={() => setActiveAssignment(null)}
+                  className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-full transition-colors"
+                  aria-label="Close challenge"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
             {/* Split Body */}
@@ -585,29 +639,189 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                 </div>
               </div>
 
-              {/* Right: Mini Work Studio */}
-              <div className="w-2/3 p-8 flex flex-col bg-white relative">
-                <input
-                  type="text"
-                  placeholder="Document Title..."
-                  value={documentTitle}
-                  onChange={(e) => setDocumentTitle(e.target.value)}
-                  className="text-3xl font-extrabold text-slate-800 outline-none mb-6 placeholder:text-slate-200 w-full bg-transparent"
-                />
-                <textarea
-                  placeholder="Begin drafting your solution here. Copilot is standing by..."
-                  value={solutionBody}
-                  onChange={(e) => setSolutionBody(e.target.value)}
-                  className="flex-1 w-full outline-none resize-none text-base text-slate-600 leading-relaxed bg-transparent placeholder:text-slate-300"
-                />
+              {/* Right: Work Studio — branches by format and role */}
+              <div className="w-2/3 p-8 flex flex-col bg-white overflow-y-auto">
 
-                {/* Submit Action */}
-                <div className="pt-6 flex justify-end">
-                  <button onClick={handleSubmitAssignment} className="flex items-center gap-2 px-6 py-3.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-full shadow-lg hover:shadow-xl transition-all hover:-translate-y-1">
-                    <Sparkles className="w-4 h-4" />
-                    Submit for {activeAssignment.xp} XP
-                  </button>
-                </div>
+                {/* ─── MCQ ENGINE (Student role, mcq format) ────────────── */}
+                {activeAssignment.format === 'mcq' && role === 'student' ? (
+                  <div className="flex flex-col gap-6 h-full">
+                    <div>
+                      <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">Choose the correct answer</p>
+                      <p className="text-lg font-semibold text-slate-800 mb-6 leading-snug">{activeAssignment.description}</p>
+                      <div className="flex flex-col gap-3">
+                        {activeAssignment.options?.map((option) => {
+                          const isSelected = selectedOption === option;
+                          const isCorrect = option === activeAssignment.correctAnswer;
+                          let optionStyle = 'border-slate-200 bg-white hover:border-violet-300 hover:bg-violet-50/40';
+                          if (mcqSubmitted) {
+                            if (isCorrect) optionStyle = 'border-emerald-400 bg-emerald-50 text-emerald-800';
+                            else if (isSelected && !isCorrect) optionStyle = 'border-red-400 bg-red-50 text-red-800';
+                            else optionStyle = 'border-slate-100 bg-slate-50 opacity-60';
+                          } else if (isSelected) {
+                            optionStyle = 'border-violet-500 bg-violet-50';
+                          }
+                          return (
+                            <label
+                              key={option}
+                              className={cn(
+                                'flex items-center gap-3 px-4 py-3 rounded-xl border-2 cursor-pointer transition-all duration-200',
+                                optionStyle,
+                                mcqSubmitted && 'cursor-default'
+                              )}
+                            >
+                              <input
+                                type="radio"
+                                name="mcq-option"
+                                value={option}
+                                checked={isSelected}
+                                disabled={mcqSubmitted}
+                                onChange={() => !mcqSubmitted && setSelectedOption(option)}
+                                className="accent-violet-600 w-4 h-4 shrink-0"
+                              />
+                              <span className="text-sm font-medium flex-1">{option}</span>
+                              {mcqSubmitted && isCorrect && <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />}
+                              {mcqSubmitted && isSelected && !isCorrect && <XCircle className="w-5 h-5 text-red-500 shrink-0" />}
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Hints panel (student only) */}
+                    {!mcqSubmitted && activeAssignment.hints && hintIndex < activeAssignment.hints.length && (
+                      <div className="mt-auto">
+                        <button
+                          onClick={handleShowHint}
+                          className="flex items-center gap-2 text-violet-600 hover:text-violet-800 text-sm font-semibold transition-colors"
+                        >
+                          <Lightbulb className="w-4 h-4" />
+                          Need a hint? ({activeAssignment.hints.length - hintIndex} remaining)
+                        </button>
+                      </div>
+                    )}
+                    {shownHints.length > 0 && (
+                      <div className="flex flex-col gap-2 mt-2">
+                        {shownHints.map((hint, i) => (
+                          <div key={i} className="flex items-start gap-2 px-4 py-3 bg-violet-50 border border-violet-100 rounded-xl">
+                            <Lightbulb className="w-4 h-4 text-violet-400 mt-0.5 shrink-0" />
+                            <p className="text-sm text-violet-800">{hint}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* MCQ result feedback */}
+                    {mcqSubmitted && (
+                      <div className={cn(
+                        'p-4 rounded-2xl border flex items-center gap-3',
+                        selectedOption === activeAssignment.correctAnswer
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                          : 'bg-red-50 border-red-200 text-red-800'
+                      )}>
+                        {selectedOption === activeAssignment.correctAnswer ? (
+                          <><CheckCircle2 className="w-6 h-6 text-emerald-500 shrink-0" />
+                          <div><p className="font-bold">Correct! +{activeAssignment.xp} XP</p><p className="text-sm opacity-80">Well done — {activeAssignment.correctAnswer} is right.</p></div></>
+                        ) : (
+                          <><XCircle className="w-6 h-6 text-red-500 shrink-0" />
+                          <div><p className="font-bold">Not quite.</p><p className="text-sm opacity-80">The correct answer is <strong>{activeAssignment.correctAnswer}</strong>.</p></div></>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Submit/Close actions */}
+                    <div className="flex items-center justify-end gap-3 pt-2">
+                      {!mcqSubmitted ? (
+                        <button
+                          onClick={handleSubmitMcq}
+                          disabled={!selectedOption}
+                          className="flex items-center gap-2 px-6 py-3 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-full shadow-lg hover:shadow-xl transition-all hover:-translate-y-0.5"
+                        >
+                          <Sparkles className="w-4 h-4" />
+                          Submit for {activeAssignment.xp} XP
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => setActiveAssignment(null)}
+                          className="px-6 py-3 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-full shadow-lg transition-all"
+                        >
+                          Done
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ) : activeAssignment.format === 'mcq' && role !== 'student' ? (
+                  <div className="flex flex-col gap-4">
+                    {/* ─── TEACHER VIEW of MCQ: read-only preview ─────────────── */}
+                    <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Assignment Preview</p>
+                    <p className="text-lg font-semibold text-slate-800 leading-snug">{activeAssignment.description}</p>
+                    <div className="flex flex-col gap-2 mt-2">
+                      {activeAssignment.options?.map((option) => (
+                        <div key={option} className={cn(
+                          'flex items-center gap-3 px-4 py-3 rounded-xl border-2 text-sm font-medium',
+                          option === activeAssignment.correctAnswer
+                            ? 'border-teal-400 bg-teal-50 text-teal-800'
+                            : 'border-slate-100 bg-slate-50 text-slate-500'
+                        )}>
+                          {option === activeAssignment.correctAnswer && <CheckCircle2 className="w-4 h-4 text-teal-500 shrink-0" />}
+                          {option}
+                          {option === activeAssignment.correctAnswer && <span className="ml-auto text-[10px] font-bold uppercase tracking-wider text-teal-600">Correct Answer</span>}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="mt-4 p-4 bg-slate-50 rounded-xl border border-slate-100">
+                      <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Hints given to students</p>
+                      {activeAssignment.hints?.map((hint, i) => (
+                        <p key={i} className="text-sm text-slate-600 flex items-start gap-2 mt-1"><Lightbulb className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />{hint}</p>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    {/* ─── ESSAY EDITOR (all roles, essay format) ───────────── */}
+                    <input
+                      type="text"
+                      placeholder="Document Title..."
+                      value={documentTitle}
+                      onChange={(e) => setDocumentTitle(e.target.value)}
+                      className="text-3xl font-extrabold text-slate-800 outline-none mb-6 placeholder:text-slate-200 w-full bg-transparent"
+                    />
+                    <textarea
+                      placeholder="Begin drafting your solution here. Copilot is standing by..."
+                      value={solutionBody}
+                      onChange={(e) => setSolutionBody(e.target.value)}
+                      className="flex-1 w-full outline-none resize-none text-base text-slate-600 leading-relaxed bg-transparent placeholder:text-slate-300 min-h-[200px]"
+                    />
+
+                    {/* Essay hints (student only) */}
+                    {role === 'student' && activeAssignment.hints && hintIndex < activeAssignment.hints.length && (
+                      <div className="pt-4 border-t border-slate-100 mt-4">
+                        <button
+                          onClick={handleShowHint}
+                          className="flex items-center gap-2 text-violet-600 hover:text-violet-800 text-sm font-semibold transition-colors"
+                        >
+                          <Lightbulb className="w-4 h-4" />
+                          Need a hint? ({activeAssignment.hints.length - hintIndex} remaining)
+                        </button>
+                        {shownHints.map((hint, i) => (
+                          <div key={i} className="flex items-start gap-2 px-4 py-3 bg-violet-50 border border-violet-100 rounded-xl mt-2">
+                            <Lightbulb className="w-4 h-4 text-violet-400 mt-0.5 shrink-0" />
+                            <p className="text-sm text-violet-800">{hint}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Submit Action */}
+                    {role === 'student' && (
+                      <div className="pt-6 flex justify-end">
+                        <button onClick={handleSubmitAssignment} className="flex items-center gap-2 px-6 py-3.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-full shadow-lg hover:shadow-xl transition-all hover:-translate-y-1">
+                          <Sparkles className="w-4 h-4" />
+                          Submit for {activeAssignment.xp} XP
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
             </div>
           </div>

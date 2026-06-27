@@ -250,12 +250,21 @@ const OurStoryPage = () => {
                   "Being an early tester for this platform allowed me to see firsthand how powerful and intuitive the interface is. It truly changes the way we approach learning and classroom triage."
                 </p>
                 
-                {/* Existing Adila Khan Pill goes here */}
-                <div className="flex items-center gap-3 bg-white/10 px-4 py-2 rounded-full">
-                  <div className="w-8 h-8 rounded-full bg-purple-400/20 text-purple-200 flex items-center justify-center text-xs font-bold border border-purple-400/30">AK</div>
+                {/* Top Contributor Showcase: Adila Khan */}
+                <div className="flex items-center gap-5 bg-white/10 px-6 py-4 rounded-2xl border border-white/20 shadow-xl shadow-purple-900/20 mt-2">
+                  <div className="w-14 h-14 rounded-full bg-gradient-to-br from-accent-pink to-accent-orange text-white flex items-center justify-center text-xl font-bold shadow-md border-2 border-white/20">
+                    AK
+                  </div>
                   <div className="text-left">
-                    <div className="text-sm font-semibold text-white">Adila Khan</div>
-                    <div className="text-[9px] uppercase tracking-wider text-purple-300/70">Early Tester</div>
+                    <div className="text-lg font-bold text-white flex items-center gap-3">
+                      Adila Khan
+                      <span className="bg-accent-pink/20 text-accent-pink text-[10px] px-2.5 py-0.5 rounded-full uppercase tracking-widest border border-accent-pink/30 font-bold">
+                        Top Contributor
+                      </span>
+                    </div>
+                    <div className="text-xs text-purple-200/90 mt-1 max-w-sm leading-relaxed">
+                      Instrumental in forming core concepts, curating color palettes, and shaping the early UI design.
+                    </div>
                   </div>
                 </div>
               </div>

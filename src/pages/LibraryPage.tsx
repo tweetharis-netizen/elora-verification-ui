@@ -31,7 +31,7 @@ const ROLE_ACCENT: Record<string, { ring: string; glow: string; badge: string; h
     ring: 'focus:ring-teal-500', glow: 'shadow-[0_0_80px_rgba(20,184,166,0.3)]', badge: 'bg-teal-50 text-teal-600 border border-teal-100', hoverShadow: 'hover:shadow-teal-500/15', activeTab: 'bg-teal-600 text-white border-teal-600 shadow-sm', borderLeft: 'border-l-[4px] border-l-teal-500'
   },
   student: {
-    ring: 'focus:ring-violet-500', glow: 'shadow-[0_0_80px_rgba(139,92,246,0.3)]', badge: 'bg-violet-50 text-violet-600 border border-violet-100', hoverShadow: 'hover:shadow-violet-500/15', activeTab: 'bg-violet-600 text-white border-violet-600 shadow-sm', borderLeft: 'border-l-[4px] border-l-violet-500'
+    ring: 'focus:ring-[#68507B]', glow: 'shadow-[0_0_80px_rgba(104,80,123,0.3)]', badge: 'bg-[#68507B]/10 text-[#68507B] border border-[#68507B]/20', hoverShadow: 'hover:shadow-[#68507B]/15', activeTab: 'bg-[#68507B] text-white border-[#68507B] shadow-sm', borderLeft: 'border-l-[4px] border-l-[#68507B]'
   },
   parent: {
     ring: 'focus:ring-amber-500', glow: 'shadow-[0_0_80px_rgba(245,158,11,0.3)]', badge: 'bg-amber-50 text-amber-600 border border-amber-100', hoverShadow: 'hover:shadow-amber-500/15', activeTab: 'bg-amber-500 text-white border-amber-500 shadow-sm', borderLeft: 'border-l-[4px] border-l-amber-500'
@@ -252,7 +252,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
             <div className={cn(
               'absolute inset-0 flex items-center justify-center',
               'opacity-0 group-hover:opacity-100 transition-opacity duration-300',
-              role === 'teacher' ? 'bg-gradient-to-b from-teal-900/10 via-teal-900/30 to-teal-900/60' : role === 'student' ? 'bg-gradient-to-b from-violet-900/10 via-violet-900/30 to-violet-900/60' : 'bg-gradient-to-b from-amber-900/10 via-amber-900/30 to-amber-900/60'
+              role === 'teacher' ? 'bg-gradient-to-b from-teal-900/10 via-teal-900/30 to-teal-900/60' : role === 'student' ? 'bg-gradient-to-b from-[#68507B]/10 via-[#68507B]/30 to-[#68507B]/60' : 'bg-gradient-to-b from-amber-900/10 via-amber-900/30 to-amber-900/60'
             )}>
               <div className="flex items-center gap-2 px-4 py-2 bg-white/20 backdrop-blur-md border border-white/40 rounded-full text-white text-xs font-bold shadow-lg">
                 <Sparkles className="w-4 h-4" /> Start Challenge
@@ -441,10 +441,10 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
             <p className="text-lg font-semibold text-slate-800 mb-1">
               {searchTerm
                 ? (
-                  <>No resources found for <span className="text-violet-600">"{searchTerm}"</span></>
+                  <>No resources found for <span className="text-[#68507B]">"{searchTerm}"</span></>
                 )
                 : (
-                  <>No resources in <span className="text-violet-600">{activeCategory}</span></>
+                  <>No resources in <span className="text-[#68507B]">{activeCategory}</span></>
                 )}
             </p>
             <p className="text-sm text-slate-400 max-w-xs mt-1">
@@ -456,7 +456,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
               {searchTerm && (
                 <button
                   onClick={() => setSearchTerm('')}
-                  className="text-sm font-semibold text-violet-600 hover:text-violet-800 transition-colors underline underline-offset-4"
+                  className="text-sm font-semibold text-[#68507B] hover:text-[#523F62] transition-colors underline underline-offset-4"
                 >
                   Clear search
                 </button>
@@ -610,27 +610,27 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
               <div className="w-1/3 bg-slate-50/50 border-r border-slate-200 p-8 overflow-y-auto shrink-0">
                 <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Mission Briefing</h3>
                 <p className="text-slate-700 leading-relaxed text-sm">{activeAssignment.description}</p>
-                <div className={cn("mt-8 p-5 border rounded-2xl", role === 'teacher' ? 'bg-teal-50/50 border-teal-100' : role === 'student' ? 'bg-violet-50/50 border-violet-100' : 'bg-amber-50/50 border-amber-100')}>
-                  <h4 className={cn("font-semibold mb-3 flex items-center gap-2 text-sm", role === 'teacher' ? 'text-teal-900' : role === 'student' ? 'text-violet-900' : 'text-amber-900')}>
-                    <Sparkles className={cn("w-4 h-4", role === 'teacher' ? 'text-teal-600' : role === 'student' ? 'text-violet-600' : 'text-amber-600')} /> Reward Criteria
+                <div className={cn("mt-8 p-5 border rounded-2xl", role === 'teacher' ? 'bg-teal-50/50 border-teal-100' : role === 'student' ? 'bg-[#68507B]/5 border-[#68507B]/10' : 'bg-amber-50/50 border-amber-100')}>
+                  <h4 className={cn("font-semibold mb-3 flex items-center gap-2 text-sm", role === 'teacher' ? 'text-teal-900' : role === 'student' ? 'text-[#68507B]' : 'text-amber-900')}>
+                    <Sparkles className={cn("w-4 h-4", role === 'teacher' ? 'text-teal-600' : role === 'student' ? 'text-[#68507B]' : 'text-amber-600')} /> Reward Criteria
                   </h4>
-                  <ul className={cn("text-sm space-y-3 list-none", role === 'teacher' ? 'text-teal-800' : role === 'student' ? 'text-violet-800' : 'text-amber-800')}>
+                  <ul className={cn("text-sm space-y-3 list-none", role === 'teacher' ? 'text-teal-800' : role === 'student' ? 'text-[#68507B]' : 'text-amber-800')}>
                     <li className="flex items-start gap-2">
-                      <div className={cn("w-1.5 h-1.5 rounded-full mt-1.5 shrink-0", role === 'teacher' ? 'bg-teal-400' : role === 'student' ? 'bg-violet-400' : 'bg-amber-400')}></div>
+                      <div className={cn("w-1.5 h-1.5 rounded-full mt-1.5 shrink-0", role === 'teacher' ? 'bg-teal-400' : role === 'student' ? 'bg-[#68507B]' : 'bg-amber-400')}></div>
                       Demonstrate core material understanding
                     </li>
                     <li className="flex items-start gap-2">
-                      <div className={cn("w-1.5 h-1.5 rounded-full mt-1.5 shrink-0", role === 'teacher' ? 'bg-teal-400' : role === 'student' ? 'bg-violet-400' : 'bg-amber-400')}></div>
+                      <div className={cn("w-1.5 h-1.5 rounded-full mt-1.5 shrink-0", role === 'teacher' ? 'bg-teal-400' : role === 'student' ? 'bg-[#68507B]' : 'bg-amber-400')}></div>
                       Propose a viable real-world application
                     </li>
                     <li className="flex items-start gap-2">
-                      <div className={cn("w-1.5 h-1.5 rounded-full mt-1.5 shrink-0", role === 'teacher' ? 'bg-teal-400' : role === 'student' ? 'bg-violet-400' : 'bg-amber-400')}></div>
+                      <div className={cn("w-1.5 h-1.5 rounded-full mt-1.5 shrink-0", role === 'teacher' ? 'bg-teal-400' : role === 'student' ? 'bg-[#68507B]' : 'bg-amber-400')}></div>
                       Validated by Elora Copilot AI
                     </li>
                   </ul>
                 </div>
                 {/* XP Reward pill */}
-                <div className={cn("mt-6 flex items-center gap-2 px-4 py-3 rounded-2xl text-white", role === 'teacher' ? 'bg-gradient-to-r from-teal-600 to-emerald-600' : role === 'student' ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600' : 'bg-gradient-to-r from-amber-500 to-orange-500')}>
+                <div className={cn("mt-6 flex items-center gap-2 px-4 py-3 rounded-2xl text-white", role === 'teacher' ? 'bg-gradient-to-r from-teal-600 to-emerald-600' : role === 'student' ? 'bg-gradient-to-r from-[#68507B] to-[#8E79A1]' : 'bg-gradient-to-r from-amber-500 to-orange-500')}>
                   <Sparkles className="w-5 h-5 shrink-0" />
                   <div>
                     <p className="text-xs font-semibold text-white/70">Completion Reward</p>
@@ -652,13 +652,13 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                         {activeAssignment.options?.map((option) => {
                           const isSelected = selectedOption === option;
                           const isCorrect = option === activeAssignment.correctAnswer;
-                          let optionStyle = 'border-slate-200 bg-white hover:border-violet-300 hover:bg-violet-50/40';
+                          let optionStyle = 'border-slate-200 bg-white hover:border-[#68507B]/40 hover:bg-[#68507B]/5';
                           if (mcqSubmitted) {
                             if (isCorrect) optionStyle = 'border-emerald-400 bg-emerald-50 text-emerald-800';
                             else if (isSelected && !isCorrect) optionStyle = 'border-red-400 bg-red-50 text-red-800';
                             else optionStyle = 'border-slate-100 bg-slate-50 opacity-60';
                           } else if (isSelected) {
-                            optionStyle = 'border-violet-500 bg-violet-50';
+                            optionStyle = 'border-[#68507B] bg-[#68507B]/10';
                           }
                           return (
                             <label
@@ -676,7 +676,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                                 checked={isSelected}
                                 disabled={mcqSubmitted}
                                 onChange={() => !mcqSubmitted && setSelectedOption(option)}
-                                className="accent-violet-600 w-4 h-4 shrink-0"
+                                className="accent-[#68507B] w-4 h-4 shrink-0"
                               />
                               <span className="text-sm font-medium flex-1">{option}</span>
                               {mcqSubmitted && isCorrect && <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />}

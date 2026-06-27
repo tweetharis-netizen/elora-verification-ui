@@ -26,15 +26,23 @@ const getYouTubeId = (urlOrId: string): string | null => {
 const getThumbnailUrl = (ytId: string) => `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`;
 
 // ─── Role accent map ──────────────────────────────────────────────────────────
-const ROLE_ACCENT: Record<string, { ring: string; glow: string; badge: string; hoverShadow: string; activeTab: string; borderLeft: string }> = {
+const ROLE_ACCENT: Record<string, {
+  ring: string; glow: string; badge: string; hoverShadow: string; activeTab: string; borderLeft: string;
+  // ─── Work Studio accent tokens ────────────────────────────────────────────
+  progressBar: string; accentText: string; accentHover: string;
+  radioClass: string; textareaFocus: string; submitBtn: string;
+}> = {
   teacher: {
-    ring: 'focus:ring-teal-500', glow: 'shadow-[0_0_80px_rgba(20,184,166,0.3)]', badge: 'bg-teal-50 text-teal-600 border border-teal-100', hoverShadow: 'hover:shadow-teal-500/15', activeTab: 'bg-teal-600 text-white border-teal-600 shadow-sm', borderLeft: 'border-l-[4px] border-l-teal-500'
+    ring: 'focus:ring-teal-500', glow: 'shadow-[0_0_80px_rgba(20,184,166,0.3)]', badge: 'bg-teal-50 text-teal-600 border border-teal-100', hoverShadow: 'hover:shadow-teal-500/15', activeTab: 'bg-teal-600 text-white border-teal-600 shadow-sm', borderLeft: 'border-l-[4px] border-l-teal-500',
+    progressBar: 'bg-teal-600', accentText: 'text-teal-600', accentHover: 'hover:text-teal-700', radioClass: 'text-teal-600 focus:ring-teal-500', textareaFocus: 'focus:ring-teal-500/30', submitBtn: 'bg-teal-600 hover:bg-teal-700',
   },
   student: {
-    ring: 'focus:ring-[#68507B]', glow: 'shadow-[0_0_80px_rgba(104,80,123,0.3)]', badge: 'bg-[#68507B]/10 text-[#68507B] border border-[#68507B]/20', hoverShadow: 'hover:shadow-[#68507B]/15', activeTab: 'bg-[#68507B] text-white border-[#68507B] shadow-sm', borderLeft: 'border-l-[4px] border-l-[#68507B]'
+    ring: 'focus:ring-[#68507B]', glow: 'shadow-[0_0_80px_rgba(104,80,123,0.3)]', badge: 'bg-[#68507B]/10 text-[#68507B] border border-[#68507B]/20', hoverShadow: 'hover:shadow-[#68507B]/15', activeTab: 'bg-[#68507B] text-white border-[#68507B] shadow-sm', borderLeft: 'border-l-[4px] border-l-[#68507B]',
+    progressBar: 'bg-[#68507B]', accentText: 'text-[#68507B]', accentHover: 'hover:text-[#523F62]', radioClass: 'text-[#68507B] focus:ring-[#68507B]', textareaFocus: 'focus:ring-[#68507B]/30', submitBtn: 'bg-[#68507B] hover:bg-[#523F62]',
   },
   parent: {
-    ring: 'focus:ring-amber-500', glow: 'shadow-[0_0_80px_rgba(245,158,11,0.3)]', badge: 'bg-amber-50 text-amber-600 border border-amber-100', hoverShadow: 'hover:shadow-amber-500/15', activeTab: 'bg-amber-500 text-white border-amber-500 shadow-sm', borderLeft: 'border-l-[4px] border-l-amber-500'
+    ring: 'focus:ring-amber-500', glow: 'shadow-[0_0_80px_rgba(245,158,11,0.3)]', badge: 'bg-amber-50 text-amber-600 border border-amber-100', hoverShadow: 'hover:shadow-amber-500/15', activeTab: 'bg-amber-500 text-white border-amber-500 shadow-sm', borderLeft: 'border-l-[4px] border-l-amber-500',
+    progressBar: 'bg-amber-500', accentText: 'text-amber-600', accentHover: 'hover:text-amber-700', radioClass: 'text-amber-500 focus:ring-amber-500', textareaFocus: 'focus:ring-amber-500/30', submitBtn: 'bg-amber-500 hover:bg-amber-600',
   },
 };
 
@@ -639,7 +647,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                         </div>
                         <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                           <div
-                            className="bg-violet-600 h-full transition-all duration-300"
+                            className={cn(accent.progressBar, "h-full transition-all duration-300")}
                             style={{ width: `${progressPct}%` }}
                           />
                         </div>
@@ -664,7 +672,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                                     value={opt}
                                     onChange={(e) => setAnswers({ ...answers, [activeQuestion.id]: e.target.value })}
                                     checked={answers[activeQuestion.id] === opt}
-                                    className="w-4 h-4 text-violet-600 focus:ring-violet-500"
+                                    className={cn("w-4 h-4", accent.radioClass)}
                                   />
                                   <span className="text-slate-700 font-medium">{opt}</span>
                                 </label>
@@ -676,7 +684,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                           {activeQuestion.type === 'open-ended' && (
                             <textarea
                               placeholder="Begin drafting your solution here..."
-                              className="flex-1 w-full p-4 bg-slate-50 border border-slate-200 rounded-xl outline-none resize-none text-base text-slate-700 leading-relaxed focus:ring-2 focus:ring-violet-500/30 min-h-[180px]"
+                              className={cn("flex-1 w-full p-4 bg-slate-50 border border-slate-200 rounded-xl outline-none resize-none text-base text-slate-700 leading-relaxed focus:ring-2 min-h-[180px]", accent.textareaFocus)}
                               value={answers[activeQuestion.id] || ''}
                               onChange={(e) => setAnswers({ ...answers, [activeQuestion.id]: e.target.value })}
                             />
@@ -687,7 +695,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                             <div className="mt-6">
                               <button
                                 onClick={() => alert(activeQuestion.hint)}
-                                className="flex items-center gap-2 text-sm font-semibold text-violet-600 hover:text-violet-700 transition-colors"
+                                className={cn("flex items-center gap-2 text-sm font-semibold transition-colors", accent.accentText, accent.accentHover)}
                               >
                                 <Lightbulb className="w-4 h-4" />
                                 Need a hint?
@@ -717,7 +725,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                         ) : (
                           <button
                             onClick={handleSubmitAssignment}
-                            className="flex items-center gap-2 px-6 py-2.5 bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold rounded-full shadow-lg transition-transform hover:-translate-y-0.5"
+                            className={cn("flex items-center gap-2 px-6 py-2.5 text-white text-sm font-semibold rounded-full shadow-lg transition-transform hover:-translate-y-0.5", accent.submitBtn)}
                           >
                             <Sparkles className="w-4 h-4" /> Submit for {activeAssignment.xp} XP
                           </button>

@@ -1348,9 +1348,13 @@ export default function StudentDashboardPage({
                                                     <div className="flex flex-col">
                                                       <div className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Weekly Rank</div>
                                                       <div className="flex items-center gap-3 mb-3">
-                                                        <div className={`p-2.5 rounded-lg border ${currentRank.bg} ${currentRank.border} ${currentRank.color} flex items-center justify-center shadow-sm`}>
-                                                          <Star className="w-5 h-5 fill-current"/>
-                                                        </div>
+                                                        {currentRank.name.toLowerCase().includes('bronze') ? (
+                                                          <RankBadge rank={currentRank.name} className="w-10 h-10 shrink-0 drop-shadow-sm" />
+                                                        ) : (
+                                                          <div className={`p-2.5 rounded-lg border ${currentRank.bg} ${currentRank.border} ${currentRank.color} flex items-center justify-center shadow-sm`}>
+                                                            <Star className="w-5 h-5 fill-current"/>
+                                                          </div>
+                                                        )}
                                                         <div className="text-xl font-bold text-slate-800">{currentRank.name}</div>
                                                       </div>
 

@@ -5,6 +5,14 @@ import { CopilotPrivacyNote } from './CopilotShared';
 import { Link } from 'react-router-dom';
 import { useDemoTelemetry } from '../../contexts/DemoTelemetryContext';
 import { useDemoState } from '../../contexts/DemoContext';
+
+const availableContexts = [
+  { id: 'workspace', label: 'workspace', type: 'global', icon: 'Globe' },
+  { id: 'bio-plastics', label: 'Bio-Plastics Research Draft', type: 'doc', icon: 'FileText' },
+  { id: 'physics-lab', label: 'Physics Lab Report', type: 'doc', icon: 'FileText' },
+  { id: 'chem-101', label: 'Chemistry 101 Syllabus', type: 'class', icon: 'BookOpen' }
+];
+
 export const CopilotInputBar: React.FC<{
     initialValue?: string;
     onSend: (val: string) => void;
@@ -44,8 +52,8 @@ export const CopilotInputBar: React.FC<{
     const [localError, setLocalError] = useState<string | null>(null);
     const [isListening, setIsListening] = useState(false);
     const [isFocused, setIsFocused] = useState(false);
-    const [mentionSearch, setMentionSearch] = useState<string | null>(null);
-    const [mentionIndex, setMentionIndex] = useState<number>(0);
+    const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+    const [isMentionMenuOpen, setIsMentionMenuOpen] = useState(false);
     const [attachedDoc, setAttachedDoc] = useState<string | null>(null);
     const [isAttachMenuOpen, setIsAttachMenuOpen] = useState(false);
 
@@ -122,42 +130,6 @@ export const CopilotInputBar: React.FC<{
         const el = e.currentTarget;
         el.style.height = 'auto';
         el.style.height = Math.min(el.scrollHeight, 128) + 'px';
-
-        const val = el.value;
-        const cursor = el.selectionStart;
-        const textBeforeCursor = val.slice(0, cursor);
-        const match = textBeforeCursor.match(/@([\w:-]*)$/);
-        if (match) {
-            setMentionSearch(match[1]);
-            setMentionIndex(0);
-        } else {
-            setMentionSearch(null);
-        }
-    };
-
-    const filteredMentions = mentionSearch !== null
-        ? mentionSuggestions.filter(s => s.name.toLowerCase().includes(mentionSearch.toLowerCase()))
-        : [];
-
-    const insertMention = (name: string) => {
-        if (mentionSearch === null || !textareaRef.current) return;
-        const cursor = textareaRef.current.selectionStart;
-        const textBeforeCursor = value.slice(0, cursor);
-        const textAfterCursor = value.slice(cursor);
-        
-        const replaceStart = textBeforeCursor.lastIndexOf('@');
-        const newTextBefore = textBeforeCursor.slice(0, replaceStart) + `@${name} `;
-        
-        setValue(newTextBefore + textAfterCursor);
-        setMentionSearch(null);
-        
-        setTimeout(() => {
-            if (textareaRef.current) {
-                textareaRef.current.focus();
-                textareaRef.current.selectionStart = newTextBefore.length;
-                textareaRef.current.selectionEnd = newTextBefore.length;
-            }
-        }, 0);
     };
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -318,34 +290,22 @@ export const CopilotInputBar: React.FC<{
                     <textarea
                         ref={textareaRef}
                         value={value}
-                        onChange={(e) => setValue(e.target.value)}
+                        onChange={(e) => {
+                            const val = e.target.value;
+                            setValue(val);
+                            const match = val.match(/(?:^|\s)@(\S*)$/);
+                            if (match) {
+                                setMentionQuery(match[1].toLowerCase());
+                                setIsMentionMenuOpen(true);
+                            } else {
+                                setIsMentionMenuOpen(false);
+                                setMentionQuery(null);
+                            }
+                        }}
                         onInput={handleInput}
                         onFocus={() => setIsFocused(true)}
                         onBlur={() => setIsFocused(false)}
                         onKeyDown={(e) => {
-                            if (mentionSearch !== null && filteredMentions.length > 0) {
-                                if (e.key === 'ArrowDown') {
-                                    e.preventDefault();
-                                    setMentionIndex((prev) => (prev + 1) % filteredMentions.length);
-                                    return;
-                                }
-                                if (e.key === 'ArrowUp') {
-                                    e.preventDefault();
-                                    setMentionIndex((prev) => (prev - 1 + filteredMentions.length) % filteredMentions.length);
-                                    return;
-                                }
-                                if (e.key === 'Enter' || e.key === 'Tab') {
-                                    e.preventDefault();
-                                    insertMention(filteredMentions[mentionIndex].name);
-                                    return;
-                                }
-                                if (e.key === 'Escape') {
-                                    e.preventDefault();
-                                    setMentionSearch(null);
-                                    return;
-                                }
-                            }
-                            
                             if (e.key === 'Enter' && !e.shiftKey) {
                                 e.preventDefault();
                                 if ((value.trim() || files.length > 0 || attachedDoc) && !isThinking && !isUploading) {
@@ -368,28 +328,35 @@ export const CopilotInputBar: React.FC<{
                     />
                 </div>
                 
-                {/* Mention Dropdown */}
-                {mentionSearch !== null && filteredMentions.length > 0 && (
-                    <div className="absolute bottom-full left-4 mb-2 w-64 bg-white dark:bg-gray-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg z-50 overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
-                        <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-700 text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                            Mention
-                        </div>
-                        <div className="max-h-48 overflow-y-auto p-1">
-                            {filteredMentions.map((m, idx) => (
-                                <button
-                                    key={m.id}
-                                    onClick={() => insertMention(m.name)}
-                                    className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                                        idx === mentionIndex 
-                                            ? 'bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400' 
-                                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50'
-                                    }`}
-                                >
-                                    {m.name}
-                                </button>
-                            ))}
-                        </div>
+                {/* Inline Menu */}
+                {isMentionMenuOpen && (
+                  <div className="absolute bottom-full left-4 mb-2 w-72 bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-bottom-2">
+                    <div className="px-3 py-2 bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-100">
+                      Select Context
                     </div>
+                    <div className="max-h-48 overflow-y-auto p-1">
+                      {availableContexts
+                        .filter(ctx => ctx.label.toLowerCase().includes(mentionQuery || ''))
+                        .map(ctx => (
+                          <button
+                            key={ctx.id}
+                            type="button"
+                            onClick={() => {
+                              const newText = value.replace(/(?:^|\s)@\S*$/, ` @${ctx.label} `);
+                              setValue(newText);
+                              setIsMentionMenuOpen(false);
+                              textareaRef.current?.focus();
+                            }}
+                            className="w-full flex items-center gap-3 px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50 rounded-lg text-left transition-colors"
+                          >
+                            <span className={ctx.type === 'global' ? 'text-violet-600 font-bold' : 'text-slate-400'}>
+                              {ctx.type === 'global' ? '@' : '📄'}
+                            </span>
+                            <span className={ctx.type === 'global' ? 'font-semibold' : ''}>{ctx.label}</span>
+                          </button>
+                        ))}
+                    </div>
+                  </div>
                 )}
                 
                 <div className="absolute right-2 top-2 flex items-center gap-1.5 z-20">

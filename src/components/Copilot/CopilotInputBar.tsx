@@ -342,7 +342,10 @@ export const CopilotInputBar: React.FC<{
                             key={ctx.id}
                             type="button"
                             onClick={() => {
-                              const newText = value.replace(/(?:^|\s)@\S*$/, ` @${ctx.label} `);
+                              // Regex anchored to end-of-string: matches the "@" and any
+                              // trailing non-whitespace characters cleanly, preventing
+                              // garbled text overlaps when inserting a formatted tag.
+                              const newText = value.replace(/@\S*$/, `@${ctx.label} `);
                               setValue(newText);
                               setIsMentionMenuOpen(false);
                               textareaRef.current?.focus();

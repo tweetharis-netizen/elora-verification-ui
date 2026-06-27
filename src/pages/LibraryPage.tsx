@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useAuth } from '@/auth/AuthContext';
 import { mockLibraryContent, LibraryResource } from '@/data/mockLibraryContent';
-import { MonitorPlay, Search, X, Play } from 'lucide-react';
+import { MonitorPlay, Search, X, Play, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface LibraryPageProps {
@@ -43,6 +43,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
   const role = propRole ?? authRole ?? 'student';
 
   const [activeVideo, setActiveVideo] = useState<LibraryResource | null>(null);
+  const [activeAssignment, setActiveAssignment] = useState<LibraryResource | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
   const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
@@ -115,23 +116,37 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
 
   // ─── Card ─────────────────────────────────────────────────────────────────────
   const VideoCard = ({ res, accent }: { res: LibraryResource; accent: typeof ROLE_ACCENT['teacher'] }) => {
-    const videoId = getYouTubeId(res.yt_id);
-    const thumb = videoId ? getThumbnailUrl(videoId) : undefined;
+    const isAssignment = res.type === 'assignment';
+    const videoId = isAssignment ? null : getYouTubeId(res.yt_id);
+    const thumb = isAssignment
+      ? res.thumbnail
+      : videoId ? getThumbnailUrl(videoId) : undefined;
     const hasError = imgErrors[res.id];
 
     return (
       <div
-        onClick={() => videoId && setActiveVideo(res)}
+        onClick={() => {
+          if (isAssignment) {
+            setActiveAssignment(res);
+          } else if (videoId) {
+            setActiveVideo(res);
+          }
+        }}
         className={cn(
           'group relative bg-white rounded-[24px] shadow-sm hover:shadow-2xl transition-all duration-500 cursor-pointer',
           accent.hoverShadow,
           accent.borderLeft,
-          !videoId && 'opacity-60 cursor-not-allowed',
+          !isAssignment && !videoId && 'opacity-60 cursor-not-allowed',
         )}
         role="button"
         tabIndex={0}
-        aria-label={`Play ${res.title}`}
-        onKeyDown={(e) => e.key === 'Enter' && videoId && setActiveVideo(res)}
+        aria-label={isAssignment ? `Open assignment: ${res.title}` : `Play ${res.title}`}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            if (isAssignment) setActiveAssignment(res);
+            else if (videoId) setActiveVideo(res);
+          }
+        }}
       >
         {/* Thumbnail */}
         <div className="relative aspect-video bg-slate-100 rounded-t-[24px] overflow-hidden">
@@ -148,34 +163,58 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
             </div>
           )}
 
-          {/* Glassmorphism play overlay */}
-          <div
-            className={cn(
-              'absolute inset-0 flex items-center justify-center',
-              'opacity-0 group-hover:opacity-100 transition-opacity duration-300',
-              'bg-gradient-to-b from-black/10 via-black/30 to-black/50',
-            )}
-          >
+          {/* XP Badge for assignments */}
+          {isAssignment && res.xp && (
+            <div className="absolute top-3 right-3 px-3 py-1 bg-violet-600 text-white text-[10px] font-extrabold uppercase tracking-widest rounded-full shadow-xl flex items-center gap-1">
+              <Sparkles className="w-3 h-3" /> {res.xp} XP
+            </div>
+          )}
+
+          {/* Glassmorphism play overlay — only for videos */}
+          {!isAssignment && (
             <div
               className={cn(
-                'flex items-center justify-center w-14 h-14 rounded-full',
-                'bg-white/20 backdrop-blur-md border border-white/40',
-                'shadow-[0_4px_24px_rgba(0,0,0,0.25)]',
-                'transition-transform duration-300 group-hover:scale-110',
+                'absolute inset-0 flex items-center justify-center',
+                'opacity-0 group-hover:opacity-100 transition-opacity duration-300',
+                'bg-gradient-to-b from-black/10 via-black/30 to-black/50',
               )}
             >
-              <Play className="w-6 h-6 text-white fill-white ml-1" />
+              <div
+                className={cn(
+                  'flex items-center justify-center w-14 h-14 rounded-full',
+                  'bg-white/20 backdrop-blur-md border border-white/40',
+                  'shadow-[0_4px_24px_rgba(0,0,0,0.25)]',
+                  'transition-transform duration-300 group-hover:scale-110',
+                )}
+              >
+                <Play className="w-6 h-6 text-white fill-white ml-1" />
+              </div>
             </div>
-          </div>
+          )}
+
+          {/* Assignment hover overlay */}
+          {isAssignment && (
+            <div className={cn(
+              'absolute inset-0 flex items-center justify-center',
+              'opacity-0 group-hover:opacity-100 transition-opacity duration-300',
+              'bg-gradient-to-b from-violet-900/10 via-violet-900/30 to-violet-900/60',
+            )}>
+              <div className="flex items-center gap-2 px-4 py-2 bg-white/20 backdrop-blur-md border border-white/40 rounded-full text-white text-xs font-bold shadow-lg">
+                <Sparkles className="w-4 h-4" /> Start Challenge
+              </div>
+            </div>
+          )}
 
           {/* Channel pill */}
           <span
             className={cn(
               'absolute top-2.5 left-2.5 text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full',
-              'bg-black/40 backdrop-blur-sm text-white/90 border border-white/10',
+              isAssignment
+                ? 'bg-violet-600/80 backdrop-blur-sm text-white border border-violet-400/30'
+                : 'bg-black/40 backdrop-blur-sm text-white/90 border border-white/10',
             )}
           >
-            {res.channel}
+            {isAssignment ? 'Assignment' : res.channel}
           </span>
         </div>
 
@@ -184,7 +223,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
           <h4 className="text-slate-900 font-bold text-lg leading-tight line-clamp-2 mb-3">
             {res.title}
           </h4>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1.5 items-center">
             {res.tags.map((tag) => (
               <span
                 key={tag}
@@ -193,6 +232,11 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                 {tag}
               </span>
             ))}
+            {isAssignment && res.difficulty && (
+              <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-violet-50 text-violet-600 border border-violet-100 font-bold">
+                {res.difficulty}
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -362,7 +406,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
       </div>
     </div>
 
-      {/* Cinematic Modal */}
+      {/* Cinematic Video Modal */}
       {activeVideo && (() => {
         const videoId = getYouTubeId(activeVideo.yt_id);
         if (!videoId) return null;
@@ -446,6 +490,93 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
           </div>
         );
       })()}
+
+      {/* ─── Split-Screen Challenge Modal ─────────────────────────────────────── */}
+      {activeAssignment && (
+        <div
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[101] flex items-center justify-center p-6 animate-in fade-in zoom-in-95"
+          onClick={() => setActiveAssignment(null)}
+        >
+          <div
+            className="bg-white w-full max-w-6xl h-[85vh] rounded-[24px] shadow-2xl overflow-hidden flex flex-col border border-slate-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
+              <div className="flex items-center gap-4">
+                <span className="px-3 py-1 bg-violet-100 text-violet-700 text-[10px] font-bold rounded-full uppercase tracking-wider">
+                  {activeAssignment.difficulty}
+                </span>
+                <h2 className="text-xl font-bold text-slate-800 line-clamp-1">{activeAssignment.title}</h2>
+              </div>
+              <button
+                onClick={() => setActiveAssignment(null)}
+                className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-full transition-colors shrink-0"
+                aria-label="Close challenge"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Split Body */}
+            <div className="flex-1 flex overflow-hidden">
+              {/* Left: Mission Briefing */}
+              <div className="w-1/3 bg-slate-50/50 border-r border-slate-200 p-8 overflow-y-auto shrink-0">
+                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Mission Briefing</h3>
+                <p className="text-slate-700 leading-relaxed text-sm">{activeAssignment.description}</p>
+                <div className="mt-8 p-5 bg-violet-50/50 border border-violet-100 rounded-2xl">
+                  <h4 className="font-semibold text-violet-900 mb-3 flex items-center gap-2 text-sm">
+                    <Sparkles className="w-4 h-4 text-violet-600" /> Reward Criteria
+                  </h4>
+                  <ul className="text-sm text-violet-800 space-y-3 list-none">
+                    <li className="flex items-start gap-2">
+                      <div className="w-1.5 h-1.5 rounded-full bg-violet-400 mt-1.5 shrink-0"></div>
+                      Demonstrate core material understanding
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <div className="w-1.5 h-1.5 rounded-full bg-violet-400 mt-1.5 shrink-0"></div>
+                      Propose a viable real-world application
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <div className="w-1.5 h-1.5 rounded-full bg-violet-400 mt-1.5 shrink-0"></div>
+                      Validated by Elora Copilot AI
+                    </li>
+                  </ul>
+                </div>
+                {/* XP Reward pill */}
+                <div className="mt-6 flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-violet-600 to-fuchsia-600 rounded-2xl text-white">
+                  <Sparkles className="w-5 h-5 shrink-0" />
+                  <div>
+                    <p className="text-xs font-semibold text-white/70">Completion Reward</p>
+                    <p className="text-lg font-extrabold">{activeAssignment.xp} XP</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right: Mini Work Studio */}
+              <div className="w-2/3 p-8 flex flex-col bg-white relative">
+                <input
+                  type="text"
+                  placeholder="Document Title..."
+                  className="text-3xl font-extrabold text-slate-800 outline-none mb-6 placeholder:text-slate-200 w-full bg-transparent"
+                />
+                <textarea
+                  placeholder="Begin drafting your solution here. Copilot is standing by..."
+                  className="flex-1 w-full outline-none resize-none text-base text-slate-600 leading-relaxed bg-transparent placeholder:text-slate-300"
+                />
+
+                {/* Submit Action */}
+                <div className="pt-6 flex justify-end">
+                  <button className="flex items-center gap-2 px-6 py-3.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-full shadow-lg hover:shadow-xl transition-all hover:-translate-y-1">
+                    <Sparkles className="w-4 h-4" />
+                    Submit for {activeAssignment.xp} XP
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

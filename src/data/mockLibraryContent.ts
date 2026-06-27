@@ -1,11 +1,18 @@
 export interface LibraryResource {
   id: string;
   title: string;
+  /** 'video' (default) or 'assignment' */
+  type?: 'video' | 'assignment';
   channel: string;
   category: string;
   tags: string[];
   yt_id: string;
   series?: { title: string; part: number; totalParts: number; nextVideoId: string | null };
+  // ─── Assignment-specific fields ───────────────────────────────────────────
+  difficulty?: 'Beginner' | 'Intermediate' | 'Advanced';
+  xp?: number;
+  thumbnail?: string;
+  description?: string;
 }
 
 const baseVideos: LibraryResource[] = [
@@ -136,7 +143,7 @@ const baseVideos: LibraryResource[] = [
 ];
 
 // Multiply the seed data 25 times to create volume for the prototype pitch
-export const mockLibraryContent: LibraryResource[] = Array.from({ length: 25 }).flatMap((_, generationIndex) => 
+const generatedVideos: LibraryResource[] = Array.from({ length: 25 }).flatMap((_, generationIndex) =>
   baseVideos.map((video, videoIndex) => ({
     ...video,
     id: `res-${generationIndex}-${videoIndex}`,
@@ -144,3 +151,35 @@ export const mockLibraryContent: LibraryResource[] = Array.from({ length: 25 }).
     title: generationIndex === 0 ? video.title : `${video.title} (Vol. ${generationIndex + 1})`
   }))
 );
+
+// ─── Gamified Assignment Items ────────────────────────────────────────────────
+const assignmentItems: LibraryResource[] = [
+  {
+    id: 'assign-1',
+    title: 'Sustainable Nanocellulose Composites in Automotive Manufacturing',
+    type: 'assignment',
+    channel: 'Elora Challenge',
+    category: 'advanced',
+    tags: ['Advanced Materials', 'BioTech', 'Engineering'],
+    yt_id: '',
+    difficulty: 'Advanced',
+    xp: 500,
+    thumbnail: 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?q=80&w=800&auto=format&fit=crop',
+    description: 'Design a lightweight, bio-based replacement for traditional plastics using nanocellulose composite technology. Your solution must address structural integrity, cost efficiency, and end-of-life recyclability for use in automotive body panels.',
+  },
+  {
+    id: 'assign-2',
+    title: 'AI Ethics Audit: Bias Detection in Educational Recommendation Systems',
+    type: 'assignment',
+    channel: 'Elora Challenge',
+    category: 'advanced',
+    tags: ['AI', 'Computer Science', 'Ethics'],
+    yt_id: '',
+    difficulty: 'Intermediate',
+    xp: 350,
+    thumbnail: 'https://images.unsplash.com/photo-1677442136019-21780ecad995?q=80&w=800&auto=format&fit=crop',
+    description: 'Conduct a structured audit of a hypothetical AI-powered learning recommendation engine. Identify potential sources of algorithmic bias, propose mitigation strategies, and draft an ethics policy brief suitable for a school board audience.',
+  },
+];
+
+export const mockLibraryContent: LibraryResource[] = [...assignmentItems, ...generatedVideos];

@@ -64,9 +64,17 @@ export default function ProtectedRoute({ children, allowedRole }: ProtectedRoute
 
     if (allowedRole && role !== allowedRole) {
         // Unauthorized role for this route -> send to their correct dashboard
-        if (role) {
-            return <Navigate to={`/dashboard/${role.toLowerCase()}`} replace />;
+        const allowedRoles = ['student', 'teacher', 'parent'];
+        const isAllowed = allowedRoles.includes(role || '');
+
+        if (isVerified && !isAllowed) {
+            return <Navigate to="/dashboard" replace />;
         }
+
+        if (isAllowed) {
+            return <Navigate to={`/dashboard/${role}`} replace />;
+        }
+        
         return <Navigate to="/" replace />;
     }
 

@@ -9,6 +9,7 @@ import {
   Trash2,
   Clock,
   ChevronRight,
+  CheckCircle2,
 } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -18,7 +19,7 @@ type EloraRole = 'teacher' | 'student' | 'parent';
 interface Doc {
   id: string;
   title: string;
-  body: string;
+  content: string;
   updatedAt: number; // unix ms
 }
 
@@ -44,25 +45,7 @@ const ROLE_LABEL: Record<EloraRole, string> = {
 
 // ─── Storage helpers ──────────────────────────────────────────────────────────
 
-const STORAGE_KEY = (role: EloraRole) => `elora_docs_${role}`;
-
-function loadDocs(role: EloraRole): Doc[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY(role));
-    if (raw) return JSON.parse(raw) as Doc[];
-  } catch {
-    // ignore
-  }
-  return [];
-}
-
-function saveDocs(role: EloraRole, docs: Doc[]) {
-  try {
-    localStorage.setItem(STORAGE_KEY(role), JSON.stringify(docs));
-  } catch {
-    // ignore
-  }
-}
+// ─── Storage helpers ──────────────────────────────────────────────────────────
 
 function uid(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -99,38 +82,36 @@ export default function DocsPage() {
   const sectionLabel = ROLE_LABEL[inferredRole];
 
   // ── State ─────────────────────────────────────────────────────────────────
-  const [docs, setDocs] = useState<Doc[]>(() => loadDocs(inferredRole));
-  const [activeId, setActiveId] = useState<string | null>(() => {
-    const loaded = loadDocs(inferredRole);
-    return loaded[0]?.id ?? null;
-  });
+  const [docDrafts, setDocDrafts] = useState([
+    { id: '1', title: 'Bio-Plastics Research Draft', content: 'Initial notes on nanocellulose...', updatedAt: Date.now() },
+    { id: '2', title: 'Physics Lab Report', content: '', updatedAt: Date.now() }
+  ]);
+  const [activeDocId, setActiveDocId] = useState('1');
   const [search, setSearch] = useState('');
   const bodyRef = useRef<HTMLTextAreaElement>(null);
-  const autoSaveRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ── Derived ───────────────────────────────────────────────────────────────
-  const filtered = docs.filter((d) => {
+  const filtered = docDrafts.filter((d) => {
     const q = search.toLowerCase();
-    return d.title.toLowerCase().includes(q) || d.body.toLowerCase().includes(q);
+    return d.title.toLowerCase().includes(q) || d.content.toLowerCase().includes(q);
   });
 
-  const activeDoc = docs.find((d) => d.id === activeId) ?? null;
-
-  // ── Persistence ───────────────────────────────────────────────────────────
-  useEffect(() => {
-    saveDocs(inferredRole, docs);
-  }, [docs, inferredRole]);
+  const activeDoc = docDrafts.find(d => d.id === activeDocId) || docDrafts[0];
 
   // ── Actions ───────────────────────────────────────────────────────────────
+  const updateActiveDoc = (updates: Partial<{title: string, content: string}>) => {
+    setDocDrafts(drafts => drafts.map(d => d.id === activeDocId ? { ...d, ...updates, updatedAt: Date.now() } : d));
+  };
+
   const createDoc = useCallback(() => {
-    const newDoc: Doc = {
+    const newDoc = {
       id: uid(),
       title: '',
-      body: '',
+      content: '',
       updatedAt: Date.now(),
     };
-    setDocs((prev) => [newDoc, ...prev]);
-    setActiveId(newDoc.id);
+    setDocDrafts((prev) => [newDoc, ...prev]);
+    setActiveDocId(newDoc.id);
     setTimeout(() => {
       const titleEl = document.getElementById('doc-title-input') as HTMLInputElement | null;
       titleEl?.focus();
@@ -139,31 +120,16 @@ export default function DocsPage() {
 
   const deleteDoc = useCallback(
     (id: string) => {
-      setDocs((prev) => {
+      setDocDrafts((prev) => {
         const next = prev.filter((d) => d.id !== id);
-        if (activeId === id) {
-          setActiveId(next[0]?.id ?? null);
+        if (activeDocId === id) {
+          setActiveDocId(next[0]?.id ?? '1');
         }
         return next;
       });
     },
-    [activeId]
+    [activeDocId]
   );
-
-  const updateTitle = useCallback((value: string) => {
-    setDocs((prev) =>
-      prev.map((d) => (d.id === activeId ? { ...d, title: value, updatedAt: Date.now() } : d))
-    );
-  }, [activeId]);
-
-  const updateBody = useCallback((value: string) => {
-    if (autoSaveRef.current) clearTimeout(autoSaveRef.current);
-    autoSaveRef.current = setTimeout(() => {
-      setDocs((prev) =>
-        prev.map((d) => (d.id === activeId ? { ...d, body: value, updatedAt: Date.now() } : d))
-      );
-    }, 300);
-  }, [activeId]);
 
   // Auto-grow textarea
   useEffect(() => {
@@ -171,10 +137,10 @@ export default function DocsPage() {
       bodyRef.current.style.height = 'auto';
       bodyRef.current.style.height = `${bodyRef.current.scrollHeight}px`;
     }
-  }, [activeDoc?.body]);
+  }, [activeDoc?.content]);
 
   // ── Empty state when no docs ──────────────────────────────────────────────
-  const isEmpty = docs.length === 0;
+  const isEmpty = docDrafts.length === 0;
 
   return (
     <div
@@ -233,14 +199,14 @@ export default function DocsPage() {
           )}
 
           {filtered.map((doc) => {
-            const isActive = doc.id === activeId;
+            const isActive = doc.id === activeDocId;
             return (
               <div
                 key={doc.id}
                 role="button"
                 tabIndex={0}
-                onClick={() => setActiveId(doc.id)}
-                onKeyDown={(e) => e.key === 'Enter' && setActiveId(doc.id)}
+                onClick={() => setActiveDocId(doc.id)}
+                onKeyDown={(e) => e.key === 'Enter' && setActiveDocId(doc.id)}
                 className="group relative flex cursor-pointer flex-col gap-0.5 rounded-xl px-3 py-2.5 transition-all duration-150 select-none"
                 style={
                   isActive
@@ -273,12 +239,12 @@ export default function DocsPage() {
                   )}
                 </div>
                 {/* Body preview */}
-                {!isActive && doc.body && (
+                {!isActive && doc.content && (
                   <p
                     className="mt-0.5 truncate text-[11px] leading-relaxed"
                     style={{ color: theme.textMuted }}
                   >
-                    {doc.body.slice(0, 60)}
+                    {doc.content.slice(0, 60)}
                   </p>
                 )}
               </div>
@@ -288,7 +254,13 @@ export default function DocsPage() {
       </aside>
 
       {/* ─── Right Pane: Editor ───────────────────────────────────────────── */}
-      <main className="flex flex-1 flex-col overflow-y-auto custom-scrollbar">
+      <main className="flex flex-1 flex-col overflow-y-auto custom-scrollbar relative">
+        {/* Saved Indicator */}
+        <div className="absolute top-6 right-8 z-10 flex items-center justify-end">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full">
+            <CheckCircle2 className="w-3.5 h-3.5"/> Saved to Drafts
+          </div>
+        </div>
         {activeDoc ? (
           <div className="mx-auto w-full max-w-3xl px-8 pt-14 pb-24">
             {/* Title */}
@@ -296,7 +268,7 @@ export default function DocsPage() {
               id="doc-title-input"
               type="text"
               value={activeDoc.title}
-              onChange={(e) => updateTitle(e.target.value)}
+              onChange={(e) => updateActiveDoc({ title: e.target.value })}
               placeholder="Untitled"
               className="mb-6 w-full bg-transparent text-4xl font-bold leading-tight outline-none placeholder:text-slate-300"
               style={{ color: theme.textPrimary }}
@@ -312,9 +284,9 @@ export default function DocsPage() {
             <textarea
               ref={bodyRef}
               key={activeDoc.id}
-              defaultValue={activeDoc.body}
+              value={activeDoc.content}
               onChange={(e) => {
-                updateBody(e.target.value);
+                updateActiveDoc({ content: e.target.value });
                 // auto-grow
                 e.target.style.height = 'auto';
                 e.target.style.height = `${e.target.scrollHeight}px`;

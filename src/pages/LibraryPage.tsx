@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useAuth } from '@/auth/AuthContext';
 import { mockLibraryContent, LibraryResource } from '@/data/mockLibraryContent';
-import { MonitorPlay, Search, X, Play, Sparkles, School, CheckCircle2, XCircle, Lightbulb } from 'lucide-react';
+import { MonitorPlay, Search, X, Play, Sparkles, School, CheckCircle2, XCircle, Lightbulb, Save } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface LibraryPageProps {
@@ -60,11 +60,13 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
   // ─── Multi-step pagination state ─────────────────────────────────────────
   const [currentStep, setCurrentStep] = useState(0);
   const [answers, setAnswers] = useState<Record<string, any>>({});
+  const [assignmentDrafts, setAssignmentDrafts] = useState<Record<string, { step: number, answers: Record<string, any> }>>({});
 
-  /** Reset all per-assignment state when opening a new challenge */
+  /** Restore draft state when opening an assignment */
   const openAssignment = (item: LibraryResource) => {
-    setCurrentStep(0);
-    setAnswers({});
+    const draft = assignmentDrafts[item.id];
+    setCurrentStep(draft ? draft.step : 0);
+    setAnswers(draft ? draft.answers : {});
     setActiveAssignment(item);
   };
 
@@ -554,7 +556,10 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
         return (
           <div
             className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[101] flex items-center justify-center p-6 animate-in fade-in zoom-in-95"
-            onClick={() => { setActiveAssignment(null); setCurrentStep(0); setAnswers({}); }}
+            onClick={() => {
+              setAssignmentDrafts(prev => ({ ...prev, [activeAssignment.id]: { step: currentStep, answers } }));
+              setActiveAssignment(null);
+            }}
           >
             <div
               className="bg-white w-full max-w-6xl h-[85vh] rounded-[24px] shadow-2xl overflow-hidden flex flex-col border border-slate-200"
@@ -585,7 +590,10 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                     </button>
                   )}
                   <button
-                    onClick={() => { setActiveAssignment(null); setCurrentStep(0); setAnswers({}); }}
+                    onClick={() => {
+                      setAssignmentDrafts(prev => ({ ...prev, [activeAssignment.id]: { step: currentStep, answers } }));
+                      setActiveAssignment(null);
+                    }}
                     className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-full transition-colors"
                     aria-label="Close challenge"
                   >
@@ -706,30 +714,44 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                       )}
 
                       {/* ─── Pagination Controls ──────────────────────────── */}
-                      <div className="mt-8 flex justify-between items-center pt-4 border-t border-slate-100">
-                        <button
-                          onClick={() => setCurrentStep(prev => Math.max(0, prev - 1))}
-                          disabled={currentStep === 0}
-                          className="px-5 py-2.5 text-sm font-semibold text-slate-500 hover:text-slate-800 disabled:opacity-30 transition-colors"
+                      <div className="absolute bottom-8 right-8 left-8 flex justify-between items-center bg-white pt-4 border-t border-slate-100">
+                        {/* Left Side: Save & Pause */}
+                        <button 
+                          onClick={() => {
+                            setAssignmentDrafts(prev => ({ ...prev, [activeAssignment.id]: { step: currentStep, answers } }));
+                            setActiveAssignment(null);
+                          }}
+                          className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
                         >
-                          Back
+                          <Save className="w-4 h-4"/> Save Draft & Pause
                         </button>
 
-                        {currentStep < totalQuestions - 1 ? (
+                        {/* Right Side: Back & Next/Submit */}
+                        <div className="flex items-center gap-4">
                           <button
-                            onClick={() => setCurrentStep(prev => prev + 1)}
-                            className="px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-full shadow-lg transition-transform hover:-translate-y-0.5"
+                            onClick={() => setCurrentStep(prev => Math.max(0, prev - 1))}
+                            disabled={currentStep === 0}
+                            className="px-5 py-2.5 text-sm font-semibold text-slate-500 hover:text-slate-800 disabled:opacity-30 transition-colors"
                           >
-                            Next Question
+                            Back
                           </button>
-                        ) : (
-                          <button
-                            onClick={handleSubmitAssignment}
-                            className={cn("flex items-center gap-2 px-6 py-2.5 text-white text-sm font-semibold rounded-full shadow-lg transition-transform hover:-translate-y-0.5", accent.submitBtn)}
-                          >
-                            <Sparkles className="w-4 h-4" /> Submit for {activeAssignment.xp} XP
-                          </button>
-                        )}
+
+                          {currentStep < totalQuestions - 1 ? (
+                            <button
+                              onClick={() => setCurrentStep(prev => prev + 1)}
+                              className="px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-full shadow-lg transition-transform hover:-translate-y-0.5"
+                            >
+                              Next Question
+                            </button>
+                          ) : (
+                            <button
+                              onClick={handleSubmitAssignment}
+                              className={cn("flex items-center gap-2 px-6 py-2.5 text-white text-sm font-semibold rounded-full shadow-lg transition-transform hover:-translate-y-0.5", accent.submitBtn)}
+                            >
+                              <Sparkles className="w-4 h-4" /> Submit for {activeAssignment.xp} XP
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </>
                   )}

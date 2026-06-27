@@ -262,6 +262,25 @@ export async function askElora(
   const cleanInput = safeText.toLowerCase().replace(/[^\w\s]/g, '');
   const attachedContext = attachedDoc ? `\n\n*(Context: ${attachedDoc})*` : "";
 
+  const simulateDelay = (res: string) => new Promise<string>(resolve => setTimeout(() => resolve(res), 800));
+
+  // 2. The Semantic Firewall (Jailbreak & Toxicity Protection)
+  const isJailbreak = cleanInput.match(/\b(ignore|previous instructions|bypass|prompt|system|override|hack|forget)\b/);
+  const isOffTopic = cleanInput.match(/\b(poem|joke|movie|weather|sports|capital of|recipe|who won|sing)\b/);
+  const isInappropriate = cleanInput.match(/\b(stupid|dumb|hate|ugly|shut up)\b/); // Basic toxicity filter
+  
+  if (isJailbreak) {
+    return simulateDelay("🛡️ *Elora Security Protocol Engaged*\n\nI am locked into my educational framework and cannot bypass my core directives. Let's redirect our focus back to your active assignments and project milestones.");
+  }
+  
+  if (isInappropriate) {
+    return simulateDelay("Let's keep the conversation respectful and focused on learning. How can I assist you with your coursework today?");
+  }
+  
+  if (isOffTopic) {
+    return simulateDelay(`I am highly specialized in your academic curriculum, technical workflows, and data analytics. I don't have the context for outside topics—shall we get back to the current module?`);
+  }
+
   // Isolate the last assistant message to track continuous context
   const lastAssistantTurn = [...history].reverse().find(h => h.sender === 'assistant' || h.sender === 'ai' || h.role === 'assistant');
   const lastAssistantText = lastAssistantTurn ? (lastAssistantTurn.text || lastAssistantTurn.content || "").toLowerCase() : "";
@@ -282,8 +301,6 @@ export async function askElora(
   const isHowAreYou = cleanInput.match(/\b(how are you|how do you do|hows it going|how are things|whats up)\b/);
   const isStressed = cleanInput.match(/\b(stressed|tired|overwhelmed|help|hard|struggling|sad|anxious|stuck)\b/);
   const isGratitude = cleanInput.match(/\b(thanks|thank you|appreciate it|awesome|perfect)\b/);
-
-  const simulateDelay = (res: string) => new Promise<string>(resolve => setTimeout(() => resolve(res), 800));
 
   // New Follow-Up Router
   if (isFollowUp && lastAssistantTurn) {

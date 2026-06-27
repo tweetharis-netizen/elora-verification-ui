@@ -62,7 +62,8 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
   const [answers, setAnswers] = useState<Record<string, any>>({});
   const [assignmentDrafts, setAssignmentDrafts] = useState<Record<string, { step: number, answers: Record<string, any> }>>({});
   const [showHintBtn, setShowHintBtn] = useState(false);
-
+  const [isGrading, setIsGrading] = useState(false);
+  const [gradingResult, setGradingResult] = useState<{ earnedXP: number, correctMCQ: number, totalMCQ: number, feedback: string } | null>(null);
   useEffect(() => {
     // Reset hint visibility on step change
     setShowHintBtn(false); 
@@ -76,15 +77,51 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
     const draft = assignmentDrafts[item.id];
     setCurrentStep(draft ? draft.step : 0);
     setAnswers(draft ? draft.answers : {});
+    setGradingResult(null);
+    setIsGrading(false);
     setActiveAssignment(item);
   };
 
   const handleSubmitAssignment = () => {
-    console.log('Submitting answers:', answers);
-    alert(`Success! You earned ${activeAssignment?.xp} XP for completing: ${activeAssignment?.title}`);
-    setActiveAssignment(null);
-    setCurrentStep(0);
-    setAnswers({});
+    setIsGrading(true);
+    
+    // Simulate grading delay
+    setTimeout(() => {
+      let correctMCQ = 0;
+      let totalMCQ = 0;
+      let openEndedScore = 0;
+      
+      const questions = activeAssignment?.questions || [];
+      
+      questions.forEach(q => {
+        if (q.type === 'mcq') {
+          totalMCQ++;
+          if (answers[q.id] === q.correctAnswer) {
+            correctMCQ++;
+          }
+        } else if (q.type === 'open-ended') {
+          const ans = answers[q.id] || '';
+          openEndedScore += Math.min(ans.length / 50, 1.0);
+        }
+      });
+      
+      let mcqRatio = totalMCQ > 0 ? correctMCQ / totalMCQ : 1;
+      let openEndedRatio = questions.some(q => q.type === 'open-ended') 
+        ? openEndedScore / questions.filter(q => q.type === 'open-ended').length
+        : 1;
+        
+      const overallRatio = (mcqRatio + openEndedRatio) / 2;
+      const baseXP = activeAssignment?.xp || 0;
+      const earnedXP = Math.round(baseXP * overallRatio);
+      
+      setGradingResult({
+        earnedXP,
+        correctMCQ,
+        totalMCQ,
+        feedback: earnedXP >= baseXP * 0.8 ? 'Excellent work! You demonstrated strong understanding.' : 'Good effort! Review the hints and try again to improve your score.',
+      });
+      setIsGrading(false);
+    }, 2500);
   };
 
   const handleAssignToClass = () => {
@@ -649,7 +686,51 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                 {/* Right: Work Studio — Multi-Step Engine */}
                 <div className="w-2/3 flex flex-col bg-white h-full relative">
 
-                  {totalQuestions === 0 ? (
+                  {isGrading ? (
+                    <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-slate-50/50">
+                      <div className="relative mb-8">
+                        <div className="w-24 h-24 rounded-full border-4 border-slate-100 flex items-center justify-center bg-white shadow-xl">
+                          <div className="w-16 h-16 rounded-full border-4 border-slate-200 border-t-[#68507B] animate-spin"></div>
+                        </div>
+                        <Sparkles className="absolute -top-2 -right-2 w-8 h-8 text-[#68507B] animate-pulse" />
+                      </div>
+                      <h3 className="text-2xl font-bold text-slate-800 mb-3">Elora AI is grading your work...</h3>
+                      <p className="text-slate-500 max-w-sm mx-auto text-sm leading-relaxed">
+                        Analyzing your MCQ responses and evaluating open-ended answers against the rubric criteria.
+                      </p>
+                    </div>
+                  ) : gradingResult ? (
+                    <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
+                      <div className="w-24 h-24 rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center mb-6 shadow-xl shadow-teal-500/20">
+                        <CheckCircle2 className="w-12 h-12 text-white" />
+                      </div>
+                      <h3 className="text-3xl font-extrabold text-slate-800 mb-2">Assignment Complete!</h3>
+                      <p className="text-slate-600 mb-8">{gradingResult.feedback}</p>
+                      
+                      <div className="flex gap-4 mb-8">
+                        <div className="px-6 py-4 bg-slate-50 rounded-2xl border border-slate-200 min-w-[140px]">
+                          <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Score</p>
+                          <p className="text-2xl font-black text-slate-800">{gradingResult.correctMCQ} <span className="text-sm font-semibold text-slate-400">/ {gradingResult.totalMCQ}</span></p>
+                        </div>
+                        <div className="px-6 py-4 bg-gradient-to-br from-[#68507B]/10 to-[#8E79A1]/10 rounded-2xl border border-[#68507B]/20 min-w-[140px]">
+                          <p className="text-xs font-bold text-[#68507B]/60 uppercase tracking-widest mb-1">XP Earned</p>
+                          <p className="text-2xl font-black text-[#68507B]">+{gradingResult.earnedXP}</p>
+                        </div>
+                      </div>
+                      
+                      <button 
+                        onClick={() => {
+                          setGradingResult(null);
+                          setActiveAssignment(null);
+                          setCurrentStep(0);
+                          setAnswers({});
+                        }}
+                        className="px-8 py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-full shadow-lg transition-transform hover:-translate-y-0.5"
+                      >
+                        Return to Library
+                      </button>
+                    </div>
+                  ) : totalQuestions === 0 ? (
                     /* Fallback: no questions defined */
                     <div className="flex-1 flex items-center justify-center text-slate-400 text-sm">
                       No questions configured for this assignment.

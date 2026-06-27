@@ -3441,23 +3441,29 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
                         {wizardStep === 'preview' && (
                             <div className="grid grid-cols-2 gap-6">
-                                {/* Left Col: Document Preview */}
-                                <div className="bg-slate-100 rounded-xl border border-slate-200 p-4 flex flex-col">
-                                    <div className="text-xs font-semibold text-slate-500 uppercase tracking-widest mb-3">
-                                        Source Document
-                                    </div>
-                                    <div className="flex-1 bg-white border border-slate-200 rounded p-6 shadow-sm overflow-hidden relative">
-                                        <div className="absolute inset-0 p-6 pointer-events-none opacity-40 grayscale">
-                                            <div className="h-4 w-3/4 bg-slate-300 rounded mb-4"></div>
-                                            <div className="h-2 w-full bg-slate-200 rounded mb-2"></div>
-                                            <div className="h-2 w-full bg-slate-200 rounded mb-2"></div>
-                                            <div className="h-2 w-5/6 bg-slate-200 rounded mb-6"></div>
-                                            <div className="h-32 w-full bg-slate-200 rounded mb-4"></div>
-                                            <div className="h-2 w-full bg-slate-200 rounded mb-2"></div>
-                                            <div className="h-2 w-4/5 bg-slate-200 rounded"></div>
+                                {/* Left: Live Student Preview */}
+                                <div className="w-full h-full rounded-xl bg-slate-50 border border-slate-200 p-8 flex flex-col justify-center items-center relative overflow-hidden">
+                                    <div className="w-full max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200/60 overflow-hidden transform scale-95 origin-center transition-all">
+                                        {/* Banner */}
+                                        <div className="h-24 bg-gradient-to-br from-violet-500 to-fuchsia-600 relative">
+                                        <div className="absolute top-3 left-3 bg-white/20 backdrop-blur-md px-2 py-1 rounded text-[10px] font-bold text-white uppercase tracking-widest">
+                                            {newDifficulty || 'Tier'} • {newDifficulty === 'Advanced' ? '500' : newDifficulty === 'Enrichment' ? '150' : '50'} XP
                                         </div>
-                                        <div className="relative z-10 text-center text-slate-500 mt-20 font-medium text-sm">
-                                            Bio-Plastics Research PDF
+                                        </div>
+                                        {/* Content */}
+                                        <div className="p-5 relative">
+                                        <div className="w-12 h-12 bg-white rounded-xl shadow-sm border border-slate-100 flex items-center justify-center absolute -top-6 left-5">
+                                            <FileText className="text-violet-500" size={24} />
+                                        </div>
+                                        <h3 className="mt-6 text-lg font-bold text-slate-800 line-clamp-2">
+                                            {newTitle || 'Untitled Assignment'}
+                                        </h3>
+                                        <p className="text-sm text-slate-500 mt-1">{newClass || 'Select Class'}</p>
+                                        <div className="mt-4 pt-4 border-t border-slate-100">
+                                            <div className="h-8 bg-violet-50 rounded-lg w-full flex items-center justify-center text-xs font-bold text-violet-600 uppercase tracking-widest">
+                                            Start Assignment
+                                            </div>
+                                        </div>
                                         </div>
                                     </div>
                                 </div>

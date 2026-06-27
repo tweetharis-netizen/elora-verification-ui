@@ -46,6 +46,7 @@ export interface AskEloraOptions {
   fileAttachments?: CopilotFileAttachment[];
   helpAbuseCount?: number;
   isEphemeral?: boolean;
+  history?: any[];
 }
 
 const truncate = (value: string, max: number): string => {
@@ -204,25 +205,45 @@ const callLegacyAskEndpoint = async (payload: {
   throw new Error('Elora Copilot returned an empty response.');
 };
 
-export async function askElora({
-  message,
-  role,
-  tier,
-  useCase,
-  context,
-  contextMeta,
-  isFirstMessage,
-  recentUserPrompts,
-  lastSelectedClassId,
-  lastSelectedStudentId,
-  conversationId,
-  isHomework,
-  guardrails,
-  referenceMentions,
-  fileAttachments,
-  isEphemeral,
-}: AskEloraOptions): Promise<string> {
-  const resolvedUseCase = useCase ?? DEFAULT_USE_CASE_BY_ROLE[role];
+export async function askElora(
+  optionsOrText: AskEloraOptions | string,
+  roleParam?: string,
+  attachedDocParam?: string | null,
+  historyParam: Array<any> = []
+): Promise<string> {
+  // Backwards compatibility parsing
+  let message = "";
+  let role: 'teacher' | 'student' | 'parent' = (roleParam as any) || 'student';
+  let history = historyParam || [];
+  let attachedDoc = attachedDocParam || null;
+  let tier, useCase, context, contextMeta, isFirstMessage, recentUserPrompts, lastSelectedClassId, lastSelectedStudentId, conversationId, isHomework, guardrails, referenceMentions, fileAttachments, isEphemeral;
+
+  if (typeof optionsOrText === 'string') {
+    message = optionsOrText;
+  } else {
+    const opts = optionsOrText as AskEloraOptions;
+    message = opts.message;
+    role = opts.role;
+    tier = opts.tier;
+    useCase = opts.useCase;
+    context = opts.context;
+    contextMeta = opts.contextMeta;
+    isFirstMessage = opts.isFirstMessage;
+    recentUserPrompts = opts.recentUserPrompts;
+    lastSelectedClassId = opts.lastSelectedClassId;
+    lastSelectedStudentId = opts.lastSelectedStudentId;
+    conversationId = opts.conversationId;
+    isHomework = opts.isHomework;
+    guardrails = opts.guardrails;
+    referenceMentions = opts.referenceMentions;
+    fileAttachments = opts.fileAttachments;
+    isEphemeral = opts.isEphemeral;
+    if (opts.history) {
+      history = opts.history;
+    }
+  }
+
+  const resolvedUseCase = useCase ?? DEFAULT_USE_CASE_BY_ROLE[role as 'teacher'|'student'|'parent'];
   const normalizedMentions = normalizeReferenceMentions(referenceMentions);
   const inferredMentions = normalizedMentions.length > 0 ? normalizedMentions : parseReferenceMentions(message);
 
@@ -230,12 +251,28 @@ export async function askElora({
   let aiResponseText = "";
   let prefix = ""; // Prevent ReferenceError
   
-  const attachedDoc = fileAttachments && fileAttachments.length > 0 ? fileAttachments[0].name : (context || "");
+  if (!attachedDoc && fileAttachments && fileAttachments.length > 0) {
+    attachedDoc = fileAttachments[0].name;
+  } else if (!attachedDoc) {
+    attachedDoc = context || null;
+  }
   
   // 1. Core Input Cleaning
   const safeText = message || ""; // Fixed text -> message
   const cleanInput = safeText.toLowerCase().replace(/[^\w\s]/g, '');
   const attachedContext = attachedDoc ? `\n\n*(Context: ${attachedDoc})*` : "";
+
+  // Isolate the last assistant message to track continuous context
+  const lastAssistantTurn = [...history].reverse().find(h => h.sender === 'assistant' || h.sender === 'ai' || h.role === 'assistant');
+  const lastAssistantText = lastAssistantTurn ? (lastAssistantTurn.text || lastAssistantTurn.content || "").toLowerCase() : "";
+
+  // Context Domain Inference based on history
+  const contextIsAnalytics = lastAssistantText.includes('diagnostics') || lastAssistantText.includes('submissions') || lastAssistantText.includes('accuracy');
+  const contextIsBiotech = lastAssistantText.includes('biocomposite') || lastAssistantText.includes('nanocellulose') || lastAssistantText.includes('materials');
+  const contextIsCode = lastAssistantText.includes('state') || lastAssistantText.includes('synchronous') || lastAssistantText.includes('render');
+
+  // Detect Contextual Follow-ups
+  const isFollowUp = cleanInput.match(/\b(why|explain that|give me another|summarize that|more details|elaborate|expand)\b/);
   
   // 2. Personalization Pull
   const currentXP = typeof window !== 'undefined' ? (localStorage.getItem('elora_student_xp') || '0') : '0';
@@ -247,6 +284,20 @@ export async function askElora({
   const isGratitude = cleanInput.match(/\b(thanks|thank you|appreciate it|awesome|perfect)\b/);
 
   const simulateDelay = (res: string) => new Promise<string>(resolve => setTimeout(() => resolve(res), 800));
+
+  // New Follow-Up Router
+  if (isFollowUp && lastAssistantTurn) {
+    if (role === 'teacher' && contextIsAnalytics) {
+      aiResponseText = `Expanding on that diagnostic trend: The lagging 15% of the cohort specifically struggled with identifying *thermal strain boundaries* in the multi-choice questions. I can auto-generate a targeted 3-question retrieval drill to address this exact bottleneck. Would you like to deploy it?`;
+    } else if (role === 'student' && contextIsBiotech) {
+      aiResponseText = `To elaborate further on the composite structure: When we interlock nanocellulose matrices with high-grade synthetic resins, the structural load is distributed across micro-fibrils. This increases tensile limits by **34%** without adding a single gram of dead weight. This is why it's a massive win for automotive layouts.`;
+    } else if (contextIsCode) {
+      aiResponseText = `Here is a structured implementation code block demonstrating how to handle that state synchronization safely without cause layout re-renders:\n\n\`\`\`typescript\n// Optimizing background state persistence\nexport const usePersistentSync = (key: string, initial: any) => {\n  const [state, setState] = useState(() => {\n    const item = localStorage.getItem(key);\n    return item ? JSON.parse(item) : initial;\n  });\n\n  return [state, setState];\n};\n\`\`\``;
+    } else {
+      aiResponseText = `I'm tracking our thread! Could you specify if you want me to expand on the technical mechanics, the underlying data trend, or provide an actionable summary?`;
+    }
+    return simulateDelay(prefix + aiResponseText);
+  }
 
   // Handle Universal Conversational responses first
   if (isGreeting) {

@@ -339,6 +339,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                 lastSelectedStudentId: selectedChildId,
                 conversationId: null,
                 fileAttachments: attachedFiles,
+                history: messages,
             });
 
             const { cleanContent, suggestions } = parseSuggestionsFromResponse(response, query);

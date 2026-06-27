@@ -755,6 +755,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 lastSelectedClassId: selectedClassId,
                 lastSelectedStudentId: null,
                 conversationId: ensuredConversationId ?? null,
+                history: messages,
             });
 
             const { cleanContent, suggestions } = parseSuggestionsFromResponse(response);

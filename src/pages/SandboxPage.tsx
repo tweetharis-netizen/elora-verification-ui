@@ -138,6 +138,7 @@ export default function SandboxPage() {
                     isEphemeral: true,
                     dashboardSource: 'sandbox_demo',
                 },
+                history: messages,
             });
 
             setMessages((prev) => [

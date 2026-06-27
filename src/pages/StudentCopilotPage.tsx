@@ -728,6 +728,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 lastSelectedStudentId: resolvedStudentId,
                 conversationId: conversationIdForMessage,
                 fileAttachments: attachedFiles,
+                history: messages,
             });
 
             const { cleanContent, suggestions } = parseSuggestionsFromResponse(response);

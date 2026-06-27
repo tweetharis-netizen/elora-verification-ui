@@ -577,6 +577,16 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     const [error, setError] = useState<string | null>(null);
     const [serviceNotice, setServiceNotice] = useState<string | null>(null);
 
+    // ── Assignment Creation State ──
+    const [assignments, setAssignments] = useState([
+        { id: '1', title: 'Introduction to Bio-Plastics', class: 'Chemistry 101', due: 'Tomorrow', difficulty: 'Foundational', xp: 50 },
+        { id: '2', title: 'Ethics in AI Development', class: 'Computer Science', due: 'Next Week', difficulty: 'Advanced', xp: 500 }
+    ]);
+    const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
+    const [newTitle, setNewTitle] = useState('');
+    const [newClass, setNewClass] = useState('Chemistry 101');
+    const [newDifficulty, setNewDifficulty] = useState('Foundational');
+
     // ── Insights state ──
     const [insights, setInsights] = useState<dataService.TeacherInsight[]>([]);
     const [userInsights, setUserInsights] = useState<dataService.UserInsight[]>([]);
@@ -774,6 +784,25 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     const handleDismissWelcome = () => {
         setWelcomeDismissed(true);
         localStorage.setItem(WELCOME_KEY, 'true');
+    };
+
+    const handleCreateAssignment = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!newTitle) return;
+
+        const xpMap: Record<string, number> = { Foundational: 50, Enrichment: 150, Advanced: 500 };
+        const newTask = {
+            id: Math.random().toString(36).substring(7),
+            title: newTitle,
+            class: newClass,
+            due: 'Just Now',
+            difficulty: newDifficulty,
+            xp: xpMap[newDifficulty] ?? 50,
+        };
+
+        setAssignments((prev) => [newTask, ...prev]);
+        setNewTitle('');
+        setIsAssignModalOpen(false);
     };
 
     const handleCreateClass = async (e: React.FormEvent) => {
@@ -2153,6 +2182,13 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                         Upcoming {upcomingAssignments.length > 0 && <span className="text-slate-400 font-normal">· {upcomingAssignments.length}</span>}
                                                     </h2>
                                                     <div className="flex items-center gap-2 ml-auto">
+                                                        <button
+                                                            onClick={() => setIsAssignModalOpen(true)}
+                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-semibold transition-all shadow-sm hover:shadow-md active:scale-95"
+                                                        >
+                                                            <Plus size={13} />
+                                                            New
+                                                        </button>
                                                         <button className="text-teal-600 hover:text-teal-700 p-1">
                                                             <MoreHorizontal size={20} />
                                                         </button>
@@ -2197,18 +2233,35 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
                                                 {loading ? (
                                                     <SectionSkeleton rows={2} />
-                                                ) : upcomingAssignments.length === 0 ? (
-                                                    <SectionEmpty
-                                                        headline="No upcoming assignments"
-                                                        detail="Assignments you create will appear here for quick access."
-                                                    />
-                                                ) : filteredAssignments.length === 0 ? (
-                                                    <SectionEmpty
-                                                        headline="No assignments match filters"
-                                                        detail="Try clearing your filters to see more."
-                                                    />
                                                 ) : (
                                                     <div className="space-y-3">
+                                                        {/* Local state-driven assignments (newly created) */}
+                                                        {assignments.map((task) => (
+                                                            <div key={task.id} className="group flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-3.5 rounded-[14px] border border-transparent hover:border-slate-200/60 bg-transparent hover:bg-slate-50/50 transition-all cursor-pointer">
+    <div className="flex items-center gap-3.5 min-w-0">
+        <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm border bg-slate-50/50 border-slate-100/50 text-slate-500">
+            <FileText size={18} />
+        </div>
+        <div className="min-w-0">
+            <h3 className="text-[14px] font-bold text-slate-800 truncate group-hover:text-teal-700 transition-colors">
+                {task.title}
+            </h3>
+            <div className="flex items-center gap-2 mt-0.5 text-[12px] font-medium text-slate-500 truncate">
+                <span className="text-slate-700">{task.class}</span>
+                <span className="text-slate-300">•</span>
+                <span className="flex items-center gap-1">
+                    <Clock size={10} /> {task.due}
+                </span>
+            </div>
+        </div>
+    </div>
+    <div className="flex items-center gap-3 shrink-0 text-right pl-2">
+        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-teal-50 text-teal-700 border border-teal-100">{task.difficulty} • {task.xp} XP</span>
+        <div className="px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-widest bg-slate-100 text-slate-600">Active</div>
+    </div>
+</div>
+                                                        ))}
+                                                        {/* Backend-driven assignments */}
                                                         {(filteredAssignments || []).map((item) => {
                                                             const statusLower = item.status.toLowerCase();
                                                                 let statusType: 'overdue' | 'due_soon' | 'completed' | 'active' | 'attention' = 'active';
@@ -2507,7 +2560,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     <SlidersHorizontal size={15} />
                                                 </button>
                                                 <button
-                                                    onClick={() => navigate(`${assignmentsPath}/new`)}
+                                                    onClick={() => setIsAssignModalOpen(true)}
                                                     className={isDemo
                                                         ? 'inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-teal-700'
                                                         : 'inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700'}
@@ -3325,6 +3378,125 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 onClose={closeGate}
                 actionName={gateActionName}
             />
+
+            {/* ── Premium Create Assignment Modal ── */}
+            {isAssignModalOpen && (
+                <div
+                    className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+                    onClick={(e) => { if (e.target === e.currentTarget) setIsAssignModalOpen(false); }}
+                >
+                    <div className="bg-white rounded-2xl shadow-xl border border-slate-200/60 p-6 w-full max-w-md">
+                        {/* Modal Header */}
+                        <div className="flex items-center justify-between mb-5">
+                            <div>
+                                <h2 className="text-lg font-semibold text-slate-900 tracking-tight">New Assignment</h2>
+                                <p className="text-xs text-slate-500 mt-0.5">Fill in the details to publish to your class.</p>
+                            </div>
+                            <button
+                                onClick={() => setIsAssignModalOpen(false)}
+                                className="w-8 h-8 flex items-center justify-center rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                            >
+                                <X size={16} />
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleCreateAssignment} className="space-y-4">
+                            {/* Title */}
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-600 uppercase tracking-widest mb-1.5">
+                                    Assignment Title
+                                </label>
+                                <input
+                                    type="text"
+                                    value={newTitle}
+                                    onChange={(e) => setNewTitle(e.target.value)}
+                                    placeholder="e.g. Introduction to Bio-Plastics"
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-400 transition-all placeholder:text-slate-400"
+                                    required
+                                    autoFocus
+                                />
+                            </div>
+
+                            {/* Class */}
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-600 uppercase tracking-widest mb-1.5">
+                                    Class
+                                </label>
+                                <select
+                                    value={newClass}
+                                    onChange={(e) => setNewClass(e.target.value)}
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-400 transition-all"
+                                >
+                                    <option>Chemistry 101</option>
+                                    <option>Computer Science</option>
+                                    <option>Mathematics</option>
+                                    <option>Biology</option>
+                                    {myClasses.map((cls) => (
+                                        <option key={cls.id} value={cls.name}>{cls.name}</option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            {/* Difficulty / XP Tier */}
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-600 uppercase tracking-widest mb-1.5">
+                                    Difficulty Tier
+                                </label>
+                                <div className="grid grid-cols-3 gap-2">
+                                    {(['Foundational', 'Enrichment', 'Advanced'] as const).map((tier) => {
+                                        const xpMap: Record<string, number> = { Foundational: 50, Enrichment: 150, Advanced: 500 };
+                                        const isSelected = newDifficulty === tier;
+                                        return (
+                                            <button
+                                                key={tier}
+                                                type="button"
+                                                onClick={() => setNewDifficulty(tier)}
+                                                className={`flex flex-col items-center gap-1 p-3 rounded-xl border text-xs font-semibold transition-all ${
+                                                    isSelected
+                                                        ? 'bg-teal-50 border-teal-300 text-teal-700 shadow-sm ring-2 ring-teal-500/20'
+                                                        : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-white'
+                                                }`}
+                                            >
+                                                <span>{tier}</span>
+                                                <span className={`text-[10px] font-bold tracking-wide ${isSelected ? 'text-teal-500' : 'text-slate-400'}`}>
+                                                    {xpMap[tier]} XP
+                                                </span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            {/* Preview Badge */}
+                            <div className="flex items-center gap-2 px-3 py-2.5 bg-teal-50/60 border border-teal-100 rounded-xl">
+                                <span className="text-xs text-slate-500 font-medium">XP Badge preview:</span>
+                                <span className="px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-teal-50 text-teal-700 border border-teal-100">
+                                    {newDifficulty} • {({ Foundational: 50, Enrichment: 150, Advanced: 500 } as Record<string, number>)[newDifficulty]} XP
+                                </span>
+                            </div>
+
+                            {/* Actions */}
+                            <div className="flex items-center justify-end gap-3 pt-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setIsAssignModalOpen(false)}
+                                    className="px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={!newTitle.trim()}
+                                    className="px-5 py-2.5 text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-sm transition-all hover:shadow-md active:scale-95 flex items-center gap-2"
+                                >
+                                    <Plus size={15} />
+                                    Publish Assignment
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

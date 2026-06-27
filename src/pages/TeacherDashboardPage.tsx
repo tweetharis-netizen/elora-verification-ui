@@ -33,6 +33,7 @@ import {
     UserMinus,
     Target,
     MonitorPlay,
+    UploadCloud,
 } from 'lucide-react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
@@ -583,9 +584,16 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         { id: '2', title: 'Ethics in AI Development', class: 'Computer Science', due: 'Next Week', difficulty: 'Advanced', xp: 500 }
     ]);
     const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
+    const [wizardStep, setWizardStep] = useState<'upload' | 'processing' | 'preview'>('upload');
     const [newTitle, setNewTitle] = useState('');
     const [newClass, setNewClass] = useState('Chemistry 101');
     const [newDifficulty, setNewDifficulty] = useState('Foundational');
+
+    const closeAssignModal = () => {
+        setIsAssignModalOpen(false);
+        setWizardStep('upload');
+        setNewTitle('');
+    };
 
     // ── Insights state ──
     const [insights, setInsights] = useState<dataService.TeacherInsight[]>([]);
@@ -801,8 +809,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         };
 
         setAssignments((prev) => [newTask, ...prev]);
-        setNewTitle('');
-        setIsAssignModalOpen(false);
+        closeAssignModal();
     };
 
     const handleCreateClass = async (e: React.FormEvent) => {
@@ -3383,117 +3390,180 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
             {isAssignModalOpen && (
                 <div
                     className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-                    onClick={(e) => { if (e.target === e.currentTarget) setIsAssignModalOpen(false); }}
+                    onClick={(e) => { if (e.target === e.currentTarget) closeAssignModal(); }}
                 >
-                    <div className="bg-white rounded-2xl shadow-xl border border-slate-200/60 p-6 w-full max-w-md">
+                    <div className={`bg-white rounded-2xl shadow-xl border border-slate-200/60 p-6 w-full ${wizardStep === 'preview' ? 'max-w-5xl' : 'max-w-md'}`}>
                         {/* Modal Header */}
                         <div className="flex items-center justify-between mb-5">
                             <div>
                                 <h2 className="text-lg font-semibold text-slate-900 tracking-tight">New Assignment</h2>
-                                <p className="text-xs text-slate-500 mt-0.5">Fill in the details to publish to your class.</p>
+                                <p className="text-xs text-slate-500 mt-0.5">
+                                    {wizardStep === 'upload' && 'Upload a document to generate an assignment.'}
+                                    {wizardStep === 'processing' && 'Analyzing document with Elora AI...'}
+                                    {wizardStep === 'preview' && 'Review and publish the generated assignment.'}
+                                </p>
                             </div>
                             <button
-                                onClick={() => setIsAssignModalOpen(false)}
+                                onClick={closeAssignModal}
                                 className="w-8 h-8 flex items-center justify-center rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
                             >
                                 <X size={16} />
                             </button>
                         </div>
 
-                        <form onSubmit={handleCreateAssignment} className="space-y-4">
-                            {/* Title */}
-                            <div>
-                                <label className="block text-xs font-semibold text-slate-600 uppercase tracking-widest mb-1.5">
-                                    Assignment Title
-                                </label>
-                                <input
-                                    type="text"
-                                    value={newTitle}
-                                    onChange={(e) => setNewTitle(e.target.value)}
-                                    placeholder="e.g. Introduction to Bio-Plastics"
-                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-400 transition-all placeholder:text-slate-400"
-                                    required
-                                    autoFocus
-                                />
-                            </div>
-
-                            {/* Class */}
-                            <div>
-                                <label className="block text-xs font-semibold text-slate-600 uppercase tracking-widest mb-1.5">
-                                    Class
-                                </label>
-                                <select
-                                    value={newClass}
-                                    onChange={(e) => setNewClass(e.target.value)}
-                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-400 transition-all"
-                                >
-                                    <option>Chemistry 101</option>
-                                    <option>Computer Science</option>
-                                    <option>Mathematics</option>
-                                    <option>Biology</option>
-                                    {myClasses.map((cls) => (
-                                        <option key={cls.id} value={cls.name}>{cls.name}</option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            {/* Difficulty / XP Tier */}
-                            <div>
-                                <label className="block text-xs font-semibold text-slate-600 uppercase tracking-widest mb-1.5">
-                                    Difficulty Tier
-                                </label>
-                                <div className="grid grid-cols-3 gap-2">
-                                    {(['Foundational', 'Enrichment', 'Advanced'] as const).map((tier) => {
-                                        const xpMap: Record<string, number> = { Foundational: 50, Enrichment: 150, Advanced: 500 };
-                                        const isSelected = newDifficulty === tier;
-                                        return (
-                                            <button
-                                                key={tier}
-                                                type="button"
-                                                onClick={() => setNewDifficulty(tier)}
-                                                className={`flex flex-col items-center gap-1 p-3 rounded-xl border text-xs font-semibold transition-all ${
-                                                    isSelected
-                                                        ? 'bg-teal-50 border-teal-300 text-teal-700 shadow-sm ring-2 ring-teal-500/20'
-                                                        : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-white'
-                                                }`}
-                                            >
-                                                <span>{tier}</span>
-                                                <span className={`text-[10px] font-bold tracking-wide ${isSelected ? 'text-teal-500' : 'text-slate-400'}`}>
-                                                    {xpMap[tier]} XP
-                                                </span>
-                                            </button>
-                                        );
-                                    })}
+                        {wizardStep === 'upload' && (
+                            <div className="flex flex-col gap-4">
+                                <div className="border-2 border-dashed border-slate-300 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors h-48 flex flex-col items-center justify-center gap-3 text-slate-500">
+                                    <UploadCloud size={32} className="text-teal-500" />
+                                    <p className="font-medium text-sm">Drag and drop syllabus, slide deck, or PDF</p>
                                 </div>
-                            </div>
-
-                            {/* Preview Badge */}
-                            <div className="flex items-center gap-2 px-3 py-2.5 bg-teal-50/60 border border-teal-100 rounded-xl">
-                                <span className="text-xs text-slate-500 font-medium">XP Badge preview:</span>
-                                <span className="px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-teal-50 text-teal-700 border border-teal-100">
-                                    {newDifficulty} • {({ Foundational: 50, Enrichment: 150, Advanced: 500 } as Record<string, number>)[newDifficulty]} XP
-                                </span>
-                            </div>
-
-                            {/* Actions */}
-                            <div className="flex items-center justify-end gap-3 pt-2">
                                 <button
-                                    type="button"
-                                    onClick={() => setIsAssignModalOpen(false)}
-                                    className="px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+                                    onClick={() => {
+                                        setWizardStep('processing');
+                                        setTimeout(() => setWizardStep('preview'), 3000);
+                                    }}
+                                    className="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold flex items-center justify-center gap-2 transition-colors shadow-sm"
                                 >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={!newTitle.trim()}
-                                    className="px-5 py-2.5 text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-sm transition-all hover:shadow-md active:scale-95 flex items-center gap-2"
-                                >
-                                    <Plus size={15} />
-                                    Publish Assignment
+                                    <Sparkles size={16} />
+                                    Generate Assignment with Elora AI
                                 </button>
                             </div>
-                        </form>
+                        )}
+
+                        {wizardStep === 'processing' && (
+                            <div className="h-48 flex flex-col items-center justify-center gap-4">
+                                <div className="w-12 h-12 rounded-xl bg-teal-100 border border-teal-200 flex items-center justify-center animate-pulse">
+                                    <Sparkles className="text-teal-600 w-6 h-6" />
+                                </div>
+                                <p className="text-slate-600 font-medium">Elora AI is analyzing your document...</p>
+                            </div>
+                        )}
+
+                        {wizardStep === 'preview' && (
+                            <div className="grid grid-cols-2 gap-6">
+                                {/* Left Col: Document Preview */}
+                                <div className="bg-slate-100 rounded-xl border border-slate-200 p-4 flex flex-col">
+                                    <div className="text-xs font-semibold text-slate-500 uppercase tracking-widest mb-3">
+                                        Source Document
+                                    </div>
+                                    <div className="flex-1 bg-white border border-slate-200 rounded p-6 shadow-sm overflow-hidden relative">
+                                        <div className="absolute inset-0 p-6 pointer-events-none opacity-40 grayscale">
+                                            <div className="h-4 w-3/4 bg-slate-300 rounded mb-4"></div>
+                                            <div className="h-2 w-full bg-slate-200 rounded mb-2"></div>
+                                            <div className="h-2 w-full bg-slate-200 rounded mb-2"></div>
+                                            <div className="h-2 w-5/6 bg-slate-200 rounded mb-6"></div>
+                                            <div className="h-32 w-full bg-slate-200 rounded mb-4"></div>
+                                            <div className="h-2 w-full bg-slate-200 rounded mb-2"></div>
+                                            <div className="h-2 w-4/5 bg-slate-200 rounded"></div>
+                                        </div>
+                                        <div className="relative z-10 text-center text-slate-500 mt-20 font-medium text-sm">
+                                            Bio-Plastics Research PDF
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Right Col: Editable Fields */}
+                                <form onSubmit={handleCreateAssignment} className="space-y-4">
+                                    {/* Title */}
+                                    <div>
+                                        <label className="block text-xs font-semibold text-slate-600 uppercase tracking-widest mb-1.5">
+                                            Assignment Title
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={newTitle}
+                                            onChange={(e) => setNewTitle(e.target.value)}
+                                            placeholder="e.g. Introduction to Bio-Plastics"
+                                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-400 transition-all placeholder:text-slate-400"
+                                            required
+                                            autoFocus
+                                        />
+                                    </div>
+
+                                    {/* Class */}
+                                    <div>
+                                        <label className="block text-xs font-semibold text-slate-600 uppercase tracking-widest mb-1.5">
+                                            Class
+                                        </label>
+                                        <select
+                                            value={newClass}
+                                            onChange={(e) => setNewClass(e.target.value)}
+                                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-400 transition-all"
+                                        >
+                                            <option>BioTech Cohort A</option>
+                                            <option>Chemistry 101</option>
+                                            <option>Computer Science</option>
+                                            <option>Mathematics</option>
+                                            <option>Biology</option>
+                                            {myClasses.map((cls) => (
+                                                <option key={cls.id} value={cls.name}>{cls.name}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    {/* Difficulty / XP Tier */}
+                                    <div>
+                                        <label className="block text-xs font-semibold text-slate-600 uppercase tracking-widest mb-1.5">
+                                            Difficulty Tier
+                                        </label>
+                                        <div className="grid grid-cols-3 gap-2">
+                                            {(['Foundational', 'Enrichment', 'Advanced'] as const).map((tier) => {
+                                                const xpMap: Record<string, number> = { Foundational: 50, Enrichment: 150, Advanced: 500 };
+                                                const isSelected = newDifficulty === tier;
+                                                return (
+                                                    <button
+                                                        key={tier}
+                                                        type="button"
+                                                        onClick={() => setNewDifficulty(tier)}
+                                                        className={`flex flex-col items-center gap-1 p-3 rounded-xl border text-xs font-semibold transition-all ${
+                                                            isSelected
+                                                                ? 'bg-teal-50 border-teal-300 text-teal-700 shadow-sm ring-2 ring-teal-500/20'
+                                                                : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-white'
+                                                        }`}
+                                                    >
+                                                        <span>{tier}</span>
+                                                        <span className={`text-[10px] font-bold tracking-wide ${isSelected ? 'text-teal-500' : 'text-slate-400'}`}>
+                                                            {xpMap[tier]} XP
+                                                        </span>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+
+                                    {/* AI Generated Tasks Textarea */}
+                                    <div>
+                                        <label className="block text-xs font-semibold text-slate-600 uppercase tracking-widest mb-1.5">
+                                            AI Generated Tasks
+                                        </label>
+                                        <textarea
+                                            rows={4}
+                                            defaultValue={"- Read chapter 4 on Bio-Plastics\n- Summarize the main environmental benefits\n- Complete the online quiz"}
+                                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-400 transition-all resize-none"
+                                        />
+                                    </div>
+
+                                    {/* Actions */}
+                                    <div className="flex items-center justify-end gap-3 pt-2">
+                                        <button
+                                            type="button"
+                                            onClick={closeAssignModal}
+                                            className="px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            disabled={!newTitle.trim()}
+                                            className="px-5 py-2.5 text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-sm transition-all hover:shadow-md active:scale-95 flex items-center gap-2"
+                                        >
+                                            <Plus size={15} />
+                                            Publish to Class
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        )}
                     </div>
                 </div>
             )}

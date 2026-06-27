@@ -63,7 +63,10 @@ export default function ProtectedRoute({ children, allowedRole }: ProtectedRoute
     }
 
     if (allowedRole && role !== allowedRole) {
-        // Unauthorized role for this route -> send to home page
+        // Unauthorized role for this route -> send to their correct dashboard
+        if (role) {
+            return <Navigate to={`/dashboard/${role.toLowerCase()}`} replace />;
+        }
         return <Navigate to="/" replace />;
     }
 

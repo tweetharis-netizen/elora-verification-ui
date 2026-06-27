@@ -288,7 +288,7 @@ export default function Login() {
                     await new Promise((r) => setTimeout(r, 1800 - elapsed));
                 }
 
-                window.location.href = '/dashboard/teacher';
+                window.location.href = `/dashboard/${userRole}`;
                 return;
             }
 

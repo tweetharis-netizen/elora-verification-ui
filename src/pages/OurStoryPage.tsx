@@ -235,21 +235,28 @@ const OurStoryPage = () => {
               ))}
             </div>
 
-            {/* EARLY TESTER SHOWCASE */}
+            {/* Early Tester / Community Section */}
             <motion.div
               initial={{ opacity: 0 }}
               whileInView={{ opacity: 1 }}
               viewport={{ once: true }}
               transition={{ delay: 0.6, duration: 0.8 }}
-              className="flex justify-center mt-12 md:mt-16"
+              className="mt-24 flex flex-col items-center text-center"
             >
-              <div className="inline-flex items-center gap-3 px-4 py-2 rounded-full border border-white/10 bg-white/5 backdrop-blur-sm group hover:border-white/20 transition-colors cursor-default">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-accent-pink/20 to-accent-orange/20 border border-white/10 flex items-center justify-center text-[9px] font-bold text-white/40">
-                  AK
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-xs font-medium text-white/60">Adila Khan</span>
-                  <span className="text-[9px] text-white/30 uppercase tracking-widest font-bold">Early Tester</span>
+              <span className="text-[10px] font-bold text-purple-300/50 uppercase tracking-widest mb-6">Backed by our Community</span>
+              
+              <div className="bg-white/5 border border-white/10 rounded-2xl p-8 max-w-2xl flex flex-col items-center relative overflow-hidden backdrop-blur-sm">
+                <p className="text-purple-100/80 text-sm md:text-base leading-relaxed mb-6 italic">
+                  "Being an early tester for this platform allowed me to see firsthand how powerful and intuitive the interface is. It truly changes the way we approach learning and classroom triage."
+                </p>
+                
+                {/* Existing Adila Khan Pill goes here */}
+                <div className="flex items-center gap-3 bg-white/10 px-4 py-2 rounded-full">
+                  <div className="w-8 h-8 rounded-full bg-purple-400/20 text-purple-200 flex items-center justify-center text-xs font-bold border border-purple-400/30">AK</div>
+                  <div className="text-left">
+                    <div className="text-sm font-semibold text-white">Adila Khan</div>
+                    <div className="text-[9px] uppercase tracking-wider text-purple-300/70">Early Tester</div>
+                  </div>
                 </div>
               </div>
             </motion.div>
@@ -281,18 +288,20 @@ const OurStoryPage = () => {
                 — <a href="https://www.linkedin.com/in/shaik-haris-107b45391/" target="_blank" rel="noopener noreferrer" className="hover:underline hover:text-white transition-colors">Shaik Haris</a>, Founder & CEO of Elora
               </p>
 
-              <div className="pt-12">
-                <Link
-                  to="/"
-                  className="inline-flex items-center px-8 py-4 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-white/90 text-sm font-bold uppercase tracking-widest transition-all hover:scale-105 active:scale-95"
-                >
-                  Return to homepage
-                </Link>
-              </div>
+
             </motion.div>
           </div>
         </section>
       </main>
+
+      <div className="flex justify-center mt-24 mb-12">
+        <Link
+          to="/"
+          className="inline-flex items-center px-8 py-4 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-white/90 text-sm font-bold uppercase tracking-widest transition-all hover:scale-105 active:scale-95"
+        >
+          Return to homepage
+        </Link>
+      </div>
 
       <Footer />
     </div>

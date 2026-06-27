@@ -249,7 +249,7 @@ const OurStoryPage = () => {
                 {/* Top Contributor Showcase: Adila Khan */}
                 <div className="flex items-center gap-6 bg-white/10 px-8 py-5 rounded-3xl border border-white/20 shadow-2xl shadow-purple-900/30 w-full max-w-lg">
                   <div className="w-20 h-20 shrink-0 rounded-full bg-gradient-to-br from-accent-pink to-accent-orange flex items-center justify-center shadow-lg border-4 border-white/10 overflow-hidden">
-                    <img src="/adila.jpg" alt="Adila Khan" className="w-full h-full object-cover" />
+                    <img src="/adila.svg" alt="Adila Khan" className="w-full h-full object-cover object-center" />
                   </div>
                   <div className="text-left">
                     <div className="text-lg font-bold text-white flex items-center gap-3">

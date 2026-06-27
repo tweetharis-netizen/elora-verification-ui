@@ -8,6 +8,7 @@ interface ActionProposalModalProps {
     onSelectTask: () => void;
     onSelectSprint: () => void;
     onSelectTopic: () => void;
+    onDismiss: () => void;
     themeColor: string;
 }
 
@@ -18,6 +19,7 @@ export const ActionProposalModal: React.FC<ActionProposalModalProps> = ({
     onSelectTask,
     onSelectSprint,
     onSelectTopic,
+    onDismiss,
     themeColor,
 }) => {
     if (!isOpen) return null;
@@ -129,6 +131,7 @@ export const ActionProposalModal: React.FC<ActionProposalModalProps> = ({
                             // User can dismiss and continue freeform if they really want to
                             // But there's no explicit close button - they must pick an action
                             // This is intentionally missing to encourage making a choice
+                            onDismiss();
                         }}
                         className="w-full text-sm text-slate-500 hover:text-slate-600 transition-colors py-2"
                     >

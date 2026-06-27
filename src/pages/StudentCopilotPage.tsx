@@ -1020,6 +1020,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 onSelectTask={handleSelectTask}
                 onSelectSprint={handleSelectSprint}
                 onSelectTopic={handleSelectTopic}
+                onDismiss={() => setShowActionProposal(false)}
                 themeColor={activeThemeColor}
             />
         </CopilotLayout>

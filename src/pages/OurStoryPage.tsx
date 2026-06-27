@@ -246,14 +246,10 @@ const OurStoryPage = () => {
               <span className="text-[10px] font-bold text-purple-300/50 uppercase tracking-widest mb-6">Backed by our Community</span>
               
               <div className="bg-white/5 border border-white/10 rounded-2xl p-8 max-w-2xl flex flex-col items-center relative overflow-hidden backdrop-blur-sm">
-                <p className="text-purple-100/80 text-sm md:text-base leading-relaxed mb-6 italic">
-                  "Being an early tester for this platform allowed me to see firsthand how powerful and intuitive the interface is. It truly changes the way we approach learning and classroom triage."
-                </p>
-                
                 {/* Top Contributor Showcase: Adila Khan */}
-                <div className="flex items-center gap-5 bg-white/10 px-6 py-4 rounded-2xl border border-white/20 shadow-xl shadow-purple-900/20 mt-2">
-                  <div className="w-14 h-14 rounded-full bg-gradient-to-br from-accent-pink to-accent-orange text-white flex items-center justify-center text-xl font-bold shadow-md border-2 border-white/20">
-                    AK
+                <div className="flex items-center gap-6 bg-white/10 px-8 py-5 rounded-3xl border border-white/20 shadow-2xl shadow-purple-900/30 w-full max-w-lg">
+                  <div className="w-20 h-20 shrink-0 rounded-full bg-gradient-to-br from-accent-pink to-accent-orange flex items-center justify-center shadow-lg border-4 border-white/10 overflow-hidden">
+                    <img src="/adila.jpg" alt="Adila Khan" className="w-full h-full object-cover" />
                   </div>
                   <div className="text-left">
                     <div className="text-lg font-bold text-white flex items-center gap-3">

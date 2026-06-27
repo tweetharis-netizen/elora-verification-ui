@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { ArrowRight, Sparkles, Paperclip, X, FileText, Image as ImageIcon, AlertCircle, Mic } from 'lucide-react';
+import { ArrowRight, Sparkles, Paperclip, Plus, X, FileText, Image as ImageIcon, AlertCircle, Mic } from 'lucide-react';
 import type { CopilotFileAttachment } from '../../lib/llm/types';
 import { CopilotPrivacyNote } from './CopilotShared';
 import { Link } from 'react-router-dom';
@@ -46,6 +46,8 @@ export const CopilotInputBar: React.FC<{
     const [isFocused, setIsFocused] = useState(false);
     const [mentionSearch, setMentionSearch] = useState<string | null>(null);
     const [mentionIndex, setMentionIndex] = useState<number>(0);
+    const [attachedDoc, setAttachedDoc] = useState<string | null>(null);
+    const [isAttachMenuOpen, setIsAttachMenuOpen] = useState(false);
 
     const demoTelemetry = useDemoTelemetry();
     const demoState = useDemoState();
@@ -241,6 +243,15 @@ export const CopilotInputBar: React.FC<{
                 }}
             >
                 {/* File Attachments Area */}
+                {attachedDoc && (
+                  <div className="flex items-center gap-2 mt-3 mx-4 px-3 py-1.5 bg-slate-100 text-slate-700 text-sm font-medium rounded-lg w-fit border border-slate-200 shadow-sm animate-in fade-in slide-in-from-bottom-2">
+                    <FileText className="w-4 h-4 text-slate-500"/>
+                    <span>{attachedDoc}</span>
+                    <button onClick={() => setAttachedDoc(null)} className="ml-2 text-slate-400 hover:text-slate-600">
+                      <X className="w-4 h-4"/>
+                    </button>
+                  </div>
+                )}
                 {files.length > 0 && (
                     <div className="flex flex-wrap gap-2 px-4 pt-3 animate-in fade-in slide-in-from-top-1 duration-300">
                         {files.map((file) => (
@@ -268,8 +279,38 @@ export const CopilotInputBar: React.FC<{
                 )}
 
                 <div className="relative min-h-[56px] w-full flex">
+                    <div className="absolute left-2 top-2 z-20">
+                        <button 
+                            type="button"
+                            onClick={() => setIsAttachMenuOpen(!isAttachMenuOpen)}
+                            className="p-2 text-slate-400 hover:text-slate-600 transition-colors"
+                        >
+                            <Plus className="w-6 h-6"/>
+                        </button>
+
+                        {/* Popover Menu */}
+                        {isAttachMenuOpen && (
+                            <div className="absolute bottom-full left-0 mb-2 w-64 bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden z-50 animate-in fade-in zoom-in-95">
+                                <div className="px-3 py-2 bg-slate-50 border-b border-slate-100 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                                    Attach from Work Studio
+                                </div>
+                                <div className="p-1 flex flex-col">
+                                    {['Bio-Plastics Research Draft', 'Physics Lab Report', 'Project Brainstorming'].map(doc => (
+                                        <button
+                                            key={doc}
+                                            onClick={() => { setAttachedDoc(doc); setIsAttachMenuOpen(false); }}
+                                            className="flex items-center gap-2 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 rounded-lg text-left transition-colors"
+                                        >
+                                            <FileText className="w-4 h-4 text-slate-400"/>
+                                            <span className="truncate">{doc}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
                     <div 
-                        className="absolute inset-0 px-5 py-4 text-[15px] font-medium whitespace-pre-wrap break-words w-full pr-24 pointer-events-none"
+                        className="absolute inset-0 pl-12 py-4 text-[15px] font-medium whitespace-pre-wrap break-words w-full pr-24 pointer-events-none"
                         style={{ fontFamily: 'inherit', lineHeight: 'inherit' }}
                     >
                         {renderHighlights()}
@@ -307,17 +348,18 @@ export const CopilotInputBar: React.FC<{
                             
                             if (e.key === 'Enter' && !e.shiftKey) {
                                 e.preventDefault();
-                                if ((value.trim() || files.length > 0) && !isThinking && !isUploading) {
+                                if ((value.trim() || files.length > 0 || attachedDoc) && !isThinking && !isUploading) {
                                     demoTelemetry?.incrementDemoMessageCount();
                                     onSend(value);
                                     setValue('');
+                                    setAttachedDoc(null);
                                     setLocalError(null);
                                     if (textareaRef.current) textareaRef.current.style.height = '56px';
                                 }
                             }
                         }}
                         placeholder={dynamicPlaceholder}
-                        className="w-full bg-transparent px-5 py-4 text-base font-medium outline-none pr-32 resize-none min-h-[56px] max-h-32 z-10 placeholder:text-slate-500 dark:placeholder:text-[var(--elora-text-secondary)]"
+                        className="w-full bg-transparent pl-12 py-4 text-base font-medium outline-none pr-32 resize-none min-h-[56px] max-h-32 z-10 placeholder:text-slate-500 dark:placeholder:text-[var(--elora-text-secondary)]"
                         rows={1}
                         style={{ 
                             color: hasMentions ? 'transparent' : 'var(--elora-text-strong, #1e293b)', 
@@ -383,22 +425,23 @@ export const CopilotInputBar: React.FC<{
 
                     <button
                         onClick={() => {
-                            if ((value.trim() || files.length > 0) && !isThinking && !isUploading) {
+                            if ((value.trim() || files.length > 0 || attachedDoc) && !isThinking && !isUploading) {
                                 demoTelemetry?.incrementDemoMessageCount();
                                 onSend(value);
                                 setValue('');
+                                setAttachedDoc(null);
                                 setLocalError(null);
                                 if (textareaRef.current) textareaRef.current.style.height = '56px';
                             }
                         }}
-                        disabled={(!value.trim() && files.length === 0) || isThinking || isUploading}
+                        disabled={(!value.trim() && files.length === 0 && !attachedDoc) || isThinking || isUploading}
                         aria-label="Send message"
                         className={`w-10 h-10 flex items-center justify-center rounded-xl transition-all duration-300 shadow-sm ${
-                            (value.trim() || files.length > 0) && !isThinking && !isUploading
+                            (value.trim() || files.length > 0 || attachedDoc) && !isThinking && !isUploading
                                 ? `text-white shadow-lg active:scale-90`
                                 : 'bg-slate-50 text-slate-300'
                         }`}
-                        style={(value.trim() || files.length > 0) && !isThinking && !isUploading ? { backgroundColor: themeColor } : {}}
+                        style={(value.trim() || files.length > 0 || attachedDoc) && !isThinking && !isUploading ? { backgroundColor: themeColor } : {}}
                     >
                         <ArrowRight size={20} strokeWidth={2.5} />
                     </button>

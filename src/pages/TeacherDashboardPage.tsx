@@ -3441,31 +3441,42 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
                         {wizardStep === 'preview' && (
                             <div className="grid grid-cols-2 gap-6">
-                                {/* Left: Live Student Preview */}
-                                <div className="w-full h-full rounded-xl bg-slate-50 border border-slate-200 p-8 flex flex-col justify-center items-center relative overflow-hidden">
-                                    <div className="w-full max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200/60 overflow-hidden transform scale-95 origin-center transition-all">
-                                        {/* Banner */}
-                                        <div className="h-24 bg-gradient-to-br from-violet-500 to-fuchsia-600 relative">
-                                        <div className="absolute top-3 left-3 bg-white/20 backdrop-blur-md px-2 py-1 rounded text-[10px] font-bold text-white uppercase tracking-widest">
-                                            {newDifficulty || 'Tier'} • {newDifficulty === 'Advanced' ? '500' : newDifficulty === 'Enrichment' ? '150' : '50'} XP
-                                        </div>
-                                        </div>
-                                        {/* Content */}
-                                        <div className="p-5 relative">
-                                        <div className="w-12 h-12 bg-white rounded-xl shadow-sm border border-slate-100 flex items-center justify-center absolute -top-6 left-5">
-                                            <FileText className="text-violet-500" size={24} />
-                                        </div>
-                                        <h3 className="mt-6 text-lg font-bold text-slate-800 line-clamp-2">
-                                            {newTitle || 'Untitled Assignment'}
-                                        </h3>
-                                        <p className="text-sm text-slate-500 mt-1">{newClass || 'Select Class'}</p>
-                                        <div className="mt-4 pt-4 border-t border-slate-100">
-                                            <div className="h-8 bg-violet-50 rounded-lg w-full flex items-center justify-center text-xs font-bold text-violet-600 uppercase tracking-widest">
-                                            Start Assignment
-                                            </div>
-                                        </div>
-                                        </div>
+                                {/* Left: Live Student Page Preview */}
+                                <div className="w-full h-full rounded-xl bg-slate-100/50 border border-slate-200 p-8 flex flex-col justify-center items-center relative overflow-hidden">
+                                  <div className="absolute top-4 left-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Live Page Preview</div>
+                                  
+                                  {/* The "Physical Document" */}
+                                  <div className="w-full max-w-sm aspect-[8.5/11] bg-white rounded-md shadow-lg border border-slate-200 p-8 flex flex-col relative mx-auto transition-all duration-300">
+                                    {/* Top Accent Bar */}
+                                    <div className="absolute top-0 left-0 w-full h-1.5 bg-teal-500 rounded-t-md"></div>
+                                    
+                                    <div className="flex justify-between items-start mb-6 pt-2">
+                                      <div>
+                                        <span className="px-2.5 py-1 bg-teal-50 text-teal-700 text-[10px] font-bold rounded-full uppercase tracking-widest border border-teal-100">{newDifficulty}</span>
+                                        <p className="text-xs font-semibold text-slate-400 mt-3 tracking-wide">{newClass}</p>
+                                      </div>
+                                      <div className="text-right">
+                                        <div className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1">Est. Reward</div>
+                                        <div className="text-sm font-extrabold text-teal-600">{newDifficulty === 'Advanced' ? '500' : newDifficulty === 'Enrichment' ? '150' : '50'} XP</div>
+                                      </div>
                                     </div>
+                                    
+                                    <h3 className="text-xl font-black text-slate-800 leading-snug mb-8">{newTitle || 'Untitled Document'}</h3>
+                                    
+                                    {/* Mock Document Content Lines */}
+                                    <div className="space-y-4 flex-1 opacity-60">
+                                      <div className="h-2.5 bg-slate-200 rounded-full w-full"></div>
+                                      <div className="h-2.5 bg-slate-200 rounded-full w-11/12"></div>
+                                      <div className="h-2.5 bg-slate-200 rounded-full w-4/5"></div>
+                                      <div className="h-2.5 bg-slate-200 rounded-full w-full mt-6"></div>
+                                      <div className="h-2.5 bg-slate-200 rounded-full w-5/6"></div>
+                                    </div>
+                                    
+                                    <div className="mt-auto pt-6 border-t border-slate-100">
+                                       <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">AI Generated Task</div>
+                                       <p className="text-xs text-slate-600 font-medium bg-slate-50 p-3 rounded border border-slate-100">Review this document and complete the auto-graded assessment to earn XP.</p>
+                                    </div>
+                                  </div>
                                 </div>
 
                                 {/* Right Col: Editable Fields */}

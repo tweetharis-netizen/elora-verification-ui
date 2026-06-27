@@ -247,6 +247,38 @@ export default function StudentDashboardPage({
 
     const [isCreatingDocument, setIsCreatingDocument] = useState(false);
 
+    const [totalXP, setTotalXP] = useState(0);
+
+    useEffect(() => {
+      const storedXP = parseInt(localStorage.getItem('elora_student_xp') || '0', 10);
+      setTotalXP(storedXP);
+    }, []);
+
+    const getRankDetails = (xp: number) => {
+      const tiers = [
+        { name: 'Bronze 1', min: 0, max: 499, color: 'text-amber-600', bg: 'bg-amber-100', border: 'border-amber-200' },
+        { name: 'Bronze 2', min: 500, max: 999, color: 'text-amber-600', bg: 'bg-amber-100', border: 'border-amber-200' },
+        { name: 'Bronze 3', min: 1000, max: 1999, color: 'text-amber-600', bg: 'bg-amber-100', border: 'border-amber-200' },
+        { name: 'Silver 1', min: 2000, max: 3499, color: 'text-slate-600', bg: 'bg-slate-100', border: 'border-slate-200' },
+        { name: 'Silver 2', min: 3500, max: 4999, color: 'text-slate-600', bg: 'bg-slate-100', border: 'border-slate-200' },
+        { name: 'Silver 3', min: 5000, max: 7499, color: 'text-slate-600', bg: 'bg-slate-100', border: 'border-slate-200' },
+        { name: 'Gold 1', min: 7500, max: 9999, color: 'text-yellow-600', bg: 'bg-yellow-100', border: 'border-yellow-200' },
+        { name: 'Gold 2', min: 10000, max: 14999, color: 'text-yellow-600', bg: 'bg-yellow-100', border: 'border-yellow-200' },
+        { name: 'Gold 3', min: 15000, max: 99999, color: 'text-yellow-600', bg: 'bg-yellow-100', border: 'border-yellow-200' },
+      ];
+
+      const currentTier = tiers.find(t => xp >= t.min && xp <= t.max) || tiers[tiers.length - 1];
+      const nextTier = tiers[tiers.indexOf(currentTier) + 1] || currentTier;
+
+      const progressToNext = currentTier === nextTier 
+        ? 100 
+        : ((xp - currentTier.min) / (currentTier.max - currentTier.min)) * 100;
+
+      return { ...currentTier, nextMax: currentTier.max, progress: progressToNext };
+    };
+
+    const currentRank = getRankDetails(totalXP);
+
     const handleCreateDocument = async () => {
         if (isCreatingDocument) return;
         setIsCreatingDocument(true);
@@ -1310,15 +1342,28 @@ export default function StudentDashboardPage({
                                                     <div>
                                                         <label className="text-[11px] font-medium text-slate-500 uppercase tracking-widest block mb-1.5 opacity-80">XP Reward</label>
                                                         <div className="flex items-baseline gap-2">
-                                                            <span className="text-2xl font-semibold text-slate-900 tracking-tighter tabular-nums">{studentProfile.xp.toLocaleString()}</span>
+                                                            <span className="text-2xl font-semibold text-slate-900 tracking-tighter tabular-nums">{totalXP.toLocaleString()}</span>
                                                         </div>
                                                     </div>
-                                                    <div>
-                                                        <label className="text-[11px] font-medium text-slate-500 uppercase tracking-widest block mb-1.5 opacity-80">Weekly Rank</label>
-                                                        <div className="flex items-center gap-2.5">
-                                                            <RankBadge rank={studentProfile.rank} className="w-8 h-8 shrink-0" />
-                                                            <span className="text-2xl font-semibold text-slate-900 tracking-tighter tabular-nums">{studentProfile.rank}</span>
+                                                    <div className="flex flex-col">
+                                                      <div className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Weekly Rank</div>
+                                                      <div className="flex items-center gap-3 mb-3">
+                                                        <div className={`p-2.5 rounded-lg border ${currentRank.bg} ${currentRank.border} ${currentRank.color} flex items-center justify-center shadow-sm`}>
+                                                          <Star className="w-5 h-5 fill-current"/>
                                                         </div>
+                                                        <div className="text-xl font-bold text-slate-800">{currentRank.name}</div>
+                                                      </div>
+
+                                                      {/* Progress to Next Rank */}
+                                                      <div className="w-full">
+                                                        <div className="flex justify-between text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                                                          <span>{totalXP} XP</span>
+                                                          <span>{currentRank.nextMax} XP</span>
+                                                        </div>
+                                                        <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                                          <div className={`h-full rounded-full ${currentRank.bg.replace('100', '400')} transition-all duration-1000`} style={{ width: `${currentRank.progress}%` }}></div>
+                                                        </div>
+                                                      </div>
                                                     </div>
                                                     <div>
                                                         <label className="text-[11px] font-medium text-slate-500 uppercase tracking-widest block mb-1.5 opacity-80">Active Streak</label>

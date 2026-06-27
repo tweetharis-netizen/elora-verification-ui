@@ -114,6 +114,10 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
       const baseXP = activeAssignment?.xp || 0;
       const earnedXP = Math.round(baseXP * overallRatio);
       
+      // Deposit XP to global local storage for the dashboard to read
+      const currentTotalXP = parseInt(localStorage.getItem('elora_student_xp') || '0', 10);
+      localStorage.setItem('elora_student_xp', (currentTotalXP + earnedXP).toString());
+      
       setGradingResult({
         earnedXP,
         correctMCQ,

@@ -744,6 +744,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 threadContext: {
                     label: conversationTitleForMessage,
                 },
+                isNew: true,
             };
 
             if (conversationIdForMessage && !isDemo && !isEphemeral) {

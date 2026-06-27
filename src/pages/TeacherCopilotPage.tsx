@@ -774,6 +774,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     className: selectedClassId ? (classList.find((c: any) => c.id === selectedClassId)?.name ?? null) : null,
                     label: ensuredConversationTitle,
                 },
+                isNew: true,
             };
 
             setMessages((prev) => [...prev, assistantMsg]);

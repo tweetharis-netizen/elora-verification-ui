@@ -146,6 +146,7 @@ export default function SandboxPage() {
                     id: `a-${Date.now()}`,
                     role: 'assistant',
                     content: response,
+                    isNew: true,
                 },
             ]);
         } catch {
@@ -155,6 +156,7 @@ export default function SandboxPage() {
                     id: `a-${Date.now()}`,
                     role: 'assistant',
                     content: "I'm having a little trouble connecting right now. Give it a moment and try again.",
+                    isNew: true,
                 },
             ]);
         } finally {

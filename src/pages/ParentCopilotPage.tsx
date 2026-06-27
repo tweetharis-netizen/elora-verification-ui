@@ -350,7 +350,8 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                 content: cleanContent,
                 suggestions,
                 useCase: resolvedUseCase,
-                showFeedback: shouldShowFeedback()
+                showFeedback: shouldShowFeedback(),
+                isNew: true
             };
 
             setMessages(prev => [...prev, assistantMsg]);

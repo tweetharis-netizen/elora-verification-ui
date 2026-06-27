@@ -1,5 +1,9 @@
 import React, { useState, useEffect, useRef, memo } from 'react';
 import ReactMarkdown from 'react-markdown';
+// @ts-ignore
+import remarkGfm from 'remark-gfm';
+import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import { dracula } from 'react-syntax-highlighter/dist/cjs/styles/prism';
 import { useNavigate } from 'react-router-dom';
 import {
     Sparkles,
@@ -77,6 +81,7 @@ export type Message = {
     steps?: Step[];
     actions?: ActionChip[];
     intent?: string;
+    isNew?: boolean;
     /** Whether to show the feedback row for this message (~5% chance) */
     showFeedback?: boolean;
     conversationId?: string;
@@ -1022,6 +1027,31 @@ export const CopilotMessageBubble = memo(({
 }) => {
         const { submitFeedback } = useAnalytics();
         const [feedbackGiven, setFeedbackGiven] = useState<'up' | 'down' | null>(null);
+
+        // Extract both citations and home actions from message content
+        const { cleanContent: contentAfterCitations, citations } = extractTrailingCitations(message.content);
+        const { cleanContent } = extractTrailingHomeActions(contentAfterCitations);
+        
+        const [displayedText, setDisplayedText] = useState(message.isNew ? '' : cleanContent);
+        
+        useEffect(() => {
+            if (!message.isNew) {
+                setDisplayedText(cleanContent);
+                return;
+            }
+            
+            let currentIndex = 0;
+            const intervalId = setInterval(() => {
+                currentIndex += 3;
+                if (currentIndex >= cleanContent.length) {
+                    currentIndex = cleanContent.length;
+                    clearInterval(intervalId);
+                }
+                setDisplayedText(cleanContent.slice(0, currentIndex));
+            }, 10);
+            
+            return () => clearInterval(intervalId);
+        }, [cleanContent, message.isNew]);
         void showFeedback;
         if (message.role === 'system') {
             const isInterruption = message.content.includes("interrupted") || message.content.includes("interruption");
@@ -1059,10 +1089,6 @@ export const CopilotMessageBubble = memo(({
                         <div className="text-inherit max-w-none">
                             {
                                 (() => {
-                                    // Extract both citations and home actions from message content
-                                    const { cleanContent: contentAfterCitations, citations } = extractTrailingCitations(message.content);
-                                    const { cleanContent } = extractTrailingHomeActions(contentAfterCitations);
-                                    
                                     const markdownComponents: any = {
                                         p: ({ children, ...props }: any) => {
                                             const processed = processJargonTags(processNodesReplaceCitations(React.Children.toArray(children), citations));
@@ -1079,14 +1105,29 @@ export const CopilotMessageBubble = memo(({
                                         h3: ({ children, ...props }: any) => <h3 className="text-base font-bold mb-2 mt-3" {...props}>{children}</h3>,
                                         strong: ({ children, ...props }: any) => <strong className="font-bold" {...props}>{children}</strong>,
                                         a: ({ children, ...props }: any) => <a className="text-teal-600 dark:text-teal-400 hover:underline" {...props}>{children}</a>,
-                                        code: ({ inline, children, ...props }: any) => inline ? (
-                                            <code className="bg-black/5 dark:bg-white/10 rounded px-1.5 py-0.5 text-[0.9em]" {...props}>{children}</code>
-                                        ) : (
-                                            <pre className="bg-slate-800 text-slate-50 dark:bg-black/50 rounded-xl p-4 overflow-x-auto text-[0.9em] mb-4 shadow-sm"><code {...props}>{children}</code></pre>
-                                        ),
+                                        code({node, inline, className, children, ...props}: any) {
+                                            const match = /language-(\w+)/.exec(className || '');
+                                            return !inline && match ? (
+                                                <div className="rounded-lg overflow-hidden my-4 shadow-sm">
+                                                    <SyntaxHighlighter
+                                                        {...props}
+                                                        style={dracula}
+                                                        language={match[1]}
+                                                        PreTag="div"
+                                                        customStyle={{ margin: 0, padding: '1rem', fontSize: '0.875rem' }}
+                                                    >
+                                                        {String(children).replace(/\n$/, '')}
+                                                    </SyntaxHighlighter>
+                                                </div>
+                                            ) : (
+                                                <code className="bg-slate-100 text-violet-700 dark:bg-white/10 dark:text-violet-300 px-1.5 py-0.5 rounded text-[0.9em] font-mono" {...props}>
+                                                    {children}
+                                                </code>
+                                            )
+                                        },
                                     };
 
-                                    return <ReactMarkdown components={markdownComponents}>{cleanContent}</ReactMarkdown>;
+                                    return <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{displayedText}</ReactMarkdown>;
                                 })()
                             }
                         </div>

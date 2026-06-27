@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useAuth } from '@/auth/AuthContext';
 import { mockLibraryContent, LibraryResource } from '@/data/mockLibraryContent';
-import { MonitorPlay, Search, X, Play, Sparkles, School, CheckCircle2, XCircle, Lightbulb, Save } from 'lucide-react';
+import { MonitorPlay, Search, X, Play, Sparkles, School, CheckCircle2, XCircle, Lightbulb, Save, Cloud } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface LibraryPageProps {
@@ -61,6 +61,15 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
   const [currentStep, setCurrentStep] = useState(0);
   const [answers, setAnswers] = useState<Record<string, any>>({});
   const [assignmentDrafts, setAssignmentDrafts] = useState<Record<string, { step: number, answers: Record<string, any> }>>({});
+  const [showHintBtn, setShowHintBtn] = useState(false);
+
+  useEffect(() => {
+    // Reset hint visibility on step change
+    setShowHintBtn(false); 
+    // Show hint after 10 seconds if they are lingering
+    const timer = setTimeout(() => setShowHintBtn(true), 10000);
+    return () => clearTimeout(timer);
+  }, [currentStep, activeAssignment]);
 
   /** Restore draft state when opening an assignment */
   const openAssignment = (item: LibraryResource) => {
@@ -638,7 +647,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                 </div>
 
                 {/* Right: Work Studio — Multi-Step Engine */}
-                <div className="w-2/3 p-8 flex flex-col bg-white relative overflow-y-auto">
+                <div className="w-2/3 flex flex-col bg-white h-full relative">
 
                   {totalQuestions === 0 ? (
                     /* Fallback: no questions defined */
@@ -647,89 +656,93 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                     </div>
                   ) : (
                     <>
-                      {/* ─── Progress Bar ─────────────────────────────────── */}
-                      <div className="mb-8">
-                        <div className="flex justify-between text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">
-                          <span>Question {currentStep + 1} of {totalQuestions}</span>
-                          <span>{progressPct}%</span>
+                      <div className="flex-1 overflow-y-auto p-8 flex flex-col">
+                        {/* ─── Progress Bar ─────────────────────────────────── */}
+                        <div className="mb-8">
+                          <div className="flex justify-between text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">
+                            <span>Question {currentStep + 1} of {totalQuestions}</span>
+                            <span>{progressPct}%</span>
+                          </div>
+                          <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                            <div
+                              className={cn(accent.progressBar, "h-full transition-all duration-300")}
+                              style={{ width: `${progressPct}%` }}
+                            />
+                          </div>
                         </div>
-                        <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                          <div
-                            className={cn(accent.progressBar, "h-full transition-all duration-300")}
-                            style={{ width: `${progressPct}%` }}
-                          />
-                        </div>
+
+                        {/* ─── Active Question ──────────────────────────────── */}
+                        {activeQuestion && (
+                          <div className="flex-1 flex flex-col">
+                            <h3 className="text-2xl font-bold text-slate-800 mb-6">{activeQuestion.prompt}</h3>
+
+                            {/* MCQ */}
+                            {activeQuestion.type === 'mcq' && (
+                              <div className="space-y-3">
+                                {activeQuestion.options.map(opt => (
+                                  <label
+                                    key={opt}
+                                    className="flex items-center gap-3 p-4 border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer transition-colors"
+                                  >
+                                    <input
+                                      type="radio"
+                                      name={activeQuestion.id}
+                                      value={opt}
+                                      onChange={(e) => {
+                                        const newAnswers = { ...answers, [activeQuestion.id]: e.target.value };
+                                        setAnswers(newAnswers);
+                                        setAssignmentDrafts(prev => ({ ...prev, [activeAssignment.id]: { step: currentStep, answers: newAnswers } }));
+                                      }}
+                                      checked={answers[activeQuestion.id] === opt}
+                                      className={cn("w-4 h-4", accent.radioClass)}
+                                    />
+                                    <span className="text-slate-700 font-medium">{opt}</span>
+                                  </label>
+                                ))}
+                              </div>
+                            )}
+
+                            {/* Open-ended */}
+                            {activeQuestion.type === 'open-ended' && (
+                              <textarea
+                                placeholder="Begin drafting your solution here..."
+                                className={cn("flex-1 w-full p-4 bg-slate-50 border border-slate-200 rounded-xl outline-none resize-none text-base text-slate-700 leading-relaxed focus:ring-2 min-h-[180px]", accent.textareaFocus)}
+                                value={answers[activeQuestion.id] || ''}
+                                onChange={(e) => {
+                                  const newAnswers = { ...answers, [activeQuestion.id]: e.target.value };
+                                  setAnswers(newAnswers);
+                                  setAssignmentDrafts(prev => ({ ...prev, [activeAssignment.id]: { step: currentStep, answers: newAnswers } }));
+                                }}
+                              />
+                            )}
+
+                            {/* Hint System & Teacher Answer Key */}
+                            <div className="mt-8 mb-4">
+                              {(showHintBtn || role === 'teacher') && activeQuestion.hint && (
+                                <button onClick={() => alert(activeQuestion.hint)} className={cn("flex items-center gap-2 text-sm font-semibold animate-in fade-in duration-500", accent.accentText, accent.accentHover)}>
+                                  <Lightbulb className="w-4 h-4"/> Need a hint?
+                                </button>
+                              )}
+
+                              {/* Keep the Teacher Answer Key here, safely below the hint */}
+                              {role === 'teacher' && activeQuestion.type === 'mcq' && (
+                                <div className="mt-4 p-3 bg-teal-50 border border-teal-100 rounded-lg text-sm text-teal-800 flex items-center gap-2">
+                                  <CheckCircle2 className="w-4 h-4"/> Correct Answer: <span className="font-bold">{activeQuestion.correctAnswer}</span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
                       </div>
 
-                      {/* ─── Active Question ──────────────────────────────── */}
-                      {activeQuestion && (
-                        <div className="flex-1 flex flex-col">
-                          <h3 className="text-2xl font-bold text-slate-800 mb-6">{activeQuestion.prompt}</h3>
-
-                          {/* MCQ */}
-                          {activeQuestion.type === 'mcq' && (
-                            <div className="space-y-3">
-                              {activeQuestion.options.map(opt => (
-                                <label
-                                  key={opt}
-                                  className="flex items-center gap-3 p-4 border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer transition-colors"
-                                >
-                                  <input
-                                    type="radio"
-                                    name={activeQuestion.id}
-                                    value={opt}
-                                    onChange={(e) => setAnswers({ ...answers, [activeQuestion.id]: e.target.value })}
-                                    checked={answers[activeQuestion.id] === opt}
-                                    className={cn("w-4 h-4", accent.radioClass)}
-                                  />
-                                  <span className="text-slate-700 font-medium">{opt}</span>
-                                </label>
-                              ))}
-                            </div>
-                          )}
-
-                          {/* Open-ended */}
-                          {activeQuestion.type === 'open-ended' && (
-                            <textarea
-                              placeholder="Begin drafting your solution here..."
-                              className={cn("flex-1 w-full p-4 bg-slate-50 border border-slate-200 rounded-xl outline-none resize-none text-base text-slate-700 leading-relaxed focus:ring-2 min-h-[180px]", accent.textareaFocus)}
-                              value={answers[activeQuestion.id] || ''}
-                              onChange={(e) => setAnswers({ ...answers, [activeQuestion.id]: e.target.value })}
-                            />
-                          )}
-
-                          {/* Hint System */}
-                          {activeQuestion.hint && (
-                            <div className="mt-6">
-                              <button
-                                onClick={() => alert(activeQuestion.hint)}
-                                className={cn("flex items-center gap-2 text-sm font-semibold transition-colors", accent.accentText, accent.accentHover)}
-                              >
-                                <Lightbulb className="w-4 h-4" />
-                                Need a hint?
-                              </button>
-                            </div>
-                          )}
+                      {/* ─── Fixed Footer ─────────────────────────────────── */}
+                      <div className="shrink-0 p-6 border-t border-slate-100 bg-slate-50 flex justify-between items-center">
+                        <div className="flex items-center gap-2 text-xs font-medium text-emerald-600">
+                          <Cloud className="w-4 h-4"/> Auto-saved to drafts
                         </div>
-                      )}
-
-                      {/* ─── Pagination Controls ──────────────────────────── */}
-                      <div className="absolute bottom-8 right-8 left-8 flex justify-between items-center bg-white pt-4 border-t border-slate-100">
-                        {/* Left Side: Save & Pause */}
-                        <button 
-                          onClick={() => {
-                            setAssignmentDrafts(prev => ({ ...prev, [activeAssignment.id]: { step: currentStep, answers } }));
-                            setActiveAssignment(null);
-                          }}
-                          className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
-                        >
-                          <Save className="w-4 h-4"/> Save Draft & Pause
-                        </button>
-
-                        {/* Right Side: Back & Next/Submit */}
                         <div className="flex items-center gap-4">
-                          <button
-                            onClick={() => setCurrentStep(prev => Math.max(0, prev - 1))}
+                          <button 
+                            onClick={() => setCurrentStep(prev => Math.max(0, prev - 1))} 
                             disabled={currentStep === 0}
                             className="px-5 py-2.5 text-sm font-semibold text-slate-500 hover:text-slate-800 disabled:opacity-30 transition-colors"
                           >
@@ -737,34 +750,23 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                           </button>
 
                           {currentStep < totalQuestions - 1 ? (
-                            <button
-                              onClick={() => setCurrentStep(prev => prev + 1)}
+                            <button 
+                              onClick={() => setCurrentStep(prev => prev + 1)} 
                               className="px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-full shadow-lg transition-transform hover:-translate-y-0.5"
                             >
                               Next Question
                             </button>
                           ) : (
-                            <button
-                              onClick={handleSubmitAssignment}
+                            <button 
+                              onClick={handleSubmitAssignment} 
                               className={cn("flex items-center gap-2 px-6 py-2.5 text-white text-sm font-semibold rounded-full shadow-lg transition-transform hover:-translate-y-0.5", accent.submitBtn)}
                             >
-                              <Sparkles className="w-4 h-4" /> Submit for {activeAssignment.xp} XP
+                              <Sparkles className="w-4 h-4"/> Submit for {activeAssignment.xp} XP
                             </button>
                           )}
                         </div>
                       </div>
                     </>
-                  )}
-
-                  {/* Teacher-only: read-only answer key preview */}
-                  {role === 'teacher' && totalQuestions > 0 && activeQuestion?.type === 'mcq' && (
-                    <div className="mt-4 p-4 bg-slate-50 rounded-xl border border-slate-100 shrink-0">
-                      <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">
-                        <CheckCircle2 className="inline w-3.5 h-3.5 mr-1 text-teal-500" />
-                        Correct Answer (Teacher Preview)
-                      </p>
-                      <p className="text-sm text-teal-700 font-semibold">{activeQuestion.correctAnswer}</p>
-                    </div>
                   )}
                 </div>
               </div>

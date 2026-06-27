@@ -48,50 +48,24 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
   const [activeCategory, setActiveCategory] = useState('All');
   const [filter, setFilter] = useState<'all' | 'assignment'>('all');
   const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
-  
-  // Essay submission state
-  const [documentTitle, setDocumentTitle] = useState('');
-  const [solutionBody, setSolutionBody] = useState('');
 
-  // MCQ state
-  const [selectedOption, setSelectedOption] = useState<string | null>(null);
-  const [mcqSubmitted, setMcqSubmitted] = useState(false);
-  const [hintIndex, setHintIndex] = useState(0);
-  const [shownHints, setShownHints] = useState<string[]>([]);
+  // ─── Multi-step pagination state ─────────────────────────────────────────
+  const [currentStep, setCurrentStep] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, any>>({});
 
   /** Reset all per-assignment state when opening a new challenge */
   const openAssignment = (item: LibraryResource) => {
-    setSelectedOption(null);
-    setMcqSubmitted(false);
-    setHintIndex(0);
-    setShownHints([]);
-    setDocumentTitle('');
-    setSolutionBody('');
+    setCurrentStep(0);
+    setAnswers({});
     setActiveAssignment(item);
   };
 
-  const handleShowHint = () => {
-    if (!activeAssignment?.hints) return;
-    if (hintIndex < activeAssignment.hints.length) {
-      setShownHints(prev => [...prev, activeAssignment.hints![hintIndex]]);
-      setHintIndex(i => i + 1);
-    }
-  };
-
-  const handleSubmitMcq = () => {
-    if (!selectedOption) return;
-    setMcqSubmitted(true);
-    if (selectedOption === activeAssignment?.correctAnswer) {
-      console.log(`Correct! Awarding ${activeAssignment.xp} XP`);
-    }
-  };
-
   const handleSubmitAssignment = () => {
-    console.log("Submitting:", documentTitle, solutionBody);
+    console.log('Submitting answers:', answers);
     alert(`Success! You earned ${activeAssignment?.xp} XP for completing: ${activeAssignment?.title}`);
     setActiveAssignment(null);
-    setDocumentTitle('');
-    setSolutionBody('');
+    setCurrentStep(0);
+    setAnswers({});
   };
 
   const handleAssignToClass = () => {
@@ -166,7 +140,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
         ]
       : [
           { title: 'Future-Ready Skills', categories: ['enrichment'] },
-          { title: 'Explain It Like I\'m 5', categories: ['foundational'] },
+          { title: "Explain It Like I'm 5", categories: ['foundational'] },
         ];
 
   // ─── Card ─────────────────────────────────────────────────────────────────────
@@ -560,273 +534,214 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
         );
       })()}
 
-      {/* ─── Split-Screen Challenge Modal ─────────────────────────────────────── */}
-      {activeAssignment && (
-        <div
-          className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[101] flex items-center justify-center p-6 animate-in fade-in zoom-in-95"
-          onClick={() => setActiveAssignment(null)}
-        >
-          <div
-            className="bg-white w-full max-w-6xl h-[85vh] rounded-[24px] shadow-2xl overflow-hidden flex flex-col border border-slate-200"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header */}
-            <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
-              <div className="flex items-center gap-4">
-                <span className={cn("px-3 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider", accent.badge)}>
-                  {activeAssignment.difficulty}
-                </span>
-                {activeAssignment.format === 'mcq' && (
-                  <span className="px-2.5 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200">
-                    MCQ
-                  </span>
-                )}
-                <h2 className="text-xl font-bold text-slate-800 line-clamp-1">{activeAssignment.title}</h2>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                {/* Teacher-only: Assign to Class */}
-                {role === 'teacher' && (
-                  <button
-                    onClick={handleAssignToClass}
-                    className="flex items-center gap-2 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold rounded-xl transition-all hover:-translate-y-0.5 shadow-sm hover:shadow-md"
-                  >
-                    <School className="w-4 h-4" />
-                    Assign to Class
-                  </button>
-                )}
-                <button
-                  onClick={() => setActiveAssignment(null)}
-                  className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-full transition-colors"
-                  aria-label="Close challenge"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
+      {/* ─── Multi-Step Challenge Modal ─────────────────────────────────────────── */}
+      {activeAssignment && (() => {
+        const questions = activeAssignment.questions ?? [];
+        const totalQuestions = questions.length;
+        const activeQuestion = questions[currentStep];
+        const progressPct = totalQuestions > 0
+          ? Math.round(((currentStep + 1) / totalQuestions) * 100)
+          : 0;
 
-            {/* Split Body */}
-            <div className="flex-1 flex overflow-hidden">
-              {/* Left: Mission Briefing */}
-              <div className="w-1/3 bg-slate-50/50 border-r border-slate-200 p-8 overflow-y-auto shrink-0">
-                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Mission Briefing</h3>
-                <p className="text-slate-700 leading-relaxed text-sm">{activeAssignment.description}</p>
-                <div className={cn("mt-8 p-5 border rounded-2xl", role === 'teacher' ? 'bg-teal-50/50 border-teal-100' : role === 'student' ? 'bg-[#68507B]/5 border-[#68507B]/10' : 'bg-amber-50/50 border-amber-100')}>
-                  <h4 className={cn("font-semibold mb-3 flex items-center gap-2 text-sm", role === 'teacher' ? 'text-teal-900' : role === 'student' ? 'text-[#68507B]' : 'text-amber-900')}>
-                    <Sparkles className={cn("w-4 h-4", role === 'teacher' ? 'text-teal-600' : role === 'student' ? 'text-[#68507B]' : 'text-amber-600')} /> Reward Criteria
-                  </h4>
-                  <ul className={cn("text-sm space-y-3 list-none", role === 'teacher' ? 'text-teal-800' : role === 'student' ? 'text-[#68507B]' : 'text-amber-800')}>
-                    <li className="flex items-start gap-2">
-                      <div className={cn("w-1.5 h-1.5 rounded-full mt-1.5 shrink-0", role === 'teacher' ? 'bg-teal-400' : role === 'student' ? 'bg-[#68507B]' : 'bg-amber-400')}></div>
-                      Demonstrate core material understanding
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <div className={cn("w-1.5 h-1.5 rounded-full mt-1.5 shrink-0", role === 'teacher' ? 'bg-teal-400' : role === 'student' ? 'bg-[#68507B]' : 'bg-amber-400')}></div>
-                      Propose a viable real-world application
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <div className={cn("w-1.5 h-1.5 rounded-full mt-1.5 shrink-0", role === 'teacher' ? 'bg-teal-400' : role === 'student' ? 'bg-[#68507B]' : 'bg-amber-400')}></div>
-                      Validated by Elora Copilot AI
-                    </li>
-                  </ul>
+        return (
+          <div
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[101] flex items-center justify-center p-6 animate-in fade-in zoom-in-95"
+            onClick={() => { setActiveAssignment(null); setCurrentStep(0); setAnswers({}); }}
+          >
+            <div
+              className="bg-white w-full max-w-6xl h-[85vh] rounded-[24px] shadow-2xl overflow-hidden flex flex-col border border-slate-200"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Header */}
+              <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
+                <div className="flex items-center gap-4">
+                  <span className={cn("px-3 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider", accent.badge)}>
+                    {activeAssignment.difficulty}
+                  </span>
+                  {totalQuestions > 0 && (
+                    <span className="px-2.5 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200">
+                      {totalQuestions} Questions
+                    </span>
+                  )}
+                  <h2 className="text-xl font-bold text-slate-800 line-clamp-1">{activeAssignment.title}</h2>
                 </div>
-                {/* XP Reward pill */}
-                <div className={cn("mt-6 flex items-center gap-2 px-4 py-3 rounded-2xl text-white", role === 'teacher' ? 'bg-gradient-to-r from-teal-600 to-emerald-600' : role === 'student' ? 'bg-gradient-to-r from-[#68507B] to-[#8E79A1]' : 'bg-gradient-to-r from-amber-500 to-orange-500')}>
-                  <Sparkles className="w-5 h-5 shrink-0" />
-                  <div>
-                    <p className="text-xs font-semibold text-white/70">Completion Reward</p>
-                    <p className="text-lg font-extrabold">{activeAssignment.xp} XP</p>
+                <div className="flex items-center gap-2 shrink-0">
+                  {/* Teacher-only: Assign to Class */}
+                  {role === 'teacher' && (
+                    <button
+                      onClick={handleAssignToClass}
+                      className="flex items-center gap-2 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold rounded-xl transition-all hover:-translate-y-0.5 shadow-sm hover:shadow-md"
+                    >
+                      <School className="w-4 h-4" />
+                      Assign to Class
+                    </button>
+                  )}
+                  <button
+                    onClick={() => { setActiveAssignment(null); setCurrentStep(0); setAnswers({}); }}
+                    className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-full transition-colors"
+                    aria-label="Close challenge"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Split Body */}
+              <div className="flex-1 flex overflow-hidden">
+                {/* Left: Mission Briefing */}
+                <div className="w-1/3 bg-slate-50/50 border-r border-slate-200 p-8 overflow-y-auto shrink-0">
+                  <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Mission Briefing</h3>
+                  <p className="text-slate-700 leading-relaxed text-sm">{activeAssignment.description}</p>
+                  <div className={cn("mt-8 p-5 border rounded-2xl", role === 'teacher' ? 'bg-teal-50/50 border-teal-100' : role === 'student' ? 'bg-[#68507B]/5 border-[#68507B]/10' : 'bg-amber-50/50 border-amber-100')}>
+                    <h4 className={cn("font-semibold mb-3 flex items-center gap-2 text-sm", role === 'teacher' ? 'text-teal-900' : role === 'student' ? 'text-[#68507B]' : 'text-amber-900')}>
+                      <Sparkles className={cn("w-4 h-4", role === 'teacher' ? 'text-teal-600' : role === 'student' ? 'text-[#68507B]' : 'text-amber-600')} /> Reward Criteria
+                    </h4>
+                    <ul className={cn("text-sm space-y-3 list-none", role === 'teacher' ? 'text-teal-800' : role === 'student' ? 'text-[#68507B]' : 'text-amber-800')}>
+                      <li className="flex items-start gap-2">
+                        <div className={cn("w-1.5 h-1.5 rounded-full mt-1.5 shrink-0", role === 'teacher' ? 'bg-teal-400' : role === 'student' ? 'bg-[#68507B]' : 'bg-amber-400')}></div>
+                        Demonstrate core material understanding
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <div className={cn("w-1.5 h-1.5 rounded-full mt-1.5 shrink-0", role === 'teacher' ? 'bg-teal-400' : role === 'student' ? 'bg-[#68507B]' : 'bg-amber-400')}></div>
+                        Propose a viable real-world application
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <div className={cn("w-1.5 h-1.5 rounded-full mt-1.5 shrink-0", role === 'teacher' ? 'bg-teal-400' : role === 'student' ? 'bg-[#68507B]' : 'bg-amber-400')}></div>
+                        Validated by Elora Copilot AI
+                      </li>
+                    </ul>
+                  </div>
+                  {/* XP Reward pill */}
+                  <div className={cn("mt-6 flex items-center gap-2 px-4 py-3 rounded-2xl text-white", role === 'teacher' ? 'bg-gradient-to-r from-teal-600 to-emerald-600' : role === 'student' ? 'bg-gradient-to-r from-[#68507B] to-[#8E79A1]' : 'bg-gradient-to-r from-amber-500 to-orange-500')}>
+                    <Sparkles className="w-5 h-5 shrink-0" />
+                    <div>
+                      <p className="text-xs font-semibold text-white/70">Completion Reward</p>
+                      <p className="text-lg font-extrabold">{activeAssignment.xp} XP</p>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              {/* Right: Work Studio — branches by format and role */}
-              <div className="w-2/3 p-8 flex flex-col bg-white overflow-y-auto">
+                {/* Right: Work Studio — Multi-Step Engine */}
+                <div className="w-2/3 p-8 flex flex-col bg-white relative overflow-y-auto">
 
-                {/* ─── MCQ ENGINE (Student role, mcq format) ────────────── */}
-                {activeAssignment.format === 'mcq' && role === 'student' ? (
-                  <div className="flex flex-col gap-6 h-full">
-                    <div>
-                      <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">Choose the correct answer</p>
-                      <p className="text-lg font-semibold text-slate-800 mb-6 leading-snug">{activeAssignment.description}</p>
-                      <div className="flex flex-col gap-3">
-                        {activeAssignment.options?.map((option) => {
-                          const isSelected = selectedOption === option;
-                          const isCorrect = option === activeAssignment.correctAnswer;
-                          let optionStyle = 'border-slate-200 bg-white hover:border-[#68507B]/40 hover:bg-[#68507B]/5';
-                          if (mcqSubmitted) {
-                            if (isCorrect) optionStyle = 'border-emerald-400 bg-emerald-50 text-emerald-800';
-                            else if (isSelected && !isCorrect) optionStyle = 'border-red-400 bg-red-50 text-red-800';
-                            else optionStyle = 'border-slate-100 bg-slate-50 opacity-60';
-                          } else if (isSelected) {
-                            optionStyle = 'border-[#68507B] bg-[#68507B]/10';
-                          }
-                          return (
-                            <label
-                              key={option}
-                              className={cn(
-                                'flex items-center gap-3 px-4 py-3 rounded-xl border-2 cursor-pointer transition-all duration-200',
-                                optionStyle,
-                                mcqSubmitted && 'cursor-default'
-                              )}
-                            >
-                              <input
-                                type="radio"
-                                name="mcq-option"
-                                value={option}
-                                checked={isSelected}
-                                disabled={mcqSubmitted}
-                                onChange={() => !mcqSubmitted && setSelectedOption(option)}
-                                className="accent-[#68507B] w-4 h-4 shrink-0"
-                              />
-                              <span className="text-sm font-medium flex-1">{option}</span>
-                              {mcqSubmitted && isCorrect && <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />}
-                              {mcqSubmitted && isSelected && !isCorrect && <XCircle className="w-5 h-5 text-red-500 shrink-0" />}
-                            </label>
-                          );
-                        })}
-                      </div>
+                  {totalQuestions === 0 ? (
+                    /* Fallback: no questions defined */
+                    <div className="flex-1 flex items-center justify-center text-slate-400 text-sm">
+                      No questions configured for this assignment.
                     </div>
+                  ) : (
+                    <>
+                      {/* ─── Progress Bar ─────────────────────────────────── */}
+                      <div className="mb-8">
+                        <div className="flex justify-between text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">
+                          <span>Question {currentStep + 1} of {totalQuestions}</span>
+                          <span>{progressPct}%</span>
+                        </div>
+                        <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                          <div
+                            className="bg-violet-600 h-full transition-all duration-300"
+                            style={{ width: `${progressPct}%` }}
+                          />
+                        </div>
+                      </div>
 
-                    {/* Hints panel (student only) */}
-                    {!mcqSubmitted && activeAssignment.hints && hintIndex < activeAssignment.hints.length && (
-                      <div className="mt-auto">
+                      {/* ─── Active Question ──────────────────────────────── */}
+                      {activeQuestion && (
+                        <div className="flex-1 flex flex-col">
+                          <h3 className="text-2xl font-bold text-slate-800 mb-6">{activeQuestion.prompt}</h3>
+
+                          {/* MCQ */}
+                          {activeQuestion.type === 'mcq' && (
+                            <div className="space-y-3">
+                              {activeQuestion.options.map(opt => (
+                                <label
+                                  key={opt}
+                                  className="flex items-center gap-3 p-4 border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer transition-colors"
+                                >
+                                  <input
+                                    type="radio"
+                                    name={activeQuestion.id}
+                                    value={opt}
+                                    onChange={(e) => setAnswers({ ...answers, [activeQuestion.id]: e.target.value })}
+                                    checked={answers[activeQuestion.id] === opt}
+                                    className="w-4 h-4 text-violet-600 focus:ring-violet-500"
+                                  />
+                                  <span className="text-slate-700 font-medium">{opt}</span>
+                                </label>
+                              ))}
+                            </div>
+                          )}
+
+                          {/* Open-ended */}
+                          {activeQuestion.type === 'open-ended' && (
+                            <textarea
+                              placeholder="Begin drafting your solution here..."
+                              className="flex-1 w-full p-4 bg-slate-50 border border-slate-200 rounded-xl outline-none resize-none text-base text-slate-700 leading-relaxed focus:ring-2 focus:ring-violet-500/30 min-h-[180px]"
+                              value={answers[activeQuestion.id] || ''}
+                              onChange={(e) => setAnswers({ ...answers, [activeQuestion.id]: e.target.value })}
+                            />
+                          )}
+
+                          {/* Hint System */}
+                          {activeQuestion.hint && (
+                            <div className="mt-6">
+                              <button
+                                onClick={() => alert(activeQuestion.hint)}
+                                className="flex items-center gap-2 text-sm font-semibold text-violet-600 hover:text-violet-700 transition-colors"
+                              >
+                                <Lightbulb className="w-4 h-4" />
+                                Need a hint?
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* ─── Pagination Controls ──────────────────────────── */}
+                      <div className="mt-8 flex justify-between items-center pt-4 border-t border-slate-100">
                         <button
-                          onClick={handleShowHint}
-                          className="flex items-center gap-2 text-violet-600 hover:text-violet-800 text-sm font-semibold transition-colors"
+                          onClick={() => setCurrentStep(prev => Math.max(0, prev - 1))}
+                          disabled={currentStep === 0}
+                          className="px-5 py-2.5 text-sm font-semibold text-slate-500 hover:text-slate-800 disabled:opacity-30 transition-colors"
                         >
-                          <Lightbulb className="w-4 h-4" />
-                          Need a hint? ({activeAssignment.hints.length - hintIndex} remaining)
+                          Back
                         </button>
-                      </div>
-                    )}
-                    {shownHints.length > 0 && (
-                      <div className="flex flex-col gap-2 mt-2">
-                        {shownHints.map((hint, i) => (
-                          <div key={i} className="flex items-start gap-2 px-4 py-3 bg-violet-50 border border-violet-100 rounded-xl">
-                            <Lightbulb className="w-4 h-4 text-violet-400 mt-0.5 shrink-0" />
-                            <p className="text-sm text-violet-800">{hint}</p>
-                          </div>
-                        ))}
-                      </div>
-                    )}
 
-                    {/* MCQ result feedback */}
-                    {mcqSubmitted && (
-                      <div className={cn(
-                        'p-4 rounded-2xl border flex items-center gap-3',
-                        selectedOption === activeAssignment.correctAnswer
-                          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                          : 'bg-red-50 border-red-200 text-red-800'
-                      )}>
-                        {selectedOption === activeAssignment.correctAnswer ? (
-                          <><CheckCircle2 className="w-6 h-6 text-emerald-500 shrink-0" />
-                          <div><p className="font-bold">Correct! +{activeAssignment.xp} XP</p><p className="text-sm opacity-80">Well done — {activeAssignment.correctAnswer} is right.</p></div></>
+                        {currentStep < totalQuestions - 1 ? (
+                          <button
+                            onClick={() => setCurrentStep(prev => prev + 1)}
+                            className="px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-full shadow-lg transition-transform hover:-translate-y-0.5"
+                          >
+                            Next Question
+                          </button>
                         ) : (
-                          <><XCircle className="w-6 h-6 text-red-500 shrink-0" />
-                          <div><p className="font-bold">Not quite.</p><p className="text-sm opacity-80">The correct answer is <strong>{activeAssignment.correctAnswer}</strong>.</p></div></>
+                          <button
+                            onClick={handleSubmitAssignment}
+                            className="flex items-center gap-2 px-6 py-2.5 bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold rounded-full shadow-lg transition-transform hover:-translate-y-0.5"
+                          >
+                            <Sparkles className="w-4 h-4" /> Submit for {activeAssignment.xp} XP
+                          </button>
                         )}
                       </div>
-                    )}
+                    </>
+                  )}
 
-                    {/* Submit/Close actions */}
-                    <div className="flex items-center justify-end gap-3 pt-2">
-                      {!mcqSubmitted ? (
-                        <button
-                          onClick={handleSubmitMcq}
-                          disabled={!selectedOption}
-                          className="flex items-center gap-2 px-6 py-3 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-full shadow-lg hover:shadow-xl transition-all hover:-translate-y-0.5"
-                        >
-                          <Sparkles className="w-4 h-4" />
-                          Submit for {activeAssignment.xp} XP
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => setActiveAssignment(null)}
-                          className="px-6 py-3 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-full shadow-lg transition-all"
-                        >
-                          Done
-                        </button>
-                      )}
+                  {/* Teacher-only: read-only answer key preview */}
+                  {role === 'teacher' && totalQuestions > 0 && activeQuestion?.type === 'mcq' && (
+                    <div className="mt-4 p-4 bg-slate-50 rounded-xl border border-slate-100 shrink-0">
+                      <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">
+                        <CheckCircle2 className="inline w-3.5 h-3.5 mr-1 text-teal-500" />
+                        Correct Answer (Teacher Preview)
+                      </p>
+                      <p className="text-sm text-teal-700 font-semibold">{activeQuestion.correctAnswer}</p>
                     </div>
-                  </div>
-                ) : activeAssignment.format === 'mcq' && role !== 'student' ? (
-                  <div className="flex flex-col gap-4">
-                    {/* ─── TEACHER VIEW of MCQ: read-only preview ─────────────── */}
-                    <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Assignment Preview</p>
-                    <p className="text-lg font-semibold text-slate-800 leading-snug">{activeAssignment.description}</p>
-                    <div className="flex flex-col gap-2 mt-2">
-                      {activeAssignment.options?.map((option) => (
-                        <div key={option} className={cn(
-                          'flex items-center gap-3 px-4 py-3 rounded-xl border-2 text-sm font-medium',
-                          option === activeAssignment.correctAnswer
-                            ? 'border-teal-400 bg-teal-50 text-teal-800'
-                            : 'border-slate-100 bg-slate-50 text-slate-500'
-                        )}>
-                          {option === activeAssignment.correctAnswer && <CheckCircle2 className="w-4 h-4 text-teal-500 shrink-0" />}
-                          {option}
-                          {option === activeAssignment.correctAnswer && <span className="ml-auto text-[10px] font-bold uppercase tracking-wider text-teal-600">Correct Answer</span>}
-                        </div>
-                      ))}
-                    </div>
-                    <div className="mt-4 p-4 bg-slate-50 rounded-xl border border-slate-100">
-                      <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Hints given to students</p>
-                      {activeAssignment.hints?.map((hint, i) => (
-                        <p key={i} className="text-sm text-slate-600 flex items-start gap-2 mt-1"><Lightbulb className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />{hint}</p>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    {/* ─── ESSAY EDITOR (all roles, essay format) ───────────── */}
-                    <input
-                      type="text"
-                      placeholder="Document Title..."
-                      value={documentTitle}
-                      onChange={(e) => setDocumentTitle(e.target.value)}
-                      className="text-3xl font-extrabold text-slate-800 outline-none mb-6 placeholder:text-slate-200 w-full bg-transparent"
-                    />
-                    <textarea
-                      placeholder="Begin drafting your solution here. Copilot is standing by..."
-                      value={solutionBody}
-                      onChange={(e) => setSolutionBody(e.target.value)}
-                      className="flex-1 w-full outline-none resize-none text-base text-slate-600 leading-relaxed bg-transparent placeholder:text-slate-300 min-h-[200px]"
-                    />
-
-                    {/* Essay hints (student only) */}
-                    {role === 'student' && activeAssignment.hints && hintIndex < activeAssignment.hints.length && (
-                      <div className="pt-4 border-t border-slate-100 mt-4">
-                        <button
-                          onClick={handleShowHint}
-                          className="flex items-center gap-2 text-violet-600 hover:text-violet-800 text-sm font-semibold transition-colors"
-                        >
-                          <Lightbulb className="w-4 h-4" />
-                          Need a hint? ({activeAssignment.hints.length - hintIndex} remaining)
-                        </button>
-                        {shownHints.map((hint, i) => (
-                          <div key={i} className="flex items-start gap-2 px-4 py-3 bg-violet-50 border border-violet-100 rounded-xl mt-2">
-                            <Lightbulb className="w-4 h-4 text-violet-400 mt-0.5 shrink-0" />
-                            <p className="text-sm text-violet-800">{hint}</p>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Submit Action */}
-                    {role === 'student' && (
-                      <div className="pt-6 flex justify-end">
-                        <button onClick={handleSubmitAssignment} className="flex items-center gap-2 px-6 py-3.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-full shadow-lg hover:shadow-xl transition-all hover:-translate-y-1">
-                          <Sparkles className="w-4 h-4" />
-                          Submit for {activeAssignment.xp} XP
-                        </button>
-                      </div>
-                    )}
-                  </>
-                )}
+                  )}
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </>
   );
 }

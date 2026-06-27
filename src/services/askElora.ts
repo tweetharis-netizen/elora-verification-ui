@@ -226,6 +226,47 @@ export async function askElora({
   const normalizedMentions = normalizeReferenceMentions(referenceMentions);
   const inferredMentions = normalizedMentions.length > 0 ? normalizedMentions : parseReferenceMentions(message);
 
+  // --- MOCK PERSONA ROUTING LOGIC ---
+  let aiResponseText = "";
+  const lowerInput = message.toLowerCase();
+  const attachedDoc = fileAttachments && fileAttachments.length > 0 ? fileAttachments[0].name : (context || "");
+  const attachedContext = attachedDoc ? ` (Context: ${attachedDoc})` : "";
+
+  switch (role) {
+      case 'student':
+          if (lowerInput.includes('help') || lowerInput.includes('stuck')) {
+              aiResponseText = `[Socratic Tutor] I see you're looking at ${attachedContext || 'this problem'}. What's the first step you think we should take?`;
+          } else if (lowerInput.includes('presentation') || lowerInput.includes('speech')) {
+              aiResponseText = `[Presentation Coach] Great start! Remember to make eye contact. Do you want to practice your opening hook?`;
+          } else {
+              aiResponseText = `[Socratic Tutor] That's an interesting thought. Why do you think that is?`;
+          }
+          break;
+      case 'parent':
+          if (lowerInput.includes('progress') || lowerInput.includes('doing')) {
+              aiResponseText = `[Parent Pulse] Jordan is doing well! They recently mastered fractions. Would you like a suggested dinner-table question to ask them about it?`;
+          } else if (lowerInput.includes('struggling') || lowerInput.includes('help')) {
+              aiResponseText = `[Parent Pulse] I notice Jordan spent extra time on Geometry this week. Here is a quick 3-minute explainer video you can watch together.`;
+          } else {
+              aiResponseText = `[Parent Pulse] I'm here to help you support Jordan's learning journey. What would you like to know?`;
+          }
+          break;
+      case 'teacher':
+          if (lowerInput.includes('grade') || lowerInput.includes('rubric')) {
+              aiResponseText = `[Teacher Coach] I've analyzed the submissions against your rubric. 4 students missed the core thesis requirement. Shall I draft a targeted feedback message for them?`;
+          } else if (lowerInput.includes('plan') || lowerInput.includes('lesson')) {
+              aiResponseText = `[Teacher Coach] For tomorrow's lesson on ecosystems, I recommend a 10-minute group sorting activity. I've prepared a slide deck outline.`;
+          } else {
+              aiResponseText = `[Teacher Coach] Ready to assist. We can review grading, plan lessons, or analyze class performance.`;
+          }
+          break;
+      default:
+          aiResponseText = `Hello! How can I assist you today?`;
+  }
+
+  // Return the mocked response to simulate the backend persona engine
+  return new Promise(resolve => setTimeout(() => resolve(aiResponseText), 800));
+
   try {
     const baseMessages = buildMessages({
       message,

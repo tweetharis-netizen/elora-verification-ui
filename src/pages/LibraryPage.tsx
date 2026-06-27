@@ -46,7 +46,23 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
   const [activeAssignment, setActiveAssignment] = useState<LibraryResource | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
+  const [filter, setFilter] = useState<'all' | 'assignment'>('all');
   const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
+  
+  // Submission state
+  const [documentTitle, setDocumentTitle] = useState('');
+  const [solutionBody, setSolutionBody] = useState('');
+
+  const handleSubmitAssignment = () => {
+    // 1. Logic to save the student's draft to local state or a dummy API
+    console.log("Submitting:", documentTitle, solutionBody);
+    
+    // 2. Trigger a success toast or animation
+    alert(`Success! You earned ${activeAssignment?.xp} XP for completing: ${activeAssignment?.title}`);
+    setActiveAssignment(null);
+    setDocumentTitle('');
+    setSolutionBody('');
+  };
 
   const accent = ROLE_ACCENT[role] ?? ROLE_ACCENT.student;
 
@@ -77,6 +93,8 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
   // ─── Dual-axis filter: search term AND active category tab ─────────────────
   const filteredContent = useMemo(() => {
     return mockLibraryContent.filter((r) => {
+      if (filter === 'assignment' && r.type !== 'assignment') return false;
+
       const matchesSearch =
         searchTerm === '' ||
         r.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -90,7 +108,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
 
       return matchesSearch && matchesCategory;
     });
-  }, [searchTerm, activeCategory]);
+  }, [searchTerm, activeCategory, filter]);
 
   const filterByCategory = (cats: string[]) =>
     filteredContent.filter((r) => cats.includes(r.category));
@@ -165,7 +183,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
 
           {/* XP Badge for assignments */}
           {isAssignment && res.xp && (
-            <div className="absolute top-3 right-3 px-3 py-1 bg-violet-600 text-white text-[10px] font-extrabold uppercase tracking-widest rounded-full shadow-xl flex items-center gap-1">
+            <div className={cn("absolute top-3 right-3 px-3 py-1 text-[10px] font-extrabold uppercase tracking-widest rounded-full shadow-xl flex items-center gap-1", accent.activeTab)}>
               <Sparkles className="w-3 h-3" /> {res.xp} XP
             </div>
           )}
@@ -197,7 +215,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
             <div className={cn(
               'absolute inset-0 flex items-center justify-center',
               'opacity-0 group-hover:opacity-100 transition-opacity duration-300',
-              'bg-gradient-to-b from-violet-900/10 via-violet-900/30 to-violet-900/60',
+              role === 'teacher' ? 'bg-gradient-to-b from-teal-900/10 via-teal-900/30 to-teal-900/60' : role === 'student' ? 'bg-gradient-to-b from-violet-900/10 via-violet-900/30 to-violet-900/60' : 'bg-gradient-to-b from-amber-900/10 via-amber-900/30 to-amber-900/60'
             )}>
               <div className="flex items-center gap-2 px-4 py-2 bg-white/20 backdrop-blur-md border border-white/40 rounded-full text-white text-xs font-bold shadow-lg">
                 <Sparkles className="w-4 h-4" /> Start Challenge
@@ -210,7 +228,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
             className={cn(
               'absolute top-2.5 left-2.5 text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full',
               isAssignment
-                ? 'bg-violet-600/80 backdrop-blur-sm text-white border border-violet-400/30'
+                ? accent.activeTab
                 : 'bg-black/40 backdrop-blur-sm text-white/90 border border-white/10',
             )}
           >
@@ -233,7 +251,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
               </span>
             ))}
             {isAssignment && res.difficulty && (
-              <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-violet-50 text-violet-600 border border-violet-100 font-bold">
+              <span className={cn("text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-bold", accent.badge)}>
                 {res.difficulty}
               </span>
             )}
@@ -324,6 +342,20 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
 
           {/* Category Tab Bar */}
           <div className="flex items-center gap-2 flex-wrap flex-1">
+            <button
+              onClick={() => {
+                setFilter(filter === 'assignment' ? 'all' : 'assignment');
+              }}
+              className={cn(
+                'px-3.5 py-1.5 rounded-full text-xs font-semibold tracking-wide border transition-all duration-200',
+                filter === 'assignment'
+                  ? accent.activeTab
+                  : 'bg-white text-slate-500 border-slate-200 hover:border-slate-300 hover:text-slate-700 hover:bg-slate-50'
+              )}
+            >
+              Assignments
+            </button>
+            <div className="w-px h-6 bg-slate-200 mx-1"></div>
             {categoryTabs.map((tab) => {
               const isActive = tab === activeCategory;
               return (
@@ -504,7 +536,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
             {/* Header */}
             <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
               <div className="flex items-center gap-4">
-                <span className="px-3 py-1 bg-violet-100 text-violet-700 text-[10px] font-bold rounded-full uppercase tracking-wider">
+                <span className={cn("px-3 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider", accent.badge)}>
                   {activeAssignment.difficulty}
                 </span>
                 <h2 className="text-xl font-bold text-slate-800 line-clamp-1">{activeAssignment.title}</h2>
@@ -524,27 +556,27 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
               <div className="w-1/3 bg-slate-50/50 border-r border-slate-200 p-8 overflow-y-auto shrink-0">
                 <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Mission Briefing</h3>
                 <p className="text-slate-700 leading-relaxed text-sm">{activeAssignment.description}</p>
-                <div className="mt-8 p-5 bg-violet-50/50 border border-violet-100 rounded-2xl">
-                  <h4 className="font-semibold text-violet-900 mb-3 flex items-center gap-2 text-sm">
-                    <Sparkles className="w-4 h-4 text-violet-600" /> Reward Criteria
+                <div className={cn("mt-8 p-5 border rounded-2xl", role === 'teacher' ? 'bg-teal-50/50 border-teal-100' : role === 'student' ? 'bg-violet-50/50 border-violet-100' : 'bg-amber-50/50 border-amber-100')}>
+                  <h4 className={cn("font-semibold mb-3 flex items-center gap-2 text-sm", role === 'teacher' ? 'text-teal-900' : role === 'student' ? 'text-violet-900' : 'text-amber-900')}>
+                    <Sparkles className={cn("w-4 h-4", role === 'teacher' ? 'text-teal-600' : role === 'student' ? 'text-violet-600' : 'text-amber-600')} /> Reward Criteria
                   </h4>
-                  <ul className="text-sm text-violet-800 space-y-3 list-none">
+                  <ul className={cn("text-sm space-y-3 list-none", role === 'teacher' ? 'text-teal-800' : role === 'student' ? 'text-violet-800' : 'text-amber-800')}>
                     <li className="flex items-start gap-2">
-                      <div className="w-1.5 h-1.5 rounded-full bg-violet-400 mt-1.5 shrink-0"></div>
+                      <div className={cn("w-1.5 h-1.5 rounded-full mt-1.5 shrink-0", role === 'teacher' ? 'bg-teal-400' : role === 'student' ? 'bg-violet-400' : 'bg-amber-400')}></div>
                       Demonstrate core material understanding
                     </li>
                     <li className="flex items-start gap-2">
-                      <div className="w-1.5 h-1.5 rounded-full bg-violet-400 mt-1.5 shrink-0"></div>
+                      <div className={cn("w-1.5 h-1.5 rounded-full mt-1.5 shrink-0", role === 'teacher' ? 'bg-teal-400' : role === 'student' ? 'bg-violet-400' : 'bg-amber-400')}></div>
                       Propose a viable real-world application
                     </li>
                     <li className="flex items-start gap-2">
-                      <div className="w-1.5 h-1.5 rounded-full bg-violet-400 mt-1.5 shrink-0"></div>
+                      <div className={cn("w-1.5 h-1.5 rounded-full mt-1.5 shrink-0", role === 'teacher' ? 'bg-teal-400' : role === 'student' ? 'bg-violet-400' : 'bg-amber-400')}></div>
                       Validated by Elora Copilot AI
                     </li>
                   </ul>
                 </div>
                 {/* XP Reward pill */}
-                <div className="mt-6 flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-violet-600 to-fuchsia-600 rounded-2xl text-white">
+                <div className={cn("mt-6 flex items-center gap-2 px-4 py-3 rounded-2xl text-white", role === 'teacher' ? 'bg-gradient-to-r from-teal-600 to-emerald-600' : role === 'student' ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600' : 'bg-gradient-to-r from-amber-500 to-orange-500')}>
                   <Sparkles className="w-5 h-5 shrink-0" />
                   <div>
                     <p className="text-xs font-semibold text-white/70">Completion Reward</p>
@@ -558,16 +590,20 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                 <input
                   type="text"
                   placeholder="Document Title..."
+                  value={documentTitle}
+                  onChange={(e) => setDocumentTitle(e.target.value)}
                   className="text-3xl font-extrabold text-slate-800 outline-none mb-6 placeholder:text-slate-200 w-full bg-transparent"
                 />
                 <textarea
                   placeholder="Begin drafting your solution here. Copilot is standing by..."
+                  value={solutionBody}
+                  onChange={(e) => setSolutionBody(e.target.value)}
                   className="flex-1 w-full outline-none resize-none text-base text-slate-600 leading-relaxed bg-transparent placeholder:text-slate-300"
                 />
 
                 {/* Submit Action */}
                 <div className="pt-6 flex justify-end">
-                  <button className="flex items-center gap-2 px-6 py-3.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-full shadow-lg hover:shadow-xl transition-all hover:-translate-y-1">
+                  <button onClick={handleSubmitAssignment} className="flex items-center gap-2 px-6 py-3.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-full shadow-lg hover:shadow-xl transition-all hover:-translate-y-1">
                     <Sparkles className="w-4 h-4" />
                     Submit for {activeAssignment.xp} XP
                   </button>

@@ -180,6 +180,19 @@ const assignmentItems: LibraryResource[] = [
     thumbnail: 'https://images.unsplash.com/photo-1677442136019-21780ecad995?q=80&w=800&auto=format&fit=crop',
     description: 'Conduct a structured audit of a hypothetical AI-powered learning recommendation engine. Identify potential sources of algorithmic bias, propose mitigation strategies, and draft an ethics policy brief suitable for a school board audience.',
   },
+  {
+    id: 'assign-3',
+    title: 'Cellular Automata & The Game of Life',
+    type: 'assignment',
+    channel: 'Elora Challenge',
+    category: 'foundational',
+    tags: ['Computer Science', 'Math', 'Logic'],
+    yt_id: '',
+    difficulty: 'Beginner',
+    xp: 150,
+    thumbnail: 'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=800&auto=format&fit=crop',
+    description: "Implement Conway's Game of Life and analyze the emergent behavior of simple cellular automata rules. Design a starting seed that results in a stable oscillator.",
+  },
 ];
 
 export const mockLibraryContent: LibraryResource[] = [...assignmentItems, ...generatedVideos];

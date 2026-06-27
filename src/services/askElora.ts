@@ -230,42 +230,63 @@ export async function askElora({
   let aiResponseText = "";
   const lowerInput = message.toLowerCase();
   const attachedDoc = fileAttachments && fileAttachments.length > 0 ? fileAttachments[0].name : (context || "");
-  const attachedContext = attachedDoc ? ` (Context: ${attachedDoc})` : "";
+  const attachedContext = attachedDoc ? `\n*(Reading attached context: ${attachedDoc})*` : "";
+  
+  // 1. Personalization Pull (Live Data)
+  const currentXP = typeof window !== 'undefined' ? (localStorage.getItem('elora_student_xp') || '0') : '0';
 
-  switch (role) {
-      case 'student':
-          if (lowerInput.includes('help') || lowerInput.includes('stuck')) {
-              aiResponseText = `[Socratic Tutor] I see you're looking at ${attachedContext || 'this problem'}. What's the first step you think we should take?`;
-          } else if (lowerInput.includes('presentation') || lowerInput.includes('speech')) {
-              aiResponseText = `[Presentation Coach] Great start! Remember to make eye contact. Do you want to practice your opening hook?`;
-          } else {
-              aiResponseText = `[Socratic Tutor] That's an interesting thought. Why do you think that is?`;
-          }
-          break;
+  // 2. Simulated Web Access
+  const isWebQuery = lowerInput.includes('search') || lowerInput.includes('latest') || lowerInput.includes('news') || lowerInput.includes('today');
+  let prefix = isWebQuery ? "🔍 *Searching the web...*\n\n" : "";
+
+  // 3. Simulated Multi-LLM Routing
+  const isCodeQuery = lowerInput.includes('code') || lowerInput.includes('script') || lowerInput.includes('function');
+  if (isCodeQuery) prefix += "⚡ *Routed to Elora Logic-LLM*\n\n";
+
+  // 4. Core Routing Engine
+  if (lowerInput === 'hi' || lowerInput === 'hello' || lowerInput === 'hey') {
+    if (role === 'student') aiResponseText = `Hi Shaik! You're currently sitting at ${currentXP} XP. Are we diving back into the nanocellulose 3D printing research today, or looking at something new?`;
+    else if (role === 'teacher') aiResponseText = `Hello. Your dashboards are updated. I'm ready to help grade assignments or draft new rubrics.`;
+    else aiResponseText = `Hello! I'm your Elora Copilot. How can I assist you today?`;
+  } 
+  else if (isWebQuery) {
+    aiResponseText = `Based on the latest indexed data, the current trends show a massive shift toward secure, localized AI infrastructure in EdTech, exactly matching the thesis of your recent pitch. How would you like to incorporate this data?`;
+  }
+  else {
+    // Role-Based Specifics
+    switch (role) {
       case 'parent':
-          if (lowerInput.includes('progress') || lowerInput.includes('doing')) {
-              aiResponseText = `[Parent Pulse] Jordan is doing well! They recently mastered fractions. Would you like a suggested dinner-table question to ask them about it?`;
-          } else if (lowerInput.includes('struggling') || lowerInput.includes('help')) {
-              aiResponseText = `[Parent Pulse] I notice Jordan spent extra time on Geometry this week. Here is a quick 3-minute explainer video you can watch together.`;
-          } else {
-              aiResponseText = `[Parent Pulse] I'm here to help you support Jordan's learning journey. What would you like to know?`;
-          }
-          break;
+        aiResponseText = `Shaik recently earned ${currentXP} XP and is showing strong engagement with Advanced Materials. \n\n**Dinner Table Starter:** Ask him how his biocomposite project could reduce automotive manufacturing weight!`;
+        break;
+
       case 'teacher':
-          if (lowerInput.includes('grade') || lowerInput.includes('rubric')) {
-              aiResponseText = `[Teacher Coach] I've analyzed the submissions against your rubric. 4 students missed the core thesis requirement. Shall I draft a targeted feedback message for them?`;
-          } else if (lowerInput.includes('plan') || lowerInput.includes('lesson')) {
-              aiResponseText = `[Teacher Coach] For tomorrow's lesson on ecosystems, I recommend a 10-minute group sorting activity. I've prepared a slide deck outline.`;
-          } else {
-              aiResponseText = `[Teacher Coach] Ready to assist. We can review grading, plan lessons, or analyze class performance.`;
-          }
-          break;
+        if (lowerInput.includes('grade') || lowerInput.includes('review')) {
+           aiResponseText = `I've analyzed the class submissions${attachedContext}. 85% of the cohort passed the foundational threshold. I recommend generating a targeted recap on the remaining 15% before tomorrow's session.`;
+        } else {
+           aiResponseText = `I can help optimize your lesson plans or automate grading. What specific metrics are you looking to improve this week?`;
+        }
+        break;
+
+      case 'student':
       default:
-          aiResponseText = `Hello! How can I assist you today?`;
+        if (lowerInput.includes('answer') || lowerInput.includes('solve')) {
+           aiResponseText = `[Socratic Mode Active] I won't give you the direct answer, but let's break it down${attachedContext}. What is the primary variable changing in this equation? Think about the baseline we established yesterday.`;
+        } else if (lowerInput.includes('pitch') || lowerInput.includes('presentation')) {
+           aiResponseText = `Reviewing your presentation script... Your technical points are rock solid. However, try opening with a stronger hook about the cost of *not* adopting this technology. Want me to draft a few hook options?`;
+        } else if (isCodeQuery) {
+           aiResponseText = `To implement that, you'll want to ensure your React state is properly synced. Make sure you are passing the updater function down as a prop, or using a Context provider to avoid prop drilling.`;
+        } else {
+           aiResponseText = `That's an interesting angle${attachedContext}. Based on your previous work with sustainable materials, how do you think that concept applies here?`;
+        }
+        break;
+    }
   }
 
+  // Combine prefix and response
+  const finalResponse = prefix + aiResponseText;
+
   // Return the mocked response to simulate the backend persona engine
-  return new Promise(resolve => setTimeout(() => resolve(aiResponseText), 800));
+  return new Promise(resolve => setTimeout(() => resolve(finalResponse), 800));
 
   try {
     const baseMessages = buildMessages({

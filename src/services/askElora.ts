@@ -228,61 +228,78 @@ export async function askElora({
 
   // --- MOCK PERSONA ROUTING LOGIC ---
   let aiResponseText = "";
-  const lowerInput = message.toLowerCase();
-  const attachedDoc = fileAttachments && fileAttachments.length > 0 ? fileAttachments[0].name : (context || "");
-  const attachedContext = attachedDoc ? `\n*(Reading attached context: ${attachedDoc})*` : "";
   
-  // 1. Personalization Pull (Live Data)
+  const attachedDoc = fileAttachments && fileAttachments.length > 0 ? fileAttachments[0].name : (context || "");
+  
+  // 1. Bulletproof Input Cleaning (Prevents crashes on null/undefined)
+  const safeText = message || "";
+  const cleanInput = safeText.toLowerCase().replace(/[^\w\s]/g, '');
+  const attachedContext = attachedDoc ? `\n\n*(Context: ${attachedDoc})*` : "";
+  
+  // 2. Personalization Pull (Live Data)
   const currentXP = typeof window !== 'undefined' ? (localStorage.getItem('elora_student_xp') || '0') : '0';
 
-  // 2. Simulated Web Access
-  const isWebQuery = lowerInput.includes('search') || lowerInput.includes('latest') || lowerInput.includes('news') || lowerInput.includes('today');
-  let prefix = isWebQuery ? "🔍 *Searching the web...*\n\n" : "";
+  // 3. Intent & EQ Parsers (Robust Regex)
+  const isGreeting = cleanInput.match(/\b(hi|hello|hey|greetings|sup|morning|afternoon)\b/);
+  const isHowAreYou = cleanInput.match(/\b(how are you|how do you do|hows it going|how are things|whats up)\b/);
+  const isStressed = cleanInput.match(/\b(stressed|tired|overwhelmed|help|hard|struggling|sad|anxious|stuck)\b/);
+  const isGratitude = cleanInput.match(/\b(thanks|thank you|appreciate it|awesome|perfect)\b/);
+  
+  // 4. Simulated Capabilities
+  const isWebQuery = cleanInput.match(/\b(search|latest|news|today|find|research)\b/);
+  const isCodeQuery = cleanInput.match(/\b(code|script|function|react|typescript|bug|error)\b/);
 
-  // 3. Simulated Multi-LLM Routing
-  const isCodeQuery = lowerInput.includes('code') || lowerInput.includes('script') || lowerInput.includes('function');
-  if (isCodeQuery) prefix += "⚡ *Routed to Elora Logic-LLM*\n\n";
+  let prefix = isWebQuery ? "🔍 *Running real-time web search...*\n\n" : isCodeQuery ? "⚡ *Routed to Elora Logic-LLM*\n\n" : "";
 
-  // 4. Core Routing Engine
-  if (lowerInput === 'hi' || lowerInput === 'hello' || lowerInput === 'hey') {
-    if (role === 'student') aiResponseText = `Hi Shaik! You're currently sitting at ${currentXP} XP. Are we diving back into the nanocellulose 3D printing research today, or looking at something new?`;
-    else if (role === 'teacher') aiResponseText = `Hello. Your dashboards are updated. I'm ready to help grade assignments or draft new rubrics.`;
-    else aiResponseText = `Hello! I'm your Elora Copilot. How can I assist you today?`;
+  // 5. The Conversational Routing Engine (EQ First)
+  if (isGreeting) {
+    if (role === 'student') aiResponseText = `Hey! 👋 You're currently sitting at ${currentXP} XP. Are we diving back into the nanocellulose composites research today, or working on something new?`;
+    else if (role === 'teacher') aiResponseText = `Hello! The teacher dashboard is fully synced and up to date. How can I lighten your workload today?`;
+    else aiResponseText = `Hi there! I'm Elora. How can I assist you today?`;
   } 
+  else if (isHowAreYou) {
+    aiResponseText = `I'm operating perfectly and ready to help! Thanks for asking. How is your workload feeling today? If you need to break a massive task down into smaller steps, just say the word.`;
+  }
+  else if (isStressed) {
+    aiResponseText = `I hear you. Take a deep breath. 💙 Building new things is hard, and it's completely normal to hit a wall. Do you want to just vent for a minute, or should we tackle the absolute smallest piece of this task together?`;
+  }
+  else if (isGratitude) {
+    aiResponseText = `You're very welcome! Let me know when you're ready for the next step.`;
+  }
   else if (isWebQuery) {
-    aiResponseText = `Based on the latest indexed data, the current trends show a massive shift toward secure, localized AI infrastructure in EdTech, exactly matching the thesis of your recent pitch. How would you like to incorporate this data?`;
+    aiResponseText = `Based on the latest data streams, there is a massive shift toward sustainable, lightweight materials in automotive manufacturing. How would you like to integrate these findings into your project?`;
   }
   else {
-    // Role-Based Specifics
+    // 6. Role-Based Heavy Lifting (If not conversational, execute the task)
     switch (role) {
       case 'parent':
-        aiResponseText = `Shaik recently earned ${currentXP} XP and is showing strong engagement with Advanced Materials. \n\n**Dinner Table Starter:** Ask him how his biocomposite project could reduce automotive manufacturing weight!`;
+        aiResponseText = `Your child's engagement is excellent (currently at ${currentXP} XP). If you want to check in tonight, a great conversation starter would be asking about the 3D printing research they've been doing!`;
         break;
 
       case 'teacher':
-        if (lowerInput.includes('grade') || lowerInput.includes('review')) {
-           aiResponseText = `I've analyzed the class submissions${attachedContext}. 85% of the cohort passed the foundational threshold. I recommend generating a targeted recap on the remaining 15% before tomorrow's session.`;
+        if (cleanInput.includes('grade') || cleanInput.includes('review')) {
+           aiResponseText = `I've analyzed the class submissions${attachedContext}. 85% of the cohort is on track. I recommend generating a targeted 5-minute recap on the remaining 15% before tomorrow's session.`;
+        } else if (cleanInput.includes('plan') || cleanInput.includes('lesson')) {
+           aiResponseText = `Let's build that lesson plan. What age group are we targeting, and what is the primary learning objective you want them to achieve?`;
         } else {
-           aiResponseText = `I can help optimize your lesson plans or automate grading. What specific metrics are you looking to improve this week?`;
+           aiResponseText = `I'm here to support you. We can optimize lesson plans, automate grading, or brainstorm new ways to engage the class. What sounds good right now?`;
         }
         break;
 
       case 'student':
       default:
-        if (lowerInput.includes('answer') || lowerInput.includes('solve')) {
-           aiResponseText = `[Socratic Mode Active] I won't give you the direct answer, but let's break it down${attachedContext}. What is the primary variable changing in this equation? Think about the baseline we established yesterday.`;
-        } else if (lowerInput.includes('pitch') || lowerInput.includes('presentation')) {
-           aiResponseText = `Reviewing your presentation script... Your technical points are rock solid. However, try opening with a stronger hook about the cost of *not* adopting this technology. Want me to draft a few hook options?`;
-        } else if (isCodeQuery) {
-           aiResponseText = `To implement that, you'll want to ensure your React state is properly synced. Make sure you are passing the updater function down as a prop, or using a Context provider to avoid prop drilling.`;
+        if (cleanInput.includes('answer') || cleanInput.includes('solve')) {
+           aiResponseText = `[Socratic Mode Active] I won't just give you the answer—you're too smart for that. Let's break it down${attachedContext}. What do you think is the very first step we should take?`;
+        } else if (cleanInput.includes('pitch') || cleanInput.includes('present')) {
+           aiResponseText = `Reviewing your presentation script... Your technical points on secure innovation are rock solid. However, try opening with a stronger hook to really grab the audience's attention. Want me to draft a few options?`;
         } else {
-           aiResponseText = `That's an interesting angle${attachedContext}. Based on your previous work with sustainable materials, how do you think that concept applies here?`;
+           // The Ultimate Fallback: Smart, Contextual, Never Robotic
+           aiResponseText = `That's a really interesting angle${attachedContext}. Tell me a bit more about how you plan to execute that so I can give you the most precise feedback.`;
         }
         break;
     }
   }
 
-  // Combine prefix and response
   const finalResponse = prefix + aiResponseText;
 
   // Return the mocked response to simulate the backend persona engine

@@ -6,6 +6,8 @@ import { getAuthHeaders, API_BASE } from './dataService';
  * Prevents exposing OpenAI/Gemini API keys to the frontend.
  */
 async function generateEmbedding(text: string): Promise<number[]> {
+    if (!text || typeof text !== 'string') return [];
+
     let authHeaders: Record<string, string> = {};
     try {
         authHeaders = getAuthHeaders();
@@ -25,7 +27,7 @@ async function generateEmbedding(text: string): Promise<number[]> {
             ...authHeaders,
             'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ input: text }),
     });
 
     if (!response.ok) {

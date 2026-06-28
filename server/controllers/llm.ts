@@ -253,12 +253,23 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
     : [];
 
   try {
+    const isStream = req.body?.stream === true;
+
+    if (isStream) {
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Connection', 'keep-alive');
+    }
+
     const result = await llmRouter({
       role,
       useCase: rawUseCase as UseCase,
       messages,
       userId: resolvedUserId,
       context: normalizedContext,
+      onChunk: isStream ? (chunk: string) => {
+        res.write(`data: ${JSON.stringify({ chunk })}\n\n`);
+      } : undefined,
     });
 
     console.info('[copilot-mentions]', JSON.stringify({
@@ -267,6 +278,13 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       hasMentions: normalizedMentions.length > 0,
       mentionsCount: normalizedMentions.length,
     }));
+
+    if (isStream) {
+      res.write(`data: ${JSON.stringify({ final: true, reviewUsed: result.reviewUsed ?? false, reviewOutcome: result.reviewOutcome, reviewRemarks: result.reviewRemarks })}\n\n`);
+      res.write('data: [DONE]\n\n');
+      res.end();
+      return;
+    }
 
     res.status(200).json({
       content: result.content,

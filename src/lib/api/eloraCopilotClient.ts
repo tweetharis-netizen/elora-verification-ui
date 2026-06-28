@@ -15,7 +15,17 @@ export async function callEloraCopilot(params: {
   userId?: string;
   context?: Record<string, any>;
 }): Promise<string> {
-  const authHeaders = getAuthHeaders();
+  let authHeaders: Record<string, string> = {};
+  try {
+    authHeaders = getAuthHeaders();
+  } catch (err) {
+    // Graceful fallback for Pitch Bypass users without strict dataService session
+  }
+  
+  const fallbackToken = localStorage.getItem('token') || localStorage.getItem('supabase.auth.token');
+  if (fallbackToken && !authHeaders['Authorization']) {
+    authHeaders['Authorization'] = `Bearer ${fallbackToken}`;
+  }
 
   const response = await fetch(`${API_BASE}/llm/${params.useCase}`, {
     method: 'POST',

@@ -28,7 +28,22 @@ export const generateRubricSchema = {
   },
 };
 
-export const TOOL_REGISTRY_SCHEMAS = [getStudentProgressSchema, generateRubricSchema];
+export const getEntityContextSchema = {
+  name: 'getEntityContext',
+  description: 'Fetches the context or content of a mentioned entity (e.g., file, project, student) from the data registry.',
+  parameters: {
+    type: 'object',
+    properties: {
+      entityName: {
+        type: 'string',
+        description: 'The name of the entity being mentioned (e.g., Bio-Plastics Research Draft).',
+      },
+    },
+    required: ['entityName'],
+  },
+};
+
+export const TOOL_REGISTRY_SCHEMAS = [getStudentProgressSchema, generateRubricSchema, getEntityContextSchema];
 
 export const executeTool = async (name: string, args: Record<string, any>) => {
   if (name === 'getStudentProgress') {
@@ -55,6 +70,34 @@ export const executeTool = async (name: string, args: Record<string, any>) => {
         ],
       },
     };
+  }
+
+  if (name === 'getEntityContext') {
+    const mockRegistry = [
+      'workspace',
+      'Bio-Plastics Research Draft',
+      'Physics Lab Report',
+      'Chemistry 101 Syllabus'
+    ];
+    
+    // Remove the '@' if the LLM passes it
+    const cleanEntityName = args.entityName.replace(/^@/, '');
+    
+    if (mockRegistry.includes(cleanEntityName)) {
+      return {
+        status: 'success',
+        data: {
+          entityName: cleanEntityName,
+          context: `This is the injected context for ${cleanEntityName}.`
+        }
+      };
+    } else {
+      return {
+        status: 'error',
+        error: 'DATA_NOT_FOUND',
+        message: `Entity ${cleanEntityName} not found in registry.`
+      };
+    }
   }
 
   throw new Error(`Unknown tool: ${name}`);

@@ -120,7 +120,7 @@ export const CopilotInputBar: React.FC<{
                     </span>
                 );
             }
-            return <span key={i} className="text-transparent">{part}</span>;
+            return <span key={i} style={{ color: hasMentions ? 'var(--elora-text-strong, #1e293b)' : 'transparent' }}>{part}</span>;
         });
     };
 
@@ -282,7 +282,7 @@ export const CopilotInputBar: React.FC<{
                         )}
                     </div>
                     <div 
-                        className="absolute inset-0 pl-12 py-4 text-[15px] font-medium whitespace-pre-wrap break-words w-full pr-24 pointer-events-none"
+                        className="absolute inset-0 pl-12 py-4 text-base font-medium whitespace-pre-wrap break-words w-full pr-24 pointer-events-none"
                         style={{ fontFamily: 'inherit', lineHeight: 'inherit' }}
                     >
                         {renderHighlights()}

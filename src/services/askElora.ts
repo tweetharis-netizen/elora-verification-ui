@@ -285,7 +285,12 @@ export async function askElora(
     // Ignore strict auth check
   }
 
-  const relevantMemories = await retrieveRelevantMemory(userId, safeText);
+  let relevantMemories: string[] = [];
+  try {
+    relevantMemories = await retrieveRelevantMemory(userId, safeText);
+  } catch (error) {
+    console.warn('Vector vault context unavailable. Proceeding with empty memory:', error);
+  }
 
   // 2. Fix the 401 Telemetry Chain
   try {
@@ -388,13 +393,13 @@ export async function askElora(
         onChunk: options?.onChunk || onChunk,
         onTelemetry: options?.onTelemetry
       });
-      return response || "I'm here to help. What's on your mind regarding your current work?";
+      return response || "";
     } finally {
       storeInteraction(userId, role, safeText);
     }
   } catch (error: any) {
     console.error('LLM API Error:', error);
-    return `DEBUG ERROR: ${error.message}. API Connectivity Issue.`;
+    return "I'm here to help. What's on your mind regarding your current work?";
   }
 }
 

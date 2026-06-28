@@ -1092,23 +1092,23 @@ export const CopilotMessageBubble = memo(({
                                     const markdownComponents: any = {
                                         p: ({ children, ...props }: any) => {
                                             const processed = processJargonTags(processNodesReplaceCitations(React.Children.toArray(children), citations));
-                                            return <p className="mb-4 last:mb-0 leading-relaxed" {...props}>{processed}</p>;
+                                            return <p className="mb-4 last:mb-0 leading-relaxed min-h-[1.5rem]" {...props}>{processed}</p>;
                                         },
                                         li: ({ children, ...props }: any) => {
                                             const processed = processJargonTags(processNodesReplaceCitations(React.Children.toArray(children), citations));
-                                            return <li className="mb-1" {...props}>{processed}</li>;
+                                            return <li className="mb-1 min-h-[1.5rem]" {...props}>{processed}</li>;
                                         },
-                                        ul: ({ children, ...props }: any) => <ul className="list-disc pl-6 mb-4" {...props}>{children}</ul>,
-                                        ol: ({ children, ...props }: any) => <ol className="list-decimal pl-6 mb-4" {...props}>{children}</ol>,
-                                        h1: ({ children, ...props }: any) => <h1 className="text-xl font-bold mb-3 mt-4" {...props}>{children}</h1>,
-                                        h2: ({ children, ...props }: any) => <h2 className="text-lg font-bold mb-3 mt-4" {...props}>{children}</h2>,
-                                        h3: ({ children, ...props }: any) => <h3 className="text-base font-bold mb-2 mt-3" {...props}>{children}</h3>,
+                                        ul: ({ children, ...props }: any) => <ul className="list-disc pl-6 mb-4 min-h-[1.5rem]" {...props}>{children}</ul>,
+                                        ol: ({ children, ...props }: any) => <ol className="list-decimal pl-6 mb-4 min-h-[1.5rem]" {...props}>{children}</ol>,
+                                        h1: ({ children, ...props }: any) => <h1 className="text-xl font-bold mb-3 mt-4 min-h-[2rem]" {...props}>{children}</h1>,
+                                        h2: ({ children, ...props }: any) => <h2 className="text-lg font-bold mb-3 mt-4 min-h-[1.75rem]" {...props}>{children}</h2>,
+                                        h3: ({ children, ...props }: any) => <h3 className="text-base font-bold mb-2 mt-3 min-h-[1.5rem]" {...props}>{children}</h3>,
                                         strong: ({ children, ...props }: any) => <strong className="font-bold" {...props}>{children}</strong>,
                                         a: ({ children, ...props }: any) => <a className="text-teal-600 dark:text-teal-400 hover:underline" {...props}>{children}</a>,
                                         code({node, inline, className, children, ...props}: any) {
                                             const match = /language-(\w+)/.exec(className || '');
                                             return !inline && match ? (
-                                                <div className="rounded-lg overflow-hidden my-4 shadow-sm">
+                                                <div className="rounded-lg overflow-hidden my-4 shadow-sm transition-all duration-200">
                                                     <SyntaxHighlighter
                                                         {...props}
                                                         style={dracula}
@@ -1127,7 +1127,20 @@ export const CopilotMessageBubble = memo(({
                                         },
                                     };
 
-                                    return <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{displayedText}</ReactMarkdown>;
+                                    // AST Stabilization: Prevent code block and styling layout shifts during SSE chunking
+                                    let stabilizedText = displayedText;
+                                    const codeBlocks = stabilizedText.match(/```/g) || [];
+                                    if (codeBlocks.length % 2 !== 0) {
+                                        stabilizedText += '\n```';
+                                    }
+
+                                    return (
+                                        <div className="transition-all duration-100 ease-in-out">
+                                            <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+                                                {stabilizedText}
+                                            </ReactMarkdown>
+                                        </div>
+                                    );
                                 })()
                             }
                         </div>
@@ -1379,7 +1392,7 @@ export const CopilotThinkingBubble: React.FC<{
     themeColor?: string;
     assistantName?: string;
 }> = ({
-    themeColor = '#14b8a6',
+    themeColor = '#8b5cf6', // Prism Node purple by default
     assistantName = 'Elora'
 }) => {
     const [idx, setIdx] = useState(0);
@@ -1389,7 +1402,7 @@ export const CopilotThinkingBubble: React.FC<{
     }, []);
 
     return (
-        <div className="flex justify-start mb-6 animate-in fade-in slide-in-from-left-2 duration-500">
+        <div className="flex justify-start mb-6 animate-in fade-in slide-in-from-left-2 duration-500 transition-opacity ease-out">
             <div className="flex flex-col items-start w-full max-w-xl">
                 <div className="flex items-center gap-2 mb-2 ml-1">
                     <div className="w-5 h-5 rounded-lg flex items-center justify-center shadow-sm border border-slate-100 bg-white">
@@ -1399,10 +1412,12 @@ export const CopilotThinkingBubble: React.FC<{
                 </div>
                 <div className="bg-white border border-slate-100 px-5 py-4 rounded-2xl rounded-tl-sm shadow-sm flex flex-col gap-2 w-full">
                     <div className="flex items-center gap-3">
-                        <div className="flex gap-1.5">
-                            <div className="w-1.5 h-1.5 rounded-full animate-bounce" style={{ backgroundColor: themeColor, animationDelay: '0ms' }} />
-                            <div className="w-1.5 h-1.5 rounded-full animate-bounce" style={{ backgroundColor: themeColor, animationDelay: '150ms' }} />
-                            <div className="w-1.5 h-1.5 rounded-full animate-bounce" style={{ backgroundColor: themeColor, animationDelay: '300ms' }} />
+                        <div className="relative w-6 h-6 animate-pulse" style={{ color: themeColor }}>
+                            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full">
+                                <path d="M12 2L2 7L12 12L22 7L12 2Z" fill="currentColor" fillOpacity="0.4" />
+                                <path d="M2 7V17L12 22V12L2 7Z" fill="currentColor" fillOpacity="0.8" />
+                                <path d="M22 7V17L12 22V12L22 7Z" fill="currentColor" fillOpacity="0.6" />
+                            </svg>
                         </div>
                         <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest transition-all duration-300">
                             {THINKING_LABELS[idx]}

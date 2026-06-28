@@ -163,6 +163,7 @@ export const DemoAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     updateProfile: () => {},
     logout: () => {},
     mockVerify: () => {},
+    switchRole: () => {},
   };
 
   return (

@@ -73,6 +73,25 @@ export const detectStudentMode = (params: { message?: string; recentUserPrompts?
   return 'exploratory';
 };
 
+type CognitiveState = 'FRUSTRATED' | 'CURIOUS' | 'NEUTRAL';
+
+const analyzeCognitiveState = (text: string, history: any[]): CognitiveState => {
+  const combinedText = [
+    ...history.slice(-3).map(msg => String(msg.content || msg.text || '')),
+    text
+  ].join(' ').toLowerCase();
+
+  if (/\b(hard|don'?t get it|stupid|give up|stuck|frustrated)\b/i.test(combinedText)) {
+    return 'FRUSTRATED';
+  }
+  
+  if (/\b(why|how come|what if|explain deeper|curious)\b/i.test(combinedText)) {
+    return 'CURIOUS';
+  }
+
+  return 'NEUTRAL';
+};
+
 const buildUserProfileHint = (role: AskEloraOptions['role'], contextMeta: AskEloraOptions['contextMeta']) => {
   if (!contextMeta) {
     return undefined;
@@ -241,7 +260,17 @@ export async function askElora(
 
   // 2. Fix the 401 Telemetry Chain
   try {
-    const authHeaders = getAuthHeaders();
+    let authHeaders: Record<string, string> = {};
+    try {
+      authHeaders = getAuthHeaders();
+    } catch (e) {
+      // Ignore strict auth check
+    }
+    const fallbackToken = localStorage.getItem('token') || localStorage.getItem('supabase.auth.token');
+    if (fallbackToken && !authHeaders['Authorization']) {
+      authHeaders['Authorization'] = `Bearer ${fallbackToken}`;
+    }
+
     const telemetryRes = await fetch(`${API_BASE}/teacher/telemetry`, {
       method: 'POST',
       headers: {
@@ -258,13 +287,21 @@ export async function askElora(
   }
 
   // 3. True LLM Passthrough
-  let systemPrompt = "";
+  const currentTime = new Date().toLocaleString('en-SG', { timeZone: 'Asia/Singapore' });
+  let systemPrompt = `The current local time is ${currentTime}. `;
   if (role === 'teacher') {
-    systemPrompt = "You are a Teacher Assistant. Help isolate performance metrics, flag struggling students, audit submitted drafts, or generate structured curriculum rubrics.";
+    systemPrompt += "You are a Teacher Assistant. Help isolate performance metrics, flag struggling students, audit submitted drafts, or generate structured curriculum rubrics.";
   } else if (role === 'student') {
-    systemPrompt = "You are a learning co-pilot. Help explain concepts simply, work on assignments, and act as a Socratic tutor.";
+    systemPrompt += "You are a learning co-pilot. Help explain concepts simply, work on assignments, and act as a Socratic tutor.";
   } else if (role === 'parent') {
-    systemPrompt = "You are an assistant for parents. Help clarify school communications, review class progress insights, or prepare constructive talking points.";
+    systemPrompt += "You are an assistant for parents. Help clarify school communications, review class progress insights, or prepare constructive talking points.";
+  }
+
+  const cognitiveState = analyzeCognitiveState(safeText, history);
+  if (cognitiveState === 'FRUSTRATED') {
+    systemPrompt += " SYSTEM OVERRIDE: The user is currently frustrated or struggling. You MUST adopt a highly empathetic, patient tone. Drop all complex jargon. Do not give a long explanation. Ask exactly ONE simple, foundational question to rebuild their confidence.";
+  } else if (cognitiveState === 'CURIOUS') {
+    systemPrompt += " SYSTEM OVERRIDE: The user is exhibiting high curiosity. Push their boundaries. Introduce a real-world, advanced application of this concept and challenge them with a thought-provoking hypothetical.";
   }
 
   try {

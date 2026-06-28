@@ -73,13 +73,21 @@ export const detectStudentMode = (params: { message?: string; recentUserPrompts?
   return 'exploratory';
 };
 
-type CognitiveState = 'FRUSTRATED' | 'CURIOUS' | 'NEUTRAL';
+type CognitiveState = 'FRUSTRATED' | 'CURIOUS' | 'DEPRESSED/SAD' | 'ANXIOUS/OVERWHELMED' | 'NEUTRAL';
 
 const analyzeCognitiveState = (text: string, history: any[]): CognitiveState => {
   const combinedText = [
     ...history.slice(-3).map(msg => String(msg.content || msg.text || '')),
     text
   ].join(' ').toLowerCase();
+
+  if (/\b(sad|depressed|upset|crying|feel dumb|useless)\b/i.test(combinedText)) {
+    return 'DEPRESSED/SAD';
+  }
+
+  if (/\b(too much|overwhelmed|stressed|panicking|exam tomorrow)\b/i.test(combinedText)) {
+    return 'ANXIOUS/OVERWHELMED';
+  }
 
   if (/\b(hard|don'?t get it|stupid|give up|stuck|frustrated)\b/i.test(combinedText)) {
     return 'FRUSTRATED';
@@ -298,7 +306,11 @@ export async function askElora(
   }
 
   const cognitiveState = analyzeCognitiveState(safeText, history);
-  if (cognitiveState === 'FRUSTRATED') {
+  if (cognitiveState === 'DEPRESSED/SAD') {
+    systemPrompt += " SYSTEM OVERRIDE: The user is expressing sadness or low self-worth. You MUST pause all academic instruction immediately. Respond with deep, warm empathy. Validate their feelings. Ask a gentle, non-academic question to check in on their well-being before suggesting any work.";
+  } else if (cognitiveState === 'ANXIOUS/OVERWHELMED') {
+    systemPrompt += " SYSTEM OVERRIDE: The user is overwhelmed or anxious. You MUST adopt a calming, grounding tone. Break whatever they need to do into the smallest possible micro-step. Do not give lists. Focus entirely on reducing cognitive load.";
+  } else if (cognitiveState === 'FRUSTRATED') {
     systemPrompt += " SYSTEM OVERRIDE: The user is currently frustrated or struggling. You MUST adopt a highly empathetic, patient tone. Drop all complex jargon. Do not give a long explanation. Ask exactly ONE simple, foundational question to rebuild their confidence.";
   } else if (cognitiveState === 'CURIOUS') {
     systemPrompt += " SYSTEM OVERRIDE: The user is exhibiting high curiosity. Push their boundaries. Introduce a real-world, advanced application of this concept and challenge them with a thought-provoking hypothetical.";

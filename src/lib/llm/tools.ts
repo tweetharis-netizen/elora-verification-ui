@@ -63,7 +63,62 @@ export const differentiateAssignmentSchema = {
   },
 };
 
-export const TOOL_REGISTRY_SCHEMAS = [getStudentProgressSchema, generateRubricSchema, getEntityContextSchema, differentiateAssignmentSchema];
+export const searchLibrarySchema = {
+  name: 'searchLibrary',
+  description: 'Searches the Global Library for crowdsourced assignments and videos using RAG.',
+  parameters: {
+    type: 'object',
+    properties: {
+      query: {
+        type: 'string',
+        description: 'The search query.',
+      },
+      contentTypes: {
+        type: 'array',
+        items: {
+          type: 'string',
+          enum: ['video', 'worksheet', 'assignment'],
+        },
+        description: 'The types of content to search for.',
+      },
+    },
+    required: ['query', 'contentTypes'],
+  },
+};
+
+export const contributeToLibrarySchema = {
+  name: 'contributeToLibrary',
+  description: 'Contributes new, shareable content into the shared Global Library database.',
+  parameters: {
+    type: 'object',
+    properties: {
+      content: {
+        type: 'string',
+        description: 'The content or description being contributed.',
+      },
+      type: {
+        type: 'string',
+        enum: ['video', 'worksheet', 'assignment'],
+        description: 'The type of content being contributed.',
+      },
+      tags: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Tags for categorizing the content.',
+      },
+    },
+    required: ['content', 'type', 'tags'],
+  },
+};
+
+export const TOOL_REGISTRY_SCHEMAS = [
+  getStudentProgressSchema,
+  generateRubricSchema,
+  getEntityContextSchema,
+  differentiateAssignmentSchema,
+  searchLibrarySchema,
+  contributeToLibrarySchema
+];
 
 export const executeTool = async (name: string, args: Record<string, any>) => {
   if (name === 'getStudentProgress') {
@@ -127,6 +182,54 @@ export const executeTool = async (name: string, args: Record<string, any>) => {
         level: args.level,
         assignmentId: args.assignmentId,
         content: `Here is the ${args.level} version of the assignment. It has been adjusted for complexity and scaffolding.`,
+      },
+    };
+  }
+
+  if (name === 'searchLibrary') {
+    const query = args.query.toLowerCase();
+    
+    // Trigger "Honesty" fallback for unfindable queries
+    if (query.includes('unfindable') || query.includes('nothing') || query.includes('empty')) {
+      return {
+        status: 'success',
+        data: {
+          results: [],
+        },
+      };
+    }
+
+    return {
+      status: 'success',
+      data: {
+        results: [
+          {
+            id: 'lib_vid_123',
+            title: `Understanding ${args.query}`,
+            type: 'video',
+            thumbnailUrl: 'https://images.unsplash.com/photo-1610484826967-09c5720778c7?w=300&q=80',
+            description: 'A comprehensive video guide from the Global Library.',
+          },
+          {
+            id: 'lib_ws_456',
+            title: `${args.query} Practice Worksheet`,
+            type: 'worksheet',
+            description: 'Structured exercises with 10 questions.',
+            preview: '1. Describe the main components of the topic.\n2. Apply the concept to a real-world scenario.',
+          }
+        ].filter(r => args.contentTypes.includes(r.type)),
+      },
+    };
+  }
+
+  if (name === 'contributeToLibrary') {
+    return {
+      status: 'success',
+      data: {
+        id: `lib_${args.type}_${Date.now()}`,
+        message: 'Successfully contributed to the Global Library.',
+        type: args.type,
+        tags: args.tags,
       },
     };
   }

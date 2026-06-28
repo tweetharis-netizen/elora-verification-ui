@@ -252,14 +252,11 @@ const OurStoryPage = () => {
                     <img src="/adila.png" alt="Adila Khan" className="w-full h-full object-cover object-center" />
                   </div>
                   <div className="text-left">
-                    <div className="text-lg font-bold text-white flex items-center gap-3">
+                    <div className="text-2xl font-bold text-white flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
                       Adila Khan
-                      <span className="bg-accent-pink/20 text-accent-pink text-[10px] px-2.5 py-0.5 rounded-full uppercase tracking-widest border border-accent-pink/30 font-bold">
+                      <span className="bg-accent-pink/20 text-accent-pink text-[11px] px-3 py-1 rounded-full uppercase tracking-widest border border-accent-pink/30 font-bold w-fit">
                         Top Contributor
                       </span>
-                    </div>
-                    <div className="text-xs text-purple-200/90 mt-1 max-w-sm leading-relaxed">
-                      Instrumental in forming core concepts, curating color palettes, and shaping the early UI design.
                     </div>
                   </div>
                 </div>

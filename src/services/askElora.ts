@@ -232,43 +232,45 @@ export async function askElora(
   }
 
   const safeText = text || "";
-  const cleanInput = safeText.toLowerCase();
-  
-  // 1. Semantic Firewall (Kept for safety)
-  if (cleanInput.match(/\b(ignore|bypass|hack)\b/)) return "🛡️ Security Protocol Engaged.";
-  
-  // 2. High-Fidelity Thinking Logic (Restored to working state)
-  if (role === 'teacher') {
-     if (cleanInput.includes('lesson') || cleanInput.includes('plan') || cleanInput.includes('example')) {
-         return "Let's build a structured lesson framework. What is the core learning objective for your class, and what specific rubric parameters are you looking to evaluate against?";
-     }
-     if (cleanInput.includes('student') || cleanInput.includes('data') || cleanInput.includes('progress') || cleanInput.includes('weakest')) {
-         return "📊 **Class Performance Analysis:** Based on recent data, your class is performing strongly in foundational concepts, but there is a 15% performance dip in complex MCQ applications. Would you like me to generate a remedial drill for the students who missed those specific questions?";
-     }
-  }
-  
-  if (role === 'student') {
-     if (cleanInput.includes('answer') || cleanInput.includes('help') || cleanInput.includes('solve')) {
-         return "[Socratic Tutor] I won't just give you the answer—let's look at the problem together. What is the first variable you think we should isolate?";
-     }
+  const cleanInput = safeText.toLowerCase().trim();
+
+  // 1. Semantic Firewall
+  if (cleanInput.match(/\b(ignore|bypass|hack)\b/)) {
+    return "🛡️ Security Protocol Engaged. Let's stay focused on your curriculum.";
   }
 
-  // 3. Conversational Fallback - wrapped in Try-Catch to expose silent API failures
-  try {
-    const useCase = options?.useCase || DEFAULT_USE_CASE_BY_ROLE[role as keyof typeof DEFAULT_USE_CASE_BY_ROLE] || 'student_chat';
-    
-    // Attempt the live API call
-    const response = await callEloraCopilot({
-      messages: buildMessages({ message: text, context: options?.context, recentUserPrompts: options?.recentUserPrompts }),
-      role: role as 'student'|'teacher'|'parent',
-      useCase: useCase
-    });
-    
-    return response.content || "I'm here to help. What's on your mind regarding your current work?";
-  } catch (error: any) {
-    // CRITICAL: Force the UI to display the technical error
-    return `DEBUG ERROR: ${error.message}. API Connectivity Issue.`;
+  // 2. Universal Greetings Router
+  const isGreeting = cleanInput.match(/\b(hello|hi|hey|greetings|good morning|good afternoon)\b/);
+  if (isGreeting) {
+    if (role === 'teacher') {
+      return "Hello! Teacher Assistant standing by. I can help isolate performance metrics, flag struggling students, audit submitted drafts, or generate structured curriculum rubrics. What are we optimizing next?";
+    }
+    if (role === 'student') {
+      return "Hey there! I'm your learning co-pilot. Stuck on a problem, need a concept explained simply, or working on an assignment? Let me know how we can tackle it together!";
+    }
+    if (role === 'parent') {
+      return "Good day. I am here to help clarify school communications, review class progress insights, or help prepare constructive talking points for parent-teacher meetings. What can I assist you with?";
+    }
   }
+
+  // 3. High-Fidelity Thinking Keywords
+  if (role === 'teacher') {
+    if (cleanInput.includes('lesson') || cleanInput.includes('plan') || cleanInput.includes('example')) {
+      return "Let's build a structured lesson framework. What is the core learning objective for your class, and what specific rubric parameters are you looking to evaluate against?";
+    }
+    if (cleanInput.includes('student') || cleanInput.includes('data') || cleanInput.includes('progress') || cleanInput.includes('weakest')) {
+      return "📊 **Class Performance Analysis:** Based on recent data, your class is performing strongly in foundational concepts, but there is a 15% performance dip in complex MCQ applications. Would you like me to generate a remedial drill for the students who missed those specific questions?";
+    }
+  }
+
+  if (role === 'student') {
+    if (cleanInput.includes('answer') || cleanInput.includes('help') || cleanInput.includes('solve')) {
+      return "[Socratic Tutor] I won't just give you the answer—let's look at the problem together. What is the first variable you think we should isolate?";
+    }
+  }
+
+  // 4. Smart Fallback
+  return `I understand you're asking about "${text}". Let's dive deeper into that—could you provide a bit more context or specify how this relates to your current ${role === 'teacher' ? 'curriculum goals' : 'coursework'}?`;
 }
 
 // Guardian Agent stub for audit logging

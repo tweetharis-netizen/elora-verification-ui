@@ -5,6 +5,7 @@ import { CopilotPrivacyNote } from './CopilotShared';
 import { Link } from 'react-router-dom';
 import { useDemoTelemetry } from '../../contexts/DemoTelemetryContext';
 import { useDemoState } from '../../contexts/DemoContext';
+import { AuthGateModal } from '../auth/AuthGateModal';
 
 const availableContexts = [
   { id: 'workspace', label: 'workspace', type: 'global', icon: 'Globe' },
@@ -56,6 +57,7 @@ export const CopilotInputBar: React.FC<{
     const [isMentionMenuOpen, setIsMentionMenuOpen] = useState(false);
     const [attachedDoc, setAttachedDoc] = useState<string | null>(null);
     const [isAttachMenuOpen, setIsAttachMenuOpen] = useState(false);
+    const [showAuthGate, setShowAuthGate] = useState(false);
 
     const demoTelemetry = useDemoTelemetry();
     const demoState = useDemoState();
@@ -167,31 +169,6 @@ export const CopilotInputBar: React.FC<{
     }
 
     const dynamicPlaceholder = placeholder || defaultPlaceholder;
-
-    if (isDemoLocked) {
-        return (
-            <div className="flex flex-col gap-2 pb-1 relative">
-                <div className={`relative group shadow-sm dark:shadow-sm dark:shadow-black/30 rounded-2xl bg-slate-50/80 dark:bg-[var(--elora-surface-main)] border border-slate-200 dark:border-[var(--elora-border-subtle)] transition-all duration-300 ${containerClassName ?? ''}`}>
-                    <div className="relative min-h-[56px] w-full flex items-center justify-between px-5 py-3">
-                        <div className="flex items-center gap-3">
-                            <Sparkles className="text-purple-500 opacity-80 shrink-0" size={20} />
-                            <div className="flex flex-col">
-                                <span className="text-sm font-bold text-slate-700 dark:text-slate-300">Your trial conversation has concluded</span>
-                                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">To keep accessing Elora's deep dialectic assistance, create a free account.</span>
-                            </div>
-                        </div>
-                        <Link 
-                            to="/signup" 
-                            className="shrink-0 ml-4 flex items-center gap-2 bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-2 rounded-xl font-bold text-sm transition-all shadow hover:shadow-md"
-                        >
-                            Create Free Account
-                        </Link>
-                    </div>
-                </div>
-                {showPrivacyNote && <CopilotPrivacyNote themeColor={themeColor} role={role} />}
-            </div>
-        );
-    }
 
     return (
         <div className="flex flex-col gap-2 pb-1 relative">
@@ -308,6 +285,10 @@ export const CopilotInputBar: React.FC<{
                         onKeyDown={(e) => {
                             if (e.key === 'Enter' && !e.shiftKey) {
                                 e.preventDefault();
+                                if (isDemoLocked) {
+                                    setShowAuthGate(true);
+                                    return;
+                                }
                                 if ((value.trim() || files.length > 0 || attachedDoc) && !isThinking && !isUploading) {
                                     demoTelemetry?.incrementDemoMessageCount();
                                     onSend(value);
@@ -395,6 +376,10 @@ export const CopilotInputBar: React.FC<{
 
                     <button
                         onClick={() => {
+                            if (isDemoLocked) {
+                                setShowAuthGate(true);
+                                return;
+                            }
                             if ((value.trim() || files.length > 0 || attachedDoc) && !isThinking && !isUploading) {
                                 demoTelemetry?.incrementDemoMessageCount();
                                 onSend(value);
@@ -434,6 +419,12 @@ export const CopilotInputBar: React.FC<{
             </div>
             
             {showPrivacyNote && <CopilotPrivacyNote themeColor={themeColor} role={role} />}
+            
+            <AuthGateModal
+                isOpen={showAuthGate}
+                onClose={() => setShowAuthGate(false)}
+                actionName="continue chatting"
+            />
         </div>
     );
 });

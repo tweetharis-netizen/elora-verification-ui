@@ -330,6 +330,10 @@ export async function askElora(
     systemPrompt += `\n<system_memory>\nRecall that the user previously stated:\n${relevantMemories.map((m: string) => `- ${m}`).join('\n')}\n</system_memory>\n`;
   }
 
+  if (userId === 'anonymous') {
+    systemPrompt += "\n[GUEST_MODE] You are in Guest Mode. Do not assume user ownership of classes. If the user asks for personal/classroom data, politely guide them to sign up.";
+  }
+
   const cognitiveState = analyzeCognitiveState(safeText, history);
   if (cognitiveState === 'DEPRESSED/SAD') {
     systemPrompt += " SYSTEM OVERRIDE: The user is expressing sadness or low self-worth. You MUST pause all academic instruction immediately. Respond with deep, warm empathy. Validate their feelings. Ask a gentle, non-academic question to check in on their well-being before suggesting any work.";

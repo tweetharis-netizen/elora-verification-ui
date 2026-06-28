@@ -117,7 +117,7 @@ export function AssignmentRowBase({
     return (
         <article
             onClick={onClick}
-            className={`group rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-800 dark:text-zinc-100 backdrop-blur-md p-5 lg:p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:bg-slate-50 dark:hover:bg-zinc-800/80 cursor-pointer ${config.hoverBorder} ${status === 'completed' ? 'opacity-80' : ''}`}
+            className={`group rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-800 dark:text-zinc-100 backdrop-blur-md p-5 lg:p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:bg-slate-50 dark:hover:bg-zinc-800 cursor-pointer ${config.hoverBorder} ${status === 'completed' ? 'opacity-80' : ''}`}
         >
             <div className="flex flex-col gap-5">
                 {/* Header: Gamification Tags & Status */}
@@ -169,13 +169,13 @@ export function AssignmentRowBase({
                                 {title}
                             </h3>
                             <div className="mt-1 flex items-center gap-2 flex-wrap text-xs lg:text-[13px] font-medium text-slate-500">
-                                <span className="text-slate-700 font-semibold bg-white/50 px-2 py-0.5 rounded-md border border-slate-100">{className}</span>
+                                <span className="text-slate-700 font-semibold bg-white/50 dark:bg-zinc-800 px-2 py-0.5 rounded-md border border-slate-100 dark:border-zinc-700">{className}</span>
                                 <span>•</span>
                                 <span className="truncate max-w-[200px]">{topic}</span>
                                 {dueDate && dueDate !== 'No date' && (
                                     <>
                                         <span>•</span>
-                                        <span className={`flex items-center gap-1 bg-white/50 px-2 py-0.5 rounded-md border border-slate-100 ${status === 'overdue' ? 'text-rose-600 font-bold border-rose-100' : status === 'due_soon' ? 'text-amber-600 font-bold border-amber-100' : ''}`}>
+                                        <span className={`flex items-center gap-1 bg-white/50 dark:bg-zinc-800 px-2 py-0.5 rounded-md border border-slate-100 dark:border-zinc-700 ${status === 'overdue' ? 'text-rose-600 font-bold border-rose-100' : status === 'due_soon' ? 'text-amber-600 font-bold border-amber-100' : ''}`}>
                                             <Clock size={12} /> {dueDate}
                                         </span>
                                     </>
@@ -187,7 +187,7 @@ export function AssignmentRowBase({
                     {/* Middle & Right: Metrics and Actions */}
                     <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6 w-full lg:w-auto shrink-0">
                         {/* Metrics container using flex to avoid squishing text */}
-                        <div className="flex items-center gap-4 sm:gap-6 bg-white/50 px-4 py-2.5 rounded-xl border border-white">
+                        <div className="flex items-center gap-4 sm:gap-6 bg-white/50 dark:bg-zinc-800 px-4 py-2.5 rounded-xl border border-white dark:border-zinc-700">
                             <div className="flex flex-col">
                                 <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-0.5 whitespace-nowrap">{metrics.label1}</span>
                                 <span className="text-base font-bold text-slate-800 tabular-nums font-mono">{metrics.value1}</span>
@@ -220,14 +220,14 @@ export function AssignmentRowBase({
 
                 {/* Footer: Progress */}
                 {(status !== 'completed' && progressPercent > 0) && (
-                    <div className="mt-1 pt-4 border-t border-slate-200/60 flex items-center gap-4">
-                        <div className="h-2 w-full rounded-full bg-slate-200/50 overflow-hidden shadow-inner">
+                    <div className="mt-1 pt-4 border-t border-slate-200/60 dark:border-zinc-700 flex items-center gap-4">
+                        <div className="h-2 w-full rounded-full bg-slate-200/50 dark:bg-zinc-800 overflow-hidden shadow-inner">
                             <div
                                 className={`h-full transition-all duration-500 ease-out shadow-sm ${config.progress}`}
                                 style={{ width: `${progressPercent}%` }}
                             />
                         </div>
-                        <span className="text-[12px] font-bold text-slate-600 tabular-nums font-mono bg-white/60 px-2 py-0.5 rounded-md border border-slate-100">
+                        <span className="text-[12px] font-bold text-slate-600 dark:text-zinc-300 tabular-nums font-mono bg-white/60 dark:bg-zinc-800 px-2 py-0.5 rounded-md border border-slate-100 dark:border-zinc-700">
                             {progressPercent}%
                         </span>
                     </div>

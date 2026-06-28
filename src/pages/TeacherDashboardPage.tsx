@@ -149,7 +149,7 @@ const NavItem = ({
             title={collapsed ? label : undefined}
         >
             {active && (
-                <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[2px] h-6 bg-white/85 rounded-r-full shadow-[0_0_8px_rgba(255,255,255,0.35)]" />
+                <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[2px] h-6 bg-theme-card rounded-r-full shadow-[0_0_8px_rgba(255,255,255,0.35)]" />
             )}
             <span className="shrink-0 transition-transform group-hover:scale-110">{icon}</span>
             {!collapsed && <span className="whitespace-nowrap tracking-tight">{label}</span>}
@@ -184,7 +184,7 @@ const StatCard = ({
     let statusClass = 'text-teal-600 bg-teal-50 border-teal-100';
     if (status === 'warning' || isDown) statusClass = 'text-orange-600 bg-orange-50 border-orange-200';
     if (status === 'info') statusClass = 'text-blue-600 bg-blue-50 border-blue-100';
-    if (status === 'neutral') statusClass = 'text-slate-600 bg-slate-50 border-slate-200';
+    if (status === 'neutral') statusClass = 'text-theme-secondary bg-theme-card border-theme-subtle';
 
     return (
         <DashboardCard variant="canonical" bodyClassName="p-4">
@@ -203,10 +203,10 @@ const StatCard = ({
                     )}
                 </div>
                 <div>
-                    <div className="text-[11px] font-medium text-slate-500 uppercase tracking-widest mb-1.5">
+                    <div className="text-[11px] font-medium text-theme-secondary uppercase tracking-widest mb-1.5">
                         {label}
                     </div>
-                    <div className="text-[30px] leading-none font-semibold text-slate-900 tracking-tight tabular-nums">
+                    <div className="text-[30px] leading-none font-semibold text-theme-primary tracking-tight tabular-nums">
                         {value}
                     </div>
                 </div>
@@ -235,7 +235,7 @@ const StatusBadge = ({ status, tone }: { status?: string | null; tone?: StatusBa
     }
 
     const toneClasses: Record<StatusBadgeTone, string> = {
-        neutral: 'bg-slate-100 text-slate-600 border-slate-200',
+        neutral: 'bg-theme-card text-theme-secondary border-theme-subtle',
         success: 'bg-teal-50 text-teal-700 border-teal-100',
         warning: 'bg-orange-50 text-orange-700 border-orange-200',
         danger: 'bg-red-50 text-red-700 border-red-200',
@@ -274,28 +274,28 @@ const insightMeta: Record<
     overdue_assignment: {
         icon: <Clock size={14} />,
         label: 'Overdue',
-        rowBg: 'bg-white border-[#EAE7DD] hover:border-orange-200 hover:shadow-sm',
+        rowBg: 'bg-theme-card border-theme-subtle hover:border-orange-200 hover:shadow-sm',
         iconBg: 'bg-orange-50',
         iconColor: 'text-orange-600',
     },
     low_scores: {
         icon: <TrendingDown size={14} />,
         label: 'Low scores',
-        rowBg: 'bg-white border-[#EAE7DD] hover:border-orange-200 hover:shadow-sm',
+        rowBg: 'bg-theme-card border-theme-subtle hover:border-orange-200 hover:shadow-sm',
         iconBg: 'bg-orange-50',
         iconColor: 'text-orange-600',
     },
     weak_topic: {
         icon: <AlertCircle size={14} />,
         label: 'Weak topic',
-        rowBg: 'bg-white border-[#EAE7DD] hover:border-orange-200 hover:shadow-sm',
+        rowBg: 'bg-theme-card border-theme-subtle hover:border-orange-200 hover:shadow-sm',
         iconBg: 'bg-orange-50',
         iconColor: 'text-orange-600',
     },
     needs_attention: {
         icon: <UserMinus size={14} />,
         label: 'Needs Attention',
-        rowBg: 'bg-white border-[#EAE7DD] hover:border-red-100 hover:shadow-sm',
+        rowBg: 'bg-theme-card border-theme-subtle hover:border-red-100 hover:shadow-sm',
         iconBg: 'bg-red-50',
         iconColor: 'text-red-600',
     },
@@ -327,7 +327,7 @@ const NeedsAttentionCard = ({
                 className="mt-10 mb-3"
                 title="In your classes"
                 badge={hasInsights ? (
-                    <span className="text-xs font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full shrink-0">
+                    <span className="text-xs font-semibold text-theme-secondary bg-theme-card px-2 py-0.5 rounded-full shrink-0">
                         {insights.length}
                     </span>
                 ) : undefined}
@@ -335,11 +335,11 @@ const NeedsAttentionCard = ({
 
             <div className="space-y-3 relative z-10">
                 {loading ? (
-                    <div className="bg-white/70 p-4 rounded-xl border border-slate-200 flex flex-col gap-2">
+                    <div className="bg-theme-card p-4 rounded-xl border border-theme-subtle flex flex-col gap-2">
                         <SectionSkeleton rows={2} />
                     </div>
                 ) : error ? (
-                    <div className="bg-white/70 p-4 rounded-xl border border-red-100 flex flex-col gap-2">
+                    <div className="bg-theme-card p-4 rounded-xl border border-red-100 flex flex-col gap-2">
                         <p className="text-xs text-red-600">{error}</p>
                         {onRetry && (
                             <button
@@ -380,7 +380,7 @@ const NeedsAttentionCard = ({
                                     <div className="min-w-0 flex-1">
                                         <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
                                             {insight.studentName && (
-                                                <span className="text-xs font-semibold text-slate-900">
+                                                <span className="text-xs font-semibold text-theme-primary">
                                                     {insight.studentName}
                                                 </span>
                                             )}
@@ -393,7 +393,7 @@ const NeedsAttentionCard = ({
                                                 </>
                                             )}
                                             {insight.assignmentTitle && !insight.topicTag && (
-                                                <span className="text-xs font-semibold text-slate-900 truncate">
+                                                <span className="text-xs font-semibold text-theme-primary truncate">
                                                     {insight.assignmentTitle}
                                                 </span>
                                             )}
@@ -403,7 +403,7 @@ const NeedsAttentionCard = ({
                                                 {meta.label}
                                             </span>
                                         </div>
-                                        <p className="text-xs text-slate-600 leading-relaxed">
+                                        <p className="text-xs text-theme-secondary leading-relaxed">
                                             {insight.detail}
                                         </p>
                                         {insight.className && (
@@ -419,7 +419,7 @@ const NeedsAttentionCard = ({
 
                                     </div>
 
-                                    <div className="flex flex-col gap-2 justify-center self-stretch ml-2 pl-3 border-l border-slate-200/80">
+                                    <div className="flex flex-col gap-2 justify-center self-stretch ml-2 pl-3 border-l border-theme-subtle">
                                         {insight.studentId && onDeployFocusCore && pendingBundles.some(b => b.student_id === insight.studentId && b.concept_target === insight.topicTag && b.status === 'pending') && (
                                             <button
                                                 onClick={(e) => { e.stopPropagation(); onDeployFocusCore(insight); }}
@@ -432,7 +432,7 @@ const NeedsAttentionCard = ({
                                         {insight.studentId && (
                                             <button
                                                 onClick={(e) => { e.stopPropagation(); onNudgeStudent(insight); }}
-                                                className="inline-flex items-center justify-center gap-1.5 text-[11px] font-semibold text-teal-700 bg-white border border-teal-200 px-2.5 py-1 rounded-md hover:bg-teal-50 transition-colors"
+                                                className="inline-flex items-center justify-center gap-1.5 text-[11px] font-semibold text-teal-700 bg-theme-card border border-teal-200 px-2.5 py-1 rounded-md hover:bg-teal-50 transition-colors"
                                             >
                                                 <Send size={11} />
                                                 Nudge
@@ -440,7 +440,7 @@ const NeedsAttentionCard = ({
                                         )}
                                         <button
                                             onClick={(e) => { e.stopPropagation(); onInsightClick(insight); }}
-                                            className="inline-flex items-center justify-center px-3 py-1 text-[11px] font-semibold rounded-full border border-teal-200 bg-white text-teal-700 hover:bg-teal-50 transition-all focus:ring-2 focus:ring-teal-500/20 active:scale-95"
+                                            className="inline-flex items-center justify-center px-3 py-1 text-[11px] font-semibold rounded-full border border-teal-200 bg-theme-card text-teal-700 hover:bg-teal-50 transition-all focus:ring-2 focus:ring-teal-500/20 active:scale-95"
                                         >
                                             {insight.type === 'overdue_assignment' ? 'Grade now' : 'View'}
                                         </button>
@@ -452,7 +452,7 @@ const NeedsAttentionCard = ({
                         {hasMore && (
                             <button
                                 onClick={() => setIsExpanded(!isExpanded)}
-                                className="w-full py-2 flex items-center justify-center gap-1.5 text-sm font-medium text-slate-500 hover:text-teal-600 transition-colors"
+                                className="w-full py-2 flex items-center justify-center gap-1.5 text-sm font-medium text-theme-secondary hover:text-teal-600 transition-colors"
                             >
                                 {isExpanded ? (
                                     <>
@@ -1548,7 +1548,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
     if (selectedAssignmentId) {
         return (
-            <div className={`flex bg-[#FDFBF5] font-sans text-slate-900 ${embeddedInShell ? 'min-h-0 flex-1' : 'min-h-screen'}`}>
+            <div className={`flex bg-theme-card font-sans text-theme-primary ${embeddedInShell ? 'min-h-0 flex-1' : 'min-h-screen'}`}>
                 {/* ── Minimal Sidebar for child view ── */}
                 {!embeddedInShell && (
                     <aside className="bg-teal-900 text-teal-50 flex flex-col h-screen sticky top-0 shrink-0 shadow-xl z-20 w-20">
@@ -1562,20 +1562,20 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
                 <main className={`flex-1 flex flex-col overflow-y-auto pb-24 ${embeddedInShell ? 'min-h-0' : 'h-screen'}`}>
                     {/* Header */}
-                    <header className={`h-20 bg-white border-b border-[#EAE7DD] px-8 flex items-center justify-between shrink-0 z-10 ${embeddedInShell ? '' : 'sticky top-0'}`}>
+                    <header className={`h-20 bg-theme-card border-b border-theme-subtle px-8 flex items-center justify-between shrink-0 z-10 ${embeddedInShell ? '' : 'sticky top-0'}`}>
                         <div className="flex items-center gap-4">
                             <button
                                 onClick={() => {
                                     setSelectedAssignmentId(null);
                                     setAssignmentResults(null);
                                 }}
-                                className="flex items-center gap-1.5 px-3 py-2 hover:bg-slate-100 rounded-lg transition-colors text-slate-500 hover:text-slate-700 text-sm font-medium"
+                                className="flex items-center gap-1.5 px-3 py-2 hover:bg-theme-card rounded-lg transition-colors text-theme-secondary hover:text-theme-primary text-sm font-medium"
                             >
                                 <PanelLeftClose size={18} className="rotate-180" />
                                 Back to dashboard
                             </button>
                             <div className="w-px h-5 bg-slate-200" />
-                            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+                            <h1 className="text-2xl font-semibold tracking-tight text-theme-primary">
                                 Assignment Results
                             </h1>
                         </div>
@@ -1585,16 +1585,16 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                     <div className="flex-1 overflow-y-auto p-8 relative">
                         {loadingResults ? (
                             <div className="flex items-center justify-center h-64">
-                                <p className="text-slate-500 font-medium">Loading results...</p>
+                                <p className="text-theme-secondary font-medium">Loading results...</p>
                             </div>
                         ) : assignmentResults ? (
                             <div className="max-w-5xl mx-auto space-y-8">
                                 {/* Assignment Info */}
-                                <div className="bg-white rounded-2xl border border-[#EAE7DD] p-6 shadow-sm">
-                                    <h2 className="text-xl font-semibold tracking-tight text-slate-900 mb-2">
+                                <div className="bg-theme-card rounded-2xl border border-theme-subtle p-6 shadow-sm">
+                                    <h2 className="text-xl font-semibold tracking-tight text-theme-primary mb-2">
                                         {assignmentResults.assignment.title}
                                     </h2>
-                                    <div className="flex items-center gap-6 text-sm text-slate-600">
+                                    <div className="flex items-center gap-6 text-sm text-theme-secondary">
                                         <div className="flex items-center gap-1.5">
                                             <Users size={16} className="text-slate-400" />
                                             {assignmentResults.assignment.className}
@@ -1615,7 +1615,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                         </h3>
                                         <div className="flex flex-wrap gap-2">
                                             {(assignmentResults?.weakTopics || []).map(topic => (
-                                                <span key={topic} className="px-3 py-1 bg-white text-orange-700 rounded-full text-sm font-medium border border-orange-200">
+                                                <span key={topic} className="px-3 py-1 bg-theme-card text-orange-700 rounded-full text-sm font-medium border border-orange-200">
                                                     {topic}
                                                 </span>
                                             ))}
@@ -1624,10 +1624,10 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                 )}
 
                                 {/* Student Results Table */}
-                                <div className="bg-white rounded-2xl border border-[#EAE7DD] shadow-sm overflow-hidden">
-                                    <div className="p-6 border-b border-[#EAE7DD] flex items-center justify-between">
-                                        <h3 className="text-lg font-semibold text-slate-900">Student Progress</h3>
-                                        <div className="text-sm font-medium text-slate-500">
+                                <div className="bg-theme-card rounded-2xl border border-theme-subtle shadow-sm overflow-hidden">
+                                    <div className="p-6 border-b border-theme-subtle flex items-center justify-between">
+                                        <h3 className="text-lg font-semibold text-theme-primary">Student Progress</h3>
+                                        <div className="text-sm font-medium text-theme-secondary">
                                             {assignmentResults.students.filter(s => s.status === 'submitted').length} / {assignmentResults.students.length} Submitted
                                         </div>
                                     </div>
@@ -1639,7 +1639,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                     <div className="overflow-x-auto px-2 sm:px-0">
                                         <table className="min-w-[680px] w-full text-left border-collapse">
                                             <thead>
-                                                <tr className="bg-[#FDFBF5] border-b border-[#EAE7DD] text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                                                <tr className="bg-theme-card border-b border-theme-subtle text-xs font-semibold text-theme-secondary uppercase tracking-wider">
                                                     <th className="px-6 py-4">Student</th>
                                                     <th className="px-6 py-4">Status</th>
                                                     <th className="px-6 py-4">Auth</th>
@@ -1655,9 +1655,9 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                         : null;
                                                     const isReview = authScore !== null && authScore < 75;
                                                     return (
-                                                    <tr key={student.studentId} className="hover:bg-slate-50 transition-colors">
+                                                    <tr key={student.studentId} className="hover:bg-theme-card transition-colors">
                                                         <td className="px-6 py-4">
-                                                            <div className="font-semibold text-slate-900">{student.studentName}</div>
+                                                            <div className="font-semibold text-theme-primary">{student.studentName}</div>
                                                         </td>
                                                         <td className="px-6 py-4">
                                                             <StatusBadge status={student.status} />
@@ -1691,12 +1691,12 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                         </td>
                                                         <td className="px-6 py-4">
                                                             {student.score !== null ? (
-                                                                <span className="font-semibold text-slate-900">{student.score}%</span>
+                                                                <span className="font-semibold text-theme-primary">{student.score}%</span>
                                                             ) : (
                                                                 <span className="text-slate-400">—</span>
                                                             )}
                                                         </td>
-                                                        <td className="px-6 py-4 text-sm text-slate-500">
+                                                        <td className="px-6 py-4 text-sm text-theme-secondary">
                                                             {new Date(student.updatedAt).toLocaleDateString()}
                                                         </td>
                                                     </tr>
@@ -1722,7 +1722,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     }
 
     return (
-        <div className="flex h-screen w-full bg-slate-50 overflow-hidden font-sans text-slate-900">
+        <div className="flex h-screen w-full bg-theme-card overflow-hidden font-sans text-theme-primary">
             {/* Demo banner & Role Switcher – only shown in demo mode */}
             {!embeddedInShell && isDemo && (
                 <>
@@ -1771,14 +1771,14 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                         >
                     {/* Logo & Close toggle */}
                     <div className={`h-24 flex items-center border-b ${sidebarTheme.headerBorder} px-8 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
-                        <Link to="/" className="flex items-center text-slate-900 hover:text-slate-950 transition-colors overflow-hidden shrink-0">
+                        <Link to="/" className="flex items-center text-theme-primary hover:text-slate-950 transition-colors overflow-hidden shrink-0">
                             <EloraLogo className="w-10 h-10 text-current drop-shadow-sm transition-transform hover:scale-105" withWordmark={isSidebarOpen} />
                         </Link>
 
                         {/* Mobile close toggle */}
                         <button
                             onClick={() => setIsMobileMenuOpen(false)}
-                            className="md:hidden p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all"
+                            className="md:hidden p-2 text-theme-secondary hover:text-theme-primary hover:bg-theme-card rounded-xl transition-all"
                             title="Close menu"
                         >
                             <X size={22} />
@@ -1788,7 +1788,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                         {isSidebarOpen && (
                             <button
                                 onClick={() => setIsSidebarOpen(false)}
-                                className="hidden md:flex items-center justify-center p-2.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
+                                className="hidden md:flex items-center justify-center p-2.5 text-theme-secondary hover:text-theme-primary hover:bg-theme-card rounded-lg transition-colors"
                                 title="Collapse sidebar"
                             >
                                 <PanelLeftClose size={20} />
@@ -1882,7 +1882,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                         {!isSidebarOpen && (
                             <button
                                 onClick={() => setIsSidebarOpen(true)}
-                                className="flex items-center justify-center w-full p-2.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors mb-2"
+                                className="flex items-center justify-center w-full p-2.5 text-theme-secondary hover:text-theme-primary hover:bg-theme-card rounded-lg transition-colors mb-2"
                                 title="Open sidebar"
                             >
                                 <PanelLeftOpen size={20} />
@@ -1926,7 +1926,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 </div>)}
 
                 {/* MAIN CONTENT AREA - Handles the Y-axis scroll */}
-                <main className="flex-1 h-full overflow-y-auto relative scroll-smooth bg-[#F8FAFC]">
+                <main className="flex-1 h-full overflow-y-auto relative scroll-smooth bg-theme-card">
                     <div className="w-full min-h-full pb-32">
                     {!embeddedInShell && (
                         <DashboardHeader
@@ -1976,18 +1976,18 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                         {activeTab === 'dashboard' ? (
                             <div className="space-y-4">
                                 {!loading && myClasses.length === 0 ? (
-                                    <div className="flex flex-col items-center justify-center py-20 px-4 bg-white/50 backdrop-blur border border-slate-200 rounded-2xl p-12 text-center shadow-sm relative overflow-hidden mt-6">
+                                    <div className="flex flex-col items-center justify-center py-20 px-4 bg-theme-card backdrop-blur border border-theme-subtle rounded-2xl p-12 text-center shadow-sm relative overflow-hidden mt-6">
                                         <div className="absolute inset-0 bg-[url('/noise.png')] opacity-5 mix-blend-overlay"></div>
                                         <div className="relative z-10 max-w-lg mx-auto flex flex-col items-center">
                                             <div className="w-20 h-20 bg-teal-500/10 border border-teal-500/20 rounded-2xl rotate-3 flex items-center justify-center mb-8 shadow-sm">
-                                                <div className="w-16 h-16 bg-white rounded-xl -rotate-6 flex items-center justify-center shadow-md">
+                                                <div className="w-16 h-16 bg-theme-card rounded-xl -rotate-6 flex items-center justify-center shadow-md">
                                                     <Sparkles className="w-8 h-8 text-teal-600" />
                                                 </div>
                                             </div>
-                                            <h2 className="text-[2rem] font-serif tracking-tight text-slate-900 mb-4 leading-tight">
+                                            <h2 className="text-[2rem] font-serif tracking-tight text-theme-primary mb-4 leading-tight">
                                                 A blank canvas.
                                             </h2>
-                                            <p className="text-slate-500 mb-10 text-[15px] max-w-md">
+                                            <p className="text-theme-secondary mb-10 text-[15px] max-w-md">
                                                 We haven't found any active classes yet. Summon Elora to instantly scaffold your curriculum, draft assignments, and set up your term.
                                             </p>
                                             <button 
@@ -2003,12 +2003,12 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                     <>
                                         {/* ── [Row 0] Hero & Quick Pulse ── */}
                                         <div className="bg-[#2D6A6A] rounded-3xl px-5 md:px-6 py-5 md:py-6 relative overflow-hidden shadow-lg border border-[#2D6A6A] min-h-[180px]">
-                                            <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-white/5 rounded-full -translate-y-1/2 translate-x-1/4 blur-3xl opacity-40" />
+                                            <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-theme-card rounded-full -translate-y-1/2 translate-x-1/4 blur-3xl opacity-40" />
                                             <div className="absolute bottom-0 left-0 w-48 h-48 bg-teal-400/10 rounded-full translate-y-1/2 -translate-x-1/4 blur-2xl opacity-40" />
 
                                     <div className="relative z-10 flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between h-full">
                                         <div className="min-w-0">
-                                            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-semibold bg-white/10 text-white/90 mb-2 border border-white/20 uppercase tracking-[0.2em] w-fit">
+                                            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-semibold bg-theme-card text-white/90 mb-2 border border-white/20 uppercase tracking-[0.2em] w-fit">
                                                 <Users size={12} className="text-teal-200" />
                                                 <span>{myClasses.length} Active Classes</span>
                                             </div>
@@ -2033,7 +2033,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                             </button>
                                             <button
                                                 onClick={() => document.getElementById('classes-section')?.scrollIntoView({ behavior: 'smooth' })}
-                                                className="px-4 py-2 bg-white/10 text-white border border-white/20 rounded-xl font-semibold text-sm hover:bg-white/20 active:scale-95 transition-all backdrop-blur-md inline-flex items-center gap-2"
+                                                className="px-4 py-2 bg-theme-card text-white border border-white/20 rounded-xl font-semibold text-sm hover:bg-theme-card active:scale-95 transition-all backdrop-blur-md inline-flex items-center gap-2"
                                             >
                                                 <Users size={16} />
                                                 Manage Classes
@@ -2047,15 +2047,15 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                     <DashboardCard variant="canonical" bodyClassName="px-4 py-2.5">
                                         <div className="flex items-start justify-between gap-4">
                                             <div className="min-w-0">
-                                                <h3 className="text-sm font-semibold text-slate-800">Welcome to Elora</h3>
-                                                <p className="mt-1 text-xs text-slate-600">
+                                                <h3 className="text-sm font-semibold text-theme-primary">Welcome to Elora</h3>
+                                                <p className="mt-1 text-xs text-theme-secondary">
                                                     To get the most out of your dashboard, start with one of these quick steps.
                                                 </p>
                                             </div>
                                             <button
                                                 onClick={handleDismissWelcome}
                                                 aria-label="Dismiss welcome strip"
-                                                className="shrink-0 text-xs font-semibold text-slate-500 hover:text-slate-700 transition-colors"
+                                                className="shrink-0 text-xs font-semibold text-theme-secondary hover:text-theme-primary transition-colors"
                                                 title="Dismiss welcome"
                                             >
                                                 Dismiss
@@ -2074,7 +2074,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                         <div className="p-3.5 bg-teal-50/20">
                                                             <div className="flex items-start justify-between gap-3">
                                                                 <div>
-                                                                    <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Students needing support</p>
+                                                                    <p className="text-[11px] font-medium uppercase tracking-widest text-theme-secondary">Students needing support</p>
                                                                     <div className="mt-2 flex items-center gap-2">
                                                                         <span className="text-[40px] leading-none font-semibold text-teal-700 tabular-nums">
                                                                             {classHealth.studentsNeedingSupport}
@@ -2096,7 +2096,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                                 </div>
                                                             </div>
                                                             {classHealth.studentsNeedingSupport === 0 && (
-                                                                <p className="mt-3 text-sm text-slate-600">All tracked students are currently on track.</p>
+                                                                <p className="mt-3 text-sm text-theme-secondary">All tracked students are currently on track.</p>
                                                             )}
                                                         </div>
                                                         {classHealth.studentsNeedingSupport > 0 && (
@@ -2110,19 +2110,19 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     </DashboardCard>
 
                                                     <DashboardCard variant="canonical" bodyClassName="p-3.5">
-                                                        <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Class status</p>
+                                                        <p className="text-[11px] font-medium uppercase tracking-widest text-theme-secondary">Class status</p>
                                                         <div className="mt-2">
                                                             <StatusBadge status={classHealth.status} />
                                                         </div>
-                                                        <p className="mt-2 text-sm text-slate-600">{classHealth.className}</p>
+                                                        <p className="mt-2 text-sm text-theme-secondary">{classHealth.className}</p>
                                                     </DashboardCard>
 
                                                     <DashboardCard variant="canonical" className="sm:col-span-2" bodyClassName="p-3.5">
-                                                        <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Top struggle topic</p>
-                                                        <p className="mt-2 text-base font-semibold text-slate-900">
+                                                        <p className="text-[11px] font-medium uppercase tracking-widest text-theme-secondary">Top struggle topic</p>
+                                                        <p className="mt-2 text-base font-semibold text-theme-primary">
                                                             {classHealth.topStruggleTopic ?? 'No major topic risk'}
                                                         </p>
-                                                        <p className="mt-1 text-xs text-slate-500">14 of 32 students scoring below 50%</p>
+                                                        <p className="mt-1 text-xs text-theme-secondary">14 of 32 students scoring below 50%</p>
                                                     </DashboardCard>
                                                 </div>
 
@@ -2186,7 +2186,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                 bodyClassName="p-3.5"
                                             >
                                                 <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
-                                                    <h2 className="text-[18px] lg:text-[20px] font-semibold text-slate-900 tracking-tight">
+                                                    <h2 className="text-[18px] lg:text-[20px] font-semibold text-theme-primary tracking-tight">
                                                         Upcoming {upcomingAssignments.length > 0 && <span className="text-slate-400 font-normal">· {upcomingAssignments.length}</span>}
                                                     </h2>
                                                     <div className="flex items-center gap-2 ml-auto">
@@ -2204,13 +2204,13 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                 </div>
 
                                                 {/* Slim Filter Bar */}
-                                                <div className="flex flex-wrap items-center gap-2 mb-4 bg-[#FDFBF5] p-2 rounded-xl border border-[#EAE7DD] text-sm">
-                                                    <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider px-2">Filters:</div>
+                                                <div className="flex flex-wrap items-center gap-2 mb-4 bg-theme-card p-2 rounded-xl border border-theme-subtle text-sm">
+                                                    <div className="text-xs font-semibold text-theme-secondary uppercase tracking-wider px-2">Filters:</div>
 
                                                     <select
                                                         value={statusFilter}
                                                         onChange={(e) => setStatusFilter(e.target.value)}
-                                                        className="bg-white border border-[#EAE7DD] rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 font-medium text-slate-700"
+                                                        className="bg-theme-card border border-theme-subtle rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 font-medium text-theme-primary"
                                                     >
                                                         <option value="all">All Statuses</option>
                                                         <option value="needs_attention">Needs Attention</option>
@@ -2221,7 +2221,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     <select
                                                         value={classFilter}
                                                         onChange={(e) => setClassFilter(e.target.value)}
-                                                        className="bg-white border border-[#EAE7DD] rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 font-medium text-slate-700"
+                                                        className="bg-theme-card border border-theme-subtle rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 font-medium text-theme-primary"
                                                     >
                                                         <option value="all">All Classes</option>
                                                         {(availableClasses || []).map(cls => (
@@ -2232,7 +2232,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     {(statusFilter !== 'all' || classFilter !== 'all') && (
                                                         <button
                                                             onClick={() => { setStatusFilter('all'); setClassFilter('all'); }}
-                                                            className="text-xs font-semibold text-slate-500 hover:text-slate-800 ml-auto px-2 transition-colors"
+                                                            className="text-xs font-semibold text-theme-secondary hover:text-theme-primary ml-auto px-2 transition-colors"
                                                         >
                                                             Clear filters
                                                         </button>
@@ -2245,17 +2245,17 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     <div className="space-y-3">
                                                         {/* Local state-driven assignments (newly created) */}
                                                         {assignments.map((task) => (
-                                                            <div key={task.id} className="group flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-3.5 rounded-[14px] border border-transparent hover:border-slate-200/60 bg-transparent hover:bg-slate-50/50 transition-all cursor-pointer">
+                                                            <div key={task.id} className="group flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-3.5 rounded-[14px] border border-transparent hover:border-theme-subtle bg-transparent hover:bg-theme-card transition-all cursor-pointer">
     <div className="flex items-center gap-3.5 min-w-0">
-        <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm border bg-slate-50/50 border-slate-100/50 text-slate-500">
+        <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm border bg-theme-card border-theme-subtle/50 text-theme-secondary">
             <FileText size={18} />
         </div>
         <div className="min-w-0">
-            <h3 className="text-[14px] font-bold text-slate-800 truncate group-hover:text-teal-700 transition-colors">
+            <h3 className="text-[14px] font-bold text-theme-primary truncate group-hover:text-teal-700 transition-colors">
                 {task.title}
             </h3>
-            <div className="flex items-center gap-2 mt-0.5 text-[12px] font-medium text-slate-500 truncate">
-                <span className="text-slate-700">{task.class}</span>
+            <div className="flex items-center gap-2 mt-0.5 text-[12px] font-medium text-theme-secondary truncate">
+                <span className="text-theme-primary">{task.class}</span>
                 <span className="text-slate-300">•</span>
                 <span className="flex items-center gap-1">
                     <Clock size={10} /> {task.due}
@@ -2265,7 +2265,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     </div>
     <div className="flex items-center gap-3 shrink-0 text-right pl-2">
         <span className="px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-teal-50 text-teal-700 border border-teal-100">{task.difficulty} • {task.xp} XP</span>
-        <div className="px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-widest bg-slate-100 text-slate-600">Active</div>
+        <div className="px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-widest bg-theme-card text-theme-secondary">Active</div>
     </div>
 </div>
                                                         ))}
@@ -2280,17 +2280,17 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                                 const progress = item.total > 0 ? Math.round((item.submitted / item.total) * 100) : 0;
 
                                                                 return (
-                                                                    <div key={item.id} onClick={() => handleViewAssignment(item.id)} className="group flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-3.5 rounded-[14px] border border-transparent hover:border-slate-200/60 bg-transparent hover:bg-slate-50/50 transition-all cursor-pointer">
+                                                                    <div key={item.id} onClick={() => handleViewAssignment(item.id)} className="group flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-3.5 rounded-[14px] border border-transparent hover:border-theme-subtle bg-transparent hover:bg-theme-card transition-all cursor-pointer">
     <div className="flex items-center gap-3.5 min-w-0">
-        <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm border ${statusType === 'overdue' ? 'bg-rose-50/50 border-rose-100/50 text-rose-600' : statusType === 'due_soon' ? 'bg-amber-50/50 border-amber-100/50 text-amber-600' : 'bg-slate-50/50 border-slate-100/50 text-slate-500'}`}>
+        <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm border ${statusType === 'overdue' ? 'bg-rose-50/50 border-rose-100/50 text-rose-600' : statusType === 'due_soon' ? 'bg-amber-50/50 border-amber-100/50 text-amber-600' : 'bg-theme-card border-theme-subtle/50 text-theme-secondary'}`}>
             <FileText size={18} />
         </div>
         <div className="min-w-0">
-            <h3 className="text-[14px] font-bold text-slate-800 truncate group-hover:text-teal-700 transition-colors">
+            <h3 className="text-[14px] font-bold text-theme-primary truncate group-hover:text-teal-700 transition-colors">
                 {item.title}
             </h3>
-            <div className="flex items-center gap-2 mt-0.5 text-[12px] font-medium text-slate-500 truncate">
-                <span className="text-slate-700">{item.class}</span>
+            <div className="flex items-center gap-2 mt-0.5 text-[12px] font-medium text-theme-secondary truncate">
+                <span className="text-theme-primary">{item.class}</span>
                 <span className="text-slate-300">•</span>
                 <span className={`flex items-center gap-1 ${statusType === 'overdue' ? 'text-rose-600' : statusType === 'due_soon' ? 'text-amber-600' : ''}`}>
                     <Clock size={10} /> {item.due !== 'No date' ? item.due : 'No date'}
@@ -2301,9 +2301,9 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     <div className="flex items-center gap-4 shrink-0 text-right pl-2">
         <div className="hidden xs:block">
             <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-0.5">Submitted</div>
-            <div className="text-[13px] font-bold text-slate-700 tabular-nums font-mono">{item.submitted}/{item.total}</div>
+            <div className="text-[13px] font-bold text-theme-primary tabular-nums font-mono">{item.submitted}/{item.total}</div>
         </div>
-        <div className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-widest ${statusType === 'overdue' ? 'bg-rose-50 text-rose-600' : statusType === 'due_soon' ? 'bg-amber-50 text-amber-600' : 'bg-slate-100 text-slate-600'}`}>
+        <div className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-widest ${statusType === 'overdue' ? 'bg-rose-50 text-rose-600' : statusType === 'due_soon' ? 'bg-amber-50 text-amber-600' : 'bg-theme-card text-theme-secondary'}`}>
             {statusType === 'overdue' ? 'Overdue' : statusType === 'due_soon' ? 'Due Soon' : 'Active'}
         </div>
     </div>
@@ -2376,19 +2376,19 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                     <div className="xl:col-span-2 flex flex-col gap-6">
 
                                         {/* My Classes table */}
-                                        <section className="bg-white dark:bg-[var(--elora-surface-main)] rounded-2xl border border-[#EAE7DD] dark:border-[var(--elora-border-subtle)] shadow-sm overflow-hidden transition-colors duration-300">
-                                            <div className="p-5 lg:p-6 border-b border-[#EAE7DD] dark:border-[var(--elora-border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors duration-300">
-                                                <h2 className="text-[18px] lg:text-[20px] font-semibold text-slate-900 dark:text-[var(--elora-text-strong)] tracking-tight transition-colors duration-300">
+                                        <section className="bg-theme-card dark:bg-[var(--elora-surface-main)] rounded-2xl border border-theme-subtle dark:border-[var(--elora-border-subtle)] shadow-sm overflow-hidden transition-colors duration-300">
+                                            <div className="p-5 lg:p-6 border-b border-theme-subtle dark:border-[var(--elora-border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors duration-300">
+                                                <h2 className="text-[18px] lg:text-[20px] font-semibold text-theme-primary dark:text-[var(--elora-text-strong)] tracking-tight transition-colors duration-300">
                                                     My Classes
                                                 </h2>
-                                                <div className="flex items-center gap-2 bg-[#FDFBF5] dark:bg-[var(--elora-surface-alt)] p-1 rounded-lg border border-[#EAE7DD] dark:border-[var(--elora-border-subtle)] transition-colors duration-300">
+                                                <div className="flex items-center gap-2 bg-theme-card dark:bg-[var(--elora-surface-alt)] p-1 rounded-lg border border-theme-subtle dark:border-[var(--elora-border-subtle)] transition-colors duration-300">
                                                     {['Weekly', 'Monthly', 'Overall'].map((f) => (
                                                         <button
                                                             key={f}
                                                             onClick={() => setFilter(f)}
                                                             className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${filter === f
-                                                                ? 'bg-white dark:bg-[var(--elora-surface-main)] text-slate-900 dark:text-[var(--elora-text-strong)] shadow-sm border border-[#EAE7DD] dark:border-[var(--elora-border-subtle)]'
-                                                                : 'text-slate-500 dark:text-[var(--elora-text-muted)] hover:text-slate-700 dark:hover:text-[var(--elora-text-strong)]'
+                                                                ? 'bg-theme-card dark:bg-[var(--elora-surface-main)] text-theme-primary dark:text-[var(--elora-text-strong)] shadow-sm border border-theme-subtle dark:border-[var(--elora-border-subtle)]'
+                                                                : 'text-theme-secondary dark:text-[var(--elora-text-muted)] hover:text-theme-primary dark:hover:text-[var(--elora-text-strong)]'
                                                                 }`}
                                                         >
                                                             {f}
@@ -2406,7 +2406,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     />
                                                 </div>
                                             ) : (
-                                                <div className="p-5 bg-[#FDFBF5]/30 dark:bg-transparent transition-colors duration-300">
+                                                <div className="p-5 bg-theme-card/30 dark:bg-transparent transition-colors duration-300">
                                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                         {(myClasses || []).map(cls => (
                                                             <ClassSummaryCard
@@ -2419,11 +2419,11 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                                 onEnter={() => handleViewRosterClick(cls.id)}
                                                                 metaPrimaryNode={
                                                                     <div className="flex flex-col gap-2">
-                                                                        <div className="flex items-center gap-2 text-[13px] text-slate-600 font-medium">
+                                                                        <div className="flex items-center gap-2 text-[13px] text-theme-secondary font-medium">
                                                                             <Users size={16} className="text-teal-600" />
                                                                             <span>{cls.studentsCount} Students</span>
                                                                         </div>
-                                                                        <div className="flex items-center gap-2 text-[13px] text-slate-600 font-medium">
+                                                                        <div className="flex items-center gap-2 text-[13px] text-theme-secondary font-medium">
                                                                             <FileText size={16} className="text-teal-600" />
                                                                             <span>{cls.activeAssignments || 0} Active Assignments</span>
                                                                         </div>
@@ -2432,7 +2432,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                                 metaSecondaryNode={
                                                                     <div className="flex items-center gap-1.5">
                                                                         <span>Code:</span>
-                                                                        <span className="font-mono bg-slate-100 text-slate-700 font-semibold px-1.5 py-0.5 rounded tracking-wider">
+                                                                        <span className="font-mono bg-theme-card text-theme-primary font-semibold px-1.5 py-0.5 rounded tracking-wider">
                                                                             {cls.joinCode || '...'}
                                                                         </span>
                                                                     </div>
@@ -2471,7 +2471,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                             }
                                             bodyClassName="px-4 py-3"
                                         >
-                                            <p className="text-xs text-slate-600 font-medium">
+                                            <p className="text-xs text-theme-secondary font-medium">
                                                 New: A calmer <span className="italic">Our Story</span> page and a smarter parent AI assistant experience.
                                             </p>
                                         </DashboardCard>
@@ -2491,7 +2491,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                             </div>) : activeTab === 'classes' ? (
                                 <div id="classes-section" className="flex flex-col gap-6">
                                     <div className="flex items-center justify-between mb-2">
-                                        <h2 className="text-xl font-semibold text-slate-900 tracking-tight">Manage Classes</h2>
+                                        <h2 className="text-xl font-semibold text-theme-primary tracking-tight">Manage Classes</h2>
                                         <button
                                             onClick={() => setShowCreateClass(true)}
                                             className="flex items-center gap-2 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-medium text-sm transition-colors shadow-sm"
@@ -2502,11 +2502,11 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
                                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                                         {loading ? (
-                                            <div className="col-span-full bg-white rounded-2xl border border-[#EAE7DD] p-6">
+                                            <div className="col-span-full bg-theme-card rounded-2xl border border-theme-subtle p-6">
                                                 <SectionSkeleton rows={3} />
                                             </div>
                                         ) : myClasses.length === 0 ? (
-                                            <div className="col-span-full py-4 bg-white rounded-2xl border border-[#EAE7DD] border-dashed">
+                                            <div className="col-span-full py-4 bg-theme-card rounded-2xl border border-theme-subtle border-dashed">
                                                 <SectionEmpty
                                                     headline="No classes yet"
                                                     detail='Click "Create New Class" to set up your first class and share the join code with students.'
@@ -2524,11 +2524,11 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     onEnter={() => handleViewRosterClick(cls.id)}
                                                     metaPrimaryNode={
                                                         <div className="flex flex-col gap-2">
-                                                            <div className="flex items-center gap-2 text-[13px] text-slate-600 font-medium">
+                                                            <div className="flex items-center gap-2 text-[13px] text-theme-secondary font-medium">
                                                                 <Users size={16} className="text-teal-600" />
                                                                 <span>{cls.studentsCount} Students</span>
                                                             </div>
-                                                            <div className="flex items-center gap-2 text-[13px] text-slate-600 font-medium">
+                                                            <div className="flex items-center gap-2 text-[13px] text-theme-secondary font-medium">
                                                                 <FileText size={16} className="text-teal-600" />
                                                                 <span>{cls.activeAssignments || 0} Active Assignments</span>
                                                             </div>
@@ -2537,7 +2537,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     metaSecondaryNode={
                                                         <div className="flex items-center gap-1.5">
                                                             <span>Code:</span>
-                                                            <span className="font-mono bg-slate-100 text-slate-700 font-semibold px-1.5 py-0.5 rounded tracking-wider">
+                                                            <span className="font-mono bg-theme-card text-theme-primary font-semibold px-1.5 py-0.5 rounded tracking-wider">
                                                                 {cls.joinCode || '...'}
                                                             </span>
                                                         </div>
@@ -2551,7 +2551,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                 <div className={isDemo ? 'space-y-3' : 'space-y-8'}>
                                     <div className="mb-8 space-y-6">
                                         <div className="flex flex-wrap items-center justify-between gap-4">
-                                            <h2 className={isDemo ? 'text-xl font-bold text-slate-900 tracking-tight' : 'text-[30px] font-bold leading-tight tracking-tight text-slate-900'}>Review All Assignments</h2>
+                                            <h2 className={isDemo ? 'text-xl font-bold text-theme-primary tracking-tight' : 'text-[30px] font-bold leading-tight tracking-tight text-theme-primary'}>Review All Assignments</h2>
 
                                             <div className="relative inline-flex items-center gap-2">
                                                 <button
@@ -2560,7 +2560,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     className={`inline-flex h-10 w-10 items-center justify-center rounded-lg border transition-all duration-200 ${
                                                         isReviewFilterMenuOpen 
                                                             ? 'border-teal-200 bg-teal-50 text-teal-700' 
-                                                            : 'border-slate-200/70 bg-white text-slate-600 hover:-translate-y-[1px] hover:border-slate-300 hover:text-slate-900'
+                                                            : 'border-theme-subtle bg-theme-card text-theme-secondary hover:-translate-y-[1px] hover:border-slate-300 hover:text-theme-primary'
                                                     }`}
                                                     aria-label="Toggle assignment filters"
                                                     title="Filters"
@@ -2583,13 +2583,13 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                     <div className="grid grid-cols-1 gap-6 items-start">
                                         <section>
                                             {reviewLoading ? (
-                                                <div className={isDemo ? 'rounded-xl border border-[#E2E8F0] bg-white shadow-none p-6' : 'rounded-xl border border-[#E2E8F0] bg-white shadow-none p-6'}>
+                                                <div className={isDemo ? 'rounded-xl border border-[#E2E8F0] bg-theme-card shadow-none p-6' : 'rounded-xl border border-[#E2E8F0] bg-theme-card shadow-none p-6'}>
                                                     <SectionSkeleton rows={4} />
                                                 </div>
                                             ) : filteredReviewItems.length === 0 ? (
-                                                <div className={isDemo ? 'rounded-xl border border-[#E2E8F0] bg-white shadow-none p-10 text-center' : 'rounded-xl border border-[#E2E8F0] bg-white shadow-none p-10 text-center'}>
-                                                    <h3 className="text-lg font-semibold tracking-tight text-slate-900">No assignments match these filters</h3>
-                                                    <p className="mt-2 text-sm text-slate-500">Try another filter, or create a new assignment to populate this review queue.</p>
+                                                <div className={isDemo ? 'rounded-xl border border-[#E2E8F0] bg-theme-card shadow-none p-10 text-center' : 'rounded-xl border border-[#E2E8F0] bg-theme-card shadow-none p-10 text-center'}>
+                                                    <h3 className="text-lg font-semibold tracking-tight text-theme-primary">No assignments match these filters</h3>
+                                                    <p className="mt-2 text-sm text-theme-secondary">Try another filter, or create a new assignment to populate this review queue.</p>
                                                     <button
                                                         onClick={() => {
                                                             navigate(`${assignmentsPath}/new`);
@@ -2633,16 +2633,16 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         
                                                     )}
 
-                                                    <div className="rounded-full border border-slate-200 bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.04),_0_8px_20px_rgba(15,23,42,0.06)]">
+                                                    <div className="rounded-full border border-theme-subtle bg-theme-card px-3 py-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.04),_0_8px_20px_rgba(15,23,42,0.06)]">
                                                         <label className="relative flex items-center">
                                                             <Search size={14} strokeWidth={1.5} className="pointer-events-none absolute left-3 text-slate-400" />
                                                             <input
                                                                 value={reviewSearchQuery}
                                                                 onChange={(event) => setReviewSearchQuery(event.target.value)}
                                                                 placeholder="Search assignments, classes, topics, status, or due date"
-                                                                className="h-10 w-full rounded-full bg-transparent pl-8 pr-16 text-sm text-slate-700 outline-none placeholder:text-slate-400"
+                                                                className="h-10 w-full rounded-full bg-transparent pl-8 pr-16 text-sm text-theme-primary outline-none placeholder:text-slate-400"
                                                             />
-                                                            <kbd className="pointer-events-none absolute right-2 inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold font-mono text-slate-400">
+                                                            <kbd className="pointer-events-none absolute right-2 inline-flex items-center rounded-md border border-theme-subtle bg-theme-card px-1.5 py-0.5 text-[10px] font-semibold font-mono text-slate-400">
                                                                 Ctrl+K
                                                             </kbd>
                                                         </label>
@@ -2650,10 +2650,10 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
                                                     {!isDemo && (
                                                         <div className="flex items-center justify-between px-1">
-                                                            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
+                                                            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-theme-secondary">
                                                                 {reviewStatusFilter === 'all' ? 'All assignments' : reviewStatusFilter === 'due_soon' ? 'Due soon' : reviewStatusFilter === 'overdue' ? 'Priority queue' : 'Closed assignments'}
                                                             </p>
-                                                            <p className="text-xs font-medium text-slate-500 tabular-nums font-mono [font-family:'JetBrains_Mono','Geist_Mono',ui-monospace,SFMono-Regular,Menlo,monospace]">
+                                                            <p className="text-xs font-medium text-theme-secondary tabular-nums font-mono [font-family:'JetBrains_Mono','Geist_Mono',ui-monospace,SFMono-Regular,Menlo,monospace]">
                                                                 {filteredReviewItems.length} shown
                                                             </p>
                                                         </div>
@@ -2747,7 +2747,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                             <div className="space-y-8 pb-10">
                                                                 {overdueItems.length > 0 && (
                                                                     <div className="space-y-4">
-                                                                        <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-rose-600 border-b border-slate-100 pb-2 flex items-center gap-2">
+                                                                        <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-rose-600 border-b border-theme-subtle pb-2 flex items-center gap-2">
                                                                             <AlertCircle size={16} /> Needs Attention
                                                                         </h3>
                                                                         <div className="space-y-3">{(overdueItems || []).map(renderAssignment)}</div>
@@ -2755,7 +2755,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                                 )}
                                                                 {dueSoonItems.length > 0 && (
                                                                     <div className="space-y-4">
-                                                                        <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-amber-600 border-b border-slate-100 pb-2 flex items-center gap-2">
+                                                                        <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-amber-600 border-b border-theme-subtle pb-2 flex items-center gap-2">
                                                                             <Clock size={16} /> Due Soon
                                                                         </h3>
                                                                         <div className="space-y-3">{(dueSoonItems || []).map(renderAssignment)}</div>
@@ -2763,7 +2763,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                                 )}
                                                                 {activeItems.length > 0 && (
                                                                     <div className="space-y-4">
-                                                                        <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-teal-700 border-b border-slate-100 pb-2 flex items-center gap-2">
+                                                                        <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-teal-700 border-b border-theme-subtle pb-2 flex items-center gap-2">
                                                                             <FileText size={16} /> Active Assignments
                                                                         </h3>
                                                                         <div className="space-y-3">{(activeItems || []).map(renderAssignment)}</div>
@@ -2771,17 +2771,17 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                                 )}
                                                                 {completedItems.length > 0 && (
                                                                     <div className="space-y-4">
-                                                                        <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-emerald-600 border-b border-slate-100 pb-2 flex items-center gap-2">
+                                                                        <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-emerald-600 border-b border-theme-subtle pb-2 flex items-center gap-2">
                                                                             <CheckCircle2 size={16} /> Completed
                                                                         </h3>
                                                                         <div className="space-y-3">{(completedItems || []).map(renderAssignment)}</div>
                                                                     </div>
                                                                 )}
                                                                 {currentItems.length === 0 && (
-                                                                    <div className="py-12 text-center border-2 border-dashed border-slate-200 rounded-2xl bg-slate-50 flex flex-col items-center justify-center space-y-3">
+                                                                    <div className="py-12 text-center border-2 border-dashed border-theme-subtle rounded-2xl bg-theme-card flex flex-col items-center justify-center space-y-3">
                                                                         <FileText size={48} className="text-slate-300" />
-                                                                        <h3 className="text-lg font-bold text-slate-700">No assignments found</h3>
-                                                                        <p className="text-sm text-slate-500 max-w-sm mx-auto">
+                                                                        <h3 className="text-lg font-bold text-theme-primary">No assignments found</h3>
+                                                                        <p className="text-sm text-theme-secondary max-w-sm mx-auto">
                                                                             There are no assignments matching your current filter criteria.
                                                                         </p>
                                                                     </div>
@@ -2829,10 +2829,10 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                             <div className="grid grid-cols-1 xl:grid-cols-[320px_minmax(0,1fr)] gap-6 items-start">
                                                 <aside className="space-y-6 xl:sticky xl:top-6">
                                                     <DashboardCard variant="canonical" className="overflow-hidden" bodyClassName="p-0">
-                                                        <div className="border-b border-slate-100 px-4 py-3 flex items-start justify-between gap-4">
+                                                        <div className="border-b border-theme-subtle px-4 py-3 flex items-start justify-between gap-4">
                                                             <div>
-                                                                <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Workspace</p>
-                                                                <h3 className="mt-1 text-lg font-semibold tracking-tight text-slate-900">Upcoming</h3>
+                                                                <p className="text-[11px] font-medium uppercase tracking-widest text-theme-secondary">Workspace</p>
+                                                                <h3 className="mt-1 text-lg font-semibold tracking-tight text-theme-primary">Upcoming</h3>
                                                             </div>
                                                             <button
                                                                 onClick={() => setClassroomActiveTab('classwork')}
@@ -2850,17 +2850,17 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                                     return (
                                                                         <div
                                                                             key={assignment.id}
-                                                                            className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5 shadow-sm"
+                                                                            className="rounded-2xl border border-theme-subtle bg-theme-card p-3.5 shadow-sm"
                                                                         >
                                                                             <div className="flex items-start justify-between gap-3">
                                                                                 <div className="min-w-0">
-                                                                                    <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-slate-500">
+                                                                                    <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-theme-secondary">
                                                                                         {assignment.status}
                                                                                     </p>
-                                                                                    <h4 className="mt-1 truncate text-sm font-semibold tracking-tight text-slate-900">
+                                                                                    <h4 className="mt-1 truncate text-sm font-semibold tracking-tight text-theme-primary">
                                                                                         {assignment.title}
                                                                                     </h4>
-                                                                                    <p className={`mt-1 text-sm ${isOverdue ? 'font-semibold text-[#9F1239]' : 'text-slate-600'}`}>
+                                                                                    <p className={`mt-1 text-sm ${isOverdue ? 'font-semibold text-[#9F1239]' : 'text-theme-secondary'}`}>
                                                                                         {isOverdue ? dueText : `Due ${dueText}`}
                                                                                     </p>
                                                                                 </div>
@@ -2870,16 +2870,16 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                                     );
                                                                 })
                                                             ) : (
-                                                                <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-4">
-                                                                    <p className="text-sm font-medium text-slate-700">Nothing due yet.</p>
-                                                                    <p className="mt-1 text-sm text-slate-500">Create a classwork item to populate this queue.</p>
+                                                                <div className="rounded-2xl border border-dashed border-theme-subtle bg-theme-card p-4">
+                                                                    <p className="text-sm font-medium text-theme-primary">Nothing due yet.</p>
+                                                                    <p className="mt-1 text-sm text-theme-secondary">Create a classwork item to populate this queue.</p>
                                                                 </div>
                                                             )}
                                                         </div>
                                                     </DashboardCard>
                                                 </aside>
 
-                                                <section className="w-full max-w-[800px] xl:justify-self-end rounded-2xl border border-[#EAE7DD] bg-white p-4 lg:p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+                                                <section className="w-full max-w-[800px] xl:justify-self-end rounded-2xl border border-theme-subtle bg-theme-card p-4 lg:p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
                                                     {classroomActiveTab === 'stream' && (
                                                         <StreamLayout
                                                             role="teacher"
@@ -2948,46 +2948,46 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 {/* ── Detail Modal ── */}
                 {selectedItem && (
                     <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-                        <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
-                            <div className="flex items-center justify-between p-5 border-b border-[#EAE7DD] bg-[#FDFBF5]">
-                                <h3 className="text-lg font-semibold text-slate-900">Details</h3>
+                        <div className="bg-theme-card rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+                            <div className="flex items-center justify-between p-5 border-b border-theme-subtle bg-theme-card">
+                                <h3 className="text-lg font-semibold text-theme-primary">Details</h3>
                                 <button
                                     onClick={() => setSelectedItem(null)}
-                                    className="p-1 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors"
+                                    className="p-1 text-slate-400 hover:text-theme-secondary hover:bg-theme-card rounded-full transition-colors"
                                 >
                                     <X size={20} />
                                 </button>
                             </div>
                             <div className="p-6">
                                 <div className="mb-4">
-                                    <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                                    <div className="text-xs font-semibold text-theme-secondary uppercase tracking-wider mb-1">
                                         Name
                                     </div>
-                                    <div className="text-base font-medium text-slate-900">
+                                    <div className="text-base font-medium text-theme-primary">
                                         {String(selectedItem.name ?? '')}
                                     </div>
                                 </div>
                                 <div className="mb-4">
-                                    <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                                    <div className="text-xs font-semibold text-theme-secondary uppercase tracking-wider mb-1">
                                         Class
                                     </div>
-                                    <div className="text-base font-medium text-slate-900">
+                                    <div className="text-base font-medium text-theme-primary">
                                         {String(selectedItem.class ?? selectedItem.name ?? '')}
                                     </div>
                                 </div>
                                 {selectedItem.tag != null && (
                                     <div className="mb-4">
-                                        <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                                        <div className="text-xs font-semibold text-theme-secondary uppercase tracking-wider mb-1">
                                             Next Topic
                                         </div>
-                                        <span className="inline-block px-2.5 py-1 bg-slate-100 text-slate-700 rounded-md text-sm font-medium">
+                                        <span className="inline-block px-2.5 py-1 bg-theme-card text-theme-primary rounded-md text-sm font-medium">
                                             {String(selectedItem.tag)}
                                         </span>
                                     </div>
                                 )}
                                 {selectedItem.score != null && (
                                     <div className="mb-4">
-                                        <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                                        <div className="text-xs font-semibold text-theme-secondary uppercase tracking-wider mb-1">
                                             Average Score
                                         </div>
                                         <div className="text-2xl font-semibold text-teal-600">
@@ -2996,10 +2996,10 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                     </div>
                                 )}
                             </div>
-                            <div className="p-5 border-t border-[#EAE7DD] bg-slate-50 flex justify-end gap-3">
+                            <div className="p-5 border-t border-theme-subtle bg-theme-card flex justify-end gap-3">
                                 <button
                                     onClick={() => setSelectedItem(null)}
-                                    className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-200 rounded-xl transition-colors"
+                                    className="px-4 py-2 text-sm font-semibold text-theme-secondary hover:bg-slate-200 rounded-xl transition-colors"
                                 >
                                     Close
                                 </button>
@@ -3018,23 +3018,23 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 {showAssignModal && (
                     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
                         <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setShowAssignModal(false)} />
-                        <div className="bg-white rounded-2xl shadow-xl w-full max-w-md relative z-10 p-6 animate-in fade-in zoom-in-95 duration-200">
+                        <div className="bg-theme-card rounded-2xl shadow-xl w-full max-w-md relative z-10 p-6 animate-in fade-in zoom-in-95 duration-200">
                             <div className="flex justify-between items-center mb-6">
-                                <h3 className="text-xl font-semibold text-slate-900">Assign Work</h3>
-                                <button onClick={() => setShowAssignModal(false)} className="p-2 -mr-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors">
+                                <h3 className="text-xl font-semibold text-theme-primary">Assign Work</h3>
+                                <button onClick={() => setShowAssignModal(false)} className="p-2 -mr-2 text-slate-400 hover:text-theme-secondary hover:bg-theme-card rounded-full transition-colors">
                                     <X size={20} />
                                 </button>
                             </div>
                             <form onSubmit={handleAssignSubmit} className="flex flex-col gap-5">
                                 <div>
-                                    <label className="block text-sm font-semibold text-slate-700 mb-1.5">Practice / Assignment</label>
+                                    <label className="block text-sm font-semibold text-theme-primary mb-1.5">Practice / Assignment</label>
                                     {availablePacks.length === 0 && !packToAssign ? (
                                         <div className="text-sm text-orange-600 bg-orange-50 border border-orange-200 rounded-xl p-3 flex items-start gap-2">
                                             <AlertCircle size={16} className="mt-0.5 shrink-0" />
                                             <p>No practice sessions available yet. Use the <strong>AI Generation Panel</strong> to create one first!</p>
                                         </div>
                                     ) : packToAssign ? (
-                                        <div className="text-slate-900 font-medium px-4 py-3 bg-slate-50 border border-[#EAE7DD] rounded-xl flex justify-between items-center">
+                                        <div className="text-theme-primary font-medium px-4 py-3 bg-theme-card border border-theme-subtle rounded-xl flex justify-between items-center">
                                             <span>{packToAssign.title}</span>
                                             <Sparkles size={14} className="text-teal-600" />
                                         </div>
@@ -3043,7 +3043,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                             required
                                             value={assignPackId}
                                             onChange={(e) => setAssignPackId(e.target.value)}
-                                            className="w-full px-4 py-3 rounded-xl border border-[#EAE7DD] text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 bg-white"
+                                            className="w-full px-4 py-3 rounded-xl border border-theme-subtle text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 bg-theme-card"
                                         >
                                             <option value="" disabled>-- Select work to assign --</option>
                                             {(availablePacks || []).map(p => (
@@ -3053,7 +3053,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                     )}
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-semibold text-slate-700 mb-1.5">Select Class</label>
+                                    <label className="block text-sm font-semibold text-theme-primary mb-1.5">Select Class</label>
                                     <ClassSelector
                                         classes={myClasses}
                                         selectedClassId={assignClassId || null}
@@ -3062,24 +3062,24 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-semibold text-slate-700 mb-1.5">Due Date</label>
+                                    <label className="block text-sm font-semibold text-theme-primary mb-1.5">Due Date</label>
                                     <input
                                         required
                                         type="date"
                                         value={assignDueDate}
                                         onChange={(e) => setAssignDueDate(e.target.value)}
                                         min={new Date().toISOString().split('T')[0]}
-                                        className="w-full px-4 py-3 rounded-xl border border-[#EAE7DD] text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500"
+                                        className="w-full px-4 py-3 rounded-xl border border-theme-subtle text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-semibold text-slate-700 mb-1.5">Description (Optional)</label>
+                                    <label className="block text-sm font-semibold text-theme-primary mb-1.5">Description (Optional)</label>
                                     <textarea
                                         value={assignDescription}
                                         onChange={(e) => setAssignDescription(e.target.value)}
                                         placeholder="Add instructions for your students..."
                                         rows={3}
-                                        className="w-full px-4 py-3 rounded-xl border border-[#EAE7DD] text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 resize-none bg-white"
+                                        className="w-full px-4 py-3 rounded-xl border border-theme-subtle text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 resize-none bg-theme-card"
                                     />
                                 </div>
                                 {assigningError && (
@@ -3088,7 +3088,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                     </div>
                                 )}
                                 <div className="flex justify-end gap-3 mt-2">
-                                    <button type="button" onClick={() => setShowAssignModal(false)} className="px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors">
+                                    <button type="button" onClick={() => setShowAssignModal(false)} className="px-5 py-2.5 text-sm font-semibold text-theme-secondary hover:bg-theme-card rounded-xl transition-colors">
                                         Cancel
                                     </button>
                                     <button type="submit" disabled={assigning} className="px-5 py-2.5 text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 disabled:opacity-60 rounded-xl shadow-sm transition-colors">
@@ -3104,13 +3104,13 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 {insightAssignModalOpen && insightToAssign && (
                     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
                         <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setInsightAssignModalOpen(false)} />
-                        <div className="bg-white rounded-2xl shadow-xl w-full max-w-md relative z-10 p-6 animate-in fade-in zoom-in-95 duration-200">
+                        <div className="bg-theme-card rounded-2xl shadow-xl w-full max-w-md relative z-10 p-6 animate-in fade-in zoom-in-95 duration-200">
                             <div className="flex justify-between items-center mb-6">
-                                <h3 className="text-xl font-semibold text-slate-900 flex items-center gap-2">
+                                <h3 className="text-xl font-semibold text-theme-primary flex items-center gap-2">
                                     <Sparkles className="text-teal-600 w-5 h-5" />
                                     Targeted Practice
                                 </h3>
-                                <button onClick={() => setInsightAssignModalOpen(false)} className="p-2 -mr-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors">
+                                <button onClick={() => setInsightAssignModalOpen(false)} className="p-2 -mr-2 text-slate-400 hover:text-theme-secondary hover:bg-theme-card rounded-full transition-colors">
                                     <X size={20} />
                                 </button>
                             </div>
@@ -3118,8 +3118,8 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                             <div className="mb-6 p-4 bg-orange-50 border border-orange-100 rounded-xl flex gap-3">
                                 <AlertCircle className="shrink-0 text-orange-500 mt-0.5" size={18} />
                                 <div>
-                                    <h4 className="font-semibold text-slate-800 text-sm">Addressing Insight:</h4>
-                                    <p className="text-sm text-slate-600 mt-1">
+                                    <h4 className="font-semibold text-theme-primary text-sm">Addressing Insight:</h4>
+                                    <p className="text-sm text-theme-secondary mt-1">
                                         {insightToAssign.type === 'weak_topic'
                                             ? `${insightToAssign.studentName} is struggling with ${insightToAssign.topicTag}.`
                                             : `${insightToAssign.className} needs review on ${insightToAssign.assignmentTitle || 'recent topics'}.`}
@@ -3129,39 +3129,39 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
                             {insightGenerating ? (
                                 <div className="flex flex-col items-center justify-center py-8">
-                                    <div className="w-8 h-8 rounded-full border-2 border-slate-200 border-t-teal-600 animate-spin mb-3"></div>
-                                    <p className="text-slate-600 font-medium">✨ AI is crafting practice questions...</p>
+                                    <div className="w-8 h-8 rounded-full border-2 border-theme-subtle border-t-teal-600 animate-spin mb-3"></div>
+                                    <p className="text-theme-secondary font-medium">✨ AI is crafting practice questions...</p>
                                     <p className="text-xs text-slate-400 mt-2 italic">(Mocked LLM generation)</p>
                                 </div>
                             ) : insightGeneratedPack ? (
                                 <form onSubmit={handleInsightAssignSubmit} className="flex flex-col gap-5">
                                     <div>
-                                        <label className="block text-sm font-semibold text-slate-700 mb-1.5">Generated Pack</label>
-                                        <div className="text-slate-900 font-medium px-4 py-3 bg-teal-50 border border-teal-200 rounded-xl flex justify-between items-center">
+                                        <label className="block text-sm font-semibold text-theme-primary mb-1.5">Generated Pack</label>
+                                        <div className="text-theme-primary font-medium px-4 py-3 bg-teal-50 border border-teal-200 rounded-xl flex justify-between items-center">
                                             <span>{insightGeneratedPack.title}</span>
                                             <span className="text-xs font-semibold px-2 py-0.5 bg-teal-100 text-teal-800 rounded">5 Qs</span>
                                         </div>
-                                        <p className="text-xs text-slate-500 mt-2 px-1">
+                                        <p className="text-xs text-theme-secondary mt-2 px-1">
                                             {insightGeneratedPack.topic}
                                         </p>
                                     </div>
 
                                     <div className="grid grid-cols-2 gap-4">
                                         <div>
-                                            <label className="block text-sm font-semibold text-slate-700 mb-1.5">Target</label>
-                                            <div className="px-4 py-2.5 bg-slate-50 border border-[#EAE7DD] rounded-xl text-sm font-medium text-slate-700">
+                                            <label className="block text-sm font-semibold text-theme-primary mb-1.5">Target</label>
+                                            <div className="px-4 py-2.5 bg-theme-card border border-theme-subtle rounded-xl text-sm font-medium text-theme-primary">
                                                 {insightToAssign.studentName || insightToAssign.className}
                                             </div>
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-semibold text-slate-700 mb-1.5">Due Date</label>
+                                            <label className="block text-sm font-semibold text-theme-primary mb-1.5">Due Date</label>
                                             <input
                                                 required
                                                 type="date"
                                                 value={insightDueDate}
                                                 onChange={(e) => setInsightDueDate(e.target.value)}
                                                 min={new Date().toISOString().split('T')[0]}
-                                                className="w-full px-3 py-2.5 rounded-xl border border-[#EAE7DD] text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500"
+                                                className="w-full px-3 py-2.5 rounded-xl border border-theme-subtle text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500"
                                             />
                                         </div>
                                     </div>
@@ -3173,7 +3173,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                     )}
 
                                     <div className="flex justify-end gap-3 mt-2">
-                                        <button type="button" onClick={() => setInsightAssignModalOpen(false)} className="px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors">
+                                        <button type="button" onClick={() => setInsightAssignModalOpen(false)} className="px-5 py-2.5 text-sm font-semibold text-theme-secondary hover:bg-theme-card rounded-xl transition-colors">
                                             Cancel
                                         </button>
                                         <button type="submit" disabled={insightAssigning} className="px-5 py-2.5 text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 disabled:opacity-60 rounded-xl shadow-sm transition-colors flex items-center gap-2">
@@ -3191,13 +3191,13 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 {nudgeModalOpen && nudgeInsight && (
                     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
                         <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setNudgeModalOpen(false)} />
-                        <div className="bg-white rounded-2xl shadow-xl w-full max-w-md relative z-10 p-6 animate-in fade-in zoom-in-95 duration-200">
+                        <div className="bg-theme-card rounded-2xl shadow-xl w-full max-w-md relative z-10 p-6 animate-in fade-in zoom-in-95 duration-200">
                             <div className="flex justify-between items-center mb-6">
-                                <h3 className="text-xl font-semibold text-slate-900 flex items-center gap-2">
+                                <h3 className="text-xl font-semibold text-theme-primary flex items-center gap-2">
                                     <Send className="text-orange-500 w-5 h-5" />
                                     Send a Nudge
                                 </h3>
-                                <button onClick={() => setNudgeModalOpen(false)} className="p-2 -mr-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors">
+                                <button onClick={() => setNudgeModalOpen(false)} className="p-2 -mr-2 text-slate-400 hover:text-theme-secondary hover:bg-theme-card rounded-full transition-colors">
                                     <X size={20} />
                                 </button>
                             </div>
@@ -3205,8 +3205,8 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                             <div className="mb-6 p-4 bg-orange-50 border border-orange-100 rounded-xl flex gap-3">
                                 <AlertCircle className="shrink-0 text-orange-500 mt-0.5" size={18} />
                                 <div>
-                                    <h4 className="font-semibold text-slate-800 text-sm">To: {nudgeInsight.studentName}</h4>
-                                    <p className="text-sm text-slate-600 mt-1">
+                                    <h4 className="font-semibold text-theme-primary text-sm">To: {nudgeInsight.studentName}</h4>
+                                    <p className="text-sm text-theme-secondary mt-1">
                                         {nudgeInsight.type === 'weak_topic'
                                             ? `Identifying that they are struggling with ${nudgeInsight.topicTag}.`
                                             : `Addressing ${nudgeInsight.assignmentTitle || 'recent performance'}.`}
@@ -3216,14 +3216,14 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
                             <div className="flex flex-col gap-4">
                                 <div>
-                                    <label className="block text-sm font-semibold text-slate-700 mb-1.5">Your Message</label>
+                                    <label className="block text-sm font-semibold text-theme-primary mb-1.5">Your Message</label>
                                     <textarea
                                         autoFocus
                                         value={nudgeText}
                                         onChange={(e) => setNudgeText(e.target.value)}
                                         placeholder={`Hi ${nudgeInsight.studentName.split(' ')[0]}, just a quick nudge to...`}
                                         rows={4}
-                                        className="w-full px-4 py-3 rounded-xl border border-[#EAE7DD] text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 resize-none bg-white"
+                                        className="w-full px-4 py-3 rounded-xl border border-theme-subtle text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 resize-none bg-theme-card"
                                     />
                                     <p className="text-xs text-slate-400 mt-2 px-1">
                                         This will appear as a personal message on their dashboard.
@@ -3237,7 +3237,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                 )}
 
                                 <div className="flex justify-end gap-3 mt-2">
-                                    <button type="button" onClick={() => setNudgeModalOpen(false)} className="px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors">
+                                    <button type="button" onClick={() => setNudgeModalOpen(false)} className="px-5 py-2.5 text-sm font-semibold text-theme-secondary hover:bg-theme-card rounded-xl transition-colors">
                                         Cancel
                                     </button>
                                     <button
@@ -3266,15 +3266,15 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 {showCreateClass && (
                     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
                         <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => { setShowCreateClass(false); setCreateClassError(null); }} />
-                        <div className="bg-white rounded-2xl shadow-xl w-full max-w-md relative z-10 p-6 animate-in fade-in zoom-in-95 duration-200">
+                        <div className="bg-theme-card rounded-2xl shadow-xl w-full max-w-md relative z-10 p-6 animate-in fade-in zoom-in-95 duration-200">
                             <div className="flex justify-between items-center mb-6">
-                                <h3 className="text-xl font-semibold text-slate-900 flex items-center gap-2">
+                                <h3 className="text-xl font-semibold text-theme-primary flex items-center gap-2">
                                     <Plus className="text-teal-600 w-5 h-5" />
                                     Create New Class
                                 </h3>
                                 <button
                                     onClick={() => { setShowCreateClass(false); setCreateClassError(null); }}
-                                    className="p-2 -mr-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors"
+                                    className="p-2 -mr-2 text-slate-400 hover:text-theme-secondary hover:bg-theme-card rounded-full transition-colors"
                                 >
                                     <X size={20} />
                                 </button>
@@ -3282,24 +3282,24 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
                             <form onSubmit={handleCreateClass} className="flex flex-col gap-5">
                                 <div>
-                                    <label className="block text-sm font-semibold text-slate-700 mb-1.5">Class Name <span className="text-red-500">*</span></label>
+                                    <label className="block text-sm font-semibold text-theme-primary mb-1.5">Class Name <span className="text-red-500">*</span></label>
                                     <input
                                         required
                                         type="text"
                                         value={newClassName}
                                         onChange={(e) => setNewClassName(e.target.value)}
                                         placeholder="e.g. Sec 3 Mathematics"
-                                        className="w-full px-4 py-3 rounded-xl border border-[#EAE7DD] text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 bg-white"
+                                        className="w-full px-4 py-3 rounded-xl border border-theme-subtle text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 bg-theme-card"
                                     />
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-semibold text-slate-700 mb-1.5">Subject <span className="text-red-500">*</span></label>
+                                    <label className="block text-sm font-semibold text-theme-primary mb-1.5">Subject <span className="text-red-500">*</span></label>
                                     <select
                                         required
                                         value={newClassSubject}
                                         onChange={(e) => setNewClassSubject(e.target.value)}
-                                        className="w-full px-4 py-3 rounded-xl border border-[#EAE7DD] text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 bg-white text-slate-700"
+                                        className="w-full px-4 py-3 rounded-xl border border-theme-subtle text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 bg-theme-card text-theme-primary"
                                     >
                                         <option value="" disabled>-- Select a subject --</option>
                                         <option>Mathematics</option>
@@ -3316,13 +3316,13 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-semibold text-slate-700 mb-1.5">Schedule <span className="text-slate-400 font-normal">(optional)</span></label>
+                                    <label className="block text-sm font-semibold text-theme-primary mb-1.5">Schedule <span className="text-slate-400 font-normal">(optional)</span></label>
                                     <input
                                         type="text"
                                         value={newClassSchedule}
                                         onChange={(e) => setNewClassSchedule(e.target.value)}
                                         placeholder="e.g. Mon & Wed, 2:00 PM"
-                                        className="w-full px-4 py-3 rounded-xl border border-[#EAE7DD] text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 bg-white"
+                                        className="w-full px-4 py-3 rounded-xl border border-theme-subtle text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 bg-theme-card"
                                     />
                                     <p className="text-xs text-slate-400 mt-1.5 px-1">This will be shown on the class card for quick reference.</p>
                                 </div>
@@ -3337,7 +3337,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                     <button
                                         type="button"
                                         onClick={() => { setShowCreateClass(false); setCreateClassError(null); }}
-                                        className="px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+                                        className="px-5 py-2.5 text-sm font-semibold text-theme-secondary hover:bg-theme-card rounded-xl transition-colors"
                                     >
                                         Cancel
                                     </button>
@@ -3393,12 +3393,12 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                     className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4"
                     onClick={(e) => { if (e.target === e.currentTarget) closeAssignModal(); }}
                 >
-                    <div className={`bg-white rounded-2xl shadow-xl border border-slate-200/60 p-6 w-full ${wizardStep === 'preview' ? 'max-w-5xl' : 'max-w-md'}`}>
+                    <div className={`bg-theme-card rounded-2xl shadow-xl border border-theme-subtle p-6 w-full ${wizardStep === 'preview' ? 'max-w-5xl' : 'max-w-md'}`}>
                         {/* Modal Header */}
                         <div className="flex items-center justify-between mb-5">
                             <div>
-                                <h2 className="text-lg font-semibold text-slate-900 tracking-tight">New Assignment</h2>
-                                <p className="text-xs text-slate-500 mt-0.5">
+                                <h2 className="text-lg font-semibold text-theme-primary tracking-tight">New Assignment</h2>
+                                <p className="text-xs text-theme-secondary mt-0.5">
                                     {wizardStep === 'upload' && 'Upload a document to generate an assignment.'}
                                     {wizardStep === 'processing' && 'Analyzing document with Elora AI...'}
                                     {wizardStep === 'preview' && 'Review and publish the generated assignment.'}
@@ -3406,7 +3406,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                             </div>
                             <button
                                 onClick={closeAssignModal}
-                                className="w-8 h-8 flex items-center justify-center rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                                className="w-8 h-8 flex items-center justify-center rounded-full text-slate-400 hover:text-theme-primary hover:bg-theme-card transition-colors"
                             >
                                 <X size={16} />
                             </button>
@@ -3414,7 +3414,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
                         {wizardStep === 'upload' && (
                             <div className="flex flex-col gap-4">
-                                <div className="border-2 border-dashed border-slate-300 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors h-48 flex flex-col items-center justify-center gap-3 text-slate-500">
+                                <div className="border-2 border-dashed border-slate-300 rounded-xl bg-theme-card hover:bg-theme-card transition-colors h-48 flex flex-col items-center justify-center gap-3 text-theme-secondary">
                                     <UploadCloud size={32} className="text-teal-500" />
                                     <p className="font-medium text-sm">Drag and drop syllabus, slide deck, or PDF</p>
                                 </div>
@@ -3436,18 +3436,18 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                 <div className="w-12 h-12 rounded-xl bg-teal-100 border border-teal-200 flex items-center justify-center animate-pulse">
                                     <Sparkles className="text-teal-600 w-6 h-6" />
                                 </div>
-                                <p className="text-slate-600 font-medium">Elora AI is analyzing your document...</p>
+                                <p className="text-theme-secondary font-medium">Elora AI is analyzing your document...</p>
                             </div>
                         )}
 
                         {wizardStep === 'preview' && (
                             <div className="grid grid-cols-2 gap-6">
                                 {/* Left: Live Student Page Preview */}
-                                <div className="w-full h-full rounded-xl bg-slate-100/50 border border-slate-200 p-8 flex flex-col justify-center items-center relative overflow-hidden">
+                                <div className="w-full h-full rounded-xl bg-theme-card border border-theme-subtle p-8 flex flex-col justify-center items-center relative overflow-hidden">
                                   <div className="absolute top-4 left-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Live Page Preview</div>
                                   
                                   {/* The "Physical Document" */}
-                                  <div className="w-full max-w-sm aspect-[8.5/11] bg-white rounded-md shadow-lg border border-slate-200 p-8 flex flex-col relative mx-auto transition-all duration-300">
+                                  <div className="w-full max-w-sm aspect-[8.5/11] bg-theme-card rounded-md shadow-lg border border-theme-subtle p-8 flex flex-col relative mx-auto transition-all duration-300">
                                     {/* Top Accent Bar */}
                                     <div className="absolute top-0 left-0 w-full h-1.5 bg-teal-500 rounded-t-md"></div>
                                     
@@ -3462,7 +3462,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                       </div>
                                     </div>
                                     
-                                    <h3 className="text-xl font-black text-slate-800 leading-snug mb-8">{newTitle || 'Untitled Document'}</h3>
+                                    <h3 className="text-xl font-black text-theme-primary leading-snug mb-8">{newTitle || 'Untitled Document'}</h3>
                                     
                                     {/* Mock Document Content Lines */}
                                     <div className="space-y-4 flex-1 opacity-60">
@@ -3473,9 +3473,9 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                       <div className="h-2.5 bg-slate-200 rounded-full w-5/6"></div>
                                     </div>
                                     
-                                    <div className="mt-auto pt-6 border-t border-slate-100">
+                                    <div className="mt-auto pt-6 border-t border-theme-subtle">
                                        <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">AI Generated Task</div>
-                                       <p className="text-xs text-slate-600 font-medium bg-slate-50 p-3 rounded border border-slate-100">Review this document and complete the auto-graded assessment to earn XP.</p>
+                                       <p className="text-xs text-theme-secondary font-medium bg-theme-card p-3 rounded border border-theme-subtle">Review this document and complete the auto-graded assessment to earn XP.</p>
                                     </div>
                                   </div>
                                 </div>
@@ -3484,7 +3484,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                 <form onSubmit={handleCreateAssignment} className="space-y-4">
                                     {/* Title */}
                                     <div>
-                                        <label className="block text-xs font-semibold text-slate-600 uppercase tracking-widest mb-1.5">
+                                        <label className="block text-xs font-semibold text-theme-secondary uppercase tracking-widest mb-1.5">
                                             Assignment Title
                                         </label>
                                         <input
@@ -3492,7 +3492,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                             value={newTitle}
                                             onChange={(e) => setNewTitle(e.target.value)}
                                             placeholder="e.g. Introduction to Bio-Plastics"
-                                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-400 transition-all placeholder:text-slate-400"
+                                            className="w-full bg-theme-card border border-theme-subtle rounded-xl px-4 py-2.5 text-theme-primary text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-400 transition-all placeholder:text-slate-400"
                                             required
                                             autoFocus
                                         />
@@ -3500,13 +3500,13 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
                                     {/* Class */}
                                     <div>
-                                        <label className="block text-xs font-semibold text-slate-600 uppercase tracking-widest mb-1.5">
+                                        <label className="block text-xs font-semibold text-theme-secondary uppercase tracking-widest mb-1.5">
                                             Class
                                         </label>
                                         <select
                                             value={newClass}
                                             onChange={(e) => setNewClass(e.target.value)}
-                                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-400 transition-all"
+                                            className="w-full bg-theme-card border border-theme-subtle rounded-xl px-4 py-2.5 text-theme-primary text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-400 transition-all"
                                         >
                                             <option>BioTech Cohort A</option>
                                             <option>Chemistry 101</option>
@@ -3521,7 +3521,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
                                     {/* Difficulty / XP Tier */}
                                     <div>
-                                        <label className="block text-xs font-semibold text-slate-600 uppercase tracking-widest mb-1.5">
+                                        <label className="block text-xs font-semibold text-theme-secondary uppercase tracking-widest mb-1.5">
                                             Difficulty Tier
                                         </label>
                                         <div className="grid grid-cols-3 gap-2">
@@ -3536,7 +3536,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                         className={`flex flex-col items-center gap-1 p-3 rounded-xl border text-xs font-semibold transition-all ${
                                                             isSelected
                                                                 ? 'bg-teal-50 border-teal-300 text-teal-700 shadow-sm ring-2 ring-teal-500/20'
-                                                                : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-white'
+                                                                : 'bg-theme-card border-theme-subtle text-theme-secondary hover:border-slate-300 hover:bg-theme-card'
                                                         }`}
                                                     >
                                                         <span>{tier}</span>
@@ -3551,13 +3551,13 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
                                     {/* AI Generated Tasks Textarea */}
                                     <div>
-                                        <label className="block text-xs font-semibold text-slate-600 uppercase tracking-widest mb-1.5">
+                                        <label className="block text-xs font-semibold text-theme-secondary uppercase tracking-widest mb-1.5">
                                             AI Generated Tasks
                                         </label>
                                         <textarea
                                             rows={4}
                                             defaultValue={"- Read chapter 4 on Bio-Plastics\n- Summarize the main environmental benefits\n- Complete the online quiz"}
-                                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-400 transition-all resize-none"
+                                            className="w-full bg-theme-card border border-theme-subtle rounded-xl px-4 py-2.5 text-theme-primary text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-400 transition-all resize-none"
                                         />
                                     </div>
 
@@ -3566,7 +3566,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                         <button
                                             type="button"
                                             onClick={closeAssignModal}
-                                            className="px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+                                            className="px-4 py-2.5 text-sm font-semibold text-theme-secondary hover:bg-theme-card rounded-xl transition-colors"
                                         >
                                             Cancel
                                         </button>

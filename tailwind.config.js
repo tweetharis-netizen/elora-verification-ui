@@ -23,13 +23,17 @@ export default {
         'elora-bg': 'var(--elora-bg)',
         'elora-surface': 'var(--elora-surface-main)',
         'elora-surface-alt': 'var(--elora-surface-alt)',
+        'theme-card': 'var(--elora-surface-main)',
       },
       textColor: {
         'elora-primary': 'var(--elora-text-strong)',
         'elora-secondary': 'var(--elora-text-muted)',
+        'theme-primary': 'var(--elora-text-strong)',
+        'theme-secondary': 'var(--elora-text-muted)',
       },
       borderColor: {
         'elora-border': 'var(--elora-border-subtle)',
+        'theme-subtle': 'var(--elora-border-subtle)',
       },
     },
   },

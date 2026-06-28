@@ -1,0 +1,84 @@
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { getTeacherClasses } from '../services/dataService';
+
+export interface ClassOption {
+    id: string;
+    name: string;
+    subject?: string;
+    level?: string;
+    [key: string]: any;
+}
+
+type AssignmentContextType = {
+    selectedClassId: string | null;
+    setSelectedClassId: (id: string | null) => void;
+    classes: ClassOption[];
+    isLoadingClasses: boolean;
+    draftData: any | null;
+    setDraftData: (data: any | null) => void;
+    reScopeRequested: boolean;
+    setReScopeRequested: (val: boolean) => void;
+};
+
+const AssignmentContext = createContext<AssignmentContextType | undefined>(undefined);
+
+export const AssignmentProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+    const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
+    const [classes, setClasses] = useState<ClassOption[]>([]);
+    const [isLoadingClasses, setIsLoadingClasses] = useState(false);
+    const [draftData, setDraftData] = useState<any | null>(null);
+    const [reScopeRequested, setReScopeRequested] = useState(false);
+
+    useEffect(() => {
+        let isMounted = true;
+        const fetchClasses = async () => {
+            setIsLoadingClasses(true);
+            try {
+                const data = await getTeacherClasses();
+                if (isMounted) {
+                    setClasses(data.map((c: any) => ({
+                        id: c.id,
+                        name: c.name,
+                        subject: c.subject,
+                        level: c.grade
+                    })));
+                }
+            } catch (err) {
+                console.error("Failed to fetch classes for AssignmentContext:", err);
+            } finally {
+                if (isMounted) setIsLoadingClasses(false);
+            }
+        };
+
+        fetchClasses();
+
+        return () => {
+            isMounted = false;
+        };
+    }, []);
+
+    return (
+        <AssignmentContext.Provider 
+            value={{ 
+                selectedClassId, 
+                setSelectedClassId, 
+                classes, 
+                isLoadingClasses, 
+                draftData, 
+                setDraftData,
+                reScopeRequested,
+                setReScopeRequested
+            }}
+        >
+            {children}
+        </AssignmentContext.Provider>
+    );
+};
+
+export const useAssignmentContext = () => {
+    const context = useContext(AssignmentContext);
+    if (!context) {
+        throw new Error('useAssignmentContext must be used within an AssignmentProvider');
+    }
+    return context;
+};

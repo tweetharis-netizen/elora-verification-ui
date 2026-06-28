@@ -30,6 +30,7 @@ import { useTeacherClasses } from '../hooks/useTeacherClasses';
 import type { UseCase } from '../lib/llm/types';
 import { getActiveSkillsForContext } from '../lib/llm/skills';
 import { isTeacherSkillsEnabled } from '../lib/config/featureFlags';
+import { useAssignmentContext } from '../contexts/AssignmentContext';
 
 // ── Utilities ─────────────────────────────────────────────────────────────────
 
@@ -178,6 +179,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const location = useLocation();
     const isDemo = useDemoMode();
     const [isSidebarOpen, setIsSidebarOpen] = useSidebarState(true);
+    const { reScopeRequested, setReScopeRequested } = useAssignmentContext();
 
     type TeacherCopilotNavState = {
         source?: string;
@@ -620,6 +622,14 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     };
 
     const currentPrompts = buildPrompts();
+
+    // ── Rescope Trigger ────────────────────────────────────────────────────────
+    useEffect(() => {
+        if (reScopeRequested) {
+            handleSend("I switched classes. Please re-scope the current assignment draft to match this class's curriculum.");
+            setReScopeRequested(false);
+        }
+    }, [reScopeRequested]);
 
     // ── Send message ──────────────────────────────────────────────────────────
     const handleSend = async (text: string) => {

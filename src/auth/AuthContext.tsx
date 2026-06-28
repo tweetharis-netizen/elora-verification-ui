@@ -23,6 +23,7 @@ export interface CurrentUser {
     id: string;
     name: string;
     role: UserRole;
+    roles?: UserRole[];
     preferredName?: string;
     assistantName?: string;
 }
@@ -35,6 +36,7 @@ export const DEMO_USERS: Record<UserRole, CurrentUser> = {
         id: 'teacher_1',
         name: 'Mr. Michael Lee',
         role: 'teacher',
+        roles: ['teacher', 'parent'],
         preferredName: 'Michael',
         assistantName: 'Elora',
     },
@@ -42,6 +44,7 @@ export const DEMO_USERS: Record<UserRole, CurrentUser> = {
         id: 'student_1',
         name: 'Jordan Lee',
         role: 'student',
+        roles: ['student'],
         preferredName: 'Jordan',
         assistantName: 'Elora',
     },
@@ -49,6 +52,7 @@ export const DEMO_USERS: Record<UserRole, CurrentUser> = {
         id: 'parent_1',
         name: 'Mr. Lee',
         role: 'parent',
+        roles: ['parent', 'teacher'],
         preferredName: 'Lee',
         assistantName: 'Elora',
     },
@@ -86,6 +90,8 @@ interface AuthState {
     login: (role: UserRole, data?: Partial<CurrentUser> & { email?: string; password?: string }, persist?: boolean) => Promise<CurrentUser>;
     /** Updates the current user profile (e.g. preferredName, assistantName). */
     updateProfile: (data: Partial<CurrentUser>) => void;
+    /** Switches the currently active role for users with multiple roles. */
+    switchRole: (role: UserRole) => void;
     /** Signs out, clears storage and resets dataService headers. */
     logout: () => void;
     /**
@@ -111,6 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 id: 'founder-bypass',
                 email: email,
                 role: (localStorage.getItem('elora_pitch_role') as UserRole) || 'teacher',
+                roles: ['teacher', 'student', 'parent'],
                 name: extractedName,
                 preferredName: extractedName,
                 assistantName: 'Elora'
@@ -178,6 +185,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 id: resUser.id,
                 name: resUser.name || data.name || resUser.email || 'User',
                 role: resUser.role || role,
+                roles: resUser.roles || [resUser.role || role],
                 preferredName: resUser.name || data.name || resUser.email || 'User',
                 assistantName: 'Elora',
             };
@@ -215,6 +223,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
     };
 
+    const switchRole = (newRole: UserRole) => {
+        setCurrentUser((prev) => {
+            if (!prev) return prev;
+            if (!prev.roles?.includes(newRole)) return prev;
+            const next = { ...prev, role: newRole };
+            localStorage.setItem(LS_KEY, JSON.stringify(next));
+            return next;
+        });
+    };
+
     const logout = () => {
         setCurrentUser(null);
         setIsGuest(false);
@@ -230,6 +248,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         role: currentUser?.role ?? null,
         login,
         updateProfile,
+        switchRole,
         logout,
         // backward compat alias
         mockVerify: (role: UserRole) => {
@@ -269,6 +288,7 @@ export function useAuth(): AuthState {
             role: role,
             login: () => Promise.resolve(demoUser),
             updateProfile: () => {},
+            switchRole: () => {},
             logout: () => {},
             mockVerify: () => {},
         };

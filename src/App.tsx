@@ -46,6 +46,7 @@ import ParentDemoPage from './pages/demo/ParentDemoPage';
 import DemoFocusLayout from './layouts/DemoFocusLayout';
 import { DemoTelemetryProvider } from './contexts/DemoTelemetryContext';
 import ErrorBoundary from './components/ErrorBoundary';
+import { AssignmentProvider } from './contexts/AssignmentContext';
 
 // ─── Homepage components ──────────────────────────────────────────────────────
 
@@ -834,8 +835,9 @@ export default function App() {
   return (
     <ThemeProvider role={role}>
       <ErrorBoundary>
-        <Routes>
-          {/* Public routes */}
+        <AssignmentProvider>
+          <Routes>
+            {/* Public routes */}
           <Route path="/" element={<Home />} />
           <Route path="/signup" element={<Signup />} />
           <Route path="/login" element={<Login />} />
@@ -917,7 +919,8 @@ export default function App() {
 
           {/* Catch-all */}
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+          </Routes>
+        </AssignmentProvider>
       </ErrorBoundary>
     </ThemeProvider>
   );

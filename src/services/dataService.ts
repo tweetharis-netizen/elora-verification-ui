@@ -1476,6 +1476,20 @@ export const getLatestSynthesis = async (studentId?: string): Promise<DailySynth
     });
 };
 
+export const getAiTeacherOverview = async (classId: string): Promise<any> => {
+    return requestJson<any>(`${API_BASE}/ai/teacher-overview?classId=${encodeURIComponent(classId)}`, {
+        method: 'GET'
+    });
+};
+
+export const saveAssignmentDraft = async (draftData: any): Promise<{ success: boolean }> => {
+    return requestJson<{ success: boolean }>(`${API_BASE}/assignments/draft`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify(draftData)
+    });
+};
+
 export const triggerSynthesisGeneration = async (): Promise<any> => {
     return requestJson<any>(`${API_BASE}/synthesis/trigger`, {
         method: 'POST',

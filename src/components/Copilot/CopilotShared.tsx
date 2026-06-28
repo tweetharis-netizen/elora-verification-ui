@@ -33,6 +33,7 @@ import {
     ThumbsDown
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { AssignmentBuilder } from '../assignments/AssignmentBuilder';
 import { EloraLogo } from '../EloraLogo';
 import { CopilotFeedbackRow } from './CopilotFeedbackRow';
 import { sendCopilotFeedback } from '../../lib/api/eloraCopilotClient';
@@ -1107,6 +1108,19 @@ export const CopilotMessageBubble = memo(({
                                         a: ({ children, ...props }: any) => <a className="text-teal-600 dark:text-teal-400 hover:underline" {...props}>{children}</a>,
                                         code({node, inline, className, children, ...props}: any) {
                                             const match = /language-(\w+)/.exec(className || '');
+                                            if (!inline && match && match[1] === 'assignment') {
+                                                try {
+                                                    const raw = String(children).replace(/\n$/, '');
+                                                    const parsed = JSON.parse(raw);
+                                                    return <AssignmentBuilder initialData={parsed} />;
+                                                } catch (e) {
+                                                    return (
+                                                        <div className="text-sm text-rose-500 bg-rose-50 p-2 rounded">
+                                                            Failed to parse assignment draft.
+                                                        </div>
+                                                    );
+                                                }
+                                            }
                                             return !inline && match ? (
                                                 <div className="rounded-lg overflow-hidden my-4 shadow-sm transition-all duration-200">
                                                     <SyntaxHighlighter

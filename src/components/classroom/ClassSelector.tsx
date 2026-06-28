@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ChevronDown, Users, Check } from 'lucide-react';
 
+import { useAssignmentContext } from '../../contexts/AssignmentContext';
+
 export interface ClassOption {
     id: string;
     name: string;
@@ -10,7 +12,7 @@ export interface ClassOption {
 }
 
 interface ClassSelectorProps {
-    classes: ClassOption[];
+    classes?: ClassOption[];
     selectedClassId?: string | null;
     onSelect: (classId: string | null) => void;
     placeholder?: string;
@@ -38,20 +40,44 @@ function useOnClickOutside(ref: React.RefObject<HTMLElement>, handler: (event: M
 }
 
 export const ClassSelector: React.FC<ClassSelectorProps> = ({
-    classes,
-    selectedClassId,
+    classes: propClasses,
+    selectedClassId: propSelectedClassId,
     onSelect,
     placeholder = 'Select a class',
     allLabel = 'All Classes',
     showAllOption = false,
     themeColor = '#14b8a6', // default teal-500
-    isLoading = false,
+    isLoading: propIsLoading = false,
     className = '',
     error = false,
 }) => {
     const [isOpen, setIsOpen] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
     useOnClickOutside(dropdownRef, () => setIsOpen(false));
+
+    // Try to get context safely (will work since provider is at App level)
+    let context: any = null;
+    try {
+        context = useAssignmentContext();
+    } catch(e) {}
+
+    const classes = (propClasses && propClasses.length > 0) ? propClasses : (context?.classes || []);
+    const selectedClassId = propSelectedClassId !== undefined ? propSelectedClassId : context?.selectedClassId;
+    const isLoading = propIsLoading || context?.isLoadingClasses;
+
+    const handleSelect = (classId: string | null) => {
+        if (context && context.draftData && context.selectedClassId !== classId) {
+            const confirmed = window.confirm("Switching class... Re-scope assignment draft to match this class's curriculum?");
+            if (confirmed) {
+                context.setReScopeRequested(true);
+            }
+        }
+        if (context) {
+            context.setSelectedClassId(classId);
+        }
+        onSelect(classId);
+        setIsOpen(false);
+    };
 
     const selectedClass = classes.find(c => c.id === selectedClassId);
     const label = selectedClass ? selectedClass.name : (selectedClassId === null && showAllOption ? allLabel : placeholder);
@@ -87,10 +113,7 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
                         {showAllOption && (
                             <button
                                 type="button"
-                                onClick={() => {
-                                    onSelect(null);
-                                    setIsOpen(false);
-                                }}
+                                onClick={() => handleSelect(null)}
                                 className="w-full flex items-center px-4 py-2.5 text-sm text-left transition-colors hover:bg-slate-50 group"
                             >
                                 <span className={`flex-1 font-semibold ${selectedClassId === null ? 'text-slate-900' : 'text-slate-600 group-hover:text-slate-900'}`}>
@@ -108,10 +131,7 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
                                     <button
                                         key={cls.id}
                                         type="button"
-                                        onClick={() => {
-                                            onSelect(cls.id);
-                                            setIsOpen(false);
-                                        }}
+                                        onClick={() => handleSelect(cls.id)}
                                         className="w-full flex items-center justify-between px-4 py-2.5 text-sm text-left transition-colors hover:bg-slate-50 group"
                                     >
                                         <div className="flex flex-col min-w-0 pr-3">

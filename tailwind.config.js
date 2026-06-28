@@ -1,6 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  darkMode: ['selector', '[data-theme="dark"]'],
+  darkMode: ['selector', '.premium-dark'],
   theme: {
     extend: {
       colors: {

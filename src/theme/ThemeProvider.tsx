@@ -22,13 +22,6 @@ function resolveTheme(preference: ThemePreference): ThemeName {
 
 function applyThemeToDocument(themeName: ThemeName, theme: ThemeTokens, role?: UserRole | null) {
   const root = document.documentElement;
-  root.setAttribute('data-theme', themeName);
-  root.style.setProperty('--elora-bg', theme.appBg);
-  root.style.setProperty('--elora-surface-main', theme.cardBg);
-  root.style.setProperty('--elora-surface-alt', theme.cardBgMuted);
-  root.style.setProperty('--elora-border-subtle', theme.cardBorder);
-  root.style.setProperty('--elora-text-strong', theme.textPrimary);
-  root.style.setProperty('--elora-text-muted', theme.textSecondary);
 
   // Set role theme class globally
   root.classList.remove('theme-teacher', 'theme-student', 'theme-parent');

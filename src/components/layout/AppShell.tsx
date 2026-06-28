@@ -10,6 +10,7 @@ import { MobileNav } from './MobileNav';
 import { navigationConfig, type EloraRole } from '@/config/navigation';
 import { useEloraTheme } from '@/theme/ThemeProvider';
 import { GlobalCopilot } from './GlobalCopilot';
+import { DashboardLayout } from './DashboardLayout';
 
 interface AppShellProps {
   role: EloraRole;
@@ -59,36 +60,38 @@ export function AppShell({ role, searchPlaceholder, showCopilot }: AppShellProps
   ), [role, userName, roleLabel, searchPlaceholder]);
 
   return (
-    <div className="flex min-h-screen overflow-x-hidden relative" style={{ backgroundColor: theme.appBg, color: theme.textPrimary }}>
-      {/* Desktop Sidebar - Hidden on mobile */}
-      <div className="hidden lg:flex">
-        <Sidebar
+    <DashboardLayout>
+      <div className="flex min-h-screen overflow-x-hidden relative" style={{ backgroundColor: 'var(--elora-bg)', color: 'var(--elora-text-strong)' }}>
+        {/* Desktop Sidebar - Hidden on mobile */}
+        <div className="hidden lg:flex">
+          <Sidebar
+            role={role}
+            isSidebarOpen={isSidebarOpen}
+            setIsSidebarOpen={setIsSidebarOpen}
+            isMobileMenuOpen={isMobileMenuOpen}
+            setIsMobileMenuOpen={setIsMobileMenuOpen}
+            isDemo={isDemo}
+            logout={() => {
+              logout();
+              navigate('/login');
+            }}
+            userName={userName}
+          />
+        </div>
+
+        {/* Mobile Nav - Visible only on mobile */}
+        <MobileNav 
           role={role}
-          isSidebarOpen={isSidebarOpen}
-          setIsSidebarOpen={setIsSidebarOpen}
-          isMobileMenuOpen={isMobileMenuOpen}
-          setIsMobileMenuOpen={setIsMobileMenuOpen}
+          navItems={navItems}
+          currentPath={pathname}
           isDemo={isDemo}
-          logout={() => {
-            logout();
-            navigate('/login');
-          }}
-          userName={userName}
         />
+
+        {mainContent}
+
+        {/* Global Copilot Drawer */}
+        <GlobalCopilot role={role} />
       </div>
-
-      {/* Mobile Nav - Visible only on mobile */}
-      <MobileNav 
-        role={role}
-        navItems={navItems}
-        currentPath={pathname}
-        isDemo={isDemo}
-      />
-
-      {mainContent}
-
-      {/* Global Copilot Drawer */}
-      <GlobalCopilot role={role} />
-    </div>
+    </DashboardLayout>
   );
 }

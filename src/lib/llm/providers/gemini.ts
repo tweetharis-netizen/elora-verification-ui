@@ -150,9 +150,16 @@ export async function callGemini(args: ProviderCallArgs): Promise<LLMResponse> {
       try {
         while (true) {
           const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
+          if (value) {
+            buffer += decoder.decode(value, { stream: !done });
+          } else if (done) {
+            buffer += decoder.decode();
+          }
           
+          if (done && buffer.trim().length > 0 && !buffer.endsWith('\n')) {
+             buffer += '\n';
+          }
+
           let newlineIndex;
           while ((newlineIndex = buffer.indexOf('\n')) >= 0) {
             const line = buffer.slice(0, newlineIndex).trim();
@@ -176,7 +183,7 @@ export async function callGemini(args: ProviderCallArgs): Promise<LLMResponse> {
                }
             }
           }
-          if (toolCallDetected) break;
+          if (toolCallDetected || done) break;
         }
       } finally {
         reader.releaseLock();

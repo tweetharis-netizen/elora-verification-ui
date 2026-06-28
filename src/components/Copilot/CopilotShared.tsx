@@ -1148,6 +1148,19 @@ export const CopilotMessageBubble = memo(({
                                         stabilizedText += '\n```';
                                     }
 
+                                    // Close XML blocks that might truncate during streaming
+                                    const openThoughts = (stabilizedText.match(/<thought>/g) || []).length;
+                                    const closeThoughts = (stabilizedText.match(/<\/thought>/g) || []).length;
+                                    if (openThoughts > closeThoughts) {
+                                        stabilizedText += '\n</thought>';
+                                    }
+
+                                    const openThinks = (stabilizedText.match(/<think>/g) || []).length;
+                                    const closeThinks = (stabilizedText.match(/<\/think>/g) || []).length;
+                                    if (openThinks > closeThinks) {
+                                        stabilizedText += '\n</think>';
+                                    }
+
                                     return (
                                         <div className="transition-all duration-100 ease-in-out">
                                             <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>

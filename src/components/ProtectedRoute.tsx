@@ -68,7 +68,7 @@ export default function ProtectedRoute({ children, allowedRole }: ProtectedRoute
         const isAllowed = allowedRoles.includes(role || '');
 
         if (isVerified && !isAllowed) {
-            return <Navigate to="/dashboard" replace />;
+            return <Navigate to="/login" replace />;
         }
 
         if (isAllowed) {

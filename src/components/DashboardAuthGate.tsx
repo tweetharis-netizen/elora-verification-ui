@@ -60,7 +60,8 @@ export const DashboardAuthGate: React.FC<DashboardAuthGateProps> = ({
           {/* Actions */}
           <div className="space-y-3">
             <Link
-              to={`/${rolePath}/login`}
+              to="/login"
+              state={{ role: rolePath }}
               className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold transition-all border-2"
               style={{
                 color: themeColor,
@@ -81,7 +82,8 @@ export const DashboardAuthGate: React.FC<DashboardAuthGateProps> = ({
             </Link>
 
             <Link
-              to={`/${rolePath}/signup`}
+              to="/signup"
+              state={{ role: rolePath }}
               className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold transition-all text-slate-600 hover:text-slate-900 hover:bg-slate-50"
             >
               Create Account

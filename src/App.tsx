@@ -760,9 +760,9 @@ export const Footer = () => {
         <div>
           <h4 className="text-white font-medium mb-5">Access</h4>
           <ul className="space-y-3 text-sm">
-            <li><Link to="/login" className="hover:text-white transition-colors">Teacher Login</Link></li>
-            <li><Link to="/login" className="hover:text-white transition-colors">Student Login</Link></li>
-            <li><Link to="/login" className="hover:text-white transition-colors">Parent Login</Link></li>
+            <li><Link to="/login" state={{ role: 'teacher' }} className="hover:text-white transition-colors">Teacher Login</Link></li>
+            <li><Link to="/login" state={{ role: 'student' }} className="hover:text-white transition-colors">Student Login</Link></li>
+            <li><Link to="/login" state={{ role: 'parent' }} className="hover:text-white transition-colors">Parent Login</Link></li>
           </ul>
         </div>
         <div>

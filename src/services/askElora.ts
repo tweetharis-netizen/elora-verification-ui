@@ -51,6 +51,7 @@ export interface AskEloraOptions {
   helpAbuseCount?: number;
   isEphemeral?: boolean;
   history?: any[];
+  onChunk?: (text: string) => void;
 }
 
 const truncate = (value: string, max: number): string => {
@@ -240,7 +241,8 @@ export async function askElora(
   optionsOrText: AskEloraOptions | string,
   roleParam?: string,
   attachedDocParam?: string | null,
-  historyParam: Array<any> = []
+  historyParam: Array<any> = [],
+  onChunk?: (text: string) => void
 ): Promise<string> {
   // Backwards compatibility parsing
   let text = "";
@@ -345,16 +347,17 @@ export async function askElora(
     }
     messages.push(...formattedHistory);
     messages.push(...buildMessages({ message: safeText, context: options?.context, recentUserPrompts: options?.recentUserPrompts }));
-    
-    const response = await callEloraCopilot({
-      messages,
-      role: role as 'student' | 'teacher' | 'parent',
-      useCase: useCase
-    });
-    
-    storeInteraction(userId, role, safeText);
-    
-    return response || "I'm here to help. What's on your mind regarding your current work?";
+    try {
+      const response = await callEloraCopilot({
+        messages,
+        role: role as 'student' | 'teacher' | 'parent',
+        useCase: useCase,
+        onChunk: options?.onChunk || onChunk
+      });
+      return response || "I'm here to help. What's on your mind regarding your current work?";
+    } finally {
+      storeInteraction(userId, role, safeText);
+    }
   } catch (error: any) {
     console.error('LLM API Error:', error);
     return `DEBUG ERROR: ${error.message}. API Connectivity Issue.`;

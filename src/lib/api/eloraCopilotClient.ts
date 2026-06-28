@@ -14,6 +14,7 @@ export async function callEloraCopilot(params: {
   messages: LLMMessage[];
   userId?: string;
   context?: Record<string, any>;
+  onChunk?: (text: string) => void;
 }): Promise<string> {
   let authHeaders: Record<string, string> = {};
   try {
@@ -27,22 +28,63 @@ export async function callEloraCopilot(params: {
     authHeaders['Authorization'] = `Bearer ${fallbackToken}`;
   }
 
+  const { onChunk, ...restParams } = params;
+
   const response = await fetch(`${API_BASE}/llm/${params.useCase}`, {
     method: 'POST',
     headers: {
       ...authHeaders,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify(params),
+    body: JSON.stringify({ ...restParams, stream: true }),
   });
 
-  const data = await response.json().catch(() => ({}));
-
   if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
     const message = typeof data?.error === 'string' ? data.error : 'Elora Copilot request failed.';
     throw new Error(message);
   }
 
+  if (response.body) {
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let accumulatedText = '';
+    let buffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split('\n\n');
+      buffer = parts.pop() || '';
+
+      for (const part of parts) {
+        if (!part.startsWith('data: ')) continue;
+        const dataStr = part.slice(6).trim();
+        
+        if (dataStr === '[DONE]') {
+          return accumulatedText;
+        }
+
+        try {
+          const parsed = JSON.parse(dataStr);
+          if (parsed.chunk) {
+            accumulatedText += parsed.chunk;
+            if (params.onChunk) {
+              params.onChunk(parsed.chunk);
+            }
+          }
+        } catch (e) {
+          // ignore parsing error for chunk
+        }
+      }
+    }
+    
+    return accumulatedText;
+  }
+
+  const data = await response.json().catch(() => ({}));
   const normalizedContent = typeof data?.content === 'string' ? data.content.trim() : '';
   if (normalizedContent) {
     return normalizedContent;

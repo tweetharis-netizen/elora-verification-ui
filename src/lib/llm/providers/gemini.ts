@@ -1,4 +1,5 @@
 import type { LLMResponse, ProviderCallArgs, LLMMessage } from '../types.js';
+import { TOOL_REGISTRY_SCHEMAS, executeTool } from '../tools.js';
 
 const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 
@@ -85,101 +86,131 @@ const extractToolCalls = (payload: any): any[] | undefined => {
 export async function callGemini(args: ProviderCallArgs): Promise<LLMResponse> {
   const apiKey = readGeminiKey();
   const isStreaming = !!args.onChunk;
-  const endpoint = isStreaming 
-    ? `${GEMINI_BASE_URL}/${args.model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`
-    : `${GEMINI_BASE_URL}/${args.model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const tools = [{ functionDeclarations: TOOL_REGISTRY_SCHEMAS }];
 
-  const contents = toGeminiContents(args.messages);
-  const systemInstruction = extractSystemInstruction(args.messages);
+  let currentMessages = [...args.messages];
+  let iteration = 0;
+  const maxIterations = 3;
 
-  // Ensure conversation doesn't start with model turn
-  const safeContents: GeminiContent[] = contents.length === 0 || contents[0].role !== 'user'
-    ? [{ role: 'user', parts: [{ text: '(start)' }] }, ...contents]
-    : contents;
+  while (iteration < maxIterations) {
+    iteration++;
+    const endpoint = isStreaming 
+      ? `${GEMINI_BASE_URL}/${args.model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`
+      : `${GEMINI_BASE_URL}/${args.model}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-  const requestBody: Record<string, unknown> = {
-    contents: safeContents,
-    generationConfig: {
-      temperature: args.temperature,
-      maxOutputTokens: args.maxTokens,
-    },
-  };
+    const contents = toGeminiContents(currentMessages);
+    const systemInstruction = extractSystemInstruction(currentMessages);
 
-  if (args.tools) {
-    requestBody.tools = args.tools;
-  }
+    // Ensure conversation doesn't start with model turn
+    const safeContents: GeminiContent[] = contents.length === 0 || contents[0].role !== 'user'
+      ? [{ role: 'user', parts: [{ text: '(start)' }] }, ...contents]
+      : contents;
 
-  // Use the dedicated systemInstruction field (Gemini API v1beta best practice)
-  if (systemInstruction) {
-    requestBody.systemInstruction = {
-      parts: [{ text: systemInstruction }],
+    const requestBody: Record<string, unknown> = {
+      contents: safeContents,
+      tools: tools,
+      generationConfig: {
+        temperature: args.temperature,
+        maxOutputTokens: args.maxTokens,
+      },
     };
-  }
 
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(requestBody),
-  });
+    if (systemInstruction) {
+      requestBody.systemInstruction = {
+        parts: [{ text: systemInstruction }],
+      };
+    }
 
-  if (!response.ok) {
-    const errorPayload = await response.text();
-    throw new Error(`[gemini] Request failed (${response.status}): ${errorPayload}`);
-  }
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(requestBody),
+    });
 
-  if (isStreaming && response.body) {
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder("utf-8");
-    let accumulatedContent = "";
-    let buffer = "";
+    if (!response.ok) {
+      const errorPayload = await response.text();
+      throw new Error(`[gemini] Request failed (${response.status}): ${errorPayload}`);
+    }
 
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        
-        let newlineIndex;
-        while ((newlineIndex = buffer.indexOf('\n')) >= 0) {
-          const line = buffer.slice(0, newlineIndex).trim();
-          buffer = buffer.slice(newlineIndex + 1);
-          if (line.startsWith('data: ') && line !== 'data: [DONE]') {
-             try {
-                const data = JSON.parse(line.slice(6));
-                const textPart = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-                if (textPart) {
-                   accumulatedContent += textPart;
-                   args.onChunk?.(textPart);
-                }
-             } catch (e) {
-                // Ignore partial JSON
-             }
+    if (isStreaming && response.body) {
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let accumulatedContent = "";
+      let buffer = "";
+      let toolCallDetected: any = null;
+
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          
+          let newlineIndex;
+          while ((newlineIndex = buffer.indexOf('\n')) >= 0) {
+            const line = buffer.slice(0, newlineIndex).trim();
+            buffer = buffer.slice(newlineIndex + 1);
+            if (line.startsWith('data: ') && line !== 'data: [DONE]') {
+               try {
+                  const data = JSON.parse(line.slice(6));
+                  const parts = data?.candidates?.[0]?.content?.parts;
+                  if (parts && parts[0]) {
+                     if (parts[0].functionCall) {
+                        toolCallDetected = parts[0].functionCall;
+                        break;
+                     }
+                     if (parts[0].text) {
+                        accumulatedContent += parts[0].text;
+                        args.onChunk?.(parts[0].text);
+                     }
+                  }
+               } catch (e) {
+                  // Ignore partial JSON
+               }
+            }
           }
+          if (toolCallDetected) break;
         }
+      } finally {
+        reader.releaseLock();
       }
-    } finally {
-      reader.releaseLock();
+
+      if (toolCallDetected) {
+         const toolResponse = await executeTool(toolCallDetected.name, toolCallDetected.args || {});
+         currentMessages.push({ role: 'assistant', content: '', toolCalls: [{ functionCall: toolCallDetected }] });
+         currentMessages.push({ role: 'function', name: toolCallDetected.name, content: JSON.stringify(toolResponse) });
+         continue;
+      }
+
+      return {
+        content: accumulatedContent,
+        raw: {},
+      };
+    }
+
+    const data = await response.json();
+    const content = readGeminiContent(data);
+    const toolCalls = extractToolCalls(data);
+
+    if (toolCalls && toolCalls.length > 0) {
+       const tc = toolCalls[0].functionCall;
+       const toolResponse = await executeTool(tc.name, tc.args || {});
+       currentMessages.push({ role: 'assistant', content: '', toolCalls: [{ functionCall: tc }] });
+       currentMessages.push({ role: 'function', name: tc.name, content: JSON.stringify(toolResponse) });
+       continue;
+    }
+
+    if (!content && (!toolCalls || toolCalls.length === 0)) {
+      throw new Error('[gemini] Empty response content');
     }
 
     return {
-      content: accumulatedContent,
-      raw: {},
+      content,
+      toolCalls,
+      raw: data,
     };
   }
 
-  const data = await response.json();
-  const content = readGeminiContent(data);
-  const toolCalls = extractToolCalls(data);
-
-  if (!content && !toolCalls) {
-    throw new Error('[gemini] Empty response content');
-  }
-
-  return {
-    content,
-    toolCalls,
-    raw: data,
-  };
+  throw new Error('[gemini] Max iterations reached during tool execution');
 }

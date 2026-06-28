@@ -1608,3 +1608,24 @@ export const HorizontalChips: React.FC<{
         </div>
     );
 };
+
+export const DifferentiationActionStrip: React.FC<{
+    onAction: (level: 'Below Level' | 'On Level' | 'Above Level') => void;
+}> = ({ onAction }) => {
+    return (
+        <div className="flex flex-wrap items-center gap-2 mt-4 p-3 bg-slate-50 dark:bg-[var(--elora-surface-alt)] rounded-lg border border-slate-100 dark:border-[var(--elora-border-subtle)]">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase flex items-center mr-2 tracking-wider">
+                <Sparkles size={12} className="mr-1.5 text-teal-500" /> Differentiate
+            </span>
+            {['Below Level', 'On Level', 'Above Level'].map((level) => (
+                <button
+                    key={level}
+                    onClick={() => onAction(level as any)}
+                    className="px-3 py-1.5 text-xs font-medium rounded-md bg-white dark:bg-[var(--elora-surface-main)] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-teal-50 dark:hover:bg-teal-900/30 hover:text-teal-700 dark:hover:text-teal-300 hover:border-teal-200 dark:hover:border-teal-700 transition-colors shadow-sm"
+                >
+                    {level}
+                </button>
+            ))}
+        </div>
+    );
+};

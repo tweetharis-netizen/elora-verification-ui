@@ -115,7 +115,9 @@ export const CopilotInputBar: React.FC<{
                             fontWeight: 'bold', 
                             backgroundColor: `${themeColor}20`, 
                             borderRadius: '4px', 
-                            padding: '0 2px' 
+                            padding: '0 2px',
+                            whiteSpace: 'pre-wrap',
+                            display: 'inline-block'
                         }}
                     >
                         {part}

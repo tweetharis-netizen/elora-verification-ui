@@ -8,6 +8,8 @@ import React from 'react';
 import { Navigate, Outlet, useLocation, Link } from 'react-router-dom';
 import { useAuth, UserRole } from '../auth/AuthContext';
 import { Lock, Loader2 } from 'lucide-react';
+import { RoleSelector } from './auth/RoleSelector';
+import { useState, useEffect } from 'react';
 
 interface ProtectedRouteProps {
     children?: React.ReactNode;
@@ -21,8 +23,18 @@ export default function ProtectedRoute({ children, allowedRole }: ProtectedRoute
         return <Outlet />;
     }
 
-    const { isVerified, isAuthLoading, role } = useAuth();
+    const { currentUser, isVerified, isAuthLoading, role } = useAuth();
     const location = useLocation();
+    const [hasSelectedRole, setHasSelectedRole] = useState(
+        () => sessionStorage.getItem('elora_session_role_selected') === 'true'
+    );
+
+    const needsRoleSelection = !!currentUser?.roles && currentUser.roles.length > 1 && !hasSelectedRole;
+
+    const handleRoleSelect = () => {
+        sessionStorage.setItem('elora_session_role_selected', 'true');
+        setHasSelectedRole(true);
+    };
 
     if (location.pathname.startsWith('/demo')) {
         if (children) return <>{children}</>;
@@ -78,9 +90,14 @@ export default function ProtectedRoute({ children, allowedRole }: ProtectedRoute
         return <Navigate to="/" replace />;
     }
 
-    if (children) {
-        return <>{children}</>;
-    }
+    const content = children ? <>{children}</> : <Outlet />;
 
-    return <Outlet />;
+    return (
+        <>
+            {content}
+            {needsRoleSelection && (
+                <RoleSelector onSelect={handleRoleSelect} />
+            )}
+        </>
+    );
 }

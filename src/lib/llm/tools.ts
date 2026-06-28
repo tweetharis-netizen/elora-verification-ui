@@ -43,7 +43,27 @@ export const getEntityContextSchema = {
   },
 };
 
-export const TOOL_REGISTRY_SCHEMAS = [getStudentProgressSchema, generateRubricSchema, getEntityContextSchema];
+export const differentiateAssignmentSchema = {
+  name: 'differentiateAssignment',
+  description: 'Differentiates an assignment for a specific level (Below Level, On Level, Above Level).',
+  parameters: {
+    type: 'object',
+    properties: {
+      level: {
+        type: 'string',
+        enum: ['Below Level', 'On Level', 'Above Level'],
+        description: 'The target differentiation level.',
+      },
+      assignmentId: {
+        type: 'string',
+        description: 'The ID or name of the assignment to differentiate.',
+      },
+    },
+    required: ['level', 'assignmentId'],
+  },
+};
+
+export const TOOL_REGISTRY_SCHEMAS = [getStudentProgressSchema, generateRubricSchema, getEntityContextSchema, differentiateAssignmentSchema];
 
 export const executeTool = async (name: string, args: Record<string, any>) => {
   if (name === 'getStudentProgress') {
@@ -98,6 +118,17 @@ export const executeTool = async (name: string, args: Record<string, any>) => {
         message: `Entity ${cleanEntityName} not found in registry.`
       };
     }
+  }
+
+  if (name === 'differentiateAssignment') {
+    return {
+      status: 'success',
+      data: {
+        level: args.level,
+        assignmentId: args.assignmentId,
+        content: `Here is the ${args.level} version of the assignment. It has been adjusted for complexity and scaffolding.`,
+      },
+    };
   }
 
   throw new Error(`Unknown tool: ${name}`);

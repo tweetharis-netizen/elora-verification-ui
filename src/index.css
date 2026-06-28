@@ -2469,3 +2469,35 @@ body {
 [data-theme="dark"] .bg-slate-50\/40 {
   background-color: rgba(9, 9, 11, 0.4) !important;
 }
+
+[data-theme="dark"] .card-editorial {
+  background: rgba(39, 39, 42, 0.7); /* zinc-800 */
+  border-color: rgba(255, 255, 255, 0.05);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.2);
+}
+
+[data-theme="dark"] .glassmorphic {
+  background: rgba(255, 255, 255, 0.02);
+  border-color: rgba(255, 255, 255, 0.05);
+}
+
+[data-theme="dark"] .sidebar-editorial {
+  background: rgba(24, 24, 27, 0.45); /* zinc-900 */
+  border-right-color: rgba(255, 255, 255, 0.05);
+}
+
+[data-theme="dark"] .stage-glow {
+  background: radial-gradient(circle at 10% 20%, rgba(20, 184, 166, 0.05) 0%, transparent 40%),
+    radial-gradient(circle at 90% 80%, rgba(99, 102, 241, 0.05) 0%, transparent 40%),
+    #09090b; /* zinc-950 */
+}
+
+/* Fallbacks for bg-white opacities used inline */
+[data-theme="dark"] .bg-white\/10 { background-color: rgba(255, 255, 255, 0.05) !important; border-color: rgba(255,255,255,0.05) !important; }
+[data-theme="dark"] .bg-white\/20 { background-color: rgba(255, 255, 255, 0.05) !important; border-color: rgba(255,255,255,0.05) !important; }
+[data-theme="dark"] .bg-white\/40 { background-color: rgba(24, 24, 27, 0.5) !important; border-color: rgba(255, 255, 255, 0.05) !important; }
+[data-theme="dark"] .bg-white\/50 { background-color: rgba(24, 24, 27, 0.6) !important; border-color: rgba(255, 255, 255, 0.05) !important; }
+[data-theme="dark"] .bg-white\/60 { background-color: rgba(24, 24, 27, 0.7) !important; border-color: rgba(255, 255, 255, 0.05) !important; }
+[data-theme="dark"] .bg-white\/70 { background-color: rgba(24, 24, 27, 0.8) !important; border-color: rgba(255, 255, 255, 0.05) !important; }
+[data-theme="dark"] .bg-white\/80 { background-color: rgba(24, 24, 27, 0.9) !important; border-color: rgba(255, 255, 255, 0.05) !important; }
+[data-theme="dark"] .bg-white\/90 { background-color: rgba(24, 24, 27, 0.95) !important; border-color: rgba(255, 255, 255, 0.05) !important; }

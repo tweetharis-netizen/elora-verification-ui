@@ -19,8 +19,14 @@ export function DashboardCard({
     variant = 'default',
 }: DashboardCardProps) {
     const { theme, themeName } = useEloraTheme();
-    const cardClassName = variant === 'canonical' ? 'border rounded-xl overflow-hidden bg-theme-card border-theme-subtle' : 'border rounded-2xl overflow-hidden bg-theme-card border-theme-subtle';
-    const headerClassName = variant === 'canonical' ? 'border-b border-theme-subtle' : 'border-b border-theme-subtle';
+    const cardClassName =
+        variant === 'canonical'
+            ? 'border rounded-xl overflow-hidden'
+            : 'border rounded-2xl overflow-hidden';
+    const headerClassName =
+        variant === 'canonical'
+            ? 'border-b'
+            : 'border-b';
 
     const cardShadow =
         variant === 'canonical'
@@ -34,12 +40,19 @@ export function DashboardCard({
     return (
         <Component
             className={`${cardClassName} ${className}`.trim()}
-            style={{ boxShadow: cardShadow }}
+            style={{
+                backgroundColor: theme.cardBg,
+                borderColor: theme.cardBorder,
+                boxShadow: cardShadow,
+            }}
         >
             {header && (
                 <div
                     className={headerClassName}
-                    style={{ backgroundColor: variant === 'canonical' ? undefined : theme.cardBgMuted }}
+                    style={{
+                        borderColor: theme.cardBorder,
+                        backgroundColor: variant === 'canonical' ? undefined : theme.cardBgMuted,
+                    }}
                 >
                     {header}
                 </div>

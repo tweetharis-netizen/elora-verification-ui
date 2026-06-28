@@ -144,7 +144,7 @@ function SidebarItem({
 
             {/* Active Vertical Accent Bar */}
             {active && (
-                <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[2px] h-6 bg-theme-card rounded-r-full shadow-[0_0_8px_rgba(255,255,255,0.35)]" />
+                <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[2px] h-6 bg-white/85 rounded-r-full shadow-[0_0_8px_rgba(255,255,255,0.35)]" />
             )}
         </a>
     );
@@ -163,14 +163,14 @@ function SummaryCard({
     key?: string | number;
 }) {
     return (
-        <div className="bg-theme-card rounded-2xl border border-theme-subtle shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-5 lg:p-6 flex items-start gap-4">
+        <div className="bg-white rounded-2xl border border-[#EAE7DD] shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-5 lg:p-6 flex items-start gap-4">
             <div className="w-8 h-8 rounded-lg shrink-0 flex items-center justify-center" style={{ backgroundColor: '#F973161A', color: BRAND }}>
                 <Icon className="w-5 h-5" />
             </div>
             <div className="flex-1 min-w-0">
-                <p className="text-[11px] font-medium text-theme-secondary uppercase tracking-widest">{label}</p>
+                <p className="text-[11px] font-medium text-slate-500 uppercase tracking-widest">{label}</p>
                 <div className="flex items-end gap-2 mt-1">
-                    <p className="text-2xl font-semibold text-theme-primary tabular-nums">{value}</p>
+                    <p className="text-2xl font-semibold text-slate-900 tabular-nums">{value}</p>
                     {trend === 'up' && <TrendingUp className="w-4 h-4 text-emerald-500 mb-1" />}
                     {trend === 'down' && <TrendingDown className="w-4 h-4 text-red-500 mb-1" />}
                 </div>
@@ -199,7 +199,7 @@ function StatusBadge({ status }: { status: string }) {
         'At Risk': 'bg-rose-50 text-[#9F1239] border-rose-200/60',
     };
     return (
-        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border whitespace-nowrap shadow-sm ${styles[displayStatus] ?? 'bg-theme-card text-theme-secondary border-theme-subtle'}`}>
+        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border whitespace-nowrap shadow-sm ${styles[displayStatus] ?? 'bg-slate-50 text-slate-600 border-slate-200'}`}>
             {displayStatus}
         </span>
     );
@@ -231,18 +231,18 @@ function ProgressSection({
         <section>
             <div className="flex items-center justify-between mt-10 mb-3">
                 <div className="flex items-center gap-3">
-                    <h2 className="text-[18px] lg:text-[20px] font-semibold tracking-tight text-theme-primary">Detailed Reports</h2>
-                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-theme-card text-[10px] font-semibold text-theme-secondary uppercase tracking-wider">
+                    <h2 className="text-[18px] lg:text-[20px] font-semibold tracking-tight text-slate-900">Detailed Reports</h2>
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
                         <span className="w-1 h-1 rounded-full bg-emerald-500 animate-pulse" />
                         Live data {lastUpdated && `• Last updated ${lastUpdated}`}
                     </span>
                 </div>
-                <div className="flex items-center gap-3 border-b border-theme-subtle">
+                <div className="flex items-center gap-3 border-b border-slate-200">
                     {['Subjects', 'Topics', 'Practice & quizzes'].map((tab) => (
                         <button
                             key={tab}
                             onClick={() => onTabChange(tab)}
-                            className={`relative px-1 py-2 text-[13px] font-medium transition-colors ${perfTab === tab ? '' : 'text-theme-secondary hover:text-theme-primary'}`}
+                            className={`relative px-1 py-2 text-[13px] font-medium transition-colors ${perfTab === tab ? '' : 'text-slate-500 hover:text-slate-700'}`}
                             style={perfTab === tab ? { color: BRAND } : undefined}
                         >
                             {tab}
@@ -255,7 +255,7 @@ function ProgressSection({
                 </div>
             </div>
 
-            <div className="bg-theme-card rounded-2xl border border-theme-subtle shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-5 lg:p-6 min-h-[220px] flex flex-col justify-center">
+            <div className="bg-white rounded-2xl border border-[#EAE7DD] shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-5 lg:p-6 min-h-[220px] flex flex-col justify-center">
                 {isLoading ? (
                     <SectionSkeleton rows={5} />
                 ) : isError ? (
@@ -272,10 +272,10 @@ function ProgressSection({
                     <>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             {subjectScores.map((entry, index) => (
-                                <div key={`${entry.name}-${index}`} className="rounded-xl border border-theme-subtle bg-theme-card p-4">
+                                <div key={`${entry.name}-${index}`} className="rounded-xl border border-slate-100 bg-slate-50/50 p-4">
                                     <div className="flex items-center justify-between">
-                                        <span className="text-[11px] font-medium uppercase tracking-widest text-theme-secondary">{entry.name}</span>
-                                        <span className="text-lg font-semibold text-theme-primary tabular-nums">{entry.score}%</span>
+                                        <span className="text-[11px] font-medium uppercase tracking-widest text-slate-500">{entry.name}</span>
+                                        <span className="text-lg font-semibold text-slate-900 tabular-nums">{entry.score}%</span>
                                     </div>
                                     <div className="mt-2 h-2 rounded-full bg-slate-200 overflow-hidden">
                                         <div className="h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, entry.score))}%`, backgroundColor: BRAND }} />
@@ -284,8 +284,8 @@ function ProgressSection({
                             ))}
                         </div>
 
-                        <div className="mt-6 pt-6 border-t border-theme-subtle">
-                            <h3 className="text-[14px] font-semibold text-theme-primary mb-3 flex items-center gap-2">
+                        <div className="mt-6 pt-6 border-t border-slate-100">
+                            <h3 className="text-[14px] font-semibold text-slate-800 mb-3 flex items-center gap-2">
                                 <AlertCircle className="w-4 h-4 text-orange-500" />
                                 Topics needing more practice
                             </h3>
@@ -297,7 +297,7 @@ function ProgressSection({
                                         </span>
                                     ))
                                 ) : (
-                                    <span className="text-[13px] text-theme-secondary italic">No weak topics identified yet – {childName} is doing great!</span>
+                                    <span className="text-[13px] text-slate-500 italic">No weak topics identified yet – {childName} is doing great!</span>
                                 )}
                             </div>
                         </div>
@@ -341,13 +341,13 @@ function ActivityList({
     return (
         <section>
             <div className="flex items-center justify-between mb-4">
-                <h2 className="text-[18px] lg:text-[20px] font-semibold tracking-tight text-theme-primary">Recent Activity</h2>
-                <div className="flex items-center gap-3 border-b border-theme-subtle overflow-x-auto">
+                <h2 className="text-[18px] lg:text-[20px] font-semibold tracking-tight text-slate-900">Recent Activity</h2>
+                <div className="flex items-center gap-3 border-b border-slate-200 overflow-x-auto">
                     {['All', 'Practice', 'Assignment'].map((f) => (
                         <button
                             key={f}
                             onClick={() => onFilterChange(f)}
-                            className={`relative px-1 py-2 text-[13px] font-medium transition-colors whitespace-nowrap ${filter === f ? '' : 'text-theme-secondary hover:text-theme-primary'}`}
+                            className={`relative px-1 py-2 text-[13px] font-medium transition-colors whitespace-nowrap ${filter === f ? '' : 'text-slate-500 hover:text-slate-700'}`}
                             style={filter === f ? { color: BRAND } : undefined}
                         >
                             {f}
@@ -360,7 +360,7 @@ function ActivityList({
                 </div>
             </div>
 
-            <div className="bg-theme-card rounded-2xl border border-theme-subtle shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden min-h-[200px] flex flex-col justify-center">
+            <div className="bg-white rounded-2xl border border-[#EAE7DD] shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden min-h-[200px] flex flex-col justify-center">
                 {isLoading ? (
                     <div className="p-6"><SectionSkeleton rows={4} /></div>
                 ) : isError ? (
@@ -382,11 +382,11 @@ function ActivityList({
                 ) : (
                     <div className="divide-y divide-slate-100">
                         {filtered.map((item) => (
-                            <div key={item.id} className="p-4 hover:bg-theme-card transition-colors cursor-pointer" onClick={() => onActivityClick?.(item)}>
+                            <div key={item.id} className="p-4 hover:bg-slate-50 transition-colors cursor-pointer" onClick={() => onActivityClick?.(item)}>
                                 <div className="flex justify-between items-start gap-3">
                                     <div className="flex-1">
                                         <div className="flex items-center gap-2 mb-1">
-                                            <span className="inline-flex items-center px-2 py-0.5 bg-theme-card border border-theme-subtle text-theme-secondary text-[10px] font-bold uppercase tracking-wider rounded-full shadow-sm">
+                                            <span className="inline-flex items-center px-2 py-0.5 bg-slate-50 border border-slate-200 text-slate-600 text-[10px] font-bold uppercase tracking-wider rounded-full shadow-sm">
                                                 {item.type}
                                             </span>
                                             <span
@@ -396,10 +396,10 @@ function ActivityList({
                                                 {item.tag}
                                             </span>
                                         </div>
-                                        <h3 className="text-[14px] font-semibold text-theme-primary leading-tight">{item.title}</h3>
-                                        <p className="text-[13px] text-theme-secondary mt-0.5">{item.subject}</p>
+                                        <h3 className="text-[14px] font-semibold text-slate-900 leading-tight">{item.title}</h3>
+                                        <p className="text-[13px] text-slate-500 mt-0.5">{item.subject}</p>
                                         <div className="flex items-center gap-3 mt-2">
-                                            <div className="flex items-center gap-1.5 text-[12px] text-theme-secondary">
+                                            <div className="flex items-center gap-1.5 text-[12px] text-slate-500">
                                                 <Calendar className="w-3.5 h-3.5" />
                                                 {item.date}
                                             </div>
@@ -452,10 +452,10 @@ function UpcomingList({
 
     return (
         <section>
-            <h2 className="text-[18px] lg:text-[20px] font-semibold tracking-tight text-theme-primary mb-4">
+            <h2 className="text-[18px] lg:text-[20px] font-semibold tracking-tight text-slate-900 mb-4">
                 At a Glance
             </h2>
-            <div className="bg-theme-card rounded-2xl border border-theme-subtle shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden min-h-[200px] flex flex-col justify-center">
+            <div className="bg-white rounded-2xl border border-[#EAE7DD] shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden min-h-[200px] flex flex-col justify-center">
                 {isLoading ? (
                     <div className="p-6"><SectionSkeleton rows={3} /></div>
                 ) : isError ? (
@@ -476,14 +476,14 @@ function UpcomingList({
                     <>
                         <div className="divide-y divide-slate-100">
                             {items.map((item) => (
-                                <div key={item.id} className="p-4 hover:bg-theme-card transition-colors cursor-pointer">
+                                <div key={item.id} className="p-4 hover:bg-slate-50 transition-colors cursor-pointer">
                                     <div className="flex justify-between items-start gap-3">
                                         <div>
-                                            <h3 className="text-[14px] font-semibold text-theme-primary leading-tight">{item.title}</h3>
-                                            <p className="text-[13px] text-theme-secondary mt-1">{item.subject}</p>
+                                            <h3 className="text-[14px] font-semibold text-slate-900 leading-tight">{item.title}</h3>
+                                            <p className="text-[13px] text-slate-500 mt-1">{item.subject}</p>
                                             <div className="flex items-center gap-1.5 mt-2.5">
                                                 {(iconMap as any)[item.status]}
-                                                <span className="text-[12px] font-medium text-theme-secondary">{item.dueDate}</span>
+                                                <span className="text-[12px] font-medium text-slate-600">{item.dueDate}</span>
                                             </div>
                                         </div>
                                         <StatusBadge status={item.status} />
@@ -491,7 +491,7 @@ function UpcomingList({
                                 </div>
                             ))}
                         </div>
-                        <div className="p-3 bg-theme-card border-t border-theme-subtle text-center">
+                        <div className="p-3 bg-slate-50 border-t border-slate-100 text-center">
                             <button
                                 onClick={() => onViewAll?.()}
                                 className="text-[13px] font-medium transition-colors hover:opacity-80"
@@ -540,13 +540,13 @@ function MessageFeed({
     return (
         <section>
             <div className="flex items-center justify-between mb-4">
-                <h2 className="text-[18px] lg:text-[20px] font-semibold text-theme-primary">Messages & Tips</h2>
-                <div className="flex items-center gap-3 border-b border-theme-subtle">
+                <h2 className="text-[18px] lg:text-[20px] font-semibold text-slate-900">Messages & Tips</h2>
+                <div className="flex items-center gap-3 border-b border-slate-200">
                     {['Messages', 'Tips'].map((tab) => (
                         <button
                             key={tab}
                             onClick={() => onTabChange(tab)}
-                            className={`relative px-1 py-2 text-[13px] font-medium transition-colors ${activeTab === tab ? '' : 'text-theme-secondary hover:text-theme-primary'}`}
+                            className={`relative px-1 py-2 text-[13px] font-medium transition-colors ${activeTab === tab ? '' : 'text-slate-500 hover:text-slate-700'}`}
                             style={activeTab === tab ? { color: BRAND } : undefined}
                         >
                             <span className="inline-flex items-center gap-1.5">
@@ -566,7 +566,7 @@ function MessageFeed({
                 </div>
             </div>
 
-            <div className="bg-theme-card rounded-2xl border border-theme-subtle shadow-[0_8px_30px_rgb(0,0,0,0.04)] min-h-[250px] flex flex-col justify-center overflow-hidden">
+            <div className="bg-white rounded-2xl border border-[#EAE7DD] shadow-[0_8px_30px_rgb(0,0,0,0.04)] min-h-[250px] flex flex-col justify-center overflow-hidden">
                 {isLoading ? (
                     <div className="p-6"><SectionSkeleton rows={4} /></div>
                 ) : isError ? (
@@ -582,16 +582,16 @@ function MessageFeed({
                             <>
                                 <div className="divide-y divide-slate-100 flex-1">
                                     {messages.map((msg) => (
-                                        <div key={msg.id} className="p-4 hover:bg-theme-card transition-colors cursor-pointer">
+                                        <div key={msg.id} className="p-4 hover:bg-slate-50 transition-colors cursor-pointer">
                                             <div className="flex items-start justify-between gap-3 mb-1">
                                                 <div className="flex items-center gap-2">
                                                     {msg.unread && <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: BRAND }} />}
-                                                    <span className="text-[13px] font-semibold text-theme-primary">{msg.from}</span>
+                                                    <span className="text-[13px] font-semibold text-slate-900">{msg.from}</span>
                                                 </div>
                                                 <span className="text-[11px] text-slate-400 whitespace-nowrap">{msg.time}</span>
                                             </div>
-                                            <p className="text-[12px] font-medium text-theme-secondary mb-1">{msg.subject}</p>
-                                            <p className="text-[13px] text-theme-secondary leading-relaxed line-clamp-2">{msg.body}</p>
+                                            <p className="text-[12px] font-medium text-slate-600 mb-1">{msg.subject}</p>
+                                            <p className="text-[13px] text-slate-600 leading-relaxed line-clamp-2">{msg.body}</p>
                                         </div>
                                     ))}
                                     {messages.length === 0 && (
@@ -603,7 +603,7 @@ function MessageFeed({
                                         </div>
                                     )}
                                 </div>
-                                <div className="p-3 bg-theme-card border-t border-theme-subtle text-center">
+                                <div className="p-3 bg-slate-50 border-t border-slate-100 text-center">
                                     <button className="text-[13px] font-medium transition-colors hover:opacity-80" style={{ color: BRAND }}>
                                         View All Messages
                                     </button>
@@ -615,12 +615,12 @@ function MessageFeed({
                                     <div className="relative z-10 space-y-4">
                                         {tips.map((tip) => (
                                             <div key={tip.id} className="flex items-start gap-3">
-                                                <div className="mt-0.5 p-1.5 bg-theme-card rounded-md shadow-[0_8px_30px_rgb(0,0,0,0.04)]" style={{ color: BRAND }}>
+                                                <div className="mt-0.5 p-1.5 bg-white rounded-md shadow-[0_8px_30px_rgb(0,0,0,0.04)]" style={{ color: BRAND }}>
                                                     <Lightbulb className="w-4 h-4" />
                                                 </div>
                                                 <div>
-                                                    <h4 className="text-[14px] font-semibold text-theme-primary">{tip.title}</h4>
-                                                    <p className="text-[13px] text-theme-primary mt-1 leading-relaxed">{tip.body}</p>
+                                                    <h4 className="text-[14px] font-semibold text-slate-900">{tip.title}</h4>
+                                                    <p className="text-[13px] text-slate-700 mt-1 leading-relaxed">{tip.body}</p>
                                                 </div>
                                             </div>
                                         ))}
@@ -1060,7 +1060,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
     const useLocalShell = !embeddedInShell;
 
     return (
-        <div className="flex h-screen w-full bg-theme-card overflow-hidden font-sans text-theme-primary">
+        <div className="flex h-screen w-full bg-slate-50 overflow-hidden font-sans text-slate-900">
             {isDemo && (
                 <>
                     <DemoBanner />
@@ -1089,14 +1089,14 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                         >
                     {/* Logo + Header area */}
                     <div className={`h-24 flex items-center border-b ${sidebarTheme.headerBorder} px-8 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
-                        <Link to="/" className="flex items-center text-theme-primary hover:text-slate-950 transition-colors overflow-hidden">
+                        <Link to="/" className="flex items-center text-slate-900 hover:text-slate-950 transition-colors overflow-hidden">
                             <EloraLogo className="w-10 h-10 text-current drop-shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-transform hover:scale-105" withWordmark={isSidebarOpen} />
                         </Link>
 
                         {/* Mobile close toggle */}
                         <button
                             onClick={() => setIsMobileMenuOpen(false)}
-                            className="md:hidden p-2 text-theme-secondary hover:text-theme-primary hover:bg-theme-card rounded-xl transition-all"
+                            className="md:hidden p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all"
                             title="Close menu"
                         >
                             <X size={22} />
@@ -1137,7 +1137,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                         {!isSidebarOpen && (
                             <button
                                 onClick={() => setIsSidebarOpen(true)}
-                                className="flex items-center justify-center w-full p-2.5 text-theme-secondary hover:text-theme-primary hover:bg-theme-card rounded-lg transition-colors mb-2"
+                                className="flex items-center justify-center w-full p-2.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors mb-2"
                                 title="Expand sidebar"
                             >
                                 <PanelLeftOpen size={20} />
@@ -1172,7 +1172,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                         />
                         <button
                             onClick={() => setIsSignOutOpen(true)}
-                            className={`flex w-full items-center justify-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-theme-secondary hover:bg-theme-card hover:text-theme-primary transition-colors`}
+                            className={`flex w-full items-center justify-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors`}
                             title={!isSidebarOpen ? "Sign out" : undefined}
                         >
                             <LogOut size={20} className="shrink-0" />
@@ -1183,7 +1183,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                 </div>)}
 
                 {/* MAIN CONTENT AREA - Handles the Y-axis scroll */}
-                <main className="flex-1 h-full overflow-y-auto relative scroll-smooth bg-theme-card">
+                <main className="flex-1 h-full overflow-y-auto relative scroll-smooth bg-[#F8FAFC]">
                     <div className="w-full min-h-full pb-32">
                         {useLocalShell && <DashboardHeader
                         role="parent"
@@ -1228,7 +1228,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                         <div className="mt-4 flex flex-wrap gap-3">
                                             <button
                                                 onClick={() => handleOpenNudge()}
-                                                className="px-5 py-2 bg-theme-card text-[#DB844A] rounded-xl font-semibold text-sm shadow-md hover:shadow-lg hover:scale-[1.02] active:scale-95 transition-all flex items-center gap-2"
+                                                className="px-5 py-2 bg-white text-[#DB844A] rounded-xl font-semibold text-sm shadow-md hover:shadow-lg hover:scale-[1.02] active:scale-95 transition-all flex items-center gap-2"
 
                                             >
                                                 <Send size={16} />
@@ -1250,7 +1250,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                             {activePage !== 'overview' && activePage !== 'settings' && (
                                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
                                     <div>
-                                        <h1 className="text-[24px] lg:text-[26px] font-semibold text-theme-primary tracking-tight">
+                                        <h1 className="text-[24px] lg:text-[26px] font-semibold text-slate-900 tracking-tight">
                                             {activePage === 'progress' && 'Progress & Reports'}
                                             {activePage === 'assignments' && 'Assignments & Quizzes'}
                                             {activePage === 'messages' && 'Messages & Tips'}
@@ -1258,7 +1258,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                         </h1>
                                         {activeChild && (
                                             <div className="flex items-center gap-2 mt-1">
-                                                <p className="text-[15px] text-theme-secondary">Viewing</p>
+                                                <p className="text-[15px] text-slate-500">Viewing</p>
                                                 {childrenList.length > 1 ? (
                                                     <select
                                                         value={activeChildId || ''}
@@ -1267,13 +1267,13 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                                         style={{ color: BRAND }}
                                                     >
                                                         {childrenList.map((c) => (
-                                                            <option key={c.id} value={c.id} className="text-theme-primary">
+                                                            <option key={c.id} value={c.id} className="text-slate-900">
                                                                 {c.name} – {c.level}
                                                             </option>
                                                         ))}
                                                     </select>
                                                 ) : (
-                                                    <p className="text-[15px] text-theme-secondary">
+                                                    <p className="text-[15px] text-slate-500">
                                                         <span className="font-medium" style={{ color: BRAND }}>
                                                             {activeChild.name}
                                                         </span>{' '}
@@ -1306,14 +1306,14 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                     </div>
                                 </div>
                             ) : loadError && !activeChild ? (
-                                <div className="bg-theme-card rounded-2xl border border-theme-subtle shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-12 text-center">
+                                <div className="bg-white rounded-2xl border border-[#EAE7DD] shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-12 text-center">
                                     <SectionError
                                         message="We encountered an issue loading your family data. Please try again."
                                         onRetry={handleRetry}
                                     />
                                 </div>
                             ) : !activeChild ? (
-                                <div className="bg-theme-card rounded-2xl border border-theme-subtle shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-12 text-center">
+                                <div className="bg-white rounded-2xl border border-[#EAE7DD] shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-12 text-center">
                                     <SectionEmpty
                                         headline="No children found"
                                         detail="It looks like there are no students linked to this parent account. Please contact support if this is an error."
@@ -1343,16 +1343,16 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                                 />
                                                 {/* TODAY AT A GLANCE – SUMMARY TILES */}
                                                 <div>
-                                                    <h2 className="text-sm font-semibold tracking-tight text-theme-primary mt-10 mb-3">
+                                                    <h2 className="text-sm font-semibold tracking-tight text-slate-800 mt-10 mb-3">
                                                         Overview for {activeChild?.name || 'your child'}
                                                     </h2>
                                                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                                                         {isLoading ? (
                                                             Array.from({ length: 4 }).map((_, i) => (
-                                                                <div key={i} className="bg-theme-card rounded-2xl border border-theme-subtle shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-5 flex items-center gap-4 animate-pulse">
-                                                                    <div className="w-10 h-10 bg-theme-card rounded-lg shrink-0" />
+                                                                <div key={i} className="bg-white rounded-2xl border border-[#EAE7DD] shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-5 flex items-center gap-4 animate-pulse">
+                                                                    <div className="w-10 h-10 bg-slate-100 rounded-lg shrink-0" />
                                                                     <div className="flex-1 space-y-2">
-                                                                        <div className="h-2.5 bg-theme-card rounded w-1/2" />
+                                                                        <div className="h-2.5 bg-slate-100 rounded w-1/2" />
                                                                         <div className="h-4 bg-slate-200 rounded w-3/4" />
                                                                     </div>
                                                                 </div>
@@ -1433,10 +1433,10 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                                                     {isLoading ? (
                                                         Array.from({ length: 3 }).map((_, i) => (
-                                                            <div key={i} className="bg-theme-card rounded-2xl border border-theme-subtle shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-6 flex items-center gap-4 animate-pulse">
-                                                                <div className="w-10 h-10 bg-theme-card rounded-lg shrink-0" />
+                                                            <div key={i} className="bg-white rounded-2xl border border-[#EAE7DD] shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-6 flex items-center gap-4 animate-pulse">
+                                                                <div className="w-10 h-10 bg-slate-100 rounded-lg shrink-0" />
                                                                 <div className="flex-1 space-y-2">
-                                                                    <div className="h-2.5 bg-theme-card rounded w-1/2" />
+                                                                    <div className="h-2.5 bg-slate-100 rounded w-1/2" />
                                                                     <div className="h-4 bg-slate-200 rounded w-3/4" />
                                                                 </div>
                                                             </div>
@@ -1464,33 +1464,33 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                                 />
                                                 {!isLoading && !loadError && (
                                                     weakTopics.length > 0 ? (
-                                                        <div className="flex flex-col gap-2.5 p-4 sm:px-5 sm:py-4 bg-theme-card border border-theme-subtle rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+                                                        <div className="flex flex-col gap-2.5 p-4 sm:px-5 sm:py-4 bg-white border border-slate-200 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
                                                             <div className="flex items-center">
                                                                 <span className="px-2.5 py-1 rounded-full text-[12px] font-medium border bg-orange-50 text-orange-700 border-orange-200">
                                                                     Needs practice
                                                                 </span>
                                                             </div>
                                                             <div className="flex flex-col gap-0.5">
-                                                                <span className="text-[14px] font-medium text-theme-primary">
+                                                                <span className="text-[14px] font-medium text-slate-900">
                                                                     {weakTopics.join(', ')}
                                                                 </span>
-                                                                <span className="text-[13px] text-theme-secondary leading-relaxed">
+                                                                <span className="text-[13px] text-slate-500 leading-relaxed">
                                                                     {activeChild?.name} could use a bit more support here.
                                                                 </span>
                                                             </div>
                                                         </div>
                                                     ) : (
-                                                        <div className="flex flex-col gap-2.5 p-4 sm:px-5 sm:py-4 bg-theme-card border border-theme-subtle rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+                                                        <div className="flex flex-col gap-2.5 p-4 sm:px-5 sm:py-4 bg-white border border-slate-200 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
                                                             <div className="flex items-center">
                                                                 <span className="px-2.5 py-1 rounded-full text-[12px] font-medium border bg-teal-50 text-teal-700 border-teal-200">
                                                                     On track
                                                                 </span>
                                                             </div>
                                                             <div className="flex flex-col gap-0.5">
-                                                                <span className="text-[14px] font-medium text-theme-primary">
+                                                                <span className="text-[14px] font-medium text-slate-900">
                                                                     Everything looks great
                                                                 </span>
-                                                                <span className="text-[13px] text-theme-secondary leading-relaxed">
+                                                                <span className="text-[13px] text-slate-500 leading-relaxed">
                                                                     {activeChild?.name} is making steady progress.
                                                                 </span>
                                                             </div>
@@ -1505,8 +1505,8 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                             <div className="flex flex-col gap-6">
                                                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                                                     <div>
-                                                        <h2 className="text-2xl font-bold text-theme-primary tracking-tight">Assignments & Quizzes</h2>
-                                                        <p className="text-[14px] text-theme-secondary mt-1">Review your child's current work, deadlines, and learning outcomes.</p>
+                                                        <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Assignments & Quizzes</h2>
+                                                        <p className="text-[14px] text-slate-500 mt-1">Review your child's current work, deadlines, and learning outcomes.</p>
                                                     </div>
                                                 </div>
 
@@ -1585,12 +1585,12 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
 
                                                             if (filtered.length === 0) {
                                                                 return (
-                                                                    <div className="bg-theme-card rounded-2xl border border-theme-subtle p-16 text-center shadow-sm">
-                                                                        <div className="w-16 h-16 bg-theme-card rounded-full flex items-center justify-center mx-auto mb-4 text-slate-300">
+                                                                    <div className="bg-white rounded-2xl border border-slate-100 p-16 text-center shadow-sm">
+                                                                        <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4 text-slate-300">
                                                                             <Inbox size={32} />
                                                                         </div>
-                                                                        <h3 className="text-lg font-semibold text-theme-primary">No assignments found</h3>
-                                                                        <p className="text-sm text-theme-secondary mt-1 max-w-xs mx-auto">Try adjusting your filters or search query.</p>
+                                                                        <h3 className="text-lg font-semibold text-slate-900">No assignments found</h3>
+                                                                        <p className="text-sm text-slate-500 mt-1 max-w-xs mx-auto">Try adjusting your filters or search query.</p>
                                                                     </div>
                                                                 );
                                                             }
@@ -1665,7 +1665,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                                                 <div className="space-y-8 pb-10">
                                                                     {overdueItems.length > 0 && (
                                                                         <div className="space-y-4">
-                                                                            <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-rose-600 border-b border-theme-subtle pb-2 flex items-center gap-2">
+                                                                            <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-rose-600 border-b border-slate-100 pb-2 flex items-center gap-2">
                                                                                 <AlertCircle size={16} /> Needs Attention
                                                                             </h3>
                                                                             <div className="space-y-3">{overdueItems.map(renderAssignment)}</div>
@@ -1673,7 +1673,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                                                     )}
                                                                     {dueSoonItems.length > 0 && (
                                                                         <div className="space-y-4">
-                                                                            <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-amber-600 border-b border-theme-subtle pb-2 flex items-center gap-2">
+                                                                            <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-amber-600 border-b border-slate-100 pb-2 flex items-center gap-2">
                                                                                 <Clock size={16} /> Due Soon
                                                                             </h3>
                                                                             <div className="space-y-3">{dueSoonItems.map(renderAssignment)}</div>
@@ -1681,7 +1681,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                                                     )}
                                                                     {activeItems.length > 0 && (
                                                                         <div className="space-y-4">
-                                                                            <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-theme-secondary border-b border-theme-subtle pb-2 flex items-center gap-2">
+                                                                            <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-slate-500 border-b border-slate-100 pb-2 flex items-center gap-2">
                                                                                 <Zap size={16} /> Active Assignments
                                                                             </h3>
                                                                             <div className="space-y-3">{activeItems.map(renderAssignment)}</div>
@@ -1689,7 +1689,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                                                     )}
                                                                     {completedItems.length > 0 && (
                                                                         <div className="space-y-4 opacity-80 hover:opacity-100 transition-opacity">
-                                                                            <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-emerald-600 border-b border-theme-subtle pb-2 flex items-center gap-2">
+                                                                            <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-emerald-600 border-b border-slate-100 pb-2 flex items-center gap-2">
                                                                                 <CheckCircle2 size={16} /> Completed
                                                                             </h3>
                                                                             <div className="space-y-3">{completedItems.map(renderAssignment)}</div>
@@ -1737,7 +1737,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                                             <div className="space-y-2">
                                                                 <div className="flex items-center gap-2">
                                                                     <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                                                                    <span className="text-[12px] font-medium text-theme-secondary">Active in Math Classroom</span>
+                                                                    <span className="text-[12px] font-medium text-slate-600">Active in Math Classroom</span>
                                                                 </div>
                                                                 <div className="flex items-center gap-2 text-slate-400 text-[11px] font-medium">
                                                                     <Clock size={14} />
@@ -1758,14 +1758,14 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                                 {/* Add Child Card */}
                                                 <div 
                                                     onClick={() => setIsAddChildModalOpen(true)}
-                                                    className="group cursor-pointer rounded-2xl border-2 border-dashed border-theme-subtle bg-theme-card p-6 flex flex-col items-center justify-center text-center gap-4 hover:border-[#DB844A] hover:bg-[#DB844A]/5 transition-all min-h-[220px]"
+                                                    className="group cursor-pointer rounded-2xl border-2 border-dashed border-slate-200 bg-white p-6 flex flex-col items-center justify-center text-center gap-4 hover:border-[#DB844A] hover:bg-[#DB844A]/5 transition-all min-h-[220px]"
                                                 >
-                                                    <div className="w-12 h-12 rounded-full bg-theme-card flex items-center justify-center text-slate-400 group-hover:bg-[#DB844A]/10 group-hover:text-[#DB844A] transition-colors">
+                                                    <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 group-hover:bg-[#DB844A]/10 group-hover:text-[#DB844A] transition-colors">
                                                         <Plus size={24} />
                                                     </div>
                                                     <div>
-                                                        <h3 className="text-[14px] font-bold text-theme-primary">Add a Child</h3>
-                                                        <p className="text-[12px] text-theme-secondary mt-1">Connect your child's Elora account to see their progress.</p>
+                                                        <h3 className="text-[14px] font-bold text-slate-900">Add a Child</h3>
+                                                        <p className="text-[12px] text-slate-500 mt-1">Connect your child's Elora account to see their progress.</p>
                                                     </div>
                                                 </div>
                                             </div>
@@ -1785,8 +1785,8 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                 {/* ── SEND A NUDGE MODAL ──────────────────────────────────────────── */}
                 {nudgeOpen && (
                     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-                        <div className="bg-theme-card rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
-                            <div className="p-6 border-b border-theme-subtle flex justify-between items-start">
+                        <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+                            <div className="p-6 border-b border-slate-100 flex justify-between items-start">
                                 <div>
                                     <div className="flex items-center gap-2 mb-1">
                                         <span
@@ -1796,12 +1796,12 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                             {activeChild?.name} – {activeChild?.level}
                                         </span>
                                     </div>
-                                    <h2 className="text-[20px] font-semibold text-theme-primary">Send a Nudge</h2>
-                                    <p className="text-[13px] text-theme-secondary mt-1">Encourage {activeChild?.name || 'your child'} to get back on track.</p>
+                                    <h2 className="text-[20px] font-semibold text-slate-900">Send a Nudge</h2>
+                                    <p className="text-[13px] text-slate-500 mt-1">Encourage {activeChild?.name || 'your child'} to get back on track.</p>
                                 </div>
                                 <button
                                     onClick={() => setNudgeOpen(false)}
-                                    className="p-2 text-slate-400 hover:text-theme-secondary hover:bg-theme-card rounded-full transition-colors"
+                                    className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors"
                                 >
                                     <X className="w-5 h-5" />
                                 </button>
@@ -1817,7 +1817,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                         <button
                                             key={preset}
                                             onClick={() => setNudgeText(preset)}
-                                            className="px-3 py-1.5 bg-theme-card border border-theme-subtle text-[13px] font-medium text-theme-primary rounded-lg hover:border-slate-300 transition-colors"
+                                            className="px-3 py-1.5 bg-slate-50 border border-slate-200 text-[13px] font-medium text-slate-700 rounded-lg hover:border-slate-300 transition-colors"
                                         >
                                             {preset}
                                         </button>
@@ -1828,15 +1828,15 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                     onChange={(e) => setNudgeText(e.target.value)}
                                     rows={3}
                                     placeholder={`Write a custom message to ${activeChild?.name || 'your child'}…`}
-                                    className="w-full px-4 py-3 border border-theme-subtle rounded-xl text-[14px] text-theme-primary focus:outline-none resize-none placeholder:text-slate-400 focus:ring-2"
+                                    className="w-full px-4 py-3 border border-slate-200 rounded-xl text-[14px] text-slate-700 focus:outline-none resize-none placeholder:text-slate-400 focus:ring-2"
                                     style={{ '--tw-ring-color': `${BRAND}40` } as any}
                                 />
                             </div>
 
-                            <div className="p-6 bg-theme-card border-t border-theme-subtle flex justify-end gap-3">
+                            <div className="p-6 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
                                 <button
                                     onClick={() => setNudgeOpen(false)}
-                                    className="px-4 py-2 text-[14px] font-medium text-theme-secondary hover:text-theme-primary transition-colors"
+                                    className="px-4 py-2 text-[14px] font-medium text-slate-600 hover:text-slate-900 transition-colors"
                                     disabled={isSendingNudge}
                                 >
                                     Cancel
@@ -1858,15 +1858,15 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                 {/* ── ADD CHILD MODAL ──────────────────────────────────────────── */}
                 {isAddChildModalOpen && (
                     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-                        <div className="bg-theme-card rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
-                            <div className="p-6 border-b border-theme-subtle flex justify-between items-start">
+                        <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+                            <div className="p-6 border-b border-slate-100 flex justify-between items-start">
                                 <div>
-                                    <h2 className="text-[20px] font-semibold text-theme-primary">Add a Child</h2>
-                                    <p className="text-[13px] text-theme-secondary mt-1">Enter the connection code provided by your child's school.</p>
+                                    <h2 className="text-[20px] font-semibold text-slate-900">Add a Child</h2>
+                                    <p className="text-[13px] text-slate-500 mt-1">Enter the connection code provided by your child's school.</p>
                                 </div>
                                 <button
                                     onClick={() => setIsAddChildModalOpen(false)}
-                                    className="p-2 text-slate-400 hover:text-theme-secondary hover:bg-theme-card rounded-full transition-colors"
+                                    className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors"
                                 >
                                     <X className="w-5 h-5" />
                                 </button>
@@ -1878,16 +1878,16 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                     value={addChildCode}
                                     onChange={(e) => setAddChildCode(e.target.value.toUpperCase())}
                                     placeholder="e.g. A7B9-C3D4"
-                                    className="w-full px-4 py-3 border border-theme-subtle rounded-xl text-[16px] text-center font-mono tracking-widest text-theme-primary focus:outline-none placeholder:text-slate-400 focus:ring-2 uppercase"
+                                    className="w-full px-4 py-3 border border-slate-200 rounded-xl text-[16px] text-center font-mono tracking-widest text-slate-700 focus:outline-none placeholder:text-slate-400 focus:ring-2 uppercase"
                                     style={{ '--tw-ring-color': `${BRAND}40` } as any}
                                     maxLength={9}
                                 />
                             </div>
 
-                            <div className="p-6 bg-theme-card border-t border-theme-subtle flex justify-end gap-3">
+                            <div className="p-6 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
                                 <button
                                     onClick={() => setIsAddChildModalOpen(false)}
-                                    className="px-4 py-2 text-[14px] font-medium text-theme-secondary hover:text-theme-primary transition-colors"
+                                    className="px-4 py-2 text-[14px] font-medium text-slate-600 hover:text-slate-900 transition-colors"
                                     disabled={isAddingChild}
                                 >
                                     Cancel

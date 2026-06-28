@@ -287,7 +287,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
         reviewOutcome: result.reviewOutcome, 
         reviewRemarks: result.reviewRemarks,
         cognitive_telemetry: {
-          ...(normalizedContext.cognitive_telemetry || {}),
+          ...((normalizedContext?.cognitive_telemetry as any) || {}),
           tools_used
         }
       })}\n\n`);
@@ -303,7 +303,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       reviewOutcome: result.reviewOutcome,
       reviewRemarks: result.reviewRemarks,
       cognitive_telemetry: {
-        ...(normalizedContext.cognitive_telemetry || {}),
+        ...((normalizedContext?.cognitive_telemetry as any) || {}),
         tools_used
       }
     });

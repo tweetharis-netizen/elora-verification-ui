@@ -564,7 +564,7 @@ const PilotProgramSection = () => {
               We've received your interest. Shaik will reach out shortly to discuss bringing Elora to your classroom.
             </p>
             <div className="mt-10 pt-10 border-t border-white/10">
-              <p className="text-white/40 text-[10px] font-bold uppercase tracking-[0.2em]">Singapore Pilot Program 2024</p>
+              <p className="text-white/40 text-[10px] font-bold uppercase tracking-[0.2em]">Singapore Pilot Program 2027</p>
             </div>
           </motion.div>
         ) : (

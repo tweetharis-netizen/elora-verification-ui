@@ -1033,26 +1033,7 @@ export const CopilotMessageBubble = memo(({
         const { cleanContent: contentAfterCitations, citations } = extractTrailingCitations(message.content);
         const { cleanContent } = extractTrailingHomeActions(contentAfterCitations);
         
-        const [displayedText, setDisplayedText] = useState(message.isNew ? '' : cleanContent);
-        
-        useEffect(() => {
-            if (!message.isNew) {
-                setDisplayedText(cleanContent);
-                return;
-            }
-            
-            let currentIndex = 0;
-            const intervalId = setInterval(() => {
-                currentIndex += 3;
-                if (currentIndex >= cleanContent.length) {
-                    currentIndex = cleanContent.length;
-                    clearInterval(intervalId);
-                }
-                setDisplayedText(cleanContent.slice(0, currentIndex));
-            }, 10);
-            
-            return () => clearInterval(intervalId);
-        }, [cleanContent, message.isNew]);
+
         void showFeedback;
         if (message.role === 'system') {
             const isInterruption = message.content.includes("interrupted") || message.content.includes("interruption");
@@ -1142,7 +1123,7 @@ export const CopilotMessageBubble = memo(({
                                     };
 
                                     // AST Stabilization: Prevent code block and styling layout shifts during SSE chunking
-                                    let stabilizedText = displayedText;
+                                    let stabilizedText = cleanContent || "...";
                                     const codeBlocks = stabilizedText.match(/```/g) || [];
                                     if (codeBlocks.length % 2 !== 0) {
                                         stabilizedText += '\n```';

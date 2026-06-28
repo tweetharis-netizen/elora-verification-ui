@@ -4,6 +4,7 @@ import { getAuthHeaders, API_BASE } from './dataService';
 import { settingsService } from './settingsService';
 import { normalizeReferenceMentions, parseReferenceMentions } from '../lib/mentions/referenceMentions';
 import type { ReferenceMention, CopilotFileAttachment } from '../lib/llm/types';
+import { retrieveRelevantMemory, storeInteraction } from './memoryVault';
 
 // DIAGNOSTIC LOG
 console.log('[DEBUG] API Key status:', typeof process !== 'undefined' ? !!process?.env?.API_KEY : !!(import.meta as any).env?.VITE_API_KEY);
@@ -266,6 +267,16 @@ export async function askElora(
     return "🛡️ Security Protocol Engaged. Let's stay focused on your curriculum.";
   }
 
+  let userId = 'anonymous';
+  try {
+    const headers = getAuthHeaders();
+    userId = headers['x-user-id'] || 'anonymous';
+  } catch (e) {
+    // Ignore strict auth check
+  }
+
+  const relevantMemories = await retrieveRelevantMemory(userId, safeText);
+
   // 2. Fix the 401 Telemetry Chain
   try {
     let authHeaders: Record<string, string> = {};
@@ -305,6 +316,10 @@ export async function askElora(
     systemPrompt += "You are an assistant for parents. Help clarify school communications, review class progress insights, or prepare constructive talking points.";
   }
 
+  if (relevantMemories.length > 0) {
+    systemPrompt += `\n<system_memory>\nRecall that the user previously stated:\n${relevantMemories.map((m: string) => `- ${m}`).join('\n')}\n</system_memory>\n`;
+  }
+
   const cognitiveState = analyzeCognitiveState(safeText, history);
   if (cognitiveState === 'DEPRESSED/SAD') {
     systemPrompt += " SYSTEM OVERRIDE: The user is expressing sadness or low self-worth. You MUST pause all academic instruction immediately. Respond with deep, warm empathy. Validate their feelings. Ask a gentle, non-academic question to check in on their well-being before suggesting any work.";
@@ -336,6 +351,8 @@ export async function askElora(
       role: role as 'student' | 'teacher' | 'parent',
       useCase: useCase
     });
+    
+    storeInteraction(userId, role, safeText);
     
     return response || "I'm here to help. What's on your mind regarding your current work?";
   } catch (error: any) {

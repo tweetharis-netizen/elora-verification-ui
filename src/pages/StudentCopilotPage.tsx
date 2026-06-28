@@ -702,6 +702,8 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 ? (selectedDemoClass?.id ?? null)
                 : (selectedRealClass?.id ?? null);
 
+            let telemetrySteps: any[] | undefined;
+
             const response = await askElora({
                 message: query,
                 role: 'student',
@@ -729,6 +731,21 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 conversationId: conversationIdForMessage,
                 fileAttachments: attachedFiles,
                 history: messages,
+                onTelemetry: (telemetry: any) => {
+                    const steps = [];
+                    if (telemetry.tools_used && telemetry.tools_used.length > 0) {
+                        steps.push({ id: 'tool', text: `Tools used: ${telemetry.tools_used.join(', ')}` });
+                    } else {
+                        steps.push({ id: 'tool', text: 'Thinking: Standard conversational flow, no tools invoked.' });
+                    }
+                    if (telemetry.memory_injected) {
+                        steps.push({ id: 'mem', text: 'Context: Retrieving past interaction relevant to [Subject].' });
+                    }
+                    if (telemetry.detected_state && telemetry.detected_state !== 'NEUTRAL') {
+                        steps.push({ id: 'emotion', text: `Emotion Matrix: Adjusted response for ${telemetry.detected_state} state.` });
+                    }
+                    if (steps.length > 0) telemetrySteps = steps;
+                }
             });
 
             const { cleanContent, suggestions } = parseSuggestionsFromResponse(response);
@@ -746,6 +763,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     label: conversationTitleForMessage,
                 },
                 isNew: true,
+                steps: telemetrySteps,
             };
 
             if (conversationIdForMessage && !isDemo && !isEphemeral) {

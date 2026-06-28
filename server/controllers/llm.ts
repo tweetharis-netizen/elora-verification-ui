@@ -280,17 +280,32 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
     }));
 
     if (isStream) {
-      res.write(`data: ${JSON.stringify({ final: true, reviewUsed: result.reviewUsed ?? false, reviewOutcome: result.reviewOutcome, reviewRemarks: result.reviewRemarks })}\n\n`);
+      const tools_used = result.toolCalls ? result.toolCalls.map((tc: any) => tc.functionCall?.name).filter(Boolean) : [];
+      res.write(`data: ${JSON.stringify({ 
+        final: true, 
+        reviewUsed: result.reviewUsed ?? false, 
+        reviewOutcome: result.reviewOutcome, 
+        reviewRemarks: result.reviewRemarks,
+        cognitive_telemetry: {
+          ...(normalizedContext.cognitive_telemetry || {}),
+          tools_used
+        }
+      })}\n\n`);
       res.write('data: [DONE]\n\n');
       res.end();
       return;
     }
 
+    const tools_used = result.toolCalls ? result.toolCalls.map((tc: any) => tc.functionCall?.name).filter(Boolean) : [];
     res.status(200).json({
       content: result.content,
       reviewUsed: result.reviewUsed ?? false,
       reviewOutcome: result.reviewOutcome,
       reviewRemarks: result.reviewRemarks,
+      cognitive_telemetry: {
+        ...(normalizedContext.cognitive_telemetry || {}),
+        tools_used
+      }
     });
   } catch (error) {
     if (error instanceof LLMTemporarilyUnavailableError) {

@@ -313,6 +313,8 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                 selectedSubject !== 'All subjects' ? `Specifically asking about ${selectedSubject}.` : ""
             ].filter(Boolean).join(' ');
 
+            let telemetrySteps: any[] = [];
+
             const response = await askElora({
                 message: query,
                 role: 'parent',
@@ -340,6 +342,19 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                 conversationId: null,
                 fileAttachments: attachedFiles,
                 history: messages,
+                onTelemetry: (telemetry: any) => {
+                    if (telemetry.tools_used && telemetry.tools_used.length > 0) {
+                        telemetrySteps.push({ id: 'tool', text: `Tools used: ${telemetry.tools_used.join(', ')}` });
+                    } else {
+                        telemetrySteps.push({ id: 'tool', text: 'Thinking: Standard conversational flow, no tools invoked.' });
+                    }
+                    if (telemetry.memory_injected) {
+                        telemetrySteps.push({ id: 'mem', text: 'Context: Retrieving past interaction relevant to [Subject].' });
+                    }
+                    if (telemetry.detected_state && telemetry.detected_state !== 'NEUTRAL') {
+                        telemetrySteps.push({ id: 'emotion', text: `Emotion Matrix: Adjusted response for ${telemetry.detected_state} state.` });
+                    }
+                }
             });
 
             const { cleanContent, suggestions } = parseSuggestionsFromResponse(response, query);
@@ -347,7 +362,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
             const assistantMsg: Message = {
                 id: Date.now().toString() + '-a',
                 role: 'assistant',
-                steps: [contextStep],
+                steps: [contextStep, ...telemetrySteps],
                 content: cleanContent,
                 suggestions,
                 useCase: resolvedUseCase,

@@ -732,6 +732,8 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 `Total classes: ${classList.length}.`,
             ].filter(Boolean).join(' ');
 
+            let telemetrySteps: any[] = [];
+
             const response = await askElora({
                 message: query,
                 role: 'teacher',
@@ -756,6 +758,19 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 lastSelectedStudentId: null,
                 conversationId: ensuredConversationId ?? null,
                 history: messages,
+                onTelemetry: (telemetry: any) => {
+                    if (telemetry.tools_used && telemetry.tools_used.length > 0) {
+                        telemetrySteps.push({ id: 'tool', text: `Tools used: ${telemetry.tools_used.join(', ')}` });
+                    } else {
+                        telemetrySteps.push({ id: 'tool', text: 'Thinking: Standard conversational flow, no tools invoked.' });
+                    }
+                    if (telemetry.memory_injected) {
+                        telemetrySteps.push({ id: 'mem', text: 'Context: Retrieving past interaction relevant to [Subject].' });
+                    }
+                    if (telemetry.detected_state && telemetry.detected_state !== 'NEUTRAL') {
+                        telemetrySteps.push({ id: 'emotion', text: `Emotion Matrix: Adjusted response for ${telemetry.detected_state} state.` });
+                    }
+                }
             });
 
             const { cleanContent, suggestions } = parseSuggestionsFromResponse(response);
@@ -763,7 +778,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             const assistantMsg: Message = {
                 id: Date.now().toString() + '-a',
                 role: 'assistant',
-                steps: [contextStep],
+                steps: [contextStep, ...telemetrySteps],
                 content: cleanContent,
                 suggestions,
                 useCase: resolvedUseCase,

@@ -52,6 +52,7 @@ export interface AskEloraOptions {
   isEphemeral?: boolean;
   history?: any[];
   onChunk?: (text: string) => void;
+  onTelemetry?: (telemetry: any) => void;
 }
 
 const truncate = (value: string, max: number): string => {
@@ -373,7 +374,15 @@ export async function askElora(
         messages,
         role: role as 'student' | 'teacher' | 'parent',
         useCase: useCase,
-        onChunk: options?.onChunk || onChunk
+        context: {
+          ...options?.contextMeta,
+          cognitive_telemetry: {
+            detected_state: cognitiveState,
+            memory_injected: relevantMemories.length > 0
+          }
+        },
+        onChunk: options?.onChunk || onChunk,
+        onTelemetry: options?.onTelemetry
       });
       return response || "I'm here to help. What's on your mind regarding your current work?";
     } finally {

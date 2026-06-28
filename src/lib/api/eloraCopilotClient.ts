@@ -15,6 +15,7 @@ export async function callEloraCopilot(params: {
   userId?: string;
   context?: Record<string, any>;
   onChunk?: (text: string) => void;
+  onTelemetry?: (telemetry: any) => void;
 }): Promise<string> {
   let authHeaders: Record<string, string> = {};
   try {
@@ -28,7 +29,7 @@ export async function callEloraCopilot(params: {
     authHeaders['Authorization'] = `Bearer ${fallbackToken}`;
   }
 
-  const { onChunk, ...restParams } = params;
+  const { onChunk, onTelemetry, ...restParams } = params;
 
   const response = await fetch(`${API_BASE}/llm/${params.useCase}`, {
     method: 'POST',
@@ -75,6 +76,9 @@ export async function callEloraCopilot(params: {
               params.onChunk(parsed.chunk);
             }
           }
+          if (parsed.final && parsed.cognitive_telemetry && params.onTelemetry) {
+            params.onTelemetry(parsed.cognitive_telemetry);
+          }
         } catch (e) {
           // ignore parsing error for chunk
         }
@@ -85,6 +89,10 @@ export async function callEloraCopilot(params: {
   }
 
   const data = await response.json().catch(() => ({}));
+  if (data.cognitive_telemetry && params.onTelemetry) {
+    params.onTelemetry(data.cognitive_telemetry);
+  }
+
   const normalizedContent = typeof data?.content === 'string' ? data.content.trim() : '';
   if (normalizedContent) {
     return normalizedContent;

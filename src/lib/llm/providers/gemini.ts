@@ -91,6 +91,7 @@ export async function callGemini(args: ProviderCallArgs): Promise<LLMResponse> {
   let currentMessages = [...args.messages];
   let iteration = 0;
   const maxIterations = 3;
+  const allToolCalls: any[] = [];
 
   while (iteration < maxIterations) {
     iteration++;
@@ -109,6 +110,11 @@ export async function callGemini(args: ProviderCallArgs): Promise<LLMResponse> {
     const requestBody: Record<string, unknown> = {
       contents: safeContents,
       tools: tools,
+      toolConfig: {
+        functionCallingConfig: {
+          mode: 'AUTO'
+        }
+      },
       generationConfig: {
         temperature: args.temperature,
         maxOutputTokens: args.maxTokens,
@@ -177,6 +183,7 @@ export async function callGemini(args: ProviderCallArgs): Promise<LLMResponse> {
       }
 
       if (toolCallDetected) {
+         allToolCalls.push({ functionCall: toolCallDetected });
          const toolResponse = await executeTool(toolCallDetected.name, toolCallDetected.args || {});
          currentMessages.push({ role: 'assistant', content: '', toolCalls: [{ functionCall: toolCallDetected }] });
          currentMessages.push({ role: 'function', name: toolCallDetected.name, content: JSON.stringify(toolResponse) });
@@ -185,6 +192,7 @@ export async function callGemini(args: ProviderCallArgs): Promise<LLMResponse> {
 
       return {
         content: accumulatedContent,
+        toolCalls: allToolCalls,
         raw: {},
       };
     }
@@ -195,6 +203,7 @@ export async function callGemini(args: ProviderCallArgs): Promise<LLMResponse> {
 
     if (toolCalls && toolCalls.length > 0) {
        const tc = toolCalls[0].functionCall;
+       allToolCalls.push({ functionCall: tc });
        const toolResponse = await executeTool(tc.name, tc.args || {});
        currentMessages.push({ role: 'assistant', content: '', toolCalls: [{ functionCall: tc }] });
        currentMessages.push({ role: 'function', name: tc.name, content: JSON.stringify(toolResponse) });
@@ -207,7 +216,7 @@ export async function callGemini(args: ProviderCallArgs): Promise<LLMResponse> {
 
     return {
       content,
-      toolCalls,
+      toolCalls: allToolCalls.length > 0 ? allToolCalls : toolCalls,
       raw: data,
     };
   }

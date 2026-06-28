@@ -2071,7 +2071,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
                                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                                     <DashboardCard variant="canonical" className="border-l-4 border-l-teal-500" bodyClassName="p-0">
-                                                        <div className="p-3.5 bg-teal-50/20">
+                                                        <div className="p-3.5 bg-teal-50/20 dark:bg-transparent">
                                                             <div className="flex items-start justify-between gap-3">
                                                                 <div>
                                                                     <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Students needing support</p>
@@ -2083,13 +2083,13 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                                             {(classHealth.supportInitials ?? []).map((initials) => (
                                                                                 <span
                                                                                     key={initials}
-                                                                                    className="w-6 h-6 rounded-full border border-white bg-teal-500/10 text-teal-700 text-[10px] font-medium inline-flex items-center justify-center"
+                                                                                    className="w-6 h-6 rounded-full border border-white dark:border-zinc-700 bg-teal-500/10 dark:bg-zinc-800 text-teal-700 dark:text-teal-400 text-[10px] font-medium inline-flex items-center justify-center"
                                                                                 >
                                                                                     {initials}
                                                                                 </span>
                                                                             ))}
                                                                         </div>
-                                                                        <span className="px-2 py-1 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-xs font-semibold">
+                                                                        <span className="px-2 py-1 rounded-full bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-400 border border-teal-200 dark:border-teal-800/50 text-xs font-semibold">
                                                                             Priority
                                                                         </span>
                                                                     </div>
@@ -2102,7 +2102,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                         {classHealth.studentsNeedingSupport > 0 && (
                                                             <button
                                                                 onClick={() => handleDrillDown({ statusFilter: 'needs_attention', classFilter: classHealth.className })}
-                                                                className="w-full border-t border-teal-100 py-3 text-sm font-semibold text-teal-700 hover:bg-teal-50/50 transition-colors"
+                                                                className="w-full border-t border-teal-100 dark:border-zinc-800 py-3 text-sm font-semibold text-teal-700 dark:text-teal-400 hover:bg-teal-50/50 dark:hover:bg-zinc-800/50 transition-colors"
                                                             >
                                                                 View students needing support
                                                             </button>

@@ -62,6 +62,13 @@ const truncate = (value: string, max: number): string => {
   return `${normalized.slice(0, max - 3)}...`;
 };
 
+const compressHistoryContext = (oldMessages: any[]): string => {
+  if (oldMessages.length === 0) return '';
+  return oldMessages
+    .map((msg, i) => `[T${i+1}] ${msg.role}: ${truncate(String(msg.content || msg.text || ''), 150)}`)
+    .join(' | ');
+};
+
 export const detectStudentMode = (params: { message?: string; recentUserPrompts?: string[]; isFirstMessage?: boolean; role?: string }) => {
   const { message = '', recentUserPrompts, isFirstMessage, role } = params;
   const candidate = (message || '').trim();
@@ -336,7 +343,21 @@ export async function askElora(
   try {
     const useCase = options?.useCase || DEFAULT_USE_CASE_BY_ROLE[role as keyof typeof DEFAULT_USE_CASE_BY_ROLE] || 'student_chat';
     
-    const formattedHistory: LLMMessage[] = history.map(msg => ({
+    const RECENT_HISTORY_LIMIT = 6;
+    let oldHistory: any[] = [];
+    let recentHistory: any[] = history;
+    
+    if (history.length > RECENT_HISTORY_LIMIT) {
+      oldHistory = history.slice(0, history.length - RECENT_HISTORY_LIMIT);
+      recentHistory = history.slice(history.length - RECENT_HISTORY_LIMIT);
+    }
+    
+    const compressedOldHistory = compressHistoryContext(oldHistory);
+    if (compressedOldHistory) {
+      systemPrompt += `\n<compressed_history>\nCompressed summary of older turns:\n${compressedOldHistory}\n</compressed_history>\n`;
+    }
+
+    const formattedHistory: LLMMessage[] = recentHistory.map(msg => ({
       role: (msg.role === 'system' || msg.role === 'assistant' || msg.role === 'function') ? msg.role : 'user',
       content: String(msg.content || msg.text || '')
     }));

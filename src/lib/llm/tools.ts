@@ -1,6 +1,6 @@
 export const getStudentProgressSchema = {
   name: 'getStudentProgress',
-  description: 'live telemetry tracking. TRIGGER: Invoke immediately when query requests specific metrics, completion rates, missing assignments, or tracking states for an individual student entity.',
+  description: 'live telemetry tracking. TRIGGER: Invoke immediately when query requests specific metrics, completion rates, missing assignments, or tracking states for an individual student entity. <Partial_Data_Graceful_Degradation>If this tool returns a partial or empty data state (e.g., a null grades array or missing assignment metrics), never hallucinate numbers to finish a sentence and never leak syntax brackets like "[]". Gracefully omit the missing relationship and smooth it over conversationally: "Active tracking metrics are live, but historical session metrics haven\'t populated in this view yet."</Partial_Data_Graceful_Degradation>',
   parameters: {
     type: 'object',
     properties: {

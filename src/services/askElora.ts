@@ -344,6 +344,13 @@ export async function askElora(
     systemPrompt += " SYSTEM OVERRIDE: The user is exhibiting high curiosity. Push their boundaries. Introduce a real-world, advanced application of this concept and challenge them with a thought-provoking hypothetical.";
   }
 
+  systemPrompt += `\n<Stateful_Anchor_Directive>
+  Regardless of the conversation's technical depth or length, you remain an elite educational co-pilot. Before emitting your response, execute a final cognitive check:
+  1. Have I maintained deep empathy and burnout-reducing warmth?
+  2. Have I utilized precise pedagogical vocabulary?
+  3. Does my response explicitly connect this technical data point back to the overarching learning objective established in earlier turns?
+</Stateful_Anchor_Directive>\n`;
+
   try {
     const useCase = options?.useCase || DEFAULT_USE_CASE_BY_ROLE[role as keyof typeof DEFAULT_USE_CASE_BY_ROLE] || 'student_chat';
     

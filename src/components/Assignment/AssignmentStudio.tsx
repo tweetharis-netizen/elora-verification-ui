@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { QuestionBlock } from './QuestionBlock';
 import { generateAssignmentQuestions, GeneratedQuestion } from '../../services/assignmentGenerator';
@@ -7,9 +7,32 @@ import { AssignmentCopilot } from './AssignmentCopilot';
 
 export const AssignmentStudio: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [questions, setQuestions] = useState<GeneratedQuestion[]>([]);
   const [loading, setLoading] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
+
+  useEffect(() => {
+    if (location.state?.intent) {
+      const intent = location.state.intent;
+      // Clear state to prevent re-triggering on refresh
+      window.history.replaceState({}, '');
+
+      const autoGenerate = async () => {
+        setLoading(true);
+        try {
+          const generated = await generateAssignmentQuestions(intent);
+          setQuestions(generated);
+        } catch (error) {
+          console.error('Failed to auto-generate questions:', error);
+        } finally {
+          setLoading(false);
+        }
+      };
+      
+      autoGenerate();
+    }
+  }, [location.state]);
   
   const handleGenerate = async () => {
     setLoading(true);

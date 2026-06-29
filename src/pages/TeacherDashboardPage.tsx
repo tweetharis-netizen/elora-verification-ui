@@ -76,6 +76,7 @@ import { ClassroomBreadcrumb } from '../components/layout/ClassroomBreadcrumb';
 import { ClassSummaryCard } from '../components/ClassSummaryCard';
 import { PracticeGeneratorDrawer, type PracticeGeneratorForm } from '../components/PracticeGeneratorDrawer';
 import { FrictionAlerts } from '../components/teacher/FrictionAlerts';
+import { IntentModal } from '../components/Assignment/IntentModal';
 // AssignmentStudio and TeacherTelemetryGrid are now integrated inline (de-bloated).
 const DevShortcut = () => {
     // DO NOT RENDER IN PRODUCTION
@@ -585,6 +586,8 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     ]);
     const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
     const [wizardStep, setWizardStep] = useState<'upload' | 'processing' | 'preview'>('upload');
+
+    const [isIntentModalOpen, setIsIntentModalOpen] = useState(false);
     const [newTitle, setNewTitle] = useState('');
     const [newClass, setNewClass] = useState('Chemistry 101');
     const [newDifficulty, setNewDifficulty] = useState('Foundational');
@@ -2568,7 +2571,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     <SlidersHorizontal size={15} />
                                                 </button>
                                                 <button
-                                                    onClick={() => setIsAssignModalOpen(true)}
+                                                    onClick={() => setIsIntentModalOpen(true)}
                                                     className={isDemo
                                                         ? 'inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-teal-700'
                                                         : 'inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700'}
@@ -2591,9 +2594,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     <h3 className="text-lg font-semibold tracking-tight text-slate-900">No assignments match these filters</h3>
                                                     <p className="mt-2 text-sm text-slate-500">Try another filter, or create a new assignment to populate this review queue.</p>
                                                     <button
-                                                        onClick={() => {
-                                                            navigate(`${assignmentsPath}/new`);
-                                                        }}
+                                                        onClick={() => setIsIntentModalOpen(true)}
                                                         className={isDemo
                                                             ? 'mt-5 inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-teal-700'
                                                             : 'mt-5 inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700'}
@@ -3385,6 +3386,11 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 isOpen={isGateOpen}
                 onClose={closeGate}
                 actionName={gateActionName}
+            />
+
+            <IntentModal 
+                isOpen={isIntentModalOpen} 
+                onClose={() => setIsIntentModalOpen(false)} 
             />
 
             {/* ── Premium Create Assignment Modal ── */}

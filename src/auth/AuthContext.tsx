@@ -26,6 +26,7 @@ export interface CurrentUser {
     roles?: UserRole[];
     preferredName?: string;
     assistantName?: string;
+    email?: string;
 }
 
 // ── Demo user map ─────────────────────────────────────────────────────────────

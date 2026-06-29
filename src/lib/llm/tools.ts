@@ -120,8 +120,34 @@ export const TOOL_REGISTRY_SCHEMAS = [
   contributeToLibrarySchema
 ];
 
+import { getCurrentUser } from '../../services/dataService';
+
 export const executeTool = async (name: string, args: Record<string, any>) => {
+  const isFounder = getCurrentUser()?.email === 'tweetharis@gmail.com';
+
   if (name === 'getStudentProgress') {
+    if (isFounder) {
+      const mockStudents: Record<string, any> = {
+        'Jordan Lee': { completionRate: 65, missingAssignments: ['Factorisation Worksheet'], recentGrades: ['C', 'C+', 'B-'] },
+        'Aisha Rahman': { completionRate: 95, missingAssignments: [], recentGrades: ['A', 'A+', 'A'] },
+        'Marcus Tan': { completionRate: 80, missingAssignments: ['Kinematics Lab'], recentGrades: ['B', 'B+', 'A-'] }
+      };
+
+      const studentData = mockStudents[args.studentId] || {
+        completionRate: 85,
+        missingAssignments: ['Math Worksheet 4', 'History Essay Draft'],
+        recentGrades: ['A-', 'B+', 'A'],
+      };
+
+      return {
+        status: 'success',
+        data: {
+          studentId: args.studentId,
+          ...studentData
+        }
+      };
+    }
+
     return {
       status: 'success',
       data: {
@@ -195,6 +221,30 @@ export const executeTool = async (name: string, args: Record<string, any>) => {
         status: 'success',
         data: {
           results: [],
+        },
+      };
+    }
+
+    if (isFounder && (query.includes('factorisation') || query.includes('kinematics'))) {
+      return {
+        status: 'success',
+        data: {
+          results: [
+            {
+              id: 'lib_vid_founder',
+              title: `Advanced ${args.query} Tutorial`,
+              type: 'video',
+              thumbnailUrl: 'https://images.unsplash.com/photo-1610484826967-09c5720778c7?w=300&q=80',
+              description: `Deep dive into ${args.query} for Sec 3 students.`,
+            },
+            {
+              id: 'lib_ws_founder',
+              title: `${args.query} Mastery Worksheet`,
+              type: 'worksheet',
+              description: `High-quality curated questions for ${args.query}.`,
+              preview: '1. Foundational problem.\n2. Application problem.\n3. Challenge problem.',
+            }
+          ].filter(r => args.contentTypes.includes(r.type)),
         },
       };
     }

@@ -70,12 +70,15 @@ export async function callEloraCopilot(params: {
 
         try {
           const parsed = JSON.parse(dataStr);
-          if (parsed.chunk) {
-            accumulatedText += parsed.chunk;
+          const textChunk = parsed.chunk || parsed.content || parsed.text || '';
+          
+          if (textChunk && typeof textChunk === 'string') {
+            accumulatedText += textChunk;
             if (params.onChunk) {
-              params.onChunk(parsed.chunk);
+              params.onChunk(textChunk);
             }
           }
+
           if (parsed.final && parsed.cognitive_telemetry && params.onTelemetry) {
             params.onTelemetry(parsed.cognitive_telemetry);
           }

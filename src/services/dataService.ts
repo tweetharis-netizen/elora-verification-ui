@@ -41,6 +41,10 @@ export function setCurrentUser(user: CurrentUser | null): void {
     _currentUser = user;
 }
 
+export function getCurrentUser(): CurrentUser | null {
+    return _currentUser;
+}
+
 /**
  * Returns fetch-ready headers for the current user.
  * Throws RedirectError if no user is stored (callers catch and redirect to /login).
@@ -716,12 +720,70 @@ export const getTeacherStats = async (): Promise<TeacherStat[]> => {
 };
 
 export const getMyClasses = async (): Promise<TeacherClass[]> => {
+    const isFounder = _currentUser?.email === 'tweetharis@gmail.com';
+    if (isFounder) {
+        return [
+            {
+                id: 'founder-class-1',
+                name: 'Sec 3 Mathematics',
+                subject: 'Mathematics',
+                studentsCount: 32,
+                nextTopic: 'Factorisation',
+                time: '10:00 AM',
+                status: 'success',
+                statusMsg: 'On track',
+                activeAssignments: 2,
+                averageScore: 84
+            },
+            {
+                id: 'founder-class-2',
+                name: 'Sec 3 Pure Physics',
+                subject: 'Physics',
+                studentsCount: 28,
+                nextTopic: 'Kinematics',
+                time: '1:00 PM',
+                status: 'warning',
+                statusMsg: 'Needs attention',
+                activeAssignments: 1,
+                averageScore: 78
+            }
+        ];
+    }
     return requestJson<TeacherClass[]>(`${API_BASE}/teacher/classes`, {
         headers: authHeaders(),
     });
 };
 
 export const getTeacherClasses = async (): Promise<TeacherClass[]> => {
+    const isFounder = _currentUser?.email === 'tweetharis@gmail.com';
+    if (isFounder) {
+        return [
+            {
+                id: 'founder-class-1',
+                name: 'Sec 3 Mathematics',
+                subject: 'Mathematics',
+                studentsCount: 32,
+                nextTopic: 'Factorisation',
+                time: '10:00 AM',
+                status: 'success',
+                statusMsg: 'On track',
+                activeAssignments: 2,
+                averageScore: 84
+            },
+            {
+                id: 'founder-class-2',
+                name: 'Sec 3 Pure Physics',
+                subject: 'Physics',
+                studentsCount: 28,
+                nextTopic: 'Kinematics',
+                time: '1:00 PM',
+                status: 'warning',
+                statusMsg: 'Needs attention',
+                activeAssignments: 1,
+                averageScore: 78
+            }
+        ];
+    }
     return requestJson<TeacherClass[]>(`${API_BASE}/teacher/classes`, {
         headers: authHeaders(),
     });

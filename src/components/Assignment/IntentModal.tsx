@@ -34,7 +34,7 @@ export const IntentModal: React.FC<IntentModalProps> = ({ isOpen, onClose }) => 
           
           <input
             type="text"
-            className="w-full text-lg border-none outline-none focus:ring-2 focus:ring-indigo-100 rounded-lg py-3 px-4 bg-gray-50/50 placeholder-gray-400"
+            className="w-full text-lg border-none outline-none focus:ring-2 focus:ring-teal-100 rounded-lg py-3 px-4 bg-gray-50/50 placeholder-gray-400"
             placeholder="e.g., Sec 3 Math - Kinematics Word Problems"
             value={intent}
             onChange={(e) => setIntent(e.target.value)}
@@ -52,7 +52,7 @@ export const IntentModal: React.FC<IntentModalProps> = ({ isOpen, onClose }) => 
             <button
               type="submit"
               disabled={!intent.trim()}
-              className="px-5 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50 font-medium shadow-sm"
+              className="px-5 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition-colors disabled:opacity-50 font-medium shadow-sm"
             >
               Start Building ✨
             </button>

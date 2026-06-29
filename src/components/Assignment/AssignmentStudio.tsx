@@ -82,7 +82,7 @@ export const AssignmentStudio: React.FC = () => {
             <button
               onClick={handlePublish}
               disabled={loading || questions.length === 0 || isPublishing}
-              className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50 shadow-sm"
+              className="flex items-center gap-2 px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition-colors disabled:opacity-50 shadow-sm"
             >
               {isPublishing ? (
                 <>
@@ -99,7 +99,7 @@ export const AssignmentStudio: React.FC = () => {
         <div className="flex-1">
           {loading ? (
             <div className="flex flex-col items-center justify-center h-64 text-gray-400">
-              <Loader2 className="w-8 h-8 animate-spin mb-4 text-indigo-500" />
+              <Loader2 className="w-8 h-8 animate-spin mb-4 text-teal-500" />
               <p>Crafting high-fidelity questions...</p>
             </div>
           ) : questions.length > 0 ? (
@@ -117,7 +117,7 @@ export const AssignmentStudio: React.FC = () => {
               <p className="text-gray-500">Your canvas is empty.</p>
               <button
                 onClick={handleGenerate}
-                className="mt-4 text-indigo-600 font-medium hover:text-indigo-700 transition-colors"
+                className="mt-4 text-teal-600 font-medium hover:text-teal-700 transition-colors"
               >
                 Start Generating &rarr;
               </button>

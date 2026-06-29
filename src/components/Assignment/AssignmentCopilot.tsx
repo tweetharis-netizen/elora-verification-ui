@@ -59,14 +59,14 @@ export const AssignmentCopilot: React.FC<AssignmentCopilotProps> = ({
                 <button
                   onClick={() => handleMacro(q.id, 'SCAFFOLD')}
                   disabled={isGenerating}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-full bg-white border border-gray-200 text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-200 transition-colors disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-full bg-white border border-gray-200 text-gray-700 hover:bg-teal-50 hover:text-teal-600 hover:border-teal-200 transition-colors disabled:opacity-50"
                 >
                   <Zap className="w-3.5 h-3.5" /> Scaffold
                 </button>
                 <button
                   onClick={() => handleMacro(q.id, 'MCQ')}
                   disabled={isGenerating}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-full bg-white border border-gray-200 text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-200 transition-colors disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-full bg-white border border-gray-200 text-gray-700 hover:bg-teal-50 hover:text-teal-600 hover:border-teal-200 transition-colors disabled:opacity-50"
                 >
                   <Dices className="w-3.5 h-3.5" /> Make MCQ
                 </button>

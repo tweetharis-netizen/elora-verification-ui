@@ -34,7 +34,7 @@ export const QuestionBlock: React.FC<QuestionBlockProps> = ({ question, onUpdate
   };
 
   return (
-    <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-100 hover:border-indigo-200 hover:shadow-md transition-all duration-200">
+    <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-100 hover:border-teal-200 hover:shadow-md transition-all duration-200">
       <div 
         className="mb-4"
         onClick={() => !isEditing && setIsEditing(true)}
@@ -55,8 +55,8 @@ export const QuestionBlock: React.FC<QuestionBlockProps> = ({ question, onUpdate
         )}
       </div>
       
-      <div className="flex items-start gap-2 mt-4 pt-4 border-t border-indigo-50">
-        <Target className="w-4 h-4 text-indigo-400 flex-shrink-0 mt-0.5" />
+      <div className="flex items-start gap-2 mt-4 pt-4 border-t border-teal-50">
+        <Target className="w-4 h-4 text-teal-400 flex-shrink-0 mt-0.5" />
         <p className="text-sm text-gray-500 italic">
           {question.rubricCriteria}
         </p>

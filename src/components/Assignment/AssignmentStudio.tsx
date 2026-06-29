@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { QuestionBlock } from './QuestionBlock';
 import { generateAssignmentQuestions, GeneratedQuestion } from '../../services/assignmentGenerator';
+import { AssignmentCopilot } from './AssignmentCopilot';
 
 export const AssignmentStudio: React.FC = () => {
   const navigate = useNavigate();
@@ -33,9 +34,10 @@ export const AssignmentStudio: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 p-8 flex gap-8">
+    <div className="flex h-screen bg-white">
       {/* Central Canvas */}
-      <div className="flex-1 max-w-4xl mx-auto flex flex-col">
+      <div className="flex-1 overflow-y-auto p-12">
+        <div className="max-w-4xl mx-auto flex flex-col">
         <div className="flex justify-between items-center mb-8">
           <div>
             <h1 className="text-3xl font-semibold text-gray-900">Assignment Studio</h1>
@@ -89,17 +91,15 @@ export const AssignmentStudio: React.FC = () => {
           )}
         </div>
       </div>
-
-      {/* Copilot Sidebar Placeholder */}
-      <div className="w-96 hidden lg:block bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden flex-shrink-0">
-        <div className="p-6 border-b border-gray-100">
-          <h2 className="text-lg font-medium text-gray-800">Elora Copilot</h2>
-          <p className="text-sm text-gray-500">Your collaborative AI partner</p>
-        </div>
-        <div className="p-6 flex items-center justify-center h-[calc(100%-80px)] text-gray-400 text-sm">
-          Copilot integration reserved for next phase.
-        </div>
       </div>
+
+      {/* Copilot Sidebar */}
+      <AssignmentCopilot 
+        questions={questions}
+        onUpdateQuestion={handleUpdate}
+        isGenerating={loading}
+        setIsGenerating={setLoading}
+      />
     </div>
   );
 };

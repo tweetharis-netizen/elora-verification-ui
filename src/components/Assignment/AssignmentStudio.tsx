@@ -9,6 +9,7 @@ export const AssignmentStudio: React.FC = () => {
   const navigate = useNavigate();
   const [questions, setQuestions] = useState<GeneratedQuestion[]>([]);
   const [loading, setLoading] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
   
   const handleGenerate = async () => {
     setLoading(true);
@@ -28,9 +29,12 @@ export const AssignmentStudio: React.FC = () => {
     );
   };
 
-  const handlePublish = () => {
-    console.log('Publishing assignment:', questions);
-    navigate('/');
+  const handlePublish = async () => {
+    setIsPublishing(true);
+    setTimeout(() => {
+      console.log('[ELORA_STATE_COMMIT] Assignment Published', questions);
+      navigate('/teacher');
+    }, 800);
   };
 
   return (
@@ -54,10 +58,17 @@ export const AssignmentStudio: React.FC = () => {
             </button>
             <button
               onClick={handlePublish}
-              disabled={loading || questions.length === 0}
-              className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50 shadow-sm"
+              disabled={loading || questions.length === 0 || isPublishing}
+              className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50 shadow-sm"
             >
-              Publish to Class
+              {isPublishing ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Publishing...
+                </>
+              ) : (
+                'Publish to Class'
+              )}
             </button>
           </div>
         </div>

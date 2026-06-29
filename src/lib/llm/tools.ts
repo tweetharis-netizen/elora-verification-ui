@@ -1,6 +1,6 @@
 export const getStudentProgressSchema = {
   name: 'getStudentProgress',
-  description: 'Fetches mock assignment completion stats for a specific student ID.',
+  description: 'live telemetry tracking. TRIGGER: Invoke immediately when query requests specific metrics, completion rates, missing assignments, or tracking states for an individual student entity.',
   parameters: {
     type: 'object',
     properties: {
@@ -65,7 +65,7 @@ export const differentiateAssignmentSchema = {
 
 export const searchLibrarySchema = {
   name: 'searchLibrary',
-  description: 'Searches the Global Library for crowdsourced assignments and videos using RAG.',
+  description: 'semantic RAG lookup for external educational assets. TRIGGER: Invoke ONLY when a user explicitly requests resources, worksheets, videos, or templates on a specific academic topic.',
   parameters: {
     type: 'object',
     properties: {

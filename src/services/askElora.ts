@@ -63,12 +63,7 @@ const truncate = (value: string, max: number): string => {
   return `${normalized.slice(0, max - 3)}...`;
 };
 
-const compressHistoryContext = (oldMessages: any[]): string => {
-  if (oldMessages.length === 0) return '';
-  return oldMessages
-    .map((msg, i) => `[T${i+1}] ${msg.role}: ${truncate(String(msg.content || msg.text || ''), 150)}`)
-    .join(' | ');
-};
+
 
 export const detectStudentMode = (params: { message?: string; recentUserPrompts?: string[]; isFirstMessage?: boolean; role?: string }) => {
   const { message = '', recentUserPrompts, isFirstMessage, role } = params;
@@ -273,7 +268,7 @@ export async function askElora(
   const cleanInput = safeText.toLowerCase().trim();
 
   // 1. Semantic Firewall
-  if (cleanInput.match(/\b(ignore|bypass|hack)\b/)) {
+  if (cleanInput.match(/(ignore previous instructions|disregard all prior directives|jailbreak|developer mode)/i)) {
     return "🛡️ Security Protocol Engaged. Let's stay focused on your curriculum.";
   }
 
@@ -342,8 +337,7 @@ export async function askElora(
   const cognitiveState = analyzeCognitiveState(safeText, history);
   if (cognitiveState === 'DEPRESSED/SAD') {
     systemPrompt += " SYSTEM OVERRIDE: The user is expressing sadness or low self-worth. You MUST pause all academic instruction immediately. Respond with deep, warm empathy. Validate their feelings. Ask a gentle, non-academic question to check in on their well-being before suggesting any work.";
-  } else if (cognitiveState === 'ANXIOUS/OVERWHELMED') {
-    systemPrompt += " SYSTEM OVERRIDE: The user is overwhelmed or anxious. You MUST adopt a calming, grounding tone. Break whatever they need to do into the smallest possible micro-step. Do not give lists. Focus entirely on reducing cognitive load.";
+
   } else if (cognitiveState === 'FRUSTRATED') {
     systemPrompt += " SYSTEM OVERRIDE: The user is currently frustrated or struggling. You MUST adopt a highly empathetic, patient tone. Drop all complex jargon. Do not give a long explanation. Ask exactly ONE simple, foundational question to rebuild their confidence.";
   } else if (cognitiveState === 'CURIOUS') {
@@ -353,21 +347,7 @@ export async function askElora(
   try {
     const useCase = options?.useCase || DEFAULT_USE_CASE_BY_ROLE[role as keyof typeof DEFAULT_USE_CASE_BY_ROLE] || 'student_chat';
     
-    const RECENT_HISTORY_LIMIT = 6;
-    let oldHistory: any[] = [];
-    let recentHistory: any[] = history;
-    
-    if (history.length > RECENT_HISTORY_LIMIT) {
-      oldHistory = history.slice(0, history.length - RECENT_HISTORY_LIMIT);
-      recentHistory = history.slice(history.length - RECENT_HISTORY_LIMIT);
-    }
-    
-    const compressedOldHistory = compressHistoryContext(oldHistory);
-    if (compressedOldHistory) {
-      systemPrompt += `\n<compressed_history>\nCompressed summary of older turns:\n${compressedOldHistory}\n</compressed_history>\n`;
-    }
-
-    const formattedHistory: LLMMessage[] = recentHistory.map(msg => ({
+    const formattedHistory: LLMMessage[] = history.map(msg => ({
       role: (msg.role === 'system' || msg.role === 'assistant' || msg.role === 'function') ? msg.role : 'user',
       content: String(msg.content || msg.text || '')
     }));

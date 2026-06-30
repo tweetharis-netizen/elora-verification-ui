@@ -5,7 +5,6 @@ import TextareaAutosize from 'react-textarea-autosize';
 import type { GeneratedQuestion } from '../../services/assignmentGenerator';
 import { callEloraCopilot } from '../../lib/api/eloraCopilotClient';
 import * as dataService from '../../services/dataService';
-import { parse as partialParse } from 'partial-json';
 
 interface AssignmentCanvasProps {
     intent: string;
@@ -86,60 +85,40 @@ Format:
 
             // Parse response
             try {
-                const extractJSON = (raw: string) => {
-                    if (!raw.includes('{') && !raw.includes('[')) {
-                        throw new Error("No JSON boundaries found in response");
-                    }
-                    const match = raw.match(/```(?:json)?\s*([\s\S]*?)```/);
-                    let textToParse = match ? match[1] : raw;
+                const extractFromLLM = (raw: string, expectsArray: boolean) => {
+                    const startChar = expectsArray ? '[' : '{';
+                    const endChar = expectsArray ? ']' : '}';
                     
-                    const firstBrace = textToParse.indexOf('{');
-                    const firstBracket = textToParse.indexOf('[');
-                    const lastBrace = textToParse.lastIndexOf('}');
-                    const lastBracket = textToParse.lastIndexOf(']');
+                    const start = raw.indexOf(startChar);
+                    const end = raw.lastIndexOf(endChar);
                     
-                    let start = -1;
-                    let end = -1;
-                    
-                    if (activeQuestionId) {
-                        // Expecting object
-                        if (firstBrace !== -1 && lastBrace !== -1 && lastBrace >= firstBrace) {
-                            start = firstBrace;
-                            end = lastBrace + 1;
-                        }
-                    } else {
-                        // Expecting array
-                        if (firstBracket !== -1 && lastBracket !== -1 && lastBracket >= firstBracket) {
-                            start = firstBracket;
-                            end = lastBracket + 1;
-                        }
+                    if (start === -1 || end === -1 || end < start) {
+                        throw new Error(`Failed to locate JSON boundaries in response. Start: ${start}, End: ${end}`);
                     }
                     
-                    if (start !== -1 && end !== -1) {
-                        try {
-                            return partialParse(textToParse.slice(start, end));
-                        } catch (e) {
-                            return partialParse(textToParse);
-                        }
-                    }
-                    
-                    // Fallback to naive parse
-                    return partialParse(textToParse.replace(/```json/g, '').replace(/```/g, '').trim());
+                    const jsonString = raw.substring(start, end + 1);
+                    return JSON.parse(jsonString);
                 };
                 
-                const parsed = extractJSON(res);
+                const parsed = extractFromLLM(res, !activeQuestionId);
                 
                 if (activeQuestionId && !Array.isArray(parsed) && parsed.id) {
                     setQuestions(prev => prev.map(q => q.id === parsed.id ? { ...q, ...parsed } : q));
                     setMessages(prev => [...prev, { role: 'assistant', content: "I've updated that question for you! ✨ What else should we tweak?" }]);
                 } else if (!activeQuestionId && Array.isArray(parsed) && parsed.length > 0) {
-                    setQuestions(parsed);
+                    setQuestions(prev => {
+                        return parsed.map((newQ: any, i: number) => {
+                            const existing = prev.find((q: any) => q.id === newQ.id) || prev[i];
+                            return existing ? { ...existing, ...newQ, id: existing.id } : newQ;
+                        });
+                    });
                     setMessages(prev => [...prev, { role: 'assistant', content: "I've updated the canvas for you! ✨ What else should we tweak?" }]);
                 } else {
                     setMessages(prev => [...prev, { role: 'assistant', content: "I tried updating, but something went wrong. Could you rephrase your request?" }]);
                 }
             } catch (err) {
-                console.error("Failed to parse Copilot response as JSON", err);
+                console.error("LLM Raw Response Failed to Parse:", res);
+                console.error("Parse Error Details:", err);
                 setMessages(prev => [...prev, { role: 'assistant', content: "I'm having trouble connecting to the logic engine. Let's try rephrasing that." }]);
             }
         } catch (e) {

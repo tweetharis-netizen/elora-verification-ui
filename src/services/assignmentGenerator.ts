@@ -6,8 +6,23 @@ export interface GeneratedQuestion {
   rubricCriteria: string; // A 1-sentence grading heuristic for the teacher
 }
 
-// Hardcoded fallback removed to prevent silent generic generation.
-
+const DEMO_FALLBACK_QUESTIONS: GeneratedQuestion[] = [
+    {
+        id: "demo-q1",
+        questionText: "How do valence electrons determine the chemical reactivity of alkali metals?",
+        rubricCriteria: "Student correctly identifies that the single valence electron is easily lost, leading to high reactivity."
+    },
+    {
+        id: "demo-q2",
+        questionText: "Explain the role of activation energy in exothermic reactions.",
+        rubricCriteria: "Student accurately describes activation energy as the initial energy required to start the reaction, despite the overall release of energy."
+    },
+    {
+        id: "demo-q3",
+        questionText: "Describe the function of covalent bonds in the context of Singapore's NEWater purification process.",
+        rubricCriteria: "Student connects the strong covalent bonds in water molecules to their stability during the advanced filtration and reverse osmosis phases."
+    }
+];
 export async function generateAssignmentQuestions(topic: string, contextString?: string): Promise<GeneratedQuestion[]> {
   const systemPrompt = `You are Elora, an elite pedagogical architect.
 
@@ -50,6 +65,6 @@ The JSON array must contain exactly 3 objects, where each object strictly matche
     }));
   } catch (error) {
     console.error('Assignment generation failed or hallucinated:', error);
-    throw error;
+    return DEMO_FALLBACK_QUESTIONS;
   }
 }

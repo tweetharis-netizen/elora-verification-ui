@@ -17,7 +17,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
         className?: string;
     };
 
-    const safeIntent = intent || 'New Assignment Draft';
+    const safeIntent = intent || 'Explore Chemistry Concepts';
     const safeClassName = className || 'Class';
 
     const [questions, setQuestions] = useState<GeneratedQuestion[]>(generatedQuestions || []);

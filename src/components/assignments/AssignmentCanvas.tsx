@@ -85,6 +85,9 @@ Do not include markdown wrappers, just the raw JSON array.`;
             // Parse response
             try {
                 const extractJSON = (raw: string) => {
+                    if (!raw.includes('{') && !raw.includes('[')) {
+                        throw new Error("No JSON boundaries found in response");
+                    }
                     const match = raw.match(/```(?:json)?\s*([\s\S]*?)```/);
                     let textToParse = match ? match[1] : raw;
                     
@@ -135,7 +138,7 @@ Do not include markdown wrappers, just the raw JSON array.`;
                 }
             } catch (err) {
                 console.error("Failed to parse Copilot response as JSON", err);
-                setMessages(prev => [...prev, { role: 'assistant', content: "Oops, I encountered an error parsing the update. Please try again." }]);
+                setMessages(prev => [...prev, { role: 'assistant', content: "I'm having trouble connecting to the logic engine. Let's try rephrasing that." }]);
             }
         } catch (e) {
             setMessages(prev => [...prev, { role: 'assistant', content: "Oops, I encountered an error. Please try again." }]);

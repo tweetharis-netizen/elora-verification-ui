@@ -6,23 +6,7 @@ export interface GeneratedQuestion {
   rubricCriteria: string; // A 1-sentence grading heuristic for the teacher
 }
 
-const FALLBACK_QUESTIONS: GeneratedQuestion[] = [
-  {
-    id: 'fallback-1',
-    questionText: 'What are the core principles underlying this topic?',
-    rubricCriteria: 'Awards full points for identifying at least three core principles accurately.',
-  },
-  {
-    id: 'fallback-2',
-    questionText: 'How can you apply this concept to a real-world scenario?',
-    rubricCriteria: 'Awards full points for a logical real-world application with specific details.',
-  },
-  {
-    id: 'fallback-3',
-    questionText: 'Analyze the most common misconception about this subject.',
-    rubricCriteria: 'Awards full points for correctly identifying and resolving the misconception.',
-  },
-];
+// Hardcoded fallback removed to prevent silent generic generation.
 
 export async function generateAssignmentQuestions(topic: string, contextString?: string): Promise<GeneratedQuestion[]> {
   const systemPrompt = `You are Elora, an elite pedagogical architect.
@@ -66,6 +50,6 @@ The JSON array must contain exactly 3 objects, where each object strictly matche
     }));
   } catch (error) {
     console.error('Assignment generation failed or hallucinated:', error);
-    return FALLBACK_QUESTIONS;
+    throw error;
   }
 }

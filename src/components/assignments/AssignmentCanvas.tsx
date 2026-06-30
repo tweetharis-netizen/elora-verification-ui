@@ -83,8 +83,41 @@ Do not include markdown wrappers, just the raw JSON array.`;
 
             // Parse response
             try {
-                const text = res.replace(/```json/g, '').replace(/```/g, '').trim();
-                const parsed = JSON.parse(text);
+                const extractJSON = (raw: string) => {
+                    const match = raw.match(/```(?:json)?\s*([\s\S]*?)```/);
+                    let textToParse = match ? match[1] : raw;
+                    
+                    const firstBrace = textToParse.indexOf('{');
+                    const firstBracket = textToParse.indexOf('[');
+                    const lastBrace = textToParse.lastIndexOf('}');
+                    const lastBracket = textToParse.lastIndexOf(']');
+                    
+                    let start = -1;
+                    let end = -1;
+                    
+                    if (activeQuestionId) {
+                        // Expecting object
+                        if (firstBrace !== -1 && lastBrace !== -1 && lastBrace >= firstBrace) {
+                            start = firstBrace;
+                            end = lastBrace + 1;
+                        }
+                    } else {
+                        // Expecting array
+                        if (firstBracket !== -1 && lastBracket !== -1 && lastBracket >= firstBracket) {
+                            start = firstBracket;
+                            end = lastBracket + 1;
+                        }
+                    }
+                    
+                    if (start !== -1 && end !== -1) {
+                        return JSON.parse(textToParse.slice(start, end));
+                    }
+                    
+                    // Fallback to naive parse
+                    return JSON.parse(textToParse.replace(/```json/g, '').replace(/```/g, '').trim());
+                };
+                
+                const parsed = extractJSON(res);
                 
                 if (activeQuestionId && !Array.isArray(parsed) && parsed.id) {
                     setQuestions(prev => prev.map(q => q.id === parsed.id ? { ...q, ...parsed } : q));

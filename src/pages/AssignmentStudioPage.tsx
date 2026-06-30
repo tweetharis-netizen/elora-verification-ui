@@ -26,7 +26,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     useEffect(() => {
         if (!generatedQuestions || generatedQuestions.length === 0) {
             let isMounted = true;
-            generateAssignmentQuestions(safeIntent).then(res => {
+            generateAssignmentQuestions(safeIntent, safeClassName).then(res => {
                 if (isMounted) {
                     setQuestions(res);
                     setIsGenerating(false);
@@ -36,9 +36,9 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 if (isMounted) {
                     setQuestions([
                         {
-                            id: 'mock-1',
-                            questionText: 'Analyze the core principles of this topic.',
-                            rubricCriteria: 'Award points for clear explanation and accurate details.'
+                            id: 'error-1',
+                            questionText: '⚠️ Elora encountered an error analyzing your intent. Please try tweaking your prompt in the Copilot.',
+                            rubricCriteria: 'Generation Error State'
                         }
                     ]);
                     setIsGenerating(false);

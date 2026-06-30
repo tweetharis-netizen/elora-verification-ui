@@ -887,6 +887,7 @@ export default function App() {
 
           <Route element={<ProtectedRoute allowedRole="student" />}>
             <Route element={<StudentShellLayout />}>
+              <Route path="/student" element={<Navigate to="/dashboard/student" replace />} />
               <Route path="/dashboard/student" element={<StudentDashboardPage embeddedInShell />} />
               <Route path="/student/classes" element={<StudentDashboardPage activeTab="classes" embeddedInShell />} />
               <Route path="/student/class/:classId" element={<StudentClassroomPage />} />
@@ -902,6 +903,7 @@ export default function App() {
 
           <Route element={<ProtectedRoute allowedRole="parent" />}>
             <Route element={<ParentShellLayout />}>
+              <Route path="/parent" element={<Navigate to="/dashboard/parent" replace />} />
               <Route path="/dashboard/parent" element={<ParentDashboardPage embeddedInShell />} />
               <Route path="/parent/child/:childId/class/:classId" element={<ParentClassroomPage />} />
               <Route path="/parent/copilot" element={<ParentCopilotPage embeddedInShell />} />

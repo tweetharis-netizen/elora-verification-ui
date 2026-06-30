@@ -653,7 +653,7 @@ export const CopilotLayout: React.FC<{
 }) => {
         const roleKey = role.toLowerCase() as EloraRole;
         const sidebarTheme = getRoleSidebarTheme(roleKey);
-        const parentDashboardPath = isDemo ? '/parent/demo' : '/dashboard/parent';
+        const parentDashboardPath = isDemo ? '/demo/parent' : '/dashboard/parent';
     const shouldUseViewportLock = !hidePrimarySidebar && lockToViewportHeight;
         // NavItem component inside CopilotLayout (mostly for sidebar)
         const NavItem = ({ icon, label, active = false, onClick, collapsed }: { icon: any, label: string, active?: boolean, onClick?: () => void, collapsed: boolean }) => {
@@ -724,9 +724,9 @@ export const CopilotLayout: React.FC<{
                                 label={role === 'Teacher' ? "Dashboard" : "Overview"}
                                 onClick={() => {
                                     if (isDemo) {
-                                        if (role === 'Teacher') navigate('/teacher/demo');
-                                        else if (role === 'Parent') navigate('/parent/demo');
-                                        else navigate('/student/demo');
+                                        if (role === 'Teacher') navigate('/demo/teacher');
+                                        else if (role === 'Parent') navigate('/demo/parent');
+                                        else navigate('/demo/student');
                                     } else {
                                         if (role === 'Teacher') navigate('/dashboard/teacher');
                                         else if (role === 'Parent') navigate('/dashboard/parent');
@@ -850,9 +850,9 @@ export const CopilotLayout: React.FC<{
                                 active={window.location.pathname.includes('/settings')}
                                 onClick={() => {
                                     if (isDemo) {
-                                        if (role === 'Teacher') navigate('/teacher/demo/settings');
-                                        else if (role === 'Parent') navigate('/parent/demo/settings');
-                                        else navigate('/student/demo/settings');
+                                        if (role === 'Teacher') navigate('/demo/teacher/settings');
+                                        else if (role === 'Parent') navigate('/demo/parent/settings');
+                                        else navigate('/demo/student/settings');
                                     } else {
                                         if (role === 'Teacher') navigate('/teacher/settings');
                                         else if (role === 'Parent') navigate('/parent/settings');

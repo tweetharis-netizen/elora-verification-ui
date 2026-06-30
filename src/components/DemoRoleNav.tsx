@@ -91,7 +91,7 @@ export const DemoRoleNav: React.FC<DemoRoleNavProps> = ({
   const handleRoleSwitch = (role: DemoRole) => {
     setIsOpen(false);
     onRoleChange?.(role);
-    navigate(`/${role}/demo`);
+    navigate(`/demo/${role}`);
   };
 
   const handleLogout = () => {

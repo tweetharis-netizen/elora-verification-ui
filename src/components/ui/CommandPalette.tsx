@@ -41,7 +41,7 @@ interface CommandItem {
 function useCommands(role: UserRole | null, isDemo: boolean, navigate: ReturnType<typeof useNavigate>): CommandItem[] {
   const base = React.useMemo(() => {
     if (role === 'teacher') {
-      const prefix = isDemo ? '/teacher/demo' : '/teacher';
+      const prefix = isDemo ? '/demo/teacher' : '/teacher';
       return [
         {
           id: 'create-assignment',
@@ -79,7 +79,7 @@ function useCommands(role: UserRole | null, isDemo: boolean, navigate: ReturnTyp
     }
 
     if (role === 'student') {
-      const prefix = isDemo ? '/student/demo' : '/student';
+      const prefix = isDemo ? '/demo/student' : '/student';
       return [
         {
           id: 'launch-practice',
@@ -125,7 +125,7 @@ function useCommands(role: UserRole | null, isDemo: boolean, navigate: ReturnTyp
     }
 
     if (role === 'parent') {
-      const prefix = isDemo ? '/parent/demo' : '/parent';
+      const prefix = isDemo ? '/demo/parent' : '/parent';
       return [
         {
           id: 'view-progress',

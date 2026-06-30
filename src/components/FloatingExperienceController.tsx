@@ -20,9 +20,9 @@ export const FloatingExperienceController = () => {
   const [isInitialRender, setIsInitialRender] = useState(true);
 
   const roles = [
-    { id: 'teacher', label: 'Teacher', path: '/teacher/demo', person: 'Mr. Michael Lee', icon: GraduationCap, accent: 'text-teal-700' },
-    { id: 'student', label: 'Student', path: '/student/demo', person: 'Jordan Lee', icon: UserRound, accent: 'text-[#7C3AED]' },
-    { id: 'parent', label: 'Parent', path: '/parent/demo', person: 'Shaik Haris', icon: Heart, accent: 'text-[#F97316]' },
+    { id: 'teacher', label: 'Teacher', path: '/demo/teacher', person: 'Mr. Michael Lee', icon: GraduationCap, accent: 'text-teal-700' },
+    { id: 'student', label: 'Student', path: '/demo/student', person: 'Jordan Lee', icon: UserRound, accent: 'text-[#7C3AED]' },
+    { id: 'parent', label: 'Parent', path: '/demo/parent', person: 'Shaik Haris', icon: Heart, accent: 'text-[#F97316]' },
   ] as const;
 
   useEffect(() => {

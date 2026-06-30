@@ -33,6 +33,7 @@ import { API_BASE } from './services/dataService';
 import StudentGamePage from './pages/StudentGamePage';
 import AuthGateDemoPage from './pages/AuthGateDemoPage';
 import SettingsPage from './pages/SettingsPage';
+import AssignmentStudioPage from './pages/AssignmentStudioPage';
 import SandboxPage from './pages/SandboxPage';
 import LibraryPage from './pages/LibraryPage';
 import DocsPage from './pages/DocsPage';
@@ -871,6 +872,7 @@ export default function App() {
               <Route path="/teacher/classes" element={<TeacherDashboardPage activeTab="classes" embeddedInShell />} />
               <Route path="/teacher/assignments" element={<TeacherDashboardPage activeTab="assignments" embeddedInShell />} />
               <Route path="/teacher/assignments/new" element={<TeacherAssignmentCreatePage />} />
+              <Route path="/teacher/assignments/studio" element={<AssignmentStudioPage embeddedInShell />} />
               <Route path="/teacher/missions/new" element={<Navigate to="/teacher/assignments/new" replace />} />
               <Route path="/teacher/classes/:classId" element={<TeacherClassroomPage embeddedInShell />} />
               <Route path="/teacher/work" element={<Navigate to="/dashboard/teacher" replace />} />

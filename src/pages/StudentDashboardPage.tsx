@@ -1126,7 +1126,7 @@ export default function StudentDashboardPage({
                             icon={Sparkles}
                             label="Copilot"
                             collapsed={!isSidebarOpen}
-                            onClick={() => navigate(isDemo ? '/student/demo/copilot' : '/student/copilot', {
+                            onClick={() => navigate(isDemo ? '/demo/student' : '/student/copilot', {
                                 state: {
                                     source: 'student-dashboard-top-tasks',
                                     preferredSubjectId: urgentAssignment?.className ?? 'all',
@@ -1479,7 +1479,7 @@ export default function StudentDashboardPage({
                                                                             try {
                                                                                 await dataService.resolveRemediation(bundle.id);
                                                                                 setFocusBundles(prev => prev.filter(b => b.id !== bundle.id));
-                                                                                navigate(isDemo ? '/student/demo/copilot' : '/student/copilot', {
+                                                                                navigate(isDemo ? '/demo/student' : '/student/copilot', {
                                                                                     state: {
                                                                                         source: 'focus-module',
                                                                                         scaffoldingPrompt: bundle.scaffolding_prompt,

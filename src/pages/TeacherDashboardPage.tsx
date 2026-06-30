@@ -57,6 +57,7 @@ import { useAuthGate } from '../hooks/useAuthGate';
 import { AuthGateModal } from '../components/auth/AuthGateModal';
 import { AuthGate } from '../components/auth/AuthGate';
 import { useTeacherClasses } from '../hooks/useTeacherClasses';
+import { generateAssignmentQuestions } from '../services/assignmentGenerator';
 import { DashboardShell } from '../components/ui/DashboardShell';
 import { DashboardCard } from '../components/ui/DashboardCard';
 import { DashboardSectionHeader } from '../components/ui/DashboardSectionHeader';
@@ -596,6 +597,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         setIsAssignModalOpen(false);
         setWizardStep('upload');
         setNewTitle('');
+        setIntent('');
     };
 
     // ── Insights state ──
@@ -3417,19 +3419,41 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
                         {wizardStep === 'upload' && (
                             <div className="flex flex-col gap-4">
-                                <div className="border-2 border-dashed border-slate-300 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors h-48 flex flex-col items-center justify-center gap-3 text-slate-500">
-                                    <UploadCloud size={32} className="text-teal-500" />
-                                    <p className="font-medium text-sm">Drag and drop syllabus, slide deck, or PDF</p>
+                                <div>
+                                    <label className="block text-sm font-semibold text-slate-700 mb-1.5">What do you want to create?</label>
+                                    <textarea
+                                        value={intent}
+                                        onChange={(e) => setIntent(e.target.value)}
+                                        placeholder="e.g. I want to create a 3-question quiz about the water cycle for 5th graders..."
+                                        rows={4}
+                                        className="w-full px-4 py-3 rounded-xl border border-teal-100 bg-teal-50/30 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 resize-none text-slate-700 placeholder:text-teal-900/30 font-medium"
+                                        autoFocus
+                                    />
                                 </div>
                                 <button
-                                    onClick={() => {
+                                    disabled={!intent.trim()}
+                                    onClick={async () => {
                                         setWizardStep('processing');
-                                        setTimeout(() => setWizardStep('preview'), 3000);
+                                        try {
+                                            const generated = await generateAssignmentQuestions(intent);
+                                            setGeneratedQuestions(generated);
+                                            closeAssignModal();
+                                            navigate(isDemo ? '/teacher/demo/assignments/studio' : '/teacher/assignments/studio', {
+                                                state: {
+                                                    intent,
+                                                    generatedQuestions: generated,
+                                                    className: newClass
+                                                }
+                                            });
+                                        } catch (e) {
+                                            console.error("Failed to generate assignment:", e);
+                                            setWizardStep('upload');
+                                        }
                                     }}
-                                    className="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold flex items-center justify-center gap-2 transition-colors shadow-sm"
+                                    className="w-full py-3.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:bg-slate-300 disabled:text-slate-500 text-white font-semibold flex items-center justify-center gap-2 transition-colors shadow-sm active:scale-[0.98]"
                                 >
                                     <Sparkles size={16} />
-                                    Generate Assignment with Elora AI
+                                    Generate Draft with Elora AI
                                 </button>
                             </div>
                         )}

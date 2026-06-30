@@ -44,10 +44,10 @@ export const navigationConfig: Record<EloraRole, NavItem[]> = {
     { 
       id: 'copilot', 
       label: 'Copilot', 
-      href: (isDemo) => isDemo ? '/teacher/demo/copilot' : '/teacher/copilot', 
+      href: (isDemo) => isDemo ? '/demo/teacher' : '/teacher/copilot', 
       icon: Sparkles, 
       isCopilot: true,
-      isActive: (p, _, isDemo) => p.startsWith(isDemo ? '/teacher/demo/copilot' : '/teacher/copilot')
+      isActive: (p, _, isDemo) => p.startsWith(isDemo ? '/demo/teacher' : '/teacher/copilot')
     },
     { 
       id: 'classes', 
@@ -97,10 +97,10 @@ export const navigationConfig: Record<EloraRole, NavItem[]> = {
     { 
       id: 'copilot', 
       label: 'Copilot', 
-      href: (isDemo) => isDemo ? '/student/demo/copilot' : '/student/copilot', 
+      href: (isDemo) => isDemo ? '/demo/student' : '/student/copilot', 
       icon: Sparkles, 
       isCopilot: true,
-      isActive: (p, _, isDemo) => p.startsWith(isDemo ? '/student/demo/copilot' : '/student/copilot')
+      isActive: (p, _, isDemo) => p.startsWith(isDemo ? '/demo/student' : '/student/copilot')
     },
     { 
       id: 'practice', 
@@ -163,10 +163,10 @@ export const navigationConfig: Record<EloraRole, NavItem[]> = {
     { 
       id: 'copilot', 
       label: 'Copilot', 
-      href: (isDemo) => isDemo ? '/parent/demo/copilot' : '/parent/copilot', 
+      href: (isDemo) => isDemo ? '/demo/parent' : '/parent/copilot', 
       icon: Sparkles, 
       isCopilot: true,
-      isActive: (p, _, isDemo) => p.startsWith(isDemo ? '/parent/demo/copilot' : '/parent/copilot')
+      isActive: (p, _, isDemo) => p.startsWith(isDemo ? '/demo/parent' : '/parent/copilot')
     },
     { 
       id: 'children', 

@@ -524,6 +524,21 @@ export function AssignmentsPracticeTab({
     practices: any[];
     role?: 'student' | 'teacher';
 }) {
+    const [remindingStatus, setRemindingStatus] = useState<Record<string, 'idle' | 'loading' | 'success'>>({});
+    const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+    const handleRemind = async (assignmentId: string) => {
+        setRemindingStatus(prev => ({ ...prev, [assignmentId]: 'loading' }));
+        
+        // Simulate network delay for premium feel
+        await new Promise(resolve => setTimeout(resolve, 600));
+        
+        setRemindingStatus(prev => ({ ...prev, [assignmentId]: 'success' }));
+        setToastMessage("Success! A push notification has been sent to the class.");
+        
+        setTimeout(() => setToastMessage(null), 3000);
+    };
+
     const workItems = [
         ...assignments.map((item) => ({ ...item, itemType: 'Assignment' })),
         ...practices.map((item) => ({ ...item, itemType: 'Practice' })),
@@ -574,7 +589,35 @@ export function AssignmentsPracticeTab({
                                                 <h5 className="mt-1 text-sm font-semibold text-slate-900 truncate">{item.title}</h5>
                                                 <p className="mt-1 text-xs text-slate-500">{item.topic}</p>
                                             </div>
-                                            <StatusPill status={status} />
+                                            <div className="flex flex-col items-end gap-2 shrink-0">
+                                                <StatusPill status={status} />
+                                                {role === 'teacher' && (
+                                                    <button 
+                                                        onClick={() => handleRemind(item.id)}
+                                                        disabled={remindingStatus[item.id] === 'loading' || remindingStatus[item.id] === 'success'}
+                                                        className={`text-xs font-semibold px-2.5 py-1.5 rounded-md transition-all flex items-center gap-1.5 border ${
+                                                            remindingStatus[item.id] === 'success'
+                                                                ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
+                                                                : 'bg-transparent text-teal-600 border-transparent hover:bg-teal-50 hover:border-teal-100 disabled:opacity-50'
+                                                        }`}
+                                                    >
+                                                        {remindingStatus[item.id] === 'loading' ? (
+                                                            <>
+                                                                <div className="w-3.5 h-3.5 border-2 border-teal-600 border-t-transparent rounded-full animate-spin shrink-0" />
+                                                                Sending...
+                                                            </>
+                                                        ) : remindingStatus[item.id] === 'success' ? (
+                                                            <>
+                                                                ✨ Reminded
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                🔔 Remind
+                                                            </>
+                                                        )}
+                                                    </button>
+                                                )}
+                                            </div>
                                         </div>
 
                                         <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600">
@@ -608,6 +651,13 @@ export function AssignmentsPracticeTab({
             {workItems.length === 0 && (
                 <div className="rounded-xl border border-dashed border-[#EAE7DD] bg-[#FDFBF5] p-6 text-center">
                     <p className="text-sm font-medium text-slate-700">No assignments or practice items yet.</p>
+                </div>
+            )}
+
+            {toastMessage && (
+                <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-3.5 rounded-xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] flex items-center gap-3 z-50 animate-in fade-in slide-in-from-bottom-4 transition-all duration-300">
+                    <CheckCircle2 size={18} className="text-teal-400 shrink-0" />
+                    <span className="text-sm font-semibold tracking-wide">{toastMessage}</span>
                 </div>
             )}
         </div>

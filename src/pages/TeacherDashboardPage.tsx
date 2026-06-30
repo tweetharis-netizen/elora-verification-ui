@@ -57,7 +57,7 @@ import { useAuthGate } from '../hooks/useAuthGate';
 import { AuthGateModal } from '../components/auth/AuthGateModal';
 import { AuthGate } from '../components/auth/AuthGate';
 import { useTeacherClasses } from '../hooks/useTeacherClasses';
-import { generateAssignmentQuestions } from '../services/assignmentGenerator';
+
 import { DashboardShell } from '../components/ui/DashboardShell';
 import { DashboardCard } from '../components/ui/DashboardCard';
 import { DashboardSectionHeader } from '../components/ui/DashboardSectionHeader';

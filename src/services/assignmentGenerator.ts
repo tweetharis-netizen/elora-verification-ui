@@ -28,7 +28,7 @@ export async function generateAssignmentQuestions(topic: string, contextString?:
 
 Your sole purpose is to generate exactly three high-quality assignment questions based on the provided topic and context.
 
-You must return a raw, strictly valid JSON array of objects. Do not use markdown wrappers, do not include conversational text, and do not explain your reasoning.
+You must respond ONLY with a raw JSON array of objects. No markdown wrappers, no conversational text, and no explanations.
 
 The JSON array must contain exactly 3 objects, where each object strictly matches this JSON schema:
 {
@@ -64,7 +64,11 @@ The JSON array must contain exactly 3 objects, where each object strictly matche
       rubricCriteria: q?.rubricCriteria || 'Failed to parse rubric criteria.',
     }));
   } catch (error) {
-    console.error('Assignment generation failed or hallucinated:', error);
+    console.error('API Fetch or Parsing Failed in generateAssignmentQuestions:');
+    console.error(error);
+    if (error instanceof Error) {
+        console.error('Error Message:', error.message);
+    }
     return DEMO_FALLBACK_QUESTIONS;
   }
 }

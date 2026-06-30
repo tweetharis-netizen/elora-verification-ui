@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AssignmentCanvas } from '../components/assignments/AssignmentCanvas';
 import { generateAssignmentQuestions, type GeneratedQuestion } from '../services/assignmentGenerator';
 import * as dataService from '../services/dataService';
@@ -17,8 +17,12 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
         className?: string;
     };
 
-    const safeIntent = intent || 'Explore Chemistry Concepts';
-    const safeClassName = className || 'Class';
+    const [searchParams] = useSearchParams();
+    const topicParam = searchParams.get('topic');
+    const classParam = searchParams.get('className');
+
+    const safeIntent = topicParam || intent || 'Explore Chemistry Concepts';
+    const safeClassName = classParam || className || 'Class';
 
     const [questions, setQuestions] = useState<GeneratedQuestion[]>(generatedQuestions || []);
     const [isGenerating, setIsGenerating] = useState(!generatedQuestions || generatedQuestions.length === 0);

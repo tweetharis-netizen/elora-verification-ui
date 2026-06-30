@@ -51,29 +51,31 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
             if (activeQuestionId) {
                 const targetQ = questions.find(q => q.id === activeQuestionId);
                 systemPrompt = `You are an AI assistant refining an assignment. 
+Original Intent: "${intent}"
+
 Target Question: 
 ${JSON.stringify(targetQ, null, 2)}
 
 User request: "${userMsg}"
 
-Respond with ONLY valid JSON representing the updated question object.
+Respond with ONLY valid JSON representing the updated question object. No markdown wrappers, no conversational text, no explanations.
 Format:
-{ "id": "string", "questionText": "string", "rubricCriteria": "string" }
-Do not include markdown wrappers, just the raw JSON object.`;
+{ "id": "string", "questionText": "string", "rubricCriteria": "string" }`;
                 setIsMutatingQuestionId(activeQuestionId);
             } else {
                 systemPrompt = `You are an AI assistant refining an assignment. 
+Original Intent: "${intent}"
+
 Current Questions: 
 ${JSON.stringify(questions, null, 2)}
 
 User request: "${userMsg}"
 
-Respond with ONLY valid JSON representing the new updated list of exactly 3 questions.
+Respond with ONLY valid JSON representing the new updated list of exactly 3 questions. No markdown wrappers, no conversational text, no explanations.
 Format:
 [
   { "id": "string", "questionText": "string", "rubricCriteria": "string" }
-]
-Do not include markdown wrappers, just the raw JSON array.`;
+]`;
             }
 
             const res = await callEloraCopilot({

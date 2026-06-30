@@ -3434,12 +3434,8 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                     disabled={!intent.trim()}
                                     onClick={() => {
                                         closeAssignModal();
-                                        navigate(isDemo ? '/teacher/demo/assignments/studio' : '/teacher/assignments/studio', {
-                                            state: {
-                                                intent,
-                                                className: newClass,
-                                            }
-                                        });
+                                        const basePath = isDemo ? '/teacher/demo/assignments/studio' : '/teacher/assignments/studio';
+                                        navigate(`${basePath}?topic=${encodeURIComponent(intent)}&className=${encodeURIComponent(newClass)}`);
                                     }}
                                     className="w-full py-3.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:bg-slate-300 disabled:text-slate-500 text-white font-semibold flex items-center justify-center gap-2 transition-colors shadow-sm active:scale-[0.98]"
                                 >

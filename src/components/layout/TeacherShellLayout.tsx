@@ -105,7 +105,7 @@ export default function TeacherShellLayout() {
     const classes = isDemo ? '/demo/teacher' : '/teacher/classes';
     const assignments = isDemo ? '/demo/teacher' : '/teacher/assignments';
     const library = isDemo ? '/teacher/demo/library' : '/teacher/library';
-    const copilot = isDemo ? '/demo/teacher' : '/teacher/copilot';
+    const copilot = '/teacher/copilot';
     const reports = isDemo ? '/demo/teacher' : '/teacher/reports';
 
     return [
@@ -282,7 +282,7 @@ export default function TeacherShellLayout() {
             <button
               type="button"
               onClick={() => navigate(isDemo ? '/demo/teacher' : '/teacher/settings')}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-teal-50 hover:text-teal-700"
               title={!isSidebarOpen ? 'Settings' : undefined}
             >
               <Settings size={18} className="shrink-0" />
@@ -292,7 +292,7 @@ export default function TeacherShellLayout() {
             <button
               type="button"
               onClick={() => setIsSignOutOpen(true)}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-teal-50 hover:text-teal-700"
               title={!isSidebarOpen ? 'Sign out' : undefined}
             >
               <LogOut size={18} className="shrink-0" />

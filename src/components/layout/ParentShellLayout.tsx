@@ -114,8 +114,8 @@ export default function ParentShellLayout() {
         id: 'copilot',
         label: 'Copilot',
         icon: Sparkles,
-        to: isDemo ? '/demo/parent' : '/parent/copilot',
-        isActive: (p) => p.startsWith(isDemo ? '/demo/parent' : '/parent/copilot'),
+        to: '/parent/copilot',
+        isActive: (p) => p.startsWith('/parent/copilot'),
       },
       {
         id: 'children',
@@ -266,7 +266,7 @@ export default function ParentShellLayout() {
             <button
               type="button"
               onClick={() => navigate(isDemo ? '/demo/parent' : '/parent/settings')}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-orange-50 hover:text-orange-700"
               title={!isSidebarOpen ? 'Settings' : undefined}
             >
               <Settings size={18} className="shrink-0" />
@@ -276,7 +276,7 @@ export default function ParentShellLayout() {
             <button
               type="button"
               onClick={() => setIsSignOutOpen(true)}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-orange-50 hover:text-orange-700"
               title={!isSidebarOpen ? 'Sign out' : undefined}
             >
               <LogOut size={18} className="shrink-0" />

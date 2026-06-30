@@ -98,7 +98,7 @@ export default function StudentShellLayout() {
     const classes = isDemo ? '/demo/student' : '/student/classes';
     const assignments = isDemo ? '/demo/student' : '/student/assignments';
     const library = isDemo ? '/student/demo/library' : '/student/library';
-    const copilot = isDemo ? '/demo/student' : '/student/copilot';
+    const copilot = '/student/copilot';
 
     return [
       {
@@ -272,7 +272,7 @@ export default function StudentShellLayout() {
             <button
               type="button"
               onClick={() => navigate(isDemo ? '/demo/student' : '/student/settings')}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-purple-50 hover:text-purple-700"
               title={!isSidebarOpen ? 'Settings' : undefined}
             >
               <Settings size={18} className="shrink-0" />

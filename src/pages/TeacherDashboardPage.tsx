@@ -3432,23 +3432,14 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                 </div>
                                 <button
                                     disabled={!intent.trim()}
-                                    onClick={async () => {
-                                        setWizardStep('processing');
-                                        try {
-                                            const generated = await generateAssignmentQuestions(intent);
-                                            setGeneratedQuestions(generated);
-                                            closeAssignModal();
-                                            navigate(isDemo ? '/teacher/demo/assignments/studio' : '/teacher/assignments/studio', {
-                                                state: {
-                                                    intent,
-                                                    generatedQuestions: generated,
-                                                    className: newClass
-                                                }
-                                            });
-                                        } catch (e) {
-                                            console.error("Failed to generate assignment:", e);
-                                            setWizardStep('upload');
-                                        }
+                                    onClick={() => {
+                                        closeAssignModal();
+                                        navigate(isDemo ? '/teacher/demo/assignments/studio' : '/teacher/assignments/studio', {
+                                            state: {
+                                                intent,
+                                                className: newClass,
+                                            }
+                                        });
                                     }}
                                     className="w-full py-3.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:bg-slate-300 disabled:text-slate-500 text-white font-semibold flex items-center justify-center gap-2 transition-colors shadow-sm active:scale-[0.98]"
                                 >

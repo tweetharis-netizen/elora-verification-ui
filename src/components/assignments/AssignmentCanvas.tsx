@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Sparkles, ArrowLeft, Send, Play, Type, Settings2, GripVertical, CheckCircle2, ChevronRight, Check } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import TextareaAutosize from 'react-textarea-autosize';
 import type { GeneratedQuestion } from '../../services/assignmentGenerator';
 import { callEloraCopilot } from '../../lib/api/eloraCopilotClient';
 import * as dataService from '../../services/dataService';
@@ -22,6 +23,8 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
 }) => {
     const [title, setTitle] = useState(intent.substring(0, 50) || 'Untitled Assignment');
     const [questions, setQuestions] = useState<GeneratedQuestion[]>(initialQuestions);
+    const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
+    const [isMutatingQuestionId, setIsMutatingQuestionId] = useState<string | null>(null);
     const [messages, setMessages] = useState<{ role: 'user' | 'assistant', content: string }[]>([
         { role: 'assistant', content: "I've drafted these questions based on your intent. How would you like to refine them? You can ask me to make them harder, add a real-world scenario, or change the topic." }
     ]);
@@ -43,8 +46,22 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
         setIsTyping(true);
 
         try {
-            // Craft a prompt that forces JSON output matching the current state
-            const systemPrompt = `You are an AI assistant refining an assignment. 
+            let systemPrompt = '';
+            if (activeQuestionId) {
+                const targetQ = questions.find(q => q.id === activeQuestionId);
+                systemPrompt = `You are an AI assistant refining an assignment. 
+Target Question: 
+${JSON.stringify(targetQ, null, 2)}
+
+User request: "${userMsg}"
+
+Respond with ONLY valid JSON representing the updated question object.
+Format:
+{ "id": "string", "questionText": "string", "rubricCriteria": "string" }
+Do not include markdown wrappers, just the raw JSON object.`;
+                setIsMutatingQuestionId(activeQuestionId);
+            } else {
+                systemPrompt = `You are an AI assistant refining an assignment. 
 Current Questions: 
 ${JSON.stringify(questions, null, 2)}
 
@@ -56,6 +73,7 @@ Format:
   { "id": "string", "questionText": "string", "rubricCriteria": "string" }
 ]
 Do not include markdown wrappers, just the raw JSON array.`;
+            }
 
             const res = await callEloraCopilot({
                 role: 'teacher',
@@ -64,24 +82,28 @@ Do not include markdown wrappers, just the raw JSON array.`;
             });
 
             // Parse response
-            let newQs: GeneratedQuestion[] | null = null;
             try {
                 const text = res.replace(/```json/g, '').replace(/```/g, '').trim();
-                newQs = JSON.parse(text);
+                const parsed = JSON.parse(text);
+                
+                if (activeQuestionId && !Array.isArray(parsed) && parsed.id) {
+                    setQuestions(prev => prev.map(q => q.id === parsed.id ? { ...q, ...parsed } : q));
+                    setMessages(prev => [...prev, { role: 'assistant', content: "I've updated that question for you! ✨ What else should we tweak?" }]);
+                } else if (!activeQuestionId && Array.isArray(parsed) && parsed.length > 0) {
+                    setQuestions(parsed);
+                    setMessages(prev => [...prev, { role: 'assistant', content: "I've updated the canvas for you! ✨ What else should we tweak?" }]);
+                } else {
+                    setMessages(prev => [...prev, { role: 'assistant', content: "I tried updating, but something went wrong. Could you rephrase your request?" }]);
+                }
             } catch (err) {
                 console.error("Failed to parse Copilot response as JSON", err);
-            }
-
-            if (newQs && Array.isArray(newQs) && newQs.length > 0) {
-                setQuestions(newQs);
-                setMessages(prev => [...prev, { role: 'assistant', content: "I've updated the canvas for you! ✨ What else should we tweak?" }]);
-            } else {
-                setMessages(prev => [...prev, { role: 'assistant', content: "I tried updating the questions but something went wrong. Could you rephrase your request?" }]);
+                setMessages(prev => [...prev, { role: 'assistant', content: "Oops, I encountered an error parsing the update. Please try again." }]);
             }
         } catch (e) {
             setMessages(prev => [...prev, { role: 'assistant', content: "Oops, I encountered an error. Please try again." }]);
         } finally {
             setIsTyping(false);
+            setIsMutatingQuestionId(null);
         }
     };
 
@@ -126,7 +148,17 @@ Do not include markdown wrappers, just the raw JSON array.`;
                 <div className="flex-1 overflow-y-auto p-8 relative">
                     <div className="max-w-3xl mx-auto space-y-6 pb-20">
                         {questions.map((q, i) => (
-                            <div key={q.id} className="group bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 transition-all hover:shadow-md hover:border-teal-200">
+                            <div key={q.id} className={`group bg-white rounded-2xl shadow-sm border ${activeQuestionId === q.id ? 'border-teal-400 ring-4 ring-teal-500/10' : 'border-slate-200/80'} p-6 transition-all hover:shadow-md hover:border-teal-200 relative overflow-hidden`}>
+                                {isMutatingQuestionId === q.id && (
+                                    <div className="absolute inset-0 bg-white/70 backdrop-blur-[2px] z-10 flex items-center justify-center transition-all">
+                                        <div className="flex flex-col items-center gap-3">
+                                            <div className="w-10 h-10 rounded-full bg-teal-100 flex items-center justify-center animate-pulse shadow-sm border border-teal-200">
+                                                <Sparkles className="w-5 h-5 text-teal-600" />
+                                            </div>
+                                            <span className="text-xs font-bold text-teal-700 tracking-wide uppercase">Refining...</span>
+                                        </div>
+                                    </div>
+                                )}
                                 <div className="flex items-start gap-4">
                                     <div className="mt-1 cursor-grab text-slate-300 hover:text-slate-500">
                                         <GripVertical size={18} />
@@ -136,22 +168,35 @@ Do not include markdown wrappers, just the raw JSON array.`;
                                             <span className="bg-teal-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shadow-sm">{i + 1}</span>
                                             <span className="text-xs font-semibold text-slate-400 uppercase tracking-widest">Question block</span>
                                         </div>
-                                        <textarea
+                                        <TextareaAutosize
                                             value={q.questionText}
                                             onChange={(e) => handleQuestionChange(q.id, 'questionText', e.target.value)}
+                                            onFocus={() => setActiveQuestionId(q.id)}
+                                            onBlur={() => {
+                                                // Small delay to allow clicking copilot buttons before losing focus state
+                                                setTimeout(() => {
+                                                    setActiveQuestionId(curr => curr === q.id ? null : curr);
+                                                }, 200);
+                                            }}
                                             className="w-full text-lg font-medium text-slate-800 bg-transparent border-none focus:outline-none focus:ring-0 p-0 resize-none"
-                                            rows={2}
+                                            minRows={2}
                                         />
                                         <div className="bg-slate-50 rounded-xl p-4 border border-slate-100 space-y-2">
                                             <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
                                                 <CheckCircle2 size={12} />
                                                 Rubric / Grading Logic
                                             </div>
-                                            <textarea
+                                            <TextareaAutosize
                                                 value={q.rubricCriteria}
                                                 onChange={(e) => handleQuestionChange(q.id, 'rubricCriteria', e.target.value)}
+                                                onFocus={() => setActiveQuestionId(q.id)}
+                                                onBlur={() => {
+                                                    setTimeout(() => {
+                                                        setActiveQuestionId(curr => curr === q.id ? null : curr);
+                                                    }, 200);
+                                                }}
                                                 className="w-full text-sm text-slate-600 bg-transparent border-none focus:outline-none focus:ring-0 p-0 resize-none"
-                                                rows={2}
+                                                minRows={2}
                                             />
                                         </div>
                                     </div>
@@ -205,6 +250,13 @@ Do not include markdown wrappers, just the raw JSON array.`;
                     <div ref={messagesEndRef} />
                 </div>
 
+                {activeQuestionId && (
+                    <div className="px-5 py-2.5 bg-teal-50 border-t border-teal-100 text-xs text-teal-800 font-semibold flex items-center gap-2 shrink-0">
+                        <Sparkles size={14} className="text-teal-600" />
+                        <span>Targeting Question {questions.findIndex(q => q.id === activeQuestionId) + 1}</span>
+                    </div>
+                )}
+                
                 <div className="p-4 bg-white border-t border-slate-100 shrink-0">
                     <form onSubmit={handleCopilotSubmit} className="relative flex items-end gap-2 bg-slate-50 border border-slate-200 rounded-2xl p-2 focus-within:ring-2 focus-within:ring-teal-500/20 focus-within:border-teal-400 transition-all shadow-inner">
                         <textarea
@@ -229,10 +281,16 @@ Do not include markdown wrappers, just the raw JSON array.`;
                         </button>
                     </form>
                     <div className="mt-3 flex flex-wrap gap-2">
-                        {['Make it harder', 'Add real-world examples', 'Translate to Spanish'].map(chip => (
+                        {(activeQuestionId 
+                            ? ['✨ Add Singapore Context', '🎲 Make MCQ', 'Simplify Language']
+                            : ['Make it harder', 'Add real-world examples', 'Translate to Spanish']
+                        ).map(chip => (
                             <button
                                 key={chip}
-                                onClick={() => setInput(chip)}
+                                onClick={(e) => {
+                                    e.preventDefault();
+                                    setInput(chip);
+                                }}
                                 className="text-[10px] font-semibold text-slate-500 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-full transition-colors border border-slate-200/60"
                             >
                                 {chip}

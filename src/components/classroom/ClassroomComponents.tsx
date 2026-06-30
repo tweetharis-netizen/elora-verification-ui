@@ -1,4 +1,5 @@
 import React, { useState, KeyboardEvent } from 'react';
+import toast from 'react-hot-toast';
 import { Settings, Plus, User, ClipboardList, Paperclip, Link2, Sparkles, MessageSquare, ChevronDown, ChevronUp, AlertCircle, Video, MoreHorizontal, CheckCircle2, Clock, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -525,7 +526,6 @@ export function AssignmentsPracticeTab({
     role?: 'student' | 'teacher';
 }) {
     const [remindingStatus, setRemindingStatus] = useState<Record<string, 'idle' | 'loading' | 'success'>>({});
-    const [toastMessage, setToastMessage] = useState<string | null>(null);
 
     const handleRemind = async (assignmentId: string) => {
         setRemindingStatus(prev => ({ ...prev, [assignmentId]: 'loading' }));
@@ -534,9 +534,19 @@ export function AssignmentsPracticeTab({
         await new Promise(resolve => setTimeout(resolve, 600));
         
         setRemindingStatus(prev => ({ ...prev, [assignmentId]: 'success' }));
-        setToastMessage("Success! A push notification has been sent to the class.");
-        
-        setTimeout(() => setToastMessage(null), 3000);
+        toast.success("Success! A push notification has been sent to the class.", {
+            style: {
+                background: '#0f172a',
+                color: '#fff',
+                borderRadius: '12px',
+                fontSize: '14px',
+                fontWeight: 600
+            },
+            iconTheme: {
+                primary: '#2dd4bf',
+                secondary: '#0f172a',
+            },
+        });
     };
 
     const workItems = [
@@ -651,13 +661,6 @@ export function AssignmentsPracticeTab({
             {workItems.length === 0 && (
                 <div className="rounded-xl border border-dashed border-[#EAE7DD] bg-[#FDFBF5] p-6 text-center">
                     <p className="text-sm font-medium text-slate-700">No assignments or practice items yet.</p>
-                </div>
-            )}
-
-            {toastMessage && (
-                <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-3.5 rounded-xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] flex items-center gap-3 z-50 animate-in fade-in slide-in-from-bottom-4 transition-all duration-300">
-                    <CheckCircle2 size={18} className="text-teal-400 shrink-0" />
-                    <span className="text-sm font-semibold tracking-wide">{toastMessage}</span>
                 </div>
             )}
         </div>

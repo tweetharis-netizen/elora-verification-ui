@@ -5,6 +5,7 @@ import TextareaAutosize from 'react-textarea-autosize';
 import type { GeneratedQuestion } from '../../services/assignmentGenerator';
 import { callEloraCopilot } from '../../lib/api/eloraCopilotClient';
 import * as dataService from '../../services/dataService';
+import { parse as partialParse } from 'partial-json';
 
 interface AssignmentCanvasProps {
     intent: string;
@@ -21,7 +22,7 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     onBack,
     onPublish
 }) => {
-    const [title, setTitle] = useState(intent.substring(0, 50) || 'Untitled Assignment');
+    const [title, setTitle] = useState(intent || 'Untitled Assignment');
     const [questions, setQuestions] = useState<GeneratedQuestion[]>(initialQuestions);
     const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
     const [isMutatingQuestionId, setIsMutatingQuestionId] = useState<string | null>(null);
@@ -110,11 +111,15 @@ Do not include markdown wrappers, just the raw JSON array.`;
                     }
                     
                     if (start !== -1 && end !== -1) {
-                        return JSON.parse(textToParse.slice(start, end));
+                        try {
+                            return partialParse(textToParse.slice(start, end));
+                        } catch (e) {
+                            return partialParse(textToParse);
+                        }
                     }
                     
                     // Fallback to naive parse
-                    return JSON.parse(textToParse.replace(/```json/g, '').replace(/```/g, '').trim());
+                    return partialParse(textToParse.replace(/```json/g, '').replace(/```/g, '').trim());
                 };
                 
                 const parsed = extractJSON(res);

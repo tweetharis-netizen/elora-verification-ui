@@ -1,5 +1,5 @@
-// src/App.tsx
 import React, { useState, useEffect } from 'react';
+import { Toaster } from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 import { BarChart, Bar, Cell } from 'recharts';
 import {
@@ -837,6 +837,7 @@ export default function App() {
     <ThemeProvider role={role}>
       <ErrorBoundary>
         <AssignmentProvider>
+          <Toaster position="bottom-center" />
           <Routes>
             {/* Public routes */}
           <Route path="/" element={<Home />} />

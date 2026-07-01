@@ -49,7 +49,7 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
             let systemPrompt = '';
             if (activeQuestionId) {
                 const targetQ = questions.find(q => q.id === activeQuestionId);
-                systemPrompt = `You are an AI assistant refining an assignment. 
+                systemPrompt = `You are an API. You must return ONLY a raw JSON object. No markdown, no properties, no conversational text. Start directly with { and end with }.
 Original Intent: "${intent}"
 
 Target Question: 
@@ -57,12 +57,11 @@ ${JSON.stringify(targetQ, null, 2)}
 
 User request: "${userMsg}"
 
-Respond with ONLY valid JSON representing the updated question object. No markdown wrappers, no conversational text, no explanations.
 Format:
 { "id": "string", "questionText": "string", "rubricCriteria": "string" }`;
                 setIsMutatingQuestionId(activeQuestionId);
             } else {
-                systemPrompt = `You are an AI assistant refining an assignment. 
+                systemPrompt = `You are an API. You must return ONLY a raw JSON array. No markdown, no properties, no conversational text. Start directly with [ and end with ].
 Original Intent: "${intent}"
 
 Current Questions: 
@@ -70,7 +69,6 @@ ${JSON.stringify(questions, null, 2)}
 
 User request: "${userMsg}"
 
-Respond with ONLY valid JSON representing the new updated list of exactly 3 questions. No markdown wrappers, no conversational text, no explanations.
 Format:
 [
   { "id": "string", "questionText": "string", "rubricCriteria": "string" }
@@ -85,17 +83,23 @@ Format:
 
             // Parse response
             try {
-                const extractFromLLM = (raw: string, expectsArray: boolean) => {
-                    const cleanRaw = raw.replace(/```json/gi, '').replace(/```/g, '').trim();
+                const extractFromLLM = (rawText: string, expectsArray: boolean) => {
+                    const startChar = expectsArray ? '[' : '{';
+                    const endChar = expectsArray ? ']' : '}';
+                    const startIndex = rawText.indexOf(startChar);
+                    const endIndex = rawText.lastIndexOf(endChar);
+                    
+                    if (startIndex === -1 || endIndex === -1 || endIndex < startIndex) {
+                        console.error("RAW LLM MUTATION RESPONSE:", rawText);
+                        throw new Error(`No valid JSON brackets found for ${expectsArray ? 'array' : 'object'}.`);
+                    }
+                    
+                    const jsonString = rawText.substring(startIndex, endIndex + 1);
                     try {
-                        return JSON.parse(cleanRaw);
+                        return JSON.parse(jsonString);
                     } catch (e) {
-                        const regex = expectsArray 
-                            ? /\[[\s\S]*\]/
-                            : /\{[\s\S]*\}/;
-                        const match = cleanRaw.match(regex);
-                        if (!match) throw new Error('Failed to locate JSON boundaries');
-                        return JSON.parse(match[0]);
+                        console.error("RAW LLM MUTATION RESPONSE:", rawText);
+                        throw e;
                     }
                 };
                 

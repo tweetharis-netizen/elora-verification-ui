@@ -11,7 +11,6 @@ interface AssignmentCanvasProps {
     className: string;
     initialQuestions: GeneratedQuestion[];
     onBack: () => void;
-    onBack: () => void;
     onPublish: (questions: GeneratedQuestion[], title: string) => void;
     isPublishing?: boolean;
 }

@@ -64,7 +64,7 @@ function SidebarItem({
           style={{ backgroundColor: roleAccent }}
         />
       )}
-      
+
       <Icon size={20} className="shrink-0 transition-transform group-hover:scale-110" />
       {!collapsed && <span className="whitespace-nowrap tracking-tight">{label}</span>}
     </Link>
@@ -306,9 +306,9 @@ export default function StudentShellLayout() {
           </div>
         </main>
       ), [theme.appBgMuted, displayName, initials, setIsMobileMenuOpen])}
-      
+
       <SignOutModal isOpen={isSignOutOpen} onClose={() => setIsSignOutOpen(false)} />
-      
+
       {/* Global Copilot Drawer */}
       <GlobalCopilot role="student" />
     </div>

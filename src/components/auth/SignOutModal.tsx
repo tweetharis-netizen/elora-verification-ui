@@ -7,14 +7,18 @@ import { useNavigate } from 'react-router-dom';
 interface SignOutModalProps {
   isOpen: boolean;
   onClose: () => void;
+  roleOverride?: 'teacher' | 'student' | 'parent';
 }
 
 export const SignOutModal: React.FC<SignOutModalProps> = ({
   isOpen,
   onClose,
+  roleOverride,
 }) => {
-  const { role, isGuest, logout } = useAuth();
+  const { role: authRole, isGuest, logout } = useAuth();
   const navigate = useNavigate();
+  
+  const role = roleOverride || authRole;
 
   // Theme classes based on role
   const topBarBg = role === 'student' ? 'bg-[#68507B]' : (role === 'parent' ? 'bg-orange-500' : 'bg-teal-600');

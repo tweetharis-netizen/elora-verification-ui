@@ -68,7 +68,7 @@ function SidebarLink({
           style={{ backgroundColor: roleAccent }}
         />
       )}
-      
+
       <Icon size={20} className="shrink-0 transition-transform group-hover:scale-110" />
       {!collapsed && <span className="whitespace-nowrap tracking-tight">{label}</span>}
     </Link>
@@ -144,15 +144,15 @@ export default function TeacherShellLayout() {
         to: copilot,
         state: classContextId
           ? {
-               source: 'teacher-class-context',
-               preferredClassId: classContextId,
-               contextMode: 'class',
-             }
+            source: 'teacher-class-context',
+            preferredClassId: classContextId,
+            contextMode: 'class',
+          }
           : {
-               source: 'teacher-overview-context',
-               preferredClassId: null,
-               contextMode: 'all-classes',
-             },
+            source: 'teacher-overview-context',
+            preferredClassId: null,
+            contextMode: 'all-classes',
+          },
         isActive: (p) => p.startsWith(copilot),
       },
       {
@@ -321,7 +321,7 @@ export default function TeacherShellLayout() {
       ), [isTeacherCopilotFullMode, theme.appBgMuted, displayName, initials, setIsMobileMenuOpen])}
 
       <SignOutModal isOpen={isSignOutOpen} onClose={() => setIsSignOutOpen(false)} />
-      
+
       {/* Global Copilot Drawer */}
       <GlobalCopilot role="teacher" />
     </div>

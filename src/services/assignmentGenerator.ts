@@ -30,6 +30,8 @@ export async function generateAssignmentQuestions(topic: string, contextString?:
 
 STRICT ADHERENCE: You MUST read and execute every detail of the user's request. If they specify a number of questions, a specific scenario, or a difficulty, you must follow it flawlessly.
 
+DYNAMIC QUESTION COUNT: You must break out of the 3-question default. Analyze the user's prompt: If they specify a number (e.g., '10 questions'), you MUST generate exactly that many. If the topic is complex or high-difficulty, generate 5 to 8 questions to properly assess the student. ONLY default to 3 questions if the request is incredibly basic and unspecified.
+
 QUESTION DIVERSITY: You must generate a dynamic mix of question formats. Explicitly include OPEN-ENDED questions that require critical thinking. For open-ended questions, provide a comprehensive 'grading rubric' instead of a single correct answer.
 
 ACADEMIC RIGOR: Every answer key, rubric, and grading logic provided must be 100% factually accurate, logically sound, and make perfect sense for the target grade level. No hallucinations.

@@ -4,7 +4,7 @@ import { AssignmentCanvas } from '../components/assignments/AssignmentCanvas';
 import { generateAssignmentQuestions, type GeneratedQuestion } from '../services/assignmentGenerator';
 import * as dataService from '../services/dataService';
 import { useDemoMode } from '../hooks/useDemoMode';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, CheckCircle, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInShell?: boolean }) {
@@ -28,6 +28,10 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     const [questions, setQuestions] = useState<GeneratedQuestion[]>(generatedQuestions || []);
     const [isGenerating, setIsGenerating] = useState(!generatedQuestions || generatedQuestions.length === 0);
     const [isPublishing, setIsPublishing] = useState(false);
+    
+    const [showPublishModal, setShowPublishModal] = useState(false);
+    const [publishSuccess, setPublishSuccess] = useState(false);
+    const [publishData, setPublishData] = useState<{questions: GeneratedQuestion[], title: string} | null>(null);
 
     useEffect(() => {
         if (!generatedQuestions || generatedQuestions.length === 0) {
@@ -58,25 +62,31 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
         navigate(isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');
     };
 
-    const handlePublish = async (finalQuestions: GeneratedQuestion[], finalTitle: string) => {
+    const handlePublish = (finalQuestions: GeneratedQuestion[], finalTitle: string) => {
+        setPublishData({ questions: finalQuestions, title: finalTitle });
+        setShowPublishModal(true);
+    };
+
+    const executePublish = async () => {
+        if (!publishData) return;
         setIsPublishing(true);
         
         // Fire off network requests in background (fire-and-forget for demo safety)
         (async () => {
             try {
                 const pack = await dataService.generateGamePack({
-                    topic: finalTitle,
+                    topic: publishData.title,
                     level: safeClassName,
-                    questionCount: finalQuestions.length,
+                    questionCount: publishData.questions.length,
                     difficulty: 'mixed'
                 });
 
                 await dataService.createTeacherAssignment({
                     classId: 'mock-class-id',
                     gamePackId: pack.id,
-                    title: finalTitle,
+                    title: publishData.title,
                     dueDate: new Date(Date.now() + 86400000).toISOString(),
-                    description: JSON.stringify(finalQuestions)
+                    description: JSON.stringify(publishData.questions)
                 });
             } catch (err) {
                 console.error("Background publish failed", err);
@@ -85,20 +95,13 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
 
         // Mock API delay for UI polish
         await new Promise(resolve => setTimeout(resolve, 800));
+        
+        setIsPublishing(false);
+        setPublishSuccess(true);
 
-        toast.success("✨ Published to Class!", {
-            style: {
-                background: '#14b8a6', // teal-500
-                color: '#fff',
-            },
-            iconTheme: {
-                primary: '#fff',
-                secondary: '#14b8a6',
-            },
-        });
         setTimeout(() => {
             navigate(isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');
-        }, 800);
+        }, 600);
     };
 
     return (
@@ -136,8 +139,53 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     initialQuestions={questions}
                     onBack={handleBack}
                     onPublish={handlePublish}
-                    isPublishing={isPublishing}
+                    isPublishing={isPublishing} // We can pass false here since the modal handles its own loading state, or let it stay. Let's pass false so the button doesn't spin since it just opens a modal now.
                 />
+            )}
+            
+            {showPublishModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm">
+                    <div className="bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl p-8 w-full max-w-sm border border-slate-200/60 transform transition-all">
+                        {publishSuccess ? (
+                            <div className="flex flex-col items-center py-6">
+                                <CheckCircle className="w-16 h-16 text-teal-500 mb-4 animate-[bounce_0.5s_ease-out]" />
+                                <h3 className="text-xl font-bold text-slate-800">Successfully Published!</h3>
+                                <p className="text-slate-500 mt-2 text-center text-sm">Your students have been notified.</p>
+                            </div>
+                        ) : (
+                            <div className="flex flex-col">
+                                <h3 className="text-xl font-bold text-slate-800 mb-2">Publish to Classroom</h3>
+                                <p className="text-slate-600 mb-6 text-sm">
+                                    You are about to publish <span className="font-semibold">{publishData?.questions.length}</span> question{publishData?.questions.length !== 1 ? 's' : ''} to <span className="font-semibold text-teal-700">{safeClassName}</span>.
+                                </p>
+                                
+                                <div className="flex gap-3 justify-end mt-2">
+                                    <button 
+                                        onClick={() => setShowPublishModal(false)}
+                                        disabled={isPublishing}
+                                        className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-medium transition-colors disabled:opacity-50"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button 
+                                        onClick={executePublish}
+                                        disabled={isPublishing}
+                                        className="px-5 py-2 rounded-xl bg-teal-500 hover:bg-teal-600 text-white font-medium shadow-md shadow-teal-500/20 transition-all flex items-center gap-2 disabled:opacity-80"
+                                    >
+                                        {isPublishing ? (
+                                            <>
+                                                <Loader2 className="w-4 h-4 animate-spin" />
+                                                Publishing...
+                                            </>
+                                        ) : (
+                                            'Confirm & Publish'
+                                        )}
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
             )}
         </div>
     );

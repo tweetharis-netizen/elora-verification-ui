@@ -292,7 +292,7 @@ User request: "${userMsg}"`;
                                 </div>
                             
                             {m.options && m.options.length > 0 && (
-                                <div className="flex flex-wrap gap-2 mt-1 px-1">
+                                <div className="flex flex-wrap gap-2 mt-1 px-1 justify-center">
                                     {m.options.map((opt, idx) => (
                                         <button 
                                             key={idx}

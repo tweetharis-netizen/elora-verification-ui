@@ -14,6 +14,7 @@ import React, {
 } from 'react';
 import { setCurrentUser as dsSetCurrentUser, API_BASE } from '../services/dataService';
 import { isDemoUserId } from '../utils/demoContext';
+import { supabase } from '../lib/supabase';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -149,7 +150,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Explicit hydration boundary so routes can distinguish
     // "auth unknown" from "not authenticated".
     useEffect(() => {
-        setIsAuthLoading(false);
+        supabase.auth.getSession().then(() => {
+            setIsAuthLoading(false);
+        });
     }, []);
 
     const login = async (

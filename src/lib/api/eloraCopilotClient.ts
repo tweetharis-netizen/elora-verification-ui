@@ -24,9 +24,24 @@ export async function callEloraCopilot(params: {
     // Graceful fallback for Pitch Bypass users without strict dataService session
   }
   
-  const fallbackToken = localStorage.getItem('token') || localStorage.getItem('supabase.auth.token');
-  if (fallbackToken && !authHeaders['Authorization']) {
-    authHeaders['Authorization'] = `Bearer ${fallbackToken}`;
+  // Find Supabase token if not already in headers
+  if (!authHeaders['Authorization']) {
+    let fallbackToken = localStorage.getItem('token');
+    if (!fallbackToken) {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith('sb-') && key.endsWith('-auth-token')) {
+          try {
+            const val = JSON.parse(localStorage.getItem(key) || '{}');
+            fallbackToken = val?.access_token;
+            break;
+          } catch (e) {}
+        }
+      }
+    }
+    if (fallbackToken) {
+      authHeaders['Authorization'] = `Bearer ${fallbackToken}`;
+    }
   }
 
   const { onChunk, onTelemetry, ...restParams } = params;

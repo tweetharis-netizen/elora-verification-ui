@@ -86,18 +86,17 @@ Format:
             // Parse response
             try {
                 const extractFromLLM = (raw: string, expectsArray: boolean) => {
-                    const startChar = expectsArray ? '[' : '{';
-                    const endChar = expectsArray ? ']' : '}';
-                    
-                    const start = raw.indexOf(startChar);
-                    const end = raw.lastIndexOf(endChar);
-                    
-                    if (start === -1 || end === -1 || end < start) {
-                        throw new Error(`Failed to locate JSON boundaries in response. Start: ${start}, End: ${end}`);
+                    const cleanRaw = raw.replace(/```json/gi, '').replace(/```/g, '').trim();
+                    try {
+                        return JSON.parse(cleanRaw);
+                    } catch (e) {
+                        const regex = expectsArray 
+                            ? /\[[\s\S]*\]/
+                            : /\{[\s\S]*\}/;
+                        const match = cleanRaw.match(regex);
+                        if (!match) throw new Error('Failed to locate JSON boundaries');
+                        return JSON.parse(match[0]);
                     }
-                    
-                    const jsonString = raw.substring(start, end + 1);
-                    return JSON.parse(jsonString);
                 };
                 
                 const parsed = extractFromLLM(res, !activeQuestionId);

@@ -5,6 +5,7 @@ import { generateAssignmentQuestions, type GeneratedQuestion } from '../services
 import * as dataService from '../services/dataService';
 import { useDemoMode } from '../hooks/useDemoMode';
 import { Sparkles } from 'lucide-react';
+import toast from 'react-hot-toast';
 
 export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInShell?: boolean }) {
     const location = useLocation();
@@ -26,6 +27,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
 
     const [questions, setQuestions] = useState<GeneratedQuestion[]>(generatedQuestions || []);
     const [isGenerating, setIsGenerating] = useState(!generatedQuestions || generatedQuestions.length === 0);
+    const [isPublishing, setIsPublishing] = useState(false);
 
     useEffect(() => {
         if (!generatedQuestions || generatedQuestions.length === 0) {
@@ -57,6 +59,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     };
 
     const handlePublish = async (finalQuestions: GeneratedQuestion[], finalTitle: string) => {
+        setIsPublishing(true);
         try {
             // We create a dummy game pack but we can attach a description with stringified final questions or logic
             // In a real app we'd have a createAssignment endpoint that takes raw questions
@@ -75,9 +78,22 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 description: JSON.stringify(finalQuestions) // Storing the actual final questions
             });
 
-            navigate(isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');
+            toast.success("✨ Published to Class!", {
+                style: {
+                    background: '#14b8a6', // teal-500
+                    color: '#fff',
+                },
+                iconTheme: {
+                    primary: '#fff',
+                    secondary: '#14b8a6',
+                },
+            });
+            setTimeout(() => {
+                navigate(isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');
+            }, 800);
         } catch (err) {
             console.error("Failed to publish assignment", err);
+            setIsPublishing(false);
             // Even if it fails, go back to dashboard in demo
             navigate(isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');
         }
@@ -118,6 +134,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     initialQuestions={questions}
                     onBack={handleBack}
                     onPublish={handlePublish}
+                    isPublishing={isPublishing}
                 />
             )}
         </div>

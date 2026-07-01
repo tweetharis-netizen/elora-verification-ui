@@ -11,7 +11,9 @@ interface AssignmentCanvasProps {
     className: string;
     initialQuestions: GeneratedQuestion[];
     onBack: () => void;
+    onBack: () => void;
     onPublish: (questions: GeneratedQuestion[], title: string) => void;
+    isPublishing?: boolean;
 }
 
 export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
@@ -19,13 +21,14 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     className,
     initialQuestions,
     onBack,
-    onPublish
+    onPublish,
+    isPublishing = false
 }) => {
     const [title, setTitle] = useState(intent || 'Untitled Assignment');
     const [questions, setQuestions] = useState<GeneratedQuestion[]>(initialQuestions);
     const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
-    const [isMutatingQuestionId, setIsMutatingQuestionId] = useState<string | null>(null);
-    const [messages, setMessages] = useState<{ role: 'user' | 'assistant', content: string }[]>([
+    const [isMutatingQuestionId, setIsMutatingQuestionId] = useState<string | null | 'all'>(null);
+    const [messages, setMessages] = useState<{ role: 'user' | 'assistant', content: string, options?: string[] }[]>([
         { role: 'assistant', content: "I've drafted these questions based on your intent. How would you like to refine them? You can ask me to make them harder, add a real-world scenario, or change the topic." }
     ]);
     const [input, setInput] = useState('');
@@ -49,30 +52,37 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
             let systemPrompt = '';
             if (activeQuestionId) {
                 const targetQ = questions.find(q => q.id === activeQuestionId);
-                systemPrompt = `You are an API. You must return ONLY a raw JSON object. No markdown, no properties, no conversational text. Start directly with { and end with }.
+                systemPrompt = `You are a Socratic Teaching Assistant. You must return a strict JSON object with this exact schema:
+{
+  "reply": "Conversational text asking for clarification or confirming the change.",
+  "suggestedOptions": ["Option 1", "Option 2"],
+  "updatedQuestions": [ { "id": "string", "questionText": "string", "rubricCriteria": "string" } ] // ONLY include this if mutating the canvas. Otherwise empty array [].
+}
+If the user's prompt is vague, ask for clarification (e.g. target audience, difficulty).
+
 Original Intent: "${intent}"
 
-Target Question: 
+Target Question (ID: ${activeQuestionId}): 
 ${JSON.stringify(targetQ, null, 2)}
 
-User request: "${userMsg}"
-
-Format:
-{ "id": "string", "questionText": "string", "rubricCriteria": "string" }`;
+User request: "${userMsg}"`;
                 setIsMutatingQuestionId(activeQuestionId);
             } else {
-                systemPrompt = `You are an API. You must return ONLY a raw JSON array. No markdown, no properties, no conversational text. Start directly with [ and end with ].
+                systemPrompt = `You are a Socratic Teaching Assistant. You must return a strict JSON object with this exact schema:
+{
+  "reply": "Conversational text asking for clarification or confirming the change.",
+  "suggestedOptions": ["Option 1", "Option 2"],
+  "updatedQuestions": [ { "id": "string", "questionText": "string", "rubricCriteria": "string" } ] // ONLY include this if mutating the canvas. Otherwise empty array [].
+}
+If the user's prompt is vague, ask for clarification (e.g. target audience, difficulty).
+
 Original Intent: "${intent}"
 
 Current Questions: 
 ${JSON.stringify(questions, null, 2)}
 
-User request: "${userMsg}"
-
-Format:
-[
-  { "id": "string", "questionText": "string", "rubricCriteria": "string" }
-]`;
+User request: "${userMsg}"`;
+                setIsMutatingQuestionId('all');
             }
 
             const res = await callEloraCopilot({
@@ -83,15 +93,13 @@ Format:
 
             // Parse response
             try {
-                const extractFromLLM = (rawText: string, expectsArray: boolean) => {
-                    const startChar = expectsArray ? '[' : '{';
-                    const endChar = expectsArray ? ']' : '}';
-                    const startIndex = rawText.indexOf(startChar);
-                    const endIndex = rawText.lastIndexOf(endChar);
+                const extractFromLLM = (rawText: string) => {
+                    const startIndex = rawText.indexOf('{');
+                    const endIndex = rawText.lastIndexOf('}');
                     
                     if (startIndex === -1 || endIndex === -1 || endIndex < startIndex) {
                         console.error("RAW LLM MUTATION RESPONSE:", rawText);
-                        throw new Error(`No valid JSON brackets found for ${expectsArray ? 'array' : 'object'}.`);
+                        throw new Error(`No valid JSON brackets found for object.`);
                     }
                     
                     const jsonString = rawText.substring(startIndex, endIndex + 1);
@@ -103,21 +111,28 @@ Format:
                     }
                 };
                 
-                const parsed = extractFromLLM(res, !activeQuestionId);
+                const parsed = extractFromLLM(res);
                 
-                if (activeQuestionId && !Array.isArray(parsed) && parsed.id) {
-                    setQuestions(prev => prev.map(q => q.id === parsed.id ? { ...q, ...parsed } : q));
-                    setMessages(prev => [...prev, { role: 'assistant', content: "I've updated that question for you! ✨ What else should we tweak?" }]);
-                } else if (!activeQuestionId && Array.isArray(parsed) && parsed.length > 0) {
-                    setQuestions(prev => {
-                        return parsed.map((newQ: any, i: number) => {
-                            const existing = prev.find((q: any) => q.id === newQ.id) || prev[i];
-                            return existing ? { ...existing, ...newQ, id: existing.id } : newQ;
-                        });
-                    });
-                    setMessages(prev => [...prev, { role: 'assistant', content: "I've updated the canvas for you! ✨ What else should we tweak?" }]);
+                if (parsed.reply) {
+                    setMessages(prev => [...prev, { role: 'assistant', content: parsed.reply, options: parsed.suggestedOptions || [] }]);
                 } else {
-                    setMessages(prev => [...prev, { role: 'assistant', content: "I tried updating, but something went wrong. Could you rephrase your request?" }]);
+                    setMessages(prev => [...prev, { role: 'assistant', content: "I've updated the canvas for you! ✨ What else should we tweak?", options: parsed.suggestedOptions || [] }]);
+                }
+                
+                if (parsed.updatedQuestions && Array.isArray(parsed.updatedQuestions) && parsed.updatedQuestions.length > 0) {
+                    if (activeQuestionId) {
+                        const targetUpdate = parsed.updatedQuestions[0];
+                        if (targetUpdate && targetUpdate.questionText) {
+                            setQuestions(prev => prev.map(q => q.id === activeQuestionId ? { ...q, ...targetUpdate, id: activeQuestionId } : q));
+                        }
+                    } else {
+                        setQuestions(prev => {
+                            return parsed.updatedQuestions.map((newQ: any, i: number) => {
+                                const existing = prev.find((q: any) => q.id === newQ.id) || prev[i];
+                                return existing ? { ...existing, ...newQ, id: existing.id } : newQ;
+                            });
+                        });
+                    }
                 }
             } catch (err) {
                 console.error("LLM Raw Response Failed to Parse:", res);
@@ -161,10 +176,11 @@ Format:
                     <div className="flex items-center gap-3">
                         <button 
                             onClick={() => onPublish(questions, title)}
-                            className="bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold px-5 py-2 rounded-xl shadow-sm transition-all flex items-center gap-2 active:scale-95"
+                            disabled={isPublishing}
+                            className={`${isPublishing ? 'bg-slate-300 cursor-not-allowed' : 'bg-teal-600 hover:bg-teal-700 active:scale-95'} text-white text-sm font-semibold px-5 py-2 rounded-xl shadow-sm transition-all flex items-center gap-2`}
                         >
                             <Sparkles size={16} />
-                            Publish ✨
+                            {isPublishing ? 'Publishing...' : 'Publish ✨'}
                         </button>
                     </div>
                 </div>
@@ -174,10 +190,10 @@ Format:
                     <div className="max-w-3xl mx-auto space-y-6 pb-20">
                         {questions.map((q, i) => (
                             <div key={q.id} className={`group bg-white rounded-2xl shadow-sm border ${activeQuestionId === q.id ? 'border-teal-400 ring-4 ring-teal-500/10' : 'border-slate-200/80'} p-6 transition-all hover:shadow-md hover:border-teal-200 relative overflow-hidden`}>
-                                {isMutatingQuestionId === q.id && (
-                                    <div className="absolute inset-0 bg-white/70 backdrop-blur-[2px] z-10 flex items-center justify-center transition-all">
+                                {(isMutatingQuestionId === q.id || isMutatingQuestionId === 'all') && (
+                                    <div className="absolute inset-0 bg-teal-50/50 backdrop-blur-[1px] animate-pulse border-2 border-teal-400 z-10 flex items-center justify-center transition-all rounded-2xl">
                                         <div className="flex flex-col items-center gap-3">
-                                            <div className="w-10 h-10 rounded-full bg-teal-100 flex items-center justify-center animate-pulse shadow-sm border border-teal-200">
+                                            <div className="w-10 h-10 rounded-full bg-teal-100 flex items-center justify-center shadow-sm border border-teal-200">
                                                 <Sparkles className="w-5 h-5 text-teal-600" />
                                             </div>
                                             <span className="text-xs font-bold text-teal-700 tracking-wide uppercase">Refining...</span>
@@ -253,7 +269,7 @@ Format:
 
                 <div className="flex-1 overflow-y-auto p-5 space-y-6">
                     {messages.map((m, i) => (
-                        <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                        <div key={i} className={`flex flex-col gap-2 ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
                             <div className={`max-w-[85%] rounded-2xl p-4 shadow-sm ${
                                 m.role === 'user' 
                                 ? 'bg-teal-600 text-white rounded-br-sm' 
@@ -261,6 +277,20 @@ Format:
                             }`}>
                                 <p className="text-sm leading-relaxed">{m.content}</p>
                             </div>
+                            
+                            {m.options && m.options.length > 0 && (
+                                <div className="flex flex-wrap gap-2 mt-1 px-1">
+                                    {m.options.map((opt, idx) => (
+                                        <button 
+                                            key={idx}
+                                            onClick={() => setInput(opt)}
+                                            className="text-xs font-medium px-3 py-1.5 rounded-full bg-teal-50 text-teal-700 border border-teal-100 hover:bg-teal-100 transition-colors shadow-sm cursor-pointer"
+                                        >
+                                            {opt}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     ))}
                     {isTyping && (

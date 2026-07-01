@@ -2,8 +2,10 @@ import { callEloraCopilot } from '../lib/api/eloraCopilotClient';
 
 export interface GeneratedQuestion {
   id: string; // A unique identifier (e.g., crypto.randomUUID() or Date.now())
+  type?: string; // e.g. 'multiple-choice', 'open-ended'
   questionText: string; // The core problem statement or question
   rubricCriteria: string; // A 1-sentence grading heuristic for the teacher
+  rubric?: string; // A comprehensive grading rubric for open-ended questions
 }
 
 const DEMO_FALLBACK_QUESTIONS: GeneratedQuestion[] = [
@@ -26,15 +28,23 @@ const DEMO_FALLBACK_QUESTIONS: GeneratedQuestion[] = [
 export async function generateAssignmentQuestions(topic: string, contextString?: string): Promise<GeneratedQuestion[]> {
   const systemPrompt = `You are Elora, an elite pedagogical architect.
 
-Your sole purpose is to generate exactly three high-quality assignment questions based on the provided topic and context.
+STRICT ADHERENCE: You MUST read and execute every detail of the user's request. If they specify a number of questions, a specific scenario, or a difficulty, you must follow it flawlessly.
+
+QUESTION DIVERSITY: You must generate a dynamic mix of question formats. Explicitly include OPEN-ENDED questions that require critical thinking. For open-ended questions, provide a comprehensive 'grading rubric' instead of a single correct answer.
+
+ACADEMIC RIGOR: Every answer key, rubric, and grading logic provided must be 100% factually accurate, logically sound, and make perfect sense for the target grade level. No hallucinations.
+
+Your sole purpose is to generate high-quality assignment questions based on the provided topic and context.
 
 You must respond ONLY with a raw JSON array of objects. No markdown wrappers, no conversational text, and no explanations.
 
-The JSON array must contain exactly 3 objects, where each object strictly matches this JSON schema:
+The JSON array must contain objects where each object strictly matches this JSON schema:
 {
   "id": "string",
+  "type": "string (e.g., 'multiple-choice', 'open-ended', 'short-answer')",
   "questionText": "string",
-  "rubricCriteria": "string"
+  "rubricCriteria": "string (standard answer)",
+  "rubric": "string (comprehensive grading rubric for open-ended questions)"
 }`;
 
   const userMessage = `Topic: ${topic}\nContext: ${contextString || 'None provided'}`;

@@ -55,9 +55,13 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
 {
   "reply": "Conversational text asking for clarification or confirming the change.",
   "suggestedOptions": ["Option 1", "Option 2"],
-  "updatedQuestions": [ { "id": "string", "questionText": "string", "rubricCriteria": "string" } ] // ONLY include this if mutating the canvas. Otherwise empty array [].
+  "updatedQuestions": [ { "id": "string", "type": "string", "questionText": "string", "rubricCriteria": "string", "rubric": "string" } ] // ONLY include this if mutating the canvas. Otherwise empty array [].
 }
 If the user's prompt is vague, ask for clarification (e.g. target audience, difficulty).
+
+STRICT ADHERENCE: You MUST read and execute every detail of the user's request. If they specify a number of questions, a specific scenario, or a difficulty, you must follow it flawlessly.
+When suggesting modifications, ensure your suggestions make logical pedagogical sense. Do not suggest bizarre or unrelated refinements.
+Handle and mutate open-ended questions properly without accidentally converting them into multiple-choice unless explicitly asked.
 
 Original Intent: "${intent}"
 
@@ -71,9 +75,13 @@ User request: "${userMsg}"`;
 {
   "reply": "Conversational text asking for clarification or confirming the change.",
   "suggestedOptions": ["Option 1", "Option 2"],
-  "updatedQuestions": [ { "id": "string", "questionText": "string", "rubricCriteria": "string" } ] // ONLY include this if mutating the canvas. Otherwise empty array [].
+  "updatedQuestions": [ { "id": "string", "type": "string", "questionText": "string", "rubricCriteria": "string", "rubric": "string" } ] // ONLY include this if mutating the canvas. Otherwise empty array [].
 }
 If the user's prompt is vague, ask for clarification (e.g. target audience, difficulty).
+
+STRICT ADHERENCE: You MUST read and execute every detail of the user's request. If they specify a number of questions, a specific scenario, or a difficulty, you must follow it flawlessly.
+When suggesting modifications, ensure your suggestions make logical pedagogical sense. Do not suggest bizarre or unrelated refinements.
+Handle and mutate open-ended questions properly without accidentally converting them into multiple-choice unless explicitly asked.
 
 Original Intent: "${intent}"
 

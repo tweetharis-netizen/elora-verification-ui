@@ -60,7 +60,7 @@ function SidebarItem({
       {/* Active Vertical Accent Bar */}
       {active && (
         <span
-          className="absolute left-0 top-1/2 -translate-y-1/2 w-[2px] h-6 rounded-r-full shadow-[0_0_8px_rgba(255,255,255,0.35)]"
+          className="absolute left-0 top-1/2 -translate-y-1/2 w-[2px] h-6 rounded-r-full"
           style={{ backgroundColor: roleAccent }}
         />
       )}
@@ -282,7 +282,7 @@ export default function StudentShellLayout() {
             <button
               type="button"
               onClick={() => setIsSignOutOpen(true)}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-purple-50 hover:text-purple-700"
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-purple-600 transition-colors hover:bg-purple-50"
               title={!isSidebarOpen ? 'Sign out' : undefined}
             >
               <LogOut size={18} className="shrink-0" />

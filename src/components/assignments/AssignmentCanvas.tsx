@@ -93,19 +93,27 @@ User request: "${userMsg}"`;
             // Parse response
             try {
                 const extractFromLLM = (rawText: string) => {
-                    const startIndex = rawText.indexOf('{');
-                    const endIndex = rawText.lastIndexOf('}');
-                    
-                    if (startIndex === -1 || endIndex === -1 || endIndex < startIndex) {
-                        console.error("RAW LLM MUTATION RESPONSE:", rawText);
-                        throw new Error(`No valid JSON brackets found for object.`);
-                    }
-                    
-                    const jsonString = rawText.substring(startIndex, endIndex + 1);
                     try {
-                        return JSON.parse(jsonString);
+                        // 1. Strip markdown
+                        const cleaned = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
+                        
+                        // 2. Find the FIRST opening bracket/brace and LAST closing bracket/brace
+                        const firstBrace = cleaned.indexOf('{');
+                        const firstBracket = cleaned.indexOf('[');
+                        
+                        // Determine if it's an Object or Array based on which comes first
+                        const isObject = firstBrace !== -1 && (firstBracket === -1 || firstBrace < firstBracket);
+                        const firstChar = isObject ? '{' : '[';
+                        const lastChar = isObject ? '}' : ']';
+                        
+                        const startIndex = cleaned.indexOf(firstChar);
+                        const endIndex = cleaned.lastIndexOf(lastChar);
+                        
+                        if (startIndex === -1 || endIndex === -1) throw new Error("No JSON boundaries found");
+                        
+                        return JSON.parse(cleaned.substring(startIndex, endIndex + 1));
                     } catch (e) {
-                        console.error("RAW LLM MUTATION RESPONSE:", rawText);
+                        console.error("RAW LLM RESPONSE FAILED PARSE:", rawText);
                         throw e;
                     }
                 };
@@ -268,14 +276,20 @@ User request: "${userMsg}"`;
 
                 <div className="flex-1 overflow-y-auto p-5 space-y-6">
                     {messages.map((m, i) => (
-                        <div key={i} className={`flex flex-col gap-2 ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
-                            <div className={`max-w-[85%] rounded-2xl p-4 shadow-sm ${
-                                m.role === 'user' 
-                                ? 'bg-teal-600 text-white rounded-br-sm' 
-                                : 'bg-slate-50 border border-slate-200/60 text-slate-700 rounded-bl-sm'
-                            }`}>
-                                <p className="text-sm leading-relaxed">{m.content}</p>
-                            </div>
+                        <div key={i} className={`flex gap-3 ${m.role === 'user' ? 'flex-row-reverse justify-start' : 'flex-row justify-start'}`}>
+                            {m.role === 'assistant' && (
+                                <div className="w-8 h-8 rounded-full bg-teal-50 flex items-center justify-center shrink-0 mt-1 shadow-sm border border-teal-100 p-1">
+                                    <Sparkles className="w-5 h-5 text-teal-600" />
+                                </div>
+                            )}
+                            <div className={`flex flex-col gap-2 max-w-[85%] ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
+                                <div className={`rounded-2xl p-4 shadow-sm w-full ${
+                                    m.role === 'user' 
+                                    ? 'bg-teal-600 text-white rounded-br-sm' 
+                                    : 'bg-slate-50 border border-slate-200/60 text-slate-700 rounded-bl-sm'
+                                }`}>
+                                    <p className="text-sm leading-relaxed">{m.content}</p>
+                                </div>
                             
                             {m.options && m.options.length > 0 && (
                                 <div className="flex flex-wrap gap-2 mt-1 px-1">
@@ -290,6 +304,7 @@ User request: "${userMsg}"`;
                                     ))}
                                 </div>
                             )}
+                            </div>
                         </div>
                     ))}
                     {isTyping && (

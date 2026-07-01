@@ -303,7 +303,7 @@ export default function ParentShellLayout() {
       ), [theme.appBgMuted, parentName, parentInitials, setIsMobileMenuOpen])}
 
       {/* Global Copilot Drawer */}
-      <SignOutModal isOpen={isSignOutOpen} onClose={() => setIsSignOutOpen(false)} />
+      <SignOutModal isOpen={isSignOutOpen} onClose={() => setIsSignOutOpen(false)} roleOverride="parent" />
       <GlobalCopilot role="parent" />
     </div>
   );

@@ -320,7 +320,7 @@ export default function TeacherShellLayout() {
         </main>
       ), [isTeacherCopilotFullMode, theme.appBgMuted, displayName, initials, setIsMobileMenuOpen])}
 
-      <SignOutModal isOpen={isSignOutOpen} onClose={() => setIsSignOutOpen(false)} />
+      <SignOutModal isOpen={isSignOutOpen} onClose={() => setIsSignOutOpen(false)} roleOverride="teacher" />
 
       {/* Global Copilot Drawer */}
       <GlobalCopilot role="teacher" />

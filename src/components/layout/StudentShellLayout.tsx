@@ -307,7 +307,7 @@ export default function StudentShellLayout() {
         </main>
       ), [theme.appBgMuted, displayName, initials, setIsMobileMenuOpen])}
 
-      <SignOutModal isOpen={isSignOutOpen} onClose={() => setIsSignOutOpen(false)} />
+      <SignOutModal isOpen={isSignOutOpen} onClose={() => setIsSignOutOpen(false)} roleOverride="student" />
 
       {/* Global Copilot Drawer */}
       <GlobalCopilot role="student" />

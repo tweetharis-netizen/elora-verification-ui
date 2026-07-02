@@ -5,6 +5,7 @@ import TextareaAutosize from 'react-textarea-autosize';
 import type { GeneratedQuestion } from '../../services/assignmentGenerator';
 import { callEloraCopilot } from '../../lib/api/eloraCopilotClient';
 import * as dataService from '../../services/dataService';
+import { useAuth } from '../../auth/AuthContext';
 
 interface AssignmentCanvasProps {
     intent: string;
@@ -27,16 +28,76 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     const [questions, setQuestions] = useState<GeneratedQuestion[]>(initialQuestions);
     const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
     const [isMutatingQuestionId, setIsMutatingQuestionId] = useState<string | null | 'all'>(null);
-    const [messages, setMessages] = useState<{ role: 'user' | 'assistant', content: string, options?: string[] }[]>([
-        { role: 'assistant', content: "I've drafted these questions based on your intent. How would you like to refine them? You can ask me to make them harder, add a real-world scenario, or change the topic." }
-    ]);
+    const [messages, setMessages] = useState<{ role: 'user' | 'assistant', content: string, options?: string[] }[]>([]);
     const [input, setInput] = useState('');
     const [isTyping, setIsTyping] = useState(false);
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
+    const { currentUser } = useAuth();
+    const role = currentUser?.role || 'teacher';
+
+    const getThemeClasses = () => {
+        switch(role) {
+            case 'student':
+                return {
+                    userBubble: 'bg-purple-600 text-white',
+                    aiBubble: 'bg-purple-50 border-purple-100 text-slate-700',
+                    icons: 'text-purple-600',
+                    aiBubbleIconBg: 'bg-purple-50 border-purple-100',
+                    accent: 'bg-purple-600 hover:bg-purple-700 disabled:bg-slate-300',
+                    option: 'bg-purple-50 text-purple-700 border-purple-100 hover:bg-purple-100',
+                    inputFocus: 'focus-within:ring-purple-500/20 focus-within:border-purple-400',
+                    dot: 'bg-purple-400',
+                    bgGradient: 'from-purple-500/5',
+                    headerText: 'text-purple-600',
+                    targetBg: 'bg-purple-50 border-purple-100 text-purple-800'
+                };
+            case 'parent':
+                return {
+                    userBubble: 'bg-orange-600 text-white',
+                    aiBubble: 'bg-orange-50 border-orange-100 text-slate-700',
+                    icons: 'text-orange-600',
+                    aiBubbleIconBg: 'bg-orange-50 border-orange-100',
+                    accent: 'bg-orange-600 hover:bg-orange-700 disabled:bg-slate-300',
+                    option: 'bg-orange-50 text-orange-700 border-orange-100 hover:bg-orange-100',
+                    inputFocus: 'focus-within:ring-orange-500/20 focus-within:border-orange-400',
+                    dot: 'bg-orange-400',
+                    bgGradient: 'from-orange-500/5',
+                    headerText: 'text-orange-600',
+                    targetBg: 'bg-orange-50 border-orange-100 text-orange-800'
+                };
+            case 'teacher':
+            default:
+                return {
+                    userBubble: 'bg-teal-600 text-white',
+                    aiBubble: 'bg-teal-50 border-teal-100 text-slate-700',
+                    icons: 'text-teal-600',
+                    aiBubbleIconBg: 'bg-teal-100 border-teal-200',
+                    accent: 'bg-teal-600 hover:bg-teal-700 disabled:bg-slate-300',
+                    option: 'bg-teal-50 text-teal-700 border-teal-100 hover:bg-teal-100',
+                    inputFocus: 'focus-within:ring-teal-500/20 focus-within:border-teal-400',
+                    dot: 'bg-teal-400',
+                    bgGradient: 'from-teal-500/5',
+                    headerText: 'text-teal-600',
+                    targetBg: 'bg-teal-50 border-teal-100 text-teal-800'
+                };
+        }
+    };
+    const theme = getThemeClasses();
+
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [messages]);
+
+    useEffect(() => {
+        setMessages([
+            { role: 'assistant', content: "I've drafted these questions based on your intent. How would you like to refine them? You can ask me to make them harder, add a real-world scenario, or change the topic." }
+        ]);
+        
+        return () => {
+            setMessages([]);
+        };
+    }, [role, intent]);
 
     const handleCopilotSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -294,14 +355,14 @@ User request: "${userMsg}"`;
 
             {/* Right: Copilot Panel */}
             <div className="w-[400px] border-l border-slate-200/60 bg-white/80 backdrop-blur-xl flex flex-col shrink-0 shadow-[-4px_0_24px_rgba(0,0,0,0.02)] z-20">
-                <div className="h-16 border-b border-slate-100 flex items-center px-5 shrink-0 bg-gradient-to-r from-teal-500/5 to-transparent">
+                <div className={`h-16 border-b border-slate-100 flex items-center px-5 shrink-0 bg-gradient-to-r ${theme.bgGradient} to-transparent`}>
                     <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-lg bg-teal-100 border border-teal-200 flex items-center justify-center shadow-sm">
-                            <Sparkles className="w-4 h-4 text-teal-600" />
+                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center shadow-sm ${theme.aiBubbleIconBg}`}>
+                            <Sparkles className={`w-4 h-4 ${theme.icons}`} />
                         </div>
                         <div>
                             <h3 className="text-sm font-bold text-slate-800 leading-tight">Elora Copilot</h3>
-                            <p className="text-[10px] text-teal-600 font-semibold uppercase tracking-wider">Assignment Studio</p>
+                            <p className={`text-[10px] font-semibold uppercase tracking-wider ${theme.headerText}`}>Assignment Studio</p>
                         </div>
                     </div>
                 </div>
@@ -310,15 +371,15 @@ User request: "${userMsg}"`;
                     {messages.map((m, i) => (
                         <div key={i} className={`flex gap-3 ${m.role === 'user' ? 'flex-row-reverse justify-start' : 'flex-row justify-start'}`}>
                             {m.role === 'assistant' && (
-                                <div className="w-8 h-8 rounded-full bg-teal-50 flex items-center justify-center shrink-0 mt-1 shadow-sm border border-teal-100 p-1">
-                                    <Sparkles className="w-5 h-5 text-teal-600" />
+                                <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-1 shadow-sm p-1 ${theme.aiBubbleIconBg}`}>
+                                    <Sparkles className={`w-5 h-5 ${theme.icons}`} />
                                 </div>
                             )}
                             <div className={`flex flex-col gap-2 max-w-[85%] ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
-                                <div className={`rounded-2xl p-4 shadow-sm w-full ${
+                                <div className={`rounded-2xl p-4 shadow-sm w-full border ${
                                     m.role === 'user' 
-                                    ? 'bg-teal-600 text-white rounded-br-sm' 
-                                    : 'bg-slate-50 border border-slate-200/60 text-slate-700 rounded-bl-sm'
+                                    ? `${theme.userBubble} rounded-br-sm border-transparent` 
+                                    : `${theme.aiBubble} rounded-bl-sm`
                                 }`}>
                                     <p className="text-sm leading-relaxed">{m.content}</p>
                                 </div>
@@ -329,7 +390,7 @@ User request: "${userMsg}"`;
                                         <button 
                                             key={idx}
                                             onClick={() => setInput(opt)}
-                                            className="text-xs font-medium px-3 py-1.5 rounded-full bg-teal-50 text-teal-700 border border-teal-100 hover:bg-teal-100 transition-colors shadow-sm cursor-pointer"
+                                            className={`text-xs font-medium px-3 py-1.5 rounded-full border transition-colors shadow-sm cursor-pointer ${theme.option}`}
                                         >
                                             {opt}
                                         </button>
@@ -341,10 +402,10 @@ User request: "${userMsg}"`;
                     ))}
                     {isTyping && (
                         <div className="flex justify-start">
-                            <div className="bg-slate-50 border border-slate-200/60 rounded-2xl rounded-bl-sm p-4 flex gap-1 items-center">
-                                <div className="w-1.5 h-1.5 bg-teal-400 rounded-full animate-bounce"></div>
-                                <div className="w-1.5 h-1.5 bg-teal-400 rounded-full animate-bounce" style={{ animationDelay: '0.15s' }}></div>
-                                <div className="w-1.5 h-1.5 bg-teal-400 rounded-full animate-bounce" style={{ animationDelay: '0.3s' }}></div>
+                            <div className={`border rounded-2xl rounded-bl-sm p-4 flex gap-1 items-center ${theme.aiBubble}`}>
+                                <div className={`w-1.5 h-1.5 rounded-full animate-bounce ${theme.dot}`}></div>
+                                <div className={`w-1.5 h-1.5 rounded-full animate-bounce ${theme.dot}`} style={{ animationDelay: '0.15s' }}></div>
+                                <div className={`w-1.5 h-1.5 rounded-full animate-bounce ${theme.dot}`} style={{ animationDelay: '0.3s' }}></div>
                             </div>
                         </div>
                     )}
@@ -352,14 +413,14 @@ User request: "${userMsg}"`;
                 </div>
 
                 {activeQuestionId && (
-                    <div className="px-5 py-2.5 bg-teal-50 border-t border-teal-100 text-xs text-teal-800 font-semibold flex items-center gap-2 shrink-0">
-                        <Sparkles size={14} className="text-teal-600" />
+                    <div className={`px-5 py-2.5 border-t text-xs font-semibold flex items-center gap-2 shrink-0 ${theme.targetBg}`}>
+                        <Sparkles size={14} className={theme.icons} />
                         <span>Targeting Question {questions.findIndex(q => q.id === activeQuestionId) + 1}</span>
                     </div>
                 )}
                 
                 <div className="p-4 bg-white border-t border-slate-100 shrink-0">
-                    <form onSubmit={handleCopilotSubmit} className="relative flex items-end gap-2 bg-slate-50 border border-slate-200 rounded-2xl p-2 focus-within:ring-2 focus-within:ring-teal-500/20 focus-within:border-teal-400 transition-all shadow-inner">
+                    <form onSubmit={handleCopilotSubmit} className={`relative flex items-end gap-2 bg-slate-50 border border-slate-200 rounded-2xl p-2 transition-all shadow-inner ${theme.inputFocus}`}>
                         <textarea
                             value={input}
                             onChange={(e) => setInput(e.target.value)}
@@ -376,7 +437,7 @@ User request: "${userMsg}"`;
                         <button
                             type="submit"
                             disabled={!input.trim() || isTyping}
-                            className="shrink-0 w-9 h-9 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:bg-slate-300 flex items-center justify-center text-white transition-colors shadow-sm mb-0.5 mr-0.5"
+                            className={`shrink-0 w-9 h-9 rounded-xl flex items-center justify-center text-white transition-colors shadow-sm mb-0.5 mr-0.5 ${theme.accent}`}
                         >
                             <Send size={14} className="ml-0.5" />
                         </button>

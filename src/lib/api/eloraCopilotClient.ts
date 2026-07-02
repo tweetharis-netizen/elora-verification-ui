@@ -44,7 +44,14 @@ export async function callEloraCopilot(params: {
     }
   }
 
-  const { onChunk, onTelemetry, ...restParams } = params;
+  const { onChunk, onTelemetry, messages, ...restParams } = params;
+
+  const demoScopeLock: LLMMessage = {
+    role: 'system',
+    content: "DEMO SCOPE LOCK: You are operating in a live demonstration environment. You MUST NOT invent, hallucinate, or bring in random external data. Restrict your knowledge and responses STRICTLY to the context of the current assignment and the specific user's query."
+  };
+
+  const finalMessages = [demoScopeLock, ...messages];
 
   const response = await fetch(`${API_BASE}/llm/${params.useCase}`, {
     method: 'POST',
@@ -52,7 +59,7 @@ export async function callEloraCopilot(params: {
       ...authHeaders,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ ...restParams, stream: true }),
+    body: JSON.stringify({ ...restParams, messages: finalMessages, stream: true }),
   });
 
   if (!response.ok) {

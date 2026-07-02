@@ -192,7 +192,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         ? (navState.preferredClassId ?? null)
         : null;
 
-    const displayName = isDemo ? demoTeacherName : (currentUser?.name || 'Teacher');
+    const displayName = isDemo ? 'Guest' : (currentUser?.name || 'Teacher');
     const showAuthGate = isDemo || shouldGateCopilotAccess({ isVerified, isGuest });
 
     // ── Core chat state ──

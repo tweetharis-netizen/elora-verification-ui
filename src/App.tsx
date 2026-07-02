@@ -31,20 +31,14 @@ import VerifyPage from './pages/VerifyPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import { API_BASE } from './services/dataService';
 import StudentGamePage from './pages/StudentGamePage';
-import AuthGateDemoPage from './pages/AuthGateDemoPage';
 import SettingsPage from './pages/SettingsPage';
 import AssignmentStudioPage from './pages/AssignmentStudioPage';
-import SandboxPage from './pages/SandboxPage';
 import LibraryPage from './pages/LibraryPage';
 import DocsPage from './pages/DocsPage';
 import { EloraLogo } from './components/EloraLogo';
 import { useAuth } from './auth/AuthContext';
 import { ThemeProvider } from './theme/ThemeProvider';
 import { DemoProvider, DemoAuthProvider } from './contexts/DemoContext';
-import StudentDemoPage from './pages/demo/StudentDemoPage';
-import TeacherDemoPage from './pages/demo/TeacherDemoPage';
-import ParentDemoPage from './pages/demo/ParentDemoPage';
-import DemoFocusLayout from './layouts/DemoFocusLayout';
 import { DemoTelemetryProvider } from './contexts/DemoTelemetryContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import { AssignmentProvider } from './contexts/AssignmentContext';
@@ -853,18 +847,9 @@ export default function App() {
                 <DemoProvider>
                   <DemoAuthProvider>
                     <Routes>
-                      <Route path="teacher" element={<TeacherShellLayout />}>
-                        <Route index element={<TeacherDashboardPage embeddedInShell />} />
-                        <Route path="copilot" element={<TeacherCopilotPage embeddedInShell />} />
-                      </Route>
-                      <Route path="student" element={<StudentShellLayout />}>
-                        <Route index element={<StudentDashboardPage embeddedInShell />} />
-                        <Route path="copilot" element={<StudentCopilotPage embeddedInShell />} />
-                      </Route>
-                      <Route path="parent" element={<ParentShellLayout />}>
-                        <Route index element={<ParentDashboardPage embeddedInShell />} />
-                        <Route path="copilot" element={<ParentCopilotPage embeddedInShell />} />
-                      </Route>
+                      <Route path="teacher" element={<TeacherCopilotPage />} />
+                      <Route path="student" element={<StudentCopilotPage />} />
+                      <Route path="parent" element={<ParentCopilotPage />} />
                     </Routes>
                   </DemoAuthProvider>
                 </DemoProvider>

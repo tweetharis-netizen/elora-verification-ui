@@ -94,14 +94,14 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
     const currentRole: 'parent' = 'parent';
     const fallbackName = currentUser?.preferredName ?? currentUser?.name ?? 'Parent';
     const [parentDisplayName, setParentDisplayName] = useState<string>(() => {
-        if (isDemo) return demoParentName;
+        if (isDemo) return 'Guest';
         const settings = loadSettings(currentRole);
         return settings.displayName || fallbackName;
     });
 
     useEffect(() => {
         if (isDemo) {
-            setParentDisplayName(demoParentName);
+            setParentDisplayName('Guest');
             return;
         }
         const settings = loadSettings(currentRole);

@@ -334,6 +334,11 @@ export async function askElora(
     systemPrompt += "\n[GUEST_MODE] You are in Guest Mode. Do not assume user ownership of classes. If the user asks for personal/classroom data, politely guide them to sign up.";
   }
 
+  // Demo mode directive — injected when the Copilot page signals isDemo via contextMeta
+  if (options?.contextMeta?.isDemo) {
+    systemPrompt += "\n\n[DEMO MODE] You are Elora in a live public demonstration. You are speaking to an anonymous user who is exploring the platform. You have NO context about their name, account, or personal data. Do NOT hallucinate or invent user-specific information. Keep all answers highly impressive, pedagogically sound, and clearly demonstrating Elora's intelligence and warmth.";
+  }
+
   const cognitiveState = analyzeCognitiveState(safeText, history);
   if (cognitiveState === 'DEPRESSED/SAD') {
     systemPrompt += " SYSTEM OVERRIDE: The user is expressing sadness or low self-worth. You MUST pause all academic instruction immediately. Respond with deep, warm empathy. Validate their feelings. Ask a gentle, non-academic question to check in on their well-being before suggesting any work.";

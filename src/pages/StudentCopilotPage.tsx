@@ -684,7 +684,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
 
             // Build Context for Elora
             const contextStr = [
-                `Student profile: ${isDemo ? demoStudentName : (currentUser?.name || 'Student')}.`,
+                `Student profile: ${isDemo ? 'an anonymous student (demo mode)' : (currentUser?.name || 'Student')}.`,
                 `Subject Selector: ${selectedSubjectName}.`,
                 primaryFocusTopic ? `Your current focus area is ${primaryFocusTopic}.` : '',
                 filteredPending[0] ? `Upcoming/Overdue task: "${filteredPending[0].title}" (Status: ${filteredPending[0].statusLabel || filteredPending[0].status}).` : 'No urgent assignments.',

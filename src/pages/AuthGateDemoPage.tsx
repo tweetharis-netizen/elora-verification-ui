@@ -1,113 +1,318 @@
-import React from 'react';
-import { AuthGate } from '../components/auth/AuthGate';
-import { useAuthGate } from '../hooks/useAuthGate';
-import { useAuth } from '../auth/AuthContext';
-import { Sparkles, MessageCircle, FileText, ChevronLeft } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { EloraLogo } from '../components/EloraLogo';
+import React, { useState, useRef, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { ArrowUp } from 'lucide-react';
+import { askElora } from '../services/askElora';
+
+// ── Types ─────────────────────────────────────────────────────────────────────
+
+interface Message {
+    id: string;
+    role: 'user' | 'assistant';
+    content: string;
+}
+
+// ── Prism Node SVG — identical language to PrismGate in Login.tsx ─────────────
+
+const PrismNode: React.FC<{ size?: number }> = ({ size = 52 }) => (
+    <svg
+        width={size}
+        height={size}
+        viewBox="0 0 52 52"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+    >
+        {/* Outer diamond layer */}
+        <rect
+            x="26" y="2" width="33" height="33" rx="1"
+            transform="rotate(45 26 26)"
+            stroke="currentColor" strokeWidth="1" fill="none"
+            className="text-neutral-600"
+        />
+        {/* Mid diamond layer */}
+        <rect
+            x="26" y="8" width="23" height="23" rx="1"
+            transform="rotate(45 26 26)"
+            stroke="currentColor" strokeWidth="1" fill="none"
+            className="text-neutral-700"
+        />
+        {/* Inner diamond core */}
+        <rect
+            x="26" y="14" width="13" height="13" rx="1"
+            transform="rotate(45 26 26)"
+            stroke="currentColor" strokeWidth="1" fill="none"
+            className="text-neutral-600"
+        />
+    </svg>
+);
+
+// ── Thinking indicator ────────────────────────────────────────────────────────
+
+const ThinkingDots: React.FC = () => (
+    <div className="flex items-center gap-1 px-4 py-3">
+        {[0, 1, 2].map((i) => (
+            <motion.span
+                key={i}
+                className="block w-1.5 h-1.5 rounded-full bg-neutral-500"
+                animate={{ opacity: [0.3, 1, 0.3] }}
+                transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.2, ease: 'linear' }}
+            />
+        ))}
+    </div>
+);
+
+// ── Message bubble ────────────────────────────────────────────────────────────
+
+const MessageBubble: React.FC<{ msg: Message }> = ({ msg }) => {
+    const isUser = msg.role === 'user';
+    return (
+        <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22, ease: 'easeOut' }}
+            className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
+        >
+            <div
+                className={`max-w-[72%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
+                    isUser
+                        ? 'bg-purple-600 text-white rounded-br-sm'
+                        : 'bg-[#FDFCF8] border border-purple-100 text-purple-950 rounded-bl-sm'
+                }`}
+            >
+                {msg.content}
+            </div>
+        </motion.div>
+    );
+};
+
+// ── Main AuthGateDemoPage ──────────────────────────────────────────────────────────
 
 export default function AuthGateDemoPage() {
-  const { isGuest, currentUser, logout } = useAuth();
-  const { withGate } = useAuthGate();
+    const [hasStarted, setHasStarted] = useState(false);
+    const [inputValue, setInputValue] = useState('');
+    const [messages, setMessages] = useState<Message[]>([]);
+    const [isThinking, setIsThinking] = useState(false);
+    const inputRef = useRef<HTMLInputElement>(null);
+    const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const handleSecretAction = () => {
-    alert("Action executed! You are authenticated.");
-  };
+    // Scroll to bottom on new messages
+    useEffect(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }, [messages, isThinking]);
 
-  return (
-    <div className="min-h-screen bg-slate-50 p-8">
-      <div className="max-w-3xl mx-auto">
-        <header className="flex items-center justify-between mb-12">
-          <Link to="/" className="flex items-center gap-2 text-slate-500 hover:text-slate-800 transition-colors">
-            <ChevronLeft size={20} />
-            Back to Home
-          </Link>
-          <EloraLogo className="w-10 h-10" />
-        </header>
+    // Focus input after hasStarted transition settles
+    useEffect(() => {
+        if (hasStarted) {
+            const t = setTimeout(() => inputRef.current?.focus(), 350);
+            return () => clearTimeout(t);
+        }
+    }, [hasStarted]);
 
-        <section className="bg-white rounded-3xl p-10 border border-slate-200 shadow-xl shadow-slate-200/50">
-          <div className="flex items-center justify-between mb-8 pb-8 border-b border-slate-100">
-            <div>
-              <h1 className="text-3xl font-bold text-slate-800 tracking-tight">AuthGate Component Demo</h1>
-              <p className="text-slate-500 mt-2">Test how the application handles gated actions for guest users.</p>
+    const handleSend = async () => {
+        const query = inputValue.trim();
+        if (!query || isThinking) return;
+
+        if (!hasStarted) setHasStarted(true);
+
+        const userMsg: Message = {
+            id: `u-${Date.now()}`,
+            role: 'user',
+            content: query,
+        };
+
+        setMessages((prev) => [...prev, userMsg]);
+        setInputValue('');
+        setIsThinking(true);
+
+        const systemPromptMsg: any = {
+            id: 'system-demo',
+            role: 'system',
+            content: "You are Elora, an elite AI teaching assistant. You are in a public demo mode. DO NOT hallucinate or output weird data. Keep answers short, highly impressive, and pedagogical. You have no prior context."
+        };
+
+        const activeHistory = [systemPromptMsg, ...messages];
+
+        try {
+            const response = await askElora({
+                message: query,
+                role: 'teacher',
+                tier: 'pulse',
+                useCase: 'teacher_chat',
+                isEphemeral: true,
+                contextMeta: {
+                    isDemo: true,
+                    isEphemeral: true,
+                    dashboardSource: 'sandbox_demo',
+                },
+                history: activeHistory,
+            });
+
+            setMessages((prev) => [
+                ...prev,
+                {
+                    id: `a-${Date.now()}`,
+                    role: 'assistant',
+                    content: response,
+                    isNew: true,
+                },
+            ]);
+        } catch {
+            setMessages((prev) => [
+                ...prev,
+                {
+                    id: `a-${Date.now()}`,
+                    role: 'assistant',
+                    content: "I'm having a little trouble connecting right now. Give it a moment and try again.",
+                    isNew: true,
+                },
+            ]);
+        } finally {
+            setIsThinking(false);
+        }
+    };
+
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            handleSend();
+        }
+    };
+
+    const userMessageCount = messages.filter((m) => m.role === 'user').length;
+    const isDemoLimitReached = userMessageCount >= 3;
+
+    return (
+        <main className="relative min-h-screen w-full bg-neutral-950 overflow-hidden flex flex-col">
+            {/* ── Top wordmark ─────────────────────────────────────────────── */}
+            <header className="absolute top-0 left-0 right-0 z-20 px-6 py-5 flex items-center justify-between border-b border-neutral-900">
+                <span className="font-serif text-lg tracking-tight text-neutral-400 select-none">
+                    Elora.
+                </span>
+                <span className="text-[10px] font-mono tracking-widest uppercase text-neutral-600 select-none">
+                    Sandbox · No account required
+                </span>
+            </header>
+
+            {/* ── Prism Node — layout-animated from center → top-left ──────── */}
+            <AnimatePresence>
+                {!hasStarted && (
+                    <motion.div
+                        key="prism-center"
+                        className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-10"
+                        initial={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.35, ease: 'linear' }}
+                    >
+                        {/* Slow idle pulse on the node */}
+                        <motion.div
+                            animate={{ scale: [0.97, 1.03, 0.97] }}
+                            transition={{ duration: 3, ease: 'linear', repeat: Infinity }}
+                        >
+                            <PrismNode size={52} />
+                        </motion.div>
+
+                        <p className="mt-6 text-[10px] text-neutral-600 font-mono tracking-widest uppercase select-none">
+                            Elora Prism · Sandbox
+                        </p>
+
+                        <p className="mt-3 text-neutral-500 text-sm text-center max-w-xs leading-relaxed">
+                            Ask anything. No login, no history, no traces.
+                        </p>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
+            {/* ── Top-left node badge (appears after hasStarted) ───────────── */}
+            <AnimatePresence>
+                {hasStarted && (
+                    <motion.div
+                        key="prism-corner"
+                        className="absolute top-14 left-6 z-10 flex items-center gap-2 pt-4"
+                        initial={{ opacity: 0, x: -8 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ duration: 0.3, ease: 'linear' }}
+                    >
+                        <PrismNode size={24} />
+                        <span className="text-[10px] font-mono tracking-widest uppercase text-neutral-600 select-none">
+                            Elora Prism
+                        </span>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
+            {/* ── Message canvas ───────────────────────────────────────────── */}
+            <div className="flex-1 overflow-y-auto pt-28 pb-32 px-4 md:px-0">
+                <div className="max-w-2xl mx-auto w-full space-y-4">
+                    {messages.map((msg) => (
+                        <MessageBubble key={msg.id} msg={msg} />
+                    ))}
+
+                    {isThinking && (
+                        <motion.div
+                            className="flex justify-start"
+                            initial={{ opacity: 0, y: 6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.2, ease: 'easeOut' }}
+                        >
+                            <div className="bg-neutral-900 border border-neutral-800 rounded-2xl rounded-bl-sm">
+                                <ThinkingDots />
+                            </div>
+                        </motion.div>
+                    )}
+
+                    <div ref={messagesEndRef} />
+                </div>
             </div>
-            <div className={`px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider ${isGuest ? 'bg-orange-100 text-orange-700' : 'bg-green-100 text-green-700'}`}>
-              {isGuest ? 'Guest User' : (currentUser ? 'Verified User' : 'Not Logged In')}
+
+            {/* ── Input bar — fixed bottom ─────────────────────────────────── */}
+            <div className="absolute bottom-0 left-0 right-0 z-20 px-4 py-6 bg-gradient-to-t from-neutral-950 via-neutral-950/95 to-transparent">
+                <div className="max-w-2xl mx-auto relative">
+                    {isDemoLimitReached ? (
+                        <div className="bg-white/90 backdrop-blur-md rounded-2xl shadow-xl border border-purple-200 p-6 text-center flex flex-col items-center animate-in fade-in slide-in-from-bottom-4 duration-500">
+                            <h3 className="text-xl font-serif text-purple-950 mb-2">✨ You've reached the end of the demo!</h3>
+                            <p className="text-sm text-neutral-600 mb-6 max-w-md">
+                                Create a free account to unlock Elora's full memory, dynamic grading, and infinite assignments.
+                            </p>
+                            <div className="flex gap-4">
+                                <a href="/login" className="px-6 py-2 rounded-full border border-purple-200 text-purple-700 font-medium hover:bg-purple-50 transition-colors">
+                                    Log In
+                                </a>
+                                <a href="/login?tab=signup" className="px-6 py-2 rounded-full bg-purple-600 text-white font-medium hover:bg-purple-700 transition-colors">
+                                    Create Free Account
+                                </a>
+                            </div>
+                        </div>
+                    ) : (
+                        <>
+                            <div className="flex items-center gap-2 rounded-2xl border border-neutral-800 bg-neutral-900 px-4 py-3 focus-within:border-neutral-700 transition-colors duration-200">
+                                <input
+                                    ref={inputRef}
+                                    type="text"
+                                    value={inputValue}
+                                    onChange={(e) => setInputValue(e.target.value)}
+                                    onKeyDown={handleKeyDown}
+                                    placeholder="What are we mastering today?"
+                                    className="flex-1 bg-transparent text-sm text-neutral-200 placeholder-neutral-600 outline-none caret-neutral-400"
+                                    autoComplete="off"
+                                    spellCheck={false}
+                                    aria-label="Ask Elora Prism"
+                                />
+                                <button
+                                    onClick={handleSend}
+                                    disabled={!inputValue.trim() || isThinking}
+                                    aria-label="Send message"
+                                    className="flex items-center justify-center w-7 h-7 rounded-lg bg-neutral-700 text-neutral-300 transition-all hover:bg-neutral-600 disabled:opacity-30 disabled:cursor-not-allowed active:scale-95"
+                                >
+                                    <ArrowUp size={14} />
+                                </button>
+                            </div>
+                            <p className="mt-2 text-center text-[10px] font-mono tracking-widest uppercase text-neutral-700 select-none">
+                                Ephemeral · No writes · No login
+                            </p>
+                        </>
+                    )}
+                </div>
             </div>
-          </div>
-
-          <div className="grid gap-12">
-            {/* Example 1: Declarative Button */}
-            <div>
-              <h3 className="text-lg font-bold text-slate-700 mb-4 flex items-center gap-2">
-                <Sparkles className="text-indigo-500" size={20} />
-                Example 1: Gated Primary Action
-              </h3>
-              <p className="text-sm text-slate-500 mb-6 font-medium">Use the <code>&lt;AuthGate&gt;</code> wrapper around a button or link.</p>
-
-              <AuthGate actionName="generate AI learning content">
-                <button
-                  onClick={handleSecretAction}
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-3.5 rounded-2xl font-bold text-lg shadow-lg shadow-indigo-200 transition-all active:scale-[0.98] w-fit"
-                >
-                  Generate Content
-                </button>
-              </AuthGate>
-            </div>
-
-            {/* Example 2: Gated Link */}
-            <div>
-              <h3 className="text-lg font-bold text-slate-700 mb-4 flex items-center gap-2">
-                <FileText className="text-emerald-500" size={20} />
-                Example 2: Gated Navigation
-              </h3>
-              <p className="text-sm text-slate-500 mb-6 font-medium">Wrap a <code>Link</code> to prevent sub-page navigation.</p>
-
-              <AuthGate actionName="view detailed learning analytics">
-                <Link
-                  to="/teacher/reports/active"
-                  className="inline-flex items-center gap-2 font-bold text-emerald-600 bg-emerald-50 border border-emerald-100 px-6 py-3 rounded-2xl hover:bg-emerald-100 transition-all"
-                >
-                  Open Reports
-                </Link>
-              </AuthGate>
-            </div>
-
-            {/* Example 3: Programmatic Hook */}
-            <div>
-              <h3 className="text-lg font-bold text-slate-700 mb-4 flex items-center gap-2">
-                <MessageCircle className="text-violet-500" size={20} />
-                Example 3: Programmatic Guard (Hook)
-              </h3>
-              <p className="text-sm text-slate-500 mb-6 font-medium">Use <code>withGate()</code> from the <code>useAuthGate</code> hook.</p>
-
-              <div className="relative max-w-lg">
-                <textarea
-                  onFocus={withGate(() => { }, "use the Copilot")}
-                  placeholder="Try focusing this input to chat..."
-                  className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 text-slate-700 font-medium h-24 focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:bg-white transition-all"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-12 pt-8 border-t border-slate-100 flex items-center justify-between">
-            <p className="text-sm text-slate-400 font-medium">
-              Testing as: <span className="text-slate-600">{currentUser?.name || "None"}</span>
-            </p>
-            <button
-              onClick={logout}
-              className="text-sm font-bold text-red-500 hover:text-red-700"
-            >
-              Logout (Clear state)
-            </button>
-          </div>
-        </section>
-
-        <footer className="mt-12 text-center text-slate-400 text-sm font-medium">
-          Elora Gated Demo Protocol v1.0
-        </footer>
-      </div>
-    </div>
-  );
+        </main>
+    );
 }

@@ -413,10 +413,15 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
 
             const normalized = dataService.toEloraServiceError(error);
             setServiceNotice(dataService.getFriendlyServiceErrorMessage(normalized));
+            let errorContent = "I'm sorry, I'm having trouble connecting right now...";
+            if (error instanceof Error && error.message === 'Authentication missing') {
+                errorContent = "Authentication missing. Please sign in to continue.";
+            }
+
             const errorMsg: Message = {
                 id: Date.now().toString() + '-err',
                 role: 'assistant',
-                content: "I'm sorry, I'm having trouble connecting right now..."
+                content: errorContent
             };
             setMessages(prev => [...prev, errorMsg]);
         } finally {

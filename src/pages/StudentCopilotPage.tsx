@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
     ChevronDown,
-    Ghost,
 } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { useDemoMode } from '../hooks/useDemoMode';
@@ -196,7 +195,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const navigate = useNavigate();
     const location = useLocation();
     const isDemo = useDemoMode();
-    const showAuthGate = isDemo || shouldGateCopilotAccess({ isVerified, isGuest });
+    const showAuthGate = !isDemo && shouldGateCopilotAccess({ isVerified, isGuest });
     const [isSidebarOpen, setIsSidebarOpen] = useSidebarState(true);
 
     type StudentCopilotNavState = {
@@ -887,27 +886,6 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             contentMaxWidth="max-w-none"
             chatAreaClassName={isDemo ? undefined : "flex-1 h-full flex flex-col min-w-0 bg-slate-50 dark:bg-[var(--elora-chat-canvas)] relative overflow-hidden transition-colors duration-500"}
         >
-            <div className="absolute top-3 right-4 z-50 md:top-5 md:right-8">
-                <button
-                    onClick={() => {
-                        const nextEphemeral = !isEphemeral;
-                        setIsEphemeral(nextEphemeral);
-                        if (nextEphemeral) {
-                            setMessages([]);
-                            setActiveConversationId(null);
-                            setActiveConversationTitle('Ghost Session');
-                        }
-                    }}
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-full border transition-colors text-xs font-mono shadow-sm ${
-                        isEphemeral
-                            ? 'bg-[#171717] border-neutral-800 text-white hover:bg-black'
-                            : 'bg-white border-neutral-200 text-neutral-600 hover:bg-neutral-50'
-                    }`}
-                >
-                    <Ghost size={14} className={isEphemeral ? 'text-white' : 'text-neutral-500'} />
-                    Ghost Session
-                </button>
-            </div>
 
             <CopilotMobileHeader themeColor={activeThemeColor} />
 

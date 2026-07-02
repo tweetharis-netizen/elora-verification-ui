@@ -544,7 +544,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
     }, []);
 
     const currentPrompts = buildPrompts();
-    const showAuthGate = isDemo || shouldGateCopilotAccess({ isVerified, isGuest });
+    const showAuthGate = !isDemo && shouldGateCopilotAccess({ isVerified, isGuest });
 
     // ── Skill indicator ───────────────────────────────────────────────────────
     const activeParentSkills = getActiveSkillsForContext('parent', 'parent_chat');

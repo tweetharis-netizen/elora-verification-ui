@@ -26,7 +26,7 @@ export async function callEloraCopilot(params: {
   
   // Find Supabase token if not already in headers
   if (!authHeaders['Authorization']) {
-    let fallbackToken = localStorage.getItem('token');
+    let fallbackToken = localStorage.getItem('token') || localStorage.getItem('auth_token');
     if (!fallbackToken) {
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
@@ -53,18 +53,23 @@ export async function callEloraCopilot(params: {
 
   const finalMessages = [demoScopeLock, ...messages];
 
-  const response = await fetch(`${API_BASE}/llm/${params.useCase}`, {
-    method: 'POST',
-    headers: {
-      ...authHeaders,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ ...restParams, messages: finalMessages, stream: true }),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}/llm/${params.useCase}`, {
+      method: 'POST',
+      headers: {
+        ...authHeaders,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ ...restParams, messages: finalMessages, stream: true }),
+    });
+  } catch (networkError) {
+    throw new Error("I'm having trouble connecting to the network. Please try again.");
+  }
 
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    const message = typeof data?.error === 'string' ? data.error : 'Elora Copilot request failed.';
+    const message = typeof data?.error === 'string' ? data.error : "I'm having trouble connecting to the network. Please try again.";
     throw new Error(message);
   }
 

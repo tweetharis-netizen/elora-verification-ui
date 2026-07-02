@@ -77,8 +77,8 @@ const MessageBubble: React.FC<{ msg: Message }> = ({ msg }) => {
             <div
                 className={`max-w-[72%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
                     isUser
-                        ? 'bg-neutral-800 text-neutral-100 rounded-br-sm'
-                        : 'bg-neutral-900 border border-neutral-800 text-neutral-300 rounded-bl-sm'
+                        ? 'bg-purple-600 text-white rounded-br-sm'
+                        : 'bg-[#FDFCF8] border border-purple-100 text-purple-950 rounded-bl-sm'
                 }`}
             >
                 {msg.content}
@@ -126,19 +126,27 @@ export default function SandboxPage() {
         setInputValue('');
         setIsThinking(true);
 
+        const systemPromptMsg: any = {
+            id: 'system-demo',
+            role: 'system',
+            content: "You are Elora, an elite AI teaching assistant. You are in a public demo mode. DO NOT hallucinate or output weird data. Keep answers short, highly impressive, and pedagogical. You have no prior context."
+        };
+
+        const activeHistory = [systemPromptMsg, ...messages];
+
         try {
             const response = await askElora({
                 message: query,
-                role: 'student',
+                role: 'teacher',
                 tier: 'pulse',
-                useCase: 'student_chat',
+                useCase: 'teacher_chat',
                 isEphemeral: true,
                 contextMeta: {
                     isDemo: true,
                     isEphemeral: true,
                     dashboardSource: 'sandbox_demo',
                 },
-                history: messages,
+                history: activeHistory,
             });
 
             setMessages((prev) => [
@@ -171,6 +179,9 @@ export default function SandboxPage() {
             handleSend();
         }
     };
+
+    const userMessageCount = messages.filter((m) => m.role === 'user').length;
+    const isDemoLimitReached = userMessageCount >= 3;
 
     return (
         <main className="relative min-h-screen w-full bg-neutral-950 overflow-hidden flex flex-col">
@@ -257,32 +268,51 @@ export default function SandboxPage() {
 
             {/* ── Input bar — fixed bottom ─────────────────────────────────── */}
             <div className="absolute bottom-0 left-0 right-0 z-20 px-4 py-6 bg-gradient-to-t from-neutral-950 via-neutral-950/95 to-transparent">
-                <div className="max-w-2xl mx-auto">
-                    <div className="flex items-center gap-2 rounded-2xl border border-neutral-800 bg-neutral-900 px-4 py-3 focus-within:border-neutral-700 transition-colors duration-200">
-                        <input
-                            ref={inputRef}
-                            type="text"
-                            value={inputValue}
-                            onChange={(e) => setInputValue(e.target.value)}
-                            onKeyDown={handleKeyDown}
-                            placeholder="What are we mastering today?"
-                            className="flex-1 bg-transparent text-sm text-neutral-200 placeholder-neutral-600 outline-none caret-neutral-400"
-                            autoComplete="off"
-                            spellCheck={false}
-                            aria-label="Ask Elora Prism"
-                        />
-                        <button
-                            onClick={handleSend}
-                            disabled={!inputValue.trim() || isThinking}
-                            aria-label="Send message"
-                            className="flex items-center justify-center w-7 h-7 rounded-lg bg-neutral-700 text-neutral-300 transition-all hover:bg-neutral-600 disabled:opacity-30 disabled:cursor-not-allowed active:scale-95"
-                        >
-                            <ArrowUp size={14} />
-                        </button>
-                    </div>
-                    <p className="mt-2 text-center text-[10px] font-mono tracking-widest uppercase text-neutral-700 select-none">
-                        Ephemeral · No writes · No login
-                    </p>
+                <div className="max-w-2xl mx-auto relative">
+                    {isDemoLimitReached ? (
+                        <div className="bg-white/90 backdrop-blur-md rounded-2xl shadow-xl border border-purple-200 p-6 text-center flex flex-col items-center animate-in fade-in slide-in-from-bottom-4 duration-500">
+                            <h3 className="text-xl font-serif text-purple-950 mb-2">✨ You've reached the end of the demo!</h3>
+                            <p className="text-sm text-neutral-600 mb-6 max-w-md">
+                                Create a free account to unlock Elora's full memory, dynamic grading, and infinite assignments.
+                            </p>
+                            <div className="flex gap-4">
+                                <a href="/login" className="px-6 py-2 rounded-full border border-purple-200 text-purple-700 font-medium hover:bg-purple-50 transition-colors">
+                                    Log In
+                                </a>
+                                <a href="/login?tab=signup" className="px-6 py-2 rounded-full bg-purple-600 text-white font-medium hover:bg-purple-700 transition-colors">
+                                    Create Free Account
+                                </a>
+                            </div>
+                        </div>
+                    ) : (
+                        <>
+                            <div className="flex items-center gap-2 rounded-2xl border border-neutral-800 bg-neutral-900 px-4 py-3 focus-within:border-neutral-700 transition-colors duration-200">
+                                <input
+                                    ref={inputRef}
+                                    type="text"
+                                    value={inputValue}
+                                    onChange={(e) => setInputValue(e.target.value)}
+                                    onKeyDown={handleKeyDown}
+                                    placeholder="What are we mastering today?"
+                                    className="flex-1 bg-transparent text-sm text-neutral-200 placeholder-neutral-600 outline-none caret-neutral-400"
+                                    autoComplete="off"
+                                    spellCheck={false}
+                                    aria-label="Ask Elora Prism"
+                                />
+                                <button
+                                    onClick={handleSend}
+                                    disabled={!inputValue.trim() || isThinking}
+                                    aria-label="Send message"
+                                    className="flex items-center justify-center w-7 h-7 rounded-lg bg-neutral-700 text-neutral-300 transition-all hover:bg-neutral-600 disabled:opacity-30 disabled:cursor-not-allowed active:scale-95"
+                                >
+                                    <ArrowUp size={14} />
+                                </button>
+                            </div>
+                            <p className="mt-2 text-center text-[10px] font-mono tracking-widest uppercase text-neutral-700 select-none">
+                                Ephemeral · No writes · No login
+                            </p>
+                        </>
+                    )}
                 </div>
             </div>
         </main>

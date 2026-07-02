@@ -151,7 +151,7 @@ function NextStepsStrip({ recs, onNavigate }: { recs: Rec[]; onNavigate: (href: 
                 <span className="text-[12px] text-slate-400 font-normal ml-1">— personalised for you</span>
             </div>
             {recs.length === 0 ? (
-                <div className="bg-[#F7F5F0] border border-slate-200 rounded-xl px-5 py-4 text-[14px] text-slate-500 flex items-center gap-3 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+                <div className="bg-[#F7F5F0] border border-purple-900/5 rounded-2xl px-5 py-4 text-[14px] text-slate-500 flex items-center gap-3 shadow-sm">
                     <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
                     Complete your first game to see smart recommendations here.
                 </div>
@@ -161,7 +161,7 @@ function NextStepsStrip({ recs, onNavigate }: { recs: Rec[]; onNavigate: (href: 
                         <button
                             key={rec.id}
                             onClick={() => onNavigate(rec.href)}
-                            className={`group flex items-start gap-3 p-4 rounded-xl border text-left transition-all hover:shadow-md hover:-translate-y-0.5 ${colourMap[rec.icon]}`}
+                            className={`group flex items-start gap-3 p-4 rounded-2xl border text-left transition-all hover:shadow-md hover:-translate-y-0.5 ${colourMap[rec.icon]}`}
                         >
                             <div className={`shrink-0 w-9 h-9 rounded-lg flex items-center justify-center ${iconBgMap[rec.icon]}`}>
                                 {iconMap[rec.icon]}
@@ -191,7 +191,7 @@ function SidebarItem({ icon: Icon, label, active, collapsed, onClick, className 
                     onClick();
                 }
             }}
-            className={`group relative flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 ${active ? activeClasses : inactiveClasses} ${collapsed ? 'justify-center focus:outline-none' : ''} ${className}`}
+            className={`group relative flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium transition-all duration-200 ${active ? activeClasses : inactiveClasses} ${collapsed ? 'justify-center focus:outline-none' : ''} ${className}`}
             title={collapsed ? label : undefined}
         >
             <div className="shrink-0 transition-transform group-hover:scale-110">
@@ -201,7 +201,7 @@ function SidebarItem({ icon: Icon, label, active, collapsed, onClick, className 
 
             {/* Active Vertical Accent Bar */}
             {active && (
-                <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[2px] h-6 bg-white/85 rounded-r-full shadow-[0_0_8px_rgba(255,255,255,0.35)]" />
+                <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[2px] h-6 bg-white/85 rounded-r-full shadow-sm" />
             )}
         </a>
     );
@@ -259,9 +259,9 @@ export default function StudentDashboardPage({
         { name: 'Bronze 1', min: 0, max: 499, color: 'text-amber-600', bg: 'bg-amber-100', border: 'border-amber-200' },
         { name: 'Bronze 2', min: 500, max: 999, color: 'text-amber-600', bg: 'bg-amber-100', border: 'border-amber-200' },
         { name: 'Bronze 3', min: 1000, max: 1999, color: 'text-amber-600', bg: 'bg-amber-100', border: 'border-amber-200' },
-        { name: 'Silver 1', min: 2000, max: 3499, color: 'text-slate-600', bg: 'bg-slate-100', border: 'border-slate-200' },
-        { name: 'Silver 2', min: 3500, max: 4999, color: 'text-slate-600', bg: 'bg-slate-100', border: 'border-slate-200' },
-        { name: 'Silver 3', min: 5000, max: 7499, color: 'text-slate-600', bg: 'bg-slate-100', border: 'border-slate-200' },
+        { name: 'Silver 1', min: 2000, max: 3499, color: 'text-slate-600', bg: 'bg-slate-100', border: 'border-purple-900/5' },
+        { name: 'Silver 2', min: 3500, max: 4999, color: 'text-slate-600', bg: 'bg-slate-100', border: 'border-purple-900/5' },
+        { name: 'Silver 3', min: 5000, max: 7499, color: 'text-slate-600', bg: 'bg-slate-100', border: 'border-purple-900/5' },
         { name: 'Gold 1', min: 7500, max: 9999, color: 'text-yellow-600', bg: 'bg-yellow-100', border: 'border-yellow-200' },
         { name: 'Gold 2', min: 10000, max: 14999, color: 'text-yellow-600', bg: 'bg-yellow-100', border: 'border-yellow-200' },
         { name: 'Gold 3', min: 15000, max: 99999, color: 'text-yellow-600', bg: 'bg-yellow-100', border: 'border-yellow-200' },
@@ -710,7 +710,7 @@ export default function StudentDashboardPage({
                     <AlertCircle className="w-10 h-10 text-red-500" />
                     <p className="text-[15px] font-semibold text-slate-800">Something went wrong</p>
                     <p className="text-[14px] text-slate-500">{error}</p>
-                    <button onClick={() => window.location.reload()} className="mt-2 px-4 py-2 bg-[#68507B] hover:bg-[#5a456a] transition-colors text-white rounded-lg text-sm font-medium">
+                    <button onClick={() => window.location.reload()} className="mt-2 px-4 py-2 bg-[#68507B] hover:bg-[#5a456a] transition-colors text-purple-50 rounded-lg text-sm font-medium">
                         Try Again
                     </button>
                 </div>
@@ -1039,7 +1039,7 @@ export default function StudentDashboardPage({
     }
 
     return (
-        <div className="flex h-screen w-full bg-slate-50 overflow-hidden font-sans" style={{ color: theme.textPrimary }}>
+        <div className="flex h-screen w-full bg-[#FAF9F6] overflow-hidden font-sans" style={{ color: theme.textPrimary }}>
             {/* ── PrismCanvas Full-Screen Overlay ── */}
             <AnimatePresence>
                 {activeDocumentId && (
@@ -1073,13 +1073,13 @@ export default function StudentDashboardPage({
                     {/* Logo & Close toggle */}
                     <div className={`h-16 flex items-center border-b ${sidebarTheme.headerBorder} px-8 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
                         <Link to="/" className="flex items-center text-slate-900 hover:text-slate-950 transition-colors overflow-hidden shrink-0">
-                            <EloraLogo className="w-10 h-10 text-current drop-shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-transform hover:scale-105" withWordmark={isSidebarOpen} />
+                            <EloraLogo className="w-10 h-10 text-current drop-shadow-sm transition-transform hover:scale-105" withWordmark={isSidebarOpen} />
                         </Link>
 
                         {/* Mobile close toggle */}
                         <button
                             onClick={() => setIsMobileMenuOpen(false)}
-                            className="md:hidden p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all"
+                            className="md:hidden p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-2xl transition-all"
                             title="Close menu"
                         >
                             <X size={22} />
@@ -1089,7 +1089,7 @@ export default function StudentDashboardPage({
                         {isSidebarOpen && (
                             <button
                                 onClick={() => setIsSidebarOpen(false)}
-                                className="hidden md:flex items-center justify-center p-3 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all"
+                                className="hidden md:flex items-center justify-center p-3 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-2xl transition-all"
                                 title="Collapse sidebar"
                             >
                                 <PanelLeftClose size={22} />
@@ -1183,7 +1183,7 @@ export default function StudentDashboardPage({
                         {!isSidebarOpen && (
                             <button
                                 onClick={() => setIsSidebarOpen(true)}
-                                className="flex items-center justify-center w-full p-3 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all group mb-2"
+                                className="flex items-center justify-center w-full p-3 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-2xl transition-all group mb-2"
                                 title="Expand sidebar"
                             >
                                 <PanelLeftOpen size={22} className="group-hover:scale-110 transition-transform" />
@@ -1218,7 +1218,7 @@ export default function StudentDashboardPage({
 
                         <button
                             onClick={() => setIsSignOutOpen(true)}
-                            className={`flex w-full items-center gap-4 px-5 py-3.5 rounded-2xl text-[13px] font-semibold text-white/60 hover:bg-white/10 hover:text-white transition-all group ${!isSidebarOpen ? 'justify-center' : ''}`}
+                            className={`flex w-full items-center gap-4 px-5 py-3.5 rounded-2xl text-[13px] font-semibold text-purple-50/60 hover:bg-white/10 hover:text-purple-50 transition-all group ${!isSidebarOpen ? 'justify-center' : ''}`}
                             title={!isSidebarOpen ? "Sign out" : undefined}
                         >
                             <LogOut size={22} className="shrink-0 group-hover:-translate-x-1 transition-transform" />
@@ -1269,7 +1269,7 @@ export default function StudentDashboardPage({
                                         <div className="rounded-3xl px-6 md:px-8 py-4 md:py-5 relative overflow-hidden shadow-xl border flex flex-col min-h-[140px]" style={{ backgroundColor: theme.roleAccents.student, borderColor: theme.roleAccents.student }}>
                                             
                                             <div className="relative z-10 flex flex-col h-full">
-                                                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-semibold bg-slate-950/20 text-white/90 mb-4 border border-white/10 uppercase tracking-[0.2em] w-fit">
+                                                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-semibold bg-slate-950/20 text-purple-50/90 mb-4 border border-white/10 uppercase tracking-[0.2em] w-fit">
                                                     <Flame size={12} className="text-orange-400" />
                                                     <span>{studentProfile.streak} Day Streak</span>
                                                 </div>
@@ -1279,8 +1279,8 @@ export default function StudentDashboardPage({
                                                     subtextClass="text-purple-200"
                                                     className="mb-2"
                                                 />
-                                                <p className="text-white/80 text-sm md:text-base max-w-xl leading-relaxed font-medium">
-                                                    You've mastered <span className="text-white font-extrabold">{performanceSummary.topicsMastered} topics</span>. Let's keep growing!
+                                                <p className="text-purple-50/80 text-sm md:text-base max-w-xl leading-relaxed font-medium">
+                                                    You've mastered <span className="text-purple-50 font-extrabold">{performanceSummary.topicsMastered} topics</span>. Let's keep growing!
                                                 </p>
                                                 <div className="mt-auto pt-4 border-t border-purple-300/30 grid grid-cols-2 gap-3">
                                                     <button
@@ -1289,7 +1289,7 @@ export default function StudentDashboardPage({
                                                             setActiveTab('classes');
                                                             window.scrollTo({ top: 0, behavior: 'smooth' });
                                                         }}
-                                                        className="w-full py-3 text-sm font-semibold text-white bg-purple-500/20 hover:bg-purple-500/40 rounded-xl transition-colors inline-flex items-center justify-center gap-2"
+                                                        className="w-full py-3 text-sm font-semibold text-purple-50 bg-purple-500/20 hover:bg-purple-500/40 rounded-2xl transition-colors inline-flex items-center justify-center gap-2"
                                                     >
                                                         <BookOpen size={16} />
                                                         Enter Classes
@@ -1297,7 +1297,7 @@ export default function StudentDashboardPage({
                                                     <button
                                                         onClick={handleCreateDocument}
                                                         disabled={isCreatingDocument}
-                                                        className="w-full py-3 text-sm font-semibold text-white bg-white/10 hover:bg-white/20 rounded-xl transition-colors inline-flex items-center justify-center gap-2 border border-white/20 disabled:opacity-60"
+                                                        className="w-full py-3 text-sm font-semibold text-purple-50 bg-white/10 hover:bg-white/20 rounded-2xl transition-colors inline-flex items-center justify-center gap-2 border border-white/20 disabled:opacity-60"
                                                     >
                                                         {isCreatingDocument ? (
                                                             <>
@@ -1319,7 +1319,7 @@ export default function StudentDashboardPage({
                                         </div>
 
                                         {/* Right: Performance Snapshot (Teacher Style Stats) */}
-                                        <div className="border rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-6 flex flex-col justify-between hover:shadow-md transition-shadow" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
+                                        <div className="border rounded-2xl shadow-sm p-6 flex flex-col justify-between hover:shadow-md transition-shadow" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
                                             <div>
                                                 <div className="flex items-center justify-between mb-8">
                                                     <div className="flex items-center gap-2.5">
@@ -1396,15 +1396,15 @@ export default function StudentDashboardPage({
                                         <div className="space-y-6 xl:order-2">
                                             {/* ── Assignment Data Grid (Prism Quests) ── */}
                                             {prismQuests.filter(q => studentClasses.some(c => c.id === q.targetClassId)).length > 0 && (
-                                                <section className="border border-neutral-200 bg-white rounded-xl shadow-[0_2px_10px_rgb(0,0,0,0.02)] overflow-hidden flex flex-col mt-10">
-                                                    <div className="px-4 py-3 border-b border-neutral-200 flex items-center justify-between bg-neutral-50/50">
+                                                <section className="border border-purple-900/5 bg-[#FDFCF8] rounded-2xl shadow-sm overflow-hidden flex flex-col mt-10">
+                                                    <div className="px-4 py-3 border-b border-purple-900/5 flex items-center justify-between bg-neutral-50/50">
                                                         <div className="flex items-center gap-2">
                                                             <div className="w-5 h-5 rounded-md bg-neutral-100 flex items-center justify-center">
                                                                 <Sparkles size={12} className="text-neutral-600" />
                                                             </div>
                                                             <h3 className="text-[13px] font-semibold tracking-tight text-neutral-800">Assigned Quests</h3>
                                                         </div>
-                                                        <span className="text-[10px] font-mono text-neutral-500 uppercase tracking-widest px-2 py-0.5 rounded border border-neutral-200 bg-white">Data Grid</span>
+                                                        <span className="text-[10px] font-mono text-neutral-500 uppercase tracking-widest px-2 py-0.5 rounded border border-purple-900/5 bg-[#FDFCF8]">Data Grid</span>
                                                     </div>
                                                     <div className="flex flex-col divide-y divide-neutral-100">
                                                         {/* Header Row */}
@@ -1429,7 +1429,7 @@ export default function StudentDashboardPage({
                                                                         <div className="text-[11px] text-neutral-400 mt-0.5 font-mono">{quest.questions.length} Nodes</div>
                                                                     </div>
                                                                     <div className="hidden md:block md:col-span-3">
-                                                                        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-neutral-200 bg-white text-neutral-600 text-[11px] font-medium">
+                                                                        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-purple-900/5 bg-[#FDFCF8] text-neutral-600 text-[11px] font-medium">
                                                                             <BookOpen size={10} className="opacity-70" />
                                                                             <span className="truncate max-w-[120px]">{relatedClass?.name || 'General'}</span>
                                                                         </div>
@@ -1441,7 +1441,7 @@ export default function StudentDashboardPage({
                                                                         </span>
                                                                     </div>
                                                                     <div className="col-span-3 md:col-span-2 flex justify-end">
-                                                                        <div className="w-7 h-7 rounded border border-neutral-200 flex items-center justify-center text-neutral-400 group-hover:bg-neutral-900 group-hover:border-neutral-900 group-hover:text-white transition-all">
+                                                                        <div className="w-7 h-7 rounded border border-purple-900/5 flex items-center justify-center text-neutral-400 group-hover:bg-neutral-900 group-hover:border-neutral-900 group-hover:text-purple-50 transition-all">
                                                                             <Play size={12} fill="currentColor" />
                                                                         </div>
                                                                     </div>
@@ -1454,10 +1454,10 @@ export default function StudentDashboardPage({
 
                                             {/* FOCUS MODULE (REMEDIATION) */}
                                             {focusBundles.length > 0 && (
-                                                <section className="border rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden flex flex-col hover:shadow-md transition-all mt-10" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
+                                                <section className="border rounded-2xl shadow-sm overflow-hidden flex flex-col hover:shadow-md transition-all mt-10" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
                                                     <div className="px-4 py-4 border-b flex items-center justify-between bg-indigo-50 border-indigo-100">
                                                         <div className="flex items-center gap-2.5">
-                                                            <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+                                                            <div className="w-8 h-8 rounded-lg bg-indigo-600 text-purple-50 flex items-center justify-center shadow-sm">
                                                                 <Target size={18} />
                                                             </div>
                                                             <h3 className="text-sm font-semibold tracking-tight text-indigo-900">Focus Module Dispatched</h3>
@@ -1468,7 +1468,7 @@ export default function StudentDashboardPage({
                                                     </div>
                                                     <div className="p-4 space-y-3">
                                                         {focusBundles.map(bundle => (
-                                                            <div key={bundle.id} className="p-4 rounded-xl border border-indigo-100 bg-white hover:border-indigo-200 transition-colors shadow-sm relative group">
+                                                            <div key={bundle.id} className="p-4 rounded-2xl border border-indigo-100 bg-[#FDFCF8] hover:border-indigo-200 transition-colors shadow-sm relative group">
                                                                 <div className="flex items-start justify-between gap-4">
                                                                     <div>
                                                                         <h4 className="text-[14px] font-semibold text-slate-900 mb-1">Target: {bundle.concept_target}</h4>
@@ -1489,7 +1489,7 @@ export default function StudentDashboardPage({
                                                                                 console.error('Failed to resolve bundle', e);
                                                                             }
                                                                         }}
-                                                                        className="shrink-0 px-3 py-1.5 text-[11px] font-semibold bg-indigo-600 text-white hover:bg-indigo-700 rounded-lg shadow-sm transition-colors"
+                                                                        className="shrink-0 px-3 py-1.5 text-[11px] font-semibold bg-indigo-600 text-purple-50 hover:bg-indigo-700 rounded-lg shadow-sm transition-colors"
                                                                     >
                                                                         Complete Module
                                                                     </button>
@@ -1501,7 +1501,7 @@ export default function StudentDashboardPage({
                                             )}
 
                                             {/* TODAY'S TASKS - Moved Higher as First Priority Card */}
-                                            <section id="tasks-section" className="border rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden flex flex-col hover:shadow-md transition-all mt-10" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
+                                            <section id="tasks-section" className="border rounded-2xl shadow-sm overflow-hidden flex flex-col hover:shadow-md transition-all mt-10" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
                                                 <div className="px-4 py-4 border-b flex items-center justify-between" style={{ borderColor: theme.cardBorder, backgroundColor: theme.cardBgMuted }}>
                                                     <div className="flex items-center gap-2.5">
                                                         <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-[#68507B] flex items-center justify-center">
@@ -1527,10 +1527,10 @@ export default function StudentDashboardPage({
                                                                             <div
                                                                                 key={item.id}
                                                                                 onClick={() => navigate(item.href)}
-                                                                                className="flex items-center gap-4 p-4 rounded-xl transition-all group cursor-pointer shadow-[0_8px_30px_rgb(0,0,0,0.04)]"
+                                                                                className="flex items-center gap-4 p-4 rounded-2xl transition-all group cursor-pointer shadow-sm"
                                                                                 style={{ backgroundColor: theme.cardBg, border: `1px solid ${theme.cardBorder}` }}
                                                                             >
-                                                                                <div className="w-10 h-10 rounded-lg bg-[#68507B] flex items-center justify-center text-white shadow-lg shadow-purple-900/10 transition-transform group-hover:scale-110">
+                                                                                <div className="w-10 h-10 rounded-lg bg-[#68507B] flex items-center justify-center text-purple-50 shadow-lg shadow-purple-900/10 transition-transform group-hover:scale-110">
                                                                                     {item.icon === 'retry' ? <RotateCcw size={16} /> : item.icon === 'improve' ? <Zap size={16} /> : <Play size={16} fill="currentColor" />}
                                                                                 </div>
                                                                                 <div className="flex-1 min-w-0">
@@ -1545,7 +1545,7 @@ export default function StudentDashboardPage({
                                                                         {hasMoreTasks && (
                                                                             <button
                                                                                 onClick={() => setIsTasksExpanded(!isTasksExpanded)}
-                                                                                className="w-full py-2.5 flex items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-wider transition-all rounded-xl"
+                                                                                className="w-full py-2.5 flex items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-wider transition-all rounded-2xl"
                                                                                 style={{ backgroundColor: theme.cardBgMuted, border: `1px solid ${theme.cardBorder}`, color: theme.textMuted }}
                                                                             >
                                                                                 {isTasksExpanded ? (
@@ -1573,7 +1573,7 @@ export default function StudentDashboardPage({
 
                                             {/* MY CLASSES - Now Higher and More Central */}
                                             {studentClasses.length > 0 && (
-                                                <section id="student-my-classes" className="border rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden hover:shadow-md transition-all mt-10" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
+                                                <section id="student-my-classes" className="border rounded-2xl shadow-sm overflow-hidden hover:shadow-md transition-all mt-10" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
                                                     <div className="px-6 py-5 border-b flex items-center justify-between" style={{ borderColor: theme.cardBorder, backgroundColor: theme.cardBgMuted }}>
                                                         <div className="flex items-center gap-2.5">
                                                             <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
@@ -1609,18 +1609,18 @@ export default function StudentDashboardPage({
                                                                         onEnter={() => handleClassClick(cls.id)}
                                                                         metaPrimaryNode={
                                                                             <div className="grid grid-cols-2 gap-3">
-                                                                                <div className="p-3 rounded-xl border" style={{ backgroundColor: theme.cardBgMuted, borderColor: theme.cardBorder }}>
+                                                                                <div className="p-3 rounded-2xl border" style={{ backgroundColor: theme.cardBgMuted, borderColor: theme.cardBorder }}>
                                                                                     <div className="text-[10px] font-semibold uppercase tracking-widest mb-1 leading-none" style={{ color: theme.textMuted }}>
                                                                                         To Do
                                                                                     </div>
                                                                                     <div className="flex items-center gap-1.5">
-                                                                                        <span className={`text-[15px] font-semibold ${pendingCount > 0 ? 'text-orange-600' : 'text-slate-700'}`}>
+                                                                                        <span className={`text-[15px] font-semibold ${pendingCount > 0 ? 'text-orange-600' : 'text-purple-900'}`}>
                                                                                             {pendingCount}
                                                                                         </span>
                                                                                         <span className="text-[12px] text-slate-400 font-medium">{pendingCount === 1 ? 'Task' : 'Tasks'}</span>
                                                                                     </div>
                                                                                 </div>
-                                                                                <div className="p-3 rounded-xl border" style={{ backgroundColor: theme.cardBgMuted, borderColor: theme.cardBorder }}>
+                                                                                <div className="p-3 rounded-2xl border" style={{ backgroundColor: theme.cardBgMuted, borderColor: theme.cardBorder }}>
                                                                                     <div className="text-[10px] font-semibold uppercase tracking-widest mb-1 leading-none" style={{ color: theme.textMuted }}>
                                                                                         Avg Score
                                                                                     </div>
@@ -1648,7 +1648,7 @@ export default function StudentDashboardPage({
                                             )}
 
                                             {/* MASTERY TREND */}
-                                            <section id="mastery-section" className="rounded-2xl border shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-7 hover:shadow-md transition-all mt-10" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
+                                            <section id="mastery-section" className="rounded-2xl border shadow-sm p-7 hover:shadow-md transition-all mt-10" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
                                                 <div className="flex items-center justify-between mb-8">
                                                     <div className="flex items-center gap-2.5">
                                                         <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
@@ -1722,7 +1722,7 @@ export default function StudentDashboardPage({
 
 
                                             {/* MESSAGES FROM HOME */}
-                                            <section className="border rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden hover:shadow-md transition-all" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
+                                            <section className="border rounded-2xl shadow-sm overflow-hidden hover:shadow-md transition-all" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
                                                 <div className="px-6 py-5 border-b flex items-center justify-between" style={{ borderColor: theme.cardBorder, backgroundColor: theme.cardBgMuted }}>
                                                     <div className="flex items-center gap-2.5">
                                                         <div className="w-8 h-8 rounded-lg bg-pink-50 text-pink-600 flex items-center justify-center">
@@ -1755,7 +1755,7 @@ export default function StudentDashboardPage({
                                                                                 <span className="text-[10px] font-semibold text-slate-400 uppercase">{relativeTime(nudge.createdAt)}</span>
                                                                             </div>
                                                                             <div className="relative">
-                                                                                <p className="text-[13px] text-slate-700 font-medium italic leading-relaxed pl-3 border-l-2 border-pink-100">
+                                                                                <p className="text-[13px] text-purple-900 font-medium italic leading-relaxed pl-3 border-l-2 border-pink-100">
                                                                                     "{nudge.message}"
                                                                                 </p>
                                                                             </div>
@@ -1811,7 +1811,7 @@ export default function StudentDashboardPage({
                                                             </div>
                                                             <button
                                                                 onClick={() => setIsFiltersOpen(!isFiltersOpen)}
-                                                                className={`inline-flex items-center justify-center p-2.5 rounded-xl border ${isFiltersOpen ? 'border-purple-500 text-purple-600 bg-purple-50' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'} shadow-sm transition-colors`}
+                                                                className={`inline-flex items-center justify-center p-2.5 rounded-2xl border ${isFiltersOpen ? 'border-purple-500 text-purple-600 bg-purple-50' : 'border-purple-900/5 bg-[#FDFCF8] text-slate-600 hover:bg-[#FAF9F6]'} shadow-sm transition-colors`}
                                                             >
                                                                 <SlidersHorizontal size={18} />
                                                             </button>
@@ -1890,7 +1890,7 @@ export default function StudentDashboardPage({
                                                                                     setStatusFilter('all');
                                                                                     setTypeFilter('all');
                                                                                 }}
-                                                                                className="mt-4 px-4 py-2 bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200 transition-colors text-sm font-medium"
+                                                                                className="mt-4 px-4 py-2 bg-slate-100 text-purple-900 rounded-lg hover:bg-slate-200 transition-colors text-sm font-medium"
                                                                             >
                                                                                 Clear filters
                                                                             </button>
@@ -2017,7 +2017,7 @@ export default function StudentDashboardPage({
                                             </div>
                                             <button
                                                 onClick={() => setShowJoinClass(true)}
-                                                className="flex items-center gap-2 px-5 py-2.5 bg-[#68507B] hover:bg-[#523F62] text-white rounded-xl font-semibold text-[14px] transition-all shadow-[0_8px_30px_rgb(0,0,0,0.04)] active:scale-95 flex-shrink-0"
+                                                className="flex items-center gap-2 px-5 py-2.5 bg-[#68507B] hover:bg-[#523F62] text-purple-50 rounded-2xl font-semibold text-[14px] transition-all shadow-sm active:scale-95 flex-shrink-0"
                                             >
                                                 <Plus size={18} /> Join New Class
                                             </button>
@@ -2053,10 +2053,10 @@ export default function StudentDashboardPage({
                                                                     </div>
                                                                     <div className="min-w-0">
                                                                         <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest leading-none mb-1">Teacher</p>
-                                                                        <p className="text-[13px] font-semibold text-slate-700 truncate leading-none">{cls.teacherName}</p>
+                                                                        <p className="text-[13px] font-semibold text-purple-900 truncate leading-none">{cls.teacherName}</p>
                                                                     </div>
                                                                 </div>
-                                                                <div className="rounded-xl p-3 border flex items-center justify-between" style={{ backgroundColor: theme.cardBgMuted, borderColor: theme.cardBorder }}>
+                                                                <div className="rounded-2xl p-3 border flex items-center justify-between" style={{ backgroundColor: theme.cardBgMuted, borderColor: theme.cardBorder }}>
                                                                     <div className="flex items-center gap-2" style={{ color: theme.textMuted }}>
                                                                         <Calendar size={14} />
                                                                         <span className="text-[11px] font-semibold uppercase tracking-wider">Joined</span>
@@ -2116,17 +2116,17 @@ export default function StudentDashboardPage({
                             <div className="p-6 space-y-6">
                                 <div>
                                     <h3 className="text-[13px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Description</h3>
-                                    <p className="text-[14px] text-slate-700 leading-relaxed">
+                                    <p className="text-[14px] text-purple-900 leading-relaxed">
                                         {selectedGamePack.description}
                                     </p>
                                 </div>
 
                                 <div className="grid grid-cols-2 gap-4">
-                                    <div className="p-4 rounded-xl border" style={{ backgroundColor: theme.cardBgMuted, borderColor: theme.cardBorder }}>
+                                    <div className="p-4 rounded-2xl border" style={{ backgroundColor: theme.cardBgMuted, borderColor: theme.cardBorder }}>
                                         <p className="text-[12px] font-medium mb-1" style={{ color: theme.textMuted }}>Progress</p>
                                         <p className="text-[18px] font-semibold" style={{ color: theme.textPrimary }}>{selectedGamePack.progress}%</p>
                                     </div>
-                                    <div className="p-4 rounded-xl border" style={{ backgroundColor: theme.cardBgMuted, borderColor: theme.cardBorder }}>
+                                    <div className="p-4 rounded-2xl border" style={{ backgroundColor: theme.cardBgMuted, borderColor: theme.cardBorder }}>
                                         <p className="text-[12px] font-medium mb-1" style={{ color: theme.textMuted }}>Last Score</p>
                                         <p className="text-[18px] font-semibold" style={{ color: theme.textPrimary }}>{selectedGamePack.score}</p>
                                     </div>
@@ -2151,7 +2151,7 @@ export default function StudentDashboardPage({
                                             navigate(`/play/${selectedGamePack.packId}`);
                                         }
                                     }}
-                                    className="px-5 py-2 bg-[#68507B] hover:bg-[#5a456a] text-white rounded-lg text-[14px] font-medium transition-colors shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex items-center gap-2"
+                                    className="px-5 py-2 bg-[#68507B] hover:bg-[#5a456a] text-purple-50 rounded-lg text-[14px] font-medium transition-colors shadow-sm flex items-center gap-2"
                                 >
                                     <Play className="w-4 h-4" />
                                     {selectedGamePack.progress === 100 ? 'Review' : selectedGamePack.progress > 0 ? 'Resume' : 'Start'}
@@ -2174,7 +2174,7 @@ export default function StudentDashboardPage({
                                 </div>
                                 <button
                                     onClick={() => setShowJoinClass(false)}
-                                    className="p-2 rounded-xl transition-colors"
+                                    className="p-2 rounded-2xl transition-colors"
                                     style={{ color: theme.textMuted }}
                                 >
                                     <X className="w-5 h-5" />
@@ -2183,13 +2183,13 @@ export default function StudentDashboardPage({
                             <form onSubmit={handleJoinClass}>
                                 <div className="p-6 space-y-4">
                                     {joinError && (
-                                        <div className="p-3 rounded-xl flex items-start gap-2 text-sm" style={{ backgroundColor: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.28)', color: '#fca5a5' }}>
+                                        <div className="p-3 rounded-2xl flex items-start gap-2 text-sm" style={{ backgroundColor: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.28)', color: '#fca5a5' }}>
                                             <AlertCircle className="w-5 h-5 shrink-0" />
                                             <p>{joinError}</p>
                                         </div>
                                     )}
                                     {joinSuccess && (
-                                        <div className="flex items-center gap-2 text-xs dark:text-emerald-400 text-emerald-700 dark:bg-emerald-950/20 bg-emerald-50 p-3 rounded-sm border border-emerald-200 dark:border-emerald-900/40 animate-in fade-in slide-in-from-top-1 duration-300">
+                                        <div className="flex items-center gap-2 text-xs dark:text-emerald-400 text-emerald-700 dark:bg-emerald-950/20 bg-emerald-50 p-3 rounded-2xl border border-emerald-200 dark:border-emerald-900/40 animate-in fade-in slide-in-from-top-1 duration-300">
                                             <CheckCircle2 className="w-4 h-4 shrink-0" />
                                             <span className="font-medium">{joinSuccess}</span>
                                         </div>
@@ -2203,7 +2203,7 @@ export default function StudentDashboardPage({
                                             type="text"
                                             value={joinCode}
                                             onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                                            className="w-full px-4 py-3 rounded-xl outline-none transition-all font-mono text-center text-lg tracking-widest uppercase"
+                                            className="w-full px-4 py-3 rounded-2xl outline-none transition-all font-mono text-center text-lg tracking-widest uppercase"
                                             style={{ backgroundColor: theme.cardBgMuted, border: `1px solid ${theme.cardBorder}`, color: theme.textPrimary }}
                                             placeholder="e.g. X7B9Q2M"
                                             maxLength={8}
@@ -2217,7 +2217,7 @@ export default function StudentDashboardPage({
                                     <button
                                         type="button"
                                         onClick={() => setShowJoinClass(false)}
-                                        className="px-4 py-2 text-sm font-semibold rounded-xl transition-colors disabled:opacity-50"
+                                        className="px-4 py-2 text-sm font-semibold rounded-2xl transition-colors disabled:opacity-50"
                                         style={{ color: theme.textMuted }}
                                         disabled={joiningClass}
                                     >
@@ -2225,7 +2225,7 @@ export default function StudentDashboardPage({
                                     </button>
                                     <button
                                         type="submit"
-                                        className="flex items-center gap-2 px-6 py-2 bg-[#68507B] hover:bg-[#5a456a] text-white rounded-xl text-sm font-semibold transition-colors disabled:opacity-75 shadow-[0_8px_30px_rgb(0,0,0,0.04)]"
+                                        className="flex items-center gap-2 px-6 py-2 bg-[#68507B] hover:bg-[#5a456a] text-purple-50 rounded-2xl text-sm font-semibold transition-colors disabled:opacity-75 shadow-sm"
                                         disabled={joiningClass || !joinCode.trim()}
                                     >
                                         {joiningClass ? 'Joining...' : 'Join Class'}
@@ -2241,7 +2241,7 @@ export default function StudentDashboardPage({
             {nudges.some(n => !n.read) && (() => {
                 const unreadNudge = nudges.find(n => !n.read)!;
                 return (
-                    <div className="fixed bottom-6 right-6 shadow-[0_8px_30px_rgb(0,0,0,0.08)] rounded-xl p-4 w-80 z-50 animate-in slide-in-from-bottom-4 duration-300" style={{ backgroundColor: theme.cardBg, border: `1px solid ${theme.cardBorder}` }}>
+                    <div className="fixed bottom-6 right-6 shadow-sm rounded-2xl p-4 w-80 z-50 animate-in slide-in-from-bottom-4 duration-300" style={{ backgroundColor: theme.cardBg, border: `1px solid ${theme.cardBorder}` }}>
                         <div className="flex items-start gap-3">
                             <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: theme.cardBgMuted, color: theme.roleAccents.student }}>
                                 <Heart className="w-4 h-4" />
@@ -2263,7 +2263,7 @@ export default function StudentDashboardPage({
                 <div className="fixed inset-0 z-[100] bg-slate-950 flex flex-col">
                     <button 
                         onClick={() => setActiveQuestId(null)}
-                        className="absolute top-6 right-6 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors z-[110]"
+                        className="absolute top-6 right-6 p-2 rounded-full bg-white/10 hover:bg-white/20 text-purple-50 transition-colors z-[110]"
                     >
                         <X size={20} />
                     </button>

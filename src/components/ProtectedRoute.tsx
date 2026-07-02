@@ -9,6 +9,7 @@ import { Navigate, Outlet, useLocation, Link } from 'react-router-dom';
 import { useAuth, UserRole } from '../auth/AuthContext';
 import { Lock, Loader2 } from 'lucide-react';
 import { RoleSelector } from './auth/RoleSelector';
+import { PrismNodeLoader } from './ui/PrismNodeLoader';
 import { useState, useEffect } from 'react';
 
 interface ProtectedRouteProps {
@@ -44,7 +45,7 @@ export default function ProtectedRoute({ children, allowedRole }: ProtectedRoute
     if (isAuthLoading) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900 p-4" aria-busy="true">
-                <Loader2 className="w-12 h-12 text-blue-600 animate-spin" />
+                <PrismNodeLoader />
             </div>
         );
     }

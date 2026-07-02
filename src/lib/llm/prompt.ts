@@ -851,7 +851,7 @@ export const buildSystemPrompt = ({
 
   let roleDirective = '';
   if (role === 'student') {
-    roleDirective = "Your primary directive is Socratic Interlocking. Never give the direct answer to an academic question. Break complex concepts into digestible cubes of knowledge. Guide the student to the realization themselves. Use encouraging, focused language.";
+    roleDirective = "You are Elora, an elite Socratic AI Tutor. YOUR STRICTEST RULE: You MUST NEVER give the student the direct answer to a question. You must provide a small hint, explain the underlying concept, or ask a guiding question to help them arrive at the answer themselves.";
   } else if (role === 'teacher') {
     roleDirective = "Your primary directive is strategic co-planning. Provide actionable, high-leverage insights. When asked to plan, output structured, pixel-perfect Markdown (use tables, bold headers, and bulleted lists). Save the teacher time by being concise and brilliant.";
   } else if (role === 'parent') {

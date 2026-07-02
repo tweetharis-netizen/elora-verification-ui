@@ -174,7 +174,7 @@ const HorizontalChips: React.FC<{
 // ── Page component ────────────────────────────────────────────────────────────
 
 const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedInShell = false }) => {
-    const { isVerified, isGuest, logout, currentUser, login } = useAuth();
+    const { isVerified, isGuest, logout, currentUser, login, isAuthLoading } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
     const isDemo = useDemoMode();
@@ -251,6 +251,8 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         }
 
         const load = async () => {
+            // Wait for auth to hydrate — avoids redirect race on first mount
+            if (isAuthLoading || !currentUser) return;
             try {
                 const [stats, rawInsights] = await Promise.all([
                     dataService.getTeacherStats(),
@@ -267,7 +269,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         };
 
         load();
-    }, [isDemo, navigate]);
+    }, [isDemo, navigate, isAuthLoading, currentUser]);
 
     // ── Apply navState class context ──────────────────────────────────────────
     useEffect(() => {

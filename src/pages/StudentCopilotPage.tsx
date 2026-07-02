@@ -192,7 +192,7 @@ const HorizontalChips: React.FC<{
 
 const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedInShell = false }) => {
     const DEMO_STUDENT_ID = 'demo-student-jordan';
-    const { logout, currentUser, login, isGuest, isVerified } = useAuth();
+    const { logout, currentUser, login, isGuest, isVerified, isAuthLoading } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
     const isDemo = useDemoMode();
@@ -237,6 +237,8 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 setStreakData(demoStudentStreak);
                 setGameSessions(demoGameSessions);
             } else {
+                // Wait for auth to hydrate — avoids redirect race on first mount
+                if (isAuthLoading || !currentUser) return;
                 try {
                     const [studentData, sessions, streak] = await Promise.all([
                         dataService.getStudentAssignments(),
@@ -264,7 +266,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             }
         };
         fetchData();
-    }, [isDemo, navigate]);
+    }, [isDemo, navigate, isAuthLoading, currentUser]);
 
     const [isEphemeral, setIsEphemeral] = useState(false);
     const [messages, setMessages] = useState<Message[]>([]);

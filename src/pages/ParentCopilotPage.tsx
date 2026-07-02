@@ -85,7 +85,7 @@ const resolveParentPromptConfig = (rawText: string): { message: string; useCase:
 
 
 const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedInShell = false }) => {
-    const { logout, currentUser, login, isGuest, isVerified } = useAuth();
+    const { logout, currentUser, login, isGuest, isVerified, isAuthLoading } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
     const isDemo = useDemoMode();
@@ -210,6 +210,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
 
     useEffect(() => {
         if (isDemo) return;
+        if (isAuthLoading || !currentUser) return;
         if (!selectedChildId) {
             setPerformanceData(null);
             return;
@@ -228,7 +229,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
             setServiceNotice(dataService.getFriendlyServiceErrorMessage(normalized));
             setPerformanceData(null);
         });
-    }, [selectedChildId, isDemo, navigate]);
+    }, [selectedChildId, isDemo, navigate, isAuthLoading, currentUser]);
 
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const messagesAreaRef = useRef<HTMLDivElement>(null);

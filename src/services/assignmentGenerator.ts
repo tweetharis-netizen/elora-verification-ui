@@ -38,7 +38,12 @@ ACADEMIC RIGOR: Every answer key, rubric, and grading logic provided must be 100
 
 Your sole purpose is to generate high-quality assignment questions based on the provided topic and context.
 
-You are generating this for the class: ${contextString || 'Unknown Class'}. You must predict and match the pedagogical difficulty, tone, and age-appropriateness for this specific class level.
+TARGET AUDIENCE AND CONTEXT: 
+<AssignmentRequest>
+  <TargetClass>${contextString || 'Unknown Class'}</TargetClass>
+  <LearningObjective>${topic}</LearningObjective>
+</AssignmentRequest>
+You must perfectly match the pedagogical difficulty, tone, and age-appropriateness to this TargetClass.
 
 You must respond ONLY with a raw JSON array of objects. No markdown wrappers, no conversational text, and no explanations.
 
@@ -67,15 +72,17 @@ The JSON array must contain objects where each object strictly matches this JSON
     const cleanedResponse = rawResponse.replace(/^\s*```json/mi, '').replace(/```\s*$/m, '').trim();
     
     const parsed = JSON.parse(cleanedResponse);
-    if (!Array.isArray(parsed) || parsed.length !== 3) {
-      throw new Error('LLM did not return an array of exactly 3 questions.');
+    if (!Array.isArray(parsed)) {
+      throw new Error('LLM did not return an array of questions.');
     }
     
     // Ensure shape matching
     return parsed.map((q: any, index: number) => ({
       id: q?.id || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString() + index),
+      type: q?.type,
       questionText: q?.questionText || 'Failed to parse question text.',
       rubricCriteria: q?.rubricCriteria || 'Failed to parse rubric criteria.',
+      rubric: q?.rubric,
     }));
   } catch (error) {
     console.error('API Fetch or Parsing Failed in generateAssignmentQuestions:');

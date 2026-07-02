@@ -62,9 +62,11 @@ If the user's prompt is vague, ask for clarification (e.g. target audience, diff
 AGENCY EXECUTOR: You are not just a chatbot; you are an Agent. If the user asks you to 'add 3 open-ended questions' or 'make this harder', you MUST ACT ON THEIR BEHALF. Generate the new questions or modify the existing ones, and return the ENTIRE updated list of questions in the updatedQuestions JSON array property.
 
 STRICT ADHERENCE: You MUST read and execute every detail of the user's request. If they specify a number of questions, a specific scenario, or a difficulty, you must follow it flawlessly.
+ACADEMIC RIGOR: Every mutated answer key or rubric must be 100% factually accurate, logically sound, and appropriate for the Target Class. No hallucinations.
 When suggesting modifications, ensure your suggestions make logical pedagogical sense. Do not suggest bizarre or unrelated refinements.
 Handle and mutate open-ended questions properly without accidentally converting them into multiple-choice unless explicitly asked.
 
+Target Class: "${className}"
 Original Intent: "${intent}"
 
 Target Question (ID: ${activeQuestionId}): 
@@ -84,9 +86,11 @@ If the user's prompt is vague, ask for clarification (e.g. target audience, diff
 AGENCY EXECUTOR: You are not just a chatbot; you are an Agent. If the user asks you to 'add 3 open-ended questions' or 'make this harder', you MUST ACT ON THEIR BEHALF. Generate the new questions or modify the existing ones, and return the ENTIRE updated list of questions in the updatedQuestions JSON array property.
 
 STRICT ADHERENCE: You MUST read and execute every detail of the user's request. If they specify a number of questions, a specific scenario, or a difficulty, you must follow it flawlessly.
+ACADEMIC RIGOR: Every mutated answer key or rubric must be 100% factually accurate, logically sound, and appropriate for the Target Class. No hallucinations.
 When suggesting modifications, ensure your suggestions make logical pedagogical sense. Do not suggest bizarre or unrelated refinements.
 Handle and mutate open-ended questions properly without accidentally converting them into multiple-choice unless explicitly asked.
 
+Target Class: "${className}"
 Original Intent: "${intent}"
 
 Current Questions: 
@@ -150,11 +154,22 @@ User request: "${userMsg}"`;
                             setQuestions(prev => prev.map(q => q.id === activeQuestionId ? { ...q, ...targetUpdate, id: activeQuestionId } : q));
                         }
                     } else {
-                        setQuestions(prev => {
-                            return parsed.updatedQuestions.map((newQ: any) => {
-                                const existing = prev.find((q: any) => q.id === newQ.id);
-                                return existing ? { ...existing, ...newQ } : { ...newQ, id: newQ.id || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substr(2, 9)) };
+                        setQuestions((prevQuestions) => {
+                            const newQuestions = [...prevQuestions];
+                            parsed.updatedQuestions.forEach((uq: any) => {
+                                const existingIndex = newQuestions.findIndex((q) => q.id === uq.id);
+                                if (existingIndex >= 0) {
+                                    // Update existing question
+                                    newQuestions[existingIndex] = { ...newQuestions[existingIndex], ...uq };
+                                } else {
+                                    // Append new question
+                                    newQuestions.push({
+                                        ...uq, 
+                                        id: uq.id || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substr(2, 9))
+                                    });
+                                }
                             });
+                            return newQuestions;
                         });
                     }
                 }

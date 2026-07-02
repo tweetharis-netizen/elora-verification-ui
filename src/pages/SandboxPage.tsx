@@ -63,9 +63,55 @@ const ThinkingDots: React.FC = () => (
     </div>
 );
 
+
+// ── Theme Logic ───────────────────────────────────────────────────────────────
+
+const getRoleFromUrl = (): 'teacher' | 'student' | 'parent' => {
+    if (typeof window !== 'undefined') {
+        const path = window.location.pathname;
+        if (path.includes('/teacher')) return 'teacher';
+        if (path.includes('/parent')) return 'parent';
+        if (path.includes('/student')) return 'student';
+    }
+    return 'student'; // Default
+};
+
+const getThemeClasses = (role: string) => {
+    switch (role) {
+        case 'teacher':
+            return {
+                bubbleUser: 'bg-teal-600 text-white rounded-br-sm',
+                bubbleAssistant: 'bg-[#FDFCF8] border border-teal-100 text-teal-950 rounded-bl-sm',
+                modalBorder: 'border-teal-200',
+                modalTextHeader: 'text-teal-950',
+                btnOutline: 'border-teal-200 text-teal-700 hover:bg-teal-50',
+                btnSolid: 'bg-teal-600 text-white hover:bg-teal-700'
+            };
+        case 'parent':
+            return {
+                bubbleUser: 'bg-orange-600 text-white rounded-br-sm',
+                bubbleAssistant: 'bg-[#FDFCF8] border border-orange-100 text-orange-950 rounded-bl-sm',
+                modalBorder: 'border-orange-200',
+                modalTextHeader: 'text-orange-950',
+                btnOutline: 'border-orange-200 text-orange-700 hover:bg-orange-50',
+                btnSolid: 'bg-orange-600 text-white hover:bg-orange-700'
+            };
+        case 'student':
+        default:
+            return {
+                bubbleUser: 'bg-purple-600 text-white rounded-br-sm',
+                bubbleAssistant: 'bg-[#FDFCF8] border border-purple-100 text-purple-950 rounded-bl-sm',
+                modalBorder: 'border-purple-200',
+                modalTextHeader: 'text-purple-950',
+                btnOutline: 'border-purple-200 text-purple-700 hover:bg-purple-50',
+                btnSolid: 'bg-purple-600 text-white hover:bg-purple-700'
+            };
+    }
+};
+
 // ── Message bubble ────────────────────────────────────────────────────────────
 
-const MessageBubble: React.FC<{ msg: Message }> = ({ msg }) => {
+const MessageBubble: React.FC<{ msg: Message; theme: any }> = ({ msg, theme }) => {
     const isUser = msg.role === 'user';
     return (
         <motion.div
@@ -76,9 +122,7 @@ const MessageBubble: React.FC<{ msg: Message }> = ({ msg }) => {
         >
             <div
                 className={`max-w-[72%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
-                    isUser
-                        ? 'bg-purple-600 text-white rounded-br-sm'
-                        : 'bg-[#FDFCF8] border border-purple-100 text-purple-950 rounded-bl-sm'
+                    isUser ? theme.bubbleUser : theme.bubbleAssistant
                 }`}
             >
                 {msg.content}
@@ -95,6 +139,8 @@ export default function SandboxPage() {
     const [messages, setMessages] = useState<Message[]>([]);
     const [isThinking, setIsThinking] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
+    const activeRole = getRoleFromUrl();
+    const theme = getThemeClasses(activeRole);
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
     // Scroll to bottom on new messages
@@ -246,7 +292,7 @@ export default function SandboxPage() {
             <div className="flex-1 overflow-y-auto pt-28 pb-32 px-4 md:px-0">
                 <div className="max-w-2xl mx-auto w-full space-y-4">
                     {messages.map((msg) => (
-                        <MessageBubble key={msg.id} msg={msg} />
+                        <MessageBubble key={msg.id} msg={msg} theme={theme} />
                     ))}
 
                     {isThinking && (
@@ -270,16 +316,16 @@ export default function SandboxPage() {
             <div className="absolute bottom-0 left-0 right-0 z-20 px-4 py-6 bg-gradient-to-t from-neutral-950 via-neutral-950/95 to-transparent">
                 <div className="max-w-2xl mx-auto relative">
                     {isDemoLimitReached ? (
-                        <div className="bg-white/90 backdrop-blur-md rounded-2xl shadow-xl border border-purple-200 p-6 text-center flex flex-col items-center animate-in fade-in slide-in-from-bottom-4 duration-500">
-                            <h3 className="text-xl font-serif text-purple-950 mb-2">✨ You've reached the end of the demo!</h3>
+                        <div className={`bg-white/95 backdrop-blur-md rounded-2xl shadow-xl border ${theme.modalBorder} p-6 text-center flex flex-col items-center animate-in fade-in slide-in-from-bottom-4 duration-500`}>
+                            <h3 className={`text-xl font-serif ${theme.modalTextHeader} mb-2`}>✨ You've reached the end of the demo!</h3>
                             <p className="text-sm text-neutral-600 mb-6 max-w-md">
                                 Create a free account to unlock Elora's full memory, dynamic grading, and infinite assignments.
                             </p>
                             <div className="flex gap-4">
-                                <a href="/login" className="px-6 py-2 rounded-full border border-purple-200 text-purple-700 font-medium hover:bg-purple-50 transition-colors">
+                                <a href="/login" className={`px-6 py-2 rounded-full border ${theme.btnOutline} transition-colors`}>
                                     Log In
                                 </a>
-                                <a href="/login?tab=signup" className="px-6 py-2 rounded-full bg-purple-600 text-white font-medium hover:bg-purple-700 transition-colors">
+                                <a href="/login?tab=signup" className={`px-6 py-2 rounded-full ${theme.btnSolid} transition-colors`}>
                                     Create Free Account
                                 </a>
                             </div>

@@ -59,6 +59,8 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
 }
 If the user's prompt is vague, ask for clarification (e.g. target audience, difficulty).
 
+AGENCY EXECUTOR: You are not just a chatbot; you are an Agent. If the user asks you to 'add 3 open-ended questions' or 'make this harder', you MUST ACT ON THEIR BEHALF. Generate the new questions or modify the existing ones, and return the ENTIRE updated list of questions in the updatedQuestions JSON array property.
+
 STRICT ADHERENCE: You MUST read and execute every detail of the user's request. If they specify a number of questions, a specific scenario, or a difficulty, you must follow it flawlessly.
 When suggesting modifications, ensure your suggestions make logical pedagogical sense. Do not suggest bizarre or unrelated refinements.
 Handle and mutate open-ended questions properly without accidentally converting them into multiple-choice unless explicitly asked.
@@ -79,6 +81,8 @@ User request: "${userMsg}"`;
 }
 If the user's prompt is vague, ask for clarification (e.g. target audience, difficulty).
 
+AGENCY EXECUTOR: You are not just a chatbot; you are an Agent. If the user asks you to 'add 3 open-ended questions' or 'make this harder', you MUST ACT ON THEIR BEHALF. Generate the new questions or modify the existing ones, and return the ENTIRE updated list of questions in the updatedQuestions JSON array property.
+
 STRICT ADHERENCE: You MUST read and execute every detail of the user's request. If they specify a number of questions, a specific scenario, or a difficulty, you must follow it flawlessly.
 When suggesting modifications, ensure your suggestions make logical pedagogical sense. Do not suggest bizarre or unrelated refinements.
 Handle and mutate open-ended questions properly without accidentally converting them into multiple-choice unless explicitly asked.
@@ -92,10 +96,15 @@ User request: "${userMsg}"`;
                 setIsMutatingQuestionId('all');
             }
 
+            const conversationHistory = messages.map(m => ({ role: m.role, content: m.content }));
             const res = await callEloraCopilot({
                 role: 'teacher',
                 useCase: 'teacher_chat',
-                messages: [{ role: 'system', content: systemPrompt }]
+                messages: [
+                    { role: 'system', content: systemPrompt },
+                    ...conversationHistory,
+                    { role: 'user', content: userMsg }
+                ]
             });
 
             // Parse response
@@ -142,9 +151,9 @@ User request: "${userMsg}"`;
                         }
                     } else {
                         setQuestions(prev => {
-                            return parsed.updatedQuestions.map((newQ: any, i: number) => {
-                                const existing = prev.find((q: any) => q.id === newQ.id) || prev[i];
-                                return existing ? { ...existing, ...newQ, id: existing.id } : newQ;
+                            return parsed.updatedQuestions.map((newQ: any) => {
+                                const existing = prev.find((q: any) => q.id === newQ.id);
+                                return existing ? { ...existing, ...newQ } : { ...newQ, id: newQ.id || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substr(2, 9)) };
                             });
                         });
                     }

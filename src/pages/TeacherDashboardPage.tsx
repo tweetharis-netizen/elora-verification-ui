@@ -2597,7 +2597,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     <p className="mt-2 text-sm text-slate-500">Try another filter, or create a new assignment to populate this review queue.</p>
                                                     <button
                                                         onClick={() => {
-                                                            navigate(`${assignmentsPath}/new`);
+                                                            setIsCreateModalOpen(true);
                                                         }}
                                                         className={isDemo
                                                             ? 'mt-5 inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-teal-700'

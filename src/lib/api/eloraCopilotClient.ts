@@ -41,6 +41,8 @@ export async function callEloraCopilot(params: {
     }
     if (fallbackToken) {
       authHeaders['Authorization'] = `Bearer ${fallbackToken}`;
+    } else {
+      throw new Error('Authentication missing');
     }
   }
 

@@ -386,6 +386,9 @@ export async function askElora(
     }
   } catch (error: any) {
     console.error('LLM API Error:', error);
+    if (error.message === 'Authentication missing') {
+      throw error;
+    }
     return "I'm here to help. What's on your mind regarding your current work?";
   }
 }

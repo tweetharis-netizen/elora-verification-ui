@@ -31,11 +31,12 @@ async function generateEmbedding(text: string): Promise<number[]> {
     });
 
     if (!response.ok) {
-        throw new Error('Failed to generate embedding');
+        console.warn(`[MemoryVault] Embedding endpoint returned ${response.status} — skipping vector memory.`);
+        return [];
     }
 
     const data = await response.json();
-    return data.embedding; // Assumes a 1536-dimensional array
+    return data.embedding ?? [];
 }
 
 export async function storeInteraction(userId: string, role: string, text: string): Promise<void> {
@@ -62,7 +63,12 @@ export async function storeInteraction(userId: string, role: string, text: strin
 export async function retrieveRelevantMemory(userId: string, currentInputText: string): Promise<string[]> {
     try {
         const query_embedding = await generateEmbedding(currentInputText);
-        
+
+        // If embedding is empty (e.g., endpoint returned 400), skip the DB call entirely
+        if (!query_embedding || query_embedding.length === 0) {
+            return [];
+        }
+
         const { data, error } = await supabase.rpc('match_cognitive_memory', {
             query_embedding,
             match_threshold: 0.78, // Cosine similarity threshold

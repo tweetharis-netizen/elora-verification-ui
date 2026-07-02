@@ -409,24 +409,21 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
             console.error('API call failed:', error);
             if (error instanceof dataService.RedirectError) {
                 navigate(error.to);
-                return;
+                // Do NOT return — allow finally to clear loading states
+            } else {
+                const normalized = dataService.toEloraServiceError(error);
+                setServiceNotice(dataService.getFriendlyServiceErrorMessage(normalized));
+                const errorContent = "I'm sorry, I'm having trouble connecting right now. Please try again.";
+                const errorMsg: Message = {
+                    id: Date.now().toString() + '-err',
+                    role: 'assistant',
+                    content: errorContent
+                };
+                setMessages(prev => [...prev, errorMsg]);
             }
-
-            const normalized = dataService.toEloraServiceError(error);
-            setServiceNotice(dataService.getFriendlyServiceErrorMessage(normalized));
-            let errorContent = "I'm sorry, I'm having trouble connecting right now...";
-            if (error instanceof Error && error.message === 'Authentication missing') {
-                errorContent = "Authentication missing. Please sign in to continue.";
-            }
-
-            const errorMsg: Message = {
-                id: Date.now().toString() + '-err',
-                role: 'assistant',
-                content: errorContent
-            };
-            setMessages(prev => [...prev, errorMsg]);
         } finally {
             setIsThinking(false);
+            setAttachedFiles([]);
         }
     };
 

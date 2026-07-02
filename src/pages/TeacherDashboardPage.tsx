@@ -585,19 +585,13 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         { id: '1', title: 'Introduction to Bio-Plastics', class: 'Chemistry 101', due: 'Tomorrow', difficulty: 'Foundational', xp: 50 },
         { id: '2', title: 'Ethics in AI Development', class: 'Computer Science', due: 'Next Week', difficulty: 'Advanced', xp: 500 }
     ]);
-    const [isAssignModalOpen, setIsCreateModalOpen] = useState(false);
-    const [wizardStep, setWizardStep] = useState<'upload' | 'processing' | 'preview'>('upload');
-    const [newTitle, setNewTitle] = useState('');
-    const [newClass, setNewClass] = useState('Chemistry 101');
-    const [newDifficulty, setNewDifficulty] = useState('Foundational');
-    const [intent, setIntent] = useState('');
-    const [generatedQuestions, setGeneratedQuestions] = useState<GeneratedQuestion[]>([]);
+    const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+    const [createTargetClass, setCreateTargetClass] = useState('Chemistry 101');
+    const [createObjective, setCreateObjective] = useState('');
 
-    const closeAssignModal = () => {
+    const closeCreateModal = () => {
         setIsCreateModalOpen(false);
-        setWizardStep('upload');
-        setNewTitle('');
-        setIntent('');
+        setCreateObjective('');
     };
 
     // ── Insights state ──
@@ -797,24 +791,6 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     const handleDismissWelcome = () => {
         setWelcomeDismissed(true);
         localStorage.setItem(WELCOME_KEY, 'true');
-    };
-
-    const handleCreateAssignment = (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!newTitle) return;
-
-        const xpMap: Record<string, number> = { Foundational: 50, Enrichment: 150, Advanced: 500 };
-        const newTask = {
-            id: Math.random().toString(36).substring(7),
-            title: newTitle,
-            class: newClass,
-            due: 'Just Now',
-            difficulty: newDifficulty,
-            xp: xpMap[newDifficulty] ?? 50,
-        };
-
-        setAssignments((prev) => [newTask, ...prev]);
-        closeAssignModal();
     };
 
     const handleCreateClass = async (e: React.FormEvent) => {
@@ -3392,210 +3368,65 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 actionName={gateActionName}
             />
 
-            {/* ── Premium Create Assignment Modal ── */}
-            {isAssignModalOpen && (
-                <div
-                    className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-                    onClick={(e) => { if (e.target === e.currentTarget) closeAssignModal(); }}
-                >
-                    <div className={`bg-white rounded-2xl shadow-xl border border-slate-200/60 p-6 w-full ${wizardStep === 'preview' ? 'max-w-5xl' : 'max-w-md'}`}>
-                        {/* Modal Header */}
-                        <div className="flex items-center justify-between mb-5">
-                            <div>
-                                <h2 className="text-lg font-semibold text-slate-900 tracking-tight">New Assignment</h2>
-                                <p className="text-xs text-slate-500 mt-0.5">
-                                    {wizardStep === 'upload' && 'Upload a document to generate an assignment.'}
-                                    {wizardStep === 'processing' && 'Analyzing document with Elora AI...'}
-                                    {wizardStep === 'preview' && 'Review and publish the generated assignment.'}
-                                </p>
-                            </div>
-                            <button
-                                onClick={closeAssignModal}
-                                className="w-8 h-8 flex items-center justify-center rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-                            >
-                                <X size={16} />
+            {/* ✨ Premium Pre-Creation Gateway ✨ */}
+            {isCreateModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4"
+                     onClick={(e) => { if (e.target === e.currentTarget) closeCreateModal(); }}>
+                    <div className="bg-white/95 backdrop-blur-md shadow-2xl rounded-2xl max-w-lg w-full border border-teal-100 flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
+                        <div className="p-6 border-b border-teal-100/50 flex items-center justify-between">
+                            <h2 className="text-xl font-semibold text-teal-900">Create New Assignment</h2>
+                            <button onClick={closeCreateModal} className="text-slate-400 hover:text-slate-600">
+                                <X size={20} />
                             </button>
                         </div>
-
-                        {wizardStep === 'upload' && (
-                            <div className="flex flex-col gap-4">
-                                <div>
-                                    <label className="block text-sm font-semibold text-slate-700 mb-1.5">What do you want to create?</label>
-                                    <textarea
-                                        value={intent}
-                                        onChange={(e) => setIntent(e.target.value)}
-                                        placeholder="e.g. I want to create a 3-question quiz about the water cycle for 5th graders..."
-                                        rows={4}
-                                        className="w-full px-4 py-3 rounded-xl border border-teal-100 bg-teal-50/30 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 resize-none text-slate-700 placeholder:text-teal-900/30 font-medium"
-                                        autoFocus
-                                    />
-                                </div>
-                                <button
-                                    disabled={!intent.trim()}
-                                    onClick={() => {
-                                        closeAssignModal();
-                                        const basePath = isDemo ? '/teacher/demo/assignments/studio' : '/teacher/assignments/studio';
-                                        navigate(`${basePath}?topic=${encodeURIComponent(intent)}&className=${encodeURIComponent(newClass)}`);
-                                    }}
-                                    className="w-full py-3.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:bg-slate-300 disabled:text-slate-500 text-white font-semibold flex items-center justify-center gap-2 transition-colors shadow-sm active:scale-[0.98]"
+                        <div className="p-6 space-y-5">
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1.5">Target Class</label>
+                                <select 
+                                    value={createTargetClass} 
+                                    onChange={e => setCreateTargetClass(e.target.value)}
+                                    className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-shadow"
                                 >
-                                    <Sparkles size={16} />
-                                    Generate Draft with Elora AI
-                                </button>
+                                    <option value="Chemistry 101">Chemistry 101</option>
+                                    <option value="Physics Advanced">Physics Advanced</option>
+                                    <option value="Biology 201">Biology 201</option>
+                                    <option value="Mathematics">Mathematics</option>
+                                    {myClasses.map((cls) => (
+                                        <option key={cls.id} value={cls.name}>{cls.name}</option>
+                                    ))}
+                                </select>
                             </div>
-                        )}
-
-                        {wizardStep === 'processing' && (
-                            <div className="h-48 flex flex-col items-center justify-center gap-4">
-                                <div className="w-12 h-12 rounded-xl bg-teal-100 border border-teal-200 flex items-center justify-center animate-pulse">
-                                    <Sparkles className="text-teal-600 w-6 h-6" />
-                                </div>
-                                <p className="text-slate-600 font-medium">Elora AI is analyzing your document...</p>
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1.5">Learning Objective</label>
+                                <textarea 
+                                    value={createObjective}
+                                    onChange={e => setCreateObjective(e.target.value)}
+                                    placeholder="E.g., Assess the students' understanding of the water cycle..."
+                                    className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-slate-800 min-h-[100px] resize-y focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-shadow placeholder:text-slate-400"
+                                />
                             </div>
-                        )}
-
-                        {wizardStep === 'preview' && (
-                            <div className="grid grid-cols-2 gap-6">
-                                {/* Left: Live Student Page Preview */}
-                                <div className="w-full h-full rounded-xl bg-slate-100/50 border border-slate-200 p-8 flex flex-col justify-center items-center relative overflow-hidden">
-                                  <div className="absolute top-4 left-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Live Page Preview</div>
-                                  
-                                  {/* The "Physical Document" */}
-                                  <div className="w-full max-w-sm aspect-[8.5/11] bg-white rounded-md shadow-lg border border-slate-200 p-8 flex flex-col relative mx-auto transition-all duration-300">
-                                    {/* Top Accent Bar */}
-                                    <div className="absolute top-0 left-0 w-full h-1.5 bg-teal-500 rounded-t-md"></div>
-                                    
-                                    <div className="flex justify-between items-start mb-6 pt-2">
-                                      <div>
-                                        <span className="px-2.5 py-1 bg-teal-50 text-teal-700 text-[10px] font-bold rounded-full uppercase tracking-widest border border-teal-100">{newDifficulty}</span>
-                                        <p className="text-xs font-semibold text-slate-400 mt-3 tracking-wide">{newClass}</p>
-                                      </div>
-                                      <div className="text-right">
-                                        <div className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1">Est. Reward</div>
-                                        <div className="text-sm font-extrabold text-teal-600">{newDifficulty === 'Advanced' ? '500' : newDifficulty === 'Enrichment' ? '150' : '50'} XP</div>
-                                      </div>
-                                    </div>
-                                    
-                                    <h3 className="text-xl font-black text-slate-800 leading-snug mb-8">{newTitle || 'Untitled Document'}</h3>
-                                    
-                                    {/* Mock Document Content Lines */}
-                                    <div className="space-y-4 flex-1 opacity-60">
-                                      <div className="h-2.5 bg-slate-200 rounded-full w-full"></div>
-                                      <div className="h-2.5 bg-slate-200 rounded-full w-11/12"></div>
-                                      <div className="h-2.5 bg-slate-200 rounded-full w-4/5"></div>
-                                      <div className="h-2.5 bg-slate-200 rounded-full w-full mt-6"></div>
-                                      <div className="h-2.5 bg-slate-200 rounded-full w-5/6"></div>
-                                    </div>
-                                    
-                                    <div className="mt-auto pt-6 border-t border-slate-100">
-                                       <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">AI Generated Task</div>
-                                       <p className="text-xs text-slate-600 font-medium bg-slate-50 p-3 rounded border border-slate-100">Review this document and complete the auto-graded assessment to earn XP.</p>
-                                    </div>
-                                  </div>
-                                </div>
-
-                                {/* Right Col: Editable Fields */}
-                                <form onSubmit={handleCreateAssignment} className="space-y-4">
-                                    {/* Title */}
-                                    <div>
-                                        <label className="block text-xs font-semibold text-slate-600 uppercase tracking-widest mb-1.5">
-                                            Assignment Title
-                                        </label>
-                                        <input
-                                            type="text"
-                                            value={newTitle}
-                                            onChange={(e) => setNewTitle(e.target.value)}
-                                            placeholder="e.g. Introduction to Bio-Plastics"
-                                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-400 transition-all placeholder:text-slate-400"
-                                            required
-                                            autoFocus
-                                        />
-                                    </div>
-
-                                    {/* Class */}
-                                    <div>
-                                        <label className="block text-xs font-semibold text-slate-600 uppercase tracking-widest mb-1.5">
-                                            Class
-                                        </label>
-                                        <select
-                                            value={newClass}
-                                            onChange={(e) => setNewClass(e.target.value)}
-                                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-400 transition-all"
-                                        >
-                                            <option>BioTech Cohort A</option>
-                                            <option>Chemistry 101</option>
-                                            <option>Computer Science</option>
-                                            <option>Mathematics</option>
-                                            <option>Biology</option>
-                                            {myClasses.map((cls) => (
-                                                <option key={cls.id} value={cls.name}>{cls.name}</option>
-                                            ))}
-                                        </select>
-                                    </div>
-
-                                    {/* Difficulty / XP Tier */}
-                                    <div>
-                                        <label className="block text-xs font-semibold text-slate-600 uppercase tracking-widest mb-1.5">
-                                            Difficulty Tier
-                                        </label>
-                                        <div className="grid grid-cols-3 gap-2">
-                                            {(['Foundational', 'Enrichment', 'Advanced'] as const).map((tier) => {
-                                                const xpMap: Record<string, number> = { Foundational: 50, Enrichment: 150, Advanced: 500 };
-                                                const isSelected = newDifficulty === tier;
-                                                return (
-                                                    <button
-                                                        key={tier}
-                                                        type="button"
-                                                        onClick={() => setNewDifficulty(tier)}
-                                                        className={`flex flex-col items-center gap-1 p-3 rounded-xl border text-xs font-semibold transition-all ${
-                                                            isSelected
-                                                                ? 'bg-teal-50 border-teal-300 text-teal-700 shadow-sm ring-2 ring-teal-500/20'
-                                                                : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-white'
-                                                        }`}
-                                                    >
-                                                        <span>{tier}</span>
-                                                        <span className={`text-[10px] font-bold tracking-wide ${isSelected ? 'text-teal-500' : 'text-slate-400'}`}>
-                                                            {xpMap[tier]} XP
-                                                        </span>
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-                                    </div>
-
-                                    {/* AI Generated Tasks Textarea */}
-                                    <div>
-                                        <label className="block text-xs font-semibold text-slate-600 uppercase tracking-widest mb-1.5">
-                                            AI Generated Tasks
-                                        </label>
-                                        <textarea
-                                            rows={4}
-                                            defaultValue={"- Read chapter 4 on Bio-Plastics\n- Summarize the main environmental benefits\n- Complete the online quiz"}
-                                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-400 transition-all resize-none"
-                                        />
-                                    </div>
-
-                                    {/* Actions */}
-                                    <div className="flex items-center justify-end gap-3 pt-2">
-                                        <button
-                                            type="button"
-                                            onClick={closeAssignModal}
-                                            className="px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
-                                        >
-                                            Cancel
-                                        </button>
-                                        <button
-                                            type="submit"
-                                            disabled={!newTitle.trim()}
-                                            className="px-5 py-2.5 text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-sm transition-all hover:shadow-md active:scale-95 flex items-center gap-2"
-                                        >
-                                            <Plus size={15} />
-                                            Publish to Class
-                                        </button>
-                                    </div>
-                                </form>
-                            </div>
-                        )}
+                        </div>
+                        <div className="px-6 py-4 bg-slate-50/50 border-t border-slate-100 flex justify-end gap-3">
+                            <button 
+                                onClick={closeCreateModal}
+                                className="px-4 py-2 rounded-xl text-slate-600 font-medium hover:bg-slate-100 transition-colors"
+                            >
+                                Cancel
+                            </button>
+                            <button 
+                                onClick={() => {
+                                    const params = new URLSearchParams();
+                                    params.append('class', createTargetClass);
+                                    params.append('topic', createObjective);
+                                    navigate(`/teacher/assignments/studio?${params.toString()}`);
+                                }}
+                                disabled={!createObjective.trim()}
+                                className="px-5 py-2 rounded-xl bg-teal-600 text-white font-medium hover:bg-teal-700 shadow-sm transition-all disabled:opacity-50 flex items-center gap-2"
+                            >
+                                <Sparkles size={16} />
+                                Launch AI Studio
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}

@@ -20,7 +20,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
 
     const [searchParams] = useSearchParams();
     const topicParam = searchParams.get('topic');
-    const classParam = searchParams.get('className');
+    const classParam = searchParams.get('class') || searchParams.get('className');
 
     const safeIntent = topicParam || intent || 'Explore Chemistry Concepts';
     const safeClassName = classParam || className || 'Class';

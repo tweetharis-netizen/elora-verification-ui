@@ -585,7 +585,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         { id: '1', title: 'Introduction to Bio-Plastics', class: 'Chemistry 101', due: 'Tomorrow', difficulty: 'Foundational', xp: 50 },
         { id: '2', title: 'Ethics in AI Development', class: 'Computer Science', due: 'Next Week', difficulty: 'Advanced', xp: 500 }
     ]);
-    const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
+    const [isAssignModalOpen, setIsCreateModalOpen] = useState(false);
     const [wizardStep, setWizardStep] = useState<'upload' | 'processing' | 'preview'>('upload');
     const [newTitle, setNewTitle] = useState('');
     const [newClass, setNewClass] = useState('Chemistry 101');
@@ -594,7 +594,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     const [generatedQuestions, setGeneratedQuestions] = useState<GeneratedQuestion[]>([]);
 
     const closeAssignModal = () => {
-        setIsAssignModalOpen(false);
+        setIsCreateModalOpen(false);
         setWizardStep('upload');
         setNewTitle('');
         setIntent('');
@@ -2196,7 +2196,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     </h2>
                                                     <div className="flex items-center gap-2 ml-auto">
                                                         <button
-                                                            onClick={() => setIsAssignModalOpen(true)}
+                                                            onClick={() => setIsCreateModalOpen(true)}
                                                             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-semibold transition-all shadow-sm hover:shadow-md active:scale-95"
                                                         >
                                                             <Plus size={13} />
@@ -2573,7 +2573,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     <SlidersHorizontal size={15} />
                                                 </button>
                                                 <button
-                                                    onClick={() => setIsAssignModalOpen(true)}
+                                                    onClick={() => setIsCreateModalOpen(true)}
                                                     className={isDemo
                                                         ? 'inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-teal-700'
                                                         : 'inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700'}

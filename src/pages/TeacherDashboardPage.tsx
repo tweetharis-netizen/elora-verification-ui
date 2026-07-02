@@ -533,15 +533,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     const assignmentsPath = isDemo ? '/teacher/demo/assignments' : '/teacher/assignments';
     const canUseDashboardHashSections = !forcedClassroomMode && (props.activeTab === undefined || props.activeTab === 'dashboard' || props.activeTab === 'work');
     const currentRole: 'teacher' = 'teacher';
-    const fallbackName = currentUser?.preferredName ?? currentUser?.name ?? 'Teacher';
-
-    // Ensure demo user is "logged in" for backend headers (but don't persist to localStorage)
-    React.useEffect(() => {
-        if (isDemo && currentUser?.id !== 'teacher_1' && typeof login === 'function') {
-            login('teacher', undefined, false);
-        }
-    }, [isDemo, currentUser, login]);
-
+    const fallbackName = isDemo ? 'Guest' : (currentUser?.preferredName ?? currentUser?.name ?? 'Teacher');
 
     // ── Real data state ──
     const [teacherName, setTeacherName] = useState<string>(() => {

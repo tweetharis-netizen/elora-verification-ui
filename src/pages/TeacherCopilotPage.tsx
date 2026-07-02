@@ -761,7 +761,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     selectedStudentId: null,
                     selectedChildId: null,
                     selectedSubject: selectedClassId ? null : 'all-classes',
-                } : undefined,
+                } : { isDemo },
                 isFirstMessage,
                 recentUserPrompts,
                 lastSelectedClassId: selectedClassId,

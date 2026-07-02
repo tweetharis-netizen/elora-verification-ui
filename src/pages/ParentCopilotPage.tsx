@@ -334,7 +334,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                     selectedChildId,
                     selectedChildName: childName,
                     selectedSubject,
-                } : undefined,
+                } : { isDemo },
                 isFirstMessage,
                 recentUserPrompts,
                 lastSelectedClassId: null,

@@ -224,13 +224,6 @@ export default function StudentDashboardPage({
     const routeIsDemo = useDemoMode();
     const isDemo = isDemoProp ?? routeIsDemo;
 
-    // Ensure demo user is "logged in" for backend headers (but don't persist to localStorage)
-    React.useEffect(() => {
-        if (isDemo && (currentUser?.id !== 'student_1' || currentUser?.role !== 'student') && typeof login === 'function') {
-            login('student', undefined, false);
-        }
-    }, [isDemo, currentUser, login]);
-
     const [gamePackFilter, setGamePackFilter] = useState('All');
 
     const [selectedGamePack, setSelectedGamePack] = useState<any>(null);
@@ -366,7 +359,7 @@ export default function StudentDashboardPage({
     const INITIAL_VISIBLE_COUNT = 3;
 
     const currentRole: 'student' = 'student';
-    const fallbackName = currentUser?.preferredName ?? currentUser?.name ?? 'Student';
+    const fallbackName = isDemo ? 'Guest' : (currentUser?.preferredName ?? currentUser?.name ?? 'Student');
     const [displayName, setDisplayName] = useState<string>(() => {
         if (isDemo) return 'Jordan';
         const settings = loadSettings(currentRole);

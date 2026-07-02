@@ -846,18 +846,24 @@ export default function App() {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/verify" element={<VerifyPage />} />
           <Route path="/our-story" element={<OurStoryPage />} />
-          <Route path="/demo" element={<SandboxPage />} />
-          <Route
+                    <Route
             path="/demo/*"
             element={
               <DemoTelemetryProvider>
                 <DemoProvider>
                   <DemoAuthProvider>
                     <Routes>
-                      <Route element={<DemoFocusLayout />}>
-                        <Route path="student" element={<StudentDemoPage />} />
-                        <Route path="teacher" element={<TeacherDemoPage />} />
-                        <Route path="parent" element={<ParentDemoPage />} />
+                      <Route path="teacher" element={<TeacherShellLayout />}>
+                        <Route index element={<TeacherDashboardPage embeddedInShell />} />
+                        <Route path="copilot" element={<TeacherCopilotPage embeddedInShell />} />
+                      </Route>
+                      <Route path="student" element={<StudentShellLayout />}>
+                        <Route index element={<StudentDashboardPage embeddedInShell />} />
+                        <Route path="copilot" element={<StudentCopilotPage embeddedInShell />} />
+                      </Route>
+                      <Route path="parent" element={<ParentShellLayout />}>
+                        <Route index element={<ParentDashboardPage embeddedInShell />} />
+                        <Route path="copilot" element={<ParentCopilotPage embeddedInShell />} />
                       </Route>
                     </Routes>
                   </DemoAuthProvider>

@@ -691,7 +691,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
 
     const { currentUser, login, logout } = useAuth();
     const currentRole: 'parent' = 'parent';
-    const fallbackName = currentUser?.preferredName ?? currentUser?.name ?? 'Parent';
+    const fallbackName = isDemo ? 'Guest' : (currentUser?.preferredName ?? currentUser?.name ?? 'Parent');
     const [parentName, setParentName] = useState<string>(() => {
         if (isDemo) return 'Shaik Haris';
         const settings = loadSettings(currentRole);
@@ -737,13 +737,6 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
             setActivePage(nextPage);
         }
     }, [location.hash]);
-
-    // Ensure demo user is "logged in" for backend headers (but don't persist to localStorage)
-    React.useEffect(() => {
-        if (isDemo && (currentUser?.id !== 'parent_1' || currentUser?.role !== 'parent') && typeof login === 'function') {
-            login('parent', undefined, false);
-        }
-    }, [isDemo, currentUser, login]);
 
     const {
         notifications: parentNotifications,

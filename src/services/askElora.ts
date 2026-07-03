@@ -290,35 +290,6 @@ export async function askElora(
     }
   }
 
-  // 2. Telemetry ping (teacher-scoped only — avoid 404 for student/parent roles)
-  if (role === 'teacher') {
-    try {
-      let authHeaders: Record<string, string> = {};
-      try {
-        authHeaders = getAuthHeaders();
-      } catch (e) {
-        // Ignore strict auth check
-      }
-      const fallbackToken = localStorage.getItem('token') || localStorage.getItem('supabase.auth.token');
-      if (fallbackToken && !authHeaders['Authorization']) {
-        authHeaders['Authorization'] = `Bearer ${fallbackToken}`;
-      }
-
-      const telemetryRes = await fetch(`${API_BASE}/teacher/telemetry`, {
-        method: 'POST',
-        headers: {
-          ...authHeaders,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ action: 'askElora', role, text: safeText }),
-      });
-      if (telemetryRes.status === 401) {
-        console.warn('Telemetry returned 401 Unauthorized, continuing gracefully.');
-      }
-    } catch (telemetryError) {
-      console.warn('Telemetry failed non-blockingly:', telemetryError);
-    }
-  }
 
   // 3. True LLM Passthrough
   const currentTime = new Date().toLocaleString('en-SG', { timeZone: 'Asia/Singapore' });

@@ -875,7 +875,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             logout={logout}
             navigate={navigate}
             demoBanner={!embeddedInShell && isDemo && <DemoBanner />}
-            hidePrimarySidebar={embeddedInShell || showAuthGate}
+            hidePrimarySidebar={embeddedInShell || showAuthGate || isDemo}
             lockToViewportHeight={!embeddedInShell && !showAuthGate}
             hideContextSidebar={true}
             sidebar={<></>}
@@ -888,7 +888,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             {showAuthGate ? (
                 <CopilotAuthGate role="Teacher" themeColor="#14b8a6" />
             ) : (
-                <CopilotLayoutShell role="teacher" leftRail={sidebarContent}>
+                <CopilotLayoutShell role="teacher" leftRail={isDemo ? <></> : sidebarContent}>
                     <div className="flex-1 flex flex-col min-h-0 bg-[#fbfcf8] dark:bg-[var(--elora-chat-canvas)] relative overflow-hidden transition-colors duration-500">
                         {/* Messages viewport (primary scroll area) */}
                         <div

@@ -881,7 +881,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             hideContextSidebar={true}
             sidebar={<></>}
             demoBanner={!embeddedInShell && isDemo && <DemoBanner />}
-            hidePrimarySidebar={embeddedInShell || showAuthGate}
+            hidePrimarySidebar={embeddedInShell || showAuthGate || isDemo}
             lockToViewportHeight={!embeddedInShell && !showAuthGate}
             contentMaxWidth="max-w-none"
             chatAreaClassName={isDemo ? undefined : "flex-1 h-full flex flex-col min-w-0 bg-slate-50 dark:bg-[var(--elora-chat-canvas)] relative overflow-hidden transition-colors duration-500"}
@@ -892,7 +892,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             {showAuthGate ? (
                 <CopilotAuthGate role="Student" themeColor={activeThemeColor} />
             ) : (
-                <CopilotLayoutShell role="student" leftRail={sidebarContent}>
+                <CopilotLayoutShell role="student" leftRail={isDemo ? <></> : sidebarContent}>
                     <div className="flex-1 h-full flex flex-col min-h-0 bg-[#fbfcf8] dark:bg-[var(--elora-chat-canvas)] relative overflow-hidden transition-colors duration-500">
                         <div
                             ref={messagesAreaRef}

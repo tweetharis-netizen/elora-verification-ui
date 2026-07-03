@@ -665,16 +665,6 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
     const [activeChildId, setActiveChildId] = useState<string | null>(null);
     const [isSignOutOpen, setIsSignOutOpen] = useState(false);
     const [perfTab, setPerfTab] = useState('Subjects');
-
-    type AskEloraStatus = 'idle' | 'loading' | 'success' | 'error';
-    const [eloraStatus, setEloraStatus] = useState<AskEloraStatus>('success');
-    const [eloraSuggestion, setEloraSuggestion] = useState({
-        kind: 'parent_message' as const,
-        title: 'Encourage focus with a short daily check-in',
-        body: "Try letting your child know they did a great job today and offer one small goal for tomorrow.",
-        suggestedTargets: ['Math concept practice'],
-    });
-    const [eloraError, setEloraError] = useState<string | null>(null);
     const [activityFilter, setActivityFilter] = useState('All');
     const [parentAssignmentStatusFilter, setParentAssignmentStatusFilter] = useState<AssignmentLifecycleFilter>('all');
     const [parentAssignmentTypeFilter, setParentAssignmentTypeFilter] = useState<TypeFilterOption>('all');

@@ -365,7 +365,13 @@ export async function askElora(
     } finally {
       // Parents bypass cross-session interaction storage/embeddings
       if (role !== 'parent') {
-        storeInteraction(userId, role, safeText);
+        try {
+          storeInteraction(userId, role, safeText).catch((err) => {
+            console.warn('[askElora] Async interaction storage failed:', err);
+          });
+        } catch (syncErr) {
+          console.warn('[askElora] Synchronous error calling storeInteraction:', syncErr);
+        }
       }
     }
   } catch (error: any) {

@@ -16,7 +16,8 @@ export function useNotifications({ userId, role }: { userId: string, role: 'teac
             setNotifications(sorted);
             setError(null);
         } catch (err) {
-            console.error('Failed to fetch notifications:', err);
+            console.warn('[useNotifications] Failed to fetch notifications (using fallback):', err);
+            setNotifications([]);
             setError(err instanceof Error ? err : new Error('Failed to fetch notifications'));
         } finally {
             setLoading(false);

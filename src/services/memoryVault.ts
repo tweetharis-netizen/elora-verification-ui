@@ -43,20 +43,24 @@ export async function storeInteraction(userId: string, role: string, text: strin
     try {
         const embedding = await generateEmbedding(text);
         
-        const { error } = await supabase
-            .from('cognitive_memory')
-            .insert({
-                user_id: userId,
-                role,
-                content: text,
-                embedding
-            });
+        try {
+            const { error } = await supabase
+                .from('cognitive_memory')
+                .insert({
+                    user_id: userId,
+                    role,
+                    content: text,
+                    embedding
+                });
 
-        if (error) {
-            console.error('Error storing cognitive memory:', error.message);
+            if (error) {
+                console.warn('[MemoryVault] Silent DB bypass: Error storing cognitive memory:', error.message);
+            }
+        } catch (dbInsertError: any) {
+            console.warn('[MemoryVault] Silent DB bypass: Database insert failed:', dbInsertError?.message || dbInsertError);
         }
-    } catch (e) {
-        console.warn('Failed to store interaction in vector vault:', e);
+    } catch (e: any) {
+        console.warn('[MemoryVault] Failed to store interaction in vector vault:', e?.message || e);
     }
 }
 
@@ -77,7 +81,7 @@ export async function retrieveRelevantMemory(userId: string, currentInputText: s
         });
 
         if (error) {
-            console.error('Error retrieving cognitive memory:', error.message);
+            console.warn('[MemoryVault] Error retrieving cognitive memory:', error.message);
             return [];
         }
 

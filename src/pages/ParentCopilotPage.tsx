@@ -424,6 +424,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
         } finally {
             setIsThinking(false);
             setAttachedFiles([]);
+            setIsUploading(false);
         }
     };
 

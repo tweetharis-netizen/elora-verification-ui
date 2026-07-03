@@ -281,10 +281,13 @@ export async function askElora(
   }
 
   let relevantMemories: string[] = [];
-  try {
-    relevantMemories = await retrieveRelevantMemory(userId, safeText);
-  } catch (error) {
-    console.warn('Vector vault context unavailable. Proceeding with empty memory:', error);
+  // Bypass vector retrieval for parents since they do not require RAG vector memory
+  if (role !== 'parent') {
+    try {
+      relevantMemories = await retrieveRelevantMemory(userId, safeText);
+    } catch (error) {
+      console.warn('Vector vault context unavailable. Proceeding with empty memory:', error);
+    }
   }
 
   // 2. Telemetry ping (teacher-scoped only — avoid 404 for student/parent roles)
@@ -389,7 +392,10 @@ export async function askElora(
       });
       return response || "";
     } finally {
-      storeInteraction(userId, role, safeText);
+      // Parents bypass cross-session interaction storage/embeddings
+      if (role !== 'parent') {
+        storeInteraction(userId, role, safeText);
+      }
     }
   } catch (error: any) {
     console.error('LLM API Error:', error);

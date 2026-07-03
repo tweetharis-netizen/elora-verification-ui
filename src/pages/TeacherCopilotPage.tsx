@@ -438,25 +438,8 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     };
 
     // ── Demo initial state ────────────────────────────────────────────────────
-    useEffect(() => {
-        if (isDemo && messages.length === 0) {
-            const contextName = classList.find((c) => c.id === selectedClassId)?.name || 'Overview';
-            setMessages([
-                {
-                    id: 'msg-1',
-                    role: 'assistant' as const,
-                    steps: [
-                        { id: 's0', text: `Context: ${contextName} — scoping all lookups to this class` },
-                        { id: 's1', text: 'Loaded Sec 3 Mathematics insights' },
-                        { id: 's2', text: 'Filtered to overdue work and low scores' },
-                        { id: 's3', text: 'Ranked by urgency' },
-                    ],
-                    content:
-                        'In Sec 3 Mathematics, three students need your attention before Friday:\n\n**Jordan Lee** — 28% on Algebra Quiz 1 and struggling with factorisation.\n**Priya Nair** — Algebra Quiz 1 not submitted, 3 days overdue.\n**Jordan Smith** — Submitted but scored 20% on the quiz; worth a quick check-in.',
-                },
-            ]);
-        }
-    }, [isDemo]);
+    // Demo mode starts with a completely empty message list (blank slate).
+    // No canned messages or mock student names are injected.
 
     // ── Context change ────────────────────────────────────────────────────────
     const handleContextChange = (classId: string | null) => {

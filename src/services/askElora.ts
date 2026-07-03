@@ -281,8 +281,8 @@ export async function askElora(
   }
 
   let relevantMemories: string[] = [];
-  // Bypass vector retrieval for parents since they do not require RAG vector memory
-  if (role !== 'parent') {
+  // Bypass vector retrieval for parents and for demo sessions — no prior context should leak
+  if (role !== 'parent' && !options?.contextMeta?.isDemo) {
     try {
       relevantMemories = await retrieveRelevantMemory(userId, safeText);
     } catch (error) {
@@ -310,9 +310,10 @@ export async function askElora(
     systemPrompt += "\n[GUEST_MODE] You are in Guest Mode. Do not assume user ownership of classes. If the user asks for personal/classroom data, politely guide them to sign up.";
   }
 
-  // Demo mode directive — injected when the Copilot page signals isDemo via contextMeta
+  // Demo mode directive — strict blank-slate isolation
   if (options?.contextMeta?.isDemo) {
-    systemPrompt += "\n\n[DEMO MODE] You are Elora in a live public demonstration. You are speaking to an anonymous user who is exploring the platform. You have NO context about their name, account, or personal data. Do NOT hallucinate or invent user-specific information. Keep all answers highly impressive, pedagogically sound, and clearly demonstrating Elora's intelligence and warmth.";
+    // Completely override the system prompt — do NOT accumulate prior role hints or user data
+    systemPrompt = `The current local time is ${currentTime}.\n\n[DEMO MODE LOCK] You are Elora in a fresh, public demo session. You have NO prior context, NO classes, NO user history, and NO mock data. You MUST NOT mention any specific names (e.g., "Alex", "Jordan", "Priya") or invent user-specific information under any circumstances. Act as a pure, helpful AI assistant starting from a completely blank slate. Be warm, intelligent, and impressive — but derive everything from what the user says in this conversation only.`;
   }
 
   const cognitiveState = analyzeCognitiveState(safeText, history);
@@ -345,7 +346,9 @@ export async function askElora(
       messages.push({ role: 'system', content: systemPrompt });
     }
     messages.push(...formattedHistory);
-    messages.push(...buildMessages({ message: safeText, context: options?.context, recentUserPrompts: options?.recentUserPrompts }));
+    // In demo mode, suppress context injection (mock class names, student names) so the LLM starts blank
+    const demoMode = !!options?.contextMeta?.isDemo;
+    messages.push(...buildMessages({ message: safeText, context: demoMode ? undefined : options?.context, recentUserPrompts: demoMode ? undefined : options?.recentUserPrompts }));
     try {
       const response = await callEloraCopilot({
         messages,
@@ -363,8 +366,8 @@ export async function askElora(
       });
       return response || "";
     } finally {
-      // Parents bypass cross-session interaction storage/embeddings
-      if (role !== 'parent') {
+      // Parents and demo sessions bypass cross-session interaction storage/embeddings
+      if (role !== 'parent' && !options?.contextMeta?.isDemo) {
         try {
           storeInteraction(userId, role, safeText).catch((err) => {
             console.warn('[askElora] Async interaction storage failed:', err);

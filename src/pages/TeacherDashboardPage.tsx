@@ -565,9 +565,10 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     }, [fallbackName]);
     const displayName = teacherName;
     const [stats, setStats] = useState<dataService.TeacherStat[]>([]);
-    const { data: rosterTeacherClasses, refetch: refetchTeacherClasses } = useTeacherClasses();
+    const { data: rosterTeacherClasses, refetch: refetchTeacherClasses, addClass } = useTeacherClasses();
     const myClasses = rosterTeacherClasses;
     const [upcomingAssignments, setUpcomingAssignments] = useState<DisplayAssignment[]>([]);
+    const assignments: any[] = [];
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [serviceNotice, setServiceNotice] = useState<string | null>(null);
@@ -784,7 +785,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         setCreateClassError(null);
         try {
             const newClass = await dataService.createTeacherClass(newClassName, newClassSubject, newClassSchedule || undefined);
-            await refetchTeacherClasses();
+            addClass(newClass);
             setShowCreateClass(false);
             setNewClassName('');
             setNewClassSubject('');
@@ -2187,6 +2188,32 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     <SectionSkeleton rows={2} />
                                                 ) : (
                                                     <div className="space-y-3">
+                                                        {/* Local state-driven assignments (newly created) */}
+                                                        {assignments.map((task) => (
+                                                            <div key={task.id} className="group flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-3.5 rounded-[14px] border border-transparent hover:border-slate-200/60 bg-transparent hover:bg-slate-50/50 transition-all cursor-pointer">
+    <div className="flex items-center gap-3.5 min-w-0">
+        <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm border bg-slate-50/50 border-slate-100/50 text-slate-500">
+            <FileText size={18} />
+        </div>
+        <div className="min-w-0">
+            <h3 className="text-[14px] font-bold text-slate-800 truncate group-hover:text-teal-700 transition-colors">
+                {task.title}
+            </h3>
+            <div className="flex items-center gap-2 mt-0.5 text-[12px] font-medium text-slate-500 truncate">
+                <span className="text-slate-700">{task.class}</span>
+                <span className="text-slate-300">•</span>
+                <span className="flex items-center gap-1">
+                    <Clock size={10} /> {task.due}
+                </span>
+            </div>
+        </div>
+    </div>
+    <div className="flex items-center gap-3 shrink-0 text-right pl-2">
+        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-teal-50 text-teal-700 border border-teal-100">{task.difficulty} • {task.xp} XP</span>
+        <div className="px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-widest bg-slate-100 text-slate-600">Active</div>
+    </div>
+</div>
+                                                        ))}
                                                         {/* Backend-driven assignments */}
                                                         {(filteredAssignments || []).map((item) => {
                                                             const statusLower = item.status.toLowerCase();

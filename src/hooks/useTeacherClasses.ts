@@ -69,10 +69,10 @@ export function useTeacherClasses(): TeacherClassesResult {
     };
   }, []);
 
-  const addClass = useCallback((cls: Omit<TeacherClass, 'id'>) => {
+  const addClass = useCallback((cls: Omit<TeacherClass, 'id'> & { id?: string }) => {
     const newClass: TeacherClass = {
       ...cls,
-      id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
+      id: cls.id || (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString()),
     };
     setData(prev => {
       const next = [...prev, newClass];

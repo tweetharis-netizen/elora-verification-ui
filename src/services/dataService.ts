@@ -268,6 +268,7 @@ export interface TeacherClass {
     nextTopic: string;
     time: string;
     status: string;
+    description?: string;
     statusMsg: string;
     joinCode?: string;
     accessCode?: string;

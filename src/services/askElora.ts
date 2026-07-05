@@ -36,6 +36,7 @@ export interface AskEloraOptions {
     selectedChildName?: string | null;
     selectedSubject?: string | null;
     selectedClassDescription?: string | null;
+    studentsCount?: number | null;
   };
   isFirstMessage?: boolean;
   recentUserPrompts?: string[];

@@ -744,6 +744,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     selectedClassId: selectedClassId ?? null,
                     selectedClassName: selectedClassId ? currentClassNameText : null,
                     selectedClassDescription: selectedClassId ? (classList.find(c => c.id === selectedClassId)?.description ?? null) : null,
+                    studentsCount: selectedClassId ? ((classList.find(c => c.id === selectedClassId) as any)?.studentsCount ?? null) : null,
                     selectedStudentId: null,
                     selectedChildId: null,
                     selectedSubject: selectedClassId ? null : 'all-classes',

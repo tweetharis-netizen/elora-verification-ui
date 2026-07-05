@@ -887,6 +887,35 @@ export const buildSystemPrompt = ({
       });
       metaLines.push('------------------------\n');
     }
+
+    // ── Rich class context injection (teacher copilot) ──────────────────────
+    if (role === 'teacher' && (meta.selectedClassName || meta.selectedClassId)) {
+      metaLines.push('\n--- Selected Class Context ---');
+      if (meta.selectedClassName) {
+        metaLines.push(`Class Name: ${meta.selectedClassName}.`);
+      }
+      if (meta.selectedClassDescription) {
+        metaLines.push(`Class Description: ${meta.selectedClassDescription}.`);
+      }
+      if (meta.studentsCount !== undefined && meta.studentsCount !== null) {
+        metaLines.push(`Student Count: ${meta.studentsCount} student(s) enrolled.`);
+      }
+      metaLines.push('--- End of Class Context ---\n');
+
+      // Strict honesty directive — injected only when class context is present
+      metaLines.push(
+        'CONTEXT PROTOCOL: You are assisting a teacher. You have been provided with the context of their currently selected class.' +
+        ' If the teacher asks a question that requires information about the class or students that is NOT in your provided context,' +
+        ' YOU MUST NOT HALLUCINATE OR GUESS. Instead, honestly state that you do not have that specific information and ask the teacher to clarify or provide more details.'
+      );
+    } else if (role === 'teacher') {
+      // No class selected — remind the model it has no specific class data
+      metaLines.push(
+        'CONTEXT PROTOCOL: You are assisting a teacher. No specific class is currently selected.' +
+        ' If the teacher asks a question that requires class-specific or student-specific information that is NOT in your provided context,' +
+        ' YOU MUST NOT HALLUCINATE OR GUESS. Instead, honestly state that you do not have that specific information and ask the teacher to select a class or provide more details.'
+      );
+    }
   }
   if (context?.lastSelectedClassId) {
     metaLines.push(`Current Class ID: ${context.lastSelectedClassId}.`);

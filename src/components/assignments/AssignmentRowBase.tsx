@@ -273,7 +273,7 @@ export function AssignmentRowBase({
                                     setRemindSuccess(true);
                                     setTimeout(() => setRemindSuccess(false), 3000);
                                 }}
-                                className="px-4 py-2 text-sm font-bold text-white bg-gradient-to-r from-purple-600 to-indigo-600 rounded-xl shadow-sm hover:opacity-90 transition-opacity"
+                                className="px-4 py-2 text-sm font-bold text-white bg-teal-600 rounded-xl shadow-sm hover:bg-teal-700 transition-colors"
                             >
                                 Send Notification
                             </button>

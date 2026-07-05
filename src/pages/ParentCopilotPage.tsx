@@ -688,23 +688,45 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                                     </div>
                                 )}
 
-                                <CopilotInputBar
-                                    initialValue={scaffoldingPrompt}
-                                    onSend={handleSend}
-                                    isThinking={isThinking}
-                                    themeColor="#D97706"
-                                    placeholder={`Ask about ${childName}'s progress or what to do at home...`}
-                                    microcopy="Elora will anchor help to this item"
-                                    files={attachedFiles}
-                                    onFileAttach={handleFileAttach}
-                                    onFileRemove={handleFileRemove}
-                                    isUploading={isUploading}
-                                    role="parent"
-                                    tier={tier}
-                                    onTierChange={setTier}
-                                    showPrivacyNote={false}
-                                    containerClassName="rounded-[32px]"
-                                />
+                                {isDemo && messages.filter(m => m.role === 'user').length >= 3 ? (
+                                    <div className="bg-white/95 backdrop-blur-md border border-slate-200 rounded-2xl p-6 text-center shadow-xl">
+                                        <div className="text-2xl mb-2">✨</div>
+                                        <p className="text-sm font-semibold text-slate-800 mb-1">You've reached the end of the demo!</p>
+                                        <p className="text-xs text-slate-500 mb-5">Create a free account to unlock Elora's full memory and infinite conversations.</p>
+                                        <div className="flex items-center justify-center gap-3">
+                                            <button
+                                                onClick={() => navigate('/login')}
+                                                className="px-5 py-2.5 text-sm font-medium rounded-xl border border-slate-200 text-slate-600 hover:border-orange-300 hover:text-orange-700 transition-all"
+                                            >
+                                                Log In
+                                            </button>
+                                            <button
+                                                onClick={() => navigate('/login')}
+                                                className="px-5 py-2.5 text-sm font-semibold rounded-xl bg-[#D97706] text-white hover:bg-[#b45309] shadow-sm shadow-orange-200 transition-all"
+                                            >
+                                                Create Free Account
+                                            </button>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <CopilotInputBar
+                                        initialValue={scaffoldingPrompt}
+                                        onSend={handleSend}
+                                        isThinking={isThinking}
+                                        themeColor="#D97706"
+                                        placeholder={`Ask about ${childName}'s progress or what to do at home...`}
+                                        microcopy="Elora will anchor help to this item"
+                                        files={attachedFiles}
+                                        onFileAttach={handleFileAttach}
+                                        onFileRemove={handleFileRemove}
+                                        isUploading={isUploading}
+                                        role="parent"
+                                        tier={tier}
+                                        onTierChange={setTier}
+                                        showPrivacyNote={false}
+                                        containerClassName="rounded-[32px]"
+                                    />
+                                )}
                             </div>
                         </div>
 

@@ -61,6 +61,14 @@ export async function callEloraCopilot(params: {
   }
 
   if (!response.ok) {
+    // In demo/unauthenticated mode, a 401 or 403 means the backend requires auth.
+    // Return a graceful demo fallback instead of throwing — prevents the infinite "..." hang.
+    if (response.status === 401 || response.status === 403) {
+      const isDemo = params.context?.isDemo === true;
+      if (isDemo || !authHeaders['Authorization']) {
+        return "I'm Elora, your AI teaching assistant. I'm ready to help — ask me anything about lesson planning, student support, or learning strategies!";
+      }
+    }
     const data = await response.json().catch(() => ({}));
     const message = typeof data?.error === 'string' ? data.error : "I'm having trouble connecting to the network. Please try again.";
     throw new Error(message);

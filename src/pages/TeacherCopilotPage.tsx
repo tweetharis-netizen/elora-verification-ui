@@ -810,17 +810,21 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             }
         } catch (error: unknown) {
             console.error('API call failed:', error);
-            if (error instanceof dataService.RedirectError) { navigate(error.to); return; }
-            const normalized = dataService.toEloraServiceError(error);
-            setServiceNotice(dataService.getFriendlyServiceErrorMessage(normalized));
-            setMessages((prev) => [
-                ...prev,
-                {
-                    id: Date.now().toString() + '-err',
-                    role: 'assistant',
-                    content: "I'm sorry, I'm having trouble connecting right now...",
-                },
-            ]);
+            if (error instanceof dataService.RedirectError) {
+                navigate(error.to);
+                // Do NOT return — allow finally to clear loading states
+            } else {
+                const normalized = dataService.toEloraServiceError(error);
+                setServiceNotice(dataService.getFriendlyServiceErrorMessage(normalized));
+                setMessages((prev) => [
+                    ...prev,
+                    {
+                        id: Date.now().toString() + '-err',
+                        role: 'assistant',
+                        content: "I'm sorry, I'm having trouble connecting right now. Please try again.",
+                    },
+                ]);
+            }
         } finally {
             setIsThinking(false);
         }
@@ -947,18 +951,40 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                 {/* Lower suggestion chips removed per request */}
 
                                 <div className="flex-1">
-                                    <CopilotInputBar
-                                        initialValue={scaffoldingPrompt}
-                                        onSend={handleSend}
-                                        isThinking={isThinking}
-                                        themeColor="#14b8a6"
-                                        placeholder="Ask about class progress, lesson ideas, or student support..."
-                                        role="teacher"
-                                        tier={tier}
-                                        onTierChange={setTier}
-                                        showPrivacyNote={false}
-                                        containerClassName="rounded-[32px]"
-                                    />
+                                    {isDemo && messages.filter(m => m.role === 'user').length >= 3 ? (
+                                        <div className="bg-white/95 backdrop-blur-md border border-slate-200 rounded-2xl p-6 text-center shadow-xl">
+                                            <div className="text-2xl mb-2">✨</div>
+                                            <p className="text-sm font-semibold text-slate-800 mb-1">You've reached the end of the demo!</p>
+                                            <p className="text-xs text-slate-500 mb-5">Create a free account to unlock Elora's full memory and infinite conversations.</p>
+                                            <div className="flex items-center justify-center gap-3">
+                                                <button
+                                                    onClick={() => navigate('/login')}
+                                                    className="px-5 py-2.5 text-sm font-medium rounded-xl border border-slate-200 text-slate-600 hover:border-teal-300 hover:text-teal-700 transition-all"
+                                                >
+                                                    Log In
+                                                </button>
+                                                <button
+                                                    onClick={() => navigate('/login')}
+                                                    className="px-5 py-2.5 text-sm font-semibold rounded-xl bg-teal-500 text-white hover:bg-teal-600 shadow-sm shadow-teal-200 transition-all"
+                                                >
+                                                    Create Free Account
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <CopilotInputBar
+                                            initialValue={scaffoldingPrompt}
+                                            onSend={handleSend}
+                                            isThinking={isThinking}
+                                            themeColor="#14b8a6"
+                                            placeholder="Ask about class progress, lesson ideas, or student support..."
+                                            role="teacher"
+                                            tier={tier}
+                                            onTierChange={setTier}
+                                            showPrivacyNote={false}
+                                            containerClassName="rounded-[32px]"
+                                        />
+                                    )}
                                 </div>
                             </div>
                         </div>

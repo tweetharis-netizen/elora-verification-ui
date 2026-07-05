@@ -987,22 +987,44 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                 {/* Lower suggestion chips removed per request */}
 
                                 <div className="flex-1">
-                                    <CopilotInputBar
-                                        initialValue={scaffoldingPrompt}
-                                        onSend={handleSend}
-                                        isThinking={isThinking}
-                                        themeColor={activeThemeColor}
-                                        placeholder="Ask about a topic, assignment, or study plan..."
-                                        files={attachedFiles}
-                                        onFileAttach={handleFileAttach}
-                                        onFileRemove={handleFileRemove}
-                                        isUploading={isUploading}
-                                        role="student"
-                                        tier={tier}
-                                        onTierChange={setTier}
-                                        showPrivacyNote={false}
-                                        containerClassName="rounded-[32px]"
-                                    />
+                                    {isDemo && messages.filter(m => m.role === 'user').length >= 3 ? (
+                                        <div className="bg-white/95 backdrop-blur-md border border-slate-200 rounded-2xl p-6 text-center shadow-xl">
+                                            <div className="text-2xl mb-2">✨</div>
+                                            <p className="text-sm font-semibold text-slate-800 mb-1">You've reached the end of the demo!</p>
+                                            <p className="text-xs text-slate-500 mb-5">Create a free account to unlock Elora's full memory and infinite assignments.</p>
+                                            <div className="flex items-center justify-center gap-3">
+                                                <button
+                                                    onClick={() => navigate('/login')}
+                                                    className="px-5 py-2.5 text-sm font-medium rounded-xl border border-slate-200 text-slate-600 hover:border-purple-300 hover:text-purple-700 transition-all"
+                                                >
+                                                    Log In
+                                                </button>
+                                                <button
+                                                    onClick={() => navigate('/login')}
+                                                    className="px-5 py-2.5 text-sm font-semibold rounded-xl bg-[#68507B] text-white hover:bg-[#56416a] shadow-sm shadow-purple-200 transition-all"
+                                                >
+                                                    Create Free Account
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <CopilotInputBar
+                                            initialValue={scaffoldingPrompt}
+                                            onSend={handleSend}
+                                            isThinking={isThinking}
+                                            themeColor={activeThemeColor}
+                                            placeholder="Ask about a topic, assignment, or study plan..."
+                                            files={attachedFiles}
+                                            onFileAttach={handleFileAttach}
+                                            onFileRemove={handleFileRemove}
+                                            isUploading={isUploading}
+                                            role="student"
+                                            tier={tier}
+                                            onTierChange={setTier}
+                                            showPrivacyNote={false}
+                                            containerClassName="rounded-[32px]"
+                                        />
+                                    )}
                                 </div>
                             </div>
                         </div>

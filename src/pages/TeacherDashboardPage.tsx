@@ -565,20 +565,16 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     }, [fallbackName]);
     const displayName = teacherName;
     const [stats, setStats] = useState<dataService.TeacherStat[]>([]);
-    const [myClasses, setMyClasses] = useState<dataService.TeacherClass[]>([]);
     const { data: rosterTeacherClasses, refetch: refetchTeacherClasses } = useTeacherClasses();
+    const myClasses = rosterTeacherClasses;
     const [upcomingAssignments, setUpcomingAssignments] = useState<DisplayAssignment[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [serviceNotice, setServiceNotice] = useState<string | null>(null);
 
     // ── Assignment Creation State ──
-    const [assignments, setAssignments] = useState([
-        { id: '1', title: 'Introduction to Bio-Plastics', class: 'Chemistry 101', due: 'Tomorrow', difficulty: 'Foundational', xp: 50 },
-        { id: '2', title: 'Ethics in AI Development', class: 'Computer Science', due: 'Next Week', difficulty: 'Advanced', xp: 500 }
-    ]);
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-    const [createTargetClass, setCreateTargetClass] = useState('Chemistry 101');
+    const [createTargetClass, setCreateTargetClass] = useState('');
     const [createObjective, setCreateObjective] = useState('');
 
     const closeCreateModal = () => {
@@ -665,9 +661,6 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     const [loadingResults, setLoadingResults] = useState(false);
     const [availablePacks, setAvailablePacks] = useState<Partial<dataService.GamePack>[]>([]);
 
-    useEffect(() => {
-        setMyClasses(rosterTeacherClasses);
-    }, [rosterTeacherClasses]);
 
     // ── Drill Down State ──
     const assignmentsSectionRef = React.useRef<HTMLElement>(null);
@@ -791,7 +784,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         setCreateClassError(null);
         try {
             const newClass = await dataService.createTeacherClass(newClassName, newClassSubject, newClassSchedule || undefined);
-            setMyClasses(prev => [...prev, newClass]);
+            await refetchTeacherClasses();
             setShowCreateClass(false);
             setNewClassName('');
             setNewClassSubject('');
@@ -993,7 +986,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 dataService.getMyClasses()
             ]);
 
-            setMyClasses(c);
+            await refetchTeacherClasses();
             setUpcomingAssignments(
                 a.map((asgn) => ({
                     id: asgn.id,
@@ -1025,7 +1018,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                     { id: '1', label: 'Student Engagement', value: '85%', trend: 'up', trendValue: '+2% this week', icon: 'trending-up', status: 'neutral' },
                     { id: '2', label: 'Average Score', value: '78%', trend: 'down', trendValue: '-1% this week', icon: 'bar-chart', status: 'warning' }
                 ] as any[]);
-                setMyClasses([{ id: 'mock-class-1', name: 'Period 1: Algebra', studentsCount: 28, subject: 'Math', grade: '9th' } as any]);
+                // myClasses is driven reactively from useTeacherClasses hook
                 setUpcomingAssignments([]);
                 setInsights([]);
                 setAvailablePacks([]);
@@ -1057,7 +1050,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 ]);
 
                 setStats(realStats || []);
-                setMyClasses(realClasses || []);
+                // myClasses is driven reactively from useTeacherClasses hook
                 setUpcomingAssignments((realAssignments || []).map((a: any) => ({
                     id: a.id,
                     title: a.title,
@@ -1081,7 +1074,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
             } catch (err) {
                 console.warn("Failed to fetch real data from Supabase", err);
                 setStats([]);
-                setMyClasses([]);
+                // myClasses is driven reactively from useTeacherClasses hook
                 setUpcomingAssignments([]);
                 setInsights([]);
                 setAvailablePacks([]);
@@ -2194,32 +2187,6 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     <SectionSkeleton rows={2} />
                                                 ) : (
                                                     <div className="space-y-3">
-                                                        {/* Local state-driven assignments (newly created) */}
-                                                        {assignments.map((task) => (
-                                                            <div key={task.id} className="group flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-3.5 rounded-[14px] border border-transparent hover:border-slate-200/60 bg-transparent hover:bg-slate-50/50 transition-all cursor-pointer">
-    <div className="flex items-center gap-3.5 min-w-0">
-        <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm border bg-slate-50/50 border-slate-100/50 text-slate-500">
-            <FileText size={18} />
-        </div>
-        <div className="min-w-0">
-            <h3 className="text-[14px] font-bold text-slate-800 truncate group-hover:text-teal-700 transition-colors">
-                {task.title}
-            </h3>
-            <div className="flex items-center gap-2 mt-0.5 text-[12px] font-medium text-slate-500 truncate">
-                <span className="text-slate-700">{task.class}</span>
-                <span className="text-slate-300">•</span>
-                <span className="flex items-center gap-1">
-                    <Clock size={10} /> {task.due}
-                </span>
-            </div>
-        </div>
-    </div>
-    <div className="flex items-center gap-3 shrink-0 text-right pl-2">
-        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-teal-50 text-teal-700 border border-teal-100">{task.difficulty} • {task.xp} XP</span>
-        <div className="px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-widest bg-slate-100 text-slate-600">Active</div>
-    </div>
-</div>
-                                                        ))}
                                                         {/* Backend-driven assignments */}
                                                         {(filteredAssignments || []).map((item) => {
                                                             const statusLower = item.status.toLowerCase();
@@ -3355,13 +3322,13 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                     onChange={e => setCreateTargetClass(e.target.value)}
                                     className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-shadow"
                                 >
-                                    <option value="Chemistry 101">Chemistry 101</option>
-                                    <option value="Physics Advanced">Physics Advanced</option>
-                                    <option value="Biology 201">Biology 201</option>
-                                    <option value="Mathematics">Mathematics</option>
-                                    {myClasses.map((cls) => (
-                                        <option key={cls.id} value={cls.name}>{cls.name}</option>
-                                    ))}
+                                    {myClasses.length === 0 ? (
+                                        <option disabled value="">No classes yet</option>
+                                    ) : (
+                                        myClasses.map((cls) => (
+                                            <option key={cls.id} value={cls.name}>{cls.name}</option>
+                                        ))
+                                    )}
                                 </select>
                             </div>
                             <div>

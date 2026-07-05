@@ -21,6 +21,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     const [searchParams] = useSearchParams();
     const topicParam = searchParams.get('topic');
     const classParam = searchParams.get('class') || searchParams.get('className');
+    const classDescParam = searchParams.get('classDesc');
 
     const safeIntent = topicParam || intent || 'Explore Chemistry Concepts';
     const safeClassName = classParam || className || 'Class';
@@ -36,7 +37,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     useEffect(() => {
         if (!generatedQuestions || generatedQuestions.length === 0) {
             let isMounted = true;
-            generateAssignmentQuestions(safeIntent, safeClassName).then(res => {
+            generateAssignmentQuestions(safeIntent, safeClassName, classDescParam).then(res => {
                 if (isMounted) {
                     setQuestions(res);
                     setIsGenerating(false);

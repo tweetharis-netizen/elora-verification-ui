@@ -8,7 +8,7 @@ import { useSidebarState } from '../hooks/useSidebarState';
 import { useDemoMode } from '../hooks/useDemoMode';
 import { shouldGateCopilotAccess } from '../hooks/useAuthGate';
 import { DemoBanner } from '../components/DemoBanner';
-import { demoTeacherName, demoInsights, demoClasses } from '../demo/demoTeacherScenarioA';
+import { demoTeacherName, demoInsights } from '../demo/demoTeacherScenarioA';
 import * as dataService from '../services/dataService';
 import {
     CopilotLayout,
@@ -203,7 +203,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const [activeCopilotUseCase, setActiveCopilotUseCase] = useState<UseCase>('teacher_chat');
     const [selectedClassId, setSelectedClassId] = useState<string | null>(isDemo ? 'demo-class-1' : initialPreferredClassId);
     const { data: teacherClasses } = useTeacherClasses();
-    const classList = isDemo ? demoClasses : teacherClasses;
+    const classList = teacherClasses;
     const [serviceNotice, setServiceNotice] = useState<string | null>(null);
     const [insights, setInsights] = useState<any[]>(isDemo ? demoInsights : []);
     const [teacherStats, setTeacherStats] = useState<any[]>([]);
@@ -743,6 +743,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     roleContextLabel: selectedClassId ? currentClassNameText : undefined,
                     selectedClassId: selectedClassId ?? null,
                     selectedClassName: selectedClassId ? currentClassNameText : null,
+                    selectedClassDescription: selectedClassId ? (classList.find(c => c.id === selectedClassId)?.description ?? null) : null,
                     selectedStudentId: null,
                     selectedChildId: null,
                     selectedSubject: selectedClassId ? null : 'all-classes',

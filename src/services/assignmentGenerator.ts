@@ -25,7 +25,7 @@ const DEMO_FALLBACK_QUESTIONS: GeneratedQuestion[] = [
         rubricCriteria: "Student connects the strong covalent bonds in water molecules to their stability during the advanced filtration and reverse osmosis phases."
     }
 ];
-export async function generateAssignmentQuestions(topic: string, contextString?: string): Promise<GeneratedQuestion[]> {
+export async function generateAssignmentQuestions(topic: string, contextString?: string, classDescription?: string | null): Promise<GeneratedQuestion[]> {
   const systemPrompt = `You are Elora, an elite pedagogical architect.
 
 STRICT ADHERENCE: You MUST read and execute every detail of the user's request. If they specify a number of questions, a specific scenario, or a difficulty, you must follow it flawlessly.
@@ -41,6 +41,7 @@ Your sole purpose is to generate high-quality assignment questions based on the 
 TARGET AUDIENCE AND CONTEXT: 
 <AssignmentRequest>
   <TargetClass>${contextString || 'Unknown Class'}</TargetClass>
+  ${classDescription ? `<ClassDescription>${classDescription}</ClassDescription>` : ''}
   <LearningObjective>${topic}</LearningObjective>
 </AssignmentRequest>
 You must perfectly match the pedagogical difficulty, tone, and age-appropriateness to this TargetClass.

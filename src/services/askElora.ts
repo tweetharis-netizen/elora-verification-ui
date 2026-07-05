@@ -35,6 +35,7 @@ export interface AskEloraOptions {
     selectedChildId?: string | null;
     selectedChildName?: string | null;
     selectedSubject?: string | null;
+    selectedClassDescription?: string | null;
   };
   isFirstMessage?: boolean;
   recentUserPrompts?: string[];
@@ -110,7 +111,7 @@ const buildUserProfileHint = (role: AskEloraOptions['role'], contextMeta: AskElo
     return undefined;
   }
 
-  const subjects = [contextMeta.selectedSubject, contextMeta.selectedClassName]
+  const subjects = [contextMeta.selectedSubject, contextMeta.selectedClassName, contextMeta.selectedClassDescription]
     .filter((entry): entry is string => typeof entry === 'string')
     .map((entry) => entry.trim())
     .filter((entry) => entry.length > 0 && !/^all\b/i.test(entry));

@@ -1263,8 +1263,20 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     }, [filteredReviewItems]);
 
     // ── Derive stat card values from real stats array ──
-    const findStat = (label: string) =>
-        stats.find((s) => s.label.toLowerCase().includes(label.toLowerCase()));
+    const isZeroState = rosterTeacherClasses.length === 0;
+
+    const findStat = (label: string) => {
+        const found = stats.find((s) => s.label.toLowerCase().includes(label.toLowerCase()));
+        if (isZeroState) {
+            return {
+                ...(found || { label }),
+                value: label.toLowerCase().includes('score') ? '0%' : '0',
+                trendValue: 'N/A',
+                status: 'neutral'
+            };
+        }
+        return found;
+    };
 
     const classesTodayStat = findStat('class') ?? findStat('today');
     const studentsStat = findStat('student');
@@ -3378,14 +3390,15 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                     value={createTargetClass} 
                                     onChange={e => setCreateTargetClass(e.target.value)}
                                     className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-shadow"
+                                    disabled={myClasses.length === 0}
                                 >
-                                    <option value="Chemistry 101">Chemistry 101</option>
-                                    <option value="Physics Advanced">Physics Advanced</option>
-                                    <option value="Biology 201">Biology 201</option>
-                                    <option value="Mathematics">Mathematics</option>
-                                    {myClasses.map((cls) => (
-                                        <option key={cls.id} value={cls.name}>{cls.name}</option>
-                                    ))}
+                                    {myClasses.length === 0 ? (
+                                        <option value="" disabled>No classes available - Please create one</option>
+                                    ) : (
+                                        myClasses.map((cls) => (
+                                            <option key={cls.id} value={cls.name}>{cls.name}</option>
+                                        ))
+                                    )}
                                 </select>
                             </div>
                             <div>
@@ -3408,8 +3421,12 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                             <button 
                                 onClick={() => {
                                     const params = new URLSearchParams();
+                                    const selectedClass = myClasses.find(c => c.name === createTargetClass);
                                     params.append('class', createTargetClass);
                                     params.append('topic', createObjective);
+                                    if (selectedClass?.description) {
+                                        params.append('classDesc', selectedClass.description);
+                                    }
                                     navigate(`/teacher/assignments/studio?${params.toString()}`);
                                 }}
                                 disabled={!createObjective.trim()}

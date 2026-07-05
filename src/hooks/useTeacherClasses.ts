@@ -2,16 +2,23 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import * as dataService from '../services/dataService';
 
+export type TeacherClass = dataService.TeacherClass & { description?: string };
+
 type TeacherClassesResult = {
-  data: dataService.TeacherClass[];
+  data: TeacherClass[];
   isLoading: boolean;
   error: string | null;
   refetch: () => Promise<void>;
+  addClass: (cls: Omit<TeacherClass, 'id'>) => void;
+  updateClass: (id: string, updates: Partial<TeacherClass>) => void;
+  deleteClass: (id: string) => void;
 };
+
+const STORAGE_KEY = 'elora_pitch_classes';
 
 export function useTeacherClasses(): TeacherClassesResult {
   const { currentUser } = useAuth();
-  const [data, setData] = useState<dataService.TeacherClass[]>([]);
+  const [data, setData] = useState<TeacherClass[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,18 +32,15 @@ export function useTeacherClasses(): TeacherClassesResult {
 
     setIsLoading(true);
     try {
-      const classes = await dataService.getMyClasses();
-      setData(classes);
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        setData(JSON.parse(stored));
+      } else {
+        setData([]);
+      }
       setError(null);
     } catch (err: unknown) {
-      if (err instanceof dataService.RedirectError) {
-        setData([]);
-        setError('Not authenticated');
-      } else {
-        const normalized = dataService.toEloraServiceError(err);
-        setData([]);
-        setError(dataService.getFriendlyServiceErrorMessage(normalized));
-      }
+      setError('Failed to load classes');
     } finally {
       setIsLoading(false);
     }
@@ -46,10 +50,41 @@ export function useTeacherClasses(): TeacherClassesResult {
     void fetchClasses();
   }, [fetchClasses]);
 
+  const addClass = useCallback((cls: Omit<TeacherClass, 'id'>) => {
+    const newClass: TeacherClass = {
+      ...cls,
+      id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
+    };
+    setData(prev => {
+      const next = [...prev, newClass];
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
+  const updateClass = useCallback((id: string, updates: Partial<TeacherClass>) => {
+    setData(prev => {
+      const next = prev.map(c => c.id === id ? { ...c, ...updates } : c);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
+  const deleteClass = useCallback((id: string) => {
+    setData(prev => {
+      const next = prev.filter(c => c.id !== id);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
   return {
     data,
     isLoading,
     error,
     refetch: fetchClasses,
+    addClass,
+    updateClass,
+    deleteClass,
   };
 }

@@ -541,12 +541,22 @@ export default function StudentDashboardPage({
             }
         };
 
+        const handleStorageChange = (e: StorageEvent) => {
+            if (e.key === 'elora_classes' || e.key === 'elora_assignments') {
+                loadFromLocalStorage();
+            }
+        };
+
         loadFromLocalStorage();
+        // Same-tab updates (custom events dispatched after every write)
         window.addEventListener('elora_classes_updated', loadFromLocalStorage);
         window.addEventListener('elora_assignments_updated', loadFromLocalStorage);
+        // Cross-tab updates (native browser storage event – fires in all OTHER tabs)
+        window.addEventListener('storage', handleStorageChange);
         return () => {
             window.removeEventListener('elora_classes_updated', loadFromLocalStorage);
             window.removeEventListener('elora_assignments_updated', loadFromLocalStorage);
+            window.removeEventListener('storage', handleStorageChange);
         };
     }, []);
 

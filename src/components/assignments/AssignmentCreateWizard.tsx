@@ -1479,37 +1479,26 @@ export default function AssignmentCreateWizard({
     setSubmitMode(mode);
 
     try {
-      const createdAssignment = await dataService.createTeacherAssignment(payload);
-      const assignmentId = createdAssignment?.id as string | undefined;
-
-      if (!assignmentId) {
-        throw new Error('Assignment was created but no assignment id was returned.');
-      }
-
-      const failedUploads: AssignmentAttachment[] = [];
-      const uploadableAttachments = wizardState.attachments.filter((attachment) => attachment.localFileRef);
-
-      for (const attachment of uploadableAttachments) {
-        if (!attachment.localFileRef) continue;
-
-        try {
-          await dataService.uploadAssignmentAttachment(assignmentId, attachment.id, attachment.localFileRef);
-        } catch {
-          failedUploads.push(attachment);
-        }
-      }
-
-      if (failedUploads.length > 0) {
-        setPendingUploadState({
-          assignmentId,
-          failedAttachments: failedUploads,
-          mode,
-        });
-        setReviewNotice(
-          `${failedUploads.length} attachment${failedUploads.length > 1 ? 's' : ''} failed to upload. Retry or finish anyway.`,
-        );
-        return;
-      }
+      // ── OFFLINE: bypass backend, write directly to localStorage ──
+      const assignmentId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const existing: any[] = JSON.parse(localStorage.getItem('elora_assignments') || '[]');
+      existing.push({
+        id: assignmentId,
+        title: payload.title,
+        targetClassId: payload.classId,
+        dueDate: payload.dueDate || null,
+        status: mode === 'publish' ? 'not_started' : 'draft',
+        type: 'ASSIGNMENT',
+        gamePackId: 'practice-general',
+        description: payload.description || '',
+        subject: payload.subject || '',
+        level: payload.level || '',
+        createdAt: new Date().toISOString(),
+      });
+      localStorage.setItem('elora_assignments', JSON.stringify(existing));
+      // Notify same-tab listeners (StudentDashboardPage same-window)
+      window.dispatchEvent(new Event('elora_assignments_updated'));
+      // The browser's native 'storage' event fires automatically in all OTHER tabs
 
       setReviewNotice(mode === 'publish' ? 'Assignment published.' : 'Draft saved.');
       (onComplete ?? onCancel)();

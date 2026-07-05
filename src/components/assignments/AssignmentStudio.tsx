@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { Loader2 } from 'lucide-react';
+import { useTeacherClasses } from '../../hooks/useTeacherClasses';
 
 interface AssignmentStudioProps {
-    classes: { id: string; name: string }[];
+    classes?: { id: string; name: string }[];
     onGenerated: () => void;
 }
 
-export const AssignmentStudio: React.FC<AssignmentStudioProps> = ({ classes, onGenerated }) => {
+export const AssignmentStudio: React.FC<AssignmentStudioProps> = ({ classes: propClasses, onGenerated }) => {
+    const { data: hookClasses } = useTeacherClasses();
+    const classes = propClasses !== undefined ? propClasses : hookClasses;
     const [topic, setTopic] = useState('');
     const [classId, setClassId] = useState('');
     const [isGenerating, setIsGenerating] = useState(false);

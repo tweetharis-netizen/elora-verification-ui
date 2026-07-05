@@ -3397,13 +3397,16 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                     onChange={e => setCreateTargetClass(e.target.value)}
                                     className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-shadow"
                                 >
-                                    <option value="Chemistry 101">Chemistry 101</option>
-                                    <option value="Physics Advanced">Physics Advanced</option>
-                                    <option value="Biology 201">Biology 201</option>
-                                    <option value="Mathematics">Mathematics</option>
-                                    {myClasses.map((cls) => (
-                                        <option key={cls.id} value={cls.name}>{cls.name}</option>
-                                    ))}
+                                    {myClasses.length === 0 ? (
+                                        <option disabled value="">No classes yet</option>
+                                    ) : (
+                                        <>
+                                            <option value="" disabled>-- Select a class --</option>
+                                            {myClasses.map((cls) => (
+                                                <option key={cls.id} value={cls.name}>{cls.name}</option>
+                                            ))}
+                                        </>
+                                    )}
                                 </select>
                             </div>
                             <div>

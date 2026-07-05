@@ -30,13 +30,6 @@ export function useTeacherClasses(): TeacherClassesResult {
   const [error, setError] = useState<string | null>(null);
 
   const fetchClasses = useCallback(async () => {
-    if (!currentUser || currentUser.role !== 'teacher') {
-      setData([]);
-      setError(null);
-      setIsLoading(false);
-      return;
-    }
-
     setIsLoading(true);
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
@@ -51,11 +44,7 @@ export function useTeacherClasses(): TeacherClassesResult {
     } finally {
       setIsLoading(false);
     }
-  }, [currentUser]);
-
-  useEffect(() => {
-    void fetchClasses();
-  }, [fetchClasses]);
+  }, []);
 
   useEffect(() => {
     const handleStorageChange = () => {

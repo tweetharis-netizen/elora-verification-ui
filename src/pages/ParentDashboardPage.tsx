@@ -880,8 +880,57 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
         icon: iconNameMap[s.iconName] || FileText
     }));
 
-    const upcoming = summaryData?.upcoming || [];
-    const recentActivity = summaryData?.recentActivity || [];
+    const [upcoming, setUpcoming] = useState<any[]>([]);
+    const [recentActivity, setRecentActivity] = useState<any[]>([]);
+
+    React.useEffect(() => {
+        const syncLocalData = () => {
+            try {
+                const storedAssignments = JSON.parse(localStorage.getItem('elora_assignments') || '[]');
+                
+                const mappedUpcoming = storedAssignments.filter((a: any) => a.status !== 'completed').map((a: any) => ({
+                    id: a.id,
+                    title: a.title,
+                    subject: 'General Class',
+                    dueDate: a.dueDate ? new Date(a.dueDate).toLocaleDateString() : 'Upcoming',
+                    status: a.status === 'overdue' ? 'Overdue' : 'Due soon'
+                }));
+
+                const mappedActivity = storedAssignments.map((a: any) => ({
+                    id: `act-${a.id}`,
+                    title: a.title,
+                    subject: 'General Class',
+                    tag: 'Homework',
+                    type: 'Assignment',
+                    score: a.status === 'completed' ? '100' : undefined,
+                    date: a.createdAt ? new Date(a.createdAt).toLocaleDateString() : new Date().toLocaleDateString(),
+                    status: a.status === 'completed' ? 'Success' : 'In Progress'
+                }));
+
+                setUpcoming(mappedUpcoming);
+                setRecentActivity(mappedActivity);
+            } catch (err) {
+                console.error('Failed to sync parent local data', err);
+            }
+        };
+
+        syncLocalData();
+
+        const handleStorageChange = (e: StorageEvent) => {
+            if (e.key === 'elora_assignments' || e.key === 'elora_classes') {
+                syncLocalData();
+            }
+        };
+
+        window.addEventListener('storage', handleStorageChange);
+        window.addEventListener('elora_assignments_updated', syncLocalData);
+
+        return () => {
+            window.removeEventListener('storage', handleStorageChange);
+            window.removeEventListener('elora_assignments_updated', syncLocalData as EventListener);
+        };
+    }, [activeChildId]);
+
     const weakTopics = summaryData?.weakTopics || [];
     const subjectScores = (summaryData?.subjectScores && summaryData.subjectScores.length > 0)
         ? summaryData.subjectScores

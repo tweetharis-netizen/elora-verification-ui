@@ -918,6 +918,18 @@ export const buildSystemPrompt = ({
         ' If the Student Count is 0, remind the teacher to invite students first, but offer to help them draft hypothetical lesson plans or syllabus materials in the meantime.'
       );
     }
+    // ── Rich assignments context injection (student copilot) ────────────────
+    if (role === 'student' && meta.studentAssignments && meta.studentAssignments.length > 0) {
+      metaLines.push('\n--- Student Assignments Context ---');
+      meta.studentAssignments.forEach((assignment: any) => {
+        metaLines.push(`Assignment: ${assignment.title} (Status: ${assignment.status || 'unknown'})`);
+      });
+      metaLines.push('--- End of Assignments Context ---\n');
+
+      metaLines.push(
+        'CONTEXT PROTOCOL: You are tutoring a student. Use their provided assignment context. If they ask about an assignment that is NOT in the context, honestly state you cannot see it and ask them to clarify. DO NOT hallucinate assignments.'
+      );
+    }
   }
   if (context?.lastSelectedClassId) {
     metaLines.push(`Current Class ID: ${context.lastSelectedClassId}.`);

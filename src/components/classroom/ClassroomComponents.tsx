@@ -753,7 +753,7 @@ export function GradesTab({ currentClass, role = 'teacher', themeColor, subject 
     });
     const students = currentClass?.students || mockStudents;
     const assignments = [
-        { id: 'a1', title: 'Fractions Quiz', score: '85%', status: 'Graded' },
+        { id: 'a1', title: 'Fractions Quiz', score: '--', status: 'Graded' },
         { id: 'a2', title: 'Algebra Homework', score: 'Pending', status: 'Submitted' },
         { id: 'a3', title: 'Geometry Intro', score: '--', status: 'Missing' }
     ];
@@ -763,7 +763,7 @@ export function GradesTab({ currentClass, role = 'teacher', themeColor, subject 
             <div className="flex flex-col gap-6">
                 <div className="flex flex-wrap items-baseline gap-3">
                     <h3 className="text-lg font-semibold text-slate-900 tracking-tight">Your Grades</h3>
-                    <span className="text-sm font-medium text-slate-500">Overall: 85%</span>
+                    <span className="text-sm font-medium text-slate-500">Overall: --</span>
                 </div>
                 
                 <div className="bg-white border border-slate-200 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden">

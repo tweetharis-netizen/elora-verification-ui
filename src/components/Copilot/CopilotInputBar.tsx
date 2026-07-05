@@ -8,10 +8,7 @@ import { useDemoState } from '../../contexts/DemoContext';
 import { AuthGateModal } from '../auth/AuthGateModal';
 
 const availableContexts = [
-  { id: 'workspace', label: 'workspace', type: 'global', icon: 'Globe' },
-  { id: 'bio-plastics', label: 'Bio-Plastics Research Draft', type: 'doc', icon: 'FileText' },
-  { id: 'physics-lab', label: 'Physics Lab Report', type: 'doc', icon: 'FileText' },
-  { id: 'chem-101', label: 'Chemistry 101 Syllabus', type: 'class', icon: 'BookOpen' }
+  { id: 'workspace', label: 'workspace', type: 'global', icon: 'Globe' }
 ];
 
 export const CopilotInputBar: React.FC<{
@@ -246,16 +243,7 @@ export const CopilotInputBar: React.FC<{
                                     Attach from Work Studio
                                 </div>
                                 <div className="p-1 flex flex-col">
-                                    {['Bio-Plastics Research Draft', 'Physics Lab Report', 'Project Brainstorming'].map(doc => (
-                                        <button
-                                            key={doc}
-                                            onClick={() => { setAttachedDoc(doc); setIsAttachMenuOpen(false); }}
-                                            className="flex items-center gap-2 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 rounded-lg text-left transition-colors"
-                                        >
-                                            <FileText className="w-4 h-4 text-slate-400"/>
-                                            <span className="truncate">{doc}</span>
-                                        </button>
-                                    ))}
+                                    {/* Removed mock documents */}
                                 </div>
                             </div>
                         )}

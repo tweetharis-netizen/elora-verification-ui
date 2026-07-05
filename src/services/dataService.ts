@@ -7,7 +7,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { CurrentUser } from '../auth/AuthContext';
-import * as mockData from './mockData';
 import {
     demoClassroomAssignments,
     demoClassroomPractices,
@@ -1472,13 +1471,13 @@ export const getUpcomingAssignments = async (): Promise<any[]> => {
 };
 
 export const getRecentActivities = () =>
-    Promise.resolve(mockData.activities);
+    Promise.resolve([]);
 
 export const getLeaderboardData = () =>
-    Promise.resolve(mockData.leaderboard);
+    Promise.resolve([]);
 
 export const getTeacherProfile = () =>
-    Promise.resolve(mockData.teacher);
+    Promise.resolve({ name: "Mr. Davis", lastActive: "October 12th", greetingSuffix: "Good afternoon" });
 
 // ── Mission Builder API ───────────────────────────────────────────────────────
 

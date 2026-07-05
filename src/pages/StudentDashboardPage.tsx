@@ -1620,7 +1620,7 @@ export default function StudentDashboardPage({
                                                                                     <div className="flex items-center gap-1.5">
                                                                                         <span className="text-[15px] font-semibold text-[#68507B]">
                                                                                             {/* Demo score fallback if none exists */}
-                                                                                            {isDemo ? (cls.id === 'demo-class-1' ? '42%' : '85%') : '--'}
+                                                                                            {isDemo ? (cls.id === 'demo-class-1' ? '42%' : '--') : '--'}
                                                                                         </span>
                                                                                         <TrendingUp size={12} className={cls.id === 'demo-class-1' ? 'text-orange-400' : 'text-emerald-400'} />
                                                                                     </div>

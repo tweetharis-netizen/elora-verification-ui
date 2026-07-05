@@ -573,12 +573,9 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     const [serviceNotice, setServiceNotice] = useState<string | null>(null);
 
     // ── Assignment Creation State ──
-    const [assignments, setAssignments] = useState([
-        { id: '1', title: 'Introduction to Bio-Plastics', class: 'Chemistry 101', due: 'Tomorrow', difficulty: 'Foundational', xp: 50 },
-        { id: '2', title: 'Ethics in AI Development', class: 'Computer Science', due: 'Next Week', difficulty: 'Advanced', xp: 500 }
-    ]);
+    const [assignments, setAssignments] = useState<any[]>([]);
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-    const [createTargetClass, setCreateTargetClass] = useState('Chemistry 101');
+    const [createTargetClass, setCreateTargetClass] = useState('');
     const [createObjective, setCreateObjective] = useState('');
 
     const closeCreateModal = () => {
@@ -1021,11 +1018,8 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
             if (localStorage.getItem('elora_auth_bypass') === 'true') {
                 setTeacherName(currentUser?.preferredName || currentUser?.name || 'Teacher');
-                setStats([
-                    { id: '1', label: 'Student Engagement', value: '85%', trend: 'up', trendValue: '+2% this week', icon: 'trending-up', status: 'neutral' },
-                    { id: '2', label: 'Average Score', value: '78%', trend: 'down', trendValue: '-1% this week', icon: 'bar-chart', status: 'warning' }
-                ] as any[]);
-                setMyClasses([{ id: 'mock-class-1', name: 'Period 1: Algebra', studentsCount: 28, subject: 'Math', grade: '9th' } as any]);
+                setStats([]);
+                setMyClasses([]);
                 setUpcomingAssignments([]);
                 setInsights([]);
                 setAvailablePacks([]);

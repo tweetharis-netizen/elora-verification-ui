@@ -565,17 +565,20 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     }, [fallbackName]);
     const displayName = teacherName;
     const [stats, setStats] = useState<dataService.TeacherStat[]>([]);
-    const { data: rosterTeacherClasses, refetch: refetchTeacherClasses, addClass } = useTeacherClasses();
-    const myClasses = rosterTeacherClasses;
+    const [myClasses, setMyClasses] = useState<dataService.TeacherClass[]>([]);
+    const { data: rosterTeacherClasses, refetch: refetchTeacherClasses } = useTeacherClasses();
     const [upcomingAssignments, setUpcomingAssignments] = useState<DisplayAssignment[]>([]);
-    const assignments: any[] = [];
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [serviceNotice, setServiceNotice] = useState<string | null>(null);
 
     // ── Assignment Creation State ──
+    const [assignments, setAssignments] = useState([
+        { id: '1', title: 'Introduction to Bio-Plastics', class: 'Chemistry 101', due: 'Tomorrow', difficulty: 'Foundational', xp: 50 },
+        { id: '2', title: 'Ethics in AI Development', class: 'Computer Science', due: 'Next Week', difficulty: 'Advanced', xp: 500 }
+    ]);
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-    const [createTargetClass, setCreateTargetClass] = useState('');
+    const [createTargetClass, setCreateTargetClass] = useState('Chemistry 101');
     const [createObjective, setCreateObjective] = useState('');
 
     const closeCreateModal = () => {
@@ -662,6 +665,9 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     const [loadingResults, setLoadingResults] = useState(false);
     const [availablePacks, setAvailablePacks] = useState<Partial<dataService.GamePack>[]>([]);
 
+    useEffect(() => {
+        setMyClasses(rosterTeacherClasses);
+    }, [rosterTeacherClasses]);
 
     // ── Drill Down State ──
     const assignmentsSectionRef = React.useRef<HTMLElement>(null);
@@ -784,8 +790,26 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         setCreatingClass(true);
         setCreateClassError(null);
         try {
-            const newClass = await dataService.createTeacherClass(newClassName, newClassSubject, newClassSchedule || undefined);
-            addClass(newClass);
+            const newClass = { 
+                id: `local-${Date.now()}`, 
+                name: newClassName,
+                subject: newClassSubject,
+                time: newClassSchedule || '',
+                description: '', 
+                studentsCount: 0,
+                nextTopic: 'Intro',
+                status: 'Active',
+                statusMsg: 'Active',
+                joinCode: Math.random().toString(36).substring(2, 8).toUpperCase(),
+                activeAssignments: 0,
+                averageScore: null,
+                themeColor: 'teal'
+            };
+            const existing = JSON.parse(localStorage.getItem('elora_classes') || '[]');
+            const updated = [...existing, newClass];
+            localStorage.setItem('elora_classes', JSON.stringify(updated));
+            window.dispatchEvent(new Event('elora_classes_updated'));
+            
             setShowCreateClass(false);
             setNewClassName('');
             setNewClassSubject('');
@@ -987,7 +1011,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 dataService.getMyClasses()
             ]);
 
-            await refetchTeacherClasses();
+            // setMyClasses(c);
             setUpcomingAssignments(
                 a.map((asgn) => ({
                     id: asgn.id,
@@ -1019,7 +1043,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                     { id: '1', label: 'Student Engagement', value: '85%', trend: 'up', trendValue: '+2% this week', icon: 'trending-up', status: 'neutral' },
                     { id: '2', label: 'Average Score', value: '78%', trend: 'down', trendValue: '-1% this week', icon: 'bar-chart', status: 'warning' }
                 ] as any[]);
-                // myClasses is driven reactively from useTeacherClasses hook
+                // setMyClasses([{ id: 'mock-class-1', name: 'Period 1: Algebra', studentsCount: 28, subject: 'Math', grade: '9th' } as any]);
                 setUpcomingAssignments([]);
                 setInsights([]);
                 setAvailablePacks([]);
@@ -1051,7 +1075,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 ]);
 
                 setStats(realStats || []);
-                // myClasses is driven reactively from useTeacherClasses hook
+                // setMyClasses(realClasses || []);
                 setUpcomingAssignments((realAssignments || []).map((a: any) => ({
                     id: a.id,
                     title: a.title,
@@ -1075,7 +1099,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
             } catch (err) {
                 console.warn("Failed to fetch real data from Supabase", err);
                 setStats([]);
-                // myClasses is driven reactively from useTeacherClasses hook
+                // setMyClasses([]);
                 setUpcomingAssignments([]);
                 setInsights([]);
                 setAvailablePacks([]);
@@ -1942,6 +1966,32 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                         {/* ── Active View Content ── */}
                         {activeTab === 'dashboard' ? (
                             <div className="space-y-4">
+                                {!loading && myClasses.length === 0 ? (
+                                    <div className="flex flex-col items-center justify-center py-20 px-4 bg-white/50 backdrop-blur border border-slate-200 rounded-2xl p-12 text-center shadow-sm relative overflow-hidden mt-6">
+                                        <div className="absolute inset-0 bg-[url('/noise.png')] opacity-5 mix-blend-overlay"></div>
+                                        <div className="relative z-10 max-w-lg mx-auto flex flex-col items-center">
+                                            <div className="w-20 h-20 bg-teal-500/10 border border-teal-500/20 rounded-2xl rotate-3 flex items-center justify-center mb-8 shadow-sm">
+                                                <div className="w-16 h-16 bg-white rounded-xl -rotate-6 flex items-center justify-center shadow-md">
+                                                    <Sparkles className="w-8 h-8 text-teal-600" />
+                                                </div>
+                                            </div>
+                                            <h2 className="text-[2rem] font-serif tracking-tight text-slate-900 mb-4 leading-tight">
+                                                A blank canvas.
+                                            </h2>
+                                            <p className="text-slate-500 mb-10 text-[15px] max-w-md">
+                                                We haven't found any active classes yet. Summon Elora to instantly scaffold your curriculum, draft assignments, and set up your term.
+                                            </p>
+                                            <button 
+                                                className="px-6 py-3.5 bg-slate-900 text-white rounded-xl font-medium shadow-md hover:bg-slate-800 transition-all active:scale-95 flex items-center gap-2"
+                                                onClick={() => { /* Handled by global FAB now */ }}
+                                            >
+                                                <Sparkles size={18} className="text-teal-400" />
+                                                Summon Elora
+                                            </button>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <>
                                         {/* ── [Row 0] Hero & Quick Pulse ── */}
                                         <div className="bg-[#2D6A6A] rounded-3xl px-5 md:px-6 py-5 md:py-6 relative overflow-hidden shadow-lg border border-[#2D6A6A] min-h-[180px]">
                                             <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-white/5 rounded-full -translate-y-1/2 translate-x-1/4 blur-3xl opacity-40" />
@@ -2018,33 +2068,29 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                                     <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Students needing support</p>
                                                                     <div className="mt-2 flex items-center gap-2">
                                                                         <span className="text-[40px] leading-none font-semibold text-teal-700 tabular-nums">
-                                                                            {myClasses.length === 0 ? '0' : classHealth.studentsNeedingSupport}
+                                                                            {classHealth.studentsNeedingSupport}
                                                                         </span>
-                                                                        {myClasses.length > 0 && (
-                                                                            <div className="flex -space-x-2">
-                                                                                {(classHealth.supportInitials ?? []).map((initials) => (
-                                                                                    <span
-                                                                                        key={initials}
-                                                                                        className="w-6 h-6 rounded-full border border-white dark:border-zinc-700 bg-teal-500/10 dark:bg-zinc-800 text-teal-700 dark:text-teal-400 text-[10px] font-medium inline-flex items-center justify-center"
-                                                                                    >
-                                                                                        {initials}
-                                                                                    </span>
-                                                                                ))}
-                                                                            </div>
-                                                                        )}
+                                                                        <div className="flex -space-x-2">
+                                                                            {(classHealth.supportInitials ?? []).map((initials) => (
+                                                                                <span
+                                                                                    key={initials}
+                                                                                    className="w-6 h-6 rounded-full border border-white dark:border-zinc-700 bg-teal-500/10 dark:bg-zinc-800 text-teal-700 dark:text-teal-400 text-[10px] font-medium inline-flex items-center justify-center"
+                                                                                >
+                                                                                    {initials}
+                                                                                </span>
+                                                                            ))}
+                                                                        </div>
                                                                         <span className="px-2 py-1 rounded-full bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-400 border border-teal-200 dark:border-teal-800/50 text-xs font-semibold">
                                                                             Priority
                                                                         </span>
                                                                     </div>
                                                                 </div>
                                                             </div>
-                                                            {myClasses.length === 0 ? (
-                                                                <p className="mt-3 text-sm text-slate-600">No classes tracked yet.</p>
-                                                            ) : classHealth.studentsNeedingSupport === 0 ? (
+                                                            {classHealth.studentsNeedingSupport === 0 && (
                                                                 <p className="mt-3 text-sm text-slate-600">All tracked students are currently on track.</p>
-                                                            ) : null}
+                                                            )}
                                                         </div>
-                                                        {myClasses.length > 0 && classHealth.studentsNeedingSupport > 0 && (
+                                                        {classHealth.studentsNeedingSupport > 0 && (
                                                             <button
                                                                 onClick={() => handleDrillDown({ statusFilter: 'needs_attention', classFilter: classHealth.className })}
                                                                 className="w-full border-t border-teal-100 dark:border-zinc-800 py-3 text-sm font-semibold text-teal-700 dark:text-teal-400 hover:bg-teal-50/50 dark:hover:bg-zinc-800/50 transition-colors"
@@ -2057,17 +2103,17 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     <DashboardCard variant="canonical" bodyClassName="p-3.5">
                                                         <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Class status</p>
                                                         <div className="mt-2">
-                                                            <StatusBadge status={myClasses.length === 0 ? 'No Classes' : classHealth.status} />
+                                                            <StatusBadge status={classHealth.status} />
                                                         </div>
-                                                        <p className="mt-2 text-sm text-slate-600">{myClasses.length === 0 ? '--' : classHealth.className}</p>
+                                                        <p className="mt-2 text-sm text-slate-600">{classHealth.className}</p>
                                                     </DashboardCard>
 
                                                     <DashboardCard variant="canonical" className="sm:col-span-2" bodyClassName="p-3.5">
                                                         <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Top struggle topic</p>
                                                         <p className="mt-2 text-base font-semibold text-slate-900">
-                                                            {myClasses.length === 0 ? '--' : (classHealth.topStruggleTopic ?? 'No major topic risk')}
+                                                            {classHealth.topStruggleTopic ?? 'No major topic risk'}
                                                         </p>
-                                                        <p className="mt-1 text-xs text-slate-500">{myClasses.length === 0 ? 'No data available' : '14 of 32 students scoring below 50%'}</p>
+                                                        <p className="mt-1 text-xs text-slate-500">14 of 32 students scoring below 50%</p>
                                                     </DashboardCard>
                                                 </div>
 
@@ -2075,28 +2121,28 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     <StatCard
                                                         icon={<BookOpen className="text-teal-600" size={20} />}
                                                         label={classesTodayStat?.label ?? 'Classes Today'}
-                                                        value={loading ? '…' : myClasses.length === 0 ? '0' : (classesTodayStat?.value ?? '—')}
+                                                        value={loading ? '…' : classesTodayStat?.value ?? '—'}
                                                         trendValue={classesTodayStat?.trendValue}
                                                         status={classesTodayStat?.status}
                                                     />
                                                     <StatCard
                                                         icon={<Users className="text-teal-600" size={20} />}
                                                         label={studentsStat?.label ?? 'Active Students'}
-                                                        value={loading ? '…' : myClasses.length === 0 ? '0' : (studentsStat?.value ?? '—')}
+                                                        value={loading ? '…' : studentsStat?.value ?? '—'}
                                                         trendValue={studentsStat?.trendValue}
                                                         status={studentsStat?.status}
                                                     />
                                                     <StatCard
                                                         icon={<Clock className="text-orange-500" size={20} />}
                                                         label={gradingStat?.label ?? 'Pending Grading'}
-                                                        value={loading ? '…' : myClasses.length === 0 ? '0' : (gradingStat?.value ?? '—')}
+                                                        value={loading ? '…' : gradingStat?.value ?? '—'}
                                                         trendValue={gradingStat?.trendValue}
                                                         status={gradingStat?.status}
                                                     />
                                                     <StatCard
                                                         icon={<TrendingUp className="text-teal-600" size={20} />}
                                                         label={avgScoreStat?.label ?? 'Average Score'}
-                                                        value={loading ? '…' : myClasses.length === 0 ? '--' : (avgScoreStat?.value ?? '—')}
+                                                        value={loading ? '…' : avgScoreStat?.value ?? '—'}
                                                         trendValue={avgScoreStat?.trendValue}
                                                         status={avgScoreStat?.status}
                                                     />
@@ -2431,6 +2477,8 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                 {/* Quick Actions (below fold) - Removed per request */}
 
                                 {/* AI Generation Panel (toggled) */}
+                                    </>
+                                )}
                             </div>) : activeTab === 'classes' ? (
                                 <div id="classes-section" className="flex flex-col gap-6">
                                     <div className="flex items-center justify-between mb-2">
@@ -3349,13 +3397,13 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                     onChange={e => setCreateTargetClass(e.target.value)}
                                     className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-shadow"
                                 >
-                                    {myClasses.length === 0 ? (
-                                        <option disabled value="">No classes yet</option>
-                                    ) : (
-                                        myClasses.map((cls) => (
-                                            <option key={cls.id} value={cls.name}>{cls.name}</option>
-                                        ))
-                                    )}
+                                    <option value="Chemistry 101">Chemistry 101</option>
+                                    <option value="Physics Advanced">Physics Advanced</option>
+                                    <option value="Biology 201">Biology 201</option>
+                                    <option value="Mathematics">Mathematics</option>
+                                    {myClasses.map((cls) => (
+                                        <option key={cls.id} value={cls.name}>{cls.name}</option>
+                                    ))}
                                 </select>
                             </div>
                             <div>

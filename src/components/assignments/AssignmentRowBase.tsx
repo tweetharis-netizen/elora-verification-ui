@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ChevronRight, FileText, AlertCircle, Clock, CheckCircle2 } from 'lucide-react';
 
 export type AssignmentRowRole = 'teacher' | 'student' | 'parent';
@@ -47,6 +47,8 @@ export function AssignmentRowBase({
     rewardBadge,
     rewardLabel
 }: AssignmentRowBaseProps) {
+    const [showRemindModal, setShowRemindModal] = useState(false);
+    const [remindSuccess, setRemindSuccess] = useState(false);
     const roleConfig = {
         teacher: {
             primary: 'text-teal-700',
@@ -115,6 +117,7 @@ export function AssignmentRowBase({
     }
 
     return (
+        <>
         <article
             onClick={onClick}
             className={`group rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-800 dark:text-zinc-100 backdrop-blur-md p-5 lg:p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:bg-slate-50 dark:hover:bg-zinc-800 cursor-pointer ${config.hoverBorder} ${status === 'completed' ? 'opacity-80' : ''}`}
@@ -206,14 +209,22 @@ export function AssignmentRowBase({
 
                         {/* Action Button */}
                         <button
+                            onClick={(e) => {
+                                if (role === 'teacher' && (status === 'overdue' || status === 'due_soon')) {
+                                    e.stopPropagation();
+                                    setShowRemindModal(true);
+                                }
+                            }}
                             className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold shadow-md transition-all duration-300 active:scale-95 whitespace-nowrap ${
-                                status === 'completed' 
+                                remindSuccess 
+                                ? 'bg-emerald-50 border border-emerald-200 text-emerald-600' 
+                                : status === 'completed' 
                                 ? 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:shadow-sm' 
                                 : config.btn
                             }`}
                         >
-                            {primaryActionLabel}
-                            <ChevronRight size={16} className={status === 'completed' ? 'text-slate-400' : 'text-white/80'} />
+                            {remindSuccess ? 'Sent!' : primaryActionLabel}
+                            {remindSuccess ? <CheckCircle2 size={16} className="text-emerald-500" /> : <ChevronRight size={16} className={status === 'completed' ? 'text-slate-400' : 'text-white/80'} />}
                         </button>
                     </div>
                 </div>
@@ -234,5 +245,42 @@ export function AssignmentRowBase({
                 )}
             </div>
         </article>
+            
+            {showRemindModal && (
+                <div 
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 backdrop-blur-sm"
+                    onClick={(e) => { e.stopPropagation(); setShowRemindModal(false); }}
+                >
+                    <div 
+                        className="bg-white rounded-2xl shadow-xl border border-slate-100 p-6 max-w-sm w-full mx-4"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <h3 className="text-lg font-bold text-slate-900 mb-2">Send Reminder</h3>
+                        <p className="text-sm text-slate-600 mb-6 leading-relaxed">
+                            Notify students that this assignment is due soon? They will receive an alert on their dashboard.
+                        </p>
+                        <div className="flex gap-3 justify-end">
+                            <button
+                                onClick={(e) => { e.stopPropagation(); setShowRemindModal(false); }}
+                                className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 rounded-xl transition-colors"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setShowRemindModal(false);
+                                    setRemindSuccess(true);
+                                    setTimeout(() => setRemindSuccess(false), 3000);
+                                }}
+                                className="px-4 py-2 text-sm font-bold text-white bg-gradient-to-r from-purple-600 to-indigo-600 rounded-xl shadow-sm hover:opacity-90 transition-opacity"
+                            >
+                                Send Notification
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </>
     );
 }

@@ -2030,29 +2030,33 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                                     <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Students needing support</p>
                                                                     <div className="mt-2 flex items-center gap-2">
                                                                         <span className="text-[40px] leading-none font-semibold text-teal-700 tabular-nums">
-                                                                            {classHealth.studentsNeedingSupport}
+                                                                            {myClasses.length === 0 ? '0' : classHealth.studentsNeedingSupport}
                                                                         </span>
-                                                                        <div className="flex -space-x-2">
-                                                                            {(classHealth.supportInitials ?? []).map((initials) => (
-                                                                                <span
-                                                                                    key={initials}
-                                                                                    className="w-6 h-6 rounded-full border border-white dark:border-zinc-700 bg-teal-500/10 dark:bg-zinc-800 text-teal-700 dark:text-teal-400 text-[10px] font-medium inline-flex items-center justify-center"
-                                                                                >
-                                                                                    {initials}
-                                                                                </span>
-                                                                            ))}
-                                                                        </div>
+                                                                        {myClasses.length > 0 && (
+                                                                            <div className="flex -space-x-2">
+                                                                                {(classHealth.supportInitials ?? []).map((initials) => (
+                                                                                    <span
+                                                                                        key={initials}
+                                                                                        className="w-6 h-6 rounded-full border border-white dark:border-zinc-700 bg-teal-500/10 dark:bg-zinc-800 text-teal-700 dark:text-teal-400 text-[10px] font-medium inline-flex items-center justify-center"
+                                                                                    >
+                                                                                        {initials}
+                                                                                    </span>
+                                                                                ))}
+                                                                            </div>
+                                                                        )}
                                                                         <span className="px-2 py-1 rounded-full bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-400 border border-teal-200 dark:border-teal-800/50 text-xs font-semibold">
                                                                             Priority
                                                                         </span>
                                                                     </div>
                                                                 </div>
                                                             </div>
-                                                            {classHealth.studentsNeedingSupport === 0 && (
+                                                            {myClasses.length === 0 ? (
+                                                                <p className="mt-3 text-sm text-slate-600">No classes tracked yet.</p>
+                                                            ) : classHealth.studentsNeedingSupport === 0 ? (
                                                                 <p className="mt-3 text-sm text-slate-600">All tracked students are currently on track.</p>
-                                                            )}
+                                                            ) : null}
                                                         </div>
-                                                        {classHealth.studentsNeedingSupport > 0 && (
+                                                        {myClasses.length > 0 && classHealth.studentsNeedingSupport > 0 && (
                                                             <button
                                                                 onClick={() => handleDrillDown({ statusFilter: 'needs_attention', classFilter: classHealth.className })}
                                                                 className="w-full border-t border-teal-100 dark:border-zinc-800 py-3 text-sm font-semibold text-teal-700 dark:text-teal-400 hover:bg-teal-50/50 dark:hover:bg-zinc-800/50 transition-colors"
@@ -2065,17 +2069,17 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     <DashboardCard variant="canonical" bodyClassName="p-3.5">
                                                         <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Class status</p>
                                                         <div className="mt-2">
-                                                            <StatusBadge status={classHealth.status} />
+                                                            <StatusBadge status={myClasses.length === 0 ? 'No Classes' : classHealth.status} />
                                                         </div>
-                                                        <p className="mt-2 text-sm text-slate-600">{classHealth.className}</p>
+                                                        <p className="mt-2 text-sm text-slate-600">{myClasses.length === 0 ? '--' : classHealth.className}</p>
                                                     </DashboardCard>
 
                                                     <DashboardCard variant="canonical" className="sm:col-span-2" bodyClassName="p-3.5">
                                                         <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Top struggle topic</p>
                                                         <p className="mt-2 text-base font-semibold text-slate-900">
-                                                            {classHealth.topStruggleTopic ?? 'No major topic risk'}
+                                                            {myClasses.length === 0 ? '--' : (classHealth.topStruggleTopic ?? 'No major topic risk')}
                                                         </p>
-                                                        <p className="mt-1 text-xs text-slate-500">14 of 32 students scoring below 50%</p>
+                                                        <p className="mt-1 text-xs text-slate-500">{myClasses.length === 0 ? 'No data available' : '14 of 32 students scoring below 50%'}</p>
                                                     </DashboardCard>
                                                 </div>
 
@@ -2083,28 +2087,28 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     <StatCard
                                                         icon={<BookOpen className="text-teal-600" size={20} />}
                                                         label={classesTodayStat?.label ?? 'Classes Today'}
-                                                        value={loading ? '…' : classesTodayStat?.value ?? '—'}
+                                                        value={loading ? '…' : myClasses.length === 0 ? '0' : (classesTodayStat?.value ?? '—')}
                                                         trendValue={classesTodayStat?.trendValue}
                                                         status={classesTodayStat?.status}
                                                     />
                                                     <StatCard
                                                         icon={<Users className="text-teal-600" size={20} />}
                                                         label={studentsStat?.label ?? 'Active Students'}
-                                                        value={loading ? '…' : studentsStat?.value ?? '—'}
+                                                        value={loading ? '…' : myClasses.length === 0 ? '0' : (studentsStat?.value ?? '—')}
                                                         trendValue={studentsStat?.trendValue}
                                                         status={studentsStat?.status}
                                                     />
                                                     <StatCard
                                                         icon={<Clock className="text-orange-500" size={20} />}
                                                         label={gradingStat?.label ?? 'Pending Grading'}
-                                                        value={loading ? '…' : gradingStat?.value ?? '—'}
+                                                        value={loading ? '…' : myClasses.length === 0 ? '0' : (gradingStat?.value ?? '—')}
                                                         trendValue={gradingStat?.trendValue}
                                                         status={gradingStat?.status}
                                                     />
                                                     <StatCard
                                                         icon={<TrendingUp className="text-teal-600" size={20} />}
                                                         label={avgScoreStat?.label ?? 'Average Score'}
-                                                        value={loading ? '…' : avgScoreStat?.value ?? '—'}
+                                                        value={loading ? '…' : myClasses.length === 0 ? '--' : (avgScoreStat?.value ?? '—')}
                                                         trendValue={avgScoreStat?.trendValue}
                                                         status={avgScoreStat?.status}
                                                     />

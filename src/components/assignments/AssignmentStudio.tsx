@@ -61,10 +61,16 @@ export const AssignmentStudio: React.FC<AssignmentStudioProps> = ({ classes, onG
                     onChange={e => setClassId(e.target.value)}
                     className="border border-neutral-200 px-3 py-2 text-xs font-mono text-neutral-800 focus:outline-none focus:border-neutral-400 bg-white min-w-[180px] cursor-pointer"
                 >
-                    <option value="" disabled>Target Class</option>
-                    {classes.map(c => (
-                        <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
+                    {classes.length === 0 ? (
+                        <option disabled>No classes yet</option>
+                    ) : (
+                        <>
+                            <option value="" disabled>Target Class</option>
+                            {classes.map(c => (
+                                <option key={c.id} value={c.id}>{c.name}</option>
+                            ))}
+                        </>
+                    )}
                 </select>
                 <button
                     onClick={handleSynthesize}

@@ -57,6 +57,29 @@ export function useTeacherClasses(): TeacherClassesResult {
     void fetchClasses();
   }, [fetchClasses]);
 
+  useEffect(() => {
+    const handleStorageChange = () => {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) {
+          setData(JSON.parse(stored));
+        } else {
+          setData([]);
+        }
+      } catch (err) {
+        console.error('Failed to parse classes from storage', err);
+      }
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    window.addEventListener('elora_classes_updated', handleStorageChange);
+
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('elora_classes_updated', handleStorageChange);
+    };
+  }, []);
+
   const addClass = useCallback((cls: Omit<TeacherClass, 'id'>) => {
     const newClass: TeacherClass = {
       ...cls,
@@ -65,6 +88,7 @@ export function useTeacherClasses(): TeacherClassesResult {
     setData(prev => {
       const next = [...prev, newClass];
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      window.dispatchEvent(new Event('elora_classes_updated'));
       return next;
     });
   }, []);
@@ -73,6 +97,7 @@ export function useTeacherClasses(): TeacherClassesResult {
     setData(prev => {
       const next = prev.map(c => c.id === id ? { ...c, ...updates } : c);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      window.dispatchEvent(new Event('elora_classes_updated'));
       return next;
     });
   }, []);
@@ -81,6 +106,7 @@ export function useTeacherClasses(): TeacherClassesResult {
     setData(prev => {
       const next = prev.filter(c => c.id !== id);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      window.dispatchEvent(new Event('elora_classes_updated'));
       return next;
     });
   }, []);

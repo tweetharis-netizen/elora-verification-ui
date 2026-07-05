@@ -87,14 +87,6 @@ import { useSidebarState } from '../hooks/useSidebarState';
 import { useAuthGate } from '../hooks/useAuthGate';
 import { AuthGateModal } from '../components/auth/AuthGateModal';
 import { SignOutModal } from '../components/auth/SignOutModal';
-import { useStudentClasses } from '../hooks/useStudentClasses';
-import {
-    demoStudentData,
-    demoStudentStreak,
-    demoGameSessions,
-    demoStudentNudges,
-    demoStudentClasses
-} from '../demo/demoStudentScenarioA';
 import { RankBadge } from '../components/student/RankBadge';
 import { ScheduleTracker } from '../components/dashboard/ScheduleTracker';
 import { FocusRunway } from '../components/quests/FocusRunway';
@@ -234,7 +226,6 @@ export default function StudentDashboardPage({
     const [activeTab, setActiveTab] = useState<'dashboard' | 'assignments' | 'classes' | 'settings' | 'library'>(initialTab);
     const [activeClassFilter, setActiveClassFilter] = useState<string | null>(null);
     const [assignmentStatusFilter, setAssignmentStatusFilter] = useState<'all' | 'overdue' | 'in_progress' | 'not_started' | 'completed'>('all');
-    const { data: rosterStudentClasses, refetch: refetchStudentClasses } = useStudentClasses();
     const [isSignOutOpen, setIsSignOutOpen] = useState(false);
     const [activeDocumentId, setActiveDocumentId] = useState<string | null>(null);
 
@@ -507,88 +498,68 @@ export default function StudentDashboardPage({
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
-        const fetchData = async () => {
+        const loadFromLocalStorage = () => {
             try {
                 setLoading(true);
-                if (isDemo) {
-                    const insights = await dataService.getUserInsights().catch(() => []);
-                    setAssignments(demoStudentData.assignments);
-                    setRecentPerformance(demoStudentData.recentPerformance);
-                    setStreakData(demoStudentStreak);
-                    setGameSessions(demoGameSessions);
-                    setNudges(demoStudentNudges);
-                    setStudentClasses(demoStudentClasses);
-                    setUserInsights(insights);
-                    const quests = await dataService.getPrismQuests().catch(() => []);
-                    dataService.fetchRemediationBundles()
-                        .then(bundles => setFocusBundles(bundles.filter(b => b.status === 'dispatched')))
-                        .catch(e => console.error(e));
-                    setPrismQuests(quests);
-                    setLoading(false);
-                    return;
-                }
-                const [studentData, sessions, streak, nudgesData, insightsData, remediationData, questsData] = await Promise.all([
-                    dataService.getStudentAssignments(),
-                    dataService.getStudentGameSessions(),
-                    dataService.getStudentStreak(),
-                    dataService.getStudentNudges(),
-                    dataService.getUserInsights().catch(() => []),
-                    dataService.fetchRemediationBundles().catch(() => []),
-                    dataService.getPrismQuests().catch(() => [])
-                ]);
-                setAssignments(studentData.assignments);
-                setRecentPerformance(studentData.recentPerformance);
-                setGameSessions(sessions);
-                setStreakData(streak);
-                setNudges(nudgesData);
-                setUserInsights(insightsData);
-                setFocusBundles((remediationData as dataService.RemediationBundle[] ?? []).filter(b => b.status === 'dispatched'));
-                setPrismQuests(questsData);
-            } catch (err: any) {
-                console.warn('Student API unavailable, showing empty state:', err);
-                setAssignments([]);
+                const rawClasses = localStorage.getItem('elora_classes');
+                const classes = rawClasses ? JSON.parse(rawClasses) : [];
+                const mappedClasses: dataService.StudentClass[] = classes.map((c: any) => ({
+                    id: c.id,
+                    name: c.name,
+                    subject: c.subject || 'General',
+                    teacherName: c.teacherName || 'Teacher',
+                    joinCode: '',
+                    enrolledAt: new Date().toISOString()
+                }));
+                setStudentClasses(mappedClasses);
+
+                const rawAssignments = localStorage.getItem('elora_assignments');
+                const localAssignments = rawAssignments ? JSON.parse(rawAssignments) : [];
+                const mappedAssignments: dataService.StudentAssignment[] = localAssignments.map((a: any) => ({
+                    id: a.id,
+                    title: a.title,
+                    status: a.status || 'not_started',
+                    dueDate: a.dueDate || null,
+                    type: a.type || 'ASSIGNMENT',
+                    classroomId: a.targetClassId,
+                    className: mappedClasses.find(c => c.id === a.targetClassId)?.name || 'General',
+                    gamePackId: a.gamePackId || 'practice-general',
+                }));
+                setAssignments(mappedAssignments);
                 setRecentPerformance({ scores: [], weakTopics: [] });
-                setStreakData(null);
                 setGameSessions([]);
                 setNudges([]);
-                setStudentClasses([]);
                 setUserInsights([]);
                 setFocusBundles([]);
+                setPrismQuests([]);
+            } catch (err: any) {
+                console.warn('Failed to parse local storage', err);
+                setAssignments([]);
+                setStudentClasses([]);
             } finally {
                 setLoading(false);
             }
         };
-        fetchData();
-    }, [isDemo]);
+
+        loadFromLocalStorage();
+        window.addEventListener('elora_classes_updated', loadFromLocalStorage);
+        window.addEventListener('elora_assignments_updated', loadFromLocalStorage);
+        return () => {
+            window.removeEventListener('elora_classes_updated', loadFromLocalStorage);
+            window.removeEventListener('elora_assignments_updated', loadFromLocalStorage);
+        };
+    }, []);
 
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState<StatusFilterOption>('all');
     const [typeFilter, setTypeFilter] = useState<TypeFilterOption>('all');
-
-    useEffect(() => {
-        if (isDemo) {
-            setStudentClasses(demoStudentClasses);
-            return;
-        }
-
-        const mappedClasses: dataService.StudentClass[] = rosterStudentClasses.map((classItem) => ({
-            id: classItem.id,
-            name: classItem.name,
-            subject: classItem.subject ?? 'General',
-            teacherName: classItem.teacherName ?? 'Teacher',
-            joinCode: '',
-            enrolledAt: '',
-        }));
-
-        setStudentClasses(mappedClasses);
-    }, [isDemo, rosterStudentClasses]);
 
     // Add polling for nudges to ensure parent sends appear immediately in UI
     useEffect(() => {
         const interval = setInterval(async () => {
             try {
                 if (isDemo) {
-                    setNudges([...demoStudentNudges]);
+                    setNudges([]);
                 } else {
                     const nudgesData = await dataService.getStudentNudges();
                     setNudges(nudgesData);
@@ -720,10 +691,6 @@ export default function StudentDashboardPage({
         try {
             const result = await dataService.joinStudentClass(joinCode.trim());
             const joinedClassName = result?.classroom?.name ?? 'class';
-            // Immediately sync dashboard state
-            const studentData = await dataService.getStudentAssignments();
-            setAssignments(studentData.assignments);
-            await refetchStudentClasses();
             // Show success pill, then close after 2s
             setJoinCode('');
             setJoinSuccess(`Successfully joined ${joinedClassName}!`);
@@ -1006,7 +973,7 @@ export default function StudentDashboardPage({
     const performanceSummary = {
         topicsMastered: completedAssignments.length,
         xpReward: isDemo ? 12450 : 0,
-        weeklyRank: isDemo ? demoStudentData.rank : 'Bronze 1',
+        weeklyRank: 'Bronze 1',
         streak: streakData?.streakWeeks ?? 0
     };
 

@@ -906,14 +906,16 @@ export const buildSystemPrompt = ({
       metaLines.push(
         'CONTEXT PROTOCOL: You are assisting a teacher. You have been provided with the context of their currently selected class.' +
         ' If the teacher asks a question that requires information about the class or students that is NOT in your provided context,' +
-        ' YOU MUST NOT HALLUCINATE OR GUESS. Instead, honestly state that you do not have that specific information and ask the teacher to clarify or provide more details.'
+        ' YOU MUST NOT HALLUCINATE OR GUESS. Instead, honestly state that you do not have that specific information and ask the teacher to clarify or provide more details.' +
+        ' If the Student Count is 0, remind the teacher to invite students first, but offer to help them draft hypothetical lesson plans or syllabus materials in the meantime.'
       );
     } else if (role === 'teacher') {
       // No class selected — remind the model it has no specific class data
       metaLines.push(
         'CONTEXT PROTOCOL: You are assisting a teacher. No specific class is currently selected.' +
         ' If the teacher asks a question that requires class-specific or student-specific information that is NOT in your provided context,' +
-        ' YOU MUST NOT HALLUCINATE OR GUESS. Instead, honestly state that you do not have that specific information and ask the teacher to select a class or provide more details.'
+        ' YOU MUST NOT HALLUCINATE OR GUESS. Instead, honestly state that you do not have that specific information and ask the teacher to select a class or provide more details.' +
+        ' If the Student Count is 0, remind the teacher to invite students first, but offer to help them draft hypothetical lesson plans or syllabus materials in the meantime.'
       );
     }
   }

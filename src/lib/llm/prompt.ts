@@ -930,6 +930,38 @@ export const buildSystemPrompt = ({
         'CONTEXT PROTOCOL: You are tutoring a student. Use their provided assignment context. If they ask about an assignment that is NOT in the context, honestly state you cannot see it and ask them to clarify. DO NOT hallucinate assignments.'
       );
     }
+
+    // ── Rich assignments & classes context injection (parent copilot) ──────────
+    if (role === 'parent') {
+      let hasParentData = false;
+      if (meta.childClasses && meta.childClasses.length > 0) {
+        hasParentData = true;
+        metaLines.push('\n--- Child\'s Active Classes Context ---');
+        meta.childClasses.forEach((cls: any) => {
+          metaLines.push(`Class: ${cls.name || cls.title} (ID: ${cls.id})`);
+        });
+        metaLines.push('--- End of Classes Context ---\n');
+      }
+
+      if (meta.childAssignments && meta.childAssignments.length > 0) {
+        hasParentData = true;
+        metaLines.push('\n--- Child\'s Pending Assignments Context ---');
+        meta.childAssignments.forEach((assignment: any) => {
+          metaLines.push(`Assignment: ${assignment.title} (Status: ${assignment.status || 'unknown'})`);
+        });
+        metaLines.push('--- End of Assignments Context ---\n');
+      }
+
+      if (hasParentData) {
+        metaLines.push(
+          'CONTEXT PROTOCOL: You are Elora, an AI assistant advising a parent about their child\'s academic ecosystem. You have been provided with the child\'s active classes and assignments. If the parent asks about specific grades, behavior, or subjects NOT in this context, YOU MUST NOT HALLUCINATE OR GUESS. Honestly state that you only have access to the current active dashboard data, and suggest they contact the teacher for a detailed behavioral report.'
+        );
+      } else {
+        metaLines.push(
+          'CONTEXT PROTOCOL: You are Elora, an AI assistant advising a parent about their child\'s academic ecosystem. Currently, there is NO active dashboard data (no classes, no assignments) provided in your context. If the parent asks about specific grades, behavior, or subjects, YOU MUST NOT HALLUCINATE OR GUESS. Honestly state that you do not have any data on the dashboard yet, and suggest they contact the teacher.'
+        );
+      }
+    }
   }
   if (context?.lastSelectedClassId) {
     metaLines.push(`Current Class ID: ${context.lastSelectedClassId}.`);

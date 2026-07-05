@@ -335,7 +335,13 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                     selectedChildId,
                     selectedChildName: childName,
                     selectedSubject,
-                } : { isDemo },
+                    childAssignments: JSON.parse(localStorage.getItem('elora_assignments') || '[]'),
+                    childClasses: JSON.parse(localStorage.getItem('elora_classes') || '[]')
+                } : { 
+                    isDemo, 
+                    childAssignments: JSON.parse(localStorage.getItem('elora_assignments') || '[]'),
+                    childClasses: JSON.parse(localStorage.getItem('elora_classes') || '[]')
+                },
                 isFirstMessage,
                 recentUserPrompts,
                 lastSelectedClassId: null,

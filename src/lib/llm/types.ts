@@ -232,6 +232,8 @@ export type CopilotContextMeta = {
   displayName?: string;
   recentTopic?: string;
   studentAssignments?: any[];
+  childAssignments?: any[];
+  childClasses?: any[];
   classInsights?: {
     role: 'teacher' | 'student' | 'parent';
     classes: Array<{

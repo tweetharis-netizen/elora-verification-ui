@@ -1954,32 +1954,6 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                         {/* ── Active View Content ── */}
                         {activeTab === 'dashboard' ? (
                             <div className="space-y-4">
-                                {!loading && myClasses.length === 0 ? (
-                                    <div className="flex flex-col items-center justify-center py-20 px-4 bg-white/50 backdrop-blur border border-slate-200 rounded-2xl p-12 text-center shadow-sm relative overflow-hidden mt-6">
-                                        <div className="absolute inset-0 bg-[url('/noise.png')] opacity-5 mix-blend-overlay"></div>
-                                        <div className="relative z-10 max-w-lg mx-auto flex flex-col items-center">
-                                            <div className="w-20 h-20 bg-teal-500/10 border border-teal-500/20 rounded-2xl rotate-3 flex items-center justify-center mb-8 shadow-sm">
-                                                <div className="w-16 h-16 bg-white rounded-xl -rotate-6 flex items-center justify-center shadow-md">
-                                                    <Sparkles className="w-8 h-8 text-teal-600" />
-                                                </div>
-                                            </div>
-                                            <h2 className="text-[2rem] font-serif tracking-tight text-slate-900 mb-4 leading-tight">
-                                                A blank canvas.
-                                            </h2>
-                                            <p className="text-slate-500 mb-10 text-[15px] max-w-md">
-                                                We haven't found any active classes yet. Summon Elora to instantly scaffold your curriculum, draft assignments, and set up your term.
-                                            </p>
-                                            <button 
-                                                className="px-6 py-3.5 bg-slate-900 text-white rounded-xl font-medium shadow-md hover:bg-slate-800 transition-all active:scale-95 flex items-center gap-2"
-                                                onClick={() => { /* Handled by global FAB now */ }}
-                                            >
-                                                <Sparkles size={18} className="text-teal-400" />
-                                                Summon Elora
-                                            </button>
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <>
                                         {/* ── [Row 0] Hero & Quick Pulse ── */}
                                         <div className="bg-[#2D6A6A] rounded-3xl px-5 md:px-6 py-5 md:py-6 relative overflow-hidden shadow-lg border border-[#2D6A6A] min-h-[180px]">
                                             <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-white/5 rounded-full -translate-y-1/2 translate-x-1/4 blur-3xl opacity-40" />
@@ -2465,8 +2439,6 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                 {/* Quick Actions (below fold) - Removed per request */}
 
                                 {/* AI Generation Panel (toggled) */}
-                                    </>
-                                )}
                             </div>) : activeTab === 'classes' ? (
                                 <div id="classes-section" className="flex flex-col gap-6">
                                     <div className="flex items-center justify-between mb-2">

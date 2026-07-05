@@ -14,12 +14,19 @@ type TeacherClassesResult = {
   deleteClass: (id: string) => void;
 };
 
-const STORAGE_KEY = 'elora_pitch_classes';
+const STORAGE_KEY = 'elora_classes';
 
 export function useTeacherClasses(): TeacherClassesResult {
   const { currentUser } = useAuth();
-  const [data, setData] = useState<TeacherClass[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [data, setData] = useState<TeacherClass[]>(() => {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      return stored ? JSON.parse(stored) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const fetchClasses = useCallback(async () => {

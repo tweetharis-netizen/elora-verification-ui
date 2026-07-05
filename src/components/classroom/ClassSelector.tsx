@@ -61,7 +61,7 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
         context = useAssignmentContext();
     } catch(e) {}
 
-    const classes = (propClasses && propClasses.length > 0) ? propClasses : (context?.classes || []);
+    const classes = propClasses !== undefined ? propClasses : (context?.classes || []);
     const selectedClassId = propSelectedClassId !== undefined ? propSelectedClassId : context?.selectedClassId;
     const isLoading = propIsLoading || context?.isLoadingClasses;
 

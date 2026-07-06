@@ -373,10 +373,15 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             return;
         }
 
-        if (!subjects.includes(selectedSubjectId)) {
+        const validClassNames = new Set([
+            ...subjects,
+            ...localStorageClasses.map(cls => cls.name)
+        ]);
+
+        if (!validClassNames.has(selectedSubjectId)) {
             setSelectedSubjectId('all');
         }
-    }, [selectedSubjectId, subjects]);
+    }, [selectedSubjectId, subjects, localStorageClasses]);
 
     const weakTopic = navState?.weakTopic?.trim() || primaryFocusTopic;
 

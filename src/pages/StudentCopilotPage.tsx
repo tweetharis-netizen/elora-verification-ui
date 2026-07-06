@@ -938,59 +938,6 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             ) : (
                 <CopilotLayoutShell role="student" leftRail={isDemo ? <></> : sidebarContent}>
                     <div className="flex-1 h-full flex flex-col min-h-0 bg-[#fbfcf8] dark:bg-[var(--elora-chat-canvas)] relative overflow-hidden transition-colors duration-500">
-                        {/* Top-Level Class Selection Dropdown Bar */}
-                        <div className="shrink-0 px-6 py-3 border-b border-slate-100 bg-white flex items-center justify-between z-20 shadow-sm">
-                            <div className="flex items-center gap-2">
-                                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Class Focus:</span>
-                                <div className="relative" ref={classDropdownRef}>
-                                    <button
-                                        type="button"
-                                        onClick={() => setIsClassDropdownOpen(!isClassDropdownOpen)}
-                                        className="border px-3 py-1.5 rounded-lg font-medium text-sm flex items-center gap-2 bg-white text-violet-900 border-violet-200 hover:bg-violet-50/50 transition-all shadow-sm"
-                                    >
-                                        <BookOpen size={14} className="text-[#68507B]" />
-                                        <span>
-                                            {selectedSubjectId === 'all' ? 'All Classes' : selectedSubjectId}
-                                        </span>
-                                        <ChevronDown size={14} className="text-[#68507B] transition-transform duration-200" style={{ transform: isClassDropdownOpen ? 'rotate(180deg)' : 'rotate(0deg)' }} />
-                                    </button>
-
-                                    {isClassDropdownOpen && (
-                                        <div className="absolute left-0 mt-1 w-64 bg-white border border-slate-200 rounded-xl shadow-lg z-50 py-1 overflow-hidden animate-in fade-in zoom-in-95 duration-100">
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    setSelectedSubjectId('all');
-                                                    setIsClassDropdownOpen(false);
-                                                }}
-                                                className="w-full flex items-center justify-between px-4 py-2 text-sm text-left hover:bg-violet-50/30 transition-colors"
-                                            >
-                                                <span className={selectedSubjectId === 'all' ? 'font-semibold text-violet-900' : 'text-slate-700'}>All Classes</span>
-                                                {selectedSubjectId === 'all' && <Check size={14} className="text-[#68507B]" />}
-                                            </button>
-                                            {(localStorageClasses.length > 0 ? localStorageClasses : subjects.map(s => ({ id: s, name: s }))).map((cls) => {
-                                                const isSelected = selectedSubjectId === cls.name;
-                                                return (
-                                                    <button
-                                                        key={cls.id}
-                                                        type="button"
-                                                        onClick={() => {
-                                                            setSelectedSubjectId(cls.name);
-                                                            setIsClassDropdownOpen(false);
-                                                        }}
-                                                        className="w-full flex items-center justify-between px-4 py-2 text-sm text-left hover:bg-violet-50/30 transition-colors"
-                                                    >
-                                                        <span className={isSelected ? 'font-semibold text-violet-900' : 'text-slate-700'}>{cls.name}</span>
-                                                        {isSelected && <Check size={14} className="text-[#68507B]" />}
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-
                         <div
                             ref={messagesAreaRef}
                             onScroll={handleMessagesScroll}

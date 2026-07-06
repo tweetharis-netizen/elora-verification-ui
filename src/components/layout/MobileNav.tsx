@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import { Button } from '../ui/Button';
-import { PrismNodeLogo } from '../PrismNodeLogo';
+import { EloraLogo } from '../EloraLogo';
 import { cn } from '@/lib/utils';
 import type { EloraRole, NavItem } from '@/config/navigation';
 
@@ -33,7 +33,7 @@ export function MobileNav({ role, navItems, currentPath, isDemo }: MobileNavProp
         "shadow-lg"
       )}>
         <Link to={isDemo ? `/${role}/demo` : `/dashboard/${role}`} className="flex items-center gap-2">
-          <PrismNodeLogo role={role} className="w-8 h-8" />
+          <EloraLogo className="w-9 h-9 text-white" withWordmark={true} inverted={true} />
         </Link>
 
         <Button

@@ -7,9 +7,7 @@ import { useDemoTelemetry } from '../../contexts/DemoTelemetryContext';
 import { useDemoState } from '../../contexts/DemoContext';
 import { AuthGateModal } from '../auth/AuthGateModal';
 
-const availableContexts = [
-  { id: 'workspace', label: 'workspace', type: 'global', icon: 'Globe' }
-];
+const availableContexts: any[] = [];
 
 export const CopilotInputBar: React.FC<{
     initialValue?: string;
@@ -139,11 +137,11 @@ export const CopilotInputBar: React.FC<{
     const libraryItems = JSON.parse(localStorage.getItem('elora_library') || '[]');
     
     const dynamicContexts = [
-        ...availableContexts,
         ...assignments.map((a: any) => ({
             id: a.id,
             label: a.title ? a.title.replace(/\s+/g, '') : 'Assignment',
             displayLabel: a.title || 'Assignment',
+            tooltip: 'Active Assignment - Socratic Mode',
             type: 'assignment',
             icon: 'FileText',
             assignment: { ...a, status: 'active' }
@@ -151,7 +149,8 @@ export const CopilotInputBar: React.FC<{
         ...completedAssignments.map((a: any) => ({
             id: a.id || `comp-${Math.random()}`,
             label: a.title ? `Completed${a.title.replace(/\s+/g, '')}` : 'CompletedAssignment',
-            displayLabel: `[Completed] ${a.title || 'Assignment'}`,
+            displayLabel: a.title || 'Assignment',
+            tooltip: 'Completed History - Evaluator Mode',
             type: 'assignment',
             icon: 'CheckCircle',
             assignment: { ...a, status: 'completed' }
@@ -159,7 +158,8 @@ export const CopilotInputBar: React.FC<{
         ...libraryItems.map((a: any) => ({
             id: a.id || `lib-${Math.random()}`,
             label: a.title ? `Library${a.title.replace(/\s+/g, '')}` : 'LibraryContent',
-            displayLabel: `[Library] ${a.title || 'Content'}`,
+            displayLabel: a.title || 'Content',
+            tooltip: 'Unassigned Resource - Explorer Mode',
             type: 'library',
             icon: 'BookOpen',
             assignment: { ...a, type: 'library' }
@@ -208,6 +208,46 @@ export const CopilotInputBar: React.FC<{
 
     const dynamicPlaceholder = placeholder || defaultPlaceholder;
 
+    const getRoleThemeClasses = (roleType: string) => {
+        if (roleType === 'teacher') return {
+            pillText: 'text-teal-700',
+            pillBg: 'bg-teal-50',
+            pillHover: 'hover:text-teal-600',
+            pillBorder: 'border-teal-100',
+            menuBg: 'bg-white/95',
+            menuBorder: 'border-teal-100',
+            menuShadow: 'shadow-[0_4px_20px_rgba(20,184,166,0.1)]',
+            itemHoverBg: 'hover:bg-teal-50',
+            itemHoverText: 'hover:text-teal-700',
+            itemIconGlobal: 'text-teal-600',
+        };
+        if (roleType === 'parent') return {
+            pillText: 'text-amber-700',
+            pillBg: 'bg-amber-50',
+            pillHover: 'hover:text-amber-600',
+            pillBorder: 'border-amber-100',
+            menuBg: 'bg-white/95',
+            menuBorder: 'border-amber-100',
+            menuShadow: 'shadow-[0_4px_20px_rgba(245,158,11,0.1)]',
+            itemHoverBg: 'hover:bg-amber-50',
+            itemHoverText: 'hover:text-amber-700',
+            itemIconGlobal: 'text-amber-600',
+        };
+        return { // student
+            pillText: 'text-violet-700',
+            pillBg: 'bg-violet-50',
+            pillHover: 'hover:text-violet-600',
+            pillBorder: 'border-violet-100',
+            menuBg: 'bg-white/95',
+            menuBorder: 'border-violet-100',
+            menuShadow: 'shadow-[0_4px_20px_rgba(139,92,246,0.1)]',
+            itemHoverBg: 'hover:bg-violet-50',
+            itemHoverText: 'hover:text-violet-700',
+            itemIconGlobal: 'text-violet-600',
+        };
+    };
+    const rTheme = getRoleThemeClasses(role);
+
     return (
         <div className="flex flex-col gap-2 pb-1 relative">
 
@@ -231,10 +271,10 @@ export const CopilotInputBar: React.FC<{
             >
                 {/* File Attachments Area */}
                 {taggedAssignment && (
-                  <div className="flex items-center gap-2 mt-3 mx-4 px-3 py-1.5 bg-violet-50 text-violet-700 text-sm font-medium rounded-lg w-fit border border-violet-100 shadow-sm animate-in fade-in slide-in-from-bottom-2">
+                  <div className={`flex items-center gap-2 mt-3 mx-4 px-3 py-1.5 ${rTheme.pillBg} ${rTheme.pillText} text-sm font-medium rounded-lg w-fit border ${rTheme.pillBorder} shadow-sm animate-in fade-in slide-in-from-bottom-2`}>
                     <span className="font-bold">@</span>
                     <span>{taggedAssignment.title || 'Context Tagged'}</span>
-                    <button onClick={() => setTaggedAssignment(null)} className="ml-2 text-violet-400 hover:text-violet-600">
+                    <button onClick={() => setTaggedAssignment(null)} className={`ml-2 text-slate-400 ${rTheme.pillHover}`}>
                       <X className="w-4 h-4"/>
                     </button>
                   </div>
@@ -350,7 +390,7 @@ export const CopilotInputBar: React.FC<{
                 
                 {/* Inline Menu */}
                 {isMentionMenuOpen && (
-                  <div className="absolute bottom-full left-0 mb-2 w-72 max-h-60 overflow-y-auto z-50 bg-white/95 backdrop-blur-md border border-violet-100 rounded-xl shadow-[0_4px_20px_rgba(139,92,246,0.1)] animate-in fade-in slide-in-from-bottom-2">
+                  <div className={`absolute bottom-full left-0 mb-2 w-72 max-h-60 overflow-y-auto z-50 ${rTheme.menuBg} backdrop-blur-md border ${rTheme.menuBorder} rounded-xl ${rTheme.menuShadow} animate-in fade-in slide-in-from-bottom-2`}>
                     <div className="px-3 py-2 bg-slate-50/50 text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-100">
                       Select Context
                     </div>
@@ -364,6 +404,7 @@ export const CopilotInputBar: React.FC<{
                           <button
                             key={ctx.id}
                             type="button"
+                            title={(ctx as any).tooltip || ctx.label}
                             onClick={() => {
                               // Regex anchored to end-of-string: matches the "@" and any
                               // trailing non-whitespace characters cleanly
@@ -375,12 +416,15 @@ export const CopilotInputBar: React.FC<{
                               setIsMentionMenuOpen(false);
                               textareaRef.current?.focus();
                             }}
-                            className="w-full hover:bg-violet-50 hover:text-violet-700 cursor-pointer p-3 transition-colors flex items-center gap-2 text-sm text-slate-700 rounded-lg text-left"
+                            className={`w-full ${rTheme.itemHoverBg} ${rTheme.itemHoverText} cursor-pointer p-3 transition-colors flex items-center gap-2 text-sm text-slate-700 rounded-lg text-left`}
                           >
-                            <span className={ctx.type === 'global' ? 'text-violet-600 font-bold' : 'text-slate-400'}>
+                            <span className={ctx.type === 'global' ? `${rTheme.itemIconGlobal} font-bold` : 'text-slate-400'}>
                               {ctx.type === 'global' ? '@' : '📄'}
                             </span>
-                            <span className={ctx.type === 'global' ? 'font-semibold' : ''}>{(ctx as any).displayLabel || ctx.label}</span>
+                            <div className="flex flex-col">
+                              <span className="font-medium text-gray-900">{(ctx as any).displayLabel || ctx.label}</span>
+                              {(ctx as any).tooltip && <span className="text-xs text-gray-500">{(ctx as any).tooltip}</span>}
+                            </div>
                           </button>
                         ))}
                     </div>

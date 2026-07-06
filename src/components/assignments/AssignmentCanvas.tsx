@@ -247,7 +247,7 @@ User request: "${userMsg}"`;
         }
     };
 
-    const handleQuestionChange = (id: string, field: keyof GeneratedQuestion, value: string) => {
+    const handleQuestionChange = (id: string, field: keyof GeneratedQuestion, value: any) => {
         setQuestions(prev => prev.map(q => q.id === id ? { ...q, [field]: value } : q));
     };
 
@@ -321,31 +321,87 @@ User request: "${userMsg}"`;
                                             }}
                                             className="w-full text-lg font-medium text-slate-800 bg-transparent border-none focus:outline-none focus:ring-0 p-0 resize-none"
                                             minRows={2}
+                                            placeholder="Enter your question here..."
                                         />
-                                        <div className="bg-slate-50 rounded-xl p-4 border border-slate-100 space-y-2">
-                                            <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                                                <CheckCircle2 size={12} />
-                                                Rubric / Grading Logic
+                                        
+                                        {q.type === 'multiple_choice' ? (
+                                            <div className="space-y-3 mt-4">
+                                                {(q.options || ['', '', '', '']).map((opt, optIdx) => (
+                                                    <div key={optIdx} className="flex items-center gap-3">
+                                                        <button
+                                                            onClick={() => handleQuestionChange(q.id, 'correctOptionIndex', optIdx)}
+                                                            className={`w-5 h-5 shrink-0 rounded-full border flex items-center justify-center transition-colors ${
+                                                                q.correctOptionIndex === optIdx
+                                                                    ? 'bg-purple-500 border-purple-500 text-white'
+                                                                    : 'border-slate-300 hover:border-purple-400'
+                                                            }`}
+                                                        >
+                                                            {q.correctOptionIndex === optIdx && <Check size={12} strokeWidth={3} />}
+                                                        </button>
+                                                        <div className="flex-1 relative">
+                                                            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">
+                                                                {String.fromCharCode(65 + optIdx)}
+                                                            </div>
+                                                            <input
+                                                                type="text"
+                                                                value={opt}
+                                                                onChange={(e) => {
+                                                                    const newOptions = [...(q.options || ['', '', '', ''])];
+                                                                    newOptions[optIdx] = e.target.value;
+                                                                    handleQuestionChange(q.id, 'options', newOptions);
+                                                                }}
+                                                                onFocus={() => setActiveQuestionId(q.id)}
+                                                                onBlur={() => {
+                                                                    setTimeout(() => setActiveQuestionId(curr => curr === q.id ? null : curr), 200);
+                                                                }}
+                                                                placeholder={`Option ${String.fromCharCode(65 + optIdx)}`}
+                                                                className="w-full pl-8 pr-4 py-2 bg-white border border-gray-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:border-purple-400 focus:ring-1 focus:ring-purple-400 transition-shadow"
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                ))}
                                             </div>
-                                            <TextareaAutosize
-                                                value={q.rubricCriteria}
-                                                onChange={(e) => handleQuestionChange(q.id, 'rubricCriteria', e.target.value)}
-                                                onFocus={() => setActiveQuestionId(q.id)}
-                                                onBlur={() => {
-                                                    setTimeout(() => {
-                                                        setActiveQuestionId(curr => curr === q.id ? null : curr);
-                                                    }, 200);
-                                                }}
-                                                className="w-full text-sm text-slate-600 bg-transparent border-none focus:outline-none focus:ring-0 p-0 resize-none"
-                                                minRows={2}
-                                            />
-                                        </div>
+                                        ) : (
+                                            <div className="bg-slate-50 rounded-xl p-4 border border-slate-100 space-y-2">
+                                                <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                                                    <CheckCircle2 size={12} />
+                                                    Rubric / Grading Logic
+                                                </div>
+                                                <TextareaAutosize
+                                                    value={q.rubricCriteria}
+                                                    onChange={(e) => handleQuestionChange(q.id, 'rubricCriteria', e.target.value)}
+                                                    onFocus={() => setActiveQuestionId(q.id)}
+                                                    onBlur={() => {
+                                                        setTimeout(() => {
+                                                            setActiveQuestionId(curr => curr === q.id ? null : curr);
+                                                        }, 200);
+                                                    }}
+                                                    className="w-full text-sm text-slate-600 bg-transparent border-none focus:outline-none focus:ring-0 p-0 resize-none"
+                                                    minRows={2}
+                                                    placeholder="Enter grading logic..."
+                                                />
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
                             </div>
                         ))}
                         
-                        <button className="w-full py-4 border-2 border-dashed border-slate-200 rounded-2xl text-sm font-semibold text-slate-400 hover:text-teal-600 hover:border-teal-200 hover:bg-teal-50/50 transition-colors flex items-center justify-center gap-2">
+                        <button 
+                            onClick={() => {
+                                setQuestions(prev => [
+                                    ...prev, 
+                                    {
+                                        id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).substr(2, 9),
+                                        type: 'multiple_choice',
+                                        questionText: '',
+                                        rubricCriteria: '',
+                                        options: ['', '', '', ''],
+                                        correctOptionIndex: 0
+                                    }
+                                ]);
+                            }}
+                            className="w-full py-4 border-2 border-dashed border-slate-200 rounded-2xl text-sm font-semibold text-slate-400 hover:text-teal-600 hover:border-teal-200 hover:bg-teal-50/50 transition-colors flex items-center justify-center gap-2">
                             <Type size={16} />
                             Add another question
                         </button>

@@ -2,10 +2,12 @@ import { callEloraCopilot } from '../lib/api/eloraCopilotClient';
 
 export interface GeneratedQuestion {
   id: string; // A unique identifier (e.g., crypto.randomUUID() or Date.now())
-  type?: string; // e.g. 'multiple-choice', 'open-ended'
+  type?: string; // e.g. 'multiple_choice', 'open-ended'
   questionText: string; // The core problem statement or question
   rubricCriteria: string; // A 1-sentence grading heuristic for the teacher
   rubric?: string; // A comprehensive grading rubric for open-ended questions
+  options?: string[];
+  correctOptionIndex?: number;
 }
 
 const DEMO_FALLBACK_QUESTIONS: GeneratedQuestion[] = [

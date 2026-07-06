@@ -8,7 +8,7 @@ import { shouldGateCopilotAccess } from '@/hooks/useAuthGate';
 import { getRoleSidebarTheme, type RoleSidebarTheme } from '@/lib/roleTheme';
 import { DashboardHeader } from '@/components/DashboardHeader';
 import { settingsService } from '@/services/settingsService';
-import { EloraLogo } from '@/components/EloraLogo';
+import { PrismNodeLogo } from '@/components/PrismNodeLogo';
 import { AuthGate } from '@/components/auth/AuthGate';
 import { SignOutModal } from '@/components/auth/SignOutModal';
 import { useEloraTheme } from '@/theme/ThemeProvider';
@@ -204,7 +204,7 @@ export default function ParentShellLayout() {
       >
         <div className={`h-16 flex items-center border-b ${sidebarTheme.headerBorder} px-8 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
           <Link to={isDemo ? '/demo/parent' : '/dashboard/parent'} className="flex items-center text-slate-900 hover:text-slate-950 transition-colors overflow-hidden shrink-0">
-            <EloraLogo className="w-10 h-10 text-current drop-shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-transform hover:scale-105" withWordmark={isSidebarOpen} />
+            <PrismNodeLogo role="parent" className="w-8 h-8 shrink-0" />
           </Link>
 
           <button

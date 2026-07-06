@@ -2,7 +2,7 @@ import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, LogOut, Settings, X, MonitorPlay } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { EloraLogo } from '../EloraLogo';
+import { PrismNodeLogo } from '../PrismNodeLogo';
 import { navigationConfig, type EloraRole } from '@/config/navigation';
 import { getRoleSidebarTheme } from '@/lib/roleTheme';
 
@@ -79,7 +79,7 @@ export function Sidebar({
             to={isDemo ? `/${role}/demo` : `/dashboard/${role}`} 
             className="flex items-center gap-2 overflow-hidden"
           >
-            <EloraLogo className="w-9 h-9 shrink-0" withWordmark={false} />
+            <PrismNodeLogo role={role} className="w-8 h-8 shrink-0" />
           </Link>
 
           <button

@@ -607,7 +607,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         setShowScrollButton(false);
     };
 
-    const handleSend = async (text: string) => {
+    const handleSend = async (text: string, taggedAssignment?: any) => {
         if (isThinking) {
             return;
         }
@@ -728,7 +728,8 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     selectedSubject: selectedSubjectId === 'all' ? undefined : selectedSubjectName,
                     isEphemeral,
                     studentAssignments: JSON.parse(localStorage.getItem('elora_assignments') || '[]'),
-                } : { isEphemeral, isDemo, studentAssignments: JSON.parse(localStorage.getItem('elora_assignments') || '[]') },
+                    mentionedAssignment: taggedAssignment ?? navState?.mentionedAssignment ?? null,
+                } : { isEphemeral, isDemo, studentAssignments: JSON.parse(localStorage.getItem('elora_assignments') || '[]'), mentionedAssignment: taggedAssignment ?? navState?.mentionedAssignment ?? null },
                 isFirstMessage,
                 recentUserPrompts,
                 lastSelectedClassId: subjectFilter ?? null,

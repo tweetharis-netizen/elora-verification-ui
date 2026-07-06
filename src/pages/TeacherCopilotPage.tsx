@@ -619,7 +619,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     }, [reScopeRequested]);
 
     // ── Send message ──────────────────────────────────────────────────────────
-    const handleSend = async (text: string) => {
+    const handleSend = async (text: string, taggedAssignment?: any) => {
         const { message: normalizedMessage, useCase: resolvedUseCase } = resolveTeacherPromptConfig(text);
         const query = normalizedMessage.trim();
         if (!query) return;
@@ -750,8 +750,8 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     selectedStudentId: null,
                     selectedChildId: null,
                     selectedSubject: selectedClassId ? null : 'all-classes',
-                    mentionedAssignment: navState?.mentionedAssignment ?? null,
-                } : { isDemo, mentionedAssignment: navState?.mentionedAssignment ?? null },
+                    mentionedAssignment: taggedAssignment ?? navState?.mentionedAssignment ?? null,
+                } : { isDemo, mentionedAssignment: taggedAssignment ?? navState?.mentionedAssignment ?? null },
                 isFirstMessage,
                 recentUserPrompts,
                 lastSelectedClassId: selectedClassId,

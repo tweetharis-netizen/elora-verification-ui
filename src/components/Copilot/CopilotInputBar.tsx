@@ -13,7 +13,7 @@ const availableContexts = [
 
 export const CopilotInputBar: React.FC<{
     initialValue?: string;
-    onSend: (val: string) => void;
+    onSend: (val: string, taggedAssignment?: any) => void;
     isThinking: boolean;
     themeColor: string;
     placeholder?: string;
@@ -55,6 +55,7 @@ export const CopilotInputBar: React.FC<{
     const [attachedDoc, setAttachedDoc] = useState<string | null>(null);
     const [isAttachMenuOpen, setIsAttachMenuOpen] = useState(false);
     const [showAuthGate, setShowAuthGate] = useState(false);
+    const [taggedAssignment, setTaggedAssignment] = useState<any | null>(null);
 
     const demoTelemetry = useDemoTelemetry();
     const demoState = useDemoState();
@@ -126,6 +127,24 @@ export const CopilotInputBar: React.FC<{
     };
 
     const hasMentions = /@[\w:-]+/.test(value);
+    
+    useEffect(() => {
+        if (!hasMentions) {
+            setTaggedAssignment(null);
+        }
+    }, [hasMentions]);
+
+    const assignments = JSON.parse(localStorage.getItem('elora_assignments') || '[]');
+    const dynamicContexts = [
+        ...availableContexts,
+        ...assignments.map((a: any) => ({
+            id: a.id,
+            label: a.title ? a.title.replace(/\s+/g, '') : 'Assignment',
+            type: 'assignment',
+            icon: 'FileText',
+            assignment: a
+        }))
+    ];
 
     const handleInput = (e: React.FormEvent<HTMLTextAreaElement>) => {
         const el = e.currentTarget;
@@ -281,8 +300,9 @@ export const CopilotInputBar: React.FC<{
                                 }
                                 if ((value.trim() || files.length > 0 || attachedDoc) && !isThinking && !isUploading) {
                                     demoTelemetry?.incrementDemoMessageCount();
-                                    onSend(value);
+                                    onSend(value, taggedAssignment);
                                     setValue('');
+                                    setTaggedAssignment(null);
                                     setAttachedDoc(null);
                                     setLocalError(null);
                                     if (textareaRef.current) textareaRef.current.style.height = '56px';
@@ -306,7 +326,7 @@ export const CopilotInputBar: React.FC<{
                       Select Context
                     </div>
                     <div className="max-h-48 overflow-y-auto p-1">
-                      {availableContexts
+                      {dynamicContexts
                         .filter(ctx => ctx.label.toLowerCase().includes(mentionQuery || ''))
                         .map(ctx => (
                           <button
@@ -318,6 +338,9 @@ export const CopilotInputBar: React.FC<{
                               // garbled text overlaps when inserting a formatted tag.
                               const newText = value.replace(/@\S*$/, `@${ctx.label} `);
                               setValue(newText);
+                              if ((ctx as any).type === 'assignment') {
+                                  setTaggedAssignment((ctx as any).assignment);
+                              }
                               setIsMentionMenuOpen(false);
                               textareaRef.current?.focus();
                             }}
@@ -372,8 +395,9 @@ export const CopilotInputBar: React.FC<{
                             }
                             if ((value.trim() || files.length > 0 || attachedDoc) && !isThinking && !isUploading) {
                                 demoTelemetry?.incrementDemoMessageCount();
-                                onSend(value);
+                                onSend(value, taggedAssignment);
                                 setValue('');
+                                setTaggedAssignment(null);
                                 setAttachedDoc(null);
                                 setLocalError(null);
                                 if (textareaRef.current) textareaRef.current.style.height = '56px';

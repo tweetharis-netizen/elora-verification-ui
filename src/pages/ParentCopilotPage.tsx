@@ -255,7 +255,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
         ];
     };
 
-    const handleSend = async (text: string) => {
+    const handleSend = async (text: string, taggedAssignment?: any) => {
         const { message: normalizedMessage, useCase: resolvedUseCase } = resolveParentPromptConfig(text);
         const query = normalizedMessage.trim();
         if (!query || showAuthGate) return;
@@ -340,12 +340,12 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                     selectedSubject,
                     childAssignments: JSON.parse(localStorage.getItem('elora_assignments') || '[]'),
                     childClasses: JSON.parse(localStorage.getItem('elora_classes') || '[]'),
-                    mentionedAssignment: navState?.mentionedAssignment ?? null,
+                    mentionedAssignment: taggedAssignment ?? navState?.mentionedAssignment ?? null,
                 } : { 
                     isDemo, 
                     childAssignments: JSON.parse(localStorage.getItem('elora_assignments') || '[]'),
                     childClasses: JSON.parse(localStorage.getItem('elora_classes') || '[]'),
-                    mentionedAssignment: navState?.mentionedAssignment ?? null,
+                    mentionedAssignment: taggedAssignment ?? navState?.mentionedAssignment ?? null,
                 },
                 isFirstMessage,
                 recentUserPrompts,

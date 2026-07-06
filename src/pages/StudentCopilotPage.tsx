@@ -906,7 +906,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 themeColor={activeThemeColor}
                 isLoading={isThreadsLoading}
                 canCreateNewChat={canCreateNewChat}
-                classes={subjects.map((subject) => ({ id: subject, name: subject }))}
+                classes={(localStorageClasses.length > 0 ? localStorageClasses : subjects.map(s => ({ id: s, name: s }))).map(cls => ({ ...cls, id: cls.name }))}
                 selectedClassId={selectedSubjectId === 'all' ? null : selectedSubjectId}
                 onClassSelect={(id) => setSelectedSubjectId(id ?? 'all')}
             />

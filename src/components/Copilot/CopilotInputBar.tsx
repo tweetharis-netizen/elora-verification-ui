@@ -230,6 +230,15 @@ export const CopilotInputBar: React.FC<{
                 }}
             >
                 {/* File Attachments Area */}
+                {taggedAssignment && (
+                  <div className="flex items-center gap-2 mt-3 mx-4 px-3 py-1.5 bg-violet-50 text-violet-700 text-sm font-medium rounded-lg w-fit border border-violet-100 shadow-sm animate-in fade-in slide-in-from-bottom-2">
+                    <span className="font-bold">@</span>
+                    <span>{taggedAssignment.title || 'Context Tagged'}</span>
+                    <button onClick={() => setTaggedAssignment(null)} className="ml-2 text-violet-400 hover:text-violet-600">
+                      <X className="w-4 h-4"/>
+                    </button>
+                  </div>
+                )}
                 {attachedDoc && (
                   <div className="flex items-center gap-2 mt-3 mx-4 px-3 py-1.5 bg-slate-100 text-slate-700 text-sm font-medium rounded-lg w-fit border border-slate-200 shadow-sm animate-in fade-in slide-in-from-bottom-2">
                     <FileText className="w-4 h-4 text-slate-500"/>
@@ -341,30 +350,32 @@ export const CopilotInputBar: React.FC<{
                 
                 {/* Inline Menu */}
                 {isMentionMenuOpen && (
-                  <div className="absolute bottom-full left-4 mb-2 w-72 bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-bottom-2">
-                    <div className="px-3 py-2 bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-100">
+                  <div className="absolute bottom-full left-0 mb-2 w-72 max-h-60 overflow-y-auto z-50 bg-white/95 backdrop-blur-md border border-violet-100 rounded-xl shadow-[0_4px_20px_rgba(139,92,246,0.1)] animate-in fade-in slide-in-from-bottom-2">
+                    <div className="px-3 py-2 bg-slate-50/50 text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-100">
                       Select Context
                     </div>
-                    <div className="max-h-48 overflow-y-auto p-1">
+                    <div className="p-1">
                       {dynamicContexts
-                        .filter(ctx => ctx.label.toLowerCase().includes(mentionQuery || ''))
+                        .filter(ctx => {
+                            const q = mentionQuery || '';
+                            return ((ctx as any).displayLabel || ctx.label).toLowerCase().includes(q) || ctx.label.toLowerCase().includes(q);
+                        })
                         .map(ctx => (
                           <button
                             key={ctx.id}
                             type="button"
                             onClick={() => {
                               // Regex anchored to end-of-string: matches the "@" and any
-                              // trailing non-whitespace characters cleanly, preventing
-                              // garbled text overlaps when inserting a formatted tag.
-                              const newText = value.replace(/@\S*$/, `@${ctx.label} `);
+                              // trailing non-whitespace characters cleanly
+                              const newText = value.replace(/(?:^|\s)@\S*$/, ' ');
                               setValue(newText);
-                              if ((ctx as any).type === 'assignment') {
+                              if ((ctx as any).type === 'assignment' || (ctx as any).type === 'library') {
                                   setTaggedAssignment((ctx as any).assignment);
                               }
                               setIsMentionMenuOpen(false);
                               textareaRef.current?.focus();
                             }}
-                            className="w-full flex items-center gap-3 px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50 rounded-lg text-left transition-colors"
+                            className="w-full hover:bg-violet-50 hover:text-violet-700 cursor-pointer p-3 transition-colors flex items-center gap-2 text-sm text-slate-700 rounded-lg text-left"
                           >
                             <span className={ctx.type === 'global' ? 'text-violet-600 font-bold' : 'text-slate-400'}>
                               {ctx.type === 'global' ? '@' : '📄'}

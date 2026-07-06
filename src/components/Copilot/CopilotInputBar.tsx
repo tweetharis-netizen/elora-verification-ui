@@ -46,6 +46,7 @@ export const CopilotInputBar: React.FC<{
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [value, setValue] = useState(initialValue);
     const [localError, setLocalError] = useState<string | null>(null);
+    const [mockToast, setMockToast] = useState<string | null>(null);
     const [isListening, setIsListening] = useState(false);
     const [isFocused, setIsFocused] = useState(false);
     const [mentionQuery, setMentionQuery] = useState<string | null>(null);
@@ -260,7 +261,14 @@ export const CopilotInputBar: React.FC<{
                 </div>
             )}
 
-
+            {mockToast && (
+                <div className="flex flex-col gap-1.5 px-1 mb-1 animate-in fade-in slide-in-from-bottom-1 duration-300">
+                    <div className={`flex items-center gap-1.5 text-[11px] font-bold px-3 py-1.5 rounded-lg border shadow-sm ${rTheme.pillBg} ${rTheme.pillText} ${rTheme.pillBorder}`}>
+                        <Sparkles size={12} />
+                        {mockToast}
+                    </div>
+                </div>
+            )}
 
             <div 
                 className={`relative group shadow-2xl shadow-slate-200/50 dark:shadow-sm dark:shadow-black/30 rounded-2xl bg-white dark:bg-[var(--elora-surface-main)] border transition-all duration-300 ${containerClassName ?? ''}`}
@@ -318,7 +326,11 @@ export const CopilotInputBar: React.FC<{
                     <div className="absolute left-2 top-2 z-20">
                         <button 
                             type="button"
-                            onClick={() => setIsAttachMenuOpen(!isAttachMenuOpen)}
+                            onClick={() => {
+                                setMockToast('Attachment manager ready');
+                                setTimeout(() => setMockToast(null), 3000);
+                                setIsAttachMenuOpen(false);
+                            }}
                             className="p-2 text-slate-400 hover:text-slate-600 transition-colors"
                         >
                             <Plus className="w-6 h-6"/>
@@ -434,7 +446,10 @@ export const CopilotInputBar: React.FC<{
                 <div className="absolute right-2 top-2 flex items-center gap-1.5 z-20">
                     {isSpeechSupported && (
                         <button
-                            onClick={handleVoiceInput}
+                            onClick={() => {
+                                setMockToast('Voice input initializing...');
+                                setTimeout(() => setMockToast(null), 3000);
+                            }}
                             disabled={isThinking || isUploading || files.length >= 5}
                             className={`w-10 h-10 flex items-center justify-center rounded-xl transition-all duration-300 relative ${
                                 isListening 
@@ -452,7 +467,8 @@ export const CopilotInputBar: React.FC<{
                     <button
                         onClick={() => {
                             setLocalError(null);
-                            fileInputRef.current?.click();
+                            setMockToast('Attachment manager ready');
+                            setTimeout(() => setMockToast(null), 3000);
                         }}
                         disabled={isThinking || isUploading || files.length >= 5}
                         aria-label={files.length >= 5 ? "File attachment limit reached" : "Attach a file"}

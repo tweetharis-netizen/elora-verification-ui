@@ -1366,7 +1366,11 @@ export const CopilotEmptyState: React.FC<{
                             {finalPrompts.map((prompt, idx) => (
                                 <button
                                     key={idx}
-                                    onClick={() => handleSend(prompt)}
+                                    type="button"
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        handleSend(prompt);
+                                    }}
                                     className={`text-left px-5 py-4 rounded-2xl bg-white dark:bg-[var(--elora-surface-main)] border border-slate-100 dark:border-[var(--elora-border-subtle)] shadow-[0_2px_8px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.2)] hover:shadow-[0_8px_20px_rgba(0,0,0,0.07)] dark:hover:shadow-[0_8px_20px_rgba(0,0,0,0.3)] group transition-all duration-300 active:scale-[0.98] hover:border-slate-300 dark:hover:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800`}
                                 >
                                     <p className={`text-[13px] font-bold text-slate-700 dark:text-[var(--elora-text-strong)] transition-colors leading-snug group-hover:text-slate-900 dark:group-hover:text-slate-200`}>

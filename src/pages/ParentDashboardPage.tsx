@@ -880,6 +880,82 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
         icon: iconNameMap[s.iconName] || FileText
     }));
 
+    // ── Linked student profiles + milestone state ──────────────────────────
+    const [linkedStudents, setLinkedStudents] = useState<any[]>([]);
+    const [milestones, setMilestones] = useState<any[]>([]);
+
+    // Seed localStorage with gorgeous default data on first load (pitch-safe)
+    React.useEffect(() => {
+        const SEED_KEY = 'elora_parent_data_seeded_v2';
+        if (localStorage.getItem(SEED_KEY)) return; // already seeded
+
+        const defaultStudents = [
+            {
+                id: 'student-alex',
+                name: 'Alex',
+                level: 'Sec 3 Express',
+                className: 'Sec 3 English',
+                avatarInitials: 'AL',
+                completedAssignments: 7,
+                totalAssignments: 10,
+                streak: 5,
+                lastActive: 'Today',
+                status: 'on_track',
+            },
+            {
+                id: 'student-sam',
+                name: 'Sam',
+                level: 'Sec 1NA',
+                className: 'Sec 1 Science',
+                avatarInitials: 'SM',
+                completedAssignments: 3,
+                totalAssignments: 8,
+                streak: 2,
+                lastActive: 'Yesterday',
+                status: 'needs_attention',
+            },
+        ];
+
+        const defaultMilestones = [
+            {
+                id: 'ms-1',
+                studentId: 'student-alex',
+                title: 'BioTech Presentation Preparation',
+                dueDate: '2026-07-14',
+                progress: 65,
+                status: 'in_progress',
+            },
+            {
+                id: 'ms-2',
+                studentId: 'student-sam',
+                title: 'Science Chapter 4 Quiz',
+                dueDate: '2026-07-10',
+                progress: 30,
+                status: 'at_risk',
+            },
+        ];
+
+        localStorage.setItem('elora_students', JSON.stringify(defaultStudents));
+        localStorage.setItem('elora_milestones', JSON.stringify(defaultMilestones));
+        localStorage.setItem(SEED_KEY, 'true');
+        window.dispatchEvent(new Event('elora_students_seeded'));
+    }, []);
+
+    // Keep linkedStudents + milestones in sync with localStorage
+    React.useEffect(() => {
+        const load = () => {
+            try {
+                const s = JSON.parse(localStorage.getItem('elora_students') || '[]');
+                const m = JSON.parse(localStorage.getItem('elora_milestones') || '[]');
+                setLinkedStudents(s);
+                setMilestones(m);
+            } catch { /* safe fallback */ }
+        };
+        load();
+        window.addEventListener('elora_students_seeded', load);
+        return () => window.removeEventListener('elora_students_seeded', load);
+    }, []);
+
     const [upcoming, setUpcoming] = useState<any[]>([]);
     const [recentActivity, setRecentActivity] = useState<any[]>([]);
 
@@ -1368,7 +1444,130 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                                     onAction2={() => setActivePage('progress')}
                                                     onDismiss={handleDismissWelcome}
                                                 />
+
+                                                {/* ── LINKED STUDENT PROFILES CARD ─────────────────── */}
+                                                {linkedStudents.length > 0 && (
+                                                    <div className="mt-6">
+                                                        <div className="flex items-center justify-between mb-3">
+                                                            <h2 className="text-sm font-semibold tracking-tight text-slate-800">
+                                                                Linked Student Profiles
+                                                            </h2>
+                                                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-[10px] font-bold text-amber-700 uppercase tracking-wider">
+                                                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                                                                {linkedStudents.length} tracked
+                                                            </span>
+                                                        </div>
+                                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                            {linkedStudents.map((student: any) => {
+                                                                const myMilestone = milestones.find((m: any) => m.studentId === student.id);
+                                                                const completionPct = student.totalAssignments > 0
+                                                                    ? Math.round((student.completedAssignments / student.totalAssignments) * 100)
+                                                                    : 0;
+                                                                const isOnTrack = student.status === 'on_track';
+                                                                return (
+                                                                    <div
+                                                                        key={student.id}
+                                                                        className="bg-white border border-amber-100 rounded-xl p-5 shadow-[0_2px_12px_rgba(245,158,11,0.05)] hover:shadow-[0_4px_20px_rgba(245,158,11,0.12)] transition-shadow group"
+                                                                    >
+                                                                        {/* Profile header */}
+                                                                        <div className="flex items-start gap-3 mb-4">
+                                                                            <div
+                                                                                className="w-11 h-11 rounded-full flex items-center justify-center text-white text-[13px] font-bold shrink-0 shadow-md"
+                                                                                style={{ background: 'linear-gradient(135deg, #DB844A 0%, #F59E0B 100%)' }}
+                                                                            >
+                                                                                {student.avatarInitials}
+                                                                            </div>
+                                                                            <div className="flex-1 min-w-0">
+                                                                                <div className="flex items-center justify-between gap-2">
+                                                                                    <p className="text-[15px] font-semibold text-slate-900 truncate">{student.name}</p>
+                                                                                    <span
+                                                                                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border shrink-0 ${
+                                                                                            isOnTrack
+                                                                                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                                                                : 'bg-orange-50 text-orange-700 border-orange-200'
+                                                                                        }`}
+                                                                                    >
+                                                                                        {isOnTrack ? 'On Track' : 'Needs Help'}
+                                                                                    </span>
+                                                                                </div>
+                                                                                <p className="text-[12px] text-slate-500 mt-0.5">{student.className} · {student.level}</p>
+                                                                            </div>
+                                                                        </div>
+
+                                                                        {/* Assignment velocity bar */}
+                                                                        <div className="mb-3">
+                                                                            <div className="flex items-center justify-between mb-1.5">
+                                                                                <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Assignment Velocity</span>
+                                                                                <span className="text-[12px] font-semibold tabular-nums" style={{ color: BRAND }}>
+                                                                                    {student.completedAssignments}/{student.totalAssignments} done
+                                                                                </span>
+                                                                            </div>
+                                                                            <div className="h-2 rounded-full bg-amber-100 overflow-hidden">
+                                                                                <div
+                                                                                    className="h-full rounded-full transition-all duration-700"
+                                                                                    style={{
+                                                                                        width: `${completionPct}%`,
+                                                                                        background: 'linear-gradient(90deg, #DB844A 0%, #F59E0B 100%)'
+                                                                                    }}
+                                                                                />
+                                                                            </div>
+                                                                            <div className="flex items-center justify-between mt-1">
+                                                                                <span className="text-[11px] text-slate-400">
+                                                                                    🔥 {student.streak}-day streak · Last active: {student.lastActive}
+                                                                                </span>
+                                                                                <span className="text-[11px] font-semibold" style={{ color: BRAND }}>{completionPct}%</span>
+                                                                            </div>
+                                                                        </div>
+
+                                                                        {/* Milestone chip */}
+                                                                        {myMilestone && (
+                                                                            <div className="mb-4 px-3 py-2 rounded-lg bg-amber-50/70 border border-amber-200/60">
+                                                                                <div className="flex items-center justify-between gap-2">
+                                                                                    <div className="flex items-center gap-2 min-w-0">
+                                                                                        <Award className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                                                                                        <span className="text-[12px] font-medium text-slate-700 truncate">{myMilestone.title}</span>
+                                                                                    </div>
+                                                                                    <span
+                                                                                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${
+                                                                                            myMilestone.status === 'at_risk'
+                                                                                                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                                                                                : 'bg-amber-50 text-amber-700 border-amber-300'
+                                                                                        }`}
+                                                                                    >
+                                                                                        {myMilestone.progress}%
+                                                                                    </span>
+                                                                                </div>
+                                                                            </div>
+                                                                        )}
+
+                                                                        {/* Ask Copilot micro-button */}
+                                                                        <button
+                                                                            onClick={() => navigate(
+                                                                                isDemo ? '/parent/copilot/demo' : '/parent/copilot',
+                                                                                {
+                                                                                    state: {
+                                                                                        source: 'parent-student-profile-card',
+                                                                                        preferredChildId: student.id,
+                                                                                        childName: student.name,
+                                                                                        scaffoldingPrompt: `Tell me how ${student.name} is doing overall, and what I can do at home to help them improve in ${student.className}.`,
+                                                                                    }
+                                                                                }
+                                                                            )}
+                                                                            className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-[13px] font-semibold text-white transition-all hover:opacity-90 hover:shadow-md active:scale-[0.98] mt-1"
+                                                                            style={{ background: 'linear-gradient(135deg, #DB844A 0%, #F59E0B 100%)' }}
+                                                                        >
+                                                                            <Sparkles className="w-3.5 h-3.5" />
+                                                                            Ask Copilot about {student.name}
+                                                                        </button>
+                                                                    </div>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    </div>
+                                                )}
+
                                                 {/* TODAY AT A GLANCE – SUMMARY TILES */}
+
                                                 <div>
                                                     <h2 className="text-sm font-semibold tracking-tight text-slate-800 mt-10 mb-3">
                                                         Overview for {activeChild?.name || 'your child'}

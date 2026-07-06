@@ -133,39 +133,99 @@ export const CopilotInputBar: React.FC<{
         }
     }, [hasMentions]);
 
-    const assignments = JSON.parse(localStorage.getItem('elora_assignments') || '[]');
-    const completedAssignments = JSON.parse(localStorage.getItem('elora_completed_assignments') || '[]');
-    const libraryItems = JSON.parse(localStorage.getItem('elora_library') || '[]');
-    
-    const dynamicContexts = [
-        ...assignments.map((a: any) => ({
-            id: a.id,
-            label: a.title ? a.title.replace(/\s+/g, '') : 'Assignment',
-            displayLabel: a.title || 'Assignment',
-            tooltip: 'Active Assignment - Socratic Mode',
-            type: 'assignment',
-            icon: 'FileText',
-            assignment: { ...a, status: 'active' }
-        })),
-        ...completedAssignments.map((a: any) => ({
-            id: a.id || `comp-${Math.random()}`,
-            label: a.title ? `Completed${a.title.replace(/\s+/g, '')}` : 'CompletedAssignment',
-            displayLabel: a.title || 'Assignment',
-            tooltip: 'Completed History - Evaluator Mode',
-            type: 'assignment',
-            icon: 'CheckCircle',
-            assignment: { ...a, status: 'completed' }
-        })),
-        ...libraryItems.map((a: any) => ({
-            id: a.id || `lib-${Math.random()}`,
-            label: a.title ? `Library${a.title.replace(/\s+/g, '')}` : 'LibraryContent',
-            displayLabel: a.title || 'Content',
-            tooltip: 'Unassigned Resource - Explorer Mode',
-            type: 'library',
-            icon: 'BookOpen',
-            assignment: { ...a, type: 'library' }
-        }))
-    ];
+    // ── Role-aware context data hydration ────────────────────────────────────
+    const buildDynamicContexts = (activeRole: string) => {
+        if (activeRole === 'teacher') {
+            const classes: any[] = JSON.parse(localStorage.getItem('elora_classes') || '[]');
+            const lessons: any[] = JSON.parse(localStorage.getItem('elora_lessons') || '[]');
+            const students: any[] = JSON.parse(localStorage.getItem('elora_students') || '[]');
+            return [
+                ...classes.map((c: any) => ({
+                    id: c.id || `cls-${Math.random()}`,
+                    label: c.name ? c.name.replace(/\s+/g, '') : 'Class',
+                    displayLabel: c.name || 'Class',
+                    subtitle: 'Class Context - Insights Engine',
+                    type: 'class',
+                    assignment: { ...c, type: 'class' },
+                })),
+                ...lessons.map((l: any) => ({
+                    id: l.id || `les-${Math.random()}`,
+                    label: l.title ? l.title.replace(/\s+/g, '') : 'Lesson',
+                    displayLabel: l.title || 'Lesson',
+                    subtitle: 'Lesson Plan',
+                    type: 'lesson',
+                    assignment: { ...l, type: 'lesson' },
+                })),
+                ...students.map((s: any) => ({
+                    id: s.id || `stu-${Math.random()}`,
+                    label: s.name ? s.name.replace(/\s+/g, '') : 'Student',
+                    displayLabel: s.name || 'Student',
+                    subtitle: 'Student Profile - Data Triage',
+                    type: 'student',
+                    assignment: { ...s, type: 'student' },
+                })),
+            ];
+        }
+
+        if (activeRole === 'parent') {
+            const students: any[] = JSON.parse(localStorage.getItem('elora_students') || '[]');
+            return [
+                ...students.map((s: any) => ({
+                    id: s.id || `stu-${Math.random()}`,
+                    label: s.name ? s.name.replace(/\s+/g, '') : 'Student',
+                    displayLabel: s.name || 'Child',
+                    subtitle: 'Student Tracking - Growth Advisory',
+                    type: 'student',
+                    assignment: { ...s, type: 'student' },
+                })),
+            ];
+        }
+
+        // Default: student role
+        const assignments: any[] = JSON.parse(localStorage.getItem('elora_assignments') || '[]');
+        const completedAssignments: any[] = JSON.parse(localStorage.getItem('elora_completed_assignments') || '[]');
+        const libraryItems: any[] = JSON.parse(localStorage.getItem('elora_library') || '[]');
+        return [
+            ...assignments.map((a: any) => ({
+                id: a.id,
+                label: a.title ? a.title.replace(/\s+/g, '') : 'Assignment',
+                displayLabel: a.title || 'Assignment',
+                subtitle: 'Active Task - Socratic Mode',
+                type: 'assignment',
+                assignment: { ...a, status: 'active' },
+            })),
+            ...completedAssignments.map((a: any) => ({
+                id: a.id || `comp-${Math.random()}`,
+                label: a.title ? `Completed${a.title.replace(/\s+/g, '')}` : 'CompletedAssignment',
+                displayLabel: a.title || 'Assignment',
+                subtitle: 'Completed History - Evaluator Mode',
+                type: 'assignment',
+                assignment: { ...a, status: 'completed' },
+            })),
+            ...libraryItems.map((a: any) => ({
+                id: a.id || `lib-${Math.random()}`,
+                label: a.title ? `Library${a.title.replace(/\s+/g, '')}` : 'LibraryContent',
+                displayLabel: a.title || 'Content',
+                subtitle: 'Unassigned Resource - Explorer Mode',
+                type: 'library',
+                assignment: { ...a, type: 'library' },
+            })),
+        ];
+    };
+
+    const rawContexts = buildDynamicContexts(role);
+
+    const EMPTY_PLACEHOLDER = {
+        id: 'empty',
+        label: 'empty',
+        displayLabel: '✨ No matching context modules found.',
+        subtitle: 'Add records to your dashboard to tag them.',
+        type: 'disabled' as const,
+        assignment: null,
+        disabled: true,
+    };
+
+    const dynamicContexts = rawContexts.length > 0 ? rawContexts : [EMPTY_PLACEHOLDER];
 
     const handleInput = (e: React.FormEvent<HTMLTextAreaElement>) => {
         const el = e.currentTarget;
@@ -218,9 +278,11 @@ export const CopilotInputBar: React.FC<{
             menuBg: 'bg-white/95',
             menuBorder: 'border-teal-100',
             menuShadow: 'shadow-[0_4px_20px_rgba(20,184,166,0.1)]',
-            itemHoverBg: 'hover:bg-teal-50',
+            itemHoverBg: 'hover:bg-teal-50/80',
             itemHoverText: 'hover:text-teal-700',
+            itemAnchorText: 'text-teal-950',
             itemIconGlobal: 'text-teal-600',
+            menuHeaderText: 'text-teal-500/90',
         };
         if (roleType === 'parent') return {
             pillText: 'text-amber-700',
@@ -230,11 +292,13 @@ export const CopilotInputBar: React.FC<{
             menuBg: 'bg-white/95',
             menuBorder: 'border-amber-100',
             menuShadow: 'shadow-[0_4px_20px_rgba(245,158,11,0.1)]',
-            itemHoverBg: 'hover:bg-amber-50',
+            itemHoverBg: 'hover:bg-amber-50/80',
             itemHoverText: 'hover:text-amber-700',
+            itemAnchorText: 'text-amber-950',
             itemIconGlobal: 'text-amber-600',
+            menuHeaderText: 'text-amber-500/90',
         };
-        return { // student
+        return { // student / default
             pillText: 'text-violet-700',
             pillBg: 'bg-violet-50',
             pillHover: 'hover:text-violet-600',
@@ -242,9 +306,11 @@ export const CopilotInputBar: React.FC<{
             menuBg: 'bg-white/95',
             menuBorder: 'border-violet-100',
             menuShadow: 'shadow-[0_4px_20px_rgba(139,92,246,0.1)]',
-            itemHoverBg: 'hover:bg-violet-50',
+            itemHoverBg: 'hover:bg-violet-50/80',
             itemHoverText: 'hover:text-violet-700',
+            itemAnchorText: 'text-violet-950',
             itemIconGlobal: 'text-violet-600',
+            menuHeaderText: 'text-violet-500/90',
         };
     };
     const rTheme = getRoleThemeClasses(role);
@@ -400,45 +466,68 @@ export const CopilotInputBar: React.FC<{
                     />
                 </div>
                 
-                {/* Inline Menu */}
+                {/* Inline @mention Menu */}
                 {isMentionMenuOpen && (
                   <div className={`absolute bottom-full left-0 mb-2 w-72 max-h-60 overflow-y-auto z-50 ${rTheme.menuBg} backdrop-blur-md border ${rTheme.menuBorder} rounded-xl ${rTheme.menuShadow} animate-in fade-in slide-in-from-bottom-2`}>
-                    <div className="px-3 py-2 bg-slate-50/50 text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-100">
+                    {/* Role-keyed header */}
+                    <div className={`text-[10px] font-bold tracking-wider uppercase ${rTheme.menuHeaderText} px-3 pt-2 pb-1.5 border-b border-slate-100/80`}>
                       Select Context
                     </div>
                     <div className="p-1">
                       {dynamicContexts
                         .filter(ctx => {
+                            if ((ctx as any).disabled) return true; // always show placeholder
                             const q = mentionQuery || '';
-                            return ((ctx as any).displayLabel || ctx.label).toLowerCase().includes(q) || ctx.label.toLowerCase().includes(q);
+                            return (ctx.displayLabel || ctx.label).toLowerCase().includes(q) || ctx.label.toLowerCase().includes(q);
                         })
-                        .map(ctx => (
-                          <button
-                            key={ctx.id}
-                            type="button"
-                            title={(ctx as any).tooltip || ctx.label}
-                            onClick={() => {
-                              // Regex anchored to end-of-string: matches the "@" and any
-                              // trailing non-whitespace characters cleanly
-                              const newText = value.replace(/(?:^|\s)@\S*$/, ' ');
-                              setValue(newText);
-                              if ((ctx as any).type === 'assignment' || (ctx as any).type === 'library') {
-                                  setTaggedAssignment((ctx as any).assignment);
-                              }
-                              setIsMentionMenuOpen(false);
-                              textareaRef.current?.focus();
-                            }}
-                            className={`w-full ${rTheme.itemHoverBg} ${rTheme.itemHoverText} cursor-pointer p-3 transition-colors flex items-center gap-2 text-sm text-slate-700 rounded-lg text-left`}
-                          >
-                            <span className={ctx.type === 'global' ? `${rTheme.itemIconGlobal} font-bold` : 'text-slate-400'}>
-                              {ctx.type === 'global' ? '@' : '📄'}
-                            </span>
-                            <div className="flex flex-col">
-                              <span className="font-medium text-gray-900">{(ctx as any).displayLabel || ctx.label}</span>
-                              {(ctx as any).tooltip && <span className="text-xs text-gray-500">{(ctx as any).tooltip}</span>}
-                            </div>
-                          </button>
-                        ))}
+                        .map(ctx => {
+                          const isDisabled = (ctx as any).disabled === true;
+                          const ctxSubtitle = (ctx as any).subtitle || '';
+                          return (
+                            <button
+                              key={ctx.id}
+                              type="button"
+                              title={ctxSubtitle || ctx.displayLabel || ctx.label}
+                              disabled={isDisabled}
+                              onClick={() => {
+                                if (isDisabled) return;
+                                // Replace trailing @<word> cleanly, preserving the rest of the text
+                                const newText = value.replace(/(?:^|\s)@\S*$/, ' ');
+                                setValue(newText);
+                                const assignmentPayload = (ctx as any).assignment;
+                                if (assignmentPayload !== null && assignmentPayload !== undefined) {
+                                    setTaggedAssignment(assignmentPayload);
+                                }
+                                setIsMentionMenuOpen(false);
+                                textareaRef.current?.focus();
+                              }}
+                              className={`w-full cursor-pointer p-3 transition-colors flex items-center gap-2.5 rounded-lg text-left ${
+                                isDisabled
+                                  ? 'opacity-60 cursor-default'
+                                  : `${rTheme.itemHoverBg} ${rTheme.itemHoverText}`
+                              }`}
+                            >
+                              <span className={isDisabled ? 'text-slate-300' : `${rTheme.itemIconGlobal}`}>
+                                {isDisabled ? '✨' : (ctx.type === 'class' ? '🏫' : ctx.type === 'lesson' ? '📋' : ctx.type === 'student' ? '👤' : '📄')}
+                              </span>
+                              <div className="flex flex-col min-w-0">
+                                <span className={`font-bold text-sm leading-tight truncate ${
+                                  isDisabled ? 'text-gray-400' : 'text-gray-900'
+                                }`}>
+                                  {ctx.displayLabel || ctx.label}
+                                </span>
+                                {ctxSubtitle && (
+                                  <span
+                                    className="text-gray-400 text-[11px] font-normal leading-tight mt-0.5 truncate"
+                                    title={ctxSubtitle}
+                                  >
+                                    {ctxSubtitle}
+                                  </span>
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
                     </div>
                   </div>
                 )}

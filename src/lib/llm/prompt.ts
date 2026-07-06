@@ -976,9 +976,19 @@ export const buildSystemPrompt = ({
       
       switch (role) {
         case 'student':
-          metaLines.push(
-            "SOCRATIC TUTOR PROTOCOL: You have the answer key. Do NOT share it. Guide the student to the answer using hints and Socratic questioning."
-          );
+          if (meta.mentionedAssignment.type === 'library') {
+              metaLines.push(
+                  "EXPLORER PROTOCOL: This is an unassigned library resource. Encourage exploration, summarize key concepts, and help them understand how it connects to their broader learning goals."
+              );
+          } else if (meta.mentionedAssignment.status === 'completed') {
+              metaLines.push(
+                  "EVALUATOR PROTOCOL: The student has already completed this assignment. You must review their submitted answers, provide deep, constructive feedback on where they excelled, and explain any mistakes they made. You are free to discuss the correct answers now."
+              );
+          } else {
+              metaLines.push(
+                  "SOCRATIC TUTOR PROTOCOL: You have the answer key. Do NOT share it. Guide the student to the answer using hints and Socratic questioning."
+              );
+          }
           break;
         case 'teacher':
           metaLines.push(

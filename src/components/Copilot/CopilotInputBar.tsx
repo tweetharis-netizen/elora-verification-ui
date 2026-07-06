@@ -135,14 +135,34 @@ export const CopilotInputBar: React.FC<{
     }, [hasMentions]);
 
     const assignments = JSON.parse(localStorage.getItem('elora_assignments') || '[]');
+    const completedAssignments = JSON.parse(localStorage.getItem('elora_completed_assignments') || '[]');
+    const libraryItems = JSON.parse(localStorage.getItem('elora_library') || '[]');
+    
     const dynamicContexts = [
         ...availableContexts,
         ...assignments.map((a: any) => ({
             id: a.id,
             label: a.title ? a.title.replace(/\s+/g, '') : 'Assignment',
+            displayLabel: a.title || 'Assignment',
             type: 'assignment',
             icon: 'FileText',
-            assignment: a
+            assignment: { ...a, status: 'active' }
+        })),
+        ...completedAssignments.map((a: any) => ({
+            id: a.id || `comp-${Math.random()}`,
+            label: a.title ? `Completed${a.title.replace(/\s+/g, '')}` : 'CompletedAssignment',
+            displayLabel: `[Completed] ${a.title || 'Assignment'}`,
+            type: 'assignment',
+            icon: 'CheckCircle',
+            assignment: { ...a, status: 'completed' }
+        })),
+        ...libraryItems.map((a: any) => ({
+            id: a.id || `lib-${Math.random()}`,
+            label: a.title ? `Library${a.title.replace(/\s+/g, '')}` : 'LibraryContent',
+            displayLabel: `[Library] ${a.title || 'Content'}`,
+            type: 'library',
+            icon: 'BookOpen',
+            assignment: { ...a, type: 'library' }
         }))
     ];
 
@@ -349,7 +369,7 @@ export const CopilotInputBar: React.FC<{
                             <span className={ctx.type === 'global' ? 'text-violet-600 font-bold' : 'text-slate-400'}>
                               {ctx.type === 'global' ? '@' : '📄'}
                             </span>
-                            <span className={ctx.type === 'global' ? 'font-semibold' : ''}>{ctx.label}</span>
+                            <span className={ctx.type === 'global' ? 'font-semibold' : ''}>{(ctx as any).displayLabel || ctx.label}</span>
                           </button>
                         ))}
                     </div>

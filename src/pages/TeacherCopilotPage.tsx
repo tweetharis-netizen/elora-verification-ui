@@ -2,8 +2,6 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
     ChevronDown,
-    BookOpen,
-    Check,
 } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { useSidebarState } from '../hooks/useSidebarState';
@@ -207,45 +205,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const [activeCopilotUseCase, setActiveCopilotUseCase] = useState<UseCase>('teacher_chat');
     const [selectedClassId, setSelectedClassId] = useState<string | null>(isDemo ? 'demo-class-1' : initialPreferredClassId);
     const { data: teacherClasses } = useTeacherClasses();
-    const [localStorageClasses, setLocalStorageClasses] = useState<any[]>([]);
-    const [isClassDropdownOpen, setIsClassDropdownOpen] = useState(false);
-    const classDropdownRef = useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-        const loadClasses = () => {
-            try {
-                const raw = localStorage.getItem('elora_classes');
-                if (raw) {
-                    setLocalStorageClasses(JSON.parse(raw));
-                } else {
-                    setLocalStorageClasses([]);
-                }
-            } catch (e) {
-                setLocalStorageClasses([]);
-            }
-        };
-
-        loadClasses();
-        window.addEventListener('storage', loadClasses);
-        window.addEventListener('elora_classes_updated', loadClasses);
-
-        return () => {
-            window.removeEventListener('storage', loadClasses);
-            window.removeEventListener('elora_classes_updated', loadClasses);
-        };
-    }, []);
-
-    useEffect(() => {
-        const handleClickOutside = (event: MouseEvent) => {
-            if (classDropdownRef.current && !classDropdownRef.current.contains(event.target as Node)) {
-                setIsClassDropdownOpen(false);
-            }
-        };
-        document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
-    }, []);
-
-    const classList = localStorageClasses.length > 0 ? localStorageClasses : teacherClasses;
+    const classList = teacherClasses;
     const [serviceNotice, setServiceNotice] = useState<string | null>(null);
     const [insights, setInsights] = useState<any[]>(isDemo ? demoInsights : []);
     const [teacherStats, setTeacherStats] = useState<any[]>([]);
@@ -922,61 +882,6 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             ) : (
                 <CopilotLayoutShell role="teacher" leftRail={isDemo ? <></> : sidebarContent}>
                     <div className="flex-1 flex flex-col min-h-0 bg-[#fbfcf8] dark:bg-[var(--elora-chat-canvas)] relative overflow-hidden transition-colors duration-500">
-                        {/* Top-Level Class Selection Dropdown Bar */}
-                        <div className="shrink-0 px-6 py-3 border-b border-slate-100 bg-white flex items-center justify-between z-20 shadow-sm">
-                            <div className="flex items-center gap-2">
-                                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Class Focus:</span>
-                                <div className="relative" ref={classDropdownRef}>
-                                    <button
-                                        type="button"
-                                        onClick={() => setIsClassDropdownOpen(!isClassDropdownOpen)}
-                                        className="border px-3 py-1.5 rounded-lg font-medium text-sm flex items-center gap-2 bg-white text-teal-900 border-teal-200 hover:bg-teal-50/50 transition-all shadow-sm"
-                                    >
-                                        <BookOpen size={14} className="text-teal-600" />
-                                        <span>
-                                            {selectedClassId
-                                                ? (classList.find(c => c.id === selectedClassId)?.name || 'Class')
-                                                : 'All Classes'}
-                                        </span>
-                                        <ChevronDown size={14} className="text-teal-600 transition-transform duration-200" style={{ transform: isClassDropdownOpen ? 'rotate(180deg)' : 'rotate(0deg)' }} />
-                                    </button>
-
-                                    {isClassDropdownOpen && (
-                                        <div className="absolute left-0 mt-1 w-64 bg-white border border-slate-200 rounded-xl shadow-lg z-50 py-1 overflow-hidden animate-in fade-in zoom-in-95 duration-100">
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    handleContextChange(null);
-                                                    setIsClassDropdownOpen(false);
-                                                }}
-                                                className="w-full flex items-center justify-between px-4 py-2 text-sm text-left hover:bg-teal-50/30 transition-colors"
-                                            >
-                                                <span className={!selectedClassId ? 'font-semibold text-teal-900' : 'text-slate-700'}>All Classes</span>
-                                                {!selectedClassId && <Check size={14} className="text-teal-600" />}
-                                            </button>
-                                            {classList.map((cls) => {
-                                                const isSelected = selectedClassId === cls.id;
-                                                return (
-                                                    <button
-                                                        key={cls.id}
-                                                        type="button"
-                                                        onClick={() => {
-                                                            handleContextChange(cls.id);
-                                                            setIsClassDropdownOpen(false);
-                                                        }}
-                                                        className="w-full flex items-center justify-between px-4 py-2 text-sm text-left hover:bg-teal-50/30 transition-colors"
-                                                    >
-                                                        <span className={isSelected ? 'font-semibold text-teal-900' : 'text-slate-700'}>{cls.name}</span>
-                                                        {isSelected && <Check size={14} className="text-teal-600" />}
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-
                         {/* Messages viewport (primary scroll area) */}
                         <div
                             ref={messagesAreaRef}

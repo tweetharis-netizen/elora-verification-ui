@@ -3,6 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import {
     ChevronDown,
 } from 'lucide-react';
+import { useAssignmentContext } from '../contexts/AssignmentContext';
+import type { MentionedAssignment } from '../lib/llm/types';
 import { useAuth } from '../auth/AuthContext';
 import { useDemoMode } from '../hooks/useDemoMode';
 import { shouldGateCopilotAccess } from '../hooks/useAuthGate';
@@ -204,6 +206,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         weakTopic?: string | null;
         topTasks?: Array<{ title?: string; className?: string }>;
         scaffoldingPrompt?: string;
+        mentionedAssignment?: MentionedAssignment | null;
     };
 
     const navState = (location.state as StudentCopilotNavState | null) ?? null;

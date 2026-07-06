@@ -31,6 +31,7 @@ import type { UseCase } from '../lib/llm/types';
 import { getActiveSkillsForContext } from '../lib/llm/skills';
 import { isTeacherSkillsEnabled } from '../lib/config/featureFlags';
 import { useAssignmentContext } from '../contexts/AssignmentContext';
+import type { MentionedAssignment } from '../lib/llm/types';
 
 // ── Utilities ─────────────────────────────────────────────────────────────────
 
@@ -185,6 +186,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         source?: string;
         preferredClassId?: string | null;
         contextMode?: 'class' | 'all-classes';
+        mentionedAssignment?: MentionedAssignment | null;
     };
 
     const navState = (location.state as TeacherCopilotNavState | null) ?? null;
@@ -748,7 +750,8 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     selectedStudentId: null,
                     selectedChildId: null,
                     selectedSubject: selectedClassId ? null : 'all-classes',
-                } : { isDemo },
+                    mentionedAssignment: navState?.mentionedAssignment ?? null,
+                } : { isDemo, mentionedAssignment: navState?.mentionedAssignment ?? null },
                 isFirstMessage,
                 recentUserPrompts,
                 lastSelectedClassId: selectedClassId,

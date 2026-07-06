@@ -5,6 +5,8 @@ import {
     Send,
 } from 'lucide-react';
 import { ArtifactStudio, CopilotContextBar } from '../components/Copilot/CopilotShared';
+import { useAssignmentContext } from '../contexts/AssignmentContext';
+import type { MentionedAssignment } from '../lib/llm/types';
 import { useAuth } from '../auth/AuthContext';
 import { useDemoMode } from '../hooks/useDemoMode';
 import { shouldGateCopilotAccess } from '../hooks/useAuthGate';
@@ -122,6 +124,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
         source?: string;
         preferredChildId?: string | null;
         childName?: string | null;
+        mentionedAssignment?: MentionedAssignment | null;
     };
 
     const navState = (location.state as ParentCopilotNavState | null) ?? null;
@@ -336,11 +339,13 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                     selectedChildName: childName,
                     selectedSubject,
                     childAssignments: JSON.parse(localStorage.getItem('elora_assignments') || '[]'),
-                    childClasses: JSON.parse(localStorage.getItem('elora_classes') || '[]')
+                    childClasses: JSON.parse(localStorage.getItem('elora_classes') || '[]'),
+                    mentionedAssignment: navState?.mentionedAssignment ?? null,
                 } : { 
                     isDemo, 
                     childAssignments: JSON.parse(localStorage.getItem('elora_assignments') || '[]'),
-                    childClasses: JSON.parse(localStorage.getItem('elora_classes') || '[]')
+                    childClasses: JSON.parse(localStorage.getItem('elora_classes') || '[]'),
+                    mentionedAssignment: navState?.mentionedAssignment ?? null,
                 },
                 isFirstMessage,
                 recentUserPrompts,

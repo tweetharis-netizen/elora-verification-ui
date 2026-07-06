@@ -962,6 +962,37 @@ export const buildSystemPrompt = ({
         );
       }
     }
+
+    // ── Omniscient Context: Mentioned Assignment ────────────────────────────
+    if (meta.mentionedAssignment) {
+      metaLines.push('\n--- Mentioned Assignment Context ---');
+      metaLines.push(`Assignment ID: ${meta.mentionedAssignment.id}`);
+      if (meta.mentionedAssignment.title) metaLines.push(`Title: ${meta.mentionedAssignment.title}`);
+      if (meta.mentionedAssignment.questions) metaLines.push(`Questions: ${JSON.stringify(meta.mentionedAssignment.questions)}`);
+      if (meta.mentionedAssignment.options) metaLines.push(`Options: ${JSON.stringify(meta.mentionedAssignment.options)}`);
+      if (meta.mentionedAssignment.correctAnswers || meta.mentionedAssignment.answerKey) {
+        metaLines.push(`Answer Key: ${JSON.stringify(meta.mentionedAssignment.correctAnswers || meta.mentionedAssignment.answerKey)}`);
+      }
+      
+      switch (role) {
+        case 'student':
+          metaLines.push(
+            "SOCRATIC TUTOR PROTOCOL: You have the answer key. Do NOT share it. Guide the student to the answer using hints and Socratic questioning."
+          );
+          break;
+        case 'teacher':
+          metaLines.push(
+            "GRADING & INSIGHT PROTOCOL: You have the answer key. Analyze the student's current assignment draft. Identify common misconceptions and provide the teacher with an instant grading summary and feedback suggestions."
+          );
+          break;
+        case 'parent':
+          metaLines.push(
+            "ADVISORY PROTOCOL: You have the assignment meta-data. Focus on status updates (e.g., 'Due Soon', 'Completed'). DO NOT share the answer key or specific questions. Focus on the child's progress and effort."
+          );
+          break;
+      }
+      metaLines.push('--- End of Mentioned Assignment Context ---\n');
+    }
   }
   if (context?.lastSelectedClassId) {
     metaLines.push(`Current Class ID: ${context.lastSelectedClassId}.`);

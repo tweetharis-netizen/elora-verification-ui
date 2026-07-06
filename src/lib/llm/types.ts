@@ -215,6 +215,16 @@ export interface HomeAction {
 
 export type StudentQuestionMode = 'exploratory' | 'details' | 'dig_deeper' | 'wrap_up' | 'firmness';
 
+export interface MentionedAssignment {
+  id: string;
+  title?: string;
+  questions?: string[];
+  options?: any[];
+  correctAnswers?: any[];
+  answerKey?: any[];
+  [key: string]: any;
+}
+
 export type CopilotContextMeta = {
   isDemo?: boolean;
   isEphemeral?: boolean;
@@ -245,6 +255,7 @@ export type CopilotContextMeta = {
     }>;
   };
   supportStyle?: string;
+  mentionedAssignment?: MentionedAssignment | null;
 };
 
 export interface CopilotContextSummary {

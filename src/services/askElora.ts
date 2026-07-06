@@ -3,7 +3,7 @@ import type { LLMMessage, UseCase, GuardianAuditEvent } from '../lib/llm/types';
 import { getAuthHeaders, API_BASE } from './dataService';
 import { settingsService } from './settingsService';
 import { normalizeReferenceMentions, parseReferenceMentions } from '../lib/mentions/referenceMentions';
-import type { ReferenceMention, CopilotFileAttachment } from '../lib/llm/types';
+import type { ReferenceMention, CopilotFileAttachment, MentionedAssignment } from '../lib/llm/types';
 import { retrieveRelevantMemory, storeInteraction } from './memoryVault';
 
 // DIAGNOSTIC LOG
@@ -40,6 +40,7 @@ export interface AskEloraOptions {
     studentAssignments?: any[];
     childAssignments?: any[];
     childClasses?: any[];
+    mentionedAssignment?: MentionedAssignment | null;
   };
   isFirstMessage?: boolean;
   recentUserPrompts?: string[];

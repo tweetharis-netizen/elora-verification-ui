@@ -181,11 +181,21 @@ export const CopilotInputBar: React.FC<{
             ];
         }
 
-        // Default: student role
+        // Default: student role — reads classes, active/completed assignments, and library items
+        const studentClasses: any[] = JSON.parse(localStorage.getItem('elora_classes') || '[]');
         const assignments: any[] = JSON.parse(localStorage.getItem('elora_assignments') || '[]');
         const completedAssignments: any[] = JSON.parse(localStorage.getItem('elora_completed_assignments') || '[]');
         const libraryItems: any[] = JSON.parse(localStorage.getItem('elora_library') || '[]');
         return [
+            // Classes always surfaced first so the student can tag their classroom context
+            ...studentClasses.map((c: any) => ({
+                id: c.id || `cls-${Math.random()}`,
+                label: c.name ? c.name.replace(/\s+/g, '') : 'Class',
+                displayLabel: c.name || 'Class',
+                subtitle: 'Classroom Context - Socratic Learning Hub',
+                type: 'class',
+                assignment: { ...c, type: 'class' },
+            })),
             ...assignments.map((a: any) => ({
                 id: a.id,
                 label: a.title ? a.title.replace(/\s+/g, '') : 'Assignment',

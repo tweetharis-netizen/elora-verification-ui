@@ -293,27 +293,28 @@ Student message: "${messageText}"]
                 const isCorrect = status === 'checked' && idx === question.correctIndex;
                 const isWrongSelected = status === 'checked' && isSelected && idx !== question.correctIndex;
 
-                let borderStyle = 'border-purple-900/5 dark:border-zinc-800';
-                let bgStyle = 'bg-[#FDFCF8] dark:bg-zinc-900';
-                let textStyle = 'text-zinc-800 dark:text-zinc-200';
+                let cardClass = "p-5 rounded-2xl border-2 border-gray-100 bg-white hover:border-violet-200 hover:bg-violet-50/50 transition-all duration-300 ease-out cursor-pointer flex items-center gap-4 text-zinc-800 dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-200";
+                let indicatorClass = "w-5 h-5 rounded-full border-2 border-gray-300 dark:border-zinc-700 shrink-0 transition-colors flex items-center justify-center";
+                let indicatorInner = null;
 
                 if (status === 'checked') {
                   if (isCorrect) {
-                    borderStyle = 'border-green-500/50 dark:border-green-500/40';
-                    bgStyle = 'bg-green-500/5 dark:bg-green-500/10';
-                    textStyle = 'text-green-800 dark:text-green-300';
+                    cardClass = "p-5 rounded-2xl border-2 border-green-500/50 bg-green-50/80 dark:bg-green-500/10 text-green-800 dark:text-green-300 flex items-center gap-4 transition-all duration-300 ease-out";
+                    indicatorClass = "w-5 h-5 rounded-full bg-green-500 border-2 border-green-500 shrink-0 flex items-center justify-center";
+                    indicatorInner = <div className="w-2 h-2 rounded-full bg-white" />;
                   } else if (isWrongSelected) {
-                    borderStyle = 'border-red-500/50 dark:border-red-500/40';
-                    bgStyle = 'bg-red-500/5 dark:bg-red-500/10';
-                    textStyle = 'text-red-800 dark:text-red-300';
+                    cardClass = "p-5 rounded-2xl border-2 border-red-500/50 bg-red-50/80 dark:bg-red-500/10 text-red-800 dark:text-red-300 flex items-center gap-4 transition-all duration-300 ease-out";
+                    indicatorClass = "w-5 h-5 rounded-full bg-red-500 border-2 border-red-500 shrink-0 flex items-center justify-center";
+                    indicatorInner = <div className="w-2 h-2 rounded-full bg-white" />;
                   } else {
-                    borderStyle = 'border-purple-900/5/50 dark:border-zinc-850';
-                    bgStyle = 'bg-white/40 dark:bg-zinc-900/40 opacity-50';
-                    textStyle = 'text-zinc-400 dark:text-zinc-500';
+                    cardClass = "p-5 rounded-2xl border-2 border-gray-100 bg-white/40 dark:bg-zinc-900/40 opacity-50 text-zinc-400 flex items-center gap-4 transition-all duration-300 ease-out";
+                    indicatorClass = "w-5 h-5 rounded-full border-2 border-gray-300 dark:border-zinc-700 shrink-0 flex items-center justify-center opacity-50";
                   }
                 } else if (isSelected) {
-                  borderStyle = 'border-zinc-300 dark:border-zinc-700';
-                  bgStyle = 'bg-[#FAF9F6] dark:bg-zinc-850';
+                  // Active styling
+                  cardClass = "p-5 rounded-2xl border-2 border-violet-500 bg-violet-50/80 dark:bg-violet-900/20 shadow-[0_0_15px_rgba(139,92,246,0.1)] text-zinc-800 dark:text-zinc-200 flex items-center gap-4 transition-all duration-300 ease-out cursor-pointer";
+                  indicatorClass = "w-5 h-5 rounded-full bg-violet-500 border-2 border-violet-500 shrink-0 flex items-center justify-center";
+                  indicatorInner = <div className="w-2 h-2 rounded-full bg-white" />;
                 }
 
                 return (
@@ -321,16 +322,11 @@ Student message: "${messageText}"]
                     key={idx}
                     onClick={() => status !== 'checked' && onSelectChoice(idx)}
                     disabled={status === 'checked'}
-                    className={`group relative w-full text-left p-4 rounded-2xl border ${borderStyle} ${bgStyle} ${textStyle} transition-all duration-150 cursor-pointer overflow-hidden flex items-center justify-between`}
+                    className={`w-full text-left ${cardClass}`}
                   >
-                    {/* Luminous Ink breathing left indicator on hover or select */}
-                    {(isSelected || status !== 'checked') && (
-                      <span
-                        className={`absolute left-0 top-0 bottom-0 w-[2px] bg-[var(--elora-accent)] animate-luminous-breath transition-opacity duration-300 ${
-                          isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-                        }`}
-                      />
-                    )}
+                    <div className={indicatorClass}>
+                        {indicatorInner}
+                    </div>
                     <span className="font-medium text-sm leading-relaxed">{choice}</span>
                   </button>
                 );

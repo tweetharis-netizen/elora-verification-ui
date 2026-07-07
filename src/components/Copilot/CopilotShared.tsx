@@ -1137,19 +1137,30 @@ export const CopilotMessageBubble = memo(({
 
         return (
             <div className={`flex w-full ${message.role === 'user' ? 'justify-end' : 'justify-start'} animate-in fade-in slide-in-from-bottom-2 duration-500`}>
-                <div className={`max-w-[95%] md:max-w-3xl flex flex-col ${message.role === 'user' ? 'items-end' : 'items-start'}`}>
-                    {message.role === 'assistant' && message.steps && message.steps.length > 0 && (
-                        <ThinkingStrip steps={message.steps} defaultExpanded={shouldAutoExpandSteps} themeColor={themeColor} headerText={thinkingStripHeader} />
+                <div className={`max-w-[95%] md:max-w-3xl flex gap-3 items-start ${message.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
+                    {/* AI Avatar */}
+                    {message.role === 'assistant' && (
+                        <div 
+                            className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-1 shadow-sm border border-slate-100 dark:border-slate-800"
+                            style={{ backgroundColor: themeColor + '15', color: themeColor }}
+                        >
+                            <Sparkles size={16} />
+                        </div>
                     )}
+                    
+                    <div className={`flex flex-col ${message.role === 'user' ? 'items-end' : 'items-start'} max-w-full min-w-0`}>
+                        {message.role === 'assistant' && message.steps && message.steps.length > 0 && (
+                            <ThinkingStrip steps={message.steps} defaultExpanded={shouldAutoExpandSteps} themeColor={themeColor} headerText={thinkingStripHeader} />
+                        )}
 
-                    <div
-                        className={`px-6 py-4 text-[15px] md:text-[16px] leading-[1.6] transition-all ${message.role === 'user'
-                            ? 'text-white rounded-[24px] rounded-br-[4px] shadow-lg shadow-teal-500/10'
-                            : 'bg-white rounded-[24px] rounded-bl-[4px] border border-slate-100 shadow-sm text-slate-800'
-                            }`}
-                        style={message.role === 'user' ? { backgroundColor: themeColor } : {}}
-                    >
-                        <div className="text-inherit max-w-none">
+                        <div
+                            className={`px-4 py-3.5 text-[15px] md:text-[16px] leading-[1.6] transition-all ${message.role === 'user'
+                                ? 'text-white rounded-[24px] rounded-br-[4px] shadow-lg shadow-teal-500/10'
+                                : 'bg-white rounded-[24px] rounded-bl-[4px] border border-slate-100 shadow-sm text-slate-800'
+                                }`}
+                            style={message.role === 'user' ? { backgroundColor: themeColor } : {}}
+                        >
+                            <div className="text-inherit max-w-none">
                             {
                                 (() => {
                                     const markdownComponents: any = {
@@ -1379,6 +1390,7 @@ export const CopilotMessageBubble = memo(({
                             </button>
                         </div>
                     )}
+                    </div>
                 </div>
             </div>
         );

@@ -372,8 +372,8 @@ User request: "${userMsg}"`;
                                                     Rubric / Grading Logic
                                                 </div>
                                                 <TextareaAutosize
-                                                    value={q.rubricCriteria}
-                                                    onChange={(e) => handleQuestionChange(q.id, 'rubricCriteria', e.target.value)}
+                                                    value={q.rubric || q.rubricCriteria || ''}
+                                                    onChange={(e) => handleQuestionChange(q.id, 'rubric', e.target.value)}
                                                     onFocus={() => setActiveQuestionId(q.id)}
                                                     onBlur={() => {
                                                         setTimeout(() => {

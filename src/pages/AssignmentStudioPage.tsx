@@ -21,12 +21,35 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
 
     const [searchParams] = useSearchParams();
     const topicParam = searchParams.get('topic');
-    const classParam = searchParams.get('class') || searchParams.get('className');
+    const classIdParam = searchParams.get('classId') || searchParams.get('class') || searchParams.get('className');
     const classDescParam = searchParams.get('classDesc');
     const studentIdParam = searchParams.get('studentId') || searchParams.get('student');
 
-    const safeIntent = topicParam || intent || 'Explore Chemistry Concepts';
-    const safeClassName = classParam || className || 'Class';
+    let resolvedClassName = 'General Class';
+    let resolvedSubjectName = 'General Subject';
+    let resolvedClassId = classIdParam || 'general';
+
+    try {
+        const rawClasses = localStorage.getItem('elora_classes');
+        if (rawClasses) {
+            const classes = JSON.parse(rawClasses);
+            const matchedClass = classes.find((c: any) => 
+                (classIdParam && c.id === classIdParam) || 
+                (classIdParam && c.name.toLowerCase() === classIdParam.toLowerCase())
+            );
+            if (matchedClass) {
+                resolvedClassName = matchedClass.name;
+                resolvedSubjectName = matchedClass.subject || 'General Subject';
+                resolvedClassId = matchedClass.id;
+            }
+        }
+    } catch (e) {
+        console.error('Failed to parse elora_classes from localStorage', e);
+    }
+
+    const safeIntent = topicParam || intent || 'Explore Concepts';
+    const safeClassName = resolvedClassName;
+    const safeSubjectName = resolvedSubjectName;
 
     const [questions, setQuestions] = useState<GeneratedQuestion[]>(generatedQuestions || []);
     const [isGenerating, setIsGenerating] = useState(!generatedQuestions || generatedQuestions.length === 0);
@@ -39,7 +62,8 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     useEffect(() => {
         if (!generatedQuestions || generatedQuestions.length === 0) {
             let isMounted = true;
-            generateAssignmentQuestions(safeIntent, safeClassName, classDescParam).then(res => {
+            // Pass subject as classDesc if not provided, or combine them
+            generateAssignmentQuestions(safeIntent, safeClassName, classDescParam || safeSubjectName).then(res => {
                 if (isMounted) {
                     setQuestions(res);
                     setIsGenerating(false);
@@ -79,8 +103,8 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
             await saveAssignment({
                 id: assignmentId,
                 title: publishData.title,
-                targetClassId: classParam || 'general',
-                subjectName: safeClassName || 'General',
+                targetClassId: resolvedClassId,
+                subjectName: safeSubjectName,
                 studentId: studentIdParam || null,
                 dueDate: new Date(Date.now() + 86400000).toISOString(),
                 status: 'not_started',

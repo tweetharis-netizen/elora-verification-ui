@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ChevronRight, ArrowRight, LogOut, Sparkles, Send, Loader2 } from 'lucide-react';
 import { askElora } from '../../services/askElora';
+import { ThreadContext } from '../Copilot/CopilotShared';
 
 export interface DeepFocusAssignmentViewProps {
   gameTitle: string;
@@ -66,7 +67,19 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
   ]);
   const [chatInput, setChatInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [threadContext, setThreadContext] = useState<ThreadContext & { metadata?: any }>({});
   const chatEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setThreadContext({
+      label: "Question " + (currentQuestionIndex + 1),
+      className: topicLabel,
+      metadata: {
+        questionId: currentQuestionIndex,
+        questionText: question.text
+      }
+    });
+  }, [currentQuestionIndex, question.text, topicLabel]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });

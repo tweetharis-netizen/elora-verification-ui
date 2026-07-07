@@ -1768,3 +1768,13 @@ export const getClassroomData = async (role: string): Promise<any> => {
     }
 };
 
+
+export const executeWidgetAction = async (payload: any): Promise<{ ok: boolean; result?: any }> => {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      console.log('Widget Action Executed:', payload);
+      resolve({ ok: true, result: 'Success' });
+    }, 1500);
+  });
+};
+

@@ -30,8 +30,11 @@ import {
     TrendingUp,
     History,
     ThumbsUp,
-    ThumbsDown
+    ThumbsDown,
+    Hexagon,
+    Loader2
 } from 'lucide-react';
+import { executeWidgetAction } from '../../services/dataService';
 import { Link } from 'react-router-dom';
 import { AssignmentBuilder } from '../assignments/AssignmentBuilder';
 import { EloraLogo } from '../EloraLogo';
@@ -1001,6 +1004,69 @@ export const CopilotSuggestionsBar: React.FC<{
     );
 };
 
+const ActionWidgetNode = ({ payload }: { payload: any }) => {
+    const [isExecuting, setIsExecuting] = useState(false);
+    const [isComplete, setIsComplete] = useState(false);
+
+    const handleAction = async () => {
+        if (isExecuting || isComplete) return;
+        setIsExecuting(true);
+        try {
+            await executeWidgetAction(payload);
+            setIsComplete(true);
+        } catch (error) {
+            console.error('Widget action failed', error);
+        } finally {
+            setIsExecuting(false);
+        }
+    };
+
+    return (
+        <div className="mt-3 p-4 bg-[#FDFCF8] dark:bg-zinc-900 border border-purple-900/5 dark:border-zinc-800 rounded-xl">
+            <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-teal-50 dark:bg-teal-900/30 flex items-center justify-center shrink-0 border border-teal-100 dark:border-teal-800/50">
+                        <Hexagon className="w-5 h-5 text-teal-600 dark:text-teal-400" />
+                    </div>
+                    <div className="flex-1">
+                        <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                            {payload?.title || 'System Action'}
+                        </h4>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            {payload?.description || 'Confirm this action to proceed.'}
+                        </p>
+                    </div>
+                </div>
+                <div className="flex justify-end pt-2 border-t border-slate-100 dark:border-zinc-800">
+                    <button
+                        onClick={handleAction}
+                        disabled={isExecuting || isComplete}
+                        className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
+                            isComplete
+                                ? 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400 border border-green-200 dark:border-green-800'
+                                : 'bg-teal-600 hover:bg-teal-700 text-white shadow-sm active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed'
+                        }`}
+                    >
+                        {isExecuting ? (
+                            <>
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                                Processing...
+                            </>
+                        ) : isComplete ? (
+                            <>
+                                <Check className="w-4 h-4" />
+                                Confirmed
+                            </>
+                        ) : (
+                            payload?.actionLabel || 'Confirm Action'
+                        )}
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
 /**
  * A message bubble in the chat
  */
@@ -1174,6 +1240,11 @@ export const CopilotMessageBubble = memo(({
                                     </div>
                                 ))}
                             </div>
+                        )}
+
+                        {/* Action Widget Injection */}
+                        {message.metadata && (message.metadata as any).type === 'ACTION_WIDGET' && (
+                            <ActionWidgetNode payload={(message.metadata as any).payload} />
                         )}
                     </div>
 

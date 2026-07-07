@@ -26,6 +26,7 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
 }) => {
     const [title, setTitle] = useState(intent || 'Untitled Assignment');
     const [questions, setQuestions] = useState<GeneratedQuestion[]>(initialQuestions);
+    const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
     const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
     const [isMutatingQuestionId, setIsMutatingQuestionId] = useState<string | null | 'all'>(null);
     const [messages, setMessages] = useState<{ role: 'user' | 'assistant', content: string, options?: string[] }[]>([]);
@@ -288,8 +289,14 @@ User request: "${userMsg}"`;
                 {/* Canvas Body */}
                 <div className="flex-1 overflow-y-auto p-8 relative">
                     <div className="max-w-3xl mx-auto space-y-6 pb-20">
-                        {questions.map((q, i) => (
-                            <div key={q.id} className={`group bg-white rounded-2xl shadow-sm border ${activeQuestionId === q.id ? 'border-teal-400 ring-4 ring-teal-500/10' : 'border-slate-200/80'} p-6 transition-all hover:shadow-md hover:border-teal-200 relative overflow-hidden`}>
+                        {(() => {
+                            const activeIndex = Math.min(currentQuestionIndex, questions.length - 1);
+                            const q = questions[activeIndex];
+                            if (!q) return null;
+                            const i = activeIndex;
+
+                            return (
+                            <div key={q.id} className={`group bg-[#FDFCF8] dark:bg-zinc-900 rounded-2xl shadow-sm border ${activeQuestionId === q.id ? 'border-teal-400 ring-4 ring-teal-500/10' : 'border-purple-900/5 dark:border-zinc-800'} p-6 transition-all hover:shadow-md hover:border-teal-200 relative overflow-hidden`}>
                                 {(isMutatingQuestionId === q.id || isMutatingQuestionId === 'all') && (
                                     <div className="absolute inset-0 bg-teal-50/50 backdrop-blur-[1px] animate-pulse border-2 border-teal-400 z-10 flex items-center justify-center transition-all rounded-2xl">
                                         <div className="flex flex-col items-center gap-3">
@@ -301,13 +308,10 @@ User request: "${userMsg}"`;
                                     </div>
                                 )}
                                 <div className="flex items-start gap-4">
-                                    <div className="mt-1 cursor-grab text-slate-300 hover:text-slate-500">
-                                        <GripVertical size={18} />
-                                    </div>
                                     <div className="flex-1 space-y-4">
                                         <div className="flex items-center gap-2">
                                             <span className="bg-teal-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shadow-sm">{i + 1}</span>
-                                            <span className="text-xs font-semibold text-slate-400 uppercase tracking-widest">Question block</span>
+                                            <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest bg-zinc-100 dark:bg-zinc-800 rounded-full px-3 py-1">Question {i + 1} of {questions.length}</span>
                                         </div>
                                         <TextareaAutosize
                                             value={q.questionText}
@@ -319,7 +323,7 @@ User request: "${userMsg}"`;
                                                     setActiveQuestionId(curr => curr === q.id ? null : curr);
                                                 }, 200);
                                             }}
-                                            className="w-full text-lg font-medium text-slate-800 bg-transparent border-none focus:outline-none focus:ring-0 p-0 resize-none"
+                                            className="w-full text-lg font-medium text-slate-800 dark:text-slate-100 bg-transparent border-none focus:outline-none focus:ring-0 p-0 resize-none"
                                             minRows={2}
                                             placeholder="Enter your question here..."
                                         />
@@ -333,7 +337,7 @@ User request: "${userMsg}"`;
                                                             className={`w-5 h-5 shrink-0 rounded-full border flex items-center justify-center transition-colors ${
                                                                 q.correctOptionIndex === optIdx
                                                                     ? 'bg-purple-500 border-purple-500 text-white'
-                                                                    : 'border-slate-300 hover:border-purple-400'
+                                                                    : 'border-slate-300 dark:border-slate-700 hover:border-purple-400'
                                                             }`}
                                                         >
                                                             {q.correctOptionIndex === optIdx && <Check size={12} strokeWidth={3} />}
@@ -355,14 +359,14 @@ User request: "${userMsg}"`;
                                                                     setTimeout(() => setActiveQuestionId(curr => curr === q.id ? null : curr), 200);
                                                                 }}
                                                                 placeholder={`Option ${String.fromCharCode(65 + optIdx)}`}
-                                                                className="w-full pl-8 pr-4 py-2 bg-white border border-gray-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:border-purple-400 focus:ring-1 focus:ring-purple-400 transition-shadow"
+                                                                className="w-full pl-8 pr-4 py-2 bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-purple-400 focus:ring-1 focus:ring-purple-400 transition-shadow"
                                                             />
                                                         </div>
                                                     </div>
                                                 ))}
                                             </div>
                                         ) : (
-                                            <div className="bg-slate-50 rounded-xl p-4 border border-slate-100 space-y-2">
+                                            <div className="bg-slate-50 dark:bg-zinc-800/50 rounded-xl p-4 border border-slate-100 dark:border-zinc-700 space-y-2">
                                                 <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
                                                     <CheckCircle2 size={12} />
                                                     Rubric / Grading Logic
@@ -376,7 +380,7 @@ User request: "${userMsg}"`;
                                                             setActiveQuestionId(curr => curr === q.id ? null : curr);
                                                         }, 200);
                                                     }}
-                                                    className="w-full text-sm text-slate-600 bg-transparent border-none focus:outline-none focus:ring-0 p-0 resize-none"
+                                                    className="w-full text-sm text-slate-600 dark:text-slate-300 bg-transparent border-none focus:outline-none focus:ring-0 p-0 resize-none"
                                                     minRows={2}
                                                     placeholder="Enter grading logic..."
                                                 />
@@ -385,7 +389,25 @@ User request: "${userMsg}"`;
                                     </div>
                                 </div>
                             </div>
-                        ))}
+                            );
+                        })()}
+                        
+                        <div className="flex items-center justify-between mt-6">
+                            <button
+                                onClick={() => setCurrentQuestionIndex(Math.max(0, currentQuestionIndex - 1))}
+                                disabled={currentQuestionIndex === 0}
+                                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-zinc-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                Previous
+                            </button>
+                            <button
+                                onClick={() => setCurrentQuestionIndex(Math.min(questions.length - 1, currentQuestionIndex + 1))}
+                                disabled={currentQuestionIndex >= questions.length - 1}
+                                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-zinc-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                Next
+                            </button>
+                        </div>
                         
                         <button 
                             onClick={() => {

@@ -772,8 +772,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     }
                 }
             });
-
-            const { cleanContent, suggestions } = parseSuggestionsFromResponse(response);
+            const { cleanContent, suggestions, metadata } = parseSuggestionsFromResponse(response);
 
             const assistantMsg: Message = {
                 id: Date.now().toString() + '-a',
@@ -783,6 +782,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 suggestions,
                 useCase: resolvedUseCase,
                 showFeedback: shouldShowFeedback(),
+                metadata,
                 conversationId: ensuredConversationId ?? undefined,
                 source: 'ask-elora',
                 threadContext: {

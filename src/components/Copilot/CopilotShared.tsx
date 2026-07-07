@@ -198,25 +198,39 @@ export type CopilotLayoutShellProps = {
 export const parseSuggestionsFromResponse = (
     rawText: string,
     userMessage?: string
-): { cleanContent: string; suggestions: CopilotSuggestion[] } => {
+): { cleanContent: string; suggestions: CopilotSuggestion[]; metadata?: Record<string, any> } => {
+    let metadata: Record<string, any> | undefined = undefined;
+    let textToProcess = rawText;
+
+    const payloadRegex = /<ACTION_PAYLOAD>([\s\S]*?)<\/ACTION_PAYLOAD>/i;
+    const match = textToProcess.match(payloadRegex);
+    if (match) {
+        try {
+            metadata = JSON.parse(match[1].trim());
+        } catch (e) {
+            console.error('Failed to parse ACTION_PAYLOAD', e);
+        }
+        textToProcess = textToProcess.replace(payloadRegex, '').trim();
+    }
+
     // Check if user signals they're done: "thanks", "got it", "that's all", "I'm done", "end", etc.
     const doneSignals = /\b(thanks|thank you|got it|that['']s all|all set|all good|done|finished|that['']s it|end of|no more|i['']m good|no thanks|no need|nothing else|don['']t need|don['']t want|that['']s enough)\b/i;
     if (userMessage && doneSignals.test(userMessage)) {
         // Parse content but return empty suggestions
-        const normalized = rawText.replace(/\r\n/g, '\n').trimEnd();
+        const normalized = textToProcess.replace(/\r\n/g, '\n').trimEnd();
         const sections = normalized.split('\n');
         const suggestionHeaderIndex = sections.findIndex((line) => /^\s*(suggestions?|next steps?)\s*:\s*$/i.test(line));
         let cleanContent = normalized;
         if (suggestionHeaderIndex >= 0) {
             cleanContent = sections.slice(0, suggestionHeaderIndex).join('\n').trimEnd();
         }
-        return { cleanContent: cleanContent || normalized, suggestions: [] };
+        return { cleanContent: cleanContent || normalized, suggestions: [], metadata };
     }
 
-    const normalized = rawText.replace(/\r\n/g, '\n').trimEnd();
+    const normalized = textToProcess.replace(/\r\n/g, '\n').trimEnd();
     const sections = normalized.split('\n');
     if (sections.length === 0) {
-        return { cleanContent: rawText.trimEnd(), suggestions: [] };
+        return { cleanContent: textToProcess.trimEnd(), suggestions: [], metadata };
     }
 
     const suggestionHeaderIndex = sections.findIndex((line) => /^\s*(suggestions?|next steps?)\s*:\s*$/i.test(line));
@@ -252,12 +266,13 @@ export const parseSuggestionsFromResponse = (
         .map((label, idx) => ({ id: `sug-${Date.now()}-${idx}`, label }));
 
     if (suggestions.length === 0) {
-        return { cleanContent: normalized, suggestions: [] };
+        return { cleanContent: normalized, suggestions: [], metadata };
     }
 
     return {
         cleanContent: cleanContent || normalized,
         suggestions,
+        metadata
     };
 };
 

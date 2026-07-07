@@ -797,8 +797,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     if (steps.length > 0) telemetrySteps = steps;
                 }
             });
-
-            const { cleanContent, suggestions } = parseSuggestionsFromResponse(response);
+            const { cleanContent, suggestions, metadata } = parseSuggestionsFromResponse(response);
 
             const eloraMsg: Message = {
                 id: (Date.now() + 1).toString(),
@@ -807,6 +806,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 suggestions,
                 useCase: resolvedUseCase,
                 showFeedback: shouldShowFeedback(),
+                metadata,
                 conversationId: conversationIdForMessage ?? undefined,
                 source: 'copilot_page',
                 threadContext: {

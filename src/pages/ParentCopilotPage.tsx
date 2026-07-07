@@ -368,8 +368,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                     }
                 }
             });
-
-            const { cleanContent, suggestions } = parseSuggestionsFromResponse(response, query);
+            const { cleanContent, suggestions, metadata } = parseSuggestionsFromResponse(response, query);
 
             const assistantMsg: Message = {
                 id: Date.now().toString() + '-a',
@@ -379,6 +378,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                 suggestions,
                 useCase: resolvedUseCase,
                 showFeedback: shouldShowFeedback(),
+                metadata,
                 isNew: true
             };
 

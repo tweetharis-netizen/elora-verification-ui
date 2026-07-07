@@ -1022,6 +1022,7 @@ export const CopilotSuggestionsBar: React.FC<{
 const ActionWidgetNode = ({ payload }: { payload: any }) => {
     const [isExecuting, setIsExecuting] = useState(false);
     const [isComplete, setIsComplete] = useState(false);
+    const navigate = useNavigate();
 
     const handleAction = async () => {
         if (isExecuting || isComplete) return;
@@ -1029,6 +1030,9 @@ const ActionWidgetNode = ({ payload }: { payload: any }) => {
         try {
             await executeWidgetAction(payload);
             setIsComplete(true);
+            if (payload?.action === 'CREATE_ASSIGNMENT') {
+                navigate('/teacher/assignments/studio', { state: { intent: payload.targetClass || payload.title } });
+            }
         } catch (error) {
             console.error('Widget action failed', error);
         } finally {
@@ -1141,8 +1145,7 @@ export const CopilotMessageBubble = memo(({
                     {/* AI Avatar */}
                     {message.role === 'assistant' && (
                         <div 
-                            className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-1 shadow-sm border border-slate-100 dark:border-slate-800"
-                            style={{ backgroundColor: themeColor + '15', color: themeColor }}
+                            className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-1 shadow-sm border border-slate-100 dark:border-zinc-800 bg-[#FDFCF8] dark:bg-zinc-900 text-slate-800 dark:text-zinc-100"
                         >
                             <Sparkles size={16} />
                         </div>
@@ -1155,10 +1158,9 @@ export const CopilotMessageBubble = memo(({
 
                         <div
                             className={`px-4 py-3.5 text-[15px] md:text-[16px] leading-[1.6] transition-all ${message.role === 'user'
-                                ? 'text-white rounded-[24px] rounded-br-[4px] shadow-lg shadow-teal-500/10'
-                                : 'bg-white rounded-[24px] rounded-bl-[4px] border border-slate-100 shadow-sm text-slate-800'
+                                ? 'bg-violet-600 text-white rounded-[24px] rounded-br-[4px] shadow-lg shadow-violet-500/10'
+                                : 'bg-[#FDFCF8] dark:bg-zinc-900 rounded-[24px] rounded-bl-[4px] border border-slate-100 dark:border-zinc-800 shadow-sm text-slate-800 dark:text-zinc-100'
                                 }`}
-                            style={message.role === 'user' ? { backgroundColor: themeColor } : {}}
                         >
                             <div className="text-inherit max-w-none">
                             {

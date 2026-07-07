@@ -10,7 +10,8 @@ import type { CopilotFileAttachment } from '../../src/lib/llm/types.js';
 import {
   parentCopilotSystemPrompt,
   studentCopilotSystemPrompt,
-  teacherCopilotSystemPrompt,
+  teacherGlobalSystemPrompt,
+  teacherStudioSystemPrompt,
 } from '../../src/lib/llm/prompt.js';
 import { getActiveSkillsForContext } from '../../src/lib/llm/skills.js';
 import { isTeacherSkillsEnabled, isWebResearchEnabled } from '../config/featureFlags.js';
@@ -245,7 +246,7 @@ const resolveCopilotSource = (role: CopilotRole, contextMeta: CopilotContextMeta
 
 const resolveRolePromptLabel = (role: CopilotRole): string => {
   if (role === 'teacher') {
-    return teacherCopilotSystemPrompt;
+    return teacherGlobalSystemPrompt;
   }
 
   if (role === 'student') {

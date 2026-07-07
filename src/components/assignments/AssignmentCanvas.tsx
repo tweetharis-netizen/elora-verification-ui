@@ -38,51 +38,21 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     const role = currentUser?.role || 'teacher';
 
     const getThemeClasses = () => {
-        switch(role) {
-            case 'student':
-                return {
-                    userBubble: 'bg-purple-600 text-white',
-                    aiBubble: 'bg-purple-50 border-purple-100 text-slate-700',
-                    icons: 'text-purple-600',
-                    aiBubbleIconBg: 'bg-purple-50 border-purple-100',
-                    accent: 'bg-purple-600 hover:bg-purple-700 disabled:bg-slate-300',
-                    option: 'bg-purple-50 text-purple-700 border-purple-100 hover:bg-purple-100',
-                    inputFocus: 'focus-within:ring-purple-500/20 focus-within:border-purple-400',
-                    dot: 'bg-purple-400',
-                    bgGradient: 'from-purple-500/5',
-                    headerText: 'text-purple-600',
-                    targetBg: 'bg-purple-50 border-purple-100 text-purple-800'
-                };
-            case 'parent':
-                return {
-                    userBubble: 'bg-orange-600 text-white',
-                    aiBubble: 'bg-orange-50 border-orange-100 text-slate-700',
-                    icons: 'text-orange-600',
-                    aiBubbleIconBg: 'bg-orange-50 border-orange-100',
-                    accent: 'bg-orange-600 hover:bg-orange-700 disabled:bg-slate-300',
-                    option: 'bg-orange-50 text-orange-700 border-orange-100 hover:bg-orange-100',
-                    inputFocus: 'focus-within:ring-orange-500/20 focus-within:border-orange-400',
-                    dot: 'bg-orange-400',
-                    bgGradient: 'from-orange-500/5',
-                    headerText: 'text-orange-600',
-                    targetBg: 'bg-orange-50 border-orange-100 text-orange-800'
-                };
-            case 'teacher':
-            default:
-                return {
-                    userBubble: 'bg-teal-600 text-white',
-                    aiBubble: 'bg-teal-50 border-teal-100 text-slate-700',
-                    icons: 'text-teal-600',
-                    aiBubbleIconBg: 'bg-teal-100 border-teal-200',
-                    accent: 'bg-teal-600 hover:bg-teal-700 disabled:bg-slate-300',
-                    option: 'bg-teal-50 text-teal-700 border-teal-100 hover:bg-teal-100',
-                    inputFocus: 'focus-within:ring-teal-500/20 focus-within:border-teal-400',
-                    dot: 'bg-teal-400',
-                    bgGradient: 'from-teal-500/5',
-                    headerText: 'text-teal-600',
-                    targetBg: 'bg-teal-50 border-teal-100 text-teal-800'
-                };
-        }
+        // The Assignment Studio is strictly a Teacher tool. We enforce the original Teal theme
+        // regardless of any leaked user role state from the global app context.
+        return {
+            userBubble: 'bg-teal-600 text-white',
+            aiBubble: 'bg-slate-50 border-slate-200/60 text-slate-700',
+            icons: 'text-teal-600',
+            aiBubbleIconBg: 'bg-teal-50 border-teal-100',
+            accent: 'bg-teal-600 hover:bg-teal-700 disabled:bg-slate-300',
+            option: 'bg-teal-50 text-teal-700 border-teal-100 hover:bg-teal-100',
+            inputFocus: 'focus-within:ring-teal-500/20 focus-within:border-teal-400',
+            dot: 'bg-teal-400',
+            bgGradient: 'from-teal-500/5',
+            headerText: 'text-teal-600',
+            targetBg: 'bg-teal-50 border-teal-100 text-teal-800'
+        };
     };
     const theme = getThemeClasses();
 
@@ -177,8 +147,14 @@ User request: "${userMsg}"`;
             try {
                 const extractFromLLM = (rawText: string) => {
                     try {
+                        const match = rawText.match(/```(?:json|assignment)?\s*([\s\S]*?)```/i);
+                        if (match) {
+                            const parsed = JSON.parse(match[1]);
+                            return Array.isArray(parsed) ? { updatedQuestions: parsed } : parsed;
+                        }
+                        
                         // 1. Strip markdown
-                        const cleaned = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
+                        const cleaned = rawText.replace(/```(?:json|assignment)?/gi, '').replace(/```/g, '').trim();
                         
                         // 2. Find the FIRST opening bracket/brace and LAST closing bracket/brace
                         const firstBrace = cleaned.indexOf('{');
@@ -187,14 +163,26 @@ User request: "${userMsg}"`;
                         // Determine if it's an Object or Array based on which comes first
                         const isObject = firstBrace !== -1 && (firstBracket === -1 || firstBrace < firstBracket);
                         const firstChar = isObject ? '{' : '[';
-                        const lastChar = isObject ? '}' : ']';
+                        
+                        // Find the last corresponding closing character
+                        let endIndex = -1;
+                        if (isObject) {
+                           endIndex = cleaned.lastIndexOf('}');
+                        } else {
+                           // Search backwards from the end for the array closing bracket, avoiding trailing markdown lists like [Action 1]
+                           // A safer fallback is just regex matching the array structure or searching backwards.
+                           endIndex = cleaned.lastIndexOf(']');
+                           while (endIndex > 0 && cleaned.substring(endIndex - 15, endIndex + 1).includes('Action')) {
+                               endIndex = cleaned.lastIndexOf(']', endIndex - 1);
+                           }
+                        }
                         
                         const startIndex = cleaned.indexOf(firstChar);
-                        const endIndex = cleaned.lastIndexOf(lastChar);
                         
                         if (startIndex === -1 || endIndex === -1) throw new Error("No JSON boundaries found");
                         
-                        return JSON.parse(cleaned.substring(startIndex, endIndex + 1));
+                        const parsed = JSON.parse(cleaned.substring(startIndex, endIndex + 1));
+                        return Array.isArray(parsed) ? { updatedQuestions: parsed } : parsed;
                     } catch (e) {
                         console.error("RAW LLM RESPONSE FAILED PARSE:", rawText);
                         throw e;

@@ -498,11 +498,13 @@ export default function StudentDashboardPage({
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
-        const loadFromLocalStorage = () => {
+        const loadAssignmentsAndClasses = async () => {
             try {
                 setLoading(true);
-                const rawClasses = localStorage.getItem('elora_classes');
-                const classes = rawClasses ? JSON.parse(rawClasses) : [];
+                // Fetch from unified async backend
+                const classData = await dataService.getClassroomData('student');
+                const classes = classData.classes || [];
+                
                 const mappedClasses: dataService.StudentClass[] = classes.map((c: any) => ({
                     id: c.id,
                     name: c.name,
@@ -513,19 +515,20 @@ export default function StudentDashboardPage({
                 }));
                 setStudentClasses(mappedClasses);
 
-                const rawAssignments = localStorage.getItem('elora_assignments');
-                const localAssignments = rawAssignments ? JSON.parse(rawAssignments) : [];
-                const mappedAssignments: dataService.StudentAssignment[] = localAssignments.map((a: any) => ({
+                const assignmentsData = await dataService.getAssignments('student');
+                const mappedAssignments: dataService.StudentAssignment[] = assignmentsData.map((a: any) => ({
                     id: a.id,
                     title: a.title,
                     status: a.status || 'not_started',
                     dueDate: a.dueDate || null,
                     type: a.type || 'ASSIGNMENT',
+                    attemptId: a.attemptId,
                     classroomId: a.targetClassId,
                     className: mappedClasses.find(c => c.id === a.targetClassId)?.name || 'General',
                     gamePackId: a.gamePackId || 'practice-general',
                 }));
                 setAssignments(mappedAssignments);
+                
                 setRecentPerformance({ scores: [], weakTopics: [] });
                 setGameSessions([]);
                 setNudges([]);
@@ -533,7 +536,7 @@ export default function StudentDashboardPage({
                 setFocusBundles([]);
                 setPrismQuests([]);
             } catch (err: any) {
-                console.warn('Failed to parse local storage', err);
+                console.warn('Failed to parse load assignments', err);
                 setAssignments([]);
                 setStudentClasses([]);
             } finally {
@@ -543,19 +546,19 @@ export default function StudentDashboardPage({
 
         const handleStorageChange = (e: StorageEvent) => {
             if (e.key === 'elora_classes' || e.key === 'elora_assignments') {
-                loadFromLocalStorage();
+                loadAssignmentsAndClasses();
             }
         };
 
-        loadFromLocalStorage();
+        loadAssignmentsAndClasses();
         // Same-tab updates (custom events dispatched after every write)
-        window.addEventListener('elora_classes_updated', loadFromLocalStorage);
-        window.addEventListener('elora_assignments_updated', loadFromLocalStorage);
+        window.addEventListener('elora_classes_updated', loadAssignmentsAndClasses);
+        window.addEventListener('elora_assignments_updated', loadAssignmentsAndClasses);
         // Cross-tab updates (native browser storage event – fires in all OTHER tabs)
         window.addEventListener('storage', handleStorageChange);
         return () => {
-            window.removeEventListener('elora_classes_updated', loadFromLocalStorage);
-            window.removeEventListener('elora_assignments_updated', loadFromLocalStorage);
+            window.removeEventListener('elora_classes_updated', loadAssignmentsAndClasses);
+            window.removeEventListener('elora_assignments_updated', loadAssignmentsAndClasses);
             window.removeEventListener('storage', handleStorageChange);
         };
     }, []);

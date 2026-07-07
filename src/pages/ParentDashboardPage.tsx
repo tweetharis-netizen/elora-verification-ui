@@ -943,10 +943,11 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
 
     // Keep linkedStudents + milestones in sync with localStorage
     React.useEffect(() => {
-        const load = () => {
+        const load = async () => {
             try {
-                const s = JSON.parse(localStorage.getItem('elora_students') || '[]');
-                const m = JSON.parse(localStorage.getItem('elora_milestones') || '[]');
+                const classData = await dataService.getClassroomData('parent');
+                const s = classData.students || [];
+                const m = classData.milestones || [];
                 setLinkedStudents(s);
                 setMilestones(m);
             } catch { /* safe fallback */ }
@@ -960,9 +961,9 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
     const [recentActivity, setRecentActivity] = useState<any[]>([]);
 
     React.useEffect(() => {
-        const syncLocalData = () => {
+        const syncLocalData = async () => {
             try {
-                const storedAssignments = JSON.parse(localStorage.getItem('elora_assignments') || '[]');
+                const storedAssignments = await dataService.getAssignments('parent', activeChildId || undefined);
                 const students = JSON.parse(localStorage.getItem('elora_students') || '[]');
                 const currentStudent = students.find((s: any) => s.id === activeChildId) || students[0];
                 

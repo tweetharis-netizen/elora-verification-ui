@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AssignmentCanvas } from '../components/assignments/AssignmentCanvas';
 import { generateAssignmentQuestions, type GeneratedQuestion } from '../services/assignmentGenerator';
+import { saveAssignment } from '../services/dataService';
 
 import { useDemoMode } from '../hooks/useDemoMode';
 import { Sparkles, CheckCircle, Loader2 } from 'lucide-react';
@@ -74,10 +75,8 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
         setIsPublishing(true);
 
         try {
-            // ── OFFLINE: bypass backend, write directly to localStorage ──
             const assignmentId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-            const existing: any[] = JSON.parse(localStorage.getItem('elora_assignments') || '[]');
-            existing.push({
+            await saveAssignment({
                 id: assignmentId,
                 title: publishData.title,
                 targetClassId: classParam || 'general',
@@ -90,11 +89,8 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 description: JSON.stringify(publishData.questions),
                 createdAt: new Date().toISOString(),
             });
-            localStorage.setItem('elora_assignments', JSON.stringify(existing));
-            // Notify same-tab listeners
-            window.dispatchEvent(new Event('elora_assignments_updated'));
         } catch (err) {
-            console.error('Local publish failed', err);
+            console.error('Publish failed', err);
         }
 
         // UI polish delay

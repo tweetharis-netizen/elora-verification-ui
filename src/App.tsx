@@ -856,53 +856,53 @@ export default function App() {
               </DemoTelemetryProvider>
             }
           />
-          <Route element={<ProtectedRoute allowedRole="teacher" />}>
+          <Route path="/teacher" element={<ProtectedRoute allowedRole="teacher" />}>
             <Route element={<TeacherShellLayout />}>
-              <Route path="/dashboard/teacher" element={<TeacherDashboardPage embeddedInShell />} />
-              <Route path="/teacher" element={<Navigate to="/dashboard/teacher" replace />} />
-              <Route path="/teacher/overview" element={<Navigate to="/dashboard/teacher" replace />} />
-              <Route path="/teacher/classes" element={<TeacherDashboardPage activeTab="classes" embeddedInShell />} />
-              <Route path="/teacher/assignments" element={<TeacherDashboardPage activeTab="assignments" embeddedInShell />} />
-              <Route path="/teacher/assignments/new" element={<TeacherAssignmentCreatePage />} />
-              <Route path="/teacher/assignments/studio" element={<AssignmentStudioPage embeddedInShell />} />
-              <Route path="/teacher/missions/new" element={<Navigate to="/teacher/assignments/new" replace />} />
-              <Route path="/teacher/classes/:classId" element={<TeacherClassroomPage embeddedInShell />} />
-              <Route path="/teacher/work" element={<Navigate to="/dashboard/teacher" replace />} />
-              <Route path="/teacher/copilot" element={<TeacherCopilotPage embeddedInShell />} />
-              <Route path="/teacher/calendar" element={<CalendarWorkspacePage role="teacher" embeddedInShell />} />
-              <Route path="/teacher/library" element={<LibraryPage role="teacher" embeddedInShell />} />
-              <Route path="/teacher/settings" element={<SettingsPage role="teacher" />} />
-              <Route path="/teacher/reports" element={<Navigate to="/dashboard/teacher#reports" replace />} />
-              <Route path="/teacher/docs" element={<DocsPage />} />
+              <Route index element={<Navigate to="dashboard" replace />} />
+              <Route path="dashboard" element={<TeacherDashboardPage embeddedInShell />} />
+              <Route path="overview" element={<Navigate to="dashboard" replace />} />
+              <Route path="classes" element={<TeacherDashboardPage activeTab="classes" embeddedInShell />} />
+              <Route path="classes/:classId" element={<TeacherClassroomPage embeddedInShell />} />
+              <Route path="assignments" element={<TeacherDashboardPage activeTab="assignments" embeddedInShell />} />
+              <Route path="assignments/new" element={<TeacherAssignmentCreatePage />} />
+              <Route path="assignments/studio" element={<AssignmentStudioPage embeddedInShell />} />
+              <Route path="missions/new" element={<Navigate to="assignments/new" replace />} />
+              <Route path="work" element={<Navigate to="dashboard" replace />} />
+              <Route path="copilot" element={<TeacherCopilotPage embeddedInShell />} />
+              <Route path="calendar" element={<CalendarWorkspacePage role="teacher" embeddedInShell />} />
+              <Route path="library" element={<LibraryPage role="teacher" embeddedInShell />} />
+              <Route path="settings" element={<SettingsPage role="teacher" />} />
+              <Route path="reports" element={<Navigate to="dashboard#reports" replace />} />
+              <Route path="docs" element={<DocsPage />} />
             </Route>
           </Route>
 
-          <Route element={<ProtectedRoute allowedRole="student" />}>
+          <Route path="/student" element={<ProtectedRoute allowedRole="student" />}>
             <Route element={<StudentShellLayout />}>
-              <Route path="/student" element={<Navigate to="/dashboard/student" replace />} />
-              <Route path="/dashboard/student" element={<StudentDashboardPage embeddedInShell />} />
-              <Route path="/student/classes" element={<StudentDashboardPage activeTab="classes" embeddedInShell />} />
-              <Route path="/student/class/:classId" element={<StudentClassroomPage />} />
-              <Route path="/student/assignments" element={<StudentDashboardPage activeTab="assignments" embeddedInShell />} />
-              <Route path="/student/copilot" element={<StudentCopilotPage embeddedInShell />} />
-              <Route path="/student/calendar" element={<CalendarWorkspacePage role="student" embeddedInShell />} />
-              <Route path="/student/library" element={<LibraryPage role="student" embeddedInShell />} />
-              <Route path="/student/settings" element={<SettingsPage role="student" />} />
-              <Route path="/student/docs" element={<DocsPage />} />
+              <Route index element={<Navigate to="dashboard" replace />} />
+              <Route path="dashboard" element={<StudentDashboardPage embeddedInShell />} />
+              <Route path="classes" element={<StudentDashboardPage activeTab="classes" embeddedInShell />} />
+              <Route path="class/:classId" element={<StudentClassroomPage />} />
+              <Route path="assignments" element={<StudentDashboardPage activeTab="assignments" embeddedInShell />} />
+              <Route path="copilot" element={<StudentCopilotPage embeddedInShell />} />
+              <Route path="calendar" element={<CalendarWorkspacePage role="student" embeddedInShell />} />
+              <Route path="library" element={<LibraryPage role="student" embeddedInShell />} />
+              <Route path="settings" element={<SettingsPage role="student" />} />
+              <Route path="docs" element={<DocsPage />} />
             </Route>
-            <Route path="/play/:packId" element={<StudentGamePage />} />
+            <Route path="play/:packId" element={<StudentGamePage />} />
           </Route>
 
-          <Route element={<ProtectedRoute allowedRole="parent" />}>
+          <Route path="/parent" element={<ProtectedRoute allowedRole="parent" />}>
             <Route element={<ParentShellLayout />}>
-              <Route path="/parent" element={<Navigate to="/dashboard/parent" replace />} />
-              <Route path="/dashboard/parent" element={<ParentDashboardPage embeddedInShell />} />
-              <Route path="/parent/child/:childId/class/:classId" element={<ParentClassroomPage />} />
-              <Route path="/parent/copilot" element={<ParentCopilotPage embeddedInShell />} />
-              <Route path="/parent/calendar" element={<CalendarWorkspacePage role="parent" embeddedInShell />} />
-              <Route path="/parent/library" element={<LibraryPage role="parent" embeddedInShell />} />
-              <Route path="/parent/settings" element={<SettingsPage role="parent" />} />
-              <Route path="/parent/docs" element={<DocsPage />} />
+              <Route index element={<Navigate to="dashboard" replace />} />
+              <Route path="dashboard" element={<ParentDashboardPage embeddedInShell />} />
+              <Route path="child/:childId/class/:classId" element={<ParentClassroomPage />} />
+              <Route path="copilot" element={<ParentCopilotPage embeddedInShell />} />
+              <Route path="calendar" element={<CalendarWorkspacePage role="parent" embeddedInShell />} />
+              <Route path="library" element={<LibraryPage role="parent" embeddedInShell />} />
+              <Route path="settings" element={<SettingsPage role="parent" />} />
+              <Route path="docs" element={<DocsPage />} />
             </Route>
           </Route>
 

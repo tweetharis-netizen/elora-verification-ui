@@ -86,15 +86,15 @@ export default function StudentShellLayout() {
   React.useEffect(() => {
     if (!isDemo && currentUser && currentUser.role !== 'student') {
       if (currentUser.role === 'teacher') {
-        navigate('/dashboard/teacher', { replace: true });
+        navigate('/teacher/dashboard', { replace: true });
       } else if (currentUser.role === 'parent') {
-        navigate('/dashboard/parent', { replace: true });
+        navigate('/parent/dashboard', { replace: true });
       }
     }
   }, [isDemo, currentUser, navigate]);
 
   const navItems: NavItemConfig[] = useMemo(() => {
-    const base = isDemo ? '/demo/student' : '/dashboard/student';
+    const base = isDemo ? '/demo/student' : '/student/dashboard';
     const classes = isDemo ? '/demo/student' : '/student/classes';
     const assignments = isDemo ? '/demo/student' : '/student/assignments';
     const library = isDemo ? '/student/demo/library' : '/student/library';
@@ -209,7 +209,7 @@ export default function StudentShellLayout() {
         }}
       >
         <div className={`h-16 flex items-center border-b ${sidebarTheme.headerBorder} px-8 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
-          <Link to={isDemo ? '/demo/student' : '/dashboard/student'} className="flex items-center text-slate-900 hover:text-slate-950 transition-colors overflow-hidden shrink-0">
+          <Link to={isDemo ? '/demo/student' : '/student/dashboard'} className="flex items-center text-slate-900 hover:text-slate-950 transition-colors overflow-hidden shrink-0">
             <EloraLogo className="w-10 h-10 text-current drop-shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-transform hover:scale-105" withWordmark={isSidebarOpen} />
           </Link>
 

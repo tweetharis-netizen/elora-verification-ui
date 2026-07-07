@@ -85,7 +85,7 @@ export default function ProtectedRoute({ children, allowedRole }: ProtectedRoute
         }
 
         if (isAllowed) {
-            return <Navigate to={`/dashboard/${role}`} replace />;
+            return <Navigate to={`/${role}/dashboard`} replace />;
         }
         
         return <Navigate to="/" replace />;

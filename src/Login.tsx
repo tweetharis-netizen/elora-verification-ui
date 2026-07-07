@@ -9,9 +9,9 @@ import { settingsService } from './services/settingsService';
 import { supabase } from './lib/supabase';
 
 const DASHBOARD_PATHS: Record<UserRole, string> = {
-    teacher: '/dashboard/teacher',
-    student: '/dashboard/student',
-    parent: '/dashboard/parent',
+    teacher: '/teacher/dashboard',
+    student: '/student/dashboard',
+    parent: '/parent/dashboard',
 };
 
 // ── Prism Gate status strings — personalised, academic cadence ───────────────
@@ -232,11 +232,12 @@ export default function Login() {
             
             // Inject fake session directly to satisfy ProtectedRoute and AuthContext
             localStorage.setItem('elora_current_user', JSON.stringify(userObj));
+            localStorage.setItem('role', targetRole);
             
             settingsService.updateSettings(targetRole as UserRole, { displayName: bypassedName });
 
             window.dispatchEvent(new Event('storage'));
-            navigate(`/dashboard/${targetRole}`);
+            navigate(`/${targetRole}/dashboard`);
             return;
         }
 
@@ -286,7 +287,7 @@ export default function Login() {
                     await new Promise((r) => setTimeout(r, 1800 - elapsed));
                 }
 
-                window.location.href = `/dashboard/${userRole}`;
+                window.location.href = `/${userRole}/dashboard`;
                 return;
             }
 
@@ -334,9 +335,10 @@ export default function Login() {
                 preferredName: userName,
             });
             settingsService.updateSettings(userRole, { displayName: userName });
+            localStorage.setItem('role', userRole);
 
-            // 3. Route to the exact dashboard — CORRECT: /dashboard/{role}
-            navigate(`/dashboard/${targetDashboard}`);
+            // 3. Route to the exact dashboard — CORRECT: /{role}/dashboard
+            navigate(`/${targetDashboard}/dashboard`);
         } catch (err: any) {
             setIsAuthenticating(false);
             setError(err.message || "Invalid email or password.");

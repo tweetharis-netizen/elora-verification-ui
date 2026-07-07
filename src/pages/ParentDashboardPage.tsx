@@ -963,19 +963,28 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
         const syncLocalData = () => {
             try {
                 const storedAssignments = JSON.parse(localStorage.getItem('elora_assignments') || '[]');
+                const students = JSON.parse(localStorage.getItem('elora_students') || '[]');
+                const currentStudent = students.find((s: any) => s.id === activeChildId) || students[0];
                 
-                const mappedUpcoming = storedAssignments.filter((a: any) => a.status !== 'completed').map((a: any) => ({
+                const validAssignments = storedAssignments.filter((a: any) => {
+                    const matchesClass = currentStudent?.classes?.some((c: any) => c.id === a.targetClassId);
+                    const matchesStudent = a.studentId && currentStudent && a.studentId === currentStudent.id;
+                    const isGeneral = a.targetClassId === 'general';
+                    return matchesClass || matchesStudent || isGeneral;
+                });
+                
+                const mappedUpcoming = validAssignments.filter((a: any) => a.status !== 'completed').map((a: any) => ({
                     id: a.id,
                     title: a.title,
-                    subject: 'General Class',
+                    subject: a.subjectName || 'General Class',
                     dueDate: a.dueDate ? new Date(a.dueDate).toLocaleDateString() : 'Upcoming',
                     status: a.status === 'overdue' ? 'Overdue' : 'Due soon'
                 }));
 
-                const mappedActivity = storedAssignments.map((a: any) => ({
+                const mappedActivity = validAssignments.map((a: any) => ({
                     id: `act-${a.id}`,
                     title: a.title,
-                    subject: 'General Class',
+                    subject: a.subjectName || 'General Class',
                     tag: 'Homework',
                     type: 'Assignment',
                     score: a.status === 'completed' ? '100' : undefined,

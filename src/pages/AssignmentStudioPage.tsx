@@ -22,6 +22,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     const topicParam = searchParams.get('topic');
     const classParam = searchParams.get('class') || searchParams.get('className');
     const classDescParam = searchParams.get('classDesc');
+    const studentIdParam = searchParams.get('studentId') || searchParams.get('student');
 
     const safeIntent = topicParam || intent || 'Explore Chemistry Concepts';
     const safeClassName = classParam || className || 'Class';
@@ -80,6 +81,8 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 id: assignmentId,
                 title: publishData.title,
                 targetClassId: classParam || 'general',
+                subjectName: safeClassName || 'General',
+                studentId: studentIdParam || null,
                 dueDate: new Date(Date.now() + 86400000).toISOString(),
                 status: 'not_started',
                 type: 'ASSIGNMENT',

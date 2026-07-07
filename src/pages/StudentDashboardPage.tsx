@@ -500,12 +500,42 @@ export default function StudentDashboardPage({
     useEffect(() => {
         const loadAssignmentsAndClasses = async () => {
             try {
-                setLoading(true);
+                // Optimistic Local-First Hydration
+                const localClasses = JSON.parse(localStorage.getItem('elora_classes') || '[]');
+                const localAssignments = JSON.parse(localStorage.getItem('elora_assignments') || '[]');
+                
+                const mappedLocalClasses: dataService.StudentClass[] = (localClasses || []).map((c: any) => ({
+                    id: c.id,
+                    name: c.name,
+                    subject: c.subject || 'General',
+                    teacherName: c.teacherName || 'Teacher',
+                    joinCode: '',
+                    enrolledAt: new Date().toISOString()
+                }));
+                setStudentClasses(mappedLocalClasses);
+
+                const mappedLocalAssignments: dataService.StudentAssignment[] = (localAssignments || []).map((a: any) => ({
+                    id: a.id,
+                    title: a.title,
+                    status: a.status || 'not_started',
+                    dueDate: a.dueDate || null,
+                    type: a.type || 'ASSIGNMENT',
+                    attemptId: a.attemptId,
+                    classroomId: a.targetClassId,
+                    className: mappedLocalClasses.find(c => c.id === a.targetClassId)?.name || 'General',
+                    gamePackId: a.gamePackId || 'practice-general',
+                }));
+                setAssignments(mappedLocalAssignments);
+
+                if (localClasses.length === 0 && localAssignments.length === 0) {
+                    setLoading(true);
+                }
+
                 // Fetch from unified async backend
                 const classData = await dataService.getClassroomData('student');
-                const classes = classData.classes || [];
+                const classes = classData?.classes || [];
                 
-                const mappedClasses: dataService.StudentClass[] = classes.map((c: any) => ({
+                const mappedClasses: dataService.StudentClass[] = (classes || []).map((c: any) => ({
                     id: c.id,
                     name: c.name,
                     subject: c.subject || 'General',
@@ -516,7 +546,7 @@ export default function StudentDashboardPage({
                 setStudentClasses(mappedClasses);
 
                 const assignmentsData = await dataService.getAssignments('student');
-                const mappedAssignments: dataService.StudentAssignment[] = assignmentsData.map((a: any) => ({
+                const mappedAssignments: dataService.StudentAssignment[] = (assignmentsData || []).map((a: any) => ({
                     id: a.id,
                     title: a.title,
                     status: a.status || 'not_started',
@@ -536,7 +566,7 @@ export default function StudentDashboardPage({
                 setFocusBundles([]);
                 setPrismQuests([]);
             } catch (err: any) {
-                console.warn('Failed to parse load assignments', err);
+                console.warn('Failed to load assignments', err);
                 setAssignments([]);
                 setStudentClasses([]);
             } finally {

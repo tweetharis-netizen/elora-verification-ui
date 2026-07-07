@@ -945,9 +945,16 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
     React.useEffect(() => {
         const load = async () => {
             try {
+                // Optimistic Local-First Hydration
+                const localS = JSON.parse(localStorage.getItem('elora_students') || '[]');
+                const localM = JSON.parse(localStorage.getItem('elora_milestones') || '[]');
+                setLinkedStudents(localS);
+                setMilestones(localM);
+
+                // Fetch from unified async backend
                 const classData = await dataService.getClassroomData('parent');
-                const s = classData.students || [];
-                const m = classData.milestones || [];
+                const s = classData?.students || [];
+                const m = classData?.milestones || [];
                 setLinkedStudents(s);
                 setMilestones(m);
             } catch { /* safe fallback */ }
@@ -963,38 +970,48 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
     React.useEffect(() => {
         const syncLocalData = async () => {
             try {
-                const storedAssignments = await dataService.getAssignments('parent', activeChildId || undefined);
+                // Optimistic Local-First Hydration
+                const localStoredAssignments = JSON.parse(localStorage.getItem('elora_assignments') || '[]');
                 const students = JSON.parse(localStorage.getItem('elora_students') || '[]');
                 const currentStudent = students.find((s: any) => s.id === activeChildId) || students[0];
                 
-                const validAssignments = storedAssignments.filter((a: any) => {
-                    const matchesClass = currentStudent?.classes?.some((c: any) => c.id === a.targetClassId);
-                    const matchesStudent = a.studentId && currentStudent && a.studentId === currentStudent.id;
-                    const isGeneral = a.targetClassId === 'general';
-                    return matchesClass || matchesStudent || isGeneral;
-                });
-                
-                const mappedUpcoming = validAssignments.filter((a: any) => a.status !== 'completed').map((a: any) => ({
-                    id: a.id,
-                    title: a.title,
-                    subject: a.subjectName || 'General Class',
-                    dueDate: a.dueDate ? new Date(a.dueDate).toLocaleDateString() : 'Upcoming',
-                    status: a.status === 'overdue' ? 'Overdue' : 'Due soon'
-                }));
+                const processAssignments = (assignments: any[]) => {
+                    const validAssignments = (assignments || []).filter((a: any) => {
+                        const matchesClass = currentStudent?.classes?.some((c: any) => c.id === a.targetClassId);
+                        const matchesStudent = a.studentId && currentStudent && a.studentId === currentStudent.id;
+                        const isGeneral = a.targetClassId === 'general';
+                        return matchesClass || matchesStudent || isGeneral;
+                    });
+                    
+                    const mappedUpcoming = validAssignments.filter((a: any) => a.status !== 'completed').map((a: any) => ({
+                        id: a.id,
+                        title: a.title,
+                        subject: a.subjectName || currentStudent?.classes?.find((c: any) => c.id === a.targetClassId)?.name || undefined,
+                        dueDate: a.dueDate ? new Date(a.dueDate).toLocaleDateString() : 'Upcoming',
+                        status: a.status === 'overdue' ? 'Overdue' : 'Due soon'
+                    }));
 
-                const mappedActivity = validAssignments.map((a: any) => ({
-                    id: `act-${a.id}`,
-                    title: a.title,
-                    subject: a.subjectName || 'General Class',
-                    tag: 'Homework',
-                    type: 'Assignment',
-                    score: a.status === 'completed' ? '100' : undefined,
-                    date: a.createdAt ? new Date(a.createdAt).toLocaleDateString() : new Date().toLocaleDateString(),
-                    status: a.status === 'completed' ? 'Success' : 'In Progress'
-                }));
+                    const mappedActivity = validAssignments.map((a: any) => ({
+                        id: `act-${a.id}`,
+                        title: a.title,
+                        subject: a.subjectName || currentStudent?.classes?.find((c: any) => c.id === a.targetClassId)?.name || undefined,
+                        tag: 'Homework',
+                        type: 'Assignment',
+                        score: a.status === 'completed' ? '100' : undefined,
+                        date: a.createdAt ? new Date(a.createdAt).toLocaleDateString() : new Date().toLocaleDateString(),
+                        status: a.status === 'completed' ? 'Success' : 'In Progress'
+                    }));
 
-                setUpcoming(mappedUpcoming);
-                setRecentActivity(mappedActivity);
+                    setUpcoming(mappedUpcoming);
+                    setRecentActivity(mappedActivity);
+                };
+
+                // Hydrate optimistic read
+                processAssignments(localStoredAssignments);
+
+                // Fetch from unified async backend
+                const storedAssignments = await dataService.getAssignments('parent', activeChildId || undefined);
+                processAssignments(storedAssignments);
             } catch (err) {
                 console.error('Failed to sync parent local data', err);
             }

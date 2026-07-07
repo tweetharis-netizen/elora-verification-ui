@@ -324,7 +324,7 @@ User request: "${userMsg}"`;
                                                 }, 200);
                                             }}
                                             className="w-full text-lg font-medium text-slate-800 dark:text-slate-100 bg-transparent border-none focus:outline-none focus:ring-0 p-0 resize-none"
-                                            minRows={2}
+                                            minRows={q.type === 'multiple_choice' ? 2 : 4}
                                             placeholder="Enter your question here..."
                                         />
                                         
@@ -422,6 +422,7 @@ User request: "${userMsg}"`;
                                         correctOptionIndex: 0
                                     }
                                 ]);
+                                setCurrentQuestionIndex(questions.length);
                             }}
                             className="w-full py-4 border-2 border-dashed border-slate-200 rounded-2xl text-sm font-semibold text-slate-400 hover:text-teal-600 hover:border-teal-200 hover:bg-teal-50/50 transition-colors flex items-center justify-center gap-2">
                             <Type size={16} />

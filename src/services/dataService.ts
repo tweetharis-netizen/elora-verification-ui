@@ -1769,11 +1769,41 @@ export const getClassroomData = async (role: string): Promise<any> => {
 };
 
 
-export const executeWidgetAction = async (payload: any): Promise<{ ok: boolean; result?: any }> => {
+export const executeWidgetAction = async (payload: any): Promise<{ ok: boolean; result?: any; payload?: any }> => {
   return new Promise((resolve) => {
     setTimeout(() => {
       console.log('Widget Action Executed:', payload);
-      resolve({ ok: true, result: 'Success' });
+      
+      let targetClassId = null;
+      if (payload && payload.targetClass) {
+          try {
+              const rawClasses = localStorage.getItem('elora_classes');
+              if (rawClasses) {
+                  const classes = JSON.parse(rawClasses);
+                  const matchedClass = classes.find((c: any) => c.name.toLowerCase() === payload.targetClass.toLowerCase());
+                  if (matchedClass) {
+                      targetClassId = matchedClass.id;
+                  }
+              }
+          } catch (e) {
+              console.error('Failed to parse elora_classes from localStorage', e);
+          }
+      }
+      
+      // If we couldn't match a name, fallback to a globally active class state if possible
+      // (The dashboard uses selectedClassId in URL or state, we can simulate a fallback)
+      if (payload && !targetClassId) {
+          targetClassId = payload.targetClassId || 'fallback-id';
+      }
+      
+      const enrichedPayload = {
+          ...payload,
+          targetClassId
+      };
+      
+      console.log('Enriched Payload mapped:', enrichedPayload);
+      
+      resolve({ ok: true, result: 'Success', payload: enrichedPayload });
     }, 1500);
   });
 };

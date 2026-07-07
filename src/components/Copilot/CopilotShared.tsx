@@ -1257,11 +1257,14 @@ export const CopilotMessageBubble = memo(({
                             </div>
                         )}
 
-                        {/* Action Widget Injection */}
-                        {message.metadata && (message.metadata as any).type === 'ACTION_WIDGET' && (
-                            <ActionWidgetNode payload={(message.metadata as any).payload} />
-                        )}
                     </div>
+
+                    {/* Action Widget Injection */}
+                    {message.metadata && (message.metadata as any).type === 'ACTION_WIDGET' && (
+                        <div className="mt-2 w-full md:max-w-3xl">
+                            <ActionWidgetNode payload={(message.metadata as any).payload} />
+                        </div>
+                    )}
 
                     {/* Home Action Card for parent copilot */}
                     {message.role === 'assistant' && (() => {

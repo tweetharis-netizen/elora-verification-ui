@@ -823,15 +823,29 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     console.error('Failed to persist assistant message:', error);
                 }
             }
+            
+            // Phase 3: THE SUCCESS WIPE
+            if (typeof window !== 'undefined') {
+                localStorage.removeItem('elora_draft_prompt');
+            }
         } catch (error: any) {
             if (error.name === 'AbortError') return;
             console.error('API call failed:', error);
+            
+            // Phase 2: THE RESTORATION CATCH
+            if (typeof window !== 'undefined') {
+                const draft = localStorage.getItem('elora_draft_prompt') || query;
+                if (draft) {
+                    setScaffoldingPrompt('');
+                    setTimeout(() => setScaffoldingPrompt(draft), 50);
+                }
+            }
+
             if (error instanceof dataService.RedirectError) {
                 navigate(error.to);
                 // Do NOT return — allow finally to clear loading states
             } else {
-                const normalized = dataService.toEloraServiceError(error);
-                setServiceNotice(dataService.getFriendlyServiceErrorMessage(normalized));
+                setServiceNotice("Network error. Your prompt has been restored.");
                 setMessages((prev) => [
                     ...prev,
                     {

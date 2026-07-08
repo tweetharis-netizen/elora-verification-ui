@@ -44,7 +44,12 @@ export const CopilotInputBar: React.FC<{
 }) => {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
-    const [value, setValue] = useState(initialValue);
+    const [value, setValue] = useState(() => {
+        if (typeof window !== 'undefined') {
+            return localStorage.getItem('elora_draft_prompt') || initialValue || '';
+        }
+        return initialValue || '';
+    });
     const [localError, setLocalError] = useState<string | null>(null);
     const [mockToast, setMockToast] = useState<string | null>(null);
     const [isListening, setIsListening] = useState(false);
@@ -461,6 +466,9 @@ export const CopilotInputBar: React.FC<{
                         onChange={(e) => {
                             const val = e.target.value;
                             setValue(val);
+                            if (typeof window !== 'undefined') {
+                                localStorage.setItem('elora_draft_prompt', val);
+                            }
                             const match = val.match(/(?:^|\s)@(\S*)$/);
                             if (match) {
                                 setMentionQuery(match[1].toLowerCase());

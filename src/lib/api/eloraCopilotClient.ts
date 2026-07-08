@@ -46,6 +46,11 @@ export async function callEloraCopilot(params: {
 
   const { onChunk, onTelemetry, messages, ...restParams } = params;
 
+  const MAX_HISTORY = 10;
+  const payloadMessages = messages.length > MAX_HISTORY 
+    ? [messages[0], ...messages.slice(-(MAX_HISTORY - 1))] 
+    : messages;
+
   let response: Response;
   try {
     response = await fetch(`${API_BASE}/llm/${params.useCase}`, {
@@ -54,7 +59,7 @@ export async function callEloraCopilot(params: {
         ...authHeaders,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ ...restParams, messages, stream: true }),
+      body: JSON.stringify({ ...restParams, messages: payloadMessages, stream: true }),
     });
   } catch (networkError) {
     throw new Error("I'm having trouble connecting to the network. Please try again.");

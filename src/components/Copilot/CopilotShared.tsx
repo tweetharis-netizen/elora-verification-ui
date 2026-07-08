@@ -1227,10 +1227,14 @@ export const CopilotMessageBubble = memo(({
                                         stabilizedText += '\n</think>';
                                     }
 
+                                    let displayContent = stabilizedText;
+                                    displayContent = displayContent.replace(/<ACTION_PAYLOAD>[\s\S]*?(?:<\/ACTION_PAYLOAD>|$)/i, '');
+                                    displayContent = displayContent.replace(/\n?Suggestions:[\s\S]*$/i, '');
+
                                     return (
                                         <div className="transition-all duration-100 ease-in-out">
                                             <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-                                                {stabilizedText}
+                                                {displayContent}
                                             </ReactMarkdown>
                                         </div>
                                     );

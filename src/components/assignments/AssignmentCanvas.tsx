@@ -204,23 +204,10 @@ User request: "${userMsg}"`;
                             setQuestions(prev => prev.map(q => q.id === activeQuestionId ? { ...q, ...targetUpdate, id: activeQuestionId } : q));
                         }
                     } else {
-                        setQuestions((prevQuestions) => {
-                            const newQuestions = [...prevQuestions];
-                            parsed.updatedQuestions.forEach((uq: any) => {
-                                const existingIndex = newQuestions.findIndex((q) => q.id === uq.id);
-                                if (existingIndex >= 0) {
-                                    // Update existing question
-                                    newQuestions[existingIndex] = { ...newQuestions[existingIndex], ...uq };
-                                } else {
-                                    // Append new question
-                                    newQuestions.push({
-                                        ...uq, 
-                                        id: uq.id || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substr(2, 9))
-                                    });
-                                }
-                            });
-                            return newQuestions;
-                        });
+                        setQuestions(parsed.updatedQuestions.map((uq: any) => ({
+                            ...uq,
+                            id: uq.id || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substr(2, 9))
+                        })));
                     }
                 }
             } catch (err) {

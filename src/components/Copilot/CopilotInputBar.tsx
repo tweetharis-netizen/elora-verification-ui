@@ -566,8 +566,7 @@ export const CopilotInputBar: React.FC<{
                     <button
                         onClick={() => {
                             setLocalError(null);
-                            setMockToast('Attachment manager ready');
-                            setTimeout(() => setMockToast(null), 3000);
+                            fileInputRef.current?.click();
                         }}
                         disabled={isThinking || isUploading || files.length >= 5}
                         aria-label={files.length >= 5 ? "File attachment limit reached" : "Attach a file"}

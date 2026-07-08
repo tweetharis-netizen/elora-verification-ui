@@ -61,5 +61,9 @@ export const uploadFileHandler = async (req: AuthRequest, res: Response): Promis
     } catch (error) {
         console.error('Error handling file upload:', error);
         res.status(500).json({ error: 'INTERNAL_ERROR', message: 'An unexpected error occurred while processing your file.' });
+    } finally {
+        if (req.file && req.file.buffer) {
+            req.file.buffer = Buffer.alloc(0); // explicitly dereference memory for immediate garbage collection
+        }
     }
 };

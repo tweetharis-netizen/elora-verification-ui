@@ -52,6 +52,9 @@ export async function callEloraCopilot(params: {
     : messages;
 
   let response: Response;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 60000);
+
   try {
     response = await fetch(`${API_BASE}/llm/${params.useCase}`, {
       method: 'POST',
@@ -60,12 +63,21 @@ export async function callEloraCopilot(params: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ ...restParams, messages: payloadMessages, stream: true }),
+      signal: controller.signal
     });
-  } catch (networkError) {
+  } catch (networkError: any) {
+    if (networkError.name === 'AbortError') {
+      throw new Error("The logic engine is waking up from sleep. Please try your request again in a few seconds.");
+    }
     throw new Error("I'm having trouble connecting to the network. Please try again.");
+  } finally {
+    clearTimeout(timeoutId);
   }
 
   if (!response.ok) {
+    if (response.status === 502 || response.status === 503 || response.status === 504) {
+      throw new Error("The logic engine is waking up from sleep. Please try your request again in a few seconds.");
+    }
     // In demo/unauthenticated mode, a 401 or 403 means the backend requires auth.
     // Return a graceful demo fallback instead of throwing — prevents the infinite "..." hang.
     if (response.status === 401 || response.status === 403) {

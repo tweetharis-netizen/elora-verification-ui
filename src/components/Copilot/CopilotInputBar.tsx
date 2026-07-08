@@ -254,7 +254,9 @@ export const CopilotInputBar: React.FC<{
         const MAX_SIZE = 500 * 1024; // 500KB
         if (file.size > MAX_SIZE) {
             setLocalError("File exceeds 500KB limit");
+            setTimeout(() => setLocalError(null), 3500);
             if (fileInputRef.current) fileInputRef.current.value = '';
+            if (e.target) e.target.value = '';
             return;
         }
 
@@ -265,7 +267,9 @@ export const CopilotInputBar: React.FC<{
         
         if (!isTextFile) {
             setLocalError("Only text-based files are supported");
+            setTimeout(() => setLocalError(null), 3500);
             if (fileInputRef.current) fileInputRef.current.value = '';
+            if (e.target) e.target.value = '';
             return;
         }
 
@@ -281,6 +285,7 @@ export const CopilotInputBar: React.FC<{
             onFileAttach(file);
         }
         if (fileInputRef.current) fileInputRef.current.value = '';
+        if (e.target) e.target.value = '';
     };
 
     // Dynamic Greetings

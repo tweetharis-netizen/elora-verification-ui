@@ -75,6 +75,9 @@ export async function callEloraCopilot(params: {
   }
 
   if (!response.ok) {
+    if (response.status === 429) {
+      throw new Error("Elora is processing too many requests right now. Please take a quick breath and try again in a minute.");
+    }
     if (response.status === 502 || response.status === 503 || response.status === 504) {
       throw new Error("The logic engine is waking up from sleep. Please try your request again in a few seconds.");
     }

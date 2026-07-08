@@ -1230,7 +1230,7 @@ export const CopilotMessageBubble = memo(({
                                     let displayContent = stabilizedText;
                                     displayContent = displayContent.replace(/<ACTION_PAYLOAD>[\s\S]*?(?:<\/ACTION_PAYLOAD>|$)/i, '');
                                     displayContent = displayContent.replace(/\n?Suggestions:[\s\S]*$/i, '');
-                                    displayContent = displayContent.replace(/<[A-Z_]*$/i, '');
+                                    displayContent = displayContent.replace(/<[/]?[A-Z_]*$/i, '');
 
                                     return (
                                         <div className="transition-all duration-100 ease-in-out">

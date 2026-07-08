@@ -251,9 +251,20 @@ export const CopilotInputBar: React.FC<{
         setLocalError(null);
 
         // Local validation
-        const MAX_SIZE = 10 * 1024 * 1024; // 10MB
+        const MAX_SIZE = 500 * 1024; // 500KB
         if (file.size > MAX_SIZE) {
-            setLocalError("That file is too large (max 10MB).");
+            setLocalError("File exceeds 500KB limit");
+            if (fileInputRef.current) fileInputRef.current.value = '';
+            return;
+        }
+
+        const isTextFile = file.type.startsWith('text/') || 
+                           file.name.endsWith('.txt') || 
+                           file.name.endsWith('.md') || 
+                           file.name.endsWith('.csv');
+        
+        if (!isTextFile) {
+            setLocalError("Only text-based files are supported");
             if (fileInputRef.current) fileInputRef.current.value = '';
             return;
         }

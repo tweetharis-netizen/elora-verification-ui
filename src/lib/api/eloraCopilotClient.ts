@@ -16,6 +16,7 @@ export async function callEloraCopilot(params: {
   context?: Record<string, any>;
   onChunk?: (text: string) => void;
   onTelemetry?: (telemetry: any) => void;
+  signal?: AbortSignal;
 }): Promise<string> {
   let authHeaders: Record<string, string> = {};
   try {
@@ -44,7 +45,7 @@ export async function callEloraCopilot(params: {
     }
   }
 
-  const { onChunk, onTelemetry, messages, ...restParams } = params;
+  const { onChunk, onTelemetry, messages, signal, ...restParams } = params;
 
   const MAX_HISTORY = 10;
   const payloadMessages = messages.length > MAX_HISTORY 
@@ -54,6 +55,10 @@ export async function callEloraCopilot(params: {
   let response: Response;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 60000);
+  
+  if (signal) {
+    signal.addEventListener('abort', () => controller.abort());
+  }
 
   try {
     response = await fetch(`${API_BASE}/llm/${params.useCase}`, {
@@ -67,6 +72,9 @@ export async function callEloraCopilot(params: {
     });
   } catch (networkError: any) {
     if (networkError.name === 'AbortError') {
+      if (signal?.aborted) {
+        throw networkError; // Component unmounted
+      }
       throw new Error("The logic engine is waking up from sleep. Please try your request again in a few seconds.");
     }
     throw new Error("I'm having trouble connecting to the network. Please try again.");

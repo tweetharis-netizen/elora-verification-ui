@@ -224,6 +224,13 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const messagesAreaRef = useRef<HTMLDivElement>(null);
     const isNearBottomRef = useRef(true);
+    const abortControllerRef = useRef<AbortController | null>(null);
+
+    useEffect(() => {
+        return () => {
+            if (abortControllerRef.current) abortControllerRef.current.abort();
+        };
+    }, []);
 
     const shouldShowFeedback = () => {
         dataMessageCountRef.current += 1;
@@ -731,6 +738,8 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
 
             let telemetrySteps: any[] = [];
 
+            abortControllerRef.current = new AbortController();
+
             const response = await askElora({
                 message: query,
                 role: 'teacher',
@@ -758,6 +767,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 lastSelectedStudentId: null,
                 conversationId: ensuredConversationId ?? null,
                 history: messages,
+                signal: abortControllerRef.current.signal,
                 onTelemetry: (telemetry: any) => {
                     if (telemetry.tools_used && telemetry.tools_used.length > 0) {
                         telemetrySteps.push({ id: 'tool', text: `Tools used: ${telemetry.tools_used.join(', ')}` });
@@ -813,7 +823,8 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     console.error('Failed to persist assistant message:', error);
                 }
             }
-        } catch (error: unknown) {
+        } catch (error: any) {
+            if (error.name === 'AbortError') return;
             console.error('API call failed:', error);
             if (error instanceof dataService.RedirectError) {
                 navigate(error.to);

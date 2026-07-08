@@ -59,6 +59,7 @@ export interface AskEloraOptions {
   history?: any[];
   onChunk?: (text: string) => void;
   onTelemetry?: (telemetry: any) => void;
+  signal?: AbortSignal;
 }
 
 const truncate = (value: string, max: number): string => {
@@ -368,7 +369,8 @@ export async function askElora(
           }
         },
         onChunk: options?.onChunk || onChunk,
-        onTelemetry: options?.onTelemetry
+        onTelemetry: options?.onTelemetry,
+        signal: options?.signal
       });
       return response || "";
     } finally {
@@ -384,6 +386,9 @@ export async function askElora(
       }
     }
   } catch (error: any) {
+    if (error.name === 'AbortError') {
+      throw error;
+    }
     console.error('LLM API Error:', error);
     return "I'm here to help. What's on your mind regarding your current work?";
   }

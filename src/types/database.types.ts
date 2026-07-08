@@ -153,6 +153,64 @@ export interface Database {
           created_at?: string
         }
       }
+      student_results: {
+        Row: {
+          id: string
+          assignment_id: string
+          student_id: string
+          answers: Json
+          score: number
+          time_to_completion_seconds: number | null
+          risk_index_score: number | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          assignment_id: string
+          student_id: string
+          answers: Json
+          score: number
+          time_to_completion_seconds?: number | null
+          risk_index_score?: number | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          assignment_id?: string
+          student_id?: string
+          answers?: Json
+          score?: number
+          time_to_completion_seconds?: number | null
+          risk_index_score?: number | null
+          created_at?: string
+        }
+      }
+      copilot_audit_logs: {
+        Row: {
+          id: string
+          teacher_id: string
+          user_prompt: string
+          ai_response: string
+          tokens_used: number
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          teacher_id: string
+          user_prompt: string
+          ai_response: string
+          tokens_used: number
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          teacher_id?: string
+          user_prompt?: string
+          ai_response?: string
+          tokens_used?: number
+          created_at?: string
+        }
+      }
     }
     Views: {
       [_ in never]: never

@@ -5,7 +5,7 @@ import { settingsService } from './settingsService';
 import { normalizeReferenceMentions, parseReferenceMentions } from '../lib/mentions/referenceMentions';
 import type { ReferenceMention, CopilotFileAttachment, MentionedAssignment } from '../lib/llm/types';
 import { retrieveRelevantMemory, storeInteraction } from './memoryVault';
-
+import { supabase } from '../lib/supabase';
 // DIAGNOSTIC LOG
 console.log('[DEBUG] API Key status:', typeof process !== 'undefined' ? !!process?.env?.API_KEY : !!(import.meta as any).env?.VITE_API_KEY);
 
@@ -372,7 +372,25 @@ export async function askElora(
         onTelemetry: options?.onTelemetry,
         signal: options?.signal
       });
-      return response || "";
+
+      const finalResponse = response || "";
+
+      // Fire-and-forget telemetry logging
+      supabase.auth.getUser().then(({ data }) => {
+        const currentUserId = data?.user?.id || (userId !== 'anonymous' ? userId : null);
+        if (currentUserId) {
+          supabase.from('copilot_audit_logs').insert({
+            teacher_id: currentUserId,
+            user_prompt: safeText,
+            ai_response: finalResponse,
+            tokens_used: 0
+          }).then(({ error }) => {
+            if (error) console.error("Telemetry Logging Failed:", error.message);
+          });
+        }
+      }).catch(err => console.error("Telemetry Logging Exception:", err.message));
+
+      return finalResponse;
     } finally {
       // Parents and demo sessions bypass cross-session interaction storage/embeddings
       if (role !== 'parent' && !options?.contextMeta?.isDemo) {

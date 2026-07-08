@@ -57,7 +57,7 @@ import { useAuthGate } from '../hooks/useAuthGate';
 import { AuthGateModal } from '../components/auth/AuthGateModal';
 import { AuthGate } from '../components/auth/AuthGate';
 import { useTeacherClasses } from '../hooks/useTeacherClasses';
-import { ExecutiveInsights } from '../components/dashboard/ExecutiveInsights';
+
 import { DashboardShell } from '../components/ui/DashboardShell';
 import { DashboardCard } from '../components/ui/DashboardCard';
 import { DashboardSectionHeader } from '../components/ui/DashboardSectionHeader';
@@ -2161,9 +2161,6 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                         />
                                     </div>
                                 )}
-
-                                {/* Executive Insights Grid */}
-                                <ExecutiveInsights />
 
                                 {/* Two-column layout (reorganized: time-sensitive left, reference right) */}
                                 <div id="reports-section" className="grid grid-cols-1 xl:grid-cols-4 gap-4">

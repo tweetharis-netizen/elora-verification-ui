@@ -187,7 +187,6 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         preferredClassId?: string | null;
         contextMode?: 'class' | 'all-classes';
         mentionedAssignment?: MentionedAssignment | null;
-        initialPrompt?: string;
     };
 
     const navState = (location.state as TeacherCopilotNavState | null) ?? null;
@@ -610,16 +609,6 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     };
 
     const currentPrompts = buildPrompts();
-
-    // ── Initial Prompt Trigger ─────────────────────────────────────────────────
-    const initialPromptSent = useRef(false);
-    useEffect(() => {
-        if (navState?.initialPrompt && !initialPromptSent.current && !isThreadsLoading) {
-            initialPromptSent.current = true;
-            handleSend(navState.initialPrompt);
-            window.history.replaceState({}, document.title, window.location.pathname);
-        }
-    }, [navState?.initialPrompt, isThreadsLoading]);
 
     // ── Rescope Trigger ────────────────────────────────────────────────────────
     useEffect(() => {

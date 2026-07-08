@@ -617,6 +617,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         if (navState?.initialPrompt && !initialPromptSent.current && !isThreadsLoading) {
             initialPromptSent.current = true;
             handleSend(navState.initialPrompt);
+            window.history.replaceState({}, document.title, window.location.pathname);
         }
     }, [navState?.initialPrompt, isThreadsLoading]);
 

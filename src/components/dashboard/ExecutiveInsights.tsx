@@ -28,7 +28,7 @@ export function ExecutiveInsights() {
                     </span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 w-full">
                     
                     {/* Mastery Tile */}
                     <div className="relative overflow-hidden rounded-xl bg-teal-50/10 dark:bg-teal-950/10 border border-teal-200/50 dark:border-teal-900/50 p-4">
@@ -85,10 +85,10 @@ export function ExecutiveInsights() {
                         </div>
                         <button
                             onClick={handleCopilotIntervention}
-                            className="mt-4 w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-white dark:bg-zinc-800 border border-teal-200/80 dark:border-teal-800 text-sm font-semibold text-teal-700 dark:text-teal-400 shadow-sm hover:shadow-md hover:border-teal-300 dark:hover:border-teal-700 hover:-translate-y-0.5 active:scale-95 transition-all"
+                            className="mt-4 w-full flex flex-wrap items-center justify-center gap-2 px-3 py-2 rounded-lg bg-white dark:bg-zinc-800 border border-teal-200/80 dark:border-teal-800 text-sm font-semibold text-teal-700 dark:text-teal-400 shadow-sm hover:shadow-md hover:border-teal-300 dark:hover:border-teal-700 hover:-translate-y-0.5 active:scale-95 transition-all"
                         >
-                            <Sparkles size={14} className="text-teal-500" />
-                            Ask Elora for an Intervention Plan
+                            <Sparkles size={14} className="text-teal-500 shrink-0" />
+                            <span className="text-center">Ask Elora for an Intervention Plan</span>
                         </button>
                     </div>
 

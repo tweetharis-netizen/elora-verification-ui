@@ -55,6 +55,7 @@ export const CopilotInputBar: React.FC<{
     const [isAttachMenuOpen, setIsAttachMenuOpen] = useState(false);
     const [showAuthGate, setShowAuthGate] = useState(false);
     const [taggedAssignment, setTaggedAssignment] = useState<any | null>(null);
+    const [attachedFile, setAttachedFile] = useState<{name: string, content: string} | null>(null);
 
     const demoTelemetry = useDemoTelemetry();
     const demoState = useDemoState();
@@ -257,6 +258,14 @@ export const CopilotInputBar: React.FC<{
             return;
         }
 
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            const content = event.target?.result as string;
+            setAttachedFile({ name: file.name, content });
+            setAttachedDoc(file.name);
+        };
+        reader.readAsText(file);
+
         if (onFileAttach) {
             onFileAttach(file);
         }
@@ -367,7 +376,7 @@ export const CopilotInputBar: React.FC<{
                   <div className="flex items-center gap-2 mt-3 mx-4 px-3 py-1.5 bg-slate-100 text-slate-700 text-sm font-medium rounded-lg w-fit border border-slate-200 shadow-sm animate-in fade-in slide-in-from-bottom-2">
                     <FileText className="w-4 h-4 text-slate-500"/>
                     <span>{attachedDoc}</span>
-                    <button onClick={() => setAttachedDoc(null)} className="ml-2 text-slate-400 hover:text-slate-600">
+                    <button onClick={() => { setAttachedDoc(null); setAttachedFile(null); }} className="ml-2 text-slate-400 hover:text-slate-600">
                       <X className="w-4 h-4"/>
                     </button>
                   </div>
@@ -584,10 +593,12 @@ export const CopilotInputBar: React.FC<{
                             }
                             if ((value.trim() || files.length > 0 || attachedDoc) && !isThinking && !isUploading) {
                                 demoTelemetry?.incrementDemoMessageCount();
-                                onSend(value, taggedAssignment);
+                                const finalPayload = attachedFile ? `[Attached File: ${attachedFile.name}]\n${attachedFile.content}\n\n${value}` : value;
+                                onSend(finalPayload, taggedAssignment);
                                 setValue('');
                                 setTaggedAssignment(null);
                                 setAttachedDoc(null);
+                                setAttachedFile(null);
                                 setLocalError(null);
                                 if (textareaRef.current) textareaRef.current.style.height = '56px';
                             }

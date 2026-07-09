@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Sparkles, ArrowLeft, Send, Play, Type, Settings2, GripVertical, CheckCircle2, ChevronRight, Check } from 'lucide-react';
+import { Sparkles, ArrowLeft, Send, Play, Type, Settings2, GripVertical, CheckCircle2, ChevronRight, Check, Lightbulb } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import TextareaAutosize from 'react-textarea-autosize';
 import type { GeneratedQuestion } from '../../services/assignmentGenerator';
@@ -304,41 +304,50 @@ User request: "${userMsg}"`;
                                         />
                                         
                                         {q.type === 'multiple_choice' ? (
-                                            <div className="space-y-3 mt-5">
-                                                {(q.options || ['', '', '', '']).map((opt, optIdx) => (
-                                                    <div key={optIdx} className="w-full text-left p-3 mb-2 rounded-md border border-slate-200 bg-white text-slate-700 hover:border-slate-300 transition-colors flex items-center gap-4 cursor-pointer">
-                                                        <button
-                                                            onClick={() => handleQuestionChange(q.id, 'correctOptionIndex', optIdx)}
-                                                            className={`w-5 h-5 shrink-0 rounded-full border-2 flex items-center justify-center transition-colors ${
-                                                                q.correctOptionIndex === optIdx
-                                                                    ? 'bg-teal-500 border-teal-500 text-white'
-                                                                    : 'border-gray-300 dark:border-zinc-700 hover:border-teal-400'
-                                                            }`}
-                                                        >
-                                                            {q.correctOptionIndex === optIdx && <div className="w-2 h-2 rounded-full bg-white" />}
-                                                        </button>
-                                                        <div className="flex-1 flex items-center gap-3">
-                                                            <div className={`text-sm ${q.correctOptionIndex === optIdx ? 'text-teal-600 dark:text-teal-400' : 'text-slate-400'}`}>
-                                                                {String.fromCharCode(65 + optIdx)}
+                                            <div className="mt-5">
+                                                <div className="space-y-0">
+                                                    {(q.options || ['', '', '', '']).map((opt, optIdx) => (
+                                                        <div key={optIdx} className="group flex items-center gap-3 p-3 mb-2 rounded-lg border border-slate-200 hover:border-teal-500 transition-colors cursor-pointer bg-white">
+                                                            <button
+                                                                onClick={() => handleQuestionChange(q.id, 'correctOptionIndex', optIdx)}
+                                                                className={`w-5 h-5 shrink-0 rounded-full border flex items-center justify-center transition-colors ${
+                                                                    q.correctOptionIndex === optIdx
+                                                                        ? 'bg-teal-500 border-teal-500 text-white'
+                                                                        : 'border-slate-300 group-hover:border-teal-500'
+                                                                }`}
+                                                            >
+                                                                {q.correctOptionIndex === optIdx && <div className="w-2 h-2 rounded-full bg-white" />}
+                                                            </button>
+                                                            <div className="flex-1 flex items-center gap-3">
+                                                                <div className={`text-sm ${q.correctOptionIndex === optIdx ? 'text-teal-600 dark:text-teal-400' : 'text-slate-400'}`}>
+                                                                    {String.fromCharCode(65 + optIdx)}
+                                                                </div>
+                                                                <input
+                                                                    type="text"
+                                                                    value={opt}
+                                                                    onChange={(e) => {
+                                                                        const newOptions = [...(q.options || ['', '', '', ''])];
+                                                                        newOptions[optIdx] = e.target.value;
+                                                                        handleQuestionChange(q.id, 'options', newOptions);
+                                                                    }}
+                                                                    onFocus={() => setActiveQuestionId(q.id)}
+                                                                    onBlur={() => {
+                                                                        setTimeout(() => setActiveQuestionId(curr => curr === q.id ? null : curr), 200);
+                                                                    }}
+                                                                    placeholder={`Option ${String.fromCharCode(65 + optIdx)}`}
+                                                                    className={`w-full bg-transparent border-none focus:outline-none focus:ring-0 p-0 text-slate-700 placeholder:text-slate-300`}
+                                                                />
                                                             </div>
-                                                            <input
-                                                                type="text"
-                                                                value={opt}
-                                                                onChange={(e) => {
-                                                                    const newOptions = [...(q.options || ['', '', '', ''])];
-                                                                    newOptions[optIdx] = e.target.value;
-                                                                    handleQuestionChange(q.id, 'options', newOptions);
-                                                                }}
-                                                                onFocus={() => setActiveQuestionId(q.id)}
-                                                                onBlur={() => {
-                                                                    setTimeout(() => setActiveQuestionId(curr => curr === q.id ? null : curr), 200);
-                                                                }}
-                                                                placeholder={`Option ${String.fromCharCode(65 + optIdx)}`}
-                                                                className={`w-full bg-transparent border-none focus:outline-none focus:ring-0 p-0 text-slate-700 placeholder:text-slate-300`}
-                                                            />
                                                         </div>
-                                                    </div>
-                                                ))}
+                                                    ))}
+                                                </div>
+                                                <button className="flex items-center gap-2 text-sm text-teal-600 hover:text-teal-700 font-medium mb-4 mt-4">
+                                                    <Lightbulb size={16}/> Need a hint?
+                                                </button>
+                                                <div className="bg-emerald-50/50 border border-emerald-100 rounded-lg p-3 flex items-center gap-2 text-emerald-800 text-sm font-medium">
+                                                    <CheckCircle2 className="text-emerald-600" size={16}/>
+                                                    <span>Correct Answer: {q.options ? q.options[q.correctOptionIndex] : ''}</span>
+                                                </div>
                                             </div>
                                         ) : (
                                             <div 

@@ -306,7 +306,7 @@ User request: "${userMsg}"`;
                                         {q.type === 'multiple_choice' ? (
                                             <div className="space-y-3 mt-5">
                                                 {(q.options || ['', '', '', '']).map((opt, optIdx) => (
-                                                    <div key={optIdx} className={`p-4 rounded-2xl border-2 transition-all duration-300 ease-out flex items-center gap-4 ${q.correctOptionIndex === optIdx ? 'border-teal-500 bg-teal-50/80 dark:bg-teal-900/20 shadow-[0_0_15px_rgba(20,184,166,0.1)] text-teal-900 dark:text-teal-100' : 'border-gray-100 bg-white hover:border-teal-200 hover:bg-teal-50/50 dark:bg-zinc-900 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200'}`}>
+                                                    <div key={optIdx} className="group flex items-center p-4 mb-3 rounded-xl border border-slate-200 bg-white shadow-sm hover:border-teal-500 hover:shadow-md transition-all duration-200 cursor-pointer">
                                                         <button
                                                             onClick={() => handleQuestionChange(q.id, 'correctOptionIndex', optIdx)}
                                                             className={`w-5 h-5 shrink-0 rounded-full border-2 flex items-center justify-center transition-colors ${
@@ -334,21 +334,15 @@ User request: "${userMsg}"`;
                                                                     setTimeout(() => setActiveQuestionId(curr => curr === q.id ? null : curr), 200);
                                                                 }}
                                                                 placeholder={`Option ${String.fromCharCode(65 + optIdx)}`}
-                                                                className={`w-full bg-transparent border-none focus:outline-none focus:ring-0 p-0 text-sm font-medium ${q.correctOptionIndex === optIdx ? 'text-teal-900 dark:text-teal-100' : 'text-slate-700 dark:text-slate-200'} placeholder:text-slate-300`}
+                                                                className={`w-full bg-transparent border-none focus:outline-none focus:ring-0 p-0 text-slate-700 font-medium placeholder:text-slate-300`}
                                                             />
                                                         </div>
                                                     </div>
                                                 ))}
                                             </div>
                                         ) : (
-                                            <div className="bg-teal-50/50 dark:bg-teal-900/10 rounded-2xl p-5 border border-teal-100/50 dark:border-teal-800/30 space-y-3 relative overflow-hidden">
-                                                <div className="absolute top-0 left-0 w-1 h-full bg-teal-400/50"></div>
-                                                <div className="flex items-center gap-2">
-                                                    <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/60 dark:bg-zinc-900/60 border border-teal-200/50 dark:border-teal-700/50 rounded-full text-[10px] font-bold text-teal-700 dark:text-teal-400 uppercase tracking-wider backdrop-blur-sm shadow-sm">
-                                                        <Sparkles size={12} className="text-teal-500" />
-                                                        Grading Logic
-                                                    </div>
-                                                </div>
+                                            <div className="mt-4 p-5 rounded-2xl border border-slate-100 bg-slate-50/50 relative overflow-hidden">
+                                                <span className="text-[10px] uppercase tracking-wider font-bold text-teal-600 mb-2 block">Model Response / Key</span>
                                                 <TextareaAutosize
                                                     value={q.rubric || q.rubricCriteria || ''}
                                                     onChange={(e) => handleQuestionChange(q.id, 'rubric', e.target.value)}
@@ -358,7 +352,7 @@ User request: "${userMsg}"`;
                                                             setActiveQuestionId(curr => curr === q.id ? null : curr);
                                                         }, 200);
                                                     }}
-                                                    className="w-full text-sm font-medium text-teal-900/80 dark:text-teal-100/80 bg-transparent border-none focus:outline-none focus:ring-0 p-0 resize-none placeholder:text-teal-900/30 leading-relaxed"
+                                                    className="w-full bg-transparent border-none focus:outline-none focus:ring-0 p-0 resize-none placeholder:text-teal-900/30 text-slate-800 leading-relaxed"
                                                     minRows={2}
                                                     placeholder="Enter grading logic..."
                                                 />

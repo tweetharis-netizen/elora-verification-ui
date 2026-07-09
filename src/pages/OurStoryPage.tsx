@@ -262,15 +262,22 @@ const OurStoryPage = () => {
                 </div>
 
                 <div className="w-full max-w-lg pt-4 border-t border-white/10 flex flex-wrap justify-center gap-4">
-                  <div className="flex items-center gap-3 bg-white/5 px-4 py-2 rounded-2xl border border-white/10 hover:bg-white/10 transition-colors">
-                    <div className="w-10 h-10 shrink-0 rounded-full bg-gradient-to-br from-purple-500/50 to-accent-pink/50 flex items-center justify-center shadow-sm border border-white/10 text-white font-bold text-sm">
-                      HC
+                  {[
+                    { name: 'Hayven Chan', initials: 'HC', color: 'from-purple-500/50 to-accent-pink/50' },
+                    { name: 'Pavel', initials: 'P', color: 'from-accent-orange/50 to-accent-yellow/50' },
+                    { name: 'M. Arnesh', initials: 'MA', color: 'from-accent-green/50 to-teal-500/50' },
+                    { name: 'Cayden Lau', initials: 'CL', color: 'from-blue-500/50 to-purple-500/50' },
+                  ].map((contributor) => (
+                    <div key={contributor.name} className="flex items-center gap-3 bg-white/5 px-4 py-2 rounded-2xl border border-white/10 hover:bg-white/10 transition-colors">
+                      <div className={`w-10 h-10 shrink-0 rounded-full bg-gradient-to-br ${contributor.color} flex items-center justify-center shadow-sm border border-white/10 text-white font-bold text-sm`}>
+                        {contributor.initials}
+                      </div>
+                      <div className="text-left">
+                        <div className="text-sm font-bold text-white">{contributor.name}</div>
+                        <div className="text-[10px] text-white/50 uppercase tracking-widest font-semibold mt-0.5">Contributor</div>
+                      </div>
                     </div>
-                    <div className="text-left">
-                      <div className="text-sm font-bold text-white">Hayven Chan</div>
-                      <div className="text-[10px] text-white/50 uppercase tracking-widest font-semibold mt-0.5">Contributor</div>
-                    </div>
-                  </div>
+                  ))}
                 </div>
               </div>
             </motion.div>

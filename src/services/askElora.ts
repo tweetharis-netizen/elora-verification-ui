@@ -6,15 +6,6 @@ import { normalizeReferenceMentions, parseReferenceMentions } from '../lib/menti
 import type { ReferenceMention, CopilotFileAttachment, MentionedAssignment } from '../lib/llm/types';
 import { retrieveRelevantMemory, storeInteraction } from './memoryVault';
 
-let isDatabaseEnabled = true;
-try {
-  const schemaCache = null;
-  if (!schemaCache) throw new Error("Schema not found");
-} catch (error) {
-  console.warn("Schema cache not found");
-  isDatabaseEnabled = false;
-}
-
 // DIAGNOSTIC LOG
 console.log('[DEBUG] API Key status:', typeof process !== 'undefined' ? !!process?.env?.API_KEY : !!(import.meta as any).env?.VITE_API_KEY);
 
@@ -385,14 +376,12 @@ export async function askElora(
     } finally {
       // Parents and demo sessions bypass cross-session interaction storage/embeddings
       if (role !== 'parent' && !options?.contextMeta?.isDemo) {
-        if (isDatabaseEnabled) {
-          try {
-            storeInteraction(userId, role, safeText).catch((err) => {
-              console.warn("Supabase/Memory unreachable. Proceeding with chat without persistence.");
-            });
-          } catch (syncErr) {
-            console.warn("Supabase/Memory unreachable. Proceeding with chat without persistence.");
-          }
+        try {
+          storeInteraction(userId, role, safeText).catch((err) => {
+            console.warn('[askElora] Async interaction storage failed:', err);
+          });
+        } catch (syncErr) {
+          console.warn('[askElora] Synchronous error calling storeInteraction:', syncErr);
         }
       }
     }

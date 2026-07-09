@@ -8,37 +8,6 @@ import type {
   UserRole,
 } from '../llm/types';
 
-let isDatabaseEnabled = true;
-
-try {
-  // Simulate fetching schema cache
-  const schemaCache = null;
-  if (!schemaCache) throw new Error("Schema not found");
-} catch (e) {
-  console.warn("Schema cache not found.");
-  isDatabaseEnabled = false;
-}
-
-export async function saveMessage() {
-  if (!isDatabaseEnabled) return;
-  try {
-    // Your original Supabase/Memory logic
-  } catch (error) {
-    console.warn("Supabase/Memory unreachable. Proceeding with chat without persistence.");
-    return; // Just exit the function gracefully
-  }
-}
-
-export async function updateMemory() {
-  if (!isDatabaseEnabled) return;
-  try {
-    // Your original Supabase/Memory logic
-  } catch (error) {
-    console.warn("Supabase/Memory unreachable. Proceeding with chat without persistence.");
-    return; // Just exit the function gracefully
-  }
-}
-
 export async function callEloraCopilot(params: {
   role: UserRole;
   useCase: UseCase;

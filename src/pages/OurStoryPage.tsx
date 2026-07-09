@@ -247,7 +247,7 @@ const OurStoryPage = () => {
               
               <div className="bg-white/5 border border-white/10 rounded-2xl p-8 max-w-2xl flex flex-col items-center relative overflow-hidden backdrop-blur-sm">
                 {/* Top Contributor Showcase: Adila Khan */}
-                <div className="flex items-center gap-6 bg-white/10 px-8 py-5 rounded-3xl border border-white/20 shadow-2xl shadow-purple-900/30 w-full max-w-lg">
+                <div className="flex items-center gap-6 bg-white/10 px-8 py-5 rounded-3xl border border-white/20 shadow-2xl shadow-purple-900/30 w-full max-w-lg mb-6">
                   <div className="w-20 h-20 shrink-0 rounded-full bg-gradient-to-br from-accent-pink to-accent-orange flex items-center justify-center shadow-lg border-4 border-white/10 overflow-hidden">
                     <img src="/adila.png" alt="Adila Khan" className="w-full h-full object-cover object-center" />
                   </div>
@@ -257,6 +257,18 @@ const OurStoryPage = () => {
                       <span className="bg-accent-pink/20 text-accent-pink text-[11px] px-3 py-1 rounded-full uppercase tracking-widest border border-accent-pink/30 font-bold w-fit">
                         Top Contributor
                       </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="w-full max-w-lg pt-4 border-t border-white/10 flex flex-wrap justify-center gap-4">
+                  <div className="flex items-center gap-3 bg-white/5 px-4 py-2 rounded-2xl border border-white/10 hover:bg-white/10 transition-colors">
+                    <div className="w-10 h-10 shrink-0 rounded-full bg-gradient-to-br from-purple-500/50 to-accent-pink/50 flex items-center justify-center shadow-sm border border-white/10 text-white font-bold text-sm">
+                      HC
+                    </div>
+                    <div className="text-left">
+                      <div className="text-sm font-bold text-white">Hayven Chan</div>
+                      <div className="text-[10px] text-white/50 uppercase tracking-widest font-semibold mt-0.5">Contributor</div>
                     </div>
                   </div>
                 </div>

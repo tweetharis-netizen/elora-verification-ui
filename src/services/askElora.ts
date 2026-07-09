@@ -287,7 +287,7 @@ export async function askElora(
     // Ignore strict auth check
   }
 
-  let relevantMemories: string[] = [];
+  let relevantMemories: { content: string, metadata?: Record<string, any> }[] = [];
   // Bypass vector retrieval for parents and for demo sessions — no prior context should leak
   if (role !== 'parent' && !options?.contextMeta?.isDemo) {
     try {
@@ -310,7 +310,19 @@ export async function askElora(
   }
 
   if (relevantMemories.length > 0) {
-    systemPrompt += `\n<system_memory>\nRecall that the user previously stated:\n${relevantMemories.map((m: string) => `- ${m}`).join('\n')}\n</system_memory>\n`;
+    const verifiedCurriculum = relevantMemories.filter(m => m.metadata?.verified_fact).map(m => m.content);
+    const userHistory = relevantMemories.filter(m => !m.metadata?.verified_fact).map(m => m.content);
+    
+    if (verifiedCurriculum.length > 0 || userHistory.length > 0) {
+      systemPrompt += `\n<system_memory>\n`;
+      if (verifiedCurriculum.length > 0) {
+        systemPrompt += `<verified_curriculum>\n${verifiedCurriculum.map(c => `- ${c}`).join('\n')}\n</verified_curriculum>\n`;
+      }
+      if (userHistory.length > 0) {
+        systemPrompt += `<user_history>\nRecall that the user previously stated:\n${userHistory.map(h => `- ${h}`).join('\n')}\n</user_history>\n`;
+      }
+      systemPrompt += `</system_memory>\n`;
+    }
   }
 
   if (userId === 'anonymous') {
@@ -374,10 +386,17 @@ export async function askElora(
       });
       return response || "";
     } finally {
+      const isHighSignal = (text: string): boolean => {
+        const cleaned = text.trim();
+        if (cleaned.length < 5) return false; 
+        const isFiller = /^(hi|hello|hey|thanks|thank you|ok|okay|yes|no|bye|idk)$/i.test(cleaned);
+        return !isFiller;
+      };
+
       // Parents and demo sessions bypass cross-session interaction storage/embeddings
-      if (role !== 'parent' && !options?.contextMeta?.isDemo) {
+      if (role !== 'parent' && !options?.contextMeta?.isDemo && isHighSignal(safeText)) {
         try {
-          storeInteraction(userId, role, safeText).catch((err) => {
+          storeInteraction(userId, role, safeText, { memory_type: 'chat_history' }).catch((err) => {
             console.warn('[askElora] Async interaction storage failed:', err);
           });
         } catch (syncErr) {

@@ -39,7 +39,7 @@ async function generateEmbedding(text: string): Promise<number[]> {
     return data.embedding ?? [];
 }
 
-export async function storeInteraction(userId: string, role: string, text: string): Promise<void> {
+export async function storeInteraction(userId: string, role: string, text: string, metadata: Record<string, any> = {}): Promise<void> {
     try {
         const embedding = await generateEmbedding(text);
         
@@ -50,7 +50,8 @@ export async function storeInteraction(userId: string, role: string, text: strin
                     user_id: userId,
                     role,
                     content: text,
-                    embedding
+                    embedding,
+                    metadata
                 });
 
             if (error) {
@@ -64,12 +65,13 @@ export async function storeInteraction(userId: string, role: string, text: strin
     }
 }
 
-export async function retrieveRelevantMemory(userId: string, currentInputText: string): Promise<string[]> {
+export async function retrieveRelevantMemory(userId: string, currentInputText: string): Promise<{ content: string; metadata: any }[]> {
     try {
         const query_embedding = await generateEmbedding(currentInputText);
 
-        // If embedding is empty (e.g., endpoint returned 400), skip the DB call entirely
-        if (!query_embedding || query_embedding.length === 0) {
+        // Vector Validation Guard: If embedding is empty or not exactly 1536 dimensions, skip the DB call entirely
+        if (!query_embedding || !Array.isArray(query_embedding) || query_embedding.length !== 1536) {
+            console.warn('[MemoryVault] Vector Validation Guard triggered: invalid or missing embedding. Skipping semantic search.');
             return [];
         }
 
@@ -85,7 +87,10 @@ export async function retrieveRelevantMemory(userId: string, currentInputText: s
             return [];
         }
 
-        return (data || []).map((item: any) => item.content);
+        return (data || []).map((item: any) => ({
+            content: item.content,
+            metadata: item.metadata || {}
+        }));
     } catch (e) {
         console.warn('Failed to retrieve relevant memory from vector vault:', e);
         return [];

@@ -306,7 +306,7 @@ User request: "${userMsg}"`;
                                         {q.type === 'multiple_choice' ? (
                                             <div className="space-y-3 mt-5">
                                                 {(q.options || ['', '', '', '']).map((opt, optIdx) => (
-                                                    <div key={optIdx} className="group flex items-center p-4 mb-3 rounded-xl border border-slate-200 bg-white shadow-sm hover:border-teal-500 hover:shadow-md transition-all duration-200 cursor-pointer">
+                                                    <div key={optIdx} className="w-full text-left p-3 rounded-lg border border-slate-200 bg-white hover:border-teal-500 hover:bg-teal-50/30 transition-all duration-150 flex items-center gap-4 cursor-pointer">
                                                         <button
                                                             onClick={() => handleQuestionChange(q.id, 'correctOptionIndex', optIdx)}
                                                             className={`w-5 h-5 shrink-0 rounded-full border-2 flex items-center justify-center transition-colors ${
@@ -318,7 +318,7 @@ User request: "${userMsg}"`;
                                                             {q.correctOptionIndex === optIdx && <div className="w-2 h-2 rounded-full bg-white" />}
                                                         </button>
                                                         <div className="flex-1 flex items-center gap-3">
-                                                            <div className={`text-sm font-bold ${q.correctOptionIndex === optIdx ? 'text-teal-600 dark:text-teal-400' : 'text-slate-400'}`}>
+                                                            <div className={`text-sm ${q.correctOptionIndex === optIdx ? 'text-teal-600 dark:text-teal-400' : 'text-slate-400'}`}>
                                                                 {String.fromCharCode(65 + optIdx)}
                                                             </div>
                                                             <input
@@ -334,28 +334,26 @@ User request: "${userMsg}"`;
                                                                     setTimeout(() => setActiveQuestionId(curr => curr === q.id ? null : curr), 200);
                                                                 }}
                                                                 placeholder={`Option ${String.fromCharCode(65 + optIdx)}`}
-                                                                className={`w-full bg-transparent border-none focus:outline-none focus:ring-0 p-0 text-slate-700 font-medium placeholder:text-slate-300`}
+                                                                className={`w-full bg-transparent border-none focus:outline-none focus:ring-0 p-0 text-slate-700 placeholder:text-slate-300`}
                                                             />
                                                         </div>
                                                     </div>
                                                 ))}
                                             </div>
                                         ) : (
-                                            <div className="mt-4 p-5 rounded-2xl border border-slate-100 bg-slate-50/50 relative overflow-hidden">
+                                            <div 
+                                                className="mt-4 p-5 rounded-2xl border border-slate-100 bg-slate-50/50 relative overflow-hidden cursor-pointer"
+                                                onClick={() => setActiveQuestionId(q.id)}
+                                            >
                                                 <span className="text-[10px] uppercase tracking-wider font-bold text-teal-600 mb-2 block">Model Response / Key</span>
-                                                <TextareaAutosize
-                                                    value={q.rubric || q.rubricCriteria || ''}
-                                                    onChange={(e) => handleQuestionChange(q.id, 'rubric', e.target.value)}
-                                                    onFocus={() => setActiveQuestionId(q.id)}
-                                                    onBlur={() => {
-                                                        setTimeout(() => {
-                                                            setActiveQuestionId(curr => curr === q.id ? null : curr);
-                                                        }, 200);
-                                                    }}
-                                                    className="w-full bg-transparent border-none focus:outline-none focus:ring-0 p-0 resize-none placeholder:text-teal-900/30 text-slate-800 leading-relaxed"
-                                                    minRows={2}
-                                                    placeholder="Enter grading logic..."
-                                                />
+                                                <div className="w-full mt-2">
+                                                    {(q.rubric || q.rubricCriteria || '').split('\n').filter((line: string) => line.trim()).map((line: string, i: number) => (
+                                                        <div key={i} className="mb-2 flex items-start gap-2">
+                                                            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-teal-500" />
+                                                            <p className="text-slate-700 leading-relaxed">{line.replace(/\*\*/g, '').trim()}</p>
+                                                        </div>
+                                                    ))}
+                                                </div>
                                             </div>
                                         )}
                                     </div>

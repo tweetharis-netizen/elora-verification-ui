@@ -306,7 +306,7 @@ User request: "${userMsg}"`;
                                         {q.type === 'multiple_choice' ? (
                                             <div className="space-y-3 mt-5">
                                                 {(q.options || ['', '', '', '']).map((opt, optIdx) => (
-                                                    <div key={optIdx} className="w-full text-left p-3 rounded-lg border border-slate-200 bg-white hover:border-teal-500 hover:bg-teal-50/30 transition-all duration-150 flex items-center gap-4 cursor-pointer">
+                                                    <div key={optIdx} className="w-full text-left p-3 mb-2 rounded-md border border-slate-200 bg-white text-slate-700 hover:border-slate-300 transition-colors flex items-center gap-4 cursor-pointer">
                                                         <button
                                                             onClick={() => handleQuestionChange(q.id, 'correctOptionIndex', optIdx)}
                                                             className={`w-5 h-5 shrink-0 rounded-full border-2 flex items-center justify-center transition-colors ${
@@ -342,17 +342,12 @@ User request: "${userMsg}"`;
                                             </div>
                                         ) : (
                                             <div 
-                                                className="mt-4 p-5 rounded-2xl border border-slate-100 bg-slate-50/50 relative overflow-hidden cursor-pointer"
+                                                className="mt-4 p-4 rounded-lg bg-slate-50 border border-slate-100 cursor-pointer"
                                                 onClick={() => setActiveQuestionId(q.id)}
                                             >
-                                                <span className="text-[10px] uppercase tracking-wider font-bold text-teal-600 mb-2 block">Model Response / Key</span>
-                                                <div className="w-full mt-2">
-                                                    {(q.rubric || q.rubricCriteria || '').split('\n').filter((line: string) => line.trim()).map((line: string, i: number) => (
-                                                        <div key={i} className="mb-2 flex items-start gap-2">
-                                                            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-teal-500" />
-                                                            <p className="text-slate-700 leading-relaxed">{line.replace(/\*\*/g, '').trim()}</p>
-                                                        </div>
-                                                    ))}
+                                                <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Model Response / Key</h4>
+                                                <div className="text-sm text-slate-600 leading-relaxed whitespace-pre-line">
+                                                    {(q.rubric || q.rubricCriteria || '').replace(/\*\*/g, '').trim()}
                                                 </div>
                                             </div>
                                         )}

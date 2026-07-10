@@ -704,7 +704,7 @@ export const CopilotLayout: React.FC<{
                 <div className="flex flex-1 overflow-hidden relative min-h-0">
                     {/* --- Sidebar --- */}
                     {!hidePrimarySidebar && <aside
-                        className={`relative fixed inset-y-0 left-0 z-40 flex flex-col overflow-visible transition-[width,transform,background-color,color] duration-200 ease-out 
+                        className={`relative inset-y-0 left-0 z-40 flex flex-col overflow-visible transition-[width,transform,background-color,color] duration-200 ease-out 
                         ${isSidebarOpen ? 'w-64' : 'w-20'} 
                         ${sidebarTheme.asideBg} shadow-2xl shadow-slate-900/20
                         md:sticky md:top-0 md:h-screen md:translate-x-0 

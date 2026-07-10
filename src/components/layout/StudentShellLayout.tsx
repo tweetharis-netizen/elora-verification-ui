@@ -202,7 +202,7 @@ export default function StudentShellLayout() {
 
       <aside
         id="student-shell-sidebar"
-        className={`relative fixed inset-y-0 left-0 z-[120] flex h-screen flex-col overflow-visible transition-[width,transform,background-color,color] duration-200 ease-out md:translate-x-0 ${isSidebarOpen ? 'w-64' : 'w-20'} ${sidebarTheme.asideBg} shadow-xl md:sticky md:top-0 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}
+        className={`relative inset-y-0 left-0 z-[120] flex h-screen flex-col overflow-visible transition-[width,transform,background-color,color] duration-200 ease-out md:translate-x-0 ${isSidebarOpen ? 'w-64' : 'w-20'} ${sidebarTheme.asideBg} shadow-xl md:sticky md:top-0 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}
         style={{
           backgroundColor: theme.roleSidebar.student,
           color: theme.sidebarText,

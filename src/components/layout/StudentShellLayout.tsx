@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, Library, ChevronLeft, ChevronRight, FileText, Gamepad2, LayoutDashboard, LogOut, NotebookPen, Settings, Sparkles, TrendingUp, X, CalendarDays } from 'lucide-react';
+import { BookOpen, Library, ChevronLeft, ChevronRight, FileText, Gamepad2, LayoutDashboard, LogOut, Settings, Sparkles, TrendingUp, X, CalendarDays } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
 import { useSidebarState } from '@/hooks/useSidebarState';
 import { useDemoMode } from '@/hooks/useDemoMode';
@@ -64,7 +64,7 @@ function SidebarItem({
           style={{ backgroundColor: roleAccent }}
         />
       )}
-
+      
       <Icon size={20} className="shrink-0 transition-transform group-hover:scale-110" />
       {!collapsed && <span className="whitespace-nowrap tracking-tight">{label}</span>}
     </Link>
@@ -86,19 +86,19 @@ export default function StudentShellLayout() {
   React.useEffect(() => {
     if (!isDemo && currentUser && currentUser.role !== 'student') {
       if (currentUser.role === 'teacher') {
-        navigate('/teacher/dashboard', { replace: true });
+        navigate('/dashboard/teacher', { replace: true });
       } else if (currentUser.role === 'parent') {
-        navigate('/parent/dashboard', { replace: true });
+        navigate('/dashboard/parent', { replace: true });
       }
     }
   }, [isDemo, currentUser, navigate]);
 
   const navItems: NavItemConfig[] = useMemo(() => {
-    const base = isDemo ? '/demo/student' : '/student/dashboard';
+    const base = isDemo ? '/demo/student' : '/dashboard/student';
     const classes = isDemo ? '/demo/student' : '/student/classes';
     const assignments = isDemo ? '/demo/student' : '/student/assignments';
     const library = isDemo ? '/student/demo/library' : '/student/library';
-    const copilot = '/student/copilot';
+    const copilot = isDemo ? '/demo/student' : '/student/copilot';
 
     return [
       {
@@ -157,13 +157,6 @@ export default function StudentShellLayout() {
         to: isDemo ? '/demo/student' : '/student/calendar',
         isActive: (p) => p.startsWith(isDemo ? '/demo/student' : '/student/calendar'),
       },
-      {
-        id: 'docs',
-        label: 'Docs',
-        icon: NotebookPen,
-        to: isDemo ? '/demo/student' : '/student/docs',
-        isActive: (p) => p.startsWith(isDemo ? '/demo/student' : '/student/docs'),
-      },
     ];
   }, [isDemo]);
 
@@ -209,7 +202,7 @@ export default function StudentShellLayout() {
         }}
       >
         <div className={`h-16 flex items-center border-b ${sidebarTheme.headerBorder} px-8 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
-          <Link to={isDemo ? '/demo/student' : '/student/dashboard'} className="flex items-center text-slate-900 hover:text-slate-950 transition-colors overflow-hidden shrink-0">
+          <Link to={isDemo ? '/demo/student' : '/dashboard/student'} className="flex items-center text-slate-900 hover:text-slate-950 transition-colors overflow-hidden shrink-0">
             <EloraLogo className="w-10 h-10 text-current drop-shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-transform hover:scale-105" withWordmark={isSidebarOpen} />
           </Link>
 
@@ -272,7 +265,7 @@ export default function StudentShellLayout() {
             <button
               type="button"
               onClick={() => navigate(isDemo ? '/demo/student' : '/student/settings')}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-[#F5EEFF] hover:text-[#68507B]"
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
               title={!isSidebarOpen ? 'Settings' : undefined}
             >
               <Settings size={18} className="shrink-0" />
@@ -282,7 +275,7 @@ export default function StudentShellLayout() {
             <button
               type="button"
               onClick={() => setIsSignOutOpen(true)}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-[#F5EEFF] hover:text-[#68507B]"
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
               title={!isSidebarOpen ? 'Sign out' : undefined}
             >
               <LogOut size={18} className="shrink-0" />
@@ -306,9 +299,9 @@ export default function StudentShellLayout() {
           </div>
         </main>
       ), [theme.appBgMuted, displayName, initials, setIsMobileMenuOpen])}
-
-      <SignOutModal isOpen={isSignOutOpen} onClose={() => setIsSignOutOpen(false)} roleOverride="student" />
-
+      
+      <SignOutModal isOpen={isSignOutOpen} onClose={() => setIsSignOutOpen(false)} />
+      
       {/* Global Copilot Drawer */}
       <GlobalCopilot role="student" />
     </div>

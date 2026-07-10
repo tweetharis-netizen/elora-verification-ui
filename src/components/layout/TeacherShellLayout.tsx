@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, Library, ChevronLeft, ChevronRight, FileText, LayoutDashboard, LogOut, NotebookPen, Settings, Sparkles, TrendingUp, X, CalendarDays } from 'lucide-react';
+import { BookOpen, Library, ChevronLeft, ChevronRight, FileText, LayoutDashboard, LogOut, Settings, Sparkles, TrendingUp, X, CalendarDays } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
 import { useDemoMode } from '@/hooks/useDemoMode';
 import { useSidebarState } from '@/hooks/useSidebarState';
@@ -68,7 +68,7 @@ function SidebarLink({
           style={{ backgroundColor: roleAccent }}
         />
       )}
-
+      
       <Icon size={20} className="shrink-0 transition-transform group-hover:scale-110" />
       {!collapsed && <span className="whitespace-nowrap tracking-tight">{label}</span>}
     </Link>
@@ -100,12 +100,12 @@ export default function TeacherShellLayout() {
   }, [isDemo, pathname]);
 
   const navItems: NavItemConfig[] = useMemo(() => {
-    const dashboard = isDemo ? '/demo/teacher' : '/teacher/dashboard';
+    const dashboard = isDemo ? '/demo/teacher' : '/dashboard/teacher';
     const overview = isDemo ? '/demo/teacher' : '/teacher/overview';
     const classes = isDemo ? '/demo/teacher' : '/teacher/classes';
     const assignments = isDemo ? '/demo/teacher' : '/teacher/assignments';
     const library = isDemo ? '/teacher/demo/library' : '/teacher/library';
-    const copilot = '/teacher/copilot';
+    const copilot = isDemo ? '/demo/teacher' : '/teacher/copilot';
     const reports = isDemo ? '/demo/teacher' : '/teacher/reports';
 
     return [
@@ -144,15 +144,15 @@ export default function TeacherShellLayout() {
         to: copilot,
         state: classContextId
           ? {
-            source: 'teacher-class-context',
-            preferredClassId: classContextId,
-            contextMode: 'class',
-          }
+               source: 'teacher-class-context',
+               preferredClassId: classContextId,
+               contextMode: 'class',
+             }
           : {
-            source: 'teacher-overview-context',
-            preferredClassId: null,
-            contextMode: 'all-classes',
-          },
+               source: 'teacher-overview-context',
+               preferredClassId: null,
+               contextMode: 'all-classes',
+             },
         isActive: (p) => p.startsWith(copilot),
       },
       {
@@ -168,13 +168,6 @@ export default function TeacherShellLayout() {
         icon: CalendarDays,
         to: isDemo ? '/demo/teacher' : '/teacher/calendar',
         isActive: (p) => p.startsWith(isDemo ? '/demo/teacher' : '/teacher/calendar'),
-      },
-      {
-        id: 'docs',
-        label: 'Docs',
-        icon: NotebookPen,
-        to: isDemo ? '/demo/teacher' : '/teacher/docs',
-        isActive: (p) => p.startsWith(isDemo ? '/demo/teacher' : '/teacher/docs'),
       },
     ];
   }, [classContextId, isDemo]);
@@ -221,7 +214,7 @@ export default function TeacherShellLayout() {
         }}
       >
         <div className={`h-16 flex items-center border-b ${sidebarTheme.headerBorder} px-8 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
-          <Link to={isDemo ? '/demo/teacher' : '/teacher/dashboard'} className="flex items-center text-slate-900 hover:text-slate-950 transition-colors overflow-hidden shrink-0">
+          <Link to={isDemo ? '/demo/teacher' : '/dashboard/teacher'} className="flex items-center text-slate-900 hover:text-slate-950 transition-colors overflow-hidden shrink-0">
             <EloraLogo className="w-10 h-10 text-current drop-shadow-sm transition-transform hover:scale-105" withWordmark={isSidebarOpen} />
           </Link>
 
@@ -282,7 +275,7 @@ export default function TeacherShellLayout() {
             <button
               type="button"
               onClick={() => navigate(isDemo ? '/demo/teacher' : '/teacher/settings')}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-teal-50 hover:text-teal-700"
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
               title={!isSidebarOpen ? 'Settings' : undefined}
             >
               <Settings size={18} className="shrink-0" />
@@ -292,7 +285,7 @@ export default function TeacherShellLayout() {
             <button
               type="button"
               onClick={() => setIsSignOutOpen(true)}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-teal-50 hover:text-teal-700"
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
               title={!isSidebarOpen ? 'Sign out' : undefined}
             >
               <LogOut size={18} className="shrink-0" />
@@ -320,8 +313,8 @@ export default function TeacherShellLayout() {
         </main>
       ), [isTeacherCopilotFullMode, theme.appBgMuted, displayName, initials, setIsMobileMenuOpen])}
 
-      <SignOutModal isOpen={isSignOutOpen} onClose={() => setIsSignOutOpen(false)} roleOverride="teacher" />
-
+      <SignOutModal isOpen={isSignOutOpen} onClose={() => setIsSignOutOpen(false)} />
+      
       {/* Global Copilot Drawer */}
       <GlobalCopilot role="teacher" />
     </div>

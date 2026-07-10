@@ -307,13 +307,13 @@ User request: "${userMsg}"`;
                                             <div className="mt-5">
                                                 <div className="space-y-0">
                                                     {(q.options || ['', '', '', '']).map((opt, optIdx) => (
-                                                        <div key={optIdx} className="group flex items-center gap-3 p-3 mb-2 rounded-lg border border-slate-200 hover:border-teal-500 transition-colors cursor-pointer bg-white">
+                                                        <div key={optIdx} className="group flex items-center gap-3 mb-2 border-slate-200 border bg-white rounded-lg p-3 hover:border-teal-500 transition-colors cursor-pointer">
                                                             <button
                                                                 onClick={() => handleQuestionChange(q.id, 'correctOptionIndex', optIdx)}
-                                                                className={`w-5 h-5 shrink-0 rounded-full border flex items-center justify-center transition-colors ${
+                                                                className={`w-5 h-5 rounded-full border border-slate-300 flex items-center justify-center shrink-0 transition-colors ${
                                                                     q.correctOptionIndex === optIdx
                                                                         ? 'bg-teal-500 border-teal-500 text-white'
-                                                                        : 'border-slate-300 group-hover:border-teal-500'
+                                                                        : 'group-hover:border-teal-500'
                                                                 }`}
                                                             >
                                                                 {q.correctOptionIndex === optIdx && <div className="w-2 h-2 rounded-full bg-white" />}
@@ -335,7 +335,7 @@ User request: "${userMsg}"`;
                                                                         setTimeout(() => setActiveQuestionId(curr => curr === q.id ? null : curr), 200);
                                                                     }}
                                                                     placeholder={`Option ${String.fromCharCode(65 + optIdx)}`}
-                                                                    className={`w-full bg-transparent border-none focus:outline-none focus:ring-0 p-0 text-slate-700 placeholder:text-slate-300`}
+                                                                    className="w-full bg-transparent border-none focus:outline-none focus:ring-0 p-0 text-slate-800 font-medium placeholder:text-slate-300"
                                                                 />
                                                             </div>
                                                         </div>
@@ -344,7 +344,7 @@ User request: "${userMsg}"`;
                                                 <button className="flex items-center gap-2 text-sm text-teal-600 hover:text-teal-700 font-medium mb-4 mt-4">
                                                     <Lightbulb size={16}/> Need a hint?
                                                 </button>
-                                                <div className="bg-emerald-50/50 border border-emerald-100 rounded-lg p-3 flex items-center gap-2 text-emerald-800 text-sm font-medium">
+                                                <div className="flex items-center gap-2 bg-emerald-50/50 border border-emerald-100 rounded-lg p-3 text-emerald-800 text-sm font-medium">
                                                     <CheckCircle2 className="text-emerald-600" size={16}/>
                                                     <span>Correct Answer: {q.options ? q.options[q.correctOptionIndex] : ''}</span>
                                                 </div>

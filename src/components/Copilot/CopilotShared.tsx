@@ -1,9 +1,5 @@
 import React, { useState, useEffect, useRef, memo } from 'react';
 import ReactMarkdown from 'react-markdown';
-// @ts-ignore
-import remarkGfm from 'remark-gfm';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-import { dracula } from 'react-syntax-highlighter/dist/cjs/styles/prism';
 import { useNavigate } from 'react-router-dom';
 import {
     Sparkles,
@@ -30,13 +26,9 @@ import {
     TrendingUp,
     History,
     ThumbsUp,
-    ThumbsDown,
-    Hexagon,
-    Loader2
+    ThumbsDown
 } from 'lucide-react';
-import { executeWidgetAction } from '../../services/dataService';
 import { Link } from 'react-router-dom';
-import { AssignmentBuilder } from '../assignments/AssignmentBuilder';
 import { EloraLogo } from '../EloraLogo';
 import { CopilotFeedbackRow } from './CopilotFeedbackRow';
 import { sendCopilotFeedback } from '../../lib/api/eloraCopilotClient';
@@ -671,7 +663,7 @@ export const CopilotLayout: React.FC<{
 }) => {
         const roleKey = role.toLowerCase() as EloraRole;
         const sidebarTheme = getRoleSidebarTheme(roleKey);
-        const parentDashboardPath = isDemo ? '/demo/parent' : '/dashboard/parent';
+        const parentDashboardPath = isDemo ? '/parent/demo' : '/dashboard/parent';
     const shouldUseViewportLock = !hidePrimarySidebar && lockToViewportHeight;
         // NavItem component inside CopilotLayout (mostly for sidebar)
         const NavItem = ({ icon, label, active = false, onClick, collapsed }: { icon: any, label: string, active?: boolean, onClick?: () => void, collapsed: boolean }) => {
@@ -742,9 +734,9 @@ export const CopilotLayout: React.FC<{
                                 label={role === 'Teacher' ? "Dashboard" : "Overview"}
                                 onClick={() => {
                                     if (isDemo) {
-                                        if (role === 'Teacher') navigate('/demo/teacher');
-                                        else if (role === 'Parent') navigate('/demo/parent');
-                                        else navigate('/demo/student');
+                                        if (role === 'Teacher') navigate('/teacher/demo');
+                                        else if (role === 'Parent') navigate('/parent/demo');
+                                        else navigate('/student/demo');
                                     } else {
                                         if (role === 'Teacher') navigate('/dashboard/teacher');
                                         else if (role === 'Parent') navigate('/dashboard/parent');
@@ -868,9 +860,9 @@ export const CopilotLayout: React.FC<{
                                 active={window.location.pathname.includes('/settings')}
                                 onClick={() => {
                                     if (isDemo) {
-                                        if (role === 'Teacher') navigate('/demo/teacher/settings');
-                                        else if (role === 'Parent') navigate('/demo/parent/settings');
-                                        else navigate('/demo/student/settings');
+                                        if (role === 'Teacher') navigate('/teacher/demo/settings');
+                                        else if (role === 'Parent') navigate('/parent/demo/settings');
+                                        else navigate('/student/demo/settings');
                                     } else {
                                         if (role === 'Teacher') navigate('/teacher/settings');
                                         else if (role === 'Parent') navigate('/parent/settings');
@@ -1019,73 +1011,6 @@ export const CopilotSuggestionsBar: React.FC<{
     );
 };
 
-const ActionWidgetNode = ({ payload }: { payload: any }) => {
-    const [isExecuting, setIsExecuting] = useState(false);
-    const [isComplete, setIsComplete] = useState(false);
-    const navigate = useNavigate();
-
-    const handleAction = async () => {
-        if (isExecuting || isComplete) return;
-        setIsExecuting(true);
-        try {
-            await executeWidgetAction(payload);
-            setIsComplete(true);
-            if (payload?.action === 'CREATE_ASSIGNMENT') {
-                navigate('/teacher/assignments/studio', { state: { intent: payload.targetClass || payload.title } });
-            }
-        } catch (error) {
-            console.error('Widget action failed', error);
-        } finally {
-            setIsExecuting(false);
-        }
-    };
-
-    return (
-        <div className="mt-3 p-4 bg-[#FDFCF8] dark:bg-zinc-900 border border-purple-900/5 dark:border-zinc-800 rounded-xl">
-            <div className="flex flex-col gap-3">
-                <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-teal-50 dark:bg-teal-900/30 flex items-center justify-center shrink-0 border border-teal-100 dark:border-teal-800/50">
-                        <Hexagon className="w-5 h-5 text-teal-600 dark:text-teal-400" />
-                    </div>
-                    <div className="flex-1">
-                        <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">
-                            {payload?.title || 'System Action'}
-                        </h4>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            {payload?.description || 'Confirm this action to proceed.'}
-                        </p>
-                    </div>
-                </div>
-                <div className="flex justify-end pt-2 border-t border-slate-100 dark:border-zinc-800">
-                    <button
-                        onClick={handleAction}
-                        disabled={isExecuting || isComplete}
-                        className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
-                            isComplete
-                                ? 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400 border border-green-200 dark:border-green-800'
-                                : 'bg-teal-600 hover:bg-teal-700 text-white shadow-sm active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed'
-                        }`}
-                    >
-                        {isExecuting ? (
-                            <>
-                                <Loader2 className="w-4 h-4 animate-spin" />
-                                Processing...
-                            </>
-                        ) : isComplete ? (
-                            <>
-                                <Check className="w-4 h-4" />
-                                Confirmed
-                            </>
-                        ) : (
-                            payload?.actionLabel || 'Confirm Action'
-                        )}
-                    </button>
-                </div>
-            </div>
-        </div>
-    );
-};
-
 /**
  * A message bubble in the chat
  */
@@ -1113,12 +1038,6 @@ export const CopilotMessageBubble = memo(({
 }) => {
         const { submitFeedback } = useAnalytics();
         const [feedbackGiven, setFeedbackGiven] = useState<'up' | 'down' | null>(null);
-
-        // Extract both citations and home actions from message content
-        const { cleanContent: contentAfterCitations, citations } = extractTrailingCitations(message.content);
-        const { cleanContent } = extractTrailingHomeActions(contentAfterCitations);
-        
-
         void showFeedback;
         if (message.role === 'system') {
             const isInterruption = message.content.includes("interrupted") || message.content.includes("interruption");
@@ -1156,89 +1075,34 @@ export const CopilotMessageBubble = memo(({
                         <div className="text-inherit max-w-none">
                             {
                                 (() => {
+                                    // Extract both citations and home actions from message content
+                                    const { cleanContent: contentAfterCitations, citations } = extractTrailingCitations(message.content);
+                                    const { cleanContent } = extractTrailingHomeActions(contentAfterCitations);
+                                    
                                     const markdownComponents: any = {
                                         p: ({ children, ...props }: any) => {
                                             const processed = processJargonTags(processNodesReplaceCitations(React.Children.toArray(children), citations));
-                                            return <p className="mb-4 last:mb-0 leading-relaxed min-h-[1.5rem]" {...props}>{processed}</p>;
+                                            return <p className="mb-4 last:mb-0 leading-relaxed" {...props}>{processed}</p>;
                                         },
                                         li: ({ children, ...props }: any) => {
                                             const processed = processJargonTags(processNodesReplaceCitations(React.Children.toArray(children), citations));
-                                            return <li className="mb-1 min-h-[1.5rem]" {...props}>{processed}</li>;
+                                            return <li className="mb-1" {...props}>{processed}</li>;
                                         },
-                                        ul: ({ children, ...props }: any) => <ul className="list-disc pl-6 mb-4 min-h-[1.5rem]" {...props}>{children}</ul>,
-                                        ol: ({ children, ...props }: any) => <ol className="list-decimal pl-6 mb-4 min-h-[1.5rem]" {...props}>{children}</ol>,
-                                        h1: ({ children, ...props }: any) => <h1 className="text-xl font-bold mb-3 mt-4 min-h-[2rem]" {...props}>{children}</h1>,
-                                        h2: ({ children, ...props }: any) => <h2 className="text-lg font-bold mb-3 mt-4 min-h-[1.75rem]" {...props}>{children}</h2>,
-                                        h3: ({ children, ...props }: any) => <h3 className="text-base font-bold mb-2 mt-3 min-h-[1.5rem]" {...props}>{children}</h3>,
+                                        ul: ({ children, ...props }: any) => <ul className="list-disc pl-6 mb-4" {...props}>{children}</ul>,
+                                        ol: ({ children, ...props }: any) => <ol className="list-decimal pl-6 mb-4" {...props}>{children}</ol>,
+                                        h1: ({ children, ...props }: any) => <h1 className="text-xl font-bold mb-3 mt-4" {...props}>{children}</h1>,
+                                        h2: ({ children, ...props }: any) => <h2 className="text-lg font-bold mb-3 mt-4" {...props}>{children}</h2>,
+                                        h3: ({ children, ...props }: any) => <h3 className="text-base font-bold mb-2 mt-3" {...props}>{children}</h3>,
                                         strong: ({ children, ...props }: any) => <strong className="font-bold" {...props}>{children}</strong>,
                                         a: ({ children, ...props }: any) => <a className="text-teal-600 dark:text-teal-400 hover:underline" {...props}>{children}</a>,
-                                        code({node, inline, className, children, ...props}: any) {
-                                            const match = /language-(\w+)/.exec(className || '');
-                                            if (!inline && match && match[1] === 'assignment') {
-                                                try {
-                                                    const raw = String(children).replace(/\n$/, '');
-                                                    const parsed = JSON.parse(raw);
-                                                    return <AssignmentBuilder initialData={parsed} />;
-                                                } catch (e) {
-                                                    return (
-                                                        <div className="text-sm text-rose-500 bg-rose-50 p-2 rounded">
-                                                            Failed to parse assignment draft.
-                                                        </div>
-                                                    );
-                                                }
-                                            }
-                                            return !inline && match ? (
-                                                <div className="rounded-lg overflow-hidden my-4 shadow-sm transition-all duration-200">
-                                                    <SyntaxHighlighter
-                                                        {...props}
-                                                        style={dracula}
-                                                        language={match[1]}
-                                                        PreTag="div"
-                                                        customStyle={{ margin: 0, padding: '1rem', fontSize: '0.875rem' }}
-                                                    >
-                                                        {String(children).replace(/\n$/, '')}
-                                                    </SyntaxHighlighter>
-                                                </div>
-                                            ) : (
-                                                <code className="bg-slate-100 text-violet-700 dark:bg-white/10 dark:text-violet-300 px-1.5 py-0.5 rounded text-[0.9em] font-mono" {...props}>
-                                                    {children}
-                                                </code>
-                                            )
-                                        },
+                                        code: ({ inline, children, ...props }: any) => inline ? (
+                                            <code className="bg-black/5 dark:bg-white/10 rounded px-1.5 py-0.5 text-[0.9em]" {...props}>{children}</code>
+                                        ) : (
+                                            <pre className="bg-slate-800 text-slate-50 dark:bg-black/50 rounded-xl p-4 overflow-x-auto text-[0.9em] mb-4 shadow-sm"><code {...props}>{children}</code></pre>
+                                        ),
                                     };
 
-                                    // AST Stabilization: Prevent code block and styling layout shifts during SSE chunking
-                                    let stabilizedText = cleanContent || "...";
-                                    const codeBlocks = stabilizedText.match(/```/g) || [];
-                                    if (codeBlocks.length % 2 !== 0) {
-                                        stabilizedText += '\n```';
-                                    }
-
-                                    // Close XML blocks that might truncate during streaming
-                                    const openThoughts = (stabilizedText.match(/<thought>/g) || []).length;
-                                    const closeThoughts = (stabilizedText.match(/<\/thought>/g) || []).length;
-                                    if (openThoughts > closeThoughts) {
-                                        stabilizedText += '\n</thought>';
-                                    }
-
-                                    const openThinks = (stabilizedText.match(/<think>/g) || []).length;
-                                    const closeThinks = (stabilizedText.match(/<\/think>/g) || []).length;
-                                    if (openThinks > closeThinks) {
-                                        stabilizedText += '\n</think>';
-                                    }
-
-                                    let displayContent = stabilizedText;
-                                    displayContent = displayContent.replace(/<ACTION_PAYLOAD>[\s\S]*?(?:<\/ACTION_PAYLOAD>|$)/i, '');
-                                    displayContent = displayContent.replace(/\n?Suggestions:[\s\S]*$/i, '');
-                                    displayContent = displayContent.replace(/<[/]?[A-Z_]*$/i, '');
-
-                                    return (
-                                        <div className="transition-all duration-100 ease-in-out">
-                                            <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-                                                {displayContent}
-                                            </ReactMarkdown>
-                                        </div>
-                                    );
+                                    return <ReactMarkdown components={markdownComponents}>{cleanContent}</ReactMarkdown>;
                                 })()
                             }
                         </div>
@@ -1265,15 +1129,7 @@ export const CopilotMessageBubble = memo(({
                                 ))}
                             </div>
                         )}
-
                     </div>
-
-                    {/* Action Widget Injection */}
-                    {message.metadata && (message.metadata as any).type === 'ACTION_WIDGET' && (
-                        <div className="mt-2 w-full md:max-w-3xl">
-                            <ActionWidgetNode payload={(message.metadata as any).payload} />
-                        </div>
-                    )}
 
                     {/* Home Action Card for parent copilot */}
                     {message.role === 'assistant' && (() => {
@@ -1464,11 +1320,7 @@ export const CopilotEmptyState: React.FC<{
                             {finalPrompts.map((prompt, idx) => (
                                 <button
                                     key={idx}
-                                    type="button"
-                                    onClick={(e) => {
-                                        e.preventDefault();
-                                        handleSend(prompt);
-                                    }}
+                                    onClick={() => handleSend(prompt)}
                                     className={`text-left px-5 py-4 rounded-2xl bg-white dark:bg-[var(--elora-surface-main)] border border-slate-100 dark:border-[var(--elora-border-subtle)] shadow-[0_2px_8px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.2)] hover:shadow-[0_8px_20px_rgba(0,0,0,0.07)] dark:hover:shadow-[0_8px_20px_rgba(0,0,0,0.3)] group transition-all duration-300 active:scale-[0.98] hover:border-slate-300 dark:hover:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800`}
                                 >
                                     <p className={`text-[13px] font-bold text-slate-700 dark:text-[var(--elora-text-strong)] transition-colors leading-snug group-hover:text-slate-900 dark:group-hover:text-slate-200`}>
@@ -1502,7 +1354,7 @@ export const CopilotThinkingBubble: React.FC<{
     themeColor?: string;
     assistantName?: string;
 }> = ({
-    themeColor = '#8b5cf6', // Prism Node purple by default
+    themeColor = '#14b8a6',
     assistantName = 'Elora'
 }) => {
     const [idx, setIdx] = useState(0);
@@ -1512,7 +1364,7 @@ export const CopilotThinkingBubble: React.FC<{
     }, []);
 
     return (
-        <div className="flex justify-start mb-6 animate-in fade-in slide-in-from-left-2 duration-500 transition-opacity ease-out">
+        <div className="flex justify-start mb-6 animate-in fade-in slide-in-from-left-2 duration-500">
             <div className="flex flex-col items-start w-full max-w-xl">
                 <div className="flex items-center gap-2 mb-2 ml-1">
                     <div className="w-5 h-5 rounded-lg flex items-center justify-center shadow-sm border border-slate-100 bg-white">
@@ -1522,12 +1374,10 @@ export const CopilotThinkingBubble: React.FC<{
                 </div>
                 <div className="bg-white border border-slate-100 px-5 py-4 rounded-2xl rounded-tl-sm shadow-sm flex flex-col gap-2 w-full">
                     <div className="flex items-center gap-3">
-                        <div className="relative w-6 h-6 animate-pulse" style={{ color: themeColor }}>
-                            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full">
-                                <path d="M12 2L2 7L12 12L22 7L12 2Z" fill="currentColor" fillOpacity="0.4" />
-                                <path d="M2 7V17L12 22V12L2 7Z" fill="currentColor" fillOpacity="0.8" />
-                                <path d="M22 7V17L12 22V12L22 7Z" fill="currentColor" fillOpacity="0.6" />
-                            </svg>
+                        <div className="flex gap-1.5">
+                            <div className="w-1.5 h-1.5 rounded-full animate-bounce" style={{ backgroundColor: themeColor, animationDelay: '0ms' }} />
+                            <div className="w-1.5 h-1.5 rounded-full animate-bounce" style={{ backgroundColor: themeColor, animationDelay: '150ms' }} />
+                            <div className="w-1.5 h-1.5 rounded-full animate-bounce" style={{ backgroundColor: themeColor, animationDelay: '300ms' }} />
                         </div>
                         <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest transition-all duration-300">
                             {THINKING_LABELS[idx]}
@@ -1715,27 +1565,6 @@ export const HorizontalChips: React.FC<{
                     style={{ background: 'linear-gradient(to right, transparent, var(--elora-surface-main))' }}
                 />
             )}
-        </div>
-    );
-};
-
-export const DifferentiationActionStrip: React.FC<{
-    onAction: (level: 'Below Level' | 'On Level' | 'Above Level') => void;
-}> = ({ onAction }) => {
-    return (
-        <div className="flex flex-wrap items-center gap-2 mt-4 p-3 bg-slate-50 dark:bg-[var(--elora-surface-alt)] rounded-lg border border-slate-100 dark:border-[var(--elora-border-subtle)]">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase flex items-center mr-2 tracking-wider">
-                <Sparkles size={12} className="mr-1.5 text-teal-500" /> Differentiate
-            </span>
-            {['Below Level', 'On Level', 'Above Level'].map((level) => (
-                <button
-                    key={level}
-                    onClick={() => onAction(level as any)}
-                    className="px-3 py-1.5 text-xs font-medium rounded-md bg-white dark:bg-[var(--elora-surface-main)] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-teal-50 dark:hover:bg-teal-900/30 hover:text-teal-700 dark:hover:text-teal-300 hover:border-teal-200 dark:hover:border-teal-700 transition-colors shadow-sm"
-                >
-                    {level}
-                </button>
-            ))}
         </div>
     );
 };

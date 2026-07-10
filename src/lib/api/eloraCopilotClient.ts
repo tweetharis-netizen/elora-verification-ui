@@ -109,7 +109,19 @@ export async function callEloraCopilot(params: {
     let buffer = '';
 
     while (true) {
-      const { done, value } = await reader.read();
+      let done: boolean = false;
+      let value: Uint8Array | undefined;
+      try {
+        const readPromise = reader.read();
+        const timeoutPromise = new Promise<never>((_, reject) => {
+          setTimeout(() => reject(new Error('timeout')), 10000);
+        });
+        const result = await Promise.race([readPromise, timeoutPromise]) as ReadableStreamReadResult<Uint8Array>;
+        done = result.done;
+        value = result.value;
+      } catch (err) {
+        throw new Error('Sorry, I hit a snag. Please try again.');
+      }
       if (done) break;
 
       buffer += decoder.decode(value, { stream: true });

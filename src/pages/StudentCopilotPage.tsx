@@ -612,29 +612,10 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         }
     }, [activeConversationId]);
 
-    const handlePinThread = useCallback(async (id: string, isPinned: boolean) => {
-        setThreads((prev) =>
-            prev.map((t) => (t.id === id ? { ...t, isPinned } : t))
-        );
-
-        try {
-            const pinned = JSON.parse(localStorage.getItem('student_pinned_threads') || '[]');
-            let nextPinned;
-            if (isPinned) {
-                nextPinned = [...pinned, id];
-            } else {
-                nextPinned = pinned.filter((x: string) => x !== id);
-            }
-            localStorage.setItem('student_pinned_threads', JSON.stringify(nextPinned));
-        } catch (e) {
-            console.error('Failed to save pin to localStorage:', e);
-        }
-
-        try {
-            await dataService.updateStudentConversationPin(id, isPinned);
-        } catch (error) {
-            console.error('Failed to pin thread:', error);
-        }
+    const handlePinThread = useCallback((id: string, pinned: boolean) => {
+        setThreads(prev => prev.map(t =>
+            t.id === id ? { ...t, isPinned: pinned } : t
+        ));
     }, []);
 
     const handleMessagesScroll = () => {

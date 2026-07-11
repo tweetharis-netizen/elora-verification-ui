@@ -150,21 +150,11 @@ export function Sidebar({
             className={cn(
               "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-white/70",
               role === 'parent' ? "hover:bg-orange-500/20 hover:text-orange-400" :
-              role === 'teacher' ? "hover:bg-teal-500/20 hover:text-teal-400" : "",
+              role === 'teacher' ? "hover:bg-teal-500/20 hover:text-teal-400" :
+              role === 'student' ? "hover:bg-purple-500/20 hover:text-purple-400" :
+              "hover:bg-white/10 hover:text-white",
               !isSidebarOpen && "justify-center"
             )}
-            onMouseEnter={(e) => {
-              if (role === 'student') {
-                e.currentTarget.style.backgroundColor = '#68507B30';
-                e.currentTarget.style.color = '#c4a8db';
-              }
-            }}
-            onMouseLeave={(e) => {
-              if (role === 'student') {
-                e.currentTarget.style.backgroundColor = '';
-                e.currentTarget.style.color = '';
-              }
-            }}
             title={!isSidebarOpen ? "Settings" : undefined}
           >
             <Settings size={20} className="shrink-0" />
@@ -176,21 +166,11 @@ export function Sidebar({
             className={cn(
               "flex w-full items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-white/70",
               role === 'parent' ? "hover:bg-orange-500/20 hover:text-orange-400" :
-              role === 'teacher' ? "hover:bg-teal-500/20 hover:text-teal-400" : "",
+              role === 'teacher' ? "hover:bg-teal-500/20 hover:text-teal-400" :
+              role === 'student' ? "hover:bg-purple-500/20 hover:text-purple-400" :
+              "hover:bg-white/10 hover:text-white",
               !isSidebarOpen && "justify-center"
             )}
-            onMouseEnter={(e) => {
-              if (role === 'student') {
-                e.currentTarget.style.backgroundColor = '#68507B30';
-                e.currentTarget.style.color = '#c4a8db';
-              }
-            }}
-            onMouseLeave={(e) => {
-              if (role === 'student') {
-                e.currentTarget.style.backgroundColor = '';
-                e.currentTarget.style.color = '';
-              }
-            }}
             title={!isSidebarOpen ? "Sign out" : undefined}
           >
             <LogOut size={20} className="shrink-0" />

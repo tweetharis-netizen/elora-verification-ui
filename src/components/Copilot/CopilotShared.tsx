@@ -873,7 +873,11 @@ export const CopilotLayout: React.FC<{
                             />
                             <button
                                 onClick={logout}
-                                className={`flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-white/70 hover:bg-white/10 hover:text-white transition-colors ${!isSidebarOpen ? 'justify-center' : ''}`}
+                                className={`flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors ${
+                                    role === 'Parent' ? 'text-slate-600 hover:bg-orange-50 hover:text-orange-600' :
+                                    role === 'Teacher' ? 'text-slate-600 hover:bg-teal-50 hover:text-teal-600' :
+                                    'text-slate-600 hover:bg-[#F5EEFF] hover:text-[#68507B]'
+                                } ${!isSidebarOpen ? 'justify-center' : ''}`}
                                 title={!isSidebarOpen ? "Sign out" : undefined}
                             >
                                 <LogOut size={20} className="shrink-0" />

@@ -265,7 +265,7 @@ export default function StudentShellLayout() {
             <button
               type="button"
               onClick={() => navigate(isDemo ? '/demo/student' : '/student/settings')}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-[#F5EEFF] hover:text-[#68507B]"
               title={!isSidebarOpen ? 'Settings' : undefined}
             >
               <Settings size={18} className="shrink-0" />
@@ -275,7 +275,7 @@ export default function StudentShellLayout() {
             <button
               type="button"
               onClick={() => setIsSignOutOpen(true)}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-[#F5EEFF] hover:text-[#68507B]"
               title={!isSidebarOpen ? 'Sign out' : undefined}
             >
               <LogOut size={18} className="shrink-0" />

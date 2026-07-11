@@ -116,8 +116,9 @@ const SidebarRow: React.FC<SidebarRowProps> = ({
     onDelete,
     onRename,
     onPin,
-    isPinned = false,
+    isPinned: isPinnedProp,
 }) => {
+    const isPinned = isPinnedProp !== undefined ? isPinnedProp : !!thread.isPinned;
     const [isRenaming, setIsRenaming] = useState(false);
     const [renameValue, setRenameValue] = useState(thread.title ?? 'Untitled Session');
     const inputRef = useRef<HTMLInputElement>(null);

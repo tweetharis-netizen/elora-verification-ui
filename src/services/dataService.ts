@@ -693,6 +693,42 @@ export const appendStudentConversationMessage = async (
     return response.json();
 };
 
+export const updateStudentConversationTitle = async (
+    conversationId: string,
+    title: string
+): Promise<StudentCopilotConversation> => {
+    const response = await fetch(`${API_BASE}/student/copilot/conversations/${conversationId}`, {
+        method: 'PATCH',
+        headers: authHeaders(),
+        body: JSON.stringify({ title }),
+    });
+    if (!response.ok) throw new Error('Failed to update student conversation title');
+    return response.json();
+};
+
+export const updateStudentConversationPin = async (
+    conversationId: string,
+    isPinned: boolean
+): Promise<StudentCopilotConversation> => {
+    const response = await fetch(`${API_BASE}/student/copilot/conversations/${conversationId}`, {
+        method: 'PATCH',
+        headers: authHeaders(),
+        body: JSON.stringify({ isPinned }),
+    });
+    if (!response.ok) throw new Error('Failed to update student conversation pin');
+    return response.json();
+};
+
+export const deleteStudentConversation = async (
+    conversationId: string
+): Promise<void> => {
+    const response = await fetch(`${API_BASE}/student/copilot/conversations/${conversationId}`, {
+        method: 'DELETE',
+        headers: authHeaders(),
+    });
+    if (!response.ok && response.status !== 204) throw new Error('Failed to delete student conversation');
+};
+
 export const summarizeStudentConversation = async (conversationId: string): Promise<{ ok: boolean; summary?: string }> => {
     const response = await fetch(`${API_BASE}/student/copilot/conversations/${conversationId}/summarize`, {
         method: 'POST',

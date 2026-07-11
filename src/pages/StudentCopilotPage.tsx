@@ -588,8 +588,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         }
 
         try {
-            // Note: Student backend may not support delete yet
-            // await dataService.deleteStudentConversation(id);
+            await dataService.deleteStudentConversation(id);
         } catch (error) {
             console.error('Failed to delete thread:', error);
         }
@@ -602,8 +601,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         if (id === activeConversationId) setActiveConversationTitle(title);
 
         try {
-            // Note: Student backend may not support rename yet
-            // await dataService.updateStudentConversationTitle(id, title);
+            await dataService.updateStudentConversationTitle(id, title);
         } catch (error) {
             console.error('Failed to rename thread:', error);
         }
@@ -615,8 +613,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         );
 
         try {
-            // Note: Student backend does not support pin yet - this is a no-op
-            // await dataService.updateStudentConversationPin(id, isPinned);
+            await dataService.updateStudentConversationPin(id, isPinned);
         } catch (error) {
             console.error('Failed to pin thread:', error);
         }
@@ -908,7 +905,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 onRename={handleRenameThread}
                 onPin={handlePinThread}
                 role="student"
-                themeColor={activeThemeColor}
+                themeColor="#a855f7"
                 isLoading={isThreadsLoading}
                 canCreateNewChat={canCreateNewChat}
                 classes={(localStorageClasses.length > 0 ? localStorageClasses : subjects.map(s => ({ id: s, name: s }))).map(cls => ({ ...cls, id: cls.name }))}

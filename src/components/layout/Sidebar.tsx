@@ -151,7 +151,7 @@ export function Sidebar({
               "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all",
               role === 'parent' ? "text-white/70 hover:bg-orange-500/20 hover:text-orange-400" :
               role === 'teacher' ? "text-white/70 hover:bg-teal-500/20 hover:text-teal-400" :
-              role === 'student' ? "text-white/70 hover:bg-[#a855f7]/20 hover:text-[#a855f7]" :
+              role === 'student' ? "text-white/70 hover:bg-purple-500/20 hover:text-purple-400" :
               "text-white/70 hover:bg-white/10 hover:text-white",
               !isSidebarOpen && "justify-center"
             )}
@@ -167,7 +167,7 @@ export function Sidebar({
               "flex w-full items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all",
               role === 'parent' ? "text-white/70 hover:bg-orange-500/20 hover:text-orange-400" :
               role === 'teacher' ? "text-white/70 hover:bg-teal-500/20 hover:text-teal-400" :
-              role === 'student' ? "text-white/70 hover:bg-[#a855f7]/20 hover:text-[#a855f7]" :
+              role === 'student' ? "text-white/70 hover:bg-purple-500/20 hover:text-purple-400" :
               "text-white/70 hover:bg-white/10 hover:text-white",
               !isSidebarOpen && "justify-center"
             )}

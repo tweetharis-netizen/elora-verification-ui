@@ -399,6 +399,7 @@ export interface StudentCopilotConversation {
     weekKey?: string | null;
     title?: string | null;
     threadType: 'weekly_subject' | 'checkpoint' | 'free_study';
+    isPinned?: boolean;
     summary?: string | null;
     createdAt: string;
     updatedAt: string;

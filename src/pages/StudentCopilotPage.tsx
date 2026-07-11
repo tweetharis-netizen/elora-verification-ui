@@ -905,7 +905,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 onRename={handleRenameThread}
                 onPin={handlePinThread}
                 role="student"
-                themeColor="#a855f7"
+                themeColor={activeThemeColor}
                 isLoading={isThreadsLoading}
                 canCreateNewChat={canCreateNewChat}
                 classes={(localStorageClasses.length > 0 ? localStorageClasses : subjects.map(s => ({ id: s, name: s }))).map(cls => ({ ...cls, id: cls.name }))}

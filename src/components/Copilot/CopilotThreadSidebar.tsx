@@ -200,7 +200,7 @@ const SidebarRow: React.FC<SidebarRowProps> = ({
 
             {/* Actions are always visible in a fixed-width slot to prevent overlap/layout jumps */}
             {!isRenaming && (
-                <div className={`flex items-center gap-2 transition-opacity duration-200 ${isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
+                <div className={`flex items-center gap-2 transition-opacity duration-200 shrink-0 ${isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
                     <button onClick={e => { e.stopPropagation(); onPin(!isPinned); }}
                         className={`p-1 rounded-lg hover:bg-white hover:shadow-sm transition-all ${isPinned ? activeTheme.text : `text-slate-400 ${activeTheme.hoverText}`}`}
                         title={isPinned ? 'Unpin' : 'Pin'}>

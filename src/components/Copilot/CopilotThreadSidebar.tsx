@@ -144,25 +144,30 @@ const SidebarRow: React.FC<SidebarRowProps> = ({
         maxTokenLength: 8,
     });
 
+    const themeMap: Record<string, { bg: string; text: string; iconBg: string; border: string; hoverText: string }> = {
+        '#D97706': { bg: 'bg-orange-50', text: 'text-orange-600', iconBg: 'bg-orange-100', border: 'border-orange-200', hoverText: 'hover:text-orange-600' },
+        '#14b8a6': { bg: 'bg-teal-50', text: 'text-teal-600', iconBg: 'bg-teal-100', border: 'border-teal-200', hoverText: 'hover:text-teal-600' },
+        '#68507B': { bg: 'bg-[#F5EEFF]', text: 'text-[#68507B]', iconBg: 'bg-[#EBDDFF]', border: 'border-[#DCC3FF]', hoverText: 'hover:text-[#68507B]' },
+        orange: { bg: 'bg-orange-50', text: 'text-orange-600', iconBg: 'bg-orange-100', border: 'border-orange-200', hoverText: 'hover:text-orange-600' },
+        teal: { bg: 'bg-teal-50', text: 'text-teal-600', iconBg: 'bg-teal-100', border: 'border-teal-200', hoverText: 'hover:text-teal-600' },
+        indigo: { bg: 'bg-indigo-50', text: 'text-indigo-600', iconBg: 'bg-indigo-100', border: 'border-indigo-200', hoverText: 'hover:text-indigo-600' }
+    };
+    const activeTheme = themeMap[themeColor] || themeMap.teal;
+
     return (
         <div
-            className={`group relative mr-0.5 flex items-center gap-2 px-2.5 pr-3.5 py-2.5 rounded-xl cursor-pointer transition-all duration-200 ${
-                isActive
-                    ? 'shadow-sm'
-                    : 'hover:bg-slate-50'
-            }`}
-            style={isActive ? { backgroundColor: themeColor + '12', boxShadow: `0 0 0 1px ${themeColor}40` } : {}}
+            className={`group flex items-center justify-between w-full px-3 py-2.5 mb-1 rounded-2xl transition-all duration-200 border ${isActive ? `${activeTheme.bg} ${activeTheme.border} shadow-sm` : 'border-transparent hover:bg-slate-50'}`}
             onClick={() => { if (!isRenaming) onSelect(); }}
         >
             {/* Icon */}
             <div className="shrink-0">
                 {isPinned ? (
-                    <div className="w-5 h-5 rounded-lg flex items-center justify-center" style={{ backgroundColor: themeColor + '15', color: themeColor }}>
+                    <div className={`p-1.5 rounded-lg mr-3 transition-colors flex items-center justify-center ${isActive ? `${activeTheme.iconBg} ${activeTheme.text}` : 'text-slate-400 group-hover:text-slate-500'}`}>
                         <Pin size={10} strokeWidth={3} />
                     </div>
                 ) : (
-                    <div className={`w-5 h-5 rounded-lg flex items-center justify-center ${isActive ? 'bg-slate-100' : 'bg-slate-50 group-hover:bg-slate-100'}`} style={isActive ? { backgroundColor: themeColor + '20', color: themeColor } : {}}>
-                        <MessageSquare size={10} strokeWidth={3} className={isActive ? '' : 'text-slate-400'} style={isActive ? { color: themeColor } : {}} />
+                    <div className={`p-1.5 rounded-lg mr-3 transition-colors flex items-center justify-center ${isActive ? `${activeTheme.iconBg} ${activeTheme.text}` : 'text-slate-400 group-hover:text-slate-500'}`}>
+                        <MessageSquare size={10} strokeWidth={3} />
                     </div>
                 )}
             </div>
@@ -180,13 +185,13 @@ const SidebarRow: React.FC<SidebarRowProps> = ({
                             if (e.key === 'Escape') setIsRenaming(false);
                         }}
                         onClick={e => e.stopPropagation()}
-                        className="w-full text-[12px] font-bold bg-white rounded-lg px-2 py-0.5 outline-none focus:ring-2"
+                        className="w-full text-sm font-semibold bg-white rounded-lg px-2 py-0.5 outline-none focus:ring-2 border"
                         style={{ borderColor: themeColor + '40', color: themeColor }}
                     />
                 ) : (
                     <span
                         title={fullTitle}
-                        className={`block w-full min-w-0 text-[12px] font-bold truncate leading-none tracking-tight ${isActive ? 'text-slate-900' : 'text-slate-600 group-hover:text-slate-900'}`}
+                        className={`block text-sm font-semibold truncate flex-1 text-left ${isActive ? 'text-slate-900' : 'text-slate-600 group-hover:text-slate-900'}`}
                     >
                         {displayTitle}
                     </span>
@@ -195,28 +200,19 @@ const SidebarRow: React.FC<SidebarRowProps> = ({
 
             {/* Actions are always visible in a fixed-width slot to prevent overlap/layout jumps */}
             {!isRenaming && (
-                <div className="w-[56px] flex items-center justify-end gap-0.5 shrink-0">
+                <div className={`flex items-center gap-2 transition-opacity duration-200 ${isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
                     <button onClick={e => { e.stopPropagation(); onPin(!isPinned); }}
-                        className="p-1 rounded-lg hover:bg-white hover:shadow-sm transition-all text-slate-500"
-                        style={isPinned ? { color: themeColor } : { color: '#64748b' }}
-                        onMouseEnter={(e) => !isPinned && (e.currentTarget.style.color = themeColor)}
-                        onMouseLeave={(e) => !isPinned && (e.currentTarget.style.color = '#64748b')}
+                        className={`p-1 rounded-lg hover:bg-white hover:shadow-sm transition-all ${isPinned ? activeTheme.text : `text-slate-400 ${activeTheme.hoverText}`}`}
                         title={isPinned ? 'Unpin' : 'Pin'}>
                         <Pin size={10} className={isPinned ? 'fill-current' : ''} />
                     </button>
                     <button onClick={e => { e.stopPropagation(); setIsRenaming(true); }}
-                        className="p-1 rounded-lg hover:bg-white hover:shadow-sm text-slate-500 transition-all"
-                        style={{ color: '#64748b' }}
-                        onMouseEnter={(e) => (e.currentTarget.style.color = themeColor)}
-                        onMouseLeave={(e) => (e.currentTarget.style.color = '#64748b')}
+                        className={`p-1 rounded-lg hover:bg-white hover:shadow-sm transition-all text-slate-400 ${activeTheme.hoverText}`}
                         title="Rename">
                         <Pencil size={10} />
                     </button>
                     <button onClick={e => { e.stopPropagation(); onDelete(); }}
-                        className="p-1 rounded-lg hover:bg-white hover:shadow-sm text-slate-500 transition-all"
-                        style={{ color: '#64748b' }}
-                        onMouseEnter={(e) => (e.currentTarget.style.color = '#ef4444')}
-                        onMouseLeave={(e) => (e.currentTarget.style.color = '#64748b')}
+                        className="p-1 rounded-lg hover:bg-white hover:shadow-sm transition-all text-slate-400 hover:text-red-500"
                         title="Delete">
                         <Trash2 size={10} />
                     </button>

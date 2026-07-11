@@ -511,13 +511,20 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     }, [isDemo, currentClassName, selectedClassId]);
 
     const handleDeleteThread = useCallback(async (id: string) => {
-        // Optimistic removal
-        setThreads((prev) => prev.filter((t) => t.id !== id));
+        let nextThread: dataService.TeacherCopilotConversation | null = null;
+
+        // Optimistic removal — derive remaining from prev to avoid stale closure
+        setThreads((prev) => {
+            const remaining = prev.filter((t) => t.id !== id);
+            if (id === activeThreadId) {
+                nextThread = remaining.length > 0 ? remaining[0] : null;
+            }
+            return remaining;
+        });
 
         if (id === activeThreadId) {
-            const remaining = threads.filter((t) => t.id !== id);
-            if (remaining.length > 0) {
-                const next = remaining[0];
+            if (nextThread) {
+                const next = nextThread as dataService.TeacherCopilotConversation;
                 setActiveThreadId(next.id);
                 setActiveConversationTitle(getThreadTitle(next, currentClassName));
                 try {
@@ -536,7 +543,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         } catch (error) {
             console.error('Failed to delete thread:', error);
         }
-    }, [activeThreadId, threads, currentClassName]);
+    }, [activeThreadId, currentClassName]);
 
     const handleRenameThread = useCallback(async (id: string, title: string) => {
         // Optimistic update

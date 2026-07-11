@@ -112,14 +112,14 @@ export async function callEloraCopilot(params: {
       let done: boolean = false;
       let value: Uint8Array | undefined;
       try {
-        const readPromise = reader.read();
-        const timeoutPromise = new Promise<never>((_, reject) => {
-          setTimeout(() => reject(new Error('timeout')), 10000);
-        });
-        const result = await Promise.race([readPromise, timeoutPromise]) as ReadableStreamReadResult<Uint8Array>;
+        // Await chunks naturally — no per-chunk timeout so long LLM responses
+        // are never cut off mid-stream. The 60 s connection timeout on the
+        // initial fetch above acts as the safety net for hung connections.
+        const result = await reader.read();
         done = result.done;
         value = result.value;
-      } catch (err) {
+      } catch (err: any) {
+        if (err?.name === 'AbortError') throw err; // honour explicit cancellation
         throw new Error('Sorry, I hit a snag. Please try again.');
       }
       if (done) break;

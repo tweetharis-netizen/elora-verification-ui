@@ -573,12 +573,19 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     }, [isDemo, weeklyTitle, activeConversationId, messages, weekKey, subjectFilter]);
 
     const handleDeleteThread = useCallback(async (id: string) => {
-        setThreads((prev) => prev.filter((t) => t.id !== id));
+        let nextThread: dataService.StudentCopilotConversation | null = null;
+
+        setThreads((prev) => {
+            const remaining = prev.filter((t) => t.id !== id);
+            if (id === activeConversationId) {
+                nextThread = remaining.length > 0 ? remaining[0] : null;
+            }
+            return remaining;
+        });
 
         if (id === activeConversationId) {
-            const remaining = threads.filter((t) => t.id !== id);
-            if (remaining.length > 0) {
-                const next = remaining[0];
+            if (nextThread) {
+                const next = nextThread as dataService.StudentCopilotConversation;
                 setActiveConversationId(next.id);
                 setActiveConversationTitle(next.title?.trim() || weeklyTitle);
                 try {
@@ -597,7 +604,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         } catch (error) {
             console.error('Failed to delete thread:', error);
         }
-    }, [activeConversationId, threads, weeklyTitle]);
+    }, [activeConversationId, weeklyTitle]);
 
     const handleRenameThread = useCallback(async (id: string, title: string) => {
         setThreads((prev) =>

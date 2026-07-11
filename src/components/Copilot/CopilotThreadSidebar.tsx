@@ -147,9 +147,10 @@ const SidebarRow: React.FC<SidebarRowProps> = ({
         <div
             className={`group relative mr-0.5 flex items-center gap-2 px-2.5 pr-3.5 py-2.5 rounded-xl cursor-pointer transition-all duration-200 ${
                 isActive
-                    ? 'bg-slate-100 ring-1 ring-slate-200/60'
+                    ? 'shadow-sm'
                     : 'hover:bg-slate-50'
             }`}
+            style={isActive ? { backgroundColor: themeColor + '12', boxShadow: `0 0 0 1px ${themeColor}40` } : {}}
             onClick={() => { if (!isRenaming) onSelect(); }}
         >
             {/* Icon */}
@@ -286,7 +287,7 @@ const ArchiveRow: React.FC<ArchiveRowProps> = ({
                 style={isActive 
                     ? { backgroundColor: themeColor + '25', color: themeColor }
                     : isPinned
-                        ? { backgroundColor: '#fef3c7', color: '#f59e0b' }
+                        ? { backgroundColor: themeColor + '15', color: themeColor }
                         : { backgroundColor: '#f1f5f9', color: '#94a3b8' }
                 }
             >
@@ -347,7 +348,7 @@ const ArchiveRow: React.FC<ArchiveRowProps> = ({
                         <button
                             onClick={e => { e.stopPropagation(); onPin(!isPinned); }}
                             className={`p-1.5 rounded-lg transition-all text-slate-400 hover:bg-slate-100 shadow-sm`}
-                            style={isPinned ? { color: '#f59e0b', backgroundColor: '#fef3c7' } : {}}
+                            style={isPinned ? { color: themeColor, backgroundColor: themeColor + '15' } : {}}
                             onMouseEnter={(e) => !isPinned && ((e.currentTarget.style.backgroundColor = themeColor + '15'), (e.currentTarget.style.color = themeColor))}
                             onMouseLeave={(e) => !isPinned && ((e.currentTarget.style.backgroundColor = 'transparent'), (e.currentTarget.style.color = '#94a3b8'))}
                             title={isPinned ? 'Unpin' : 'Pin'}

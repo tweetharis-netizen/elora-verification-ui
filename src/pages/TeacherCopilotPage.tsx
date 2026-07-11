@@ -527,7 +527,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         }
 
         try {
-            await dataService.deleteTeacherConversation(id);
+            dataService.deleteTeacherConversation(id);
         } catch (error) {
             console.error('Failed to delete thread:', error);
         }
@@ -541,8 +541,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         if (id === activeThreadId) setActiveConversationTitle(title);
 
         try {
-            const updated = await dataService.updateTeacherConversationTitle(id, title);
-            setThreads((prev) => prev.map((t) => (t.id === id ? updated : t)));
+            await dataService.updateTeacherConversationTitle(id, title);
         } catch (error) {
             console.error('Failed to rename thread:', error);
         }
@@ -555,8 +554,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         );
 
         try {
-            const updated = await dataService.updateTeacherConversationPin(id, isPinned);
-            setThreads((prev) => prev.map((t) => (t.id === id ? updated : t)));
+            await dataService.updateTeacherConversationPin(id, isPinned);
         } catch (error) {
             console.error('Failed to pin thread:', error);
         }

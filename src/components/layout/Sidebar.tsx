@@ -148,7 +148,11 @@ export function Sidebar({
           <Link
             to={isDemo ? `/${role}/demo/settings` : `/${role}/settings`}
             className={cn(
-              "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-white/70 hover:bg-white/10 hover:text-white transition-all",
+              "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all",
+              role === 'parent' ? "text-white/70 hover:bg-orange-500/20 hover:text-orange-400" :
+              role === 'teacher' ? "text-white/70 hover:bg-teal-500/20 hover:text-teal-400" :
+              role === 'student' ? "text-white/70 hover:bg-[#a855f7]/20 hover:text-[#a855f7]" :
+              "text-white/70 hover:bg-white/10 hover:text-white",
               !isSidebarOpen && "justify-center"
             )}
             title={!isSidebarOpen ? "Settings" : undefined}
@@ -160,7 +164,11 @@ export function Sidebar({
           <button
             onClick={logout}
             className={cn(
-              "flex w-full items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-white/70 hover:bg-white/10 hover:text-white transition-all",
+              "flex w-full items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all",
+              role === 'parent' ? "text-white/70 hover:bg-orange-500/20 hover:text-orange-400" :
+              role === 'teacher' ? "text-white/70 hover:bg-teal-500/20 hover:text-teal-400" :
+              role === 'student' ? "text-white/70 hover:bg-[#a855f7]/20 hover:text-[#a855f7]" :
+              "text-white/70 hover:bg-white/10 hover:text-white",
               !isSidebarOpen && "justify-center"
             )}
             title={!isSidebarOpen ? "Sign out" : undefined}

@@ -28,8 +28,8 @@ export interface NavItem {
 }
 
 const getDashboardPath = (role: EloraRole, isDemo: boolean) => {
-  if (isDemo) return `/demo/${role}`;
-  return `/dashboard/${role}`;
+  if (isDemo) return `/${role}/demo`;
+  return `/${role}/dashboard`;
 };
 
 export const navigationConfig: Record<EloraRole, NavItem[]> = {

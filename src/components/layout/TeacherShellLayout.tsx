@@ -101,7 +101,7 @@ export default function TeacherShellLayout() {
 
   const navItems: NavItemConfig[] = useMemo(() => {
     const dashboard = isDemo ? '/demo/teacher' : '/teacher/dashboard';
-    const overview = isDemo ? '/demo/teacher' : '/teacher/overview';
+    const overview = isDemo ? '/demo/teacher' : '/teacher/dashboard';
     const classes = isDemo ? '/demo/teacher' : '/teacher/classes';
     const assignments = isDemo ? '/demo/teacher' : '/teacher/assignments';
     const library = isDemo ? '/teacher/demo/library' : '/teacher/library';

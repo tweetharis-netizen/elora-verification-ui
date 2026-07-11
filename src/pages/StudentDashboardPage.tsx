@@ -1108,7 +1108,7 @@ export default function StudentDashboardPage({
                             active={activeTab === 'dashboard' && !hash} 
                             collapsed={!isSidebarOpen}
                             onClick={() => {
-                                navigate(isDemo ? '/student/demo' : '/dashboard/student');
+                                navigate(isDemo ? '/student/demo' : '/student/dashboard');
                                 setActiveTab('dashboard');
                             }}
                             theme={sidebarTheme}
@@ -1145,7 +1145,7 @@ export default function StudentDashboardPage({
                             active={activeTab === 'dashboard' && hash === '#practice'} 
                             collapsed={!isSidebarOpen} 
                             onClick={() => {
-                                navigate(`${isDemo ? '/student/demo' : '/dashboard/student'}#practice`);
+                                navigate(`${isDemo ? '/student/demo' : '/student/dashboard'}#practice`);
                                 setActiveTab('dashboard');
                                 setTimeout(() => {
                                     document.getElementById('practice-section')?.scrollIntoView({ behavior: 'smooth' });
@@ -1171,7 +1171,7 @@ export default function StudentDashboardPage({
                             active={activeTab === 'dashboard' && hash === '#reports'} 
                             collapsed={!isSidebarOpen} 
                             onClick={() => {
-                                navigate(isDemo ? '/student/demo#reports' : '/dashboard/student#reports');
+                                navigate(isDemo ? '/student/demo#reports' : '/student/dashboard#reports');
                                 setActiveTab('dashboard');
                                 setTimeout(() => {
                                     document.getElementById('reports-section')?.scrollIntoView({ behavior: 'smooth' });

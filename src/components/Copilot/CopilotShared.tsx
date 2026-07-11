@@ -663,7 +663,7 @@ export const CopilotLayout: React.FC<{
 }) => {
         const roleKey = role.toLowerCase() as EloraRole;
         const sidebarTheme = getRoleSidebarTheme(roleKey);
-        const parentDashboardPath = isDemo ? '/parent/demo' : '/dashboard/parent';
+        const parentDashboardPath = isDemo ? '/parent/demo' : '/parent/dashboard';
     const shouldUseViewportLock = !hidePrimarySidebar && lockToViewportHeight;
         // NavItem component inside CopilotLayout (mostly for sidebar)
         const NavItem = ({ icon, label, active = false, onClick, collapsed }: { icon: any, label: string, active?: boolean, onClick?: () => void, collapsed: boolean }) => {
@@ -738,9 +738,9 @@ export const CopilotLayout: React.FC<{
                                         else if (role === 'Parent') navigate('/parent/demo');
                                         else navigate('/student/demo');
                                     } else {
-                                        if (role === 'Teacher') navigate('/dashboard/teacher');
-                                        else if (role === 'Parent') navigate('/dashboard/parent');
-                                        else navigate('/dashboard/student');
+                                        if (role === 'Teacher') navigate('/teacher/dashboard');
+                                        else if (role === 'Parent') navigate('/parent/dashboard');
+                                        else navigate('/student/dashboard');
                                     }
                                 }}
                                 collapsed={!isSidebarOpen}
@@ -804,7 +804,7 @@ export const CopilotLayout: React.FC<{
                                     icon={<Gamepad2 size={20} />}
                                     label="Practice & quizzes"
                                     onClick={() => {
-                                        navigate(`${isDemo ? '/teacher/demo' : '/dashboard/teacher'}#practice`);
+                                        navigate(`${isDemo ? '/teacher/demo' : '/teacher/dashboard'}#practice`);
                                     }}
                                     collapsed={!isSidebarOpen}
                                 />
@@ -815,7 +815,7 @@ export const CopilotLayout: React.FC<{
                                     icon={<Gamepad2 size={20} />}
                                     label="Practice & Quizzes"
                                     onClick={() => {
-                                        navigate(`${isDemo ? '/student/demo' : '/dashboard/student'}#practice`);
+                                        navigate(`${isDemo ? '/student/demo' : '/student/dashboard'}#practice`);
                                     }}
                                     collapsed={!isSidebarOpen}
                                 />
@@ -833,7 +833,7 @@ export const CopilotLayout: React.FC<{
                                         icon={<TrendingUp size={20} />} 
                                         label="Reports" 
                                         collapsed={!isSidebarOpen} 
-                                        onClick={() => navigate(isDemo ? '/student/demo#reports' : '/dashboard/student#reports')}
+                                        onClick={() => navigate(isDemo ? '/student/demo#reports' : '/student/dashboard#reports')}
                                     />
                                 </>
                             )}
@@ -843,7 +843,7 @@ export const CopilotLayout: React.FC<{
                                     icon={<TrendingUp size={20} />} 
                                     label="Reports" 
                                     collapsed={!isSidebarOpen} 
-                                    onClick={() => navigate(`${isDemo ? '/teacher/demo' : '/dashboard/teacher'}#reports`)}
+                                    onClick={() => navigate(`${isDemo ? '/teacher/demo' : '/teacher/dashboard'}#reports`)}
                                 />
                             )}
 

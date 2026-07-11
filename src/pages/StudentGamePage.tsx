@@ -63,7 +63,7 @@ export default function StudentGamePage() {
         return (
             <div className="flex flex-col items-center min-h-screen bg-[#F4F0F7] pt-[10vh]">
                 <p className="text-red-600 mb-4">{error || 'Game not found'}</p>
-                <button onClick={() => navigate('/dashboard/student')} className="btn-primary">
+                <button onClick={() => navigate('/student/dashboard')} className="btn-primary">
                     Back to Dashboard
                 </button>
             </div>
@@ -151,7 +151,7 @@ export default function StudentGamePage() {
     };
 
     const handleQuit = () => {
-        navigate('/dashboard/student');
+        navigate('/student/dashboard');
     };
 
     let status: 'idle' | 'answering' | 'checked' | 'finished' = 'idle';

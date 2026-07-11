@@ -337,8 +337,14 @@ export default function Login() {
             settingsService.updateSettings(userRole, { displayName: userName });
             localStorage.setItem('role', userRole);
 
-            // 3. Route to the exact dashboard — CORRECT: /{role}/dashboard
-            navigate(`/${targetDashboard}/dashboard`);
+            // 3. Route to the exact dashboard
+            if (targetDashboard === 'student') {
+                navigate('/student/dashboard');
+            } else if (targetDashboard === 'parent') {
+                navigate('/parent/dashboard');
+            } else {
+                navigate('/teacher/dashboard');
+            }
         } catch (err: any) {
             setIsAuthenticating(false);
             setError(err.message || "Invalid email or password.");

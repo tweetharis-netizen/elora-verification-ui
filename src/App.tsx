@@ -911,7 +911,7 @@ export default function App() {
           </Route>
 
           {/* Legacy /dashboard → teacher dashboard (backward compat) */}
-          <Route path="/dashboard" element={<Navigate to="/dashboard/teacher" replace />} />
+          <Route path="/dashboard" element={<Navigate to="/teacher/dashboard" replace />} />
 
           {/* Catch-all */}
           <Route path="*" element={<Navigate to="/" replace />} />

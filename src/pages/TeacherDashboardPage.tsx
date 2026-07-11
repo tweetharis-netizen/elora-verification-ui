@@ -1795,7 +1795,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                             active={activeTab === 'dashboard' && !hash}
                             onClick={() => {
                                 setIsMobileMenuOpen(false);
-                                navigate(isDemo ? '/teacher/demo' : '/dashboard/teacher');
+                                navigate(isDemo ? '/teacher/demo' : '/teacher/dashboard');
                                 setActiveTab('dashboard');
                                 setShowPracticeGeneratorDrawer(false);
                             }}
@@ -1854,7 +1854,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                 active={activeTab === 'dashboard' && hash === '#reports'}
                                 onClick={() => {
                                     setIsMobileMenuOpen(false);
-                                    navigate('/dashboard/teacher#reports');
+                                    navigate('/teacher/dashboard#reports');
                                     setActiveTab('dashboard');
                                     setShowPracticeGeneratorDrawer(false);
                                     setTimeout(() => {

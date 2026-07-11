@@ -26,7 +26,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import * as dataService from '../../services/dataService';
 
-// DEV_HELPER: Shown when a user hits /dashboard/teacher without being verified.
+// DEV_HELPER: Shown when a user hits /teacher/dashboard without being verified.
 // Remove or gate this component behind an env flag before shipping to production.
 const DevShortcut = () => {
     const { mockVerify } = useAuth();

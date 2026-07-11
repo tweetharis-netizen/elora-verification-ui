@@ -24,9 +24,9 @@ const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 const DASHBOARD_PATHS: Record<UserRole, string> = {
-    teacher: '/dashboard/teacher',
-    student: '/dashboard/student',
-    parent: '/dashboard/parent',
+    teacher: '/teacher/dashboard',
+    student: '/student/dashboard',
+    parent: '/parent/dashboard',
 };
 
 export default function VerifyPage() {

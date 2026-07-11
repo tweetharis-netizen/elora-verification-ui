@@ -76,7 +76,7 @@ export function Sidebar({
           isSidebarOpen ? "justify-between" : "justify-center"
         )}>
           <Link 
-            to={isDemo ? `/${role}/demo` : `/dashboard/${role}`} 
+            to={isDemo ? `/${role}/demo` : `/${role}/dashboard`} 
             className="flex items-center gap-2 overflow-hidden"
           >
             <EloraLogo className="w-9 h-9 shrink-0" withWordmark={false} />

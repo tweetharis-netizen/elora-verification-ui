@@ -375,7 +375,12 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     });
                 }
 
-                setThreads(conversations);
+                try {
+                    const pinned = JSON.parse(localStorage.getItem('teacher_pinned_threads') || '[]');
+                    setThreads(conversations.map(t => ({ ...t, isPinned: pinned.includes(t.id) })));
+                } catch (e) {
+                    setThreads(conversations);
+                }
 
                 if (conversations.length === 0) {
                     setActiveThreadId(null);
@@ -552,6 +557,19 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         setThreads((prev) =>
             prev.map((t) => (t.id === id ? { ...t, isPinned } : t))
         );
+
+        try {
+            const pinned = JSON.parse(localStorage.getItem('teacher_pinned_threads') || '[]');
+            let nextPinned;
+            if (isPinned) {
+                nextPinned = [...pinned, id];
+            } else {
+                nextPinned = pinned.filter((x: string) => x !== id);
+            }
+            localStorage.setItem('teacher_pinned_threads', JSON.stringify(nextPinned));
+        } catch (e) {
+            console.error('Failed to save pin to localStorage:', e);
+        }
 
         try {
             await dataService.updateTeacherConversationPin(id, isPinned);

@@ -98,7 +98,7 @@ export function ClassSummaryCard({
                         )}
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                        <h3 className={`text-[18px] font-bold text-slate-900 dark:text-zinc-100 leading-tight ${roleStyles.textHover} transition-colors line-clamp-1`}>{name}</h3>
+                        <h3 className={`text-[18px] font-bold text-slate-900 dark:text-zinc-100 leading-tight ${roleStyles.textHover} transition-colors truncate`}>{name}</h3>
                         {progress !== undefined && (
                             <div className="shrink-0 flex items-center gap-1.5 px-2 py-0.5 bg-slate-50 dark:bg-zinc-800/30 border border-slate-100 dark:border-zinc-800/50 rounded-full">
                                 <span className="text-[10px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-tighter">Curriculum</span>

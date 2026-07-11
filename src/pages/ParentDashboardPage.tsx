@@ -140,7 +140,7 @@ function SidebarItem({
             <div className="shrink-0">
                 <Icon size={20} />
             </div>
-            {!collapsed && <span className="whitespace-nowrap">{label}</span>}
+            {!collapsed && <span className="whitespace-nowrap truncate">{label}</span>}
 
             {/* Active Vertical Accent Bar */}
             {active && (
@@ -168,9 +168,9 @@ function SummaryCard({
                 <Icon className="w-5 h-5" />
             </div>
             <div className="flex-1 min-w-0">
-                <p className="text-[11px] font-medium text-slate-500 uppercase tracking-widest">{label}</p>
+                <p className="text-[11px] font-medium text-slate-500 uppercase tracking-widest truncate">{label}</p>
                 <div className="flex items-end gap-2 mt-1">
-                    <p className="text-2xl font-semibold text-slate-900 tabular-nums">{value}</p>
+                    <p className="text-2xl font-semibold text-slate-900 tabular-nums truncate">{value}</p>
                     {trend === 'up' && <TrendingUp className="w-4 h-4 text-emerald-500 mb-1" />}
                     {trend === 'down' && <TrendingDown className="w-4 h-4 text-red-500 mb-1" />}
                 </div>
@@ -274,7 +274,7 @@ function ProgressSection({
                             {subjectScores.map((entry, index) => (
                                 <div key={`${entry.name}-${index}`} className="rounded-xl border border-slate-100 bg-slate-50/50 p-4">
                                     <div className="flex items-center justify-between">
-                                        <span className="text-[11px] font-medium uppercase tracking-widest text-slate-500">{entry.name}</span>
+                                        <span className="text-[11px] font-medium uppercase tracking-widest text-slate-500 truncate">{entry.name}</span>
                                         <span className="text-lg font-semibold text-slate-900 tabular-nums">{entry.score}%</span>
                                     </div>
                                     <div className="mt-2 h-2 rounded-full bg-slate-200 overflow-hidden">
@@ -292,7 +292,7 @@ function ProgressSection({
                             <div className="flex flex-wrap gap-2">
                                 {weakTopics.length > 0 ? (
                                     weakTopics.map((topic, i) => (
-                                        <span key={i} className="px-3 py-1.5 bg-orange-50 text-orange-700 border border-orange-200/60 rounded-md text-[13px] font-medium">
+                                        <span key={i} className="px-3 py-1.5 bg-orange-50 text-orange-700 border border-orange-200/60 rounded-md text-[13px] font-medium truncate">
                                             {topic}
                                         </span>
                                     ))
@@ -386,21 +386,21 @@ function ActivityList({
                                 <div className="flex justify-between items-start gap-3">
                                     <div className="flex-1">
                                         <div className="flex items-center gap-2 mb-1">
-                                            <span className="inline-flex items-center px-2 py-0.5 bg-slate-50 border border-slate-200 text-slate-600 text-[10px] font-bold uppercase tracking-wider rounded-full shadow-sm">
+                                            <span className="inline-flex items-center px-2 py-0.5 bg-slate-50 border border-slate-200 text-slate-600 text-[10px] font-bold uppercase tracking-wider rounded-full shadow-sm truncate">
                                                 {item.type}
                                             </span>
                                             <span
-                                                className="inline-flex items-center px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full border shadow-sm"
+                                                className="inline-flex items-center px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full border shadow-sm truncate"
                                                 style={{ backgroundColor: `${BRAND}10`, color: BRAND, borderColor: `${BRAND}30` }}
                                             >
                                                 {item.tag}
                                             </span>
                                         </div>
-                                        <h3 className="text-[14px] font-semibold text-slate-900 leading-tight">{item.title}</h3>
-                                        <p className="text-[13px] text-slate-500 mt-0.5">{item.subject}</p>
+                                        <h3 className="text-[14px] font-semibold text-slate-900 leading-tight truncate">{item.title}</h3>
+                                        <p className="text-[13px] text-slate-500 mt-0.5 truncate">{item.subject}</p>
                                         <div className="flex items-center gap-3 mt-2">
                                             <div className="flex items-center gap-1.5 text-[12px] text-slate-500">
-                                                <Calendar className="w-3.5 h-3.5" />
+                                                <Calendar className="w-3.5 h-3.5 truncate" />
                                                 {item.date}
                                             </div>
                                             {item.score && (
@@ -479,11 +479,11 @@ function UpcomingList({
                                 <div key={item.id} className="p-4 hover:bg-slate-50 transition-colors cursor-pointer">
                                     <div className="flex justify-between items-start gap-3">
                                         <div>
-                                            <h3 className="text-[14px] font-semibold text-slate-900 leading-tight">{item.title}</h3>
-                                            <p className="text-[13px] text-slate-500 mt-1">{item.subject}</p>
+                                            <h3 className="text-[14px] font-semibold text-slate-900 leading-tight truncate">{item.title}</h3>
+                                            <p className="text-[13px] text-slate-500 mt-1 truncate">{item.subject}</p>
                                             <div className="flex items-center gap-1.5 mt-2.5">
                                                 {(iconMap as any)[item.status]}
-                                                <span className="text-[12px] font-medium text-slate-600">{item.dueDate}</span>
+                                                <span className="text-[12px] font-medium text-slate-600 truncate">{item.dueDate}</span>
                                             </div>
                                         </div>
                                         <StatusBadge status={item.status} />
@@ -586,11 +586,11 @@ function MessageFeed({
                                             <div className="flex items-start justify-between gap-3 mb-1">
                                                 <div className="flex items-center gap-2">
                                                     {msg.unread && <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: BRAND }} />}
-                                                    <span className="text-[13px] font-semibold text-slate-900">{msg.from}</span>
+                                                    <span className="text-[13px] font-semibold text-slate-900 truncate">{msg.from}</span>
                                                 </div>
-                                                <span className="text-[11px] text-slate-400 whitespace-nowrap">{msg.time}</span>
+                                                <span className="text-[11px] text-slate-400 whitespace-nowrap truncate">{msg.time}</span>
                                             </div>
-                                            <p className="text-[12px] font-medium text-slate-600 mb-1">{msg.subject}</p>
+                                            <p className="text-[12px] font-medium text-slate-600 mb-1 truncate">{msg.subject}</p>
                                             <p className="text-[13px] text-slate-600 leading-relaxed line-clamp-2">{msg.body}</p>
                                         </div>
                                     ))}
@@ -619,8 +619,8 @@ function MessageFeed({
                                                     <Lightbulb className="w-4 h-4" />
                                                 </div>
                                                 <div>
-                                                    <h4 className="text-[14px] font-semibold text-slate-900">{tip.title}</h4>
-                                                    <p className="text-[13px] text-slate-700 mt-1 leading-relaxed">{tip.body}</p>
+                                                    <h4 className="text-[14px] font-semibold text-slate-900 truncate">{tip.title}</h4>
+                                                    <p className="text-[13px] text-slate-700 mt-1 leading-relaxed truncate">{tip.body}</p>
                                                 </div>
                                             </div>
                                         ))}
@@ -1404,7 +1404,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                                     </select>
                                                 ) : (
                                                     <p className="text-[15px] text-slate-500">
-                                                        <span className="font-medium" style={{ color: BRAND }}>
+                                                        <span className="font-medium truncate" style={{ color: BRAND }}>
                                                             {activeChild.name}
                                                         </span>{' '}
                                                         – {activeChild.level}
@@ -1499,7 +1499,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                                                         {/* Profile header */}
                                                                         <div className="flex items-start gap-3 mb-4">
                                                                             <div
-                                                                                className="w-11 h-11 rounded-full flex items-center justify-center text-white text-[13px] font-bold shrink-0 shadow-md"
+                                                                                className="w-11 h-11 rounded-full flex items-center justify-center text-white text-[13px] font-bold shrink-0 shadow-md truncate"
                                                                                 style={{ background: 'linear-gradient(135deg, #DB844A 0%, #F59E0B 100%)' }}
                                                                             >
                                                                                 {student.avatarInitials}

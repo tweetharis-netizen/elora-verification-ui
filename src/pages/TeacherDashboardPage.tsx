@@ -153,8 +153,8 @@ const NavItem = ({
             {active && (
                 <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[2px] h-6 bg-white/85 rounded-r-full shadow-[0_0_8px_rgba(255,255,255,0.35)]" />
             )}
-            <span className="shrink-0 transition-transform group-hover:scale-110">{icon}</span>
-            {!collapsed && <span className="whitespace-nowrap tracking-tight">{label}</span>}
+            <span className="shrink-0 transition-transform group-hover:scale-110 truncate">{icon}</span>
+            {!collapsed && <span className="whitespace-nowrap tracking-tight truncate">{label}</span>}
         </button>
     );
 };
@@ -192,7 +192,7 @@ const StatCard = ({
         <DashboardCard variant="canonical" bodyClassName="p-4">
             <div className="flex flex-col gap-4">
                 <div className="flex justify-between items-start">
-                    <div className="w-8 h-8 rounded-lg bg-teal-500/10 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-teal-500/10 flex items-center justify-center shrink-0 truncate">
                         {icon}
                     </div>
                     {(trend || trendValue) && (
@@ -205,10 +205,10 @@ const StatCard = ({
                     )}
                 </div>
                 <div>
-                    <div className="text-[11px] font-medium text-slate-500 uppercase tracking-widest mb-1.5">
+                    <div className="text-[11px] font-medium text-slate-500 uppercase tracking-widest mb-1.5 truncate">
                         {label}
                     </div>
-                    <div className="text-[30px] leading-none font-semibold text-slate-900 tracking-tight tabular-nums">
+                    <div className="text-[30px] leading-none font-semibold text-slate-900 tracking-tight tabular-nums truncate">
                         {value}
                     </div>
                 </div>
@@ -326,7 +326,7 @@ const NeedsAttentionCard = ({
         <section>
             <DashboardSectionHeader
                 variant="canonical"
-                className="mt-10 mb-3"
+                className="mt-10 mb-3 truncate"
                 title="In your classes"
                 badge={hasInsights ? (
                     <span className="text-xs font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full shrink-0">
@@ -342,7 +342,7 @@ const NeedsAttentionCard = ({
                     </div>
                 ) : error ? (
                     <div className="bg-white/70 p-4 rounded-xl border border-red-100 flex flex-col gap-2">
-                        <p className="text-xs text-red-600">{error}</p>
+                        <p className="text-xs text-red-600 truncate">{error}</p>
                         {onRetry && (
                             <button
                                 onClick={onRetry}
@@ -382,14 +382,14 @@ const NeedsAttentionCard = ({
                                     <div className="min-w-0 flex-1">
                                         <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
                                             {insight.studentName && (
-                                                <span className="text-xs font-semibold text-slate-900">
+                                                <span className="text-xs font-semibold text-slate-900 truncate">
                                                     {insight.studentName}
                                                 </span>
                                             )}
                                             {insight.topicTag && (
                                                 <>
                                                     <span className="text-slate-300">·</span>
-                                                    <span className="text-xs font-semibold text-orange-700">
+                                                    <span className="text-xs font-semibold text-orange-700 truncate">
                                                         {insight.topicTag}
                                                     </span>
                                                 </>
@@ -405,7 +405,7 @@ const NeedsAttentionCard = ({
                                                 {meta.label}
                                             </span>
                                         </div>
-                                        <p className="text-xs text-slate-600 leading-relaxed">
+                                        <p className="text-xs text-slate-600 leading-relaxed truncate">
                                             {insight.detail}
                                         </p>
                                         {insight.className && (
@@ -1587,7 +1587,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                     </h2>
                                     <div className="flex items-center gap-6 text-sm text-slate-600">
                                         <div className="flex items-center gap-1.5">
-                                            <Users size={16} className="text-slate-400" />
+                                            <Users size={16} className="text-slate-400 truncate" />
                                             {assignmentResults.assignment.className}
                                         </div>
                                         <div className="flex items-center gap-1.5">
@@ -1606,7 +1606,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                         </h3>
                                         <div className="flex flex-wrap gap-2">
                                             {(assignmentResults?.weakTopics || []).map(topic => (
-                                                <span key={topic} className="px-3 py-1 bg-white text-orange-700 rounded-full text-sm font-medium border border-orange-200">
+                                                <span key={topic} className="px-3 py-1 bg-white text-orange-700 rounded-full text-sm font-medium border border-orange-200 truncate">
                                                     {topic}
                                                 </span>
                                             ))}
@@ -1623,7 +1623,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                         </div>
                                     </div>
                                     {serviceNotice && (
-                                        <div className="mx-6 mt-4 rounded-xl border border-orange-200 bg-orange-50 px-4 py-2 text-xs font-medium text-orange-800">
+                                        <div className="mx-6 mt-4 rounded-xl border border-orange-200 bg-orange-50 px-4 py-2 text-xs font-medium text-orange-800 truncate">
                                             {serviceNotice}
                                         </div>
                                     )}
@@ -1648,7 +1648,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     return (
                                                     <tr key={student.studentId} className="hover:bg-slate-50 transition-colors">
                                                         <td className="px-6 py-4">
-                                                            <div className="font-semibold text-slate-900">{student.studentName}</div>
+                                                            <div className="font-semibold text-slate-900 truncate">{student.studentName}</div>
                                                         </td>
                                                         <td className="px-6 py-4">
                                                             <StatusBadge status={student.status} />
@@ -2067,14 +2067,14 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                                 <div>
                                                                     <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Students needing support</p>
                                                                     <div className="mt-2 flex items-center gap-2">
-                                                                        <span className="text-[40px] leading-none font-semibold text-teal-700 tabular-nums">
+                                                                        <span className="text-[40px] leading-none font-semibold text-teal-700 tabular-nums truncate">
                                                                             {classHealth.studentsNeedingSupport}
                                                                         </span>
                                                                         <div className="flex -space-x-2">
                                                                             {(classHealth.supportInitials ?? []).map((initials) => (
                                                                                 <span
                                                                                     key={initials}
-                                                                                    className="w-6 h-6 rounded-full border border-white dark:border-zinc-700 bg-teal-500/10 dark:bg-zinc-800 text-teal-700 dark:text-teal-400 text-[10px] font-medium inline-flex items-center justify-center"
+                                                                                    className="w-6 h-6 rounded-full border border-white dark:border-zinc-700 bg-teal-500/10 dark:bg-zinc-800 text-teal-700 dark:text-teal-400 text-[10px] font-medium inline-flex items-center justify-center truncate"
                                                                                 >
                                                                                     {initials}
                                                                                 </span>
@@ -2105,12 +2105,12 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                         <div className="mt-2">
                                                             <StatusBadge status={classHealth.status} />
                                                         </div>
-                                                        <p className="mt-2 text-sm text-slate-600">{classHealth.className}</p>
+                                                        <p className="mt-2 text-sm text-slate-600 truncate">{classHealth.className}</p>
                                                     </DashboardCard>
 
                                                     <DashboardCard variant="canonical" className="sm:col-span-2" bodyClassName="p-3.5">
                                                         <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Top struggle topic</p>
-                                                        <p className="mt-2 text-base font-semibold text-slate-900">
+                                                        <p className="mt-2 text-base font-semibold text-slate-900 truncate">
                                                             {classHealth.topStruggleTopic ?? 'No major topic risk'}
                                                         </p>
                                                         <p className="mt-1 text-xs text-slate-500">14 of 32 students scoring below 50%</p>
@@ -2246,7 +2246,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 {task.title}
             </h3>
             <div className="flex items-center gap-2 mt-0.5 text-[12px] font-medium text-slate-500 truncate">
-                <span className="text-slate-700">{task.class}</span>
+                <span className="text-slate-700 truncate">{task.class}</span>
                 <span className="text-slate-300">•</span>
                 <span className="flex items-center gap-1">
                     <Clock size={10} /> {task.due}
@@ -2281,7 +2281,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 {item.title}
             </h3>
             <div className="flex items-center gap-2 mt-0.5 text-[12px] font-medium text-slate-500 truncate">
-                <span className="text-slate-700">{item.class}</span>
+                <span className="text-slate-700 truncate">{item.class}</span>
                 <span className="text-slate-300">•</span>
                 <span className={`flex items-center gap-1 ${statusType === 'overdue' ? 'text-rose-600' : statusType === 'due_soon' ? 'text-amber-600' : ''}`}>
                     <Clock size={10} /> {item.due !== 'No date' ? item.due : 'No date'}
@@ -2423,7 +2423,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                                 metaSecondaryNode={
                                                                     <div className="flex items-center gap-1.5">
                                                                         <span>Code:</span>
-                                                                        <span className="font-mono bg-slate-100 text-slate-700 font-semibold px-1.5 py-0.5 rounded tracking-wider">
+                                                                        <span className="font-mono bg-slate-100 text-slate-700 font-semibold px-1.5 py-0.5 rounded tracking-wider truncate">
                                                                             {cls.joinCode || '...'}
                                                                         </span>
                                                                     </div>
@@ -2528,7 +2528,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     metaSecondaryNode={
                                                         <div className="flex items-center gap-1.5">
                                                             <span>Code:</span>
-                                                            <span className="font-mono bg-slate-100 text-slate-700 font-semibold px-1.5 py-0.5 rounded tracking-wider">
+                                                            <span className="font-mono bg-slate-100 text-slate-700 font-semibold px-1.5 py-0.5 rounded tracking-wider truncate">
                                                                 {cls.joinCode || '...'}
                                                             </span>
                                                         </div>
@@ -2845,7 +2845,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                                         >
                                                                             <div className="flex items-start justify-between gap-3">
                                                                                 <div className="min-w-0">
-                                                                                    <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-slate-500">
+                                                                                    <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-slate-500 truncate">
                                                                                         {assignment.status}
                                                                                     </p>
                                                                                     <h4 className="mt-1 truncate text-sm font-semibold tracking-tight text-slate-900">
@@ -3074,7 +3074,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                     />
                                 </div>
                                 {assigningError && (
-                                    <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl p-3">
+                                    <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl p-3 truncate">
                                         {assigningError}
                                     </div>
                                 )}
@@ -3132,7 +3132,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                             <span>{insightGeneratedPack.title}</span>
                                             <span className="text-xs font-semibold px-2 py-0.5 bg-teal-100 text-teal-800 rounded">5 Qs</span>
                                         </div>
-                                        <p className="text-xs text-slate-500 mt-2 px-1">
+                                        <p className="text-xs text-slate-500 mt-2 px-1 truncate">
                                             {insightGeneratedPack.topic}
                                         </p>
                                     </div>
@@ -3140,7 +3140,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                     <div className="grid grid-cols-2 gap-4">
                                         <div>
                                             <label className="block text-sm font-semibold text-slate-700 mb-1.5">Target</label>
-                                            <div className="px-4 py-2.5 bg-slate-50 border border-[#EAE7DD] rounded-xl text-sm font-medium text-slate-700">
+                                            <div className="px-4 py-2.5 bg-slate-50 border border-[#EAE7DD] rounded-xl text-sm font-medium text-slate-700 truncate">
                                                 {insightToAssign.studentName || insightToAssign.className}
                                             </div>
                                         </div>
@@ -3158,7 +3158,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                     </div>
 
                                     {insightAssigningError && (
-                                        <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl p-3">
+                                        <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl p-3 truncate">
                                             {insightAssigningError}
                                         </div>
                                     )}
@@ -3222,7 +3222,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                 </div>
 
                                 {nudgeError && (
-                                    <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl p-3">
+                                    <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl p-3 truncate">
                                         {nudgeError}
                                     </div>
                                 )}
@@ -3319,7 +3319,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                 </div>
 
                                 {createClassError && (
-                                    <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl p-3">
+                                    <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl p-3 truncate">
                                         {createClassError}
                                     </div>
                                 )}

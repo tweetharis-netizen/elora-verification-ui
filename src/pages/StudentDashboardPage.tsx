@@ -1221,7 +1221,7 @@ export default function StudentDashboardPage({
 
                         <button
                             onClick={() => setIsSignOutOpen(true)}
-                            className={`flex w-full items-center gap-4 px-5 py-3.5 rounded-2xl text-[13px] font-semibold text-purple-50/60 hover:bg-white/10 hover:text-purple-50 transition-all group ${!isSidebarOpen ? 'justify-center' : ''}`}
+                            className={`flex w-full items-center gap-4 px-5 py-3.5 rounded-2xl text-[13px] font-semibold text-purple-50/60 hover:bg-violet-500/20 hover:text-violet-300 transition-all group ${!isSidebarOpen ? 'justify-center' : ''}`}
                             title={!isSidebarOpen ? "Sign out" : undefined}
                         >
                             <LogOut size={22} className="shrink-0 group-hover:-translate-x-1 transition-transform" />

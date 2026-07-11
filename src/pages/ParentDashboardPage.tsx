@@ -1302,7 +1302,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                         />
                         <button
                             onClick={() => setIsSignOutOpen(true)}
-                            className={`flex w-full items-center justify-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors`}
+                            className={`flex w-full items-center justify-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-500 hover:bg-orange-50 hover:text-[#D97706] transition-colors`}
                             title={!isSidebarOpen ? "Sign out" : undefined}
                         >
                             <LogOut size={20} className="shrink-0" />

@@ -24,16 +24,16 @@ import {
     demoStudentName,
 } from '../demo/demoStudentScenarioA';
 import * as dataService from '../services/dataService';
-import { 
-    CopilotLayout, 
+import {
+    CopilotLayout,
     CopilotLayoutShell,
-    CopilotMessageBubble, 
-    CopilotEmptyState, 
+    CopilotMessageBubble,
+    CopilotEmptyState,
     CopilotMobileHeader,
     CopilotAuthGate,
     CopilotThinkingBubble,
     parseSuggestionsFromResponse,
-    Message, 
+    Message,
     shouldShowFeedback
 } from '../components/Copilot/CopilotShared';
 import { CopilotInputBar } from '../components/Copilot/CopilotInputBar';
@@ -121,7 +121,7 @@ const resolveStudentPromptConfig = ({
  */
 const isFreeformMessage = (rawText: string, activeUseCase: UseCase): boolean => {
     const trimmed = rawText.trim();
-    
+
     const quickActionChips = [
         STUDENT_EXPLAIN_CHIP,
         STUDENT_PRACTICE_CHIP,
@@ -140,10 +140,10 @@ const isFreeformMessage = (rawText: string, activeUseCase: UseCase): boolean => 
     return true;
 };
 
-const HorizontalChips: React.FC<{ 
-    prompts: string[], 
-    onSend: (p: string) => void, 
-    themeColor: string 
+const HorizontalChips: React.FC<{
+    prompts: string[],
+    onSend: (p: string) => void,
+    themeColor: string
 }> = ({ prompts, onSend, themeColor }) => {
     const scrollRef = useRef<HTMLDivElement>(null);
     const [showOverlay, setShowOverlay] = useState(false);
@@ -163,7 +163,7 @@ const HorizontalChips: React.FC<{
 
     return (
         <div className="relative md:hidden">
-            <div 
+            <div
                 ref={scrollRef}
                 onScroll={checkScroll}
                 className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar pr-10"
@@ -184,7 +184,7 @@ const HorizontalChips: React.FC<{
                 ))}
             </div>
             {showOverlay && (
-                <div 
+                <div
                     className="absolute right-0 top-0 h-[calc(100%-4px)] w-10 pointer-events-none rounded-r-full"
                     style={{ background: 'linear-gradient(to right, transparent, var(--elora-surface-main))' }}
                 />
@@ -215,7 +215,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const initialSubjectId = navState?.preferredSubjectId && navState.preferredSubjectId !== 'all'
         ? navState.preferredSubjectId
         : 'all';
-    
+
     // Context selector state
     const [selectedSubjectId, setSelectedSubjectId] = useState(initialSubjectId);
 
@@ -358,10 +358,10 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const filteredAssignments = selectedSubjectId === 'all'
         ? assignments
         : assignments.filter(a => a.className === selectedSubjectId);
-    
+
     const filteredPending = filteredAssignments.filter(a => ['not_started', 'danger', 'warning', 'info'].includes(a.status || ''));
     const hasStudentContextData = assignments.length > 0 || subjects.length > 0;
-    
+
     const activeThemeColor = isEphemeral ? '#171717' : '#68507B';
 
     // Thread management helpers
@@ -551,9 +551,9 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         setActiveConversationTitle(weeklyTitle);
         setActiveCopilotUseCase('student_chat');
 
-        if (isDemo) { 
-            setActiveConversationId(null); 
-            return; 
+        if (isDemo) {
+            setActiveConversationId(null);
+            return;
         }
 
         try {
@@ -842,7 +842,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
 
             const normalized = dataService.toEloraServiceError(error);
             setServiceNotice(dataService.getFriendlyServiceErrorMessage(normalized));
-            
+
             let errorContent = "I'm sorry, I'm having trouble connecting right now...";
             if (error instanceof Error && error.message === 'Authentication missing') {
                 errorContent = "Authentication missing. Please sign in to continue.";
@@ -975,16 +975,16 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                                     : threads.length === 0 ? 'No Copilot conversations yet. Try one of the suggestions below to get started.' : undefined
                                             }
                                             description={
-                                                filteredPending.length > 0 
-                                                ? `Ready to tackle your upcoming task: ${filteredPending[0].title}?`
-                                                : weakTopic 
-                                                    ? `Let's work on mastering ${weakTopic} today.`
-                                                    : "I can explain tricky topics, quiz you, and help build a realistic revision plan."
+                                                filteredPending.length > 0
+                                                    ? `Ready to tackle your upcoming task: ${filteredPending[0].title}?`
+                                                    : weakTopic
+                                                        ? `Let's work on mastering ${weakTopic} today.`
+                                                        : "I can explain tricky topics, quiz you, and help build a realistic revision plan."
                                             }
                                             prompts={
                                                 filteredPending.length > 0
-                                                ? [`Help me start ${filteredPending[0].title}`, `Quiz me on ${filteredPending[0].subject}`, 'Give me a 20-minute revision plan']
-                                                : currentPrompts
+                                                    ? [`Help me start ${filteredPending[0].title}`, `Quiz me on ${filteredPending[0].subject}`, 'Give me a 20-minute revision plan']
+                                                    : currentPrompts
                                             }
                                             handleSend={handleSend}
                                         />

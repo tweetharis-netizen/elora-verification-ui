@@ -57,7 +57,10 @@ export async function callEloraCopilot(params: {
   const timeoutId = setTimeout(() => controller.abort(), 60000);
   
   if (signal) {
-    signal.addEventListener('abort', () => controller.abort());
+    if (signal.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    signal.addEventListener('abort', () => controller.abort(), { once: true });
   }
 
   try {
@@ -112,25 +115,37 @@ export async function callEloraCopilot(params: {
       let done: boolean = false;
       let value: Uint8Array | undefined;
       try {
-        // Await chunks naturally — no per-chunk timeout so long LLM responses
-        // are never cut off mid-stream. The 60 s connection timeout on the
-        // initial fetch above acts as the safety net for hung connections.
-        const result = await reader.read();
+        // 45-second per-chunk deadline prevents the stream from hanging
+        // indefinitely if the LLM generator stalls mid-response.
+        const CHUNK_TIMEOUT_MS = 45_000;
+        const result = await Promise.race([
+          reader.read(),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error('CHUNK_TIMEOUT')), CHUNK_TIMEOUT_MS)
+          ),
+        ]) as ReadableStreamReadResult<Uint8Array>;
         done = result.done;
         value = result.value;
       } catch (err: any) {
-        if (err?.name === 'AbortError') throw err; // honour explicit cancellation
+        if (err?.name === 'AbortError') throw err;
+        if (err?.message === 'CHUNK_TIMEOUT') {
+          reader.cancel();
+          throw new Error('Elora took too long to respond. The connection timed out. Please try again.');
+        }
         throw new Error('Sorry, I hit a snag. Please try again.');
       }
       if (done) break;
 
       buffer += decoder.decode(value, { stream: true });
-      const parts = buffer.split('\n\n');
-      buffer = parts.pop() || '';
+      // Split on single newlines so a JSON payload split across two TCP
+      // chunks is carried forward in `buffer` instead of being silently dropped.
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
 
-      for (const part of parts) {
-        if (!part.startsWith('data: ')) continue;
-        const dataStr = part.slice(6).trim();
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith('data: ')) continue;
+        const dataStr = trimmed.slice(6).trim();
         
         if (dataStr === '[DONE]') {
           return accumulatedText;
@@ -151,7 +166,7 @@ export async function callEloraCopilot(params: {
             params.onTelemetry(parsed.cognitive_telemetry);
           }
         } catch (e) {
-          // ignore parsing error for chunk
+          // Partial chunk — will be completed when the next network packet arrives.
         }
       }
     }

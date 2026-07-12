@@ -1258,7 +1258,8 @@ export const CopilotMessageBubble = memo(({
  * Call this once when creating/rendering a message, then store the result
  * so it does not change on re-renders.
  */
-export const shouldShowFeedback = (): boolean => Math.random() < 0.05;
+export const shouldShowFeedback = (messages: any[]): boolean =>
+    messages.length > 0 && messages.length % 5 === 0;
 
 /**
  * Empty State for a clean chat interface

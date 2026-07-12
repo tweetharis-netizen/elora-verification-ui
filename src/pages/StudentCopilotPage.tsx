@@ -280,30 +280,34 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             } else {
                 // Wait for auth to hydrate — avoids redirect race on first mount
                 if (isAuthLoading || !currentUser) return;
-                try {
-                    const [studentData, sessions, streak] = await Promise.all([
+                const [studentDataResult, sessionsResult, streakResult] = await Promise.allSettled([
                         dataService.getStudentAssignments(),
                         dataService.getStudentGameSessions(),
                         dataService.getStudentStreak()
                     ]);
-                    setServiceNotice(null);
-                    setAssignments(studentData.assignments);
-                    setRecentPerformance(studentData.recentPerformance);
-                    setGameSessions(sessions);
-                    setStreakData(streak);
-                } catch (err: unknown) {
-                    if (err instanceof dataService.RedirectError) {
-                        navigate(err.to);
-                        return;
+
+                    for (const result of [studentDataResult, sessionsResult, streakResult]) {
+                        if (result.status === 'rejected' && result.reason instanceof dataService.RedirectError) {
+                            navigate(result.reason.to);
+                            return;
+                        }
                     }
 
-                    const normalized = dataService.toEloraServiceError(err);
-                    setServiceNotice(dataService.getFriendlyServiceErrorMessage(normalized));
-                    setAssignments([]);
-                    setRecentPerformance({ scores: [], weakTopics: [] });
-                    setGameSessions([]);
-                    setStreakData(null);
-                }
+                    const studentData = studentDataResult.status === 'fulfilled' ? studentDataResult.value : null;
+                    setAssignments(studentData?.assignments ?? []);
+                    setRecentPerformance(studentData?.recentPerformance ?? { scores: [], weakTopics: [] });
+                    setGameSessions(sessionsResult.status === 'fulfilled' ? sessionsResult.value : []);
+                    setStreakData(streakResult.status === 'fulfilled' ? streakResult.value : null);
+
+                    const anyRejected = studentDataResult.status === 'rejected' || sessionsResult.status === 'rejected' || streakResult.status === 'rejected';
+                    if (anyRejected) {
+                        const failedReason = [studentDataResult, sessionsResult, streakResult]
+                            .find(r => r.status === 'rejected')?.reason;
+                        const normalized = dataService.toEloraServiceError(failedReason);
+                        setServiceNotice(dataService.getFriendlyServiceErrorMessage(normalized));
+                    } else {
+                        setServiceNotice(null);
+                    }
             }
         };
         fetchData();
@@ -409,7 +413,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 label: conversationTitle,
             },
             persistedAt: persisted.createdAt,
-            showFeedback: persisted.role === 'assistant' ? shouldShowFeedback() : false,
+            showFeedback: persisted.role === 'assistant' ? shouldShowFeedback([]) : false,
         };
     };
 
@@ -808,7 +812,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 content: cleanContent,
                 suggestions,
                 useCase: resolvedUseCase,
-                showFeedback: shouldShowFeedback(),
+                showFeedback: shouldShowFeedback(messages),
                 metadata,
                 conversationId: conversationIdForMessage ?? undefined,
                 source: 'copilot_page',

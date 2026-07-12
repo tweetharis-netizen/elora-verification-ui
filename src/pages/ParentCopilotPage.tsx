@@ -219,19 +219,28 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
             return;
         }
 
+        let cancelled = false;
+        const ctrl = new AbortController();
+
         dataService.getParentChildSummary(selectedChildId).then(summary => {
+            if (cancelled) return;
             setServiceNotice(null);
             setPerformanceData(summary);
         }).catch((err: unknown) => {
+            if (cancelled) return;
             if (err instanceof dataService.RedirectError) {
                 navigate(err.to);
                 return;
             }
-
             const normalized = dataService.toEloraServiceError(err);
             setServiceNotice(dataService.getFriendlyServiceErrorMessage(normalized));
             setPerformanceData(null);
         });
+
+        return () => {
+            cancelled = true;
+            ctrl.abort();
+        };
     }, [selectedChildId, isDemo, navigate, isAuthLoading, currentUser]);
 
     const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -377,7 +386,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                 content: cleanContent,
                 suggestions,
                 useCase: resolvedUseCase,
-                showFeedback: shouldShowFeedback(),
+                showFeedback: shouldShowFeedback(messages),
                 metadata,
                 isNew: true
             };

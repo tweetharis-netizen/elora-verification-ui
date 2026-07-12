@@ -21,6 +21,7 @@ import {
     parseSuggestionsFromResponse,
     Message,
     Step,
+    shouldShowFeedback,
 } from '../components/Copilot/CopilotShared';
 import { CopilotInputBar } from '../components/Copilot/CopilotInputBar';
 import CopilotThreadSidebar from '../components/Copilot/CopilotThreadSidebar';
@@ -219,7 +220,6 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
 
     // ── UI helpers ──
     const [showScrollButton, setShowScrollButton] = useState(false);
-    const dataMessageCountRef = useRef(0);
     const hasAppliedInitialContextRef = useRef(false);
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const messagesAreaRef = useRef<HTMLDivElement>(null);
@@ -232,10 +232,6 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         };
     }, []);
 
-    const shouldShowFeedback = () => {
-        dataMessageCountRef.current += 1;
-        return dataMessageCountRef.current % 3 === 0;
-    };
 
     const hasMessagesInActiveThread = messages.some(m => m.role === 'user' || m.role === 'assistant');
     // We can ALWAYS create a new chat if there's no active thread. If there is an active thread, it MUST have messages.
@@ -262,18 +258,30 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         const load = async () => {
             // Wait for auth to hydrate — avoids redirect race on first mount
             if (isAuthLoading || !currentUser) return;
-            try {
-                const [stats, rawInsights] = await Promise.all([
-                    dataService.getTeacherStats(),
-                    dataService.getTeacherInsights(),
-                ]);
+            const [statsResult, insightsResult] = await Promise.allSettled([
+                dataService.getTeacherStats(),
+                dataService.getTeacherInsights(),
+            ]);
+
+            for (const result of [statsResult, insightsResult]) {
+                if (result.status === 'rejected' && result.reason instanceof dataService.RedirectError) {
+                    navigate(result.reason.to);
+                    return;
+                }
+            }
+
+            setTeacherStats(statsResult.status === 'fulfilled' ? statsResult.value : []);
+            setInsights(insightsResult.status === 'fulfilled' ? insightsResult.value : []);
+
+            const anyRejected = statsResult.status === 'rejected' || insightsResult.status === 'rejected';
+            if (anyRejected) {
+                const failedResult = [statsResult, insightsResult].find(
+                    (r): r is PromiseRejectedResult => r.status === 'rejected'
+                );
+                const normalized = dataService.toEloraServiceError(failedResult?.reason);
+                setServiceNotice(`Some context data is unavailable: ${dataService.getFriendlyServiceErrorMessage(normalized)}`);
+            } else {
                 setServiceNotice(null);
-                setTeacherStats(stats);
-                setInsights(rawInsights);
-            } catch (err: unknown) {
-                if (err instanceof dataService.RedirectError) { navigate(err.to); return; }
-                const normalized = dataService.toEloraServiceError(err);
-                setServiceNotice(dataService.getFriendlyServiceErrorMessage(normalized));
             }
         };
 
@@ -333,7 +341,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 className,
                 label: conversationTitle ?? buildCurrentWeekTitle(className ?? 'Overview'),
             },
-            showFeedback: persisted.role === 'assistant' ? shouldShowFeedback() : false,
+            showFeedback: persisted.role === 'assistant' ? shouldShowFeedback([]) : false,
         };
     };
 
@@ -794,7 +802,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 content: cleanContent,
                 suggestions,
                 useCase: resolvedUseCase,
-                showFeedback: shouldShowFeedback(),
+                showFeedback: shouldShowFeedback(messages),
                 metadata,
                 conversationId: ensuredConversationId ?? undefined,
                 source: 'ask-elora',

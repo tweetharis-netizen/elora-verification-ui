@@ -263,9 +263,6 @@ export default function Login() {
                 console.log("Pitch Cache Engaged: Bypassing Supabase");
 
                 let targetDashboard = selectedRole;
-                if (email.toLowerCase() === 'tweetharis@gmail.com') {
-                    targetDashboard = 'teacher';
-                }
 
                 const userRole = targetDashboard as UserRole;
                 const bypassedId = buildUserIdFromEmail(userRole, normalizedEmail);
@@ -304,7 +301,7 @@ export default function Login() {
             const userName = user?.user_metadata?.name || fallbackName;
 
             // 2. Safe Dynamic Role Fetch
-            let targetDashboard = selectedRole; // Failsafe default
+            let targetDashboard = selectedRole; // Use the selected role from UI
 
             try {
                 const { data: roleData, error: roleError } = await supabase
@@ -313,7 +310,7 @@ export default function Login() {
                     .eq('id', user.id)
                     .single();
 
-                if (roleData?.role) {
+                if (roleData?.role && !selectedRole) {
                     targetDashboard = roleData.role.toLowerCase();
                 } else if (roleError) {
                     console.warn("Role fetch returned an error:", roleError.message);

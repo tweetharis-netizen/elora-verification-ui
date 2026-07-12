@@ -533,29 +533,27 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         }
     }, [activeThreadId, threads, currentClassName, selectedClassId]);
 
-    const handleNewThread = useCallback(async () => {
+    const handleNewThread = useCallback(() => {
         if (!canStartNewChat(hasMessagesInActiveThread)) {
             return;
         }
 
         const preferredTitle = buildCurrentWeekTitle(currentClassName);
-        setMessages([]);
+        const localId = `local-${Date.now()}`;
+        
+        const newThread = {
+            id: localId,
+            title: preferredTitle,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+            isPinned: false,
+        };
+        
+        setThreads((prev) => [newThread as any, ...prev]);
+        setActiveThreadId(localId);
         setActiveConversationTitle(preferredTitle);
-
-        if (isDemo) { setActiveThreadId(null); return; }
-
-        try {
-            const created = await dataService.createTeacherConversation({
-                classId: selectedClassId ?? undefined,
-                title: preferredTitle,
-            });
-            setActiveThreadId(created.id);
-            setThreads((prev) => [created, ...prev]);
-        } catch (error) {
-            console.error('Failed to create new thread:', error);
-            setActiveThreadId(null);
-        }
-    }, [isDemo, currentClassName, selectedClassId, canStartNewChat, hasMessagesInActiveThread]);
+        setMessages([]);
+    }, [currentClassName, canStartNewChat, hasMessagesInActiveThread]);
 
     // handleDeleteThread, handleRenameThread, handlePinThread — provided by useCopilotThreads hook
 
@@ -641,7 +639,9 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         const preferredCurrentTitle = buildCurrentWeekTitle(currentClassName);
         let ensuredConversationTitle = activeConversationTitle || preferredCurrentTitle;
 
-        if (!isDemo && !ensuredConversationId) {
+        const isLocalThread = ensuredConversationId?.startsWith('local-');
+
+        if (!isDemo && (!ensuredConversationId || isLocalThread)) {
             try {
                 const created = await dataService.createTeacherConversation({
                     classId: selectedClassId ?? undefined,
@@ -651,7 +651,12 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 ensuredConversationTitle = preferredCurrentTitle;
                 setActiveThreadId(created.id);
                 setActiveConversationTitle(ensuredConversationTitle);
-                setThreads((prev) => [created, ...prev.filter((t) => t.id !== created.id)]);
+                
+                if (isLocalThread) {
+                    setThreads((prev) => [created, ...prev.filter((t) => t.id !== activeThreadId && t.id !== created.id)]);
+                } else {
+                    setThreads((prev) => [created, ...prev.filter((t) => t.id !== created.id)]);
+                }
             } catch (error) {
                 console.error('Failed to create conversation. Continuing in local-only mode.', error);
             }

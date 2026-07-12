@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, Library, ChevronLeft, ChevronRight, FileText, LayoutDashboard, LogOut, Settings, Sparkles, TrendingUp, X, CalendarDays } from 'lucide-react';
+import { BookOpen, Library, ChevronLeft, ChevronRight, FileText, LayoutDashboard, LogOut, Settings, Sparkles, TrendingUp, X, CalendarDays, Folder } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
 import { useDemoMode } from '@/hooks/useDemoMode';
 import { useSidebarState } from '@/hooks/useSidebarState';
@@ -14,6 +14,7 @@ import { demoTeacherName } from '@/demo/demoTeacherScenarioA';
 import { settingsService } from '@/services/settingsService';
 import { useEloraTheme } from '@/theme/ThemeProvider';
 import { GlobalCopilot } from './GlobalCopilot';
+import { useToast } from '@/components/ui/Toast';
 
 type NavItemConfig = {
   id: string;
@@ -22,6 +23,7 @@ type NavItemConfig = {
   to: string;
   state?: Record<string, unknown>;
   isActive: (pathname: string, hash: string) => boolean;
+  onClick?: (e: React.MouseEvent) => void;
 };
 
 function SidebarLink({
@@ -87,6 +89,7 @@ export default function TeacherShellLayout() {
   const { theme } = useEloraTheme();
   const isTeacherCopilotFullMode = pathname.includes('/copilot');
   const isDemoMode = pathname.includes('/demo');
+  const { showToast } = useToast();
 
   const classContextId = useMemo(() => {
     const classPrefix = isDemo ? '/teacher/demo/class/' : '/teacher/classes/';
@@ -136,6 +139,17 @@ export default function TeacherShellLayout() {
         icon: FileText,
         to: assignments,
         isActive: (p) => p === assignments || p.startsWith(`${assignments}/`),
+      },
+      {
+        id: 'documents',
+        label: 'Documents',
+        icon: Folder,
+        to: '#',
+        isActive: () => false,
+        onClick: (e: React.MouseEvent) => {
+          e.preventDefault();
+          showToast('Documents module coming soon');
+        }
       },
       {
         id: 'copilot',
@@ -240,10 +254,12 @@ export default function TeacherShellLayout() {
           {navItems.map((item) => {
             const sidebarLink = (
               <SidebarLink
+                key={item.id}
                 icon={item.icon}
                 label={item.label}
                 to={item.to}
                 state={item.state}
+                onClick={item.onClick}
                 active={item.isActive(pathname, hash)}
                 collapsed={!isSidebarOpen}
                 onNavigate={() => setIsMobileMenuOpen(false)}

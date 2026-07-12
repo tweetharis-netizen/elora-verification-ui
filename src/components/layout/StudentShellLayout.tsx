@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, Library, ChevronLeft, ChevronRight, FileText, Gamepad2, LayoutDashboard, LogOut, Settings, Sparkles, TrendingUp, X, CalendarDays } from 'lucide-react';
+import { BookOpen, Library, ChevronLeft, ChevronRight, FileText, Gamepad2, LayoutDashboard, LogOut, Settings, Sparkles, TrendingUp, X, CalendarDays, Folder } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
 import { useSidebarState } from '@/hooks/useSidebarState';
 import { useDemoMode } from '@/hooks/useDemoMode';
@@ -14,6 +14,7 @@ import { settingsService } from '@/services/settingsService';
 import { useEloraTheme } from '@/theme/ThemeProvider';
 import { SignOutModal } from '@/components/auth/SignOutModal';
 import { GlobalCopilot } from './GlobalCopilot';
+import { useToast } from '@/components/ui/Toast';
 
 type NavItemConfig = {
   id: string;
@@ -21,6 +22,7 @@ type NavItemConfig = {
   icon: any;
   to: string;
   isActive: (pathname: string, hash: string) => boolean;
+  onClick?: (e: React.MouseEvent) => void;
 };
 
 function SidebarItem({
@@ -82,6 +84,7 @@ export default function StudentShellLayout() {
   const { theme } = useEloraTheme();
   const [isSignOutOpen, setIsSignOutOpen] = useState(false);
   const isDemoMode = pathname.includes('/demo');
+  const { showToast } = useToast();
 
   React.useEffect(() => {
     if (!isDemo && currentUser && currentUser.role !== 'student') {
@@ -142,6 +145,17 @@ export default function StudentShellLayout() {
         icon: FileText,
         to: assignments,
         isActive: (p) => p === assignments,
+      },
+      {
+        id: 'documents',
+        label: 'Documents',
+        icon: Folder,
+        to: '#',
+        isActive: () => false,
+        onClick: (e: React.MouseEvent) => {
+          e.preventDefault();
+          showToast('Documents module coming soon');
+        }
       },
       {
         id: 'reports',
@@ -228,9 +242,11 @@ export default function StudentShellLayout() {
           {navItems.map((item) => {
             const sidebarItem = (
               <SidebarItem
+                key={item.id}
                 icon={item.icon}
                 label={item.label}
                 to={item.to}
+                onClick={item.onClick}
                 active={item.isActive(pathname, hash)}
                 collapsed={!isSidebarOpen}
                 onNavigate={() => {

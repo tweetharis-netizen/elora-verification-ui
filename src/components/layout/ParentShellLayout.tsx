@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BarChart2, BookOpen, Library, ChevronLeft, ChevronRight, FileText, LayoutDashboard, LogOut, MessageSquare, Settings, Sparkles, Users, X, CalendarDays } from 'lucide-react';
+import { BarChart2, BookOpen, Library, ChevronLeft, ChevronRight, FileText, LayoutDashboard, LogOut, MessageSquare, Settings, Sparkles, Users, X, CalendarDays, Folder } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
 import { useDemoMode } from '@/hooks/useDemoMode';
 import { useSidebarState } from '@/hooks/useSidebarState';
@@ -13,6 +13,7 @@ import { AuthGate } from '@/components/auth/AuthGate';
 import { SignOutModal } from '@/components/auth/SignOutModal';
 import { useEloraTheme } from '@/theme/ThemeProvider';
 import { GlobalCopilot } from './GlobalCopilot';
+import { useToast } from '@/components/ui/Toast';
 
 type ParentNavItem = {
   id: string;
@@ -20,6 +21,7 @@ type ParentNavItem = {
   icon: any;
   to: string;
   isActive: (pathname: string, hash: string) => boolean;
+  onClick?: (e: React.MouseEvent) => void;
 };
 
 function SidebarItem({
@@ -81,6 +83,7 @@ export default function ParentShellLayout() {
   const sidebarTheme = getRoleSidebarTheme('parent');
   const { theme } = useEloraTheme();
   const isDemoMode = pathname.includes('/demo');
+  const { showToast } = useToast();
 
   React.useEffect(() => {
     if (!isDemo && currentUser && currentUser.role !== 'parent') {
@@ -137,6 +140,17 @@ export default function ParentShellLayout() {
         icon: FileText,
         to: `${dashboardPath}#assignments`,
         isActive: (p, h) => p === dashboardPath && h === '#assignments',
+      },
+      {
+        id: 'documents',
+        label: 'Documents',
+        icon: Folder,
+        to: '#',
+        isActive: () => false,
+        onClick: (e: React.MouseEvent) => {
+          e.preventDefault();
+          showToast('Documents module coming soon');
+        }
       },
       {
         id: 'messages',
@@ -222,9 +236,11 @@ export default function ParentShellLayout() {
           {navItems.map((item) => {
             const sidebarItem = (
               <SidebarItem
+                key={item.id}
                 icon={item.icon}
                 label={item.label}
                 to={item.to}
+                onClick={item.onClick}
                 active={item.isActive(pathname, hash)}
                 collapsed={!isSidebarOpen}
                 onNavigate={() => {

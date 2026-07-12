@@ -1102,7 +1102,28 @@ export const CopilotMessageBubble = memo(({
                                         a: ({ children, ...props }: any) => <a className="text-teal-600 dark:text-teal-400 hover:underline" {...props}>{children}</a>,
                                         code: ({ inline, className, children, ...props }: any) => {
                                             if (className && className.includes('language-simulation')) {
-                                                return <SimulationSandbox code={String(children).replace(/\n$/, '')} />;
+                                                const contentStr = String(children);
+                                                // Determine if actively streaming
+                                                // We check explicit flags if they exist, or fallback to the parent's isLastAssistantMessage prop
+                                                // combined with the absence of completion markers (like suggestions)
+                                                const isStreaming = 
+                                                    (message as any).isStreaming === true || 
+                                                    (message.metadata as any)?.isStreaming === true ||
+                                                    (message as any).isGenerating === true ||
+                                                    ((message as any).isComplete === false) ||
+                                                    // Fallback: If it's the last message and it lacks suggestions, it might still be streaming
+                                                    (isLastAssistantMessage && !message.suggestions && (message as any).isComplete !== true);
+
+                                                if (isStreaming) {
+                                                    return (
+                                                        <div className="p-4 my-2 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700 animate-pulse flex items-center gap-3">
+                                                            <div className="w-4 h-4 rounded-full bg-teal-500 animate-ping"></div>
+                                                            <span className="text-sm font-medium text-slate-600 dark:text-slate-400">Elora is generating the simulation...</span>
+                                                        </div>
+                                                    );
+                                                }
+
+                                                return <SimulationSandbox code={contentStr.replace(/\n$/, '')} />;
                                             }
                                             return inline ? (
                                                 <code className="bg-black/5 dark:bg-white/10 rounded px-1.5 py-0.5 text-[0.9em]" {...props}>{children}</code>

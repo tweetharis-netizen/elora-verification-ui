@@ -31,6 +31,7 @@ import {
 import { Link } from 'react-router-dom';
 import { EloraLogo } from '../EloraLogo';
 import { CopilotFeedbackRow } from './CopilotFeedbackRow';
+import { SimulationSandbox } from './SimulationSandbox';
 import { sendCopilotFeedback } from '../../lib/api/eloraCopilotClient';
 import { useAnalytics } from '../../hooks/useAnalytics';
 import { useDemoTelemetry } from '../../contexts/DemoTelemetryContext';
@@ -1099,11 +1100,16 @@ export const CopilotMessageBubble = memo(({
                                         h3: ({ children, ...props }: any) => <h3 className="text-base font-bold mb-2 mt-3" {...props}>{children}</h3>,
                                         strong: ({ children, ...props }: any) => <strong className="font-bold" {...props}>{children}</strong>,
                                         a: ({ children, ...props }: any) => <a className="text-teal-600 dark:text-teal-400 hover:underline" {...props}>{children}</a>,
-                                        code: ({ inline, children, ...props }: any) => inline ? (
-                                            <code className="bg-black/5 dark:bg-white/10 rounded px-1.5 py-0.5 text-[0.9em]" {...props}>{children}</code>
-                                        ) : (
-                                            <pre className="bg-slate-800 text-slate-50 dark:bg-black/50 rounded-xl p-4 overflow-x-auto text-[0.9em] mb-4 shadow-sm"><code {...props}>{children}</code></pre>
-                                        ),
+                                        code: ({ inline, className, children, ...props }: any) => {
+                                            if (className && className.includes('language-simulation')) {
+                                                return <SimulationSandbox code={String(children).replace(/\n$/, '')} />;
+                                            }
+                                            return inline ? (
+                                                <code className="bg-black/5 dark:bg-white/10 rounded px-1.5 py-0.5 text-[0.9em]" {...props}>{children}</code>
+                                            ) : (
+                                                <pre className="bg-slate-800 text-slate-50 dark:bg-black/50 rounded-xl p-4 overflow-x-auto text-[0.9em] mb-4 shadow-sm"><code className={className} {...props}>{children}</code></pre>
+                                            );
+                                        },
                                     };
 
                                     return <ReactMarkdown components={markdownComponents}>{cleanContent}</ReactMarkdown>;

@@ -107,7 +107,10 @@ Suggestions:
 - Use plain text exactly as shown. Do NOT wrap "Suggestions:" in markdown (no **Suggestions:**).
 - Put each suggestion on its own line with a leading "- ".
 - Keep the Suggestions block as the last block in the response.
-- Suggestions are required for: teacher task answers, student study/help answers (except clarifiers), and parent support answers (except clarifiers).`;
+- Suggestions are required for: teacher task answers, student study/help answers (except clarifiers), and parent support answers (except clarifiers).
+
+[Interactive Simulations]
+When asked to visualize a complex concept or create an interactive model, output a self-contained React functional component inside a markdown block with the language tag \`\`\`simulation. Use standard React hooks. The default export must be the component.`;
 
 const STRUCTURE_GUIDELINES = `Reply Structure Guidelines:
 - Use short, skimmable sections. Prefer simple, balanced bullets and clear headings.

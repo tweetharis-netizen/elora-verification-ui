@@ -20,6 +20,7 @@
     "test": "npm run test:copilot"
   },
   "dependencies": {
+    "@codesandbox/sandpack-react": "^2.20.0",
     "@google/genai": "^1.29.0",
     "@marsidev/react-turnstile": "^1.5.2",
     "@supabase/supabase-js": "^2.108.2",

@@ -52,24 +52,24 @@ export function AssignmentRowBase({
     const roleConfig = {
         teacher: {
             primary: 'text-teal-700',
-            bg: 'bg-teal-500/10',
-            hoverBorder: 'hover:border-teal-500/40',
+            bg: 'bg-teal-50',
+            hoverBorder: 'hover:border-teal-300',
             progress: 'bg-teal-500',
-            btn: 'bg-teal-600 hover:bg-teal-700 text-white shadow-teal-500/20'
+            btn: 'bg-teal-600 hover:bg-teal-700 text-white border border-teal-700'
         },
         student: {
             primary: 'text-[#68507B]',
             bg: 'bg-[#68507B]/10',
             hoverBorder: 'hover:border-[#68507B]/40',
             progress: 'bg-[#68507B]',
-            btn: 'bg-[#68507B] hover:bg-[#523F62] text-white shadow-[#68507B]/20'
+            btn: 'bg-[#68507B] hover:bg-[#523F62] text-white border border-[#523F62]'
         },
         parent: {
             primary: 'text-[#DB844A]',
             bg: 'bg-[#DB844A]/10',
             hoverBorder: 'hover:border-[#DB844A]/40',
             progress: 'bg-[#DB844A]',
-            btn: 'bg-[#DB844A] hover:bg-[#C27038] text-white shadow-[#DB844A]/20'
+            btn: 'bg-[#DB844A] hover:bg-[#C27038] text-white border border-[#C27038]'
         }
     };
 
@@ -120,7 +120,7 @@ export function AssignmentRowBase({
         <>
         <article
             onClick={onClick}
-            className={`group rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-800 dark:text-zinc-100 backdrop-blur-md p-5 lg:p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:bg-slate-50 dark:hover:bg-zinc-800 cursor-pointer ${config.hoverBorder} ${status === 'completed' ? 'opacity-80' : ''}`}
+            className={`group rounded-none border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-800 dark:text-zinc-100 p-5 lg:p-6 transition-colors duration-200 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer ${config.hoverBorder} ${status === 'completed' ? 'opacity-80' : ''}`}
         >
             <div className="flex flex-col gap-5">
                 {/* Header: Gamification Tags & Status */}
@@ -128,28 +128,28 @@ export function AssignmentRowBase({
                     <div className="flex items-center gap-2 flex-wrap">
                         {missionType ? (
                             <>
-                                <span className={`rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider border border-transparent ${config.bg} ${config.primary} shadow-sm`}>
+                                <span className={`rounded-none px-3 py-1 text-[11px] font-bold uppercase tracking-wider border border-transparent ${config.bg} ${config.primary}`}>
                                     🚀 {missionType.replace('_', ' ')}
                                 </span>
                                 {difficulty && (
-                                    <span className="rounded-full bg-white/80 text-amber-700 px-3 py-1 text-[11px] font-semibold border border-amber-200 shadow-sm flex items-center gap-1">
+                                    <span className="rounded-none bg-white/80 text-amber-700 px-3 py-1 text-[11px] font-semibold border border-amber-200 flex items-center gap-1">
                                         <span className="text-amber-500">{'★'.repeat(stars)}</span>
                                         <span className="text-slate-300">{'☆'.repeat(Math.max(0, 3 - stars))}</span>
                                     </span>
                                 )}
                                 {rewardXp != null && (
-                                    <span className={`rounded-full px-3 py-1 text-[11px] font-bold tracking-wider border border-transparent ${config.bg} ${config.primary} shadow-sm`}>
+                                    <span className={`rounded-none px-3 py-1 text-[11px] font-bold tracking-wider border border-transparent ${config.bg} ${config.primary}`}>
                                         +{rewardXp} XP
                                     </span>
                                 )}
                             </>
                         ) : (
-                            <span className="rounded-full bg-white/80 text-slate-600 px-3 py-1 text-[11px] font-bold uppercase tracking-wider border border-slate-200 shadow-sm">
+                            <span className="rounded-none bg-white/80 text-slate-600 px-3 py-1 text-[11px] font-bold uppercase tracking-wider border border-slate-200">
                                 📚 Standard Task
                             </span>
                         )}
                     </div>
-                    <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border shadow-sm ${statusColors[status]}`}>
+                    <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-none text-[11px] font-bold uppercase tracking-wider border ${statusColors[status]}`}>
                         {statusIcons[status]}
                         <span>{statusLabel}</span>
                     </div>
@@ -160,9 +160,9 @@ export function AssignmentRowBase({
                     
                     {/* Left: Core Info */}
                     <div className="flex items-start gap-4 flex-1 min-w-0">
-                        <div className={`h-12 w-12 rounded-xl flex items-center justify-center shrink-0 shadow-sm ${status === 'overdue' ? 'bg-rose-50 border border-rose-100' : `${config.bg} border border-white/50`}`}>
+                        <div className={`h-12 w-12 rounded-none flex items-center justify-center shrink-0 ${status === 'overdue' ? 'bg-rose-50 border border-rose-100' : `${config.bg} border border-white/50`}`}>
                             {missionType ? (
-                                <span className="text-2xl shrink-0 drop-shadow-sm">{rewardBadge || '🎯'}</span>
+                                <span className="text-2xl shrink-0">{rewardBadge || '🎯'}</span>
                             ) : (
                                 <FileText size={22} className={status === 'overdue' ? 'text-rose-600' : config.primary} />
                             )}
@@ -215,11 +215,11 @@ export function AssignmentRowBase({
                                     setShowRemindModal(true);
                                 }
                             }}
-                            className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold shadow-md transition-all duration-300 active:scale-95 whitespace-nowrap ${
+                            className={`inline-flex items-center justify-center gap-2 rounded-none px-5 py-2.5 text-sm font-bold transition-all duration-200 whitespace-nowrap border border-transparent ${
                                 remindSuccess 
                                 ? 'bg-emerald-50 border border-emerald-200 text-emerald-600' 
                                 : status === 'completed' 
-                                ? 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:shadow-sm' 
+                                ? 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50' 
                                 : config.btn
                             }`}
                         >
@@ -232,9 +232,9 @@ export function AssignmentRowBase({
                 {/* Footer: Progress */}
                 {(status !== 'completed' && progressPercent > 0) && (
                     <div className="mt-1 pt-4 border-t border-slate-200/60 dark:border-zinc-700 flex items-center gap-4">
-                        <div className="h-2 w-full rounded-full bg-slate-200/50 dark:bg-zinc-800 overflow-hidden shadow-inner">
+                        <div className="h-2 w-full rounded-none bg-slate-200/50 dark:bg-zinc-800 overflow-hidden">
                             <div
-                                className={`h-full transition-all duration-500 ease-out shadow-sm ${config.progress}`}
+                                className={`h-full transition-all duration-500 ease-out ${config.progress}`}
                                 style={{ width: `${progressPercent}%` }}
                             />
                         </div>
@@ -252,7 +252,7 @@ export function AssignmentRowBase({
                     onClick={(e) => { e.stopPropagation(); setShowRemindModal(false); }}
                 >
                     <div 
-                        className="bg-white rounded-2xl shadow-xl border border-slate-100 p-6 max-w-sm w-full mx-4"
+                        className="bg-white rounded-none border border-slate-200 p-6 max-w-sm w-full mx-4"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <h3 className="text-lg font-bold text-slate-900 mb-2">Send Reminder</h3>
@@ -273,7 +273,7 @@ export function AssignmentRowBase({
                                     setRemindSuccess(true);
                                     setTimeout(() => setRemindSuccess(false), 3000);
                                 }}
-                                className="px-4 py-2 text-sm font-bold text-white bg-teal-600 rounded-xl shadow-sm hover:bg-teal-700 transition-colors"
+                                className="px-4 py-2 text-sm font-bold text-white bg-teal-600 rounded-none hover:bg-teal-700 transition-colors border border-teal-700"
                             >
                                 Send Notification
                             </button>

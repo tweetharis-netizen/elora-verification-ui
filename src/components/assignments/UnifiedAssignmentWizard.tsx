@@ -28,6 +28,7 @@ import WizardContentStep from './wizard/steps/WizardContentStep';
 import WizardGamificationStep from './wizard/steps/WizardGamificationStep';
 import WizardReviewStep from './wizard/steps/WizardReviewStep';
 import CopilotSidebar from './wizard/CopilotSidebar';
+import { useToast } from '../ui/Toast';
 
 type UnifiedWizardStep = 'context' | 'format' | 'content' | 'gamification' | 'review';
 
@@ -102,12 +103,7 @@ export default function UnifiedAssignmentWizard({ classes, isLoadingClasses, onC
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const [saving, setSaving] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
-  };
+  const { showToast } = useToast();
 
   const { getHistorySummary } = useWizardHistory();
   
@@ -522,12 +518,6 @@ export default function UnifiedAssignmentWizard({ classes, isLoadingClasses, onC
             />
           </div>
         </div>
-
-        {toastMessage && (
-          <div className="fixed bottom-4 right-4 bg-slate-900 border border-slate-700 text-slate-100 px-4 py-3 rounded-md shadow-lg font-medium text-sm z-50">
-            {toastMessage}
-          </div>
-        )}
       </div>
   );
 }

@@ -3,6 +3,7 @@ import { useAuth } from '@/auth/AuthContext';
 import { mockLibraryContent, LibraryResource } from '@/data/mockLibraryContent';
 import { MonitorPlay, Search, X, Play, Sparkles, School, CheckCircle2, XCircle, Lightbulb, Save, Cloud } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useToast } from '@/components/ui/Toast';
 
 interface LibraryPageProps {
   role?: 'teacher' | 'student' | 'parent';
@@ -62,12 +63,8 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
   const [answers, setAnswers] = useState<Record<string, any>>({});
   const [assignmentDrafts, setAssignmentDrafts] = useState<Record<string, { step: number, answers: Record<string, any> }>>({});
   const [showFilters, setShowFilters] = useState(false);
-  
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
-  };
+  const [expandedContent, setExpandedContent] = useState<string | null>(null);
+  const { showToast } = useToast();
 
   const [showHintBtn, setShowHintBtn] = useState(false);
   const [isGrading, setIsGrading] = useState(false);
@@ -867,12 +864,6 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
           </div>
         );
       })()}
-
-      {toastMessage && (
-        <div className="fixed bottom-4 right-4 bg-slate-900 border border-slate-700 text-slate-100 px-4 py-3 rounded-md shadow-lg font-medium text-sm z-50">
-          {toastMessage}
-        </div>
-      )}
     </>
   );
 }

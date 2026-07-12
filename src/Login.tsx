@@ -337,13 +337,13 @@ export default function Login() {
             settingsService.updateSettings(userRole, { displayName: userName });
             localStorage.setItem('role', userRole);
 
-            // 3. Route to the exact dashboard
+            // 3. Route to the exact dashboard (Hard navigation to clear state)
             if (targetDashboard === 'student') {
-                navigate('/student/dashboard');
+                window.location.href = '/student/dashboard';
             } else if (targetDashboard === 'parent') {
-                navigate('/parent/dashboard');
+                window.location.href = '/parent/dashboard';
             } else {
-                navigate('/teacher/dashboard');
+                window.location.href = '/teacher/dashboard';
             }
         } catch (err: any) {
             setIsAuthenticating(false);

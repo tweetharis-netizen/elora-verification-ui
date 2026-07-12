@@ -240,7 +240,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const logout = () => {
         setCurrentUser(null);
         setIsGuest(false);
-        localStorage.removeItem(LS_KEY);
+        localStorage.clear();
+        sessionStorage.clear();
         dsSetCurrentUser(null);
     };
 

@@ -19,7 +19,7 @@ import { seedTeacherDemoNotifications, seedParentDemoNotifications, seedStudentD
 
 import teacherRoutes from './routes/teacher.routes.js';
 import classesRoutes from './routes/classes.routes.js';
-import assignmentsRoutes from './routes/assignments.routes.js';
+import assignmentsRouter from './routes/assignments.js';
 import studentsRoutes from './routes/students.routes.js';
 import parentsRoutes from './routes/parents.routes.js';
 import aiRoutes from './routes/ai.routes.js';
@@ -120,7 +120,7 @@ app.use(sanitizeInputs);
 // ── API Route Declarations ───────────────────────────────────────────────────
 app.use('/api/teacher', teacherRoutes);
 app.use('/api/classes', classesRoutes);
-app.use('/api/assignments', assignmentsRoutes);
+app.use('/api/assignments', assignmentsRouter);
 app.use('/api/student', studentsRoutes);
 app.use('/api/parent', parentsRoutes);
 app.use('/api/ai', aiRateLimiter, aiRoutes);

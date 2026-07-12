@@ -1,0 +1,89 @@
+import { Router } from 'express';
+import { randomUUID } from 'crypto';
+import { db } from '../database.js';
+
+const router = Router();
+
+// GET / - Fetch all assignments
+router.get('/', async (req, res) => {
+    try {
+        const assignments = await db.all(`SELECT * FROM assignments ORDER BY created_at DESC`);
+        res.status(200).json({ success: true, data: assignments });
+    } catch (error: any) {
+        console.error('[DB] Error fetching assignments:', error);
+        res.status(500).json({ success: false, error: 'Internal server error fetching assignments' });
+    }
+});
+
+// GET /:id - Fetch a single assignment by ID
+router.get('/:id', async (req, res) => {
+    try {
+        const { id } = req.params;
+        const assignment = await db.get(`SELECT * FROM assignments WHERE id = ?`, id);
+        
+        if (!assignment) {
+            return res.status(404).json({ success: false, error: 'Assignment not found' });
+        }
+        
+        res.status(200).json({ success: true, data: assignment });
+    } catch (error: any) {
+        console.error('[DB] Error fetching assignment by ID:', error);
+        res.status(500).json({ success: false, error: 'Internal server error fetching assignment' });
+    }
+});
+
+// POST / - Create a new assignment
+router.post('/', async (req, res) => {
+    try {
+        const { teacher_id, title, description, rubric, due_date } = req.body;
+        const id = randomUUID();
+        
+        await db.run(
+            `INSERT INTO assignments (id, teacher_id, title, description, rubric, due_date) VALUES (?, ?, ?, ?, ?, ?)`,
+            id, teacher_id, title, description, rubric, due_date
+        );
+        
+        const newAssignment = await db.get(`SELECT * FROM assignments WHERE id = ?`, id);
+        res.status(201).json({ success: true, data: newAssignment });
+    } catch (error: any) {
+        console.error('[DB] Error creating assignment:', error);
+        res.status(500).json({ success: false, error: 'Internal server error creating assignment' });
+    }
+});
+
+// PUT /:id - Update an existing assignment
+router.put('/:id', async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { teacher_id, title, description, rubric, due_date } = req.body;
+        
+        await db.run(
+            `UPDATE assignments SET teacher_id = ?, title = ?, description = ?, rubric = ?, due_date = ? WHERE id = ?`,
+            teacher_id, title, description, rubric, due_date, id
+        );
+        
+        const updatedAssignment = await db.get(`SELECT * FROM assignments WHERE id = ?`, id);
+        if (!updatedAssignment) {
+            return res.status(404).json({ success: false, error: 'Assignment not found' });
+        }
+        
+        res.status(200).json({ success: true, data: updatedAssignment });
+    } catch (error: any) {
+        console.error('[DB] Error updating assignment:', error);
+        res.status(500).json({ success: false, error: 'Internal server error updating assignment' });
+    }
+});
+
+// DELETE /:id - Delete an assignment by ID
+router.delete('/:id', async (req, res) => {
+    try {
+        const { id } = req.params;
+        await db.run(`DELETE FROM assignments WHERE id = ?`, id);
+        res.status(200).json({ success: true, message: 'Assignment deleted successfully' });
+    } catch (error: any) {
+        console.error('[DB] Error deleting assignment:', error);
+        res.status(500).json({ success: false, error: 'Internal server error deleting assignment' });
+    }
+});
+
+export default router;

@@ -93,7 +93,7 @@ router.post('/:id/ai-check', async (req, res) => {
         res.json(evaluation);
     } catch (error: any) {
         console.error('Error performing AI check:', error);
-        res.status(500).json({ error: 'Failed to perform AI check' });
+        res.status(502).json({ error: 'Failed to perform AI check' });
     }
 });
 

@@ -110,7 +110,7 @@ Suggestions:
 - Suggestions are required for: teacher task answers, student study/help answers (except clarifiers), and parent support answers (except clarifiers).
 
 [Interactive Simulations]
-When asked to visualize a complex concept or create an interactive model, output a self-contained React functional component inside a markdown block with the language tag \`\`\`simulation. Use standard React hooks. The default export must be the component.`;
+When asked to visualize a complex concept or create an interactive model, output a self-contained React functional component inside a markdown block with the language tag \`\`\`simulation. Use standard React hooks. The default export must be the component. You are pre-configured with the following third-party libraries: 'recharts' (for data visualization), 'lucide-react' (for icons), and 'framer-motion' (for animations). You may import and use these freely. Do NOT attempt to import or use any other external npm packages.`;
 
 const STRUCTURE_GUIDELINES = `Reply Structure Guidelines:
 - Use short, skimmable sections. Prefer simple, balanced bullets and clear headings.

@@ -395,6 +395,9 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         let cancelled = false;
 
         const loadThreadsForContext = async () => {
+            setActiveThreadId(null);
+            setMessages([]);
+            setThreads([]);
             setIsThreadsLoading(true);
             try {
                 let conversations = await dataService.listTeacherConversations({
@@ -454,8 +457,16 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             }
         };
 
+        setActiveThreadId(null);
+        setMessages([]);
+        setThreads([]);
         loadThreadsForContext();
-        return () => { cancelled = true; };
+        return () => {
+            cancelled = true;
+            setActiveThreadId(null);
+            setMessages([]);
+            setThreads([]);
+        };
     }, [isDemo, selectedClassId, classList.length]);
 
     // ── Auto-scroll tracking ──────────────────────────────────────────────────
@@ -850,6 +861,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const sidebarContent = showAuthGate ? <></> : (
         <div className="flex-1 flex flex-col min-h-0 bg-white">
                 <CopilotThreadSidebar
+                    key={`teacher-${threads.length}`}
                     role="teacher"
                     threads={threads}
                     activeId={activeThreadId || ''}

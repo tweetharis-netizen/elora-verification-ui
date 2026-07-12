@@ -269,6 +269,9 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
         return () => {
             cancelled = true;
             ctrl.abort();
+            setMessages([]);
+            setActiveConversationId(null);
+            setThreads([]);
         };
     }, [selectedChildId, isDemo, navigate, isAuthLoading, currentUser]);
 
@@ -576,6 +579,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
     const sidebarContent = showAuthGate ? <></> : (
         <div className="h-full">
             <CopilotThreadSidebar
+                key={`parent-${threads.length}`}
                 role="parent"
                 themeColor="#D97706"
                 threads={threads}

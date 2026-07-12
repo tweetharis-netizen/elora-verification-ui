@@ -452,6 +452,9 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         let cancelled = false;
 
         const loadConversations = async () => {
+            setActiveConversationId(null);
+            setMessages([]);
+            setThreads([]);
             setIsThreadsLoading(true);
             try {
                 const conversations = await dataService.listStudentConversations({
@@ -504,7 +507,12 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         };
 
         loadConversations();
-        return () => { cancelled = true; };
+        return () => {
+            cancelled = true;
+            setActiveConversationId(null);
+            setMessages([]);
+            setThreads([]);
+        };
     }, [isDemo, currentUser?.id, currentUser?.role, weekKey, weeklyTitle, subjectFilter]);
 
     const ensureActiveConversation = async () => {
@@ -880,6 +888,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const sidebarContent = showAuthGate ? <></> : (
         <div className="flex-1 flex flex-col min-h-0 bg-white">
             <CopilotThreadSidebar
+                key={`student-${threads.length}`}
                 threads={threads}
                 activeId={activeConversationId || ''}
                 onSelect={handleSelectThread}

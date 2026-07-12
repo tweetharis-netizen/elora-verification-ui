@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 
 // ── Minimal thread shape the hook needs ───────────────────────────────────────
 // Both StudentCopilotConversation and TeacherCopilotConversation satisfy this,
@@ -71,6 +71,13 @@ export function useCopilotThreads<T extends CopilotThread>({
     const [threads, setThreads] = useState<T[]>([]);
     const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
     const [activeConversationTitle, setActiveConversationTitle] = useState<string>(emptyTitle);
+
+    // ── Anti-Ghost State Validation ───────────────────────────────────────────
+    useEffect(() => {
+        if (activeThreadId && threads.length > 0 && !threads.find(t => t.id === activeThreadId)) {
+            setActiveThreadId(null);
+        }
+    }, [activeThreadId, threads]);
 
     // ── handleDeleteThread ────────────────────────────────────────────────────
     const handleDeleteThread = useCallback(async (id: string) => {

@@ -2775,6 +2775,12 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                                         <p className="text-sm text-slate-500 max-w-sm mx-auto">
                                                                             There are no assignments matching your current filter criteria.
                                                                         </p>
+                                                                        <button 
+                                                                            onClick={() => setShowAssignModal(true)}
+                                                                            className="mt-4 px-5 py-2.5 bg-teal-800 text-teal-100 hover:bg-teal-700 hover:text-white font-medium rounded-xl text-sm transition-colors border border-teal-800"
+                                                                        >
+                                                                            Create Assignment
+                                                                        </button>
                                                                     </div>
                                                                 )}
                                                             </div>

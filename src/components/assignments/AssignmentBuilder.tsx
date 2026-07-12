@@ -16,6 +16,12 @@ export const AssignmentBuilder: React.FC<{ initialData: AssignmentDraftData }> =
     const [questions, setQuestions] = useState<string[]>(initialData.questions || []);
     const [isSaving, setIsSaving] = useState(false);
     const [saved, setSaved] = useState(false);
+    const [toastMessage, setToastMessage] = useState<string | null>(null);
+    
+    const showToast = (msg: string) => {
+        setToastMessage(msg);
+        setTimeout(() => setToastMessage(null), 3000);
+    };
 
     // Update global draft data whenever local state changes
     useEffect(() => {
@@ -36,7 +42,7 @@ export const AssignmentBuilder: React.FC<{ initialData: AssignmentDraftData }> =
             setTimeout(() => setSaved(false), 3000);
         } catch (e) {
             console.error('Failed to save draft:', e);
-            alert('Failed to save draft.');
+            showToast('Failed to save draft.');
         } finally {
             setIsSaving(false);
         }
@@ -93,6 +99,12 @@ export const AssignmentBuilder: React.FC<{ initialData: AssignmentDraftData }> =
                     </div>
                 </div>
             </div>
+            
+            {toastMessage && (
+                <div className="fixed bottom-4 right-4 bg-slate-900 border border-slate-700 text-slate-100 px-4 py-3 rounded-md shadow-lg font-medium text-sm z-50">
+                    {toastMessage}
+                </div>
+            )}
         </div>
     );
 };

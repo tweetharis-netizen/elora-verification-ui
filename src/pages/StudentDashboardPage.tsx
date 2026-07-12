@@ -1958,7 +1958,7 @@ export default function StudentDashboardPage({
                                                                             }
                                                                         }
                                                                         progressPercent={(item as any).metrics?.progress || 0}
-                                                                        onClick={() => {}}
+                                                                        onClick={() => navigate(`/play/${(item as any).gamePackId || 'practice-general'}?assignmentId=${item.id}`)}
                                                                         
                                                                         missionType={isMission ? item.title : undefined}
                                                                         rewardXp={(item as any).metrics?.xp}

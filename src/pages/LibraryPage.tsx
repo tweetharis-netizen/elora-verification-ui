@@ -61,6 +61,14 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
   const [currentStep, setCurrentStep] = useState(0);
   const [answers, setAnswers] = useState<Record<string, any>>({});
   const [assignmentDrafts, setAssignmentDrafts] = useState<Record<string, { step: number, answers: Record<string, any> }>>({});
+  const [showFilters, setShowFilters] = useState(false);
+  
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3000);
+  };
+
   const [showHintBtn, setShowHintBtn] = useState(false);
   const [isGrading, setIsGrading] = useState(false);
   const [gradingResult, setGradingResult] = useState<{ earnedXP: number, correctMCQ: number, totalMCQ: number, feedback: string } | null>(null);
@@ -131,7 +139,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
   const handleAssignToClass = () => {
     // Reuse your logic from the Teacher Dashboard creation wizard
     // Push the current assignment object into the global assignments state (or call your API)
-    alert(`Assignment "${activeAssignment?.title}" pushed to your class dashboard.`);
+    showToast(`Assignment "${activeAssignment?.title}" pushed to your class dashboard.`);
     setActiveAssignment(null);
   };
 
@@ -804,7 +812,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                             {/* Hint System & Teacher Answer Key */}
                             <div className="mt-8 mb-4">
                               {(showHintBtn || role === 'teacher') && activeQuestion.hint && (
-                                <button onClick={() => alert(activeQuestion.hint)} className={cn("flex items-center gap-2 text-sm font-semibold animate-in fade-in duration-500", accent.accentText, accent.accentHover)}>
+                                <button onClick={() => showToast(activeQuestion.hint)} className={cn("flex items-center gap-2 text-sm font-semibold animate-in fade-in duration-500", accent.accentText, accent.accentHover)}>
                                   <Lightbulb className="w-4 h-4"/> Need a hint?
                                 </button>
                               )}
@@ -859,6 +867,12 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
           </div>
         );
       })()}
+
+      {toastMessage && (
+        <div className="fixed bottom-4 right-4 bg-slate-900 border border-slate-700 text-slate-100 px-4 py-3 rounded-md shadow-lg font-medium text-sm z-50">
+          {toastMessage}
+        </div>
+      )}
     </>
   );
 }

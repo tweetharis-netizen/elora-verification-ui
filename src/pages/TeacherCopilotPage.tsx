@@ -25,6 +25,7 @@ import {
 } from '../components/Copilot/CopilotShared';
 import { CopilotInputBar } from '../components/Copilot/CopilotInputBar';
 import CopilotThreadSidebar from '../components/Copilot/CopilotThreadSidebar';
+import { useCopilotThreads } from '../hooks/useCopilotThreads';
 import { askElora } from '../services/askElora';
 import { useAutoTitle } from '../hooks/useAutoTitle';
 import { useTeacherClasses } from '../hooks/useTeacherClasses';
@@ -211,11 +212,39 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const [insights, setInsights] = useState<any[]>(isDemo ? demoInsights : []);
     const [teacherStats, setTeacherStats] = useState<any[]>([]);
 
-    // ── Thread management state ──
-    const [threads, setThreads] = useState<dataService.TeacherCopilotConversation[]>([]);
-    const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
-    const [activeConversationTitle, setActiveConversationTitle] = useState<string>('Active Thread');
-    const [isThreadsLoading, setIsThreadsLoading] = useState(false);
+    // ── Thread management (unified hook) ──────────────────────────────────────
+    const [
+        isThreadsLoading,
+        setIsThreadsLoading,
+    ] = useState(false);
+
+    const {
+        threads,
+        setThreads,
+        activeThreadId,
+        setActiveThreadId,
+        activeConversationTitle,
+        setActiveConversationTitle,
+        handleDeleteThread,
+        handleRenameThread,
+        handlePinThread,
+        canStartNewChat,
+    } = useCopilotThreads<dataService.TeacherCopilotConversation>({
+        role: 'teacher',
+        emptyTitle: 'Active Thread',
+        apiDeleteThread: async (id) => { await dataService.deleteTeacherConversation(id); },
+        apiRenameThread: async (id, title) => { await dataService.updateTeacherConversationTitle(id, title); },
+        onActiveThreadChange: async (nextId, nextTitle) => {
+            if (!nextId) {
+                setMessages([]);
+                return;
+            }
+            try {
+                const msgs = await dataService.getTeacherConversationMessages(nextId);
+                setMessages(msgs.map((p) => mapPersistedToUiMessage(p, nextId, nextTitle, null)));
+            } catch { setMessages([]); }
+        },
+    });
 
 
     // ── UI helpers ──
@@ -235,7 +264,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
 
     const hasMessagesInActiveThread = messages.some(m => m.role === 'user' || m.role === 'assistant');
     // We can ALWAYS create a new chat if there's no active thread. If there is an active thread, it MUST have messages.
-    const canCreateNewChat = !activeThreadId || hasMessagesInActiveThread;
+    const canCreateNewChat = canStartNewChat(hasMessagesInActiveThread);
     const activeTeacherSkills = getActiveSkillsForContext('teacher', activeCopilotUseCase);
     const showTeacherSkillIndicator = isTeacherSkillsEnabled()
         && activeTeacherSkills.some((skill) => skill.id === 'elora-teacher-pedagogy');
@@ -494,11 +523,10 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     }, [activeThreadId, threads, currentClassName, selectedClassId]);
 
     const handleNewThread = useCallback(async () => {
-        if (activeThreadId && !hasMessagesInActiveThread) {
-            // No-op to prevent empty threads
+        if (!canStartNewChat(hasMessagesInActiveThread)) {
             return;
         }
-        
+
         const preferredTitle = buildCurrentWeekTitle(currentClassName);
         setMessages([]);
         setActiveConversationTitle(preferredTitle);
@@ -516,62 +544,9 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             console.error('Failed to create new thread:', error);
             setActiveThreadId(null);
         }
-    }, [isDemo, currentClassName, selectedClassId]);
+    }, [isDemo, currentClassName, selectedClassId, canStartNewChat, hasMessagesInActiveThread]);
 
-    const handleDeleteThread = useCallback(async (id: string) => {
-        let nextThread: dataService.TeacherCopilotConversation | null = null;
-
-        // Optimistic removal — derive remaining from prev to avoid stale closure
-        setThreads((prev) => {
-            const remaining = prev.filter((t) => t.id !== id);
-            if (id === activeThreadId) {
-                nextThread = remaining.length > 0 ? remaining[0] : null;
-            }
-            return remaining;
-        });
-
-        if (id === activeThreadId) {
-            if (nextThread) {
-                const next = nextThread as dataService.TeacherCopilotConversation;
-                setActiveThreadId(next.id);
-                setActiveConversationTitle(getThreadTitle(next, currentClassName));
-                try {
-                    const msgs = await dataService.getTeacherConversationMessages(next.id);
-                    setMessages(msgs.map((p) => mapPersistedToUiMessage(p, next.id, null, next.classId)));
-                } catch { setMessages([]); }
-            } else {
-                setActiveThreadId(null);
-                setActiveConversationTitle(buildCurrentWeekTitle(currentClassName));
-                setMessages([]);
-            }
-        }
-
-        try {
-            dataService.deleteTeacherConversation(id);
-        } catch (error) {
-            console.error('Failed to delete thread:', error);
-        }
-    }, [activeThreadId, currentClassName]);
-
-    const handleRenameThread = useCallback(async (id: string, title: string) => {
-        // Optimistic update
-        setThreads((prev) =>
-            prev.map((t) => (t.id === id ? { ...t, title, updatedAt: new Date().toISOString() } : t))
-        );
-        if (id === activeThreadId) setActiveConversationTitle(title);
-
-        try {
-            await dataService.updateTeacherConversationTitle(id, title);
-        } catch (error) {
-            console.error('Failed to rename thread:', error);
-        }
-    }, [activeThreadId]);
-
-    const handlePinThread = useCallback((id: string, pinned: boolean) => {
-        setThreads(prev => prev.map(t =>
-            t.id === id ? { ...t, isPinned: pinned } : t
-        ));
-    }, []);
+    // handleDeleteThread, handleRenameThread, handlePinThread — provided by useCopilotThreads hook
 
     // ── Auto-title ────────────────────────────────────────────────────────────
     const activeThread = threads.find((t) => t.id === activeThreadId);

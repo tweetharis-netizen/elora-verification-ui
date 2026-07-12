@@ -29,6 +29,7 @@ import {
 } from '../components/Copilot/CopilotShared';
 import { CopilotInputBar } from '../components/Copilot/CopilotInputBar';
 import CopilotThreadSidebar from '../components/Copilot/CopilotThreadSidebar';
+import { useCopilotThreads } from '../hooks/useCopilotThreads';
 import { askElora } from '../services/askElora';
 import * as dataService from '../services/dataService';
 import { demoChildren as scenarioChildren, demoChildSummary, demoParentName } from '../demo/demoParentScenarioA';
@@ -139,11 +140,39 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
     const [isUploading, setIsUploading] = useState(false);
     const [artifacts, setArtifacts] = useState<Array<{ id: string; title: string; summary: string; content: string; kind?: string }>>([]);
 
-    // Thread management (frontend-only for now - parent conversations not yet in backend)
-    const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
-    const [activeConversationTitle, setActiveConversationTitle] = useState<string>('Active Thread');
-    const [threads, setThreads] = useState<any[]>([]);
+    // Thread management (frontend-only — parent conversations not yet persisted to backend)
     const [isThreadsLoading] = useState(false);
+
+    const {
+        threads,
+        setThreads,
+        activeThreadId: activeConversationId,
+        setActiveThreadId: setActiveConversationId,
+        activeConversationTitle,
+        setActiveConversationTitle,
+        handleDeleteThread,
+        handleRenameThread,
+        handlePinThread,
+        canStartNewChat,
+    } = useCopilotThreads<any>({
+        role: 'parent',
+        emptyTitle: 'Active Thread',
+        // No backend callbacks — Parent is local-only for now
+        apiDeleteThread: undefined,
+        apiRenameThread: undefined,
+        apiPinThread: undefined,
+        onActiveThreadChange: (nextId, nextTitle) => {
+            if (!nextId) {
+                setMessages([]);
+                return;
+            }
+            // For Parent, messages are stored in the thread object itself
+            const nextThread = threads.find((t) => t.id === nextId);
+            setMessages(nextThread?.messages ?? []);
+            setActiveConversationTitle(nextTitle);
+            setHasShownGreeting(false);
+        },
+    });
 
 
     // Parent Context
@@ -511,6 +540,9 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
     }, [activeConversationId, threads]);
 
     const handleNewThread = useCallback(() => {
+        if (!canStartNewChat(messages.some(m => m.role === 'user' || m.role === 'assistant'))) {
+            return; // Prevent phantom thread accumulation (VULN-008 fix)
+        }
         const id = Date.now().toString();
         const newThread = {
             id,
@@ -525,41 +557,9 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
         setActiveConversationTitle('New Chat');
         setMessages([]);
         setHasShownGreeting(false);
-    }, []);
+    }, [messages, canStartNewChat]);
 
-    const handleDeleteThread = useCallback((id: string) => {
-        setThreads(prev => {
-            const remaining = prev.filter(t => t.id !== id);
-            if (activeConversationId === id) {
-                if (remaining.length > 0) {
-                    const nextThread = remaining[0];
-                    setActiveConversationId(nextThread.id);
-                    setActiveConversationTitle(nextThread.title?.trim() || 'Active Thread');
-                    setMessages(nextThread.messages || []);
-                } else {
-                    setActiveConversationId(null);
-                    setActiveConversationTitle('Active Thread');
-                    setMessages([]);
-                }
-            }
-            return remaining;
-        });
-    }, [activeConversationId]);
-
-    const handleRenameThread = useCallback((id: string, title: string) => {
-        setThreads(prev => prev.map(t =>
-            t.id === id ? { ...t, title } : t
-        ));
-        if (activeConversationId === id) {
-            setActiveConversationTitle(title);
-        }
-    }, [activeConversationId]);
-
-    const handlePinThread = useCallback((id: string, pinned: boolean) => {
-        setThreads(prev => prev.map(t =>
-            t.id === id ? { ...t, isPinned: pinned } : t
-        ));
-    }, []);
+    // handleDeleteThread, handleRenameThread, handlePinThread — provided by useCopilotThreads hook
 
     const currentPrompts = buildPrompts();
     const showAuthGate = !isDemo && shouldGateCopilotAccess({ isVerified, isGuest });

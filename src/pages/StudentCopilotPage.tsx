@@ -38,6 +38,7 @@ import {
 } from '../components/Copilot/CopilotShared';
 import { CopilotInputBar } from '../components/Copilot/CopilotInputBar';
 import CopilotThreadSidebar from '../components/Copilot/CopilotThreadSidebar';
+import { useCopilotThreads } from '../hooks/useCopilotThreads';
 import type { UseCase, CopilotFileAttachment } from '../lib/llm/types';
 import { isStudentSkillsEnabled } from '../lib/config/featureFlags';
 import { getActiveSkillsForContext } from '../lib/llm/skills';
@@ -315,8 +316,6 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
 
     const [isEphemeral, setIsEphemeral] = useState(false);
     const [messages, setMessages] = useState<Message[]>([]);
-    const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
-    const [activeConversationTitle, setActiveConversationTitle] = useState<string>('Active Thread');
     const [scaffoldingPrompt, setScaffoldingPrompt] = useState(navState?.scaffoldingPrompt ?? '');
     const [isThinking, setIsThinking] = useState(false);
     const [tier, setTier] = useState<'pulse' | 'prism'>('pulse');
@@ -324,7 +323,6 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const [attachedFiles, setAttachedFiles] = useState<CopilotFileAttachment[]>([]);
     const [isUploading, setIsUploading] = useState(false);
     const [activeCopilotUseCase, setActiveCopilotUseCase] = useState<UseCase>('student_chat');
-    const [threads, setThreads] = useState<dataService.StudentCopilotConversation[]>([]);
     const [isThreadsLoading, setIsThreadsLoading] = useState(false);
     const [consecutiveFreeformCount, setConsecutiveFreeformCount] = useState(0);
     const [showActionProposal, setShowActionProposal] = useState(false);
@@ -358,6 +356,35 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const weekKey = getIsoWeekKey(new Date());
     const weeklyTitle = buildWeeklyTitle(selectedSubjectName);
 
+    // ── Thread management (unified hook) ──────────────────────────────────────
+    const {
+        threads,
+        setThreads,
+        activeThreadId: activeConversationId,
+        setActiveThreadId: setActiveConversationId,
+        activeConversationTitle,
+        setActiveConversationTitle,
+        handleDeleteThread,
+        handleRenameThread,
+        handlePinThread,
+        canStartNewChat,
+    } = useCopilotThreads<dataService.StudentCopilotConversation>({
+        role: 'student',
+        emptyTitle: weeklyTitle,
+        apiDeleteThread: async (id) => { await dataService.deleteStudentConversation(id); },
+        apiRenameThread: async (id, title) => { await dataService.updateStudentConversationTitle(id, title); },
+        onActiveThreadChange: async (nextId, nextTitle) => {
+            if (!nextId) {
+                setMessages([]);
+                return;
+            }
+            try {
+                const msgs = await dataService.getStudentConversationMessages(nextId);
+                setMessages(msgs.map((p) => toUiMessage(p, nextId, nextTitle)));
+            } catch { setMessages([]); }
+        },
+    });
+
     // Filtered data based on context
     const filteredAssignments = selectedSubjectId === 'all'
         ? assignments
@@ -370,7 +397,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
 
     // Thread management helpers
     const hasMessagesInActiveThread = messages.some(m => m.role === 'user' || m.role === 'assistant');
-    const canCreateNewChat = !activeConversationId || hasMessagesInActiveThread;
+    const canCreateNewChat = canStartNewChat(hasMessagesInActiveThread);
 
     useEffect(() => {
         if (selectedSubjectId === 'all') {
@@ -544,10 +571,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     }, [activeConversationId, threads, weeklyTitle]);
 
     const handleNewThread = useCallback(async () => {
-        if (activeConversationId && messages.some(m => m.role === 'user' || m.role === 'assistant')) {
-            // Already has messages, can create new
-        } else if (activeConversationId) {
-            // No messages yet, don't create
+        if (!canStartNewChat(messages.some(m => m.role === 'user' || m.role === 'assistant'))) {
             return;
         }
 
@@ -574,60 +598,9 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             console.error('Failed to create new thread:', error);
             setActiveConversationId(null);
         }
-    }, [isDemo, weeklyTitle, activeConversationId, messages, weekKey, subjectFilter]);
+    }, [isDemo, weeklyTitle, messages, canStartNewChat, weekKey, subjectFilter]);
 
-    const handleDeleteThread = useCallback(async (id: string) => {
-        let nextThread: dataService.StudentCopilotConversation | null = null;
-
-        setThreads((prev) => {
-            const remaining = prev.filter((t) => t.id !== id);
-            if (id === activeConversationId) {
-                nextThread = remaining.length > 0 ? remaining[0] : null;
-            }
-            return remaining;
-        });
-
-        if (id === activeConversationId) {
-            if (nextThread) {
-                const next = nextThread as dataService.StudentCopilotConversation;
-                setActiveConversationId(next.id);
-                setActiveConversationTitle(next.title?.trim() || weeklyTitle);
-                try {
-                    const msgs = await dataService.getStudentConversationMessages(next.id);
-                    setMessages(msgs.map((p) => toUiMessage(p, next.id, next.title?.trim() || weeklyTitle)));
-                } catch { setMessages([]); }
-            } else {
-                setActiveConversationId(null);
-                setActiveConversationTitle(weeklyTitle);
-                setMessages([]);
-            }
-        }
-
-        try {
-            await dataService.deleteStudentConversation(id);
-        } catch (error) {
-            console.error('Failed to delete thread:', error);
-        }
-    }, [activeConversationId, weeklyTitle]);
-
-    const handleRenameThread = useCallback(async (id: string, title: string) => {
-        setThreads((prev) =>
-            prev.map((t) => (t.id === id ? { ...t, title, updatedAt: new Date().toISOString() } : t))
-        );
-        if (id === activeConversationId) setActiveConversationTitle(title);
-
-        try {
-            await dataService.updateStudentConversationTitle(id, title);
-        } catch (error) {
-            console.error('Failed to rename thread:', error);
-        }
-    }, [activeConversationId]);
-
-    const handlePinThread = useCallback((id: string, pinned: boolean) => {
-        setThreads(prev => prev.map(t =>
-            t.id === id ? { ...t, isPinned: pinned } : t
-        ));
-    }, []);
+    // handleDeleteThread, handleRenameThread, handlePinThread — provided by useCopilotThreads hook
 
     const handleMessagesScroll = () => {
         if (!messagesAreaRef.current) return;

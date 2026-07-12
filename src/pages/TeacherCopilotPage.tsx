@@ -254,6 +254,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const messagesAreaRef = useRef<HTMLDivElement>(null);
     const isNearBottomRef = useRef(true);
     const abortControllerRef = useRef<AbortController | null>(null);
+    const threadCreationLock = useRef<Promise<string> | null>(null);
 
     useEffect(() => {
         return () => {
@@ -642,23 +643,33 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         const isLocalThread = ensuredConversationId?.startsWith('local-');
 
         if (!isDemo && (!ensuredConversationId || isLocalThread)) {
-            try {
-                const created = await dataService.createTeacherConversation({
-                    classId: selectedClassId ?? undefined,
-                    title: preferredCurrentTitle,
-                });
-                ensuredConversationId = created.id;
-                ensuredConversationTitle = preferredCurrentTitle;
-                setActiveThreadId(created.id);
-                setActiveConversationTitle(ensuredConversationTitle);
-                
-                if (isLocalThread) {
-                    setThreads((prev) => [created, ...prev.filter((t) => t.id !== activeThreadId && t.id !== created.id)]);
-                } else {
-                    setThreads((prev) => [created, ...prev.filter((t) => t.id !== created.id)]);
-                }
-            } catch (error) {
-                console.error('Failed to create conversation. Continuing in local-only mode.', error);
+            if (threadCreationLock.current) {
+                ensuredConversationId = await threadCreationLock.current;
+            } else {
+                threadCreationLock.current = (async () => {
+                    try {
+                        const created = await dataService.createTeacherConversation({
+                            classId: selectedClassId ?? undefined,
+                            title: preferredCurrentTitle,
+                        });
+                        
+                        setActiveThreadId(created.id);
+                        setActiveConversationTitle(preferredCurrentTitle);
+                        
+                        if (isLocalThread) {
+                            setThreads((prev) => [created, ...prev.filter((t) => t.id !== activeThreadId && t.id !== created.id)]);
+                        } else {
+                            setThreads((prev) => [created, ...prev.filter((t) => t.id !== created.id)]);
+                        }
+                        return created.id;
+                    } catch (error) {
+                        console.error('Failed to create conversation. Continuing in local-only mode.', error);
+                        return ensuredConversationId || '';
+                    } finally {
+                        threadCreationLock.current = null;
+                    }
+                })();
+                ensuredConversationId = await threadCreationLock.current;
             }
         }
 

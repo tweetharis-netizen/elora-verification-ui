@@ -278,6 +278,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const messagesAreaRef = useRef<HTMLDivElement>(null);
     const isNearBottomRef = useRef(true);
+    const threadCreationLock = useRef<Promise<string> | null>(null);
     const [showScrollButton, setShowScrollButton] = useState(false);
 
     const currentChild = children.find(c => c.id === selectedChildId) || null;
@@ -302,20 +303,43 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
         if (!query || showAuthGate) return;
         const nowIso = new Date().toISOString();
         let threadId = activeConversationId;
-        if (!threadId) {
-            threadId = `${Date.now()}`;
-            const titleFromQuery = query.slice(0, 42);
-            const seededThread = {
-                id: threadId,
-                title: titleFromQuery || 'New Chat',
-                createdAt: nowIso,
-                updatedAt: nowIso,
-                isPinned: false,
-                messages: [],
-            };
-            setThreads(prev => [seededThread, ...prev]);
-            setActiveConversationId(threadId);
-            setActiveConversationTitle(seededThread.title);
+        const isLocalThread = threadId?.startsWith('local-');
+        
+        if (!threadId || isLocalThread) {
+            if (threadCreationLock.current) {
+                threadId = await threadCreationLock.current;
+            } else {
+                threadCreationLock.current = (async () => {
+                    try {
+                        const newMockId = `parent-${Date.now()}`;
+                        await Promise.resolve(newMockId);
+                        
+                        const titleFromQuery = query.slice(0, 42) || 'New Chat';
+                        const seededThread = {
+                            id: newMockId,
+                            title: titleFromQuery,
+                            createdAt: nowIso,
+                            updatedAt: nowIso,
+                            isPinned: false,
+                            messages: [],
+                        };
+                        
+                        setActiveConversationId(newMockId);
+                        setActiveConversationTitle(seededThread.title);
+                        
+                        if (isLocalThread) {
+                            setThreads((prev) => [seededThread, ...prev.filter((t) => t.id !== activeConversationId && t.id !== newMockId)]);
+                        } else {
+                            setThreads((prev) => [seededThread, ...prev.filter((t) => t.id !== newMockId)]);
+                        }
+                        
+                        return newMockId;
+                    } finally {
+                        threadCreationLock.current = null;
+                    }
+                })();
+                threadId = await threadCreationLock.current;
+            }
         }
         const isFirstMessage = messages.filter((msg) => msg.role === 'user').length === 0;
         const recentUserPrompts = messages
@@ -546,17 +570,17 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
         if (!canStartNewChat(messages.some(m => m.role === 'user' || m.role === 'assistant'))) {
             return; // Prevent phantom thread accumulation (VULN-008 fix)
         }
-        const id = Date.now().toString();
+        const localId = `local-${Date.now()}`;
         const newThread = {
-            id,
+            id: localId,
             title: 'New Chat',
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
             isPinned: false,
             messages: [],
         };
-        setThreads(prev => [newThread, ...prev]);
-        setActiveConversationId(id);
+        setThreads(prev => [newThread as any, ...prev]);
+        setActiveConversationId(localId);
         setActiveConversationTitle('New Chat');
         setMessages([]);
         setHasShownGreeting(false);

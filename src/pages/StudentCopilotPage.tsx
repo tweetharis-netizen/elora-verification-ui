@@ -329,6 +329,8 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const messagesAreaRef = useRef<HTMLDivElement>(null);
     const isNearBottomRef = useRef(true);
+    const abortControllerRef = useRef<AbortController | null>(null);
+    const threadCreationLock = useRef<Promise<string> | null>(null);
     const [showScrollButton, setShowScrollButton] = useState(false);
 
     // ── Skill indicator ───────────────────────────────────────────────────────
@@ -578,35 +580,27 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         }
     }, [activeConversationId, threads, weeklyTitle]);
 
-    const handleNewThread = useCallback(async () => {
+    const handleNewThread = useCallback(() => {
         if (!canStartNewChat(messages.some(m => m.role === 'user' || m.role === 'assistant'))) {
             return;
         }
 
-        setMessages([]);
+        const localId = `local-${Date.now()}`;
+        
+        const newThread = {
+            id: localId,
+            title: weeklyTitle,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+            isPinned: false,
+        };
+
+        setThreads((prev) => [newThread as any, ...prev]);
+        setActiveConversationId(localId);
         setActiveConversationTitle(weeklyTitle);
         setActiveCopilotUseCase('student_chat');
-
-        if (isDemo) {
-            setActiveConversationId(null);
-            return;
-        }
-
-        try {
-            const created = await dataService.createStudentConversation({
-                weekKey,
-                subject: subjectFilter,
-                title: weeklyTitle,
-                threadType: 'weekly_subject',
-            });
-            setActiveConversationId(created.id);
-            setActiveConversationTitle(weeklyTitle);
-            setThreads((prev) => [created, ...prev]);
-        } catch (error) {
-            console.error('Failed to create new thread:', error);
-            setActiveConversationId(null);
-        }
-    }, [isDemo, weeklyTitle, messages, canStartNewChat, weekKey, subjectFilter]);
+        setMessages([]);
+    }, [weeklyTitle, messages, canStartNewChat]);
 
     // handleDeleteThread, handleRenameThread, handlePinThread — provided by useCopilotThreads hook
 
@@ -674,16 +668,40 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             .filter(Boolean)
             .slice(-3);
 
-        let conversationIdForMessage: string | null = null;
+        let conversationIdForMessage: string | null = activeConversationId;
         let conversationTitleForMessage = activeConversationTitle || weeklyTitle;
 
-        if (!isDemo && currentUser?.role === 'student') {
-            try {
-                const ensured = await ensureActiveConversation();
-                conversationIdForMessage = ensured.id;
-                conversationTitleForMessage = ensured.title;
-            } catch (error) {
-                console.error('Failed to ensure student conversation:', error);
+        const isLocalThread = conversationIdForMessage?.startsWith('local-');
+
+        if (!isDemo && currentUser?.role === 'student' && (!conversationIdForMessage || isLocalThread)) {
+            if (threadCreationLock.current) {
+                conversationIdForMessage = await threadCreationLock.current;
+            } else {
+                threadCreationLock.current = (async () => {
+                    try {
+                        const created = await dataService.createStudentConversation({
+                            weekKey,
+                            subject: subjectFilter,
+                            title: weeklyTitle,
+                            threadType: 'weekly_subject',
+                        });
+                        setActiveConversationId(created.id);
+                        setActiveConversationTitle(created.title || weeklyTitle);
+                        
+                        if (isLocalThread) {
+                            setThreads((prev) => [created, ...prev.filter((t) => t.id !== activeConversationId && t.id !== created.id)]);
+                        } else {
+                            setThreads((prev) => [created, ...prev.filter((t) => t.id !== created.id)]);
+                        }
+                        return created.id;
+                    } catch (error) {
+                        console.error('Failed to ensure student conversation:', error);
+                        return conversationIdForMessage || '';
+                    } finally {
+                        threadCreationLock.current = null;
+                    }
+                })();
+                conversationIdForMessage = await threadCreationLock.current;
             }
         }
 

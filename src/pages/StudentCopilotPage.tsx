@@ -888,7 +888,6 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const sidebarContent = showAuthGate ? <></> : (
         <div className="flex-1 flex flex-col min-h-0 bg-white">
             <CopilotThreadSidebar
-                key={`student-${threads.length}`}
                 threads={threads}
                 activeId={activeConversationId || ''}
                 onSelect={handleSelectThread}

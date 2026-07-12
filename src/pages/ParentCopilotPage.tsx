@@ -579,7 +579,6 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
     const sidebarContent = showAuthGate ? <></> : (
         <div className="h-full">
             <CopilotThreadSidebar
-                key={`parent-${threads.length}`}
                 role="parent"
                 themeColor="#D97706"
                 threads={threads}

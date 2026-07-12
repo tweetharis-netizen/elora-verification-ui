@@ -1736,44 +1736,49 @@ export const getPrismQuests = async (): Promise<PrismQuest[]> => {
     });
 };
 
-export const saveAssignment = async (assignmentPayload: any): Promise<{ success: boolean }> => {
-    try {
-        const res = await fetch(`${API_BASE}/assignments`, {
-            method: 'POST',
-            headers: authHeaders(),
-            body: JSON.stringify(assignmentPayload)
-        });
-        if (!res.ok) throw new Error('Network response was not ok');
-        
-        const existing = JSON.parse(localStorage.getItem('elora_assignments') || '[]');
-        existing.push(assignmentPayload);
-        localStorage.setItem('elora_assignments', JSON.stringify(existing));
-        window.dispatchEvent(new Event('elora_assignments_updated'));
-        return { success: true };
-    } catch (err) {
-        console.warn('Backend sync failed, falling back to localStorage only', err);
-        const existing = JSON.parse(localStorage.getItem('elora_assignments') || '[]');
-        existing.push(assignmentPayload);
-        localStorage.setItem('elora_assignments', JSON.stringify(existing));
-        window.dispatchEvent(new Event('elora_assignments_updated'));
-        return { success: true };
-    }
+export const createAssignment = async (assignmentPayload: any): Promise<any> => {
+    const res = await fetch(`${API_BASE}/assignments`, {
+        method: 'POST',
+        headers: {
+            ...authHeaders(),
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(assignmentPayload)
+    });
+    if (!res.ok) throw new Error('Failed to create assignment');
+    return res.json();
+};
+
+export const updateAssignment = async (id: string, payload: any): Promise<any> => {
+    const res = await fetch(`${API_BASE}/assignments/${id}`, {
+        method: 'PUT',
+        headers: {
+            ...authHeaders(),
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error('Failed to update assignment');
+    return res.json();
+};
+
+export const deleteAssignment = async (id: string): Promise<any> => {
+    const res = await fetch(`${API_BASE}/assignments/${id}`, {
+        method: 'DELETE',
+        headers: authHeaders()
+    });
+    if (!res.ok) throw new Error('Failed to delete assignment');
+    return res.json();
 };
 
 export const getAssignments = async (role: string, targetId?: string): Promise<any[]> => {
-    try {
-        const query = targetId ? `?targetId=${targetId}&role=${role}` : `?role=${role}`;
-        const res = await fetch(`${API_BASE}/assignments${query}`, {
-            headers: authHeaders()
-        });
-        if (!res.ok) throw new Error('Failed to fetch assignments');
-        const data = await res.json();
-        localStorage.setItem('elora_assignments', JSON.stringify(data));
-        return data;
-    } catch (err) {
-        console.warn('Failed to fetch assignments from API, falling back to local cache', err);
-        return JSON.parse(localStorage.getItem('elora_assignments') || '[]');
-    }
+    const query = targetId ? `?targetId=${targetId}&role=${role}` : `?role=${role}`;
+    const res = await fetch(`${API_BASE}/assignments${query}`, {
+        headers: authHeaders()
+    });
+    if (!res.ok) throw new Error('Failed to fetch assignments');
+    const json = await res.json();
+    return json.data || [];
 };
 
 export const getClassroomData = async (role: string): Promise<any> => {

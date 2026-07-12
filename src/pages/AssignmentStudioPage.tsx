@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AssignmentCanvas } from '../components/assignments/AssignmentCanvas';
 import { generateAssignmentQuestions, type GeneratedQuestion } from '../services/assignmentGenerator';
-import { saveAssignment } from '../services/dataService';
+import { createAssignment } from '../services/dataService';
 
 import { useDemoMode } from '../hooks/useDemoMode';
 import { Sparkles, CheckCircle, Loader2 } from 'lucide-react';
@@ -100,7 +100,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
 
         try {
             const assignmentId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-            await saveAssignment({
+            await createAssignment({
                 id: assignmentId,
                 title: publishData.title,
                 targetClassId: resolvedClassId,

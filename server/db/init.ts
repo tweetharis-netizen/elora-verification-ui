@@ -6,6 +6,12 @@ export const initDb = async () => {
     // Ensure strict foreign key constraints are enabled
     await db.exec(`PRAGMA foreign_keys = ON;`);
 
+    // Drop existing tables for fresh schema
+    await db.exec(`
+        DROP TABLE IF EXISTS evaluations;
+        DROP TABLE IF EXISTS submissions;
+    `);
+
     // Create assignments table
     await db.exec(`
         CREATE TABLE IF NOT EXISTS assignments (
@@ -27,6 +33,7 @@ export const initDb = async () => {
             student_id TEXT NOT NULL,
             content TEXT NOT NULL,
             status TEXT NOT NULL DEFAULT 'draft',
+            ai_check_count INTEGER DEFAULT 0,
             submitted_at DATETIME,
             FOREIGN KEY (assignment_id) REFERENCES assignments(id)
         );
@@ -36,10 +43,12 @@ export const initDb = async () => {
     await db.exec(`
         CREATE TABLE IF NOT EXISTS evaluations (
             id TEXT PRIMARY KEY,
-            submission_id TEXT NOT NULL UNIQUE,
+            submission_id TEXT NOT NULL,
             score INTEGER,
             ai_feedback TEXT,
             teacher_override_notes TEXT,
+            evaluation_type TEXT DEFAULT 'formative',
+            draft_content TEXT,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (submission_id) REFERENCES submissions(id)
         );

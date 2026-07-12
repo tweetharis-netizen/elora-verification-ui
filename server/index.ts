@@ -43,6 +43,7 @@ import messagesRoutes from './routes/messages.routes.js';
 import calendarRoutes from './routes/calendar.routes.js';
 import questRoutes from './routes/quest.routes.js';
 import documentRoutes from './routes/document.routes.js';
+import submissionsRouter from './routes/submissions.js';
 
 const app = express();
 app.set('trust proxy', 1);
@@ -143,6 +144,7 @@ app.use('/api/analytics', aiRateLimiter, analyticsRoutes);
 app.use('/api/messages', aiRateLimiter, messagesRoutes);
 app.use('/api/quests', aiRateLimiter, questRoutes);
 app.use('/api/documents', documentRoutes);
+app.use('/api/submissions', submissionsRouter);
 
 // Default API route to verify API is running
 app.get('/api', (req, res) => {

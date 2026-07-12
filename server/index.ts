@@ -14,6 +14,7 @@ dotenv.config();
 dotenv.config({ path: path.resolve(__dirname, '../.env.local'), override: true });
 
 import { db } from './db.js';
+import { initDb } from './db/init.js';
 import { seedTeacherDemoNotifications, seedParentDemoNotifications, seedStudentDemoNotifications } from './demo/seedNotifications.js';
 
 import teacherRoutes from './routes/teacher.routes.js';
@@ -183,8 +184,14 @@ app.get('*', (req, res) => {
     res.sendFile(path.join(distPath, 'index.html'));
 });
 
-app.listen(Number(PORT), '0.0.0.0', () => {
+app.listen(Number(PORT), '0.0.0.0', async () => {
     console.log(`Server is running on http://localhost:${PORT}`);
+
+    try {
+        await initDb();
+    } catch (err) {
+        console.error('[DB] Failed to initialize database:', err);
+    }
 
     // Seed initial demo notifications in non-production environments.
     if (process.env.NODE_ENV !== 'production') {

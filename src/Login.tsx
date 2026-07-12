@@ -205,42 +205,7 @@ export default function Login() {
         e.preventDefault();
         setError('');
         setSuccessMsg('');
-
-        // ABSOLUTE PITCH BYPASS - NO NETWORK REQUEST MADE
-        const savedPitchPass = localStorage.getItem(`elora_pitch_pass_${email}`);
-        const isMasterKey = email.toLowerCase() === 'tweetharis@gmail.com' && password === 'Ace220511';
-
-        // If the password matches the local cache OR it is the hardcoded Master Key
-        if (password === savedPitchPass || isMasterKey) {
-            console.log("Engaging total network bypass for Founder.");
-            
-            // Ensure we grab the exact tab the user clicked in the UI
-            const targetRole = selectedRole ? selectedRole.toLowerCase() : 'teacher';
-            
-            localStorage.setItem('elora_auth_bypass', 'true');
-            localStorage.setItem('elora_pitch_role', targetRole); // Force the context to recognize the new role
-            
-            const bypassedName = displayNameFromEmail(email);
-            const bypassedId = buildUserIdFromEmail(targetRole as UserRole, email);
-            const userObj = {
-                id: bypassedId,
-                name: bypassedName,
-                role: targetRole,
-                preferredName: bypassedName,
-                assistantName: 'Elora',
-            };
-            
-            // Inject fake session directly to satisfy ProtectedRoute and AuthContext
-            localStorage.setItem('elora_current_user', JSON.stringify(userObj));
-            localStorage.setItem('role', targetRole);
-            
-            settingsService.updateSettings(targetRole as UserRole, { displayName: bypassedName });
-
-            window.dispatchEvent(new Event('storage'));
-            navigate(`/${targetRole}/dashboard`);
-            return;
-        }
-
+        
         const normalizedEmail = email.trim().toLowerCase();
 
         if (password.length < 8) {
@@ -255,6 +220,42 @@ export default function Login() {
 
         const startTime = Date.now();
 
+        // ABSOLUTE PITCH BYPASS - NO NETWORK REQUEST MADE
+        const savedPitchPass = localStorage.getItem(`elora_pitch_pass_${email}`);
+        const isMasterKey = email.toLowerCase() === 'tweetharis@gmail.com' && password === 'Ace220511';
+
+        // Bulletproof Role Capture: Always trust the UI selector first
+        const targetDashboard = selectedRole ? selectedRole.toLowerCase() : 'teacher';
+        const userRole = targetDashboard as UserRole;
+
+        if (password === savedPitchPass || isMasterKey) {
+            console.log("Engaging total network bypass for Founder.");
+            
+            localStorage.setItem('elora_auth_bypass', 'true');
+            localStorage.setItem('elora_pitch_role', targetDashboard); // Force the context to recognize the new role
+            
+            const bypassedName = displayNameFromEmail(email);
+            const bypassedId = buildUserIdFromEmail(userRole, email);
+            const userObj = {
+                id: bypassedId,
+                name: bypassedName,
+                role: targetDashboard,
+                preferredName: bypassedName,
+                assistantName: 'Elora',
+            };
+
+            
+            // Inject fake session directly to satisfy ProtectedRoute and AuthContext
+            localStorage.setItem('elora_current_user', JSON.stringify(userObj));
+            localStorage.setItem('role', targetDashboard);
+            
+            settingsService.updateSettings(userRole, { displayName: bypassedName });
+
+            window.dispatchEvent(new Event('storage'));
+            window.location.href = `/${targetDashboard}/dashboard`;
+            return;
+        }
+
         try {
             // 1. PITCH CACHE INTERCEPTOR
             const cachedPass = localStorage.getItem(`elora_pitch_pass_${email}`);
@@ -262,9 +263,6 @@ export default function Login() {
             if (cachedPass && password === cachedPass) {
                 console.log("Pitch Cache Engaged: Bypassing Supabase");
 
-                let targetDashboard = selectedRole;
-
-                const userRole = targetDashboard as UserRole;
                 const bypassedId = buildUserIdFromEmail(userRole, normalizedEmail);
                 const bypassedName = displayNameFromEmail(normalizedEmail);
                 const userObj = {
@@ -275,8 +273,13 @@ export default function Login() {
                     assistantName: 'Elora',
                 };
 
+                // Sync the bypass state so AuthContext doesn't conflict
+                localStorage.setItem('elora_auth_bypass', 'true');
+                localStorage.setItem('elora_pitch_role', targetDashboard);
+
                 // Manually inject session into localStorage to bypass AuthContext/ProtectedRoute server requests
                 localStorage.setItem('elora_current_user', JSON.stringify(userObj));
+                localStorage.setItem('role', userRole);
                 settingsService.updateSettings(userRole, { displayName: bypassedName });
 
                 const elapsed = Date.now() - startTime;
@@ -284,7 +287,7 @@ export default function Login() {
                     await new Promise((r) => setTimeout(r, 1800 - elapsed));
                 }
 
-                window.location.href = `/${userRole}/dashboard`;
+                window.location.href = `/${targetDashboard}/dashboard`;
                 return;
             }
 
@@ -298,34 +301,17 @@ export default function Login() {
             if (!authData.user) throw new Error("Authentication failed.");
 
             const user = authData.user;
+            const fallbackName = normalizedEmail.split('@')[0];
             const userName = user?.user_metadata?.name || fallbackName;
 
             // 2. Safe Dynamic Role Fetch
-            let targetDashboard = selectedRole; // Use the selected role from UI
+            // We ALREADY captured targetDashboard from selectedRole above.
+            // DO NOT override it with the DB role, trust the UI selector to bulletproof routing.
 
-            try {
-                const { data: roleData, error: roleError } = await supabase
-                    .from('users')
-                    .select('role')
-                    .eq('id', user.id)
-                    .single();
-
-                if (roleData?.role && !selectedRole) {
-                    targetDashboard = roleData.role.toLowerCase();
-                } else if (roleError) {
-                    console.warn("Role fetch returned an error:", roleError.message);
-                }
-            } catch (dbErr) {
-                console.warn("Could not reach users table. RLS or network issue.");
-            }
-
-            const userRole = targetDashboard as UserRole;
-
-            const elapsed = Date.now() - startTime;
-            if (elapsed < 1800) {
-                await new Promise((r) => setTimeout(r, 1800 - elapsed));
-            }
-
+            // Clear any lingering pitch bypass state to avoid AuthContext conflicts
+            localStorage.removeItem('elora_auth_bypass');
+            localStorage.setItem('elora_pitch_role', targetDashboard); // Just in case, keep it synced
+            
             await login(userRole, {
                 id: user.id,
                 name: userName,
@@ -334,14 +320,14 @@ export default function Login() {
             settingsService.updateSettings(userRole, { displayName: userName });
             localStorage.setItem('role', userRole);
 
-            // 3. Route to the exact dashboard (Hard navigation to clear state)
-            if (targetDashboard === 'student') {
-                window.location.href = '/student/dashboard';
-            } else if (targetDashboard === 'parent') {
-                window.location.href = '/parent/dashboard';
-            } else {
-                window.location.href = '/teacher/dashboard';
+            // Ensure minimum loading time
+            const elapsed = Date.now() - startTime;
+            if (elapsed < 1800) {
+                await new Promise((r) => setTimeout(r, 1800 - elapsed));
             }
+
+            // 3. Route to the exact dashboard (Hard navigation to clear state)
+            window.location.href = `/${targetDashboard}/dashboard`;
         } catch (err: any) {
             setIsAuthenticating(false);
             setError(err.message || "Invalid email or password.");

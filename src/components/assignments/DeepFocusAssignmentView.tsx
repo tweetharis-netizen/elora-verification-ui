@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { ChevronRight, ArrowRight, LogOut, Sparkles, Send, Loader2 } from 'lucide-react';
 import { askElora } from '../../services/askElora';
 import { ThreadContext } from '../Copilot/CopilotShared';
+import { useToast } from '../ui/Toast';
 
 export interface DeepFocusAssignmentViewProps {
   gameTitle: string;
@@ -69,6 +70,37 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
   const [isTyping, setIsTyping] = useState(false);
   const [threadContext, setThreadContext] = useState<ThreadContext & { metadata?: any }>({});
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const { showToast } = useToast();
+  const [aiFeedback, setAiFeedback] = useState<any>(null);
+  const [loading, setLoading] = useState(false);
+  const submissionId = 'test-id';
+
+  const handleCheckWork = async () => {
+      console.log("Button clicked");
+      console.log("Current assignmentId:", submissionId);
+      setLoading(true);
+      try {
+          const res = await fetch(`/api/submissions/${submissionId}/ai-check`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+          });
+          const data = await res.json();
+          
+          if (res.status === 429 || res.status === 403 || data.error?.includes('limit')) {
+              showToast("Check limit reached (3/3). Please refine and submit.");
+          } else if (res.ok) {
+              showToast("AI Feedback Received");
+              setAiFeedback(data);
+          } else {
+              showToast(data.error || "Failed to get feedback");
+          }
+      } catch (err) {
+          console.error("AI_CHECK_FAILED:", err);
+          showToast("Failed to connect to server");
+      } finally {
+          setLoading(false);
+      }
+  };
 
   useEffect(() => {
     setThreadContext({
@@ -298,6 +330,31 @@ Student message: "${messageText}"]
                 {question.text}
               </h2>
             </div>
+
+            <div className="flex justify-end">
+                <button 
+                    onClick={handleCheckWork}
+                    disabled={loading}
+                    className="bg-purple-600 border border-purple-800 text-white px-6 py-2 rounded-none font-medium hover:bg-purple-700 transition-none disabled:opacity-50 flex items-center justify-center"
+                >
+                    {loading ? 'Checking...' : 'Check My Work'}
+                </button>
+            </div>
+
+            {aiFeedback && (
+                <div className="bg-slate-900 border border-slate-700 p-4 text-slate-100 mt-6 rounded-none">
+                    <h3 className="font-bold mb-2">Formative AI Feedback</h3>
+                    <div className="mb-2"><strong>Score:</strong> {aiFeedback.score}</div>
+                    <p className="whitespace-pre-wrap text-sm leading-relaxed">{aiFeedback.ai_feedback}</p>
+                    {aiFeedback.actionable_items && (
+                        <ul className="list-disc pl-5 mt-2 space-y-1 text-sm">
+                            {aiFeedback.actionable_items.map((item: string, i: number) => (
+                                <li key={i}>{item}</li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            )}
 
             {/* Options List */}
             <div className="space-y-3">

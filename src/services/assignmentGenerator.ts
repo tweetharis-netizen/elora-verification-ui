@@ -8,6 +8,7 @@ export interface GeneratedQuestion {
   rubric?: string; // A comprehensive grading rubric for open-ended questions
   options?: string[];
   correctOptionIndex?: number;
+  hint?: string; // Optional Socratic hint authored by the teacher for student use
 }
 
 const DEMO_FALLBACK_QUESTIONS: GeneratedQuestion[] = [

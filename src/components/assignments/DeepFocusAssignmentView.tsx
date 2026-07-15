@@ -19,6 +19,7 @@ export interface DeepFocusAssignmentViewProps {
     selectedIndex: number | null;
     correctIndex: number;
     explanation: string;
+    hint?: string;
   };
   status: 'idle' | 'answering' | 'checked' | 'finished';
   onSelectChoice: (choiceIndex: number) => void;
@@ -367,6 +368,8 @@ Student message: "${messageText}"]
               status={status === 'checked' ? 'checked' : status === 'answering' || question.selectedIndex !== null ? 'answering' : 'idle'}
               correctIndex={question.correctIndex}
               disabled={status === 'checked'}
+              isAuthoring={false}
+              hint={question.hint}
               className="!px-0 !border-0 !rounded-none !bg-transparent"
             />
 

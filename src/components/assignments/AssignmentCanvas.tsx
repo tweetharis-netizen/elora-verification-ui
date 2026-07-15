@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Sparkles, ArrowLeft, Send, Play, Type, Settings2, GripVertical, CheckCircle2, ChevronRight, Check, Lightbulb } from 'lucide-react';
+import { Sparkles, ArrowLeft, Send, Play, Type, Settings2, GripVertical, CheckCircle2, ChevronRight, Check } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import TextareaAutosize from 'react-textarea-autosize';
 import type { GeneratedQuestion } from '../../services/assignmentGenerator';
@@ -305,20 +305,11 @@ User request: "${userMsg}"`;
                                         />
                                         
                                         {q.type === 'multiple_choice' ? (
-                                            <div className="mt-5">
-                                                {/* LibraryMCQ: shared visual layer with Teal teacher accent */}
-                                                <LibraryMCQ
-                                                    question=""
-                                                    options={(q.options || ['', '', '', ''])}
-                                                    onSelect={(optIdx) => handleQuestionChange(q.id, 'correctOptionIndex', optIdx)}
-                                                    currentStep={q.correctOptionIndex ?? null}
-                                                    accentColor="teal"
-                                                    className="!p-0 !border-0 !rounded-none !bg-transparent"
-                                                />
-                                                {/* Editable option text inputs overlay — authoring mode */}
-                                                <div className="space-y-0 -mt-4">
+                                            <div className="mt-5 space-y-3">
+                                                {/* Editable option rows — authoring mode text inputs */}
+                                                <div>
                                                     {(q.options || ['', '', '', '']).map((opt, optIdx) => (
-                                                        <div key={optIdx} className="group flex items-center gap-3 mb-2 border-slate-200 border bg-white rounded-lg p-3 hover:border-teal-500 transition-colors cursor-pointer">
+                                                        <div key={optIdx} className="group flex items-center gap-3 mb-2 border border-slate-200 bg-white rounded-lg p-3 hover:border-teal-500 transition-colors cursor-pointer">
                                                             <button
                                                                 onClick={() => handleQuestionChange(q.id, 'correctOptionIndex', optIdx)}
                                                                 className={`w-5 h-5 rounded-full border border-slate-300 flex items-center justify-center shrink-0 transition-colors ${
@@ -330,7 +321,7 @@ User request: "${userMsg}"`;
                                                                 {q.correctOptionIndex === optIdx && <div className="w-2 h-2 rounded-full bg-white" />}
                                                             </button>
                                                             <div className="flex-1 flex items-center gap-3">
-                                                                <div className={`text-sm ${q.correctOptionIndex === optIdx ? 'text-teal-600 dark:text-teal-400' : 'text-slate-400'}`}>
+                                                                <div className={`text-sm ${q.correctOptionIndex === optIdx ? 'text-teal-600' : 'text-slate-400'}`}>
                                                                     {String.fromCharCode(65 + optIdx)}
                                                                 </div>
                                                                 <input
@@ -352,12 +343,28 @@ User request: "${userMsg}"`;
                                                         </div>
                                                     ))}
                                                 </div>
-                                                <button className="flex items-center gap-2 text-sm text-teal-600 hover:text-teal-700 font-medium mb-4 mt-4">
-                                                    <Lightbulb size={16}/> Need a hint?
-                                                </button>
+
+                                                {/* LibraryMCQ — hint authoring with teal teacher accent */}
+                                                <LibraryMCQ
+                                                    question=""
+                                                    options={[]}
+                                                    onSelect={() => {}}
+                                                    currentStep={null}
+                                                    accentColor="teal"
+                                                    isAuthoring={true}
+                                                    hint={q.hint || ''}
+                                                    onHintChange={(val) => handleQuestionChange(q.id, 'hint', val)}
+                                                    onGenerateHint={() => {
+                                                        setInput(`Generate a concise Socratic hint for: "${q.questionText}"`);
+                                                        setActiveQuestionId(q.id);
+                                                    }}
+                                                    className="!px-0 !pt-0 !border-0 !rounded-none !bg-transparent"
+                                                />
+
+                                                {/* Correct Answer badge */}
                                                 <div className="flex items-center gap-2 bg-emerald-50/50 border border-emerald-100 rounded-lg p-3 text-emerald-800 text-sm font-medium">
                                                     <CheckCircle2 className="text-emerald-600" size={16}/>
-                                                    <span>Correct Answer: {q.options ? q.options[q.correctOptionIndex] : ''}</span>
+                                                    <span>Correct Answer: {q.options ? q.options[q.correctOptionIndex ?? 0] : ''}</span>
                                                 </div>
                                             </div>
                                         ) : (

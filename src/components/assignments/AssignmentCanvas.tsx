@@ -342,7 +342,7 @@ User request: "${userMsg}"`;
                                                      setActiveQuestionId(curr => curr === q.id ? null : curr);
                                                  }, 200);
                                              }}
-                                             className="w-full text-lg font-semibold text-slate-800 dark:text-slate-100 bg-transparent border-none focus:outline-none focus:ring-0 p-0 resize-none"
+                                             className="w-full text-2xl font-bold text-slate-800 dark:text-slate-100 bg-transparent border-none focus:outline-none focus:ring-0 p-0 resize-none"
                                              minRows={q.type === 'multiple_choice' ? 2 : 4}
                                              placeholder="Enter your question here..."
                                          />
@@ -454,7 +454,7 @@ User request: "${userMsg}"`;
                                            </div>
                                        ) : (
                                            <div>
-                                               <p className="text-base font-semibold text-slate-900 leading-relaxed mb-5">
+                                               <p className="text-2xl font-bold text-slate-800 leading-relaxed mb-6">
                                                    {q.questionText}
                                                </p>
                                                <div className="mt-4 p-4 rounded-lg bg-slate-50 border border-slate-100">

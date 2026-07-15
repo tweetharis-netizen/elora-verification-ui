@@ -88,7 +88,18 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
 {
   "reply": "Conversational text asking for clarification or confirming the change.",
   "suggestedOptions": ["Option 1", "Option 2"],
-  "updatedQuestions": [ { "id": "string", "type": "string", "questionText": "string", "rubricCriteria": "string", "rubric": "string" } ] // ONLY include this if mutating the canvas. Otherwise empty array [].
+  "updatedQuestions": [
+    {
+      "id": "string",
+      "type": "string ('multiple_choice' or 'open_ended')",
+      "questionText": "string",
+      "options": ["Option A", "Option B", "Option C", "Option D"], // ONLY include if type is 'multiple_choice'. Exactly 4 plausible choices.
+      "correctOptionIndex": 0, // ONLY include if type is 'multiple_choice'. The 0-based index of the correct option.
+      "hint": "string (Socratic hint guiding the student with a nudge/question, without giving away the answer)",
+      "rubricCriteria": "string (standard answer/criteria)",
+      "rubric": "string (comprehensive grading rubric for open-ended questions)"
+    }
+  ] // ONLY include this if mutating the canvas. Otherwise empty array [].
 }
 If the user's prompt is vague, ask for clarification (e.g. target audience, difficulty).
 
@@ -112,7 +123,18 @@ User request: "${userMsg}"`;
 {
   "reply": "Conversational text asking for clarification or confirming the change.",
   "suggestedOptions": ["Option 1", "Option 2"],
-  "updatedQuestions": [ { "id": "string", "type": "string", "questionText": "string", "rubricCriteria": "string", "rubric": "string" } ] // ONLY include this if mutating the canvas. Otherwise empty array [].
+  "updatedQuestions": [
+    {
+      "id": "string",
+      "type": "string ('multiple_choice' or 'open_ended')",
+      "questionText": "string",
+      "options": ["Option A", "Option B", "Option C", "Option D"], // ONLY include if type is 'multiple_choice'. Exactly 4 plausible choices.
+      "correctOptionIndex": 0, // ONLY include if type is 'multiple_choice'. The 0-based index of the correct option.
+      "hint": "string (Socratic hint guiding the student with a nudge/question, without giving away the answer)",
+      "rubricCriteria": "string (standard answer/criteria)",
+      "rubric": "string (comprehensive grading rubric for open-ended questions)"
+    }
+  ] // ONLY include this if mutating the canvas. Otherwise empty array [].
 }
 If the user's prompt is vague, ask for clarification (e.g. target audience, difficulty).
 
@@ -272,101 +294,109 @@ User request: "${userMsg}"`;
                             const i = activeIndex;
 
                             return (
-                            <div key={q.id} className={`group bg-teal-50/30 dark:bg-teal-950/20 rounded-2xl shadow-sm border ${activeQuestionId === q.id ? 'border-teal-400 ring-4 ring-teal-500/10' : 'border-teal-200/50 dark:border-teal-900/50'} p-6 md:p-8 transition-all hover:shadow-md hover:border-teal-300 relative overflow-hidden`}>
-                                {(isMutatingQuestionId === q.id || isMutatingQuestionId === 'all') && (
-                                    <div className="absolute inset-0 bg-teal-50/50 backdrop-blur-[1px] animate-pulse border-2 border-teal-400 z-10 flex items-center justify-center transition-all rounded-2xl">
-                                        <div className="flex flex-col items-center gap-3">
-                                            <div className="w-10 h-10 rounded-full bg-teal-100 flex items-center justify-center shadow-sm border border-teal-200">
-                                                <Sparkles className="w-5 h-5 text-teal-600" />
-                                            </div>
-                                            <span className="text-xs font-bold text-teal-700 tracking-wide uppercase">Refining...</span>
-                                        </div>
-                                    </div>
-                                )}
-                                <div className="flex items-start gap-4">
-                                    <div className="flex-1 space-y-4">
-                                        <div className="flex items-center gap-2">
-                                            <span className="bg-teal-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shadow-sm">{i + 1}</span>
-                                            <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest bg-zinc-100 dark:bg-zinc-800 rounded-full px-3 py-1">Question {i + 1} of {questions.length}</span>
-                                        </div>
-                                        <TextareaAutosize
-                                            value={q.questionText}
-                                            onChange={(e) => handleQuestionChange(q.id, 'questionText', e.target.value)}
-                                            onFocus={() => setActiveQuestionId(q.id)}
-                                            onBlur={() => {
-                                                // Small delay to allow clicking copilot buttons before losing focus state
-                                                setTimeout(() => {
-                                                    setActiveQuestionId(curr => curr === q.id ? null : curr);
-                                                }, 200);
-                                            }}
-                                            className="w-full text-lg font-medium text-slate-800 dark:text-slate-100 bg-transparent border-none focus:outline-none focus:ring-0 p-0 resize-none"
-                                            minRows={q.type === 'multiple_choice' ? 2 : 4}
-                                            placeholder="Enter your question here..."
-                                        />
-                                        
-                                        {q.type === 'multiple_choice' ? (
-                                            <div className="mt-5 space-y-3">
-                                                {/* Editable option rows — authoring mode text inputs */}
-                                                <div>
-                                                    {(q.options || ['', '', '', '']).map((opt, optIdx) => (
-                                                        <div key={optIdx} className="group flex items-center gap-3 mb-2 border border-slate-200 bg-white rounded-lg p-3 hover:border-teal-500 transition-colors cursor-pointer">
-                                                            <button
-                                                                onClick={() => handleQuestionChange(q.id, 'correctOptionIndex', optIdx)}
-                                                                className={`w-5 h-5 rounded-full border border-slate-300 flex items-center justify-center shrink-0 transition-colors ${
-                                                                    q.correctOptionIndex === optIdx
-                                                                        ? 'bg-teal-500 border-teal-500 text-white'
-                                                                        : 'group-hover:border-teal-500'
-                                                                }`}
-                                                            >
-                                                                {q.correctOptionIndex === optIdx && <div className="w-2 h-2 rounded-full bg-white" />}
-                                                            </button>
-                                                            <div className="flex-1 flex items-center gap-3">
-                                                                <div className={`text-sm ${q.correctOptionIndex === optIdx ? 'text-teal-600' : 'text-slate-400'}`}>
-                                                                    {String.fromCharCode(65 + optIdx)}
-                                                                </div>
-                                                                <input
-                                                                    type="text"
-                                                                    value={opt}
-                                                                    onChange={(e) => {
-                                                                        const newOptions = [...(q.options || ['', '', '', ''])];
-                                                                        newOptions[optIdx] = e.target.value;
-                                                                        handleQuestionChange(q.id, 'options', newOptions);
-                                                                    }}
-                                                                    onFocus={() => setActiveQuestionId(q.id)}
-                                                                    onBlur={() => {
-                                                                        setTimeout(() => setActiveQuestionId(curr => curr === q.id ? null : curr), 200);
-                                                                    }}
-                                                                    placeholder={`Option ${String.fromCharCode(65 + optIdx)}`}
-                                                                    className="w-full bg-transparent border-none focus:outline-none focus:ring-0 p-0 text-slate-800 font-medium placeholder:text-slate-300"
-                                                                />
-                                                            </div>
-                                                        </div>
-                                                    ))}
-                                                </div>
+                             <div key={q.id} className={`group bg-white dark:bg-zinc-900 rounded-lg shadow-sm border ${activeQuestionId === q.id ? 'border-teal-500 ring-4 ring-teal-500/10' : 'border-slate-200 dark:border-zinc-800'} p-6 md:p-8 transition-all hover:shadow-md hover:border-slate-300 relative overflow-hidden`}>
+                                 {(isMutatingQuestionId === q.id || isMutatingQuestionId === 'all') && (
+                                     <div className="absolute inset-0 bg-teal-50/50 backdrop-blur-[1px] animate-pulse border-2 border-teal-400 z-10 flex items-center justify-center transition-all rounded-lg">
+                                         <div className="flex flex-col items-center gap-3">
+                                             <div className="w-10 h-10 rounded-full bg-teal-100 flex items-center justify-center shadow-sm border border-teal-200">
+                                                 <Sparkles className="w-5 h-5 text-teal-600" />
+                                             </div>
+                                             <span className="text-xs font-bold text-teal-700 tracking-wide uppercase">Refining...</span>
+                                         </div>
+                                     </div>
+                                 )}
+                                 <div className="flex items-start gap-4">
+                                     <div className="flex-1 space-y-5">
+                                         <div className="flex items-center gap-2">
+                                             <span className="bg-teal-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shadow-sm">{i + 1}</span>
+                                             <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest bg-zinc-100 dark:bg-zinc-800 rounded-full px-3 py-1">Question {i + 1} of {questions.length}</span>
+                                         </div>
+                                         <TextareaAutosize
+                                             value={q.questionText}
+                                             onChange={(e) => handleQuestionChange(q.id, 'questionText', e.target.value)}
+                                             onFocus={() => setActiveQuestionId(q.id)}
+                                             onBlur={() => {
+                                                 // Small delay to allow clicking copilot buttons before losing focus state
+                                                 setTimeout(() => {
+                                                     setActiveQuestionId(curr => curr === q.id ? null : curr);
+                                                 }, 200);
+                                             }}
+                                             className="w-full text-lg font-semibold text-slate-800 dark:text-slate-100 bg-transparent border-none focus:outline-none focus:ring-0 p-0 resize-none"
+                                             minRows={q.type === 'multiple_choice' ? 2 : 4}
+                                             placeholder="Enter your question here..."
+                                         />
+                                         
+                                         {q.type === 'multiple_choice' ? (
+                                             <div className="mt-5 space-y-4">
+                                                 {/* Editable option rows — authoring mode styled inputs */}
+                                                 <div role="radiogroup" aria-label="Answer choices edit mode">
+                                                     {(q.options || ['', '', '', '']).map((opt, optIdx) => {
+                                                         const isCorrect = q.correctOptionIndex === optIdx;
+                                                         return (
+                                                             <div 
+                                                                 key={optIdx} 
+                                                                 className={`group flex items-center gap-3 mb-3 border rounded-lg p-4 transition-colors ${
+                                                                     isCorrect
+                                                                         ? 'border-teal-500 bg-teal-50/50 dark:bg-teal-950/20'
+                                                                         : 'border-slate-200 bg-white dark:bg-zinc-900 hover:border-teal-500'
+                                                                 }`}
+                                                             >
+                                                                 <button
+                                                                     type="button"
+                                                                     onClick={() => handleQuestionChange(q.id, 'correctOptionIndex', optIdx)}
+                                                                     className={`w-5 h-5 rounded-full shrink-0 flex items-center justify-center transition-colors ${
+                                                                         isCorrect
+                                                                             ? 'bg-teal-500 border-2 border-teal-500'
+                                                                             : 'border-2 border-slate-300 dark:border-zinc-700 group-hover:border-teal-500'
+                                                                     }`}
+                                                                 >
+                                                                     {isCorrect && <div className="w-2 h-2 rounded-full bg-white" />}
+                                                                 </button>
+                                                                 <div className="flex-1 flex items-center gap-3">
+                                                                     <input
+                                                                         type="text"
+                                                                         value={opt}
+                                                                         onChange={(e) => {
+                                                                             const newOptions = [...(q.options || ['', '', '', ''])];
+                                                                             newOptions[optIdx] = e.target.value;
+                                                                             handleQuestionChange(q.id, 'options', newOptions);
+                                                                         }}
+                                                                         onFocus={() => setActiveQuestionId(q.id)}
+                                                                         onBlur={() => {
+                                                                             setTimeout(() => setActiveQuestionId(curr => curr === q.id ? null : curr), 200);
+                                                                         }}
+                                                                         placeholder={`Option ${String.fromCharCode(65 + optIdx)}`}
+                                                                         className="w-full bg-transparent border-none focus:outline-none focus:ring-0 p-0 text-slate-800 dark:text-zinc-150 font-medium placeholder:text-slate-300 text-sm leading-relaxed"
+                                                                     />
+                                                                 </div>
+                                                             </div>
+                                                         );
+                                                     })}
+                                                 </div>
 
-                                                {/* LibraryMCQ — hint authoring with teal teacher accent */}
-                                                <LibraryMCQ
-                                                    question=""
-                                                    options={[]}
-                                                    onSelect={() => {}}
-                                                    currentStep={null}
-                                                    accentColor="teal"
-                                                    isAuthoring={true}
-                                                    hint={q.hint || ''}
-                                                    onHintChange={(val) => handleQuestionChange(q.id, 'hint', val)}
-                                                    onGenerateHint={() => {
-                                                        setInput(`Generate a concise Socratic hint for: "${q.questionText}"`);
-                                                        setActiveQuestionId(q.id);
-                                                    }}
-                                                    className="!px-0 !pt-0 !border-0 !rounded-none !bg-transparent"
-                                                />
+                                                 {/* LibraryMCQ — hint authoring with teal teacher accent */}
+                                                 <LibraryMCQ
+                                                     question=""
+                                                     options={[]}
+                                                     onSelect={() => {}}
+                                                     currentStep={null}
+                                                     accentColor="teal"
+                                                     isAuthoring={true}
+                                                     hint={q.hint || ''}
+                                                     onHintChange={(val) => handleQuestionChange(q.id, 'hint', val)}
+                                                     onGenerateHint={() => {
+                                                         setInput(`Generate a concise Socratic hint for: "${q.questionText}"`);
+                                                         setActiveQuestionId(q.id);
+                                                     }}
+                                                     className="!px-0 !py-0 !border-0 !rounded-none !bg-transparent"
+                                                 />
 
-                                                {/* Correct Answer badge */}
-                                                <div className="flex items-center gap-2 bg-emerald-50/50 border border-emerald-100 rounded-lg p-3 text-emerald-800 text-sm font-medium">
-                                                    <CheckCircle2 className="text-emerald-600" size={16}/>
-                                                    <span>Correct Answer: {q.options ? q.options[q.correctOptionIndex ?? 0] : ''}</span>
-                                                </div>
-                                            </div>
+                                                 {/* Correct Answer badge */}
+                                                 <div className="flex items-center gap-2 bg-emerald-50/50 border border-emerald-100 rounded-lg p-3 text-emerald-800 text-sm font-medium">
+                                                     <CheckCircle2 className="text-emerald-600" size={16}/>
+                                                     <span>Correct Answer: {q.options ? q.options[q.correctOptionIndex ?? 0] : ''}</span>
+                                                 </div>
+                                             </div>
                                         ) : (
                                             <div 
                                                 className="mt-4 p-4 rounded-lg bg-slate-50 border border-slate-100 cursor-pointer"

@@ -14,20 +14,48 @@ export interface GeneratedQuestion {
 const DEMO_FALLBACK_QUESTIONS: GeneratedQuestion[] = [
     {
         id: "demo-q1",
+        type: "multiple_choice",
         questionText: "How do valence electrons determine the chemical reactivity of alkali metals?",
+        options: [
+            "Alkali metals have a full valence shell, making them highly unreactive.",
+            "They have a single valence electron that is easily lost to achieve a stable octet, making them highly reactive.",
+            "They share seven valence electrons with halogens, forming weak covalent bonds.",
+            "Their valence electrons are tightly bound to the nucleus, preventing reaction."
+        ],
+        correctOptionIndex: 1,
+        hint: "Think about the octet rule and how many electrons alkali metals need to lose or gain to achieve a stable outer shell.",
         rubricCriteria: "Student correctly identifies that the single valence electron is easily lost, leading to high reactivity."
     },
     {
         id: "demo-q2",
+        type: "multiple_choice",
         questionText: "Explain the role of activation energy in exothermic reactions.",
+        options: [
+            "Activation energy is only required for endothermic reactions, not exothermic ones.",
+            "It is the minimum energy required to initiate the reaction by breaking initial bonds.",
+            "It represents the total net energy released to the surroundings.",
+            "It acts as a catalyst to speed up the rate of reaction."
+        ],
+        correctOptionIndex: 1,
+        hint: "Even if a reaction ultimately releases energy, what is the initial barrier that the reactant molecules must overcome to react?",
         rubricCriteria: "Student accurately describes activation energy as the initial energy required to start the reaction, despite the overall release of energy."
     },
     {
         id: "demo-q3",
+        type: "multiple_choice",
         questionText: "Describe the function of covalent bonds in the context of Singapore's NEWater purification process.",
+        options: [
+            "Covalent bonds hold salt molecules together, allowing them to be filtered easily.",
+            "Strong covalent bonds within water molecules keep them stable during advanced filtration and reverse osmosis.",
+            "Covalent bonds form between impurities and filtration membranes, binding them.",
+            "They are broken to separate hydrogen and oxygen for chemical treatment."
+        ],
+        correctOptionIndex: 1,
+        hint: "NEWater involves high-pressure membrane filtration. Consider why water molecules (H2O) remain intact rather than breaking down under stress.",
         rubricCriteria: "Student connects the strong covalent bonds in water molecules to their stability during the advanced filtration and reverse osmosis phases."
     }
 ];
+
 export async function generateAssignmentQuestions(topic: string, contextString?: string, classDescription?: string | null): Promise<GeneratedQuestion[]> {
   const systemPrompt = `You are Elora, an elite pedagogical architect.
 
@@ -35,7 +63,7 @@ STRICT ADHERENCE: You MUST read and execute every detail of the user's request. 
 
 DYNAMIC QUESTION COUNT: You must break out of the 3-question default. Analyze the user's prompt: If they specify a number (e.g., '10 questions'), you MUST generate exactly that many. If the topic is complex or high-difficulty, generate 5 to 8 questions to properly assess the student. ONLY default to 3 questions if the request is incredibly basic and unspecified.
 
-QUESTION DIVERSITY: You must generate a dynamic mix of question formats. Explicitly include OPEN-ENDED questions that require critical thinking. For open-ended questions, provide a comprehensive 'grading rubric' instead of a single correct answer.
+QUESTION DIVERSITY: You must generate a dynamic mix of question formats. Explicitly include MULTIPLE-CHOICE (type: 'multiple_choice') and OPEN-ENDED (type: 'open_ended') questions.
 
 ACADEMIC RIGOR: Every answer key, rubric, and grading logic provided must be 100% factually accurate, logically sound, and make perfect sense for the target grade level. No hallucinations.
 
@@ -54,10 +82,13 @@ You must respond ONLY with a raw JSON array of objects. No markdown wrappers, no
 The JSON array must contain objects where each object strictly matches this JSON schema:
 {
   "id": "string",
-  "type": "string (e.g., 'multiple-choice', 'open-ended', 'short-answer')",
+  "type": "string ('multiple_choice' or 'open_ended')",
   "questionText": "string",
-  "rubricCriteria": "string (standard answer)",
-  "rubric": "string (comprehensive grading rubric for open-ended questions)"
+  "options": ["Option A", "Option B", "Option C", "Option D"], // ONLY include this if type is 'multiple_choice'. Make sure there are exactly 4 distinct and plausible options.
+  "correctOptionIndex": 0, // ONLY include this if type is 'multiple_choice'. The 0-based index of the correct option.
+  "hint": "string (a Socratic hint that guides the student with a nudge/question, without giving away the answer or correct choice index)",
+  "rubricCriteria": "string (standard answer or general criteria description)",
+  "rubric": "string (comprehensive grading rubric for open_ended questions)"
 }`;
 
   const userMessage = `Topic: ${topic}\nContext: ${contextString || 'None provided'}`;
@@ -83,8 +114,11 @@ The JSON array must contain objects where each object strictly matches this JSON
     // Ensure shape matching
     return parsed.map((q: any, index: number) => ({
       id: q?.id || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString() + index),
-      type: q?.type,
+      type: q?.type || 'multiple_choice',
       questionText: q?.questionText || 'Failed to parse question text.',
+      options: q?.options || [],
+      correctOptionIndex: typeof q?.correctOptionIndex === 'number' ? q.correctOptionIndex : 0,
+      hint: q?.hint || '',
       rubricCriteria: q?.rubricCriteria || 'Failed to parse rubric criteria.',
       rubric: q?.rubric,
     }));

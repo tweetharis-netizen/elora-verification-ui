@@ -857,7 +857,7 @@ export default function StudentDashboardPage({
         } else if (item.id.startsWith('nudge-') && item.original) {
             handleMarkNudgeRead(item.original.id);
         } else if (item.id.startsWith('overdue-') && item.original) {
-            navigate(`/play/${item.original.gamePackId || 'practice-general'}?attemptId=${item.original.attemptId}`);
+            navigate(`/student/play/${item.original.gamePackId || 'practice-general'}?attemptId=${item.original.attemptId}`);
         }
     };
 
@@ -1258,7 +1258,7 @@ export default function StudentDashboardPage({
                                 <DashboardTour
                                     role="student"
                                     isVisible={!welcomeDismissed}
-                                    onAction1={() => navigate('/play/practice-general')}
+                                    onAction1={() => navigate('/student/play/practice-general')}
                                     onAction2={() => setShowJoinClass(true)}
                                     onDismiss={handleDismissWelcome}
                                 />
@@ -1958,7 +1958,7 @@ export default function StudentDashboardPage({
                                                                             }
                                                                         }
                                                                         progressPercent={(item as any).metrics?.progress || 0}
-                                                                        onClick={() => navigate(`/play/${(item as any).gamePackId || 'practice-general'}?assignmentId=${item.id}`)}
+                                                                        onClick={() => navigate(`/student/play/${(item as any).gamePackId || 'practice-general'}?assignmentId=${item.id}`)}
                                                                         
                                                                         missionType={isMission ? item.title : undefined}
                                                                         rewardXp={(item as any).metrics?.xp}
@@ -2147,11 +2147,11 @@ export default function StudentDashboardPage({
                                     onClick={() => {
                                         setSelectedGamePack(null);
                                         if (selectedGamePack.id === 'rec-1') {
-                                            navigate('/play/algebra-basics');
+                                            navigate('/student/play/algebra-basics');
                                         } else if (selectedGamePack.title === 'Fractions Quest') {
-                                            navigate('/play/demo-game-1');
+                                            navigate('/student/play/demo-game-1');
                                         } else if (selectedGamePack.packId) {
-                                            navigate(`/play/${selectedGamePack.packId}`);
+                                            navigate(`/student/play/${selectedGamePack.packId}`);
                                         }
                                     }}
                                     className="px-5 py-2 bg-[#68507B] hover:bg-[#5a456a] text-purple-50 rounded-lg text-[14px] font-medium transition-colors shadow-sm flex items-center gap-2"

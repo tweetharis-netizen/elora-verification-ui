@@ -409,7 +409,8 @@ User request: "${userMsg}"`;
                                                          setInput(`Generate a concise Socratic hint for: "${q.questionText}"`);
                                                          setActiveQuestionId(q.id);
                                                      }}
-                                                     className="!px-0 !py-0 !border-0 !rounded-none !bg-transparent"
+                                                     borderless={true}
+                                                     className=""
                                                  />
 
                                                  {/* Correct Answer badge */}
@@ -443,9 +444,10 @@ User request: "${userMsg}"`;
                                                    status="idle"
                                                    isAuthoring={false}
                                                    hint={q.hint || ''}
-                                                   className="!px-0 !py-0 !border-0 !rounded-none !bg-transparent shadow-none"
+                                                   borderless={true}
+                                                   className=""
                                                />
-                                               <div className="mt-4 flex items-center gap-2 bg-emerald-50/50 border border-emerald-100 rounded-lg p-3 text-emerald-800 text-sm font-medium">
+                                               <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4 mt-4 flex items-center gap-2 text-emerald-700 font-medium text-sm">
                                                    <CheckCircle2 className="text-emerald-600" size={16}/>
                                                    <span>Correct Answer: {q.options ? q.options[q.correctOptionIndex ?? 0] : ''}</span>
                                                </div>

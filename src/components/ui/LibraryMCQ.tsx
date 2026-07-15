@@ -71,6 +71,8 @@ export interface LibraryMCQProps {
   totalSteps?: number;
   /** Current progress percentage */
   progressPercentage?: number;
+  /** If true, renders without the card container's borders, padding, background, and shadow */
+  borderless?: boolean;
 }
 
 // ─── Color Theme Map ──────────────────────────────────────────────────────────
@@ -158,6 +160,7 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
   onGenerateHint,
   totalSteps,
   progressPercentage,
+  borderless = false,
 }) => {
   const accentColor = role === 'teacher' ? 'teal' : 'purple';
   const t = THEME[accentColor];
@@ -200,7 +203,7 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
   // ─── Render ──────────────────────────────────────────────────────────────────
 
   return (
-    <div className={`bg-white border border-slate-200 rounded-2xl shadow-sm p-6 sm:p-8 ${className}`}>
+    <div className={borderless ? className : `bg-white border border-slate-200 rounded-2xl shadow-sm p-6 sm:p-8 ${className}`}>
       {/* Header & Progress Bar */}
       {totalSteps !== undefined && currentStep !== undefined && (
         <>

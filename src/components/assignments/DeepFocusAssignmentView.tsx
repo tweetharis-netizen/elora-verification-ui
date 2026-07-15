@@ -315,7 +315,8 @@ Student message: "${messageText}"]
               disabled={status === 'checked'}
               isAuthoring={false}
               hint={question.hint}
-              className="!px-0 !py-0 !border-0 !bg-transparent !shadow-none"
+              borderless={true}
+              className=""
             />
 
             {status !== 'checked' && (

@@ -439,7 +439,7 @@ User request: "${userMsg}"`;
                                                    question={q.questionText}
                                                    options={q.options || []}
                                                    onSelect={() => {}}
-                                                   selectedIndex={null}
+                                                   selectedIndex={q.correctOptionIndex}
                                                    role="teacher"
                                                    status="idle"
                                                    isAuthoring={false}

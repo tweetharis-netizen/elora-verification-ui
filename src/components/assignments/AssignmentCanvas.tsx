@@ -308,16 +308,26 @@ User request: "${userMsg}"`;
                                  )}
                                  <div className="flex items-start gap-4">
                                      <div className="flex-1 space-y-5">
-                                         <div className="flex items-center gap-2">
-                                             <span className="bg-teal-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shadow-sm">{i + 1}</span>
-                                             <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest bg-zinc-100 dark:bg-zinc-800 rounded-full px-3 py-1">Question {i + 1} of {questions.length}</span>
-                                             <button 
-                                                onClick={() => setEditingQuestionId(prev => prev === q.id ? null : q.id)}
-                                                className={`ml-auto p-1.5 rounded-md transition-colors ${editingQuestionId === q.id ? 'bg-teal-50 text-teal-600' : 'text-slate-400 hover:text-teal-600 hover:bg-slate-50'}`}
-                                                title={editingQuestionId === q.id ? "Done Editing" : "Edit Question"}
-                                             >
-                                                <Pencil size={16} />
-                                             </button>
+                                         <div className="flex flex-col gap-2 mb-2">
+                                             <div className="flex items-center justify-between">
+                                                 <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Question {i + 1} of {questions.length}</span>
+                                                 <div className="flex items-center gap-4">
+                                                     <span className="text-xs font-bold text-slate-400">{Math.round(((i + 1) / questions.length) * 100)}%</span>
+                                                     <button 
+                                                         onClick={() => setEditingQuestionId(prev => prev === q.id ? null : q.id)}
+                                                         className={`p-1.5 rounded-md transition-colors ${editingQuestionId === q.id ? 'bg-teal-50 text-teal-600' : 'text-slate-300 hover:text-teal-600 hover:bg-slate-50'}`}
+                                                         title={editingQuestionId === q.id ? "Done Editing" : "Edit Question"}
+                                                     >
+                                                         <Pencil size={14} />
+                                                     </button>
+                                                 </div>
+                                             </div>
+                                             <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                                                 <div 
+                                                     className="h-full bg-teal-500 rounded-full transition-all duration-500"
+                                                     style={{ width: `${((i + 1) / questions.length) * 100}%` }}
+                                                 />
+                                             </div>
                                          </div>
 
                                          {editingQuestionId === q.id ? (

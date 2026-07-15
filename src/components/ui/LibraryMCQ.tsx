@@ -242,16 +242,6 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
               placeholder="Write a Socratic hint that nudges without revealing the answer…"
               className={t.hintTextarea}
             />
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => onGenerateHint?.()}
-                className={t.aiButton}
-              >
-                <Sparkles size={12} />
-                Generate with AI
-              </button>
-            </div>
           </div>
         ) : hint ? (
           /* ── Student consumption mode: toggle button + reveal panel ─────────── */

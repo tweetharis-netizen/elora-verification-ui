@@ -79,7 +79,7 @@ export interface LibraryMCQProps {
 const THEME = {
   teal: {
     optionBase:
-      'border border-slate-200 rounded-xl p-4 mb-3 transition-all cursor-pointer flex items-center gap-3 bg-white hover:border-teal-500',
+      'border border-slate-200 rounded-xl p-4 mb-3 transition-all cursor-pointer flex items-center gap-3 bg-white hover:border-teal-500 hover:bg-slate-50',
     optionSelected:
       'border border-teal-500 bg-teal-50 rounded-xl p-4 mb-3 transition-all cursor-pointer flex items-center gap-3',
     optionCorrect:
@@ -109,7 +109,7 @@ const THEME = {
   },
   purple: {
     optionBase:
-      'border border-slate-200 rounded-xl p-4 mb-3 transition-all cursor-pointer flex items-center gap-3 bg-white hover:border-purple-500',
+      'border border-slate-200 rounded-xl p-4 mb-3 transition-all cursor-pointer flex items-center gap-3 bg-white hover:border-purple-500 hover:bg-slate-50',
     optionSelected:
       'border border-purple-500 bg-purple-50 rounded-xl p-4 mb-3 transition-all cursor-pointer flex items-center gap-3',
     optionCorrect:
@@ -218,9 +218,9 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
             </div>
           </div>
           {progressPercentage !== undefined && (
-            <div className="w-full h-1.5 bg-slate-100 rounded-full mb-6">
+            <div className="w-full h-2 bg-slate-100 rounded-full mb-6">
               <div
-                className={`h-1.5 rounded-full ${accentColor === 'teal' ? 'bg-teal-500' : 'bg-purple-500'}`}
+                className={`h-2 rounded-full ${accentColor === 'teal' ? 'bg-teal-500' : 'bg-purple-500'}`}
                 style={{ width: progressPercentage + '%' }}
               />
             </div>
@@ -230,7 +230,7 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
 
       {/* Question text */}
       {question && (
-        <p className="text-lg font-semibold text-slate-900 mb-6">
+        <p className="text-2xl font-bold text-slate-800 mb-6">
           {question}
         </p>
       )}

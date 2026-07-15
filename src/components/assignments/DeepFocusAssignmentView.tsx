@@ -295,16 +295,6 @@ Student message: "${messageText}"]
 
   return (
     <div className="min-h-screen w-full bg-[#FAF9F6] dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 flex flex-col font-sans relative">
-      {/* Top Tracking Progress Bar */}
-      <div className="absolute top-0 left-0 w-full h-[2px] bg-zinc-200 dark:bg-zinc-800 z-50">
-        <div
-          className="h-full transition-all duration-300 ease-out"
-          style={{
-            width: `${progressPercent}%`,
-            backgroundColor: 'var(--elora-accent)',
-          }}
-        />
-      </div>
 
       {/* Main Split Layout */}
       <div className="flex-1 flex flex-col md:flex-row min-h-0">
@@ -325,7 +315,7 @@ Student message: "${messageText}"]
               disabled={status === 'checked'}
               isAuthoring={false}
               hint={question.hint}
-              className=""
+              className="!px-0 !py-0 !border-0 !bg-transparent !shadow-none"
             />
 
             {status !== 'checked' && (

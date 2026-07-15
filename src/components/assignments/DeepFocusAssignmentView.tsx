@@ -310,68 +310,50 @@ Student message: "${messageText}"]
       <div className="flex-1 flex flex-col md:flex-row min-h-0">
         {/* Left Pane (70% Width) - Active Question */}
         <div className="w-full md:w-[70%] flex flex-col p-8 md:p-12 min-h-0 justify-between">
-          <div className="max-w-3xl w-full mx-auto space-y-8">
-            {/* Header info */}
-            <div className="flex items-center justify-between border-b border-purple-900/5 dark:border-zinc-900 pb-4">
-              <div>
-                <span className="text-[10px] font-bold tracking-widest uppercase text-zinc-400 dark:text-zinc-550 block mb-1">
-                  {gameTitle}
-                </span>
-                <span className="text-xs font-semibold px-2 py-1 rounded-2xl bg-zinc-100 dark:bg-zinc-900 text-zinc-650 dark:text-zinc-350 border border-purple-900/5 dark:border-zinc-800">
-                  {topicLabel}
-                </span>
-              </div>
-              <div className="text-xs font-bold text-zinc-400 dark:text-zinc-500">
-                QUESTION {currentQuestionIndex + 1} OF {totalQuestions}
-              </div>
-            </div>
-
-            {/* Question Text */}
-            <div className="space-y-4">
-              <h2 className="text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 leading-tight">
-                {question.text}
-              </h2>
-            </div>
-
-            <div className="flex justify-end">
-                <button 
-                    onClick={handleCheckWork}
-                    disabled={loading}
-                    className="bg-purple-600 border border-purple-800 text-white px-6 py-2 rounded-none font-medium hover:bg-purple-700 transition-none disabled:opacity-50 flex items-center justify-center"
-                >
-                    {loading ? 'Checking...' : 'Check My Work'}
-                </button>
-            </div>
-
-            {aiFeedback && (
-                <div className="bg-slate-900 border border-slate-700 p-4 text-slate-100 mt-6 rounded-none">
-                    <h3 className="font-bold mb-2">Formative AI Feedback</h3>
-                    <div className="mb-2"><strong>Score:</strong> {aiFeedback.score}</div>
-                    <p className="whitespace-pre-wrap text-sm leading-relaxed">{aiFeedback.ai_feedback}</p>
-                    {aiFeedback.actionable_items && (
-                        <ul className="list-disc pl-5 mt-2 space-y-1 text-sm">
-                            {aiFeedback.actionable_items.map((item: string, i: number) => (
-                                <li key={i}>{item}</li>
-                            ))}
-                        </ul>
-                    )}
-                </div>
-            )}
-
-            {/* Options List — rendered via shared LibraryMCQ (purple student accent) */}
+          <div className="max-w-3xl w-full mx-auto space-y-8">            {/* Options List — rendered via shared LibraryMCQ (purple student accent) */}
             <LibraryMCQ
-              question=""
+              question={question.text}
               options={question.choices}
               onSelect={(idx) => status !== 'checked' && onSelectChoice(idx)}
-              currentStep={question.selectedIndex}
+              selectedIndex={question.selectedIndex}
+              currentStep={currentQuestionIndex + 1}
+              totalSteps={totalQuestions}
+              progressPercentage={progressPercent}
               role="student"
               status={status === 'checked' ? 'checked' : status === 'answering' || question.selectedIndex !== null ? 'answering' : 'idle'}
               correctIndex={question.correctIndex}
               disabled={status === 'checked'}
               isAuthoring={false}
               hint={question.hint}
-              className="!px-0 !border-0 !rounded-none !bg-transparent"
+              className=""
             />
+
+            {status !== 'checked' && (
+              <div className="flex justify-end mt-4">
+                <button 
+                  onClick={handleCheckWork}
+                  disabled={loading}
+                  className="bg-purple-600 hover:bg-purple-700 text-white px-6 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors disabled:opacity-50 flex items-center justify-center shadow-sm"
+                >
+                  {loading ? 'Checking...' : 'Check My Work'}
+                </button>
+              </div>
+            )}
+
+            {aiFeedback && (
+              <div className="bg-slate-50 border border-slate-200 p-4 text-slate-800 mt-6 rounded-xl animate-in fade-in duration-200">
+                <h3 className="font-bold mb-2 text-sm text-slate-900">Formative AI Feedback</h3>
+                <div className="mb-2 text-sm"><strong>Score:</strong> {aiFeedback.score}</div>
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-750">{aiFeedback.ai_feedback}</p>
+                {aiFeedback.actionable_items && (
+                  <ul className="list-disc pl-5 mt-2 space-y-1 text-sm text-slate-600">
+                    {aiFeedback.actionable_items.map((item: string, i: number) => (
+                      <li key={i}>{item}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
 
             {/* Explanation box on checked state */}
             {status === 'checked' && question.explanation && (

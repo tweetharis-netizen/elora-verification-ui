@@ -295,9 +295,9 @@ User request: "${userMsg}"`;
                             const i = activeIndex;
 
                              return (
-                              <div key={q.id} className={`group bg-white border ${activeQuestionId === q.id ? 'border-teal-500 ring-4 ring-teal-500/10' : 'border-slate-200'} rounded-xl shadow-sm p-6 transition-all hover:shadow-md relative overflow-hidden`}>
+                              <div key={q.id} className={`group bg-white border ${activeQuestionId === q.id ? 'border-teal-500 ring-4 ring-teal-500/10' : 'border-slate-200'} rounded-2xl shadow-sm p-6 sm:p-8 transition-all hover:shadow-md relative overflow-hidden`}>
                                  {(isMutatingQuestionId === q.id || isMutatingQuestionId === 'all') && (
-                                     <div className="absolute inset-0 bg-teal-50/50 backdrop-blur-[1px] animate-pulse border-2 border-teal-400 z-10 flex items-center justify-center transition-all rounded-lg">
+                                     <div className="absolute inset-0 bg-teal-50/50 backdrop-blur-[1px] animate-pulse border-2 border-teal-400 z-10 flex items-center justify-center transition-all rounded-2xl">
                                          <div className="flex flex-col items-center gap-3">
                                              <div className="w-10 h-10 rounded-full bg-teal-100 flex items-center justify-center shadow-sm border border-teal-200">
                                                  <Sparkles className="w-5 h-5 text-teal-600" />
@@ -315,7 +315,7 @@ User request: "${userMsg}"`;
                                                      <span className="text-xs font-bold text-slate-400">{Math.round(((i + 1) / questions.length) * 100)}%</span>
                                                      <button 
                                                          onClick={() => setEditingQuestionId(prev => prev === q.id ? null : q.id)}
-                                                         className={`p-1.5 rounded-md transition-colors ${editingQuestionId === q.id ? 'bg-teal-50 text-teal-600' : 'text-slate-300 hover:text-teal-600 hover:bg-slate-50'}`}
+                                                         className={`p-1.5 rounded-lg transition-colors ${editingQuestionId === q.id ? 'bg-teal-50 text-teal-600' : 'text-slate-300 hover:text-teal-600 hover:bg-slate-50'}`}
                                                          title={editingQuestionId === q.id ? "Done Editing" : "Edit Question"}
                                                      >
                                                          <Pencil size={14} />
@@ -356,10 +356,10 @@ User request: "${userMsg}"`;
                                                          return (
                                                              <div 
                                                                  key={optIdx} 
-                                                                 className={`group flex items-center gap-3 mb-3 border rounded-lg p-4 transition-colors ${
+                                                                 className={`group flex items-center gap-3 mb-3 border border-slate-200 rounded-xl p-4 transition-colors ${
                                                                      isCorrect
                                                                          ? 'border-teal-500 bg-teal-50/50 dark:bg-teal-950/20'
-                                                                         : 'border-slate-200 bg-white dark:bg-zinc-900 hover:border-teal-500'
+                                                                         : 'bg-white dark:bg-zinc-900 hover:border-teal-500'
                                                                  }`}
                                                              >
                                                                  <button
@@ -400,7 +400,7 @@ User request: "${userMsg}"`;
                                                      question=""
                                                      options={[]}
                                                      onSelect={() => {}}
-                                                     currentStep={null}
+                                                     selectedIndex={null}
                                                      role="teacher"
                                                      isAuthoring={true}
                                                      hint={q.hint || ''}
@@ -413,7 +413,7 @@ User request: "${userMsg}"`;
                                                  />
 
                                                  {/* Correct Answer badge */}
-                                                 <div className="flex items-center gap-2 bg-emerald-50/50 border border-emerald-100 rounded-lg p-3 text-emerald-800 text-sm font-medium">
+                                                 <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4 mt-4 flex items-center gap-2 text-emerald-700 font-medium text-sm">
                                                      <CheckCircle2 className="text-emerald-600" size={16}/>
                                                      <span>Correct Answer: {q.options ? q.options[q.correctOptionIndex ?? 0] : ''}</span>
                                                  </div>
@@ -438,7 +438,7 @@ User request: "${userMsg}"`;
                                                    question={q.questionText}
                                                    options={q.options || []}
                                                    onSelect={() => {}}
-                                                   currentStep={null}
+                                                   selectedIndex={null}
                                                    role="teacher"
                                                    status="idle"
                                                    isAuthoring={false}

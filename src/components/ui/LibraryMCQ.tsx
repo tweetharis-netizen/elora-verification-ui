@@ -10,7 +10,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useState } from 'react';
-import { Lightbulb, Sparkles } from 'lucide-react';
+import { Lightbulb, Sparkles, Pencil, CheckCircle2 } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -25,7 +25,9 @@ export interface LibraryMCQProps {
   /** Called when the user selects an option (passes the 0-based index) */
   onSelect: (index: number) => void;
   /** Currently selected option index (null = nothing selected) */
-  currentStep: number | null;
+  selectedIndex?: number | null;
+  /** Currently selected option index (fallback for backward compatibility) */
+  currentStep?: number | null;
   /**
    * Role-based accent color.
    * - 'teacher' → Teacher Assignment Studio (Teal)
@@ -63,6 +65,12 @@ export interface LibraryMCQProps {
    * Only fires when isAuthoring=true.
    */
   onGenerateHint?: () => void;
+
+  // ─── Progress Tracking Header ──────────────────────────────────────────────
+  /** Total number of steps / questions in the quiz */
+  totalSteps?: number;
+  /** Current progress percentage */
+  progressPercentage?: number;
 }
 
 // ─── Color Theme Map ──────────────────────────────────────────────────────────
@@ -71,63 +79,63 @@ export interface LibraryMCQProps {
 const THEME = {
   teal: {
     optionBase:
-      'border border-slate-200 rounded-md p-4 mb-3 transition-colors cursor-pointer flex items-center gap-3 bg-white hover:border-teal-500 hover:bg-teal-50/50',
+      'border border-slate-200 rounded-xl p-4 mb-3 transition-all cursor-pointer flex items-center gap-3 bg-white hover:border-teal-500',
     optionSelected:
-      'border border-teal-500 bg-teal-50/50 rounded-md p-4 mb-3 transition-colors cursor-pointer flex items-center gap-3',
+      'border border-teal-500 bg-teal-50 rounded-xl p-4 mb-3 transition-all cursor-pointer flex items-center gap-3',
     optionCorrect:
-      'border border-emerald-500 bg-emerald-50/80 rounded-md p-4 mb-3 transition-colors flex items-center gap-3',
+      'border border-emerald-500 bg-emerald-50 rounded-xl p-4 mb-3 transition-all flex items-center gap-3',
     optionWrong:
-      'border border-red-400 bg-red-50/80 rounded-md p-4 mb-3 transition-colors flex items-center gap-3',
+      'border border-red-400 bg-red-50 rounded-xl p-4 mb-3 transition-all flex items-center gap-3',
     optionDimmed:
-      'border border-slate-200 rounded-md p-4 mb-3 transition-colors flex items-center gap-3 opacity-40',
+      'border border-slate-200 rounded-xl p-4 mb-3 transition-all flex items-center gap-3 opacity-40',
     indicator:
-      'w-5 h-5 rounded-full border-2 border-slate-300 shrink-0 flex items-center justify-center transition-colors',
+      'w-5 h-5 rounded-full border-2 border-slate-300 shrink-0 flex items-center justify-center transition-all',
     indicatorSelected:
-      'w-5 h-5 rounded-full bg-teal-500 border-2 border-teal-500 shrink-0 flex items-center justify-center',
+      'w-5 h-5 rounded-full bg-teal-600 border-2 border-teal-600 shrink-0 flex items-center justify-center transition-all',
     indicatorCorrect:
-      'w-5 h-5 rounded-full bg-emerald-500 border-2 border-emerald-500 shrink-0 flex items-center justify-center',
+      'w-5 h-5 rounded-full bg-emerald-500 border-2 border-emerald-500 shrink-0 flex items-center justify-center transition-all',
     indicatorWrong:
-      'w-5 h-5 rounded-full bg-red-400 border-2 border-red-400 shrink-0 flex items-center justify-center',
+      'w-5 h-5 rounded-full bg-red-400 border-2 border-red-400 shrink-0 flex items-center justify-center transition-all',
     labelSelected: 'font-medium text-sm text-teal-700',
     labelDefault: 'font-medium text-sm text-slate-600',
     hintToggle:
-      'flex items-center gap-1.5 text-sm font-medium text-teal-600 hover:text-teal-700 transition-colors',
+      'flex items-center gap-2 mt-2 text-sm font-medium text-teal-600 hover:text-teal-700 transition-colors',
     hintBox:
-      'mt-2 p-3 bg-teal-50/60 border border-teal-100 rounded-md text-sm text-teal-800 leading-relaxed',
+      'bg-slate-50 border-none rounded-xl p-4 mt-3 text-slate-700 text-sm leading-relaxed',
     hintTextarea:
-      'w-full text-sm text-slate-700 bg-white border border-slate-200 rounded-md p-3 resize-none focus:outline-none focus:ring-2 focus:ring-teal-400/40 focus:border-teal-400 placeholder:text-slate-300 transition-colors',
+      'w-full text-sm text-slate-700 bg-white border border-slate-200 rounded-xl p-3 resize-none focus:outline-none focus:ring-2 focus:ring-teal-400/40 focus:border-teal-400 placeholder:text-slate-300 transition-colors',
     aiButton:
-      'flex items-center gap-1.5 px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-md transition-colors shadow-sm',
+      'flex items-center gap-1.5 px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-xl transition-colors shadow-sm',
   },
   purple: {
     optionBase:
-      'border border-slate-200 rounded-md p-4 mb-3 transition-colors cursor-pointer flex items-center gap-3 bg-white hover:border-purple-500 hover:bg-purple-50/50',
+      'border border-slate-200 rounded-xl p-4 mb-3 transition-all cursor-pointer flex items-center gap-3 bg-white hover:border-purple-500',
     optionSelected:
-      'border border-purple-500 bg-purple-50/50 rounded-md p-4 mb-3 transition-colors cursor-pointer flex items-center gap-3',
+      'border border-purple-500 bg-purple-50 rounded-xl p-4 mb-3 transition-all cursor-pointer flex items-center gap-3',
     optionCorrect:
-      'border border-emerald-500 bg-emerald-50/80 rounded-md p-4 mb-3 transition-colors flex items-center gap-3',
+      'border border-emerald-500 bg-emerald-50 rounded-xl p-4 mb-3 transition-all flex items-center gap-3',
     optionWrong:
-      'border border-red-400 bg-red-50/80 rounded-md p-4 mb-3 transition-colors flex items-center gap-3',
+      'border border-red-400 bg-red-50 rounded-xl p-4 mb-3 transition-all flex items-center gap-3',
     optionDimmed:
-      'border border-slate-200 rounded-md p-4 mb-3 transition-colors flex items-center gap-3 opacity-40',
+      'border border-slate-200 rounded-xl p-4 mb-3 transition-all flex items-center gap-3 opacity-40',
     indicator:
-      'w-5 h-5 rounded-full border-2 border-slate-300 shrink-0 flex items-center justify-center transition-colors',
+      'w-5 h-5 rounded-full border-2 border-slate-300 shrink-0 flex items-center justify-center transition-all',
     indicatorSelected:
-      'w-5 h-5 rounded-full bg-purple-500 border-2 border-purple-500 shrink-0 flex items-center justify-center',
+      'w-5 h-5 rounded-full bg-purple-600 border-2 border-purple-600 shrink-0 flex items-center justify-center transition-all',
     indicatorCorrect:
-      'w-5 h-5 rounded-full bg-emerald-500 border-2 border-emerald-500 shrink-0 flex items-center justify-center',
+      'w-5 h-5 rounded-full bg-emerald-500 border-2 border-emerald-500 shrink-0 flex items-center justify-center transition-all',
     indicatorWrong:
-      'w-5 h-5 rounded-full bg-red-400 border-2 border-red-400 shrink-0 flex items-center justify-center',
+      'w-5 h-5 rounded-full bg-red-400 border-2 border-red-400 shrink-0 flex items-center justify-center transition-all',
     labelSelected: 'font-medium text-sm text-purple-700',
     labelDefault: 'font-medium text-sm text-slate-600',
     hintToggle:
-      'flex items-center gap-1.5 text-sm font-medium text-purple-600 hover:text-purple-700 transition-colors',
+      'flex items-center gap-2 mt-2 text-sm font-medium text-purple-600 hover:text-purple-700 transition-colors',
     hintBox:
-      'mt-2 p-3 bg-purple-50/60 border border-purple-100 rounded-md text-sm text-purple-900 leading-relaxed',
+      'bg-slate-50 border-none rounded-xl p-4 mt-3 text-slate-700 text-sm leading-relaxed',
     hintTextarea:
-      'w-full text-sm text-slate-700 bg-white border border-slate-200 rounded-md p-3 resize-none focus:outline-none focus:ring-2 focus:ring-purple-400/40 focus:border-purple-400 placeholder:text-slate-300 transition-colors',
+      'w-full text-sm text-slate-700 bg-white border border-slate-200 rounded-xl p-3 resize-none focus:outline-none focus:ring-2 focus:ring-purple-400/40 focus:border-purple-400 placeholder:text-slate-300 transition-colors',
     aiButton:
-      'flex items-center gap-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold rounded-md transition-colors shadow-sm',
+      'flex items-center gap-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold rounded-xl transition-colors shadow-sm',
   },
 } as const;
 
@@ -137,6 +145,7 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
   question,
   options,
   onSelect,
+  selectedIndex,
   currentStep,
   role = 'student',
   status = 'idle',
@@ -147,10 +156,15 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
   hint = '',
   onHintChange,
   onGenerateHint,
+  totalSteps,
+  progressPercentage,
 }) => {
   const accentColor = role === 'teacher' ? 'teal' : 'purple';
   const t = THEME[accentColor];
   const isChecked = status === 'checked';
+
+  // Fallback for backwards compatibility if totalSteps is not present
+  const activeSelectedIndex = selectedIndex !== undefined ? selectedIndex : (totalSteps === undefined ? currentStep : null);
 
   // Student-side local reveal toggle
   const [hintRevealed, setHintRevealed] = useState(false);
@@ -160,36 +174,63 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
   const resolveOptionClass = (idx: number): string => {
     if (isChecked) {
       if (idx === correctIndex) return t.optionCorrect;
-      if (idx === currentStep && idx !== correctIndex) return t.optionWrong;
+      if (idx === activeSelectedIndex && idx !== correctIndex) return t.optionWrong;
       return t.optionDimmed;
     }
-    if (currentStep === idx) return t.optionSelected;
+    if (activeSelectedIndex === idx) return t.optionSelected;
     return t.optionBase;
   };
 
   const resolveIndicatorClass = (idx: number): string => {
     if (isChecked) {
       if (idx === correctIndex) return t.indicatorCorrect;
-      if (idx === currentStep && idx !== correctIndex) return t.indicatorWrong;
+      if (idx === activeSelectedIndex && idx !== correctIndex) return t.indicatorWrong;
       return t.indicator;
     }
-    if (currentStep === idx) return t.indicatorSelected;
+    if (activeSelectedIndex === idx) return t.indicatorSelected;
     return t.indicator;
   };
 
   const showDot = (idx: number): boolean => {
     if (isChecked)
-      return idx === correctIndex || (idx === currentStep && idx !== correctIndex);
-    return currentStep === idx;
+      return idx === correctIndex || (idx === activeSelectedIndex && idx !== correctIndex);
+    return activeSelectedIndex === idx;
   };
 
   // ─── Render ──────────────────────────────────────────────────────────────────
 
   return (
-    <div className={`bg-white border border-slate-200 rounded-xl shadow-sm p-6 ${className}`}>
-      {/* Question stem — only rendered when non-empty (parent may handle display) */}
+    <div className={`bg-white border border-slate-200 rounded-2xl shadow-sm p-6 sm:p-8 ${className}`}>
+      {/* Header & Progress Bar */}
+      {totalSteps !== undefined && currentStep !== undefined && (
+        <>
+          <div className="flex justify-between items-center mb-2">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+              QUESTION {currentStep} OF {totalSteps}
+            </span>
+            <div className="flex items-center gap-1.5">
+              {progressPercentage !== undefined && (
+                <span className="text-xs font-bold text-slate-400">
+                  {progressPercentage}%
+                </span>
+              )}
+              {isAuthoring && <Pencil size={14} className="text-slate-400" />}
+            </div>
+          </div>
+          {progressPercentage !== undefined && (
+            <div className="w-full h-1.5 bg-slate-100 rounded-full mb-6">
+              <div
+                className={`h-1.5 rounded-full ${accentColor === 'teal' ? 'bg-teal-500' : 'bg-purple-500'}`}
+                style={{ width: progressPercentage + '%' }}
+              />
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Question text */}
       {question && (
-        <p className="text-base font-semibold text-slate-900 leading-relaxed mb-5">
+        <p className="text-lg font-semibold text-slate-900 mb-6">
           {question}
         </p>
       )}
@@ -200,7 +241,7 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
           <button
             key={idx}
             role="radio"
-            aria-checked={currentStep === idx}
+            aria-checked={activeSelectedIndex === idx}
             onClick={() => !disabled && !isChecked && onSelect(idx)}
             disabled={disabled || isChecked}
             className={`w-full text-left ${resolveOptionClass(idx)}`}
@@ -215,7 +256,7 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
             {/* Option text */}
             <span
               className={
-                currentStep === idx && !isChecked
+                activeSelectedIndex === idx && !isChecked
                   ? t.labelSelected
                   : t.labelDefault
               }
@@ -262,6 +303,14 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
           </div>
         ) : null /* no hint available in student mode — render nothing */}
       </div>
+
+      {/* Correct Answer Box */}
+      {isChecked && correctIndex !== undefined && (
+        <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4 mt-4 flex items-center gap-2 text-emerald-700 font-medium">
+          <CheckCircle2 className="text-emerald-600" size={16} />
+          <span>Correct Answer: {options[correctIndex]}</span>
+        </div>
+      )}
     </div>
   );
 };

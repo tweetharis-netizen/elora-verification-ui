@@ -364,7 +364,7 @@ Student message: "${messageText}"]
               options={question.choices}
               onSelect={(idx) => status !== 'checked' && onSelectChoice(idx)}
               currentStep={question.selectedIndex}
-              accentColor="purple"
+              role="student"
               status={status === 'checked' ? 'checked' : status === 'answering' || question.selectedIndex !== null ? 'answering' : 'idle'}
               correctIndex={question.correctIndex}
               disabled={status === 'checked'}

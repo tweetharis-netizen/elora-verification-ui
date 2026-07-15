@@ -293,8 +293,8 @@ User request: "${userMsg}"`;
                             if (!q) return null;
                             const i = activeIndex;
 
-                            return (
-                             <div key={q.id} className={`group bg-white dark:bg-zinc-900 rounded-lg shadow-sm border ${activeQuestionId === q.id ? 'border-teal-500 ring-4 ring-teal-500/10' : 'border-slate-200 dark:border-zinc-800'} p-6 md:p-8 transition-all hover:shadow-md hover:border-slate-300 relative overflow-hidden`}>
+                             return (
+                              <div key={q.id} className={`group bg-white border ${activeQuestionId === q.id ? 'border-teal-500 ring-4 ring-teal-500/10' : 'border-slate-200'} rounded-xl shadow-sm p-6 transition-all hover:shadow-md relative overflow-hidden`}>
                                  {(isMutatingQuestionId === q.id || isMutatingQuestionId === 'all') && (
                                      <div className="absolute inset-0 bg-teal-50/50 backdrop-blur-[1px] animate-pulse border-2 border-teal-400 z-10 flex items-center justify-center transition-all rounded-lg">
                                          <div className="flex flex-col items-center gap-3">
@@ -380,7 +380,7 @@ User request: "${userMsg}"`;
                                                      options={[]}
                                                      onSelect={() => {}}
                                                      currentStep={null}
-                                                     accentColor="teal"
+                                                     role="teacher"
                                                      isAuthoring={true}
                                                      hint={q.hint || ''}
                                                      onHintChange={(val) => handleQuestionChange(q.id, 'hint', val)}

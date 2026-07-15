@@ -28,10 +28,10 @@ export interface LibraryMCQProps {
   currentStep: number | null;
   /**
    * Role-based accent color.
-   * - 'teal'   → Teacher Assignment Studio
-   * - 'purple' → Student Deep-Focus View
+   * - 'teacher' → Teacher Assignment Studio (Teal)
+   * - 'student' → Student Deep-Focus View (Purple)
    */
-  accentColor?: LibraryMCQAccentColor;
+  role?: 'teacher' | 'student';
   /**
    * When 'checked', the component shows correct / incorrect highlight states.
    * Requires correctIndex to also be passed.
@@ -89,7 +89,7 @@ const THEME = {
     indicatorWrong:
       'w-5 h-5 rounded-full bg-red-400 border-2 border-red-400 shrink-0 flex items-center justify-center',
     labelSelected: 'font-medium text-sm text-teal-700',
-    labelDefault: 'font-medium text-sm text-slate-700',
+    labelDefault: 'font-medium text-sm text-slate-600',
     hintToggle:
       'flex items-center gap-1.5 text-sm font-medium text-teal-600 hover:text-teal-700 transition-colors',
     hintBox:
@@ -119,7 +119,7 @@ const THEME = {
     indicatorWrong:
       'w-5 h-5 rounded-full bg-red-400 border-2 border-red-400 shrink-0 flex items-center justify-center',
     labelSelected: 'font-medium text-sm text-purple-700',
-    labelDefault: 'font-medium text-sm text-slate-700',
+    labelDefault: 'font-medium text-sm text-slate-600',
     hintToggle:
       'flex items-center gap-1.5 text-sm font-medium text-purple-600 hover:text-purple-700 transition-colors',
     hintBox:
@@ -138,7 +138,7 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
   options,
   onSelect,
   currentStep,
-  accentColor = 'purple',
+  role = 'student',
   status = 'idle',
   correctIndex,
   disabled = false,
@@ -148,6 +148,7 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
   onHintChange,
   onGenerateHint,
 }) => {
+  const accentColor = role === 'teacher' ? 'teal' : 'purple';
   const t = THEME[accentColor];
   const isChecked = status === 'checked';
 
@@ -185,10 +186,10 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
   // ─── Render ──────────────────────────────────────────────────────────────────
 
   return (
-    <div className={`bg-white border border-slate-200 rounded-lg p-6 ${className}`}>
+    <div className={`bg-white border border-slate-200 rounded-xl shadow-sm p-6 ${className}`}>
       {/* Question stem — only rendered when non-empty (parent may handle display) */}
       {question && (
-        <p className="text-base font-semibold text-slate-800 leading-relaxed mb-5">
+        <p className="text-base font-semibold text-slate-900 leading-relaxed mb-5">
           {question}
         </p>
       )}

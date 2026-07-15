@@ -891,6 +891,14 @@ export default function App() {
               <Route path="docs" element={<DocsPage />} />
             </Route>
             <Route path="play/:packId" element={<StudentGamePage />} />
+            <Route
+              path="assignments/:id"
+              element={
+                <ProtectedRoute allowedRoles={['teacher', 'student']}>
+                  <StudentGamePage />
+                </ProtectedRoute>
+              }
+            />
           </Route>
 
           <Route path="/parent" element={<ProtectedRoute allowedRole="parent" />}>

@@ -6,6 +6,7 @@ import type { GeneratedQuestion } from '../../services/assignmentGenerator';
 import { callEloraCopilot } from '../../lib/api/eloraCopilotClient';
 import * as dataService from '../../services/dataService';
 import { useAuth } from '../../auth/AuthContext';
+import { LibraryMCQ } from '../ui/LibraryMCQ';
 
 interface AssignmentCanvasProps {
     intent: string;
@@ -305,7 +306,17 @@ User request: "${userMsg}"`;
                                         
                                         {q.type === 'multiple_choice' ? (
                                             <div className="mt-5">
-                                                <div className="space-y-0">
+                                                {/* LibraryMCQ: shared visual layer with Teal teacher accent */}
+                                                <LibraryMCQ
+                                                    question=""
+                                                    options={(q.options || ['', '', '', ''])}
+                                                    onSelect={(optIdx) => handleQuestionChange(q.id, 'correctOptionIndex', optIdx)}
+                                                    currentStep={q.correctOptionIndex ?? null}
+                                                    accentColor="teal"
+                                                    className="!p-0 !border-0 !rounded-none !bg-transparent"
+                                                />
+                                                {/* Editable option text inputs overlay — authoring mode */}
+                                                <div className="space-y-0 -mt-4">
                                                     {(q.options || ['', '', '', '']).map((opt, optIdx) => (
                                                         <div key={optIdx} className="group flex items-center gap-3 mb-2 border-slate-200 border bg-white rounded-lg p-3 hover:border-teal-500 transition-colors cursor-pointer">
                                                             <button

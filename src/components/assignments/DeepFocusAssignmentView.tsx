@@ -3,6 +3,7 @@ import { ChevronRight, ArrowRight, LogOut, Sparkles, Send, Loader2 } from 'lucid
 import { askElora } from '../../services/askElora';
 import { ThreadContext } from '../Copilot/CopilotShared';
 import { useToast } from '../ui/Toast';
+import { LibraryMCQ } from '../ui/LibraryMCQ';
 
 export interface DeepFocusAssignmentViewProps {
   gameTitle: string;
@@ -356,52 +357,18 @@ Student message: "${messageText}"]
                 </div>
             )}
 
-            {/* Options List */}
-            <div className="space-y-3">
-              {question.choices.map((choice, idx) => {
-                const isSelected = question.selectedIndex === idx;
-                const isCorrect = status === 'checked' && idx === question.correctIndex;
-                const isWrongSelected = status === 'checked' && isSelected && idx !== question.correctIndex;
-
-                let cardClass = "p-5 rounded-2xl border-2 border-gray-100 bg-white hover:border-violet-200 hover:bg-violet-50/50 transition-all duration-300 ease-out cursor-pointer flex items-center gap-4 text-zinc-800 dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-200";
-                let indicatorClass = "w-5 h-5 rounded-full border-2 border-gray-300 dark:border-zinc-700 shrink-0 transition-colors flex items-center justify-center";
-                let indicatorInner = null;
-
-                if (status === 'checked') {
-                  if (isCorrect) {
-                    cardClass = "p-5 rounded-2xl border-2 border-green-500/50 bg-green-50/80 dark:bg-green-500/10 text-green-800 dark:text-green-300 flex items-center gap-4 transition-all duration-300 ease-out";
-                    indicatorClass = "w-5 h-5 rounded-full bg-green-500 border-2 border-green-500 shrink-0 flex items-center justify-center";
-                    indicatorInner = <div className="w-2 h-2 rounded-full bg-white" />;
-                  } else if (isWrongSelected) {
-                    cardClass = "p-5 rounded-2xl border-2 border-red-500/50 bg-red-50/80 dark:bg-red-500/10 text-red-800 dark:text-red-300 flex items-center gap-4 transition-all duration-300 ease-out";
-                    indicatorClass = "w-5 h-5 rounded-full bg-red-500 border-2 border-red-500 shrink-0 flex items-center justify-center";
-                    indicatorInner = <div className="w-2 h-2 rounded-full bg-white" />;
-                  } else {
-                    cardClass = "p-5 rounded-2xl border-2 border-gray-100 bg-white/40 dark:bg-zinc-900/40 opacity-50 text-zinc-400 flex items-center gap-4 transition-all duration-300 ease-out";
-                    indicatorClass = "w-5 h-5 rounded-full border-2 border-gray-300 dark:border-zinc-700 shrink-0 flex items-center justify-center opacity-50";
-                  }
-                } else if (isSelected) {
-                  // Active styling
-                  cardClass = "p-5 rounded-2xl border-2 border-violet-500 bg-violet-50/80 dark:bg-violet-900/20 shadow-[0_0_15px_rgba(139,92,246,0.1)] text-zinc-800 dark:text-zinc-200 flex items-center gap-4 transition-all duration-300 ease-out cursor-pointer";
-                  indicatorClass = "w-5 h-5 rounded-full bg-violet-500 border-2 border-violet-500 shrink-0 flex items-center justify-center";
-                  indicatorInner = <div className="w-2 h-2 rounded-full bg-white" />;
-                }
-
-                return (
-                  <button
-                    key={idx}
-                    onClick={() => status !== 'checked' && onSelectChoice(idx)}
-                    disabled={status === 'checked'}
-                    className={`w-full text-left ${cardClass}`}
-                  >
-                    <div className={indicatorClass}>
-                        {indicatorInner}
-                    </div>
-                    <span className="font-medium text-sm leading-relaxed">{choice}</span>
-                  </button>
-                );
-              })}
-            </div>
+            {/* Options List — rendered via shared LibraryMCQ (purple student accent) */}
+            <LibraryMCQ
+              question=""
+              options={question.choices}
+              onSelect={(idx) => status !== 'checked' && onSelectChoice(idx)}
+              currentStep={question.selectedIndex}
+              accentColor="purple"
+              status={status === 'checked' ? 'checked' : status === 'answering' || question.selectedIndex !== null ? 'answering' : 'idle'}
+              correctIndex={question.correctIndex}
+              disabled={status === 'checked'}
+              className="!px-0 !border-0 !rounded-none !bg-transparent"
+            />
 
             {/* Explanation box on checked state */}
             {status === 'checked' && question.explanation && (

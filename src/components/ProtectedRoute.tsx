@@ -15,9 +15,10 @@ import { useState, useEffect } from 'react';
 interface ProtectedRouteProps {
     children?: React.ReactNode;
     allowedRole?: UserRole;
+    allowedRoles?: UserRole[];
 }
 
-export default function ProtectedRoute({ children, allowedRole }: ProtectedRouteProps) {
+export default function ProtectedRoute({ children, allowedRole, allowedRoles }: ProtectedRouteProps) {
     // PITCH BYPASS: Let the user through if the local override is set
     if (localStorage.getItem('elora_auth_bypass') === 'true') {
         if (children) return <>{children}</>;
@@ -50,19 +51,26 @@ export default function ProtectedRoute({ children, allowedRole }: ProtectedRoute
         return <Navigate to="/" replace />;
     }
 
-    if (allowedRole && role !== allowedRole) {
-        // Unauthorized role for this route -> send to their correct dashboard
-        const allowedRoles = ['student', 'teacher', 'parent'];
-        const isAllowed = allowedRoles.includes(role || '');
+    // Determine if the current role is permitted (supports both single allowedRole and allowedRoles array)
+    const permittedRoles: UserRole[] = allowedRoles
+        ? allowedRoles
+        : allowedRole
+        ? [allowedRole]
+        : [];
 
-        if (isVerified && !isAllowed) {
+    if (permittedRoles.length > 0 && !permittedRoles.includes(role as UserRole)) {
+        // Unauthorized role for this route -> send to their correct dashboard
+        const knownRoles = ['student', 'teacher', 'parent'];
+        const isKnownRole = knownRoles.includes(role || '');
+
+        if (isVerified && !isKnownRole) {
             return <Navigate to="/login" replace />;
         }
 
-        if (isAllowed) {
+        if (isKnownRole) {
             return <Navigate to={`/${role}/dashboard`} replace />;
         }
-        
+
         return <Navigate to="/" replace />;
     }
 

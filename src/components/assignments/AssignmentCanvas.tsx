@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Sparkles, ArrowLeft, Send, Play, Type, Settings2, GripVertical, CheckCircle2, ChevronRight, Check } from 'lucide-react';
+import { Sparkles, ArrowLeft, Send, Play, Type, Settings2, GripVertical, CheckCircle2, ChevronRight, Check, Pencil } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import TextareaAutosize from 'react-textarea-autosize';
 import type { GeneratedQuestion } from '../../services/assignmentGenerator';
@@ -33,6 +33,7 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     const [messages, setMessages] = useState<{ role: 'user' | 'assistant', content: string, options?: string[] }[]>([]);
     const [input, setInput] = useState('');
     const [isTyping, setIsTyping] = useState(false);
+    const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
     const { currentUser } = useAuth();
@@ -310,8 +311,18 @@ User request: "${userMsg}"`;
                                          <div className="flex items-center gap-2">
                                              <span className="bg-teal-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shadow-sm">{i + 1}</span>
                                              <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest bg-zinc-100 dark:bg-zinc-800 rounded-full px-3 py-1">Question {i + 1} of {questions.length}</span>
+                                             <button 
+                                                onClick={() => setEditingQuestionId(prev => prev === q.id ? null : q.id)}
+                                                className={`ml-auto p-1.5 rounded-md transition-colors ${editingQuestionId === q.id ? 'bg-teal-50 text-teal-600' : 'text-slate-400 hover:text-teal-600 hover:bg-slate-50'}`}
+                                                title={editingQuestionId === q.id ? "Done Editing" : "Edit Question"}
+                                             >
+                                                <Pencil size={16} />
+                                             </button>
                                          </div>
-                                         <TextareaAutosize
+
+                                         {editingQuestionId === q.id ? (
+                                           <div className="space-y-5 animate-in fade-in duration-200">
+                                             <TextareaAutosize
                                              value={q.questionText}
                                              onChange={(e) => handleQuestionChange(q.id, 'questionText', e.target.value)}
                                              onFocus={() => setActiveQuestionId(q.id)}
@@ -409,6 +420,42 @@ User request: "${userMsg}"`;
                                             </div>
                                         )}
                                     </div>
+                                 ) : (
+                                   <div className="animate-in fade-in duration-200 mt-2">
+                                       {q.type === 'multiple_choice' ? (
+                                           <div>
+                                               <LibraryMCQ
+                                                   question={q.questionText}
+                                                   options={q.options || []}
+                                                   onSelect={() => {}}
+                                                   currentStep={null}
+                                                   role="teacher"
+                                                   status="idle"
+                                                   isAuthoring={false}
+                                                   hint={q.hint || ''}
+                                                   className="!px-0 !py-0 !border-0 !rounded-none !bg-transparent shadow-none"
+                                               />
+                                               <div className="mt-4 flex items-center gap-2 bg-emerald-50/50 border border-emerald-100 rounded-lg p-3 text-emerald-800 text-sm font-medium">
+                                                   <CheckCircle2 className="text-emerald-600" size={16}/>
+                                                   <span>Correct Answer: {q.options ? q.options[q.correctOptionIndex ?? 0] : ''}</span>
+                                               </div>
+                                           </div>
+                                       ) : (
+                                           <div>
+                                               <p className="text-base font-semibold text-slate-900 leading-relaxed mb-5">
+                                                   {q.questionText}
+                                               </p>
+                                               <div className="mt-4 p-4 rounded-lg bg-slate-50 border border-slate-100">
+                                                   <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Model Response / Key</h4>
+                                                   <div className="text-sm text-slate-600 leading-relaxed whitespace-pre-line">
+                                                       {(q.rubric || q.rubricCriteria || '').replace(/\*\*/g, '').trim()}
+                                                   </div>
+                                               </div>
+                                           </div>
+                                       )}
+                                   </div>
+                                 )}
+                                    </div>
                                 </div>
                             </div>
                             );
@@ -433,10 +480,11 @@ User request: "${userMsg}"`;
                         
                         <button 
                             onClick={() => {
+                                const newId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).substr(2, 9);
                                 setQuestions(prev => [
                                     ...prev, 
                                     {
-                                        id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).substr(2, 9),
+                                        id: newId,
                                         type: 'multiple_choice',
                                         questionText: '',
                                         rubricCriteria: '',
@@ -445,6 +493,7 @@ User request: "${userMsg}"`;
                                     }
                                 ]);
                                 setCurrentQuestionIndex(questions.length);
+                                setEditingQuestionId(newId);
                             }}
                             className="w-full py-4 border-2 border-dashed border-slate-200 rounded-2xl text-sm font-semibold text-slate-400 hover:text-teal-600 hover:border-teal-200 hover:bg-teal-50/50 transition-colors flex items-center justify-center gap-2">
                             <Type size={16} />

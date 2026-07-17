@@ -8,10 +8,10 @@ export async function evaluateSubmission(rubric: string, content: string, isForm
 
     const ai = new GoogleGenAI({ apiKey });
     
-    const systemInstruction = `You are an expert tutor. Grade the following submission based on this rubric: [${rubric}]. Provide a JSON object with: { "score": number | null, "feedback": "string", "actionable_items": ["string"] }.
+    const systemInstruction = `You are an expert semantic evaluator. Compare the Student Answer to the Target Concept (rubric: [${rubric}]). Do NOT require exact keyword matches. Evaluate based on conceptual understanding and accuracy. You may award partial credit (0 to 100). You must return ONLY raw JSON: { "score": <number>, "feedback": "<direct, constructive explanation of the score>", "actionable_items": ["<string>"] }.
 ${isFormative 
     ? 'Since this is a formative check, focus strictly on constructive critique, hints, and actionable items. Do NOT provide a final score (set score to null).'
-    : 'Since this is a summative evaluation, provide a final score (0-100) and general feedback.'
+    : 'Since this is a summative evaluation, provide a final score (0-100) based on semantic understanding, and general feedback.'
 }`;
 
     const prompt = `Submission content:\n\n${content}`;

@@ -53,6 +53,7 @@ import { useSidebarState } from '../hooks/useSidebarState';
 import { DemoBanner } from '../components/DemoBanner';
 import { AssignmentRowBase } from '../components/assignments/AssignmentRowBase';
 import { AssignmentFilterBar, StatusFilterOption, TypeFilterOption } from '../components/assignments/AssignmentFilterBar';
+import { SubmissionReviewModal } from '../components/assignments/SubmissionReviewModal';
 import { useAuthGate } from '../hooks/useAuthGate';
 import { AuthGateModal } from '../components/auth/AuthGateModal';
 import { AuthGate } from '../components/auth/AuthGate';
@@ -837,6 +838,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
     // ── Targeted Practice flow (Milestone 2) ──
     const [insightAssignModalOpen, setInsightAssignModalOpen] = useState(false);
+    const [reviewModalData, setReviewModalData] = useState<{assignmentId: string, studentId: string, studentName: string} | null>(null);
     const [insightToAssign, setInsightToAssign] = useState<dataService.TeacherInsight | null>(null);
     const [insightGeneratedPack, setInsightGeneratedPack] = useState<dataService.GamePack | null>(null);
     const [insightGenerating, setInsightGenerating] = useState(false);
@@ -1651,7 +1653,15 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                         : null;
                                                     const isReview = authScore !== null && authScore < 75;
                                                     return (
-                                                    <tr key={student.studentId} className="hover:bg-slate-50 transition-colors">
+                                                    <tr key={student.studentId} className="hover:bg-slate-50 transition-colors cursor-pointer" onClick={() => {
+                                                        if (assignmentResults && assignmentResults.assignment) {
+                                                            setReviewModalData({
+                                                                assignmentId: assignmentResults.assignment.id,
+                                                                studentId: student.studentId,
+                                                                studentName: student.studentName
+                                                            });
+                                                        }
+                                                    }}>
                                                         <td className="px-6 py-4">
                                                             <div className="font-semibold text-slate-900 truncate">{student.studentName}</div>
                                                         </td>

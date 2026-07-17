@@ -39,6 +39,37 @@ router.post('/', async (req, res) => {
     }
 });
 
+// GET /assignment/:assignmentId/student/:studentId - Fetch a specific student's submission with evaluation
+router.get('/assignment/:assignmentId/student/:studentId', async (req, res) => {
+    try {
+        const { assignmentId, studentId } = req.params;
+        const submission = await db.get(
+            `SELECT * FROM submissions WHERE assignment_id = ? AND student_id = ?`,
+            assignmentId, studentId
+        );
+        
+        if (!submission) {
+            return res.status(404).json({ error: 'Submission not found' });
+        }
+
+        const assignment = await db.get(`SELECT questions FROM assignments WHERE id = ?`, assignmentId);
+        
+        const evaluation = await db.get(
+            `SELECT * FROM evaluations WHERE submission_id = ? ORDER BY created_at DESC LIMIT 1`,
+            submission.id
+        );
+
+        res.json({
+            submission,
+            questions: assignment?.questions ? JSON.parse(assignment.questions) : [],
+            evaluation: evaluation || null
+        });
+    } catch (error: any) {
+        console.error('Error fetching submission detail:', error);
+        res.status(500).json({ error: 'Failed to fetch submission detail' });
+    }
+});
+
 // GET /assignment/:assignmentId - Fetch all submissions for an assignment
 router.get('/assignment/:assignmentId', async (req, res) => {
     try {

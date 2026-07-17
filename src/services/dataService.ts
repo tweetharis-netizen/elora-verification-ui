@@ -1104,6 +1104,14 @@ export const getTeacherInsights = async (): Promise<TeacherInsight[]> => {
     return combined;
 };
 
+export const getSubmissionDetail = async (assignmentId: string, studentId: string) => {
+    const response = await fetch(`/api/submissions/assignment/${assignmentId}/student/${studentId}`);
+    if (!response.ok) {
+        throw new Error('Failed to fetch submission detail');
+    }
+    return response.json();
+};
+
 // ── Notifications API ────────────────────────────────────────────────────────
 
 export type NotificationEventType =

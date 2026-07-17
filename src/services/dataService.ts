@@ -1385,24 +1385,15 @@ const fallbackGamePacks: Record<string, GamePack> = {
 };
 
 export const getGamePackById = async (id: string): Promise<GamePack> => {
-    // Try to fetch from backend, fallback to in-memory map or throw
-    try {
-        const response = await fetch(`${API_BASE}/game-packs/${id}`, {
-            headers: authHeaders(),
-        });
-        if (response.ok) {
-            return response.json();
-        }
-    } catch {
-        // Backend might not have this endpoint yet, swallow and fallback
+    const response = await fetch(`${API_BASE}/assignments/${id}`, {
+        headers: authHeaders(),
+    });
+    
+    if (!response.ok) {
+        throw new Error(`Assignment with ID "${id}" not found.`);
     }
-
-    const pack = fallbackGamePacks[id];
-    if (pack) {
-        return Promise.resolve(pack);
-    }
-
-    return Promise.reject(new Error(`Game pack with ID "${id}" not found.`));
+    
+    return response.json();
 }
 
 export const generateGamePack = async (params: {

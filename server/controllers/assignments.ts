@@ -858,6 +858,43 @@ export const getStudentAssignments = async (req: AuthRequest, res: Response) => 
   });
 };
 
+export const getAssignmentById = async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const assignment = await sqliteDb.prepare(`SELECT * FROM assignments WHERE id = ?`).get(id) as any;
+    
+    if (!assignment) {
+      return res.status(404).json({ error: 'Assignment not found' });
+    }
+    
+    let parsedQuestions = [];
+    try {
+      parsedQuestions = typeof assignment.questions === 'string' ? JSON.parse(assignment.questions) : (assignment.questions || []);
+    } catch (e) {
+      console.error('Failed to parse questions for assignment', id, e);
+    }
+    
+    res.json({
+      id: assignment.id,
+      title: assignment.title,
+      description: assignment.description,
+      questions: parsedQuestions,
+      classroomId: assignment.class_id,
+      teacherId: assignment.teacher_id,
+      gamePackId: assignment.game_pack_id,
+      subject: assignment.subject,
+      level: assignment.level,
+      estimatedDurationMinutes: assignment.estimated_duration_minutes,
+      sourceMaterial: assignment.source_material,
+      dueDate: assignment.due_date,
+      status: assignment.status,
+    });
+  } catch (error) {
+    console.error('[DB] Error fetching assignment by ID:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
 export const getAssignmentResults = (req: AuthRequest, res: Response) => {
     const teacherId = req.user!.id;
     const assignmentId = req.params.id;

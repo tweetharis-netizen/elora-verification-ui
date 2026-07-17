@@ -340,7 +340,7 @@ Student message: "${messageText}"]
         {/* Left: Mission Briefing */}
         <div className="w-1/3 bg-slate-50/50 border-r border-slate-200 p-8 overflow-y-auto shrink-0">
           <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Mission Briefing</h3>
-          <p className="text-slate-700 leading-relaxed text-sm">{description || topicLabel}</p>
+          <p className="text-slate-700 leading-relaxed text-sm">{description || 'No briefing provided.'}</p>
           <div className="mt-8 p-5 border rounded-2xl bg-[#68507B]/5 border-[#68507B]/10">
             <h4 className="font-semibold mb-3 flex items-center gap-2 text-sm text-[#68507B]">
               <Sparkles className="w-4 h-4 text-[#68507B]" /> Reward Criteria

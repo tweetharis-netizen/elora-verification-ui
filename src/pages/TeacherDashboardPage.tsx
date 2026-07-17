@@ -54,6 +54,10 @@ import { DemoBanner } from '../components/DemoBanner';
 import { AssignmentRowBase } from '../components/assignments/AssignmentRowBase';
 import { AssignmentFilterBar, StatusFilterOption, TypeFilterOption } from '../components/assignments/AssignmentFilterBar';
 import { SubmissionReviewModal } from '../components/assignments/SubmissionReviewModal';
+import { TeacherMetricsCards } from '../components/dashboard/teacher/TeacherMetricsCards';
+import { UpcomingAssignmentsTable } from '../components/dashboard/teacher/UpcomingAssignmentsTable';
+import { StudentPerformanceTable } from '../components/dashboard/teacher/StudentPerformanceTable';
+import { StatusBadge } from '../components/ui/StatusBadge';
 import { useAuthGate } from '../hooks/useAuthGate';
 import { AuthGateModal } from '../components/auth/AuthGateModal';
 import { AuthGate } from '../components/auth/AuthGate';
@@ -218,42 +222,7 @@ const StatCard = ({
     );
 };
 
-type StatusBadgeTone = 'neutral' | 'success' | 'warning' | 'danger';
-
-const StatusBadge = ({ status, tone }: { status?: string | null; tone?: StatusBadgeTone }) => {
-    let resolvedTone: StatusBadgeTone = tone ?? 'neutral';
-    let icon = null;
-    const displayStatus = (status ?? 'Unknown').toString();
-
-    const lower = displayStatus.toLowerCase();
-
-    if (!tone && (lower.includes('completed') || lower.includes('done') || lower.includes('success'))) {
-        resolvedTone = 'success';
-        icon = <CheckCircle2 size={12} className="shrink-0" />;
-    } else if (!tone && (lower.includes('attention') || lower.includes('warning') || lower.includes('overdue') || lower.includes('due soon'))) {
-        resolvedTone = 'warning';
-        icon = <AlertCircle size={12} className="shrink-0" />;
-    } else if (!tone && (lower.includes('draft') || lower.includes('stable'))) {
-        resolvedTone = 'success';
-    }
-
-    const toneClasses: Record<StatusBadgeTone, string> = {
-        neutral: 'bg-slate-100 text-slate-600 border-slate-200',
-        success: 'bg-teal-50 text-teal-700 border-teal-100',
-        warning: 'bg-orange-50 text-orange-700 border-orange-200',
-        danger: 'bg-red-50 text-red-700 border-red-200',
-    };
-
-    return (
-        <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border whitespace-nowrap ${toneClasses[resolvedTone]}`}
-        >
-            {icon}
-            {displayStatus}
-        </span>
-    );
-};
-
+// (StatusBadge moved to UI components)
 // ── NeedsAttentionCard ─────────────────────────────────────────────────────────
 
 interface NeedsAttentionCardProps {
@@ -1622,96 +1591,11 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                 )}
 
                                 {/* Student Results Table */}
-                                <div className="bg-white rounded-2xl border border-[#EAE7DD] shadow-sm overflow-hidden">
-                                    <div className="p-6 border-b border-[#EAE7DD] flex items-center justify-between">
-                                        <h3 className="text-lg font-semibold text-slate-900">Student Progress</h3>
-                                        <div className="text-sm font-medium text-slate-500">
-                                            {assignmentResults.students.filter(s => s.status === 'submitted').length} / {assignmentResults.students.length} Submitted
-                                        </div>
-                                    </div>
-                                    {serviceNotice && (
-                                        <div className="mx-6 mt-4 rounded-xl border border-orange-200 bg-orange-50 px-4 py-2 text-xs font-medium text-orange-800 truncate">
-                                            {serviceNotice}
-                                        </div>
-                                    )}
-                                    <div className="overflow-x-auto px-2 sm:px-0">
-                                        <table className="min-w-[680px] w-full text-left border-collapse">
-                                            <thead>
-                                                <tr className="bg-[#FDFBF5] border-b border-[#EAE7DD] text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                                                    <th className="px-6 py-4">Student</th>
-                                                    <th className="px-6 py-4">Status</th>
-                                                    <th className="px-6 py-4">Auth</th>
-                                                    <th className="px-6 py-4">Score</th>
-                                                    <th className="px-6 py-4">Last Active</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody className="divide-y divide-[#EAE7DD]">
-                                                {(assignmentResults?.students || []).map((student) => {
-                                                    // Inline telemetry: derive a stable demo auth score per student
-                                                    const authScore = student.score !== null
-                                                        ? Math.min(100, Math.max(60, Math.round(student.score * 0.94 + 4)))
-                                                        : null;
-                                                    const isReview = authScore !== null && authScore < 75;
-                                                    return (
-                                                    <tr key={student.studentId} className="hover:bg-slate-50 transition-colors cursor-pointer" onClick={() => {
-                                                        if (assignmentResults && assignmentResults.assignment) {
-                                                            setReviewModalData({
-                                                                assignmentId: assignmentResults.assignment.id,
-                                                                studentId: student.studentId,
-                                                                studentName: student.studentName
-                                                            });
-                                                        }
-                                                    }}>
-                                                        <td className="px-6 py-4">
-                                                            <div className="font-semibold text-slate-900 truncate">{student.studentName}</div>
-                                                        </td>
-                                                        <td className="px-6 py-4">
-                                                            <StatusBadge status={student.status} />
-                                                        </td>
-                                                        {/* ── Inline Telemetry Auth Badge ── */}
-                                                        <td className="px-6 py-4">
-                                                            {authScore !== null ? (
-                                                                <span
-                                                                    title={`Composition authenticity: ${authScore}%`}
-                                                                    style={{
-                                                                        display: 'inline-flex',
-                                                                        alignItems: 'center',
-                                                                        gap: 4,
-                                                                        padding: '2px 7px',
-                                                                        borderRadius: 999,
-                                                                        border: `1px solid ${isReview ? '#ddd6fe' : '#e5e5e5'}`,
-                                                                        background: isReview ? '#f5f3ff' : '#fafafa',
-                                                                        color: isReview ? '#7c3aed' : '#737373',
-                                                                        fontSize: '0.65rem',
-                                                                        fontFamily: 'var(--font-mono, monospace)',
-                                                                        letterSpacing: '0.02em',
-                                                                        whiteSpace: 'nowrap',
-                                                                    }}
-                                                                >
-                                                                    <span style={{ width: 5, height: 5, borderRadius: '50%', background: isReview ? '#7c3aed' : '#a3a3a3', flexShrink: 0 }} />
-                                                                    Auth: {authScore}%
-                                                                </span>
-                                                            ) : (
-                                                                <span style={{ color: '#d4d4d4', fontSize: '0.7rem', fontFamily: 'monospace' }}>—</span>
-                                                            )}
-                                                        </td>
-                                                        <td className="px-6 py-4">
-                                                            {student.score !== null ? (
-                                                                <span className="font-semibold text-slate-900">{student.score}%</span>
-                                                            ) : (
-                                                                <span className="text-slate-400">—</span>
-                                                            )}
-                                                        </td>
-                                                        <td className="px-6 py-4 text-sm text-slate-500">
-                                                            {new Date(student.updatedAt).toLocaleDateString()}
-                                                        </td>
-                                                    </tr>
-                                                    );
-                                                })}
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                </div>
+                                <StudentPerformanceTable
+                                    assignmentResults={assignmentResults}
+                                    serviceNotice={serviceNotice}
+                                    setReviewModalData={setReviewModalData}
+                                />
                             </div>
                         ) : (
                             <div className="max-w-5xl mx-auto">
@@ -2071,101 +1955,14 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                 )}
 
                                 {/* Tier 2: Compact snapshot */}
-                                {classHealth && !loading && !insightsLoading && (
-                                    <section className="space-y-1">
-                                        <DashboardCard variant="canonical" bodyClassName="p-3.5">
-                                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                                    <DashboardCard variant="canonical" className="border-l-4 border-l-teal-500" bodyClassName="p-0">
-                                                        <div className="p-3.5 bg-teal-50/20 dark:bg-transparent">
-                                                            <div className="flex items-start justify-between gap-3">
-                                                                <div>
-                                                                    <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Students needing support</p>
-                                                                    <div className="mt-2 flex items-center gap-2">
-                                                                        <span className="text-[40px] leading-none font-semibold text-teal-700 tabular-nums truncate">
-                                                                            {classHealth.studentsNeedingSupport}
-                                                                        </span>
-                                                                        <div className="flex -space-x-2">
-                                                                            {(classHealth.supportInitials ?? []).map((initials) => (
-                                                                                <span
-                                                                                    key={initials}
-                                                                                    className="w-6 h-6 rounded-full border border-white dark:border-zinc-700 bg-teal-500/10 dark:bg-zinc-800 text-teal-700 dark:text-teal-400 text-[10px] font-medium inline-flex items-center justify-center truncate"
-                                                                                >
-                                                                                    {initials}
-                                                                                </span>
-                                                                            ))}
-                                                                        </div>
-                                                                        <span className="px-2 py-1 rounded-full bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-400 border border-teal-200 dark:border-teal-800/50 text-xs font-semibold">
-                                                                            Priority
-                                                                        </span>
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                            {classHealth.studentsNeedingSupport === 0 && (
-                                                                <p className="mt-3 text-sm text-slate-600">All tracked students are currently on track.</p>
-                                                            )}
-                                                        </div>
-                                                        {classHealth.studentsNeedingSupport > 0 && (
-                                                            <button
-                                                                onClick={() => handleDrillDown({ statusFilter: 'needs_attention', classFilter: classHealth.className })}
-                                                                className="w-full border-t border-teal-100 dark:border-zinc-800 py-3 text-sm font-semibold text-teal-700 dark:text-teal-400 hover:bg-teal-50/50 dark:hover:bg-zinc-800/50 transition-colors"
-                                                            >
-                                                                View students needing support
-                                                            </button>
-                                                        )}
-                                                    </DashboardCard>
-
-                                                    <DashboardCard variant="canonical" bodyClassName="p-3.5">
-                                                        <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Class status</p>
-                                                        <div className="mt-2">
-                                                            <StatusBadge status={classHealth.status} />
-                                                        </div>
-                                                        <p className="mt-2 text-sm text-slate-600 truncate">{classHealth.className}</p>
-                                                    </DashboardCard>
-
-                                                    <DashboardCard variant="canonical" className="sm:col-span-2" bodyClassName="p-3.5">
-                                                        <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Top struggle topic</p>
-                                                        <p className="mt-2 text-base font-semibold text-slate-900 truncate">
-                                                            {classHealth.topStruggleTopic ?? 'No major topic risk'}
-                                                        </p>
-                                                        <p className="mt-1 text-xs text-slate-500">14 of 32 students scoring below 50%</p>
-                                                    </DashboardCard>
-                                                </div>
-
-                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                                    <StatCard
-                                                        icon={<BookOpen className="text-teal-600" size={20} />}
-                                                        label={classesTodayStat?.label ?? 'Classes Today'}
-                                                        value={loading ? '…' : classesTodayStat?.value ?? '—'}
-                                                        trendValue={classesTodayStat?.trendValue}
-                                                        status={classesTodayStat?.status}
-                                                    />
-                                                    <StatCard
-                                                        icon={<Users className="text-teal-600" size={20} />}
-                                                        label={studentsStat?.label ?? 'Active Students'}
-                                                        value={loading ? '…' : studentsStat?.value ?? '—'}
-                                                        trendValue={studentsStat?.trendValue}
-                                                        status={studentsStat?.status}
-                                                    />
-                                                    <StatCard
-                                                        icon={<Clock className="text-orange-500" size={20} />}
-                                                        label={gradingStat?.label ?? 'Pending Grading'}
-                                                        value={loading ? '…' : gradingStat?.value ?? '—'}
-                                                        trendValue={gradingStat?.trendValue}
-                                                        status={gradingStat?.status}
-                                                    />
-                                                    <StatCard
-                                                        icon={<TrendingUp className="text-teal-600" size={20} />}
-                                                        label={avgScoreStat?.label ?? 'Average Score'}
-                                                        value={loading ? '…' : avgScoreStat?.value ?? '—'}
-                                                        trendValue={avgScoreStat?.trendValue}
-                                                        status={avgScoreStat?.status}
-                                                    />
-                                                </div>
-                                            </div>
-                                        </DashboardCard>
-                                    </section>
-                                )}
+                                <TeacherMetricsCards
+                                    classHealth={classHealth}
+                                    loading={loading}
+                                    insightsLoading={insightsLoading}
+                                    handleDrillDown={handleDrillDown}
+                                    stats={{ classesTodayStat, studentsStat, gradingStat, avgScoreStat }}
+                                    StatCard={StatCard}
+                                />
 
                                 {/* Error banner */}
                                 {error && (
@@ -2184,152 +1981,24 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                     <div className="xl:col-span-2 flex flex-col gap-4">
 
                                         {/* Upcoming Assignments */}
-                                        <section ref={assignmentsSectionRef}>
-                                            <DashboardCard
-                                                variant="canonical"
-                                                as="section"
-                                                className={`scroll-mt-6 ${highlightAssignments ? 'border-teal-400 shadow-md ring-4 ring-teal-50' : ''} transition-all duration-700`}
-                                                bodyClassName="p-3.5"
-                                            >
-                                                <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
-                                                    <h2 className="text-[18px] lg:text-[20px] font-semibold text-slate-900 tracking-tight">
-                                                        Upcoming {upcomingAssignments.length > 0 && <span className="text-slate-400 font-normal">· {upcomingAssignments.length}</span>}
-                                                    </h2>
-                                                    <div className="flex items-center gap-2 ml-auto">
-                                                        <button
-                                                            onClick={() => setIsCreateModalOpen(true)}
-                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-semibold transition-all shadow-sm hover:shadow-md active:scale-95"
-                                                        >
-                                                            <Plus size={13} />
-                                                            New
-                                                        </button>
-                                                        <button className="text-teal-600 hover:text-teal-700 p-1">
-                                                            <MoreHorizontal size={20} />
-                                                        </button>
-                                                    </div>
-                                                </div>
-
-                                                {/* Slim Filter Bar */}
-                                                <div className="flex flex-wrap items-center gap-2 mb-4 bg-[#FDFBF5] p-2 rounded-xl border border-[#EAE7DD] text-sm">
-                                                    <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider px-2">Filters:</div>
-
-                                                    <select
-                                                        value={statusFilter}
-                                                        onChange={(e) => setStatusFilter(e.target.value)}
-                                                        className="bg-white border border-[#EAE7DD] rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 font-medium text-slate-700"
-                                                    >
-                                                        <option value="all">All Statuses</option>
-                                                        <option value="needs_attention">Needs Attention</option>
-                                                        <option value="on_track">On Track</option>
-                                                        <option value="completed">Completed</option>
-                                                    </select>
-
-                                                    <select
-                                                        value={classFilter}
-                                                        onChange={(e) => setClassFilter(e.target.value)}
-                                                        className="bg-white border border-[#EAE7DD] rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 font-medium text-slate-700"
-                                                    >
-                                                        <option value="all">All Classes</option>
-                                                        {(availableClasses || []).map(cls => (
-                                                            <option key={cls} value={cls}>{cls}</option>
-                                                        ))}
-                                                    </select>
-
-                                                    {(statusFilter !== 'all' || classFilter !== 'all') && (
-                                                        <button
-                                                            onClick={() => { setStatusFilter('all'); setClassFilter('all'); }}
-                                                            className="text-xs font-semibold text-slate-500 hover:text-slate-800 ml-auto px-2 transition-colors"
-                                                        >
-                                                            Clear filters
-                                                        </button>
-                                                    )}
-                                                </div>
-
-                                                {loading ? (
-                                                    <SectionSkeleton rows={2} />
-                                                ) : (
-                                                    <div className="space-y-3">
-                                                        {/* Local state-driven assignments (newly created) */}
-                                                        {assignments.map((task) => (
-                                                            <div key={task.id} className="group flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-3.5 rounded-[14px] border border-transparent hover:border-slate-200/60 bg-transparent hover:bg-slate-50/50 transition-all cursor-pointer">
-    <div className="flex items-center gap-3.5 min-w-0">
-        <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm border bg-slate-50/50 border-slate-100/50 text-slate-500">
-            <FileText size={18} />
-        </div>
-        <div className="min-w-0">
-            <h3 className="text-[14px] font-bold text-slate-800 truncate group-hover:text-teal-700 transition-colors">
-                {task.title}
-            </h3>
-            <div className="flex items-center gap-2 mt-0.5 text-[12px] font-medium text-slate-500 truncate">
-                <span className="text-slate-700 truncate">{task.class}</span>
-                <span className="text-slate-300">•</span>
-                <span className="flex items-center gap-1">
-                    <Clock size={10} /> {task.due}
-                </span>
-            </div>
-        </div>
-    </div>
-    <div className="flex items-center gap-3 shrink-0 text-right pl-2">
-        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-teal-50 text-teal-700 border border-teal-100">{task.difficulty} • {task.xp} XP</span>
-        <div className="px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-widest bg-slate-100 text-slate-600">Active</div>
-    </div>
-</div>
-                                                        ))}
-                                                        {/* Backend-driven assignments */}
-                                                        {(filteredAssignments || []).map((item) => {
-                                                            const statusLower = item.status.toLowerCase();
-                                                                let statusType: 'overdue' | 'due_soon' | 'completed' | 'active' | 'attention' = 'active';
-                                                                if (['needs attention', 'warning', 'overdue'].includes(statusLower)) statusType = 'overdue';
-                                                                else if (['due tomorrow', 'due soon'].includes(statusLower)) statusType = 'due_soon';
-                                                                else if (['completed', 'scored'].includes(statusLower)) statusType = 'completed';
-
-                                                                const progress = item.total > 0 ? Math.round((item.submitted / item.total) * 100) : 0;
-
-                                                                return (
-                                                                    <div key={item.id} onClick={() => handleViewAssignment(item.id)} className="group flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-3.5 rounded-[14px] border border-transparent hover:border-slate-200/60 bg-transparent hover:bg-slate-50/50 transition-all cursor-pointer">
-    <div className="flex items-center gap-3.5 min-w-0">
-        <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm border ${statusType === 'overdue' ? 'bg-rose-50/50 border-rose-100/50 text-rose-600' : statusType === 'due_soon' ? 'bg-amber-50/50 border-amber-100/50 text-amber-600' : 'bg-slate-50/50 border-slate-100/50 text-slate-500'}`}>
-            <FileText size={18} />
-        </div>
-        <div className="min-w-0">
-            <h3 className="text-[14px] font-bold text-slate-800 truncate group-hover:text-teal-700 transition-colors">
-                {item.title}
-            </h3>
-            <div className="flex items-center gap-2 mt-0.5 text-[12px] font-medium text-slate-500 truncate">
-                <span className="text-slate-700 truncate">{item.class}</span>
-                <span className="text-slate-300">•</span>
-                <span className={`flex items-center gap-1 ${statusType === 'overdue' ? 'text-rose-600' : statusType === 'due_soon' ? 'text-amber-600' : ''}`}>
-                    <Clock size={10} /> {item.due !== 'No date' ? item.due : 'No date'}
-                </span>
-            </div>
-        </div>
-    </div>
-    <div className="flex items-center gap-4 shrink-0 text-right pl-2">
-        <div className="hidden xs:block">
-            <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-0.5">Submitted</div>
-            <div className="text-[13px] font-bold text-slate-700 tabular-nums font-mono">{item.submitted}/{item.total}</div>
-        </div>
-        <div className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-widest ${statusType === 'overdue' ? 'bg-rose-50 text-rose-600' : statusType === 'due_soon' ? 'bg-amber-50 text-amber-600' : 'bg-slate-100 text-slate-600'}`}>
-            {statusType === 'overdue' ? 'Overdue' : statusType === 'due_soon' ? 'Due Soon' : 'Active'}
-        </div>
-    </div>
-</div>
-                                                                );
-                                                        })}
-                                                    </div>
-                                                )}
-
-                                                <button
-                                                    onClick={() => {
-                                                        navigate(isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');
-                                                        setActiveTab('assignments');
-                                                    }}
-                                                    className="w-full mt-4 py-2.5 text-sm font-semibold text-teal-600 hover:text-teal-700 bg-teal-50 hover:bg-teal-100 rounded-xl transition-colors"
-                                                >
-                                                    View all assignments
-                                                </button>
-                                            </DashboardCard>
-                                        </section>
+                                        <UpcomingAssignmentsTable
+                                            assignmentsSectionRef={assignmentsSectionRef}
+                                            highlightAssignments={highlightAssignments}
+                                            upcomingAssignments={upcomingAssignments}
+                                            setIsCreateModalOpen={setIsCreateModalOpen}
+                                            statusFilter={statusFilter}
+                                            setStatusFilter={setStatusFilter}
+                                            classFilter={classFilter}
+                                            setClassFilter={setClassFilter}
+                                            availableClasses={availableClasses}
+                                            loading={loading}
+                                            assignments={assignments}
+                                            filteredAssignments={filteredAssignments}
+                                            handleViewAssignment={handleViewAssignment}
+                                            navigate={navigate}
+                                            isDemo={isDemo}
+                                            setActiveTab={setActiveTab}
+                                        />
 
 
 

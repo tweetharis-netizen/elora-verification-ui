@@ -31,7 +31,10 @@ ${isFormative
             throw new Error("Empty response from AI");
         }
 
-        const parsed = JSON.parse(textResponse);
+        // Robust JSON parsing fallback
+        const cleanedResponse = textResponse.replace(/^\s*```json/mi, '').replace(/```\s*$/m, '').trim();
+        const parsed = JSON.parse(cleanedResponse);
+
         return {
             score: parsed.score !== undefined ? parsed.score : null,
             ai_feedback: parsed.feedback || "No feedback provided.",

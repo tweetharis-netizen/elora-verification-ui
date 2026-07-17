@@ -353,6 +353,8 @@ export interface GamePack {
     title: string;
     topic: string;
     level: string;
+    description?: string;
+    rewardXp?: number;
     questions: GameQuestion[];
 }
 

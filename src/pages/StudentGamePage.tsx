@@ -6,7 +6,7 @@ import { Trophy, Flame, Star, ArrowRight, RotateCcw } from 'lucide-react';
 
 export default function StudentGamePage() {
     const navigate = useNavigate();
-    const { packId } = useParams();
+    const { packId, id } = useParams();
     const [searchParams] = useSearchParams();
     // If launched from an assignment: ?attemptId=aa_1
     const attemptId = searchParams.get('attemptId');
@@ -35,8 +35,43 @@ export default function StudentGamePage() {
                 
                 if (packId) {
                     data = await getGamePackById(packId);
+                } else if (id) {
+                    const res = await fetch(`/api/assignments/${id}`);
+                    if (!res.ok) throw new Error('Failed to load assignment');
+                    const json = await res.json();
+                    
+                    let parsedQuestions = [];
+                    if (json.questions) {
+                        try {
+                            parsedQuestions = typeof json.questions === 'string' 
+                                ? JSON.parse(json.questions) 
+                                : json.questions;
+                        } catch (e) {
+                            console.error('Failed to parse questions JSON', e);
+                        }
+                    }
+                    
+                    const mappedQuestions = parsedQuestions.map((q: any, index: number) => ({
+                        id: q.id || String(index),
+                        prompt: q.text || q.prompt || 'Question text missing',
+                        options: q.options || q.choices || [],
+                        correctIndex: q.correctIndex !== undefined ? q.correctIndex : 0,
+                        difficulty: q.difficulty || 'medium',
+                        topic: q.topic || json.subject || 'Assignment',
+                        explanation: q.explanation || 'No explanation provided.'
+                    }));
+
+                    data = {
+                        id: json.id,
+                        title: json.title || 'Assignment',
+                        topic: json.subject || 'Assignment',
+                        level: json.level || 'mixed',
+                        description: json.description,
+                        rewardXp: 150,
+                        questions: mappedQuestions
+                    };
                 } else {
-                    throw new Error('Missing game pack id.');
+                    throw new Error('Missing game pack or assignment id.');
                 }
                 
                 setGamePack(data);
@@ -183,7 +218,9 @@ export default function StudentGamePage() {
         <DeepFocusAssignmentView
             gameTitle={gamePack.title}
             topicLabel={gamePack.topic}
-            totalQuestions={gamePack.questions.length}
+            description={gamePack.description}
+            xp={gamePack.rewardXp}
+            totalQuestions={gamePack.questions?.length || 0}
             currentQuestionIndex={currentQuestionIndex}
             score={score}
             maxScore={gamePack.questions.length}

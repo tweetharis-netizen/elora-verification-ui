@@ -485,6 +485,8 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
             reward_badge TEXT,
             reward_label TEXT,
             standard_ids TEXT,
+            questions   TEXT,
+            rubric      TEXT,
             due_date    TEXT NOT NULL,
             status      TEXT NOT NULL DEFAULT 'draft' 
                         CHECK(status IN ('draft', 'published')),
@@ -551,6 +553,32 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
             submitted_at    TEXT,
             updated_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             UNIQUE(assignment_id, student_id)
+          );
+        `;
+
+        await sql`
+          CREATE TABLE IF NOT EXISTS submissions (
+            id              TEXT PRIMARY KEY,
+            assignment_id   TEXT NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+            student_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            total_score     INTEGER,
+            status          TEXT NOT NULL DEFAULT 'pending'
+                            CHECK(status IN ('pending', 'graded', 'late')),
+            submitted_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+          );
+        `;
+
+        await sql`
+          CREATE TABLE IF NOT EXISTS submission_answers (
+            id              TEXT PRIMARY KEY,
+            submission_id   TEXT NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
+            question_id     TEXT NOT NULL,
+            type            TEXT NOT NULL,
+            answer_text     TEXT,
+            is_correct      BOOLEAN,
+            score           INTEGER,
+            ai_feedback     TEXT,
+            created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
           );
         `;
 

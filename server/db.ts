@@ -92,9 +92,20 @@ export interface Submission {
     assignmentId: string;
     studentId: string;
     submittedAt: string;
-    content: string;
-    grade?: number;
+    totalScore?: number;
     status: 'pending' | 'graded' | 'late';
+}
+
+export interface SubmissionAnswer {
+    id: string;
+    submissionId: string;
+    questionId: string;
+    type: string;
+    answerText?: string;
+    isCorrect?: boolean;
+    score?: number;
+    aiFeedback?: string;
+    createdAt: string;
 }
 
 export interface Activity {

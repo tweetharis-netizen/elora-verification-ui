@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ChevronRight, ArrowRight, LogOut, Sparkles, Send, Loader2 } from 'lucide-react';
+import { ChevronRight, ArrowRight, LogOut, Sparkles, Send, Loader2, X } from 'lucide-react';
 import { askElora } from '../../services/askElora';
 import { ThreadContext } from '../Copilot/CopilotShared';
 import { useToast } from '../ui/Toast';
@@ -35,6 +35,8 @@ export interface DeepFocusAssignmentViewProps {
     explanation: string;
   }>;
   onReplayVariant?: () => void;
+  description?: string;
+  xp?: number;
 }
 
 interface ChatMessage {
@@ -60,6 +62,8 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
   onQuit,
   results,
   onReplayVariant,
+  description,
+  xp,
 }) => {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
     {
@@ -86,6 +90,12 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
           });
+          
+          if (res.status === 404) {
+              setAiFeedback(null);
+              return;
+          }
+          
           const data = await res.json();
           
           if (res.status === 429 || res.status === 403 || data.error?.includes('limit')) {
@@ -94,10 +104,17 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
               showToast("AI Feedback Received");
               setAiFeedback(data);
           } else {
+              if (data.error && data.error.toLowerCase().includes('not found')) {
+                  setAiFeedback(null);
+                  return;
+              }
               showToast(data.error || "Failed to get feedback");
           }
-      } catch (err) {
+      } catch (err: any) {
           console.error("AI_CHECK_FAILED:", err);
+          if (err.message && err.message.toLowerCase().includes('not found')) {
+              return;
+          }
           showToast("Failed to connect to server");
       } finally {
           setLoading(false);
@@ -294,88 +311,88 @@ Student message: "${messageText}"]
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans relative">
+    <div className="min-h-screen bg-slate-900/60 backdrop-blur-md flex items-center justify-center p-6 animate-in fade-in zoom-in-95 font-sans relative">
+      <div className="bg-white w-full max-w-6xl h-[85vh] rounded-[24px] shadow-2xl overflow-hidden flex flex-col border border-slate-200 relative">
       {/* Top Header */}
-      <header className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between shrink-0">
+      <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
         <div className="flex items-center gap-4">
-          <h1 className="text-lg font-bold text-slate-900">{gameTitle}</h1>
-          <span className="px-2.5 py-1 rounded-full bg-purple-100 text-purple-700 text-[10px] font-bold uppercase tracking-wider">
+          <span className="px-3 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider bg-purple-100 text-purple-700">
             Foundational
           </span>
-          <div className="h-4 w-px bg-slate-200"></div>
-          <span className="text-sm font-medium text-slate-500">
-            Question {currentQuestionIndex + 1} of {totalQuestions}
+          <span className="px-2.5 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200">
+            {totalQuestions} Questions
           </span>
+          <h2 className="text-xl font-bold text-slate-800 line-clamp-1">{gameTitle}</h2>
         </div>
-        <button
-          onClick={onQuit}
-          className="text-slate-400 hover:text-slate-600 transition-colors cursor-pointer flex items-center gap-2 text-sm font-medium"
-        >
-          Close <LogOut size={16} />
-        </button>
-      </header>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            onClick={onQuit}
+            className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-full transition-colors cursor-pointer"
+            aria-label="Close challenge"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+      </div>
 
-      {/* Main Grid */}
-      <div className="flex-1 max-w-7xl mx-auto w-full p-6 grid grid-cols-1 lg:grid-cols-12 gap-8">
-        
-        {/* Left Sidebar (Mission Briefing) */}
-        <div className="lg:col-span-4 space-y-6">
-          <div>
-            <h2 className="text-xs uppercase tracking-widest text-slate-500 font-bold mb-2">
-              Mission Briefing
-            </h2>
-            <p className="text-slate-600 text-sm leading-relaxed">
-              {topicLabel}
-            </p>
-          </div>
-
-          <div className="bg-purple-50/50 border border-purple-100 rounded-2xl p-5 space-y-3">
-            <h3 className="text-sm font-bold text-purple-900">Reward Criteria</h3>
-            <ul className="space-y-2">
-              <li className="flex items-start gap-2 text-sm text-purple-800">
-                <div className="mt-1 w-1.5 h-1.5 rounded-full bg-purple-400 shrink-0"></div>
-                Complete all questions to unlock the reward.
+      {/* Split Body */}
+      <div className="flex-1 flex overflow-hidden">
+        {/* Left: Mission Briefing */}
+        <div className="w-1/3 bg-slate-50/50 border-r border-slate-200 p-8 overflow-y-auto shrink-0">
+          <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Mission Briefing</h3>
+          <p className="text-slate-700 leading-relaxed text-sm">{description || topicLabel}</p>
+          <div className="mt-8 p-5 border rounded-2xl bg-[#68507B]/5 border-[#68507B]/10">
+            <h4 className="font-semibold mb-3 flex items-center gap-2 text-sm text-[#68507B]">
+              <Sparkles className="w-4 h-4 text-[#68507B]" /> Reward Criteria
+            </h4>
+            <ul className="text-sm space-y-3 list-none text-[#68507B]">
+              <li className="flex items-start gap-2">
+                <div className="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0 bg-[#68507B]"></div>
+                Demonstrate core material understanding
               </li>
-              <li className="flex items-start gap-2 text-sm text-purple-800">
-                <div className="mt-1 w-1.5 h-1.5 rounded-full bg-purple-400 shrink-0"></div>
-                Maintain accuracy above 80% for bonus XP.
+              <li className="flex items-start gap-2">
+                <div className="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0 bg-[#68507B]"></div>
+                Propose a viable real-world application
+              </li>
+              <li className="flex items-start gap-2">
+                <div className="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0 bg-[#68507B]"></div>
+                Validated by Elora Copilot AI
               </li>
             </ul>
           </div>
-
-          <div className="bg-purple-600 rounded-2xl p-5 text-white flex items-center justify-between shadow-sm border border-purple-700">
+          {/* XP Reward pill */}
+          <div className="mt-6 flex items-center gap-2 px-4 py-3 rounded-2xl text-white bg-gradient-to-r from-[#68507B] to-[#8E79A1]">
+            <Sparkles className="w-5 h-5 shrink-0" />
             <div>
-              <p className="text-purple-200 text-[10px] font-bold uppercase tracking-wider mb-0.5">
-                Completion Reward
-              </p>
-              <p className="text-xl font-extrabold tracking-tight">150 XP</p>
+              <p className="text-xs font-semibold text-white/70">Completion Reward</p>
+              <p className="text-lg font-extrabold">{xp || 150} XP</p>
             </div>
-            <Sparkles size={24} className="text-purple-200 opacity-80" />
           </div>
         </div>
 
         {/* Right Content (Questions) */}
-        <div className="lg:col-span-8 flex flex-col">
-          <LibraryMCQ
-            question={question.text}
-            options={question.choices}
-            onSelect={(idx) => status !== 'checked' && onSelectChoice(idx)}
-            selectedIndex={question.selectedIndex}
-            currentStep={currentQuestionIndex + 1}
-            totalSteps={totalQuestions}
-            progressPercentage={progressPercent}
-            role="student"
-            status={status === 'checked' ? 'checked' : status === 'answering' || question.selectedIndex !== null ? 'answering' : 'idle'}
-            correctIndex={question.correctIndex}
-            disabled={status === 'checked'}
-            isAuthoring={false}
-            hint={question.hint}
-            borderless={true}
-            className=""
-          />
+        <div className="w-2/3 flex flex-col bg-white h-full relative">
+          <div className="flex-1 overflow-y-auto p-8 flex flex-col">
+            <LibraryMCQ
+              question={question.text}
+              options={question.choices}
+              onSelect={(idx) => status !== 'checked' && onSelectChoice(idx)}
+              selectedIndex={question.selectedIndex}
+              currentStep={currentQuestionIndex + 1}
+              totalSteps={totalQuestions}
+              progressPercentage={progressPercent}
+              role="student"
+              status={status === 'checked' ? 'checked' : status === 'answering' || question.selectedIndex !== null ? 'answering' : 'idle'}
+              correctIndex={question.correctIndex}
+              disabled={status === 'checked'}
+              isAuthoring={false}
+              hint={question.hint}
+              borderless={true}
+              className=""
+            />
 
           {/* Action Footer */}
-          <div className="mt-8 pt-6 border-t border-slate-200 flex items-center justify-between">
+          <div className="mt-auto pt-6 border-t border-slate-200 flex items-center justify-between bg-white px-8 pb-8">
             <div>
               {onPrevQuestion && (
                 <button
@@ -400,7 +417,7 @@ Student message: "${messageText}"]
               <button
                 onClick={status === 'checked' ? onNextQuestion : onCheckAnswer}
                 disabled={status !== 'checked' && question.selectedIndex === null}
-                className="bg-purple-600 hover:bg-purple-700 text-white flex items-center gap-2 px-6 py-2 rounded-xl text-xs font-bold uppercase tracking-wider disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-sm transition-colors"
+                className="px-8 py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-full shadow-lg transition-transform hover:-translate-y-0.5 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2"
               >
                 {status === 'checked' ? (
                   <>
@@ -414,7 +431,7 @@ Student message: "${messageText}"]
           </div>
 
           {aiFeedback && (
-            <div className="bg-white border border-slate-200 p-5 text-slate-800 mt-6 rounded-2xl shadow-sm animate-in fade-in duration-200">
+            <div className="bg-white border border-slate-200 p-5 text-slate-800 mt-6 mx-8 rounded-2xl shadow-sm animate-in fade-in duration-200">
               <h3 className="font-bold mb-2 text-sm text-slate-900">Formative AI Feedback</h3>
               <div className="mb-2 text-sm"><strong>Score:</strong> {aiFeedback.score}</div>
               <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-600">{aiFeedback.ai_feedback}</p>
@@ -430,7 +447,7 @@ Student message: "${messageText}"]
 
           {/* Explanation box on checked state */}
           {status === 'checked' && question.explanation && (
-            <div className="mt-6 p-5 bg-slate-50 border border-slate-200 rounded-2xl animate-in fade-in slide-in-from-top-1 duration-200 shadow-sm">
+            <div className="mt-6 mx-8 mb-8 p-5 bg-slate-50 border border-slate-200 rounded-2xl animate-in fade-in slide-in-from-top-1 duration-200 shadow-sm">
               <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">
                 {question.selectedIndex === question.correctIndex ? 'Correct!' : 'Explanation'}
               </h3>
@@ -439,6 +456,7 @@ Student message: "${messageText}"]
               </p>
             </div>
           )}
+          </div>
         </div>
       </div>
       
@@ -449,6 +467,7 @@ Student message: "${messageText}"]
         <button onClick={() => handleQuickAction('test')}></button>
         {threadContext.label}
         {chatEndRef.current?.tagName}
+      </div>
       </div>
     </div>
   );

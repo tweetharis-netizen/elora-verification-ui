@@ -67,34 +67,128 @@ export const getAssignments = async (req: AuthRequest, res: Response) => {
   res.json(result);
 };
 
-export const submitAssignment = (req: AuthRequest, res: Response) => {
-    const studentId = req.user!.id;
-    const assignmentId = req.params.id;
-    const { content } = req.body;
+import { evaluateSubmission } from '../services/aiGradingService.js';
+import crypto from 'crypto';
 
-    if (!content) {
-        res.status(400).json({ error: 'Content is required' });
-        return;
+export const submitAssignment = async (req: AuthRequest, res: Response) => {
+    try {
+        const studentId = req.user!.id;
+        const assignmentId = req.params.id;
+        const { answers } = req.body;
+
+        if (!Array.isArray(answers)) {
+            return res.status(400).json({ error: 'answers array is required' });
+        }
+
+        // Fetch assignment and its questions
+        let assignment;
+        if (isDemoContext(req)) {
+            assignment = db.assignments.find(a => a.id === assignmentId);
+        } else {
+            assignment = await sqliteDb.prepare(`SELECT * FROM assignments WHERE id = ?`).get(assignmentId) as any;
+        }
+
+        if (!assignment) {
+            return res.status(404).json({ error: 'Assignment not found' });
+        }
+
+        let questions: any[] = [];
+        if (assignment.questions) {
+            questions = typeof assignment.questions === 'string' ? JSON.parse(assignment.questions) : assignment.questions;
+        }
+
+        let totalScore = 0;
+        let maxScore = questions.length * 100; // Assume each question is 100 pts max
+        const evaluatedAnswers: any[] = [];
+        const submissionId = `sub_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+
+        for (let i = 0; i < answers.length; i++) {
+            const answer = answers[i];
+            const question = questions.find((q: any) => q.id === answer.questionId) || questions[i]; // Fallback to index if no questionId
+
+            if (!question) {
+                continue;
+            }
+
+            let score = 0;
+            let isCorrect = false;
+            let aiFeedback = '';
+
+            if (question.type === 'multiple_choice' || question.type === 'mcq') {
+                isCorrect = answer.value === question.correctOptionIndex || answer.value === question.options?.[question.correctOptionIndex];
+                score = isCorrect ? 100 : 0;
+                totalScore += score;
+            } else if (question.type === 'open_ended' || question.type === 'open-ended') {
+                const rubric = question.rubric || question.rubricCriteria || 'No rubric provided.';
+                try {
+                    const aiResult = await evaluateSubmission(rubric, answer.value, false);
+                    score = aiResult.score !== null ? aiResult.score : 0;
+                    aiFeedback = aiResult.ai_feedback;
+                    isCorrect = score >= 50;
+                    totalScore += score;
+                } catch (e) {
+                    console.error('AI Grading failed for question', question.id, e);
+                    score = 0;
+                    aiFeedback = 'Grading failed due to an internal error.';
+                }
+            }
+
+            evaluatedAnswers.push({
+                id: `ans_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`,
+                submissionId,
+                questionId: question.id || `q_${i}`,
+                type: question.type || 'multiple_choice',
+                answerText: String(answer.value),
+                isCorrect,
+                score,
+                aiFeedback,
+                createdAt: new Date().toISOString()
+            });
+        }
+
+        const finalScore = maxScore > 0 ? Math.round((totalScore / maxScore) * 100) : 0;
+
+        if (isDemoContext(req)) {
+            // Update in-memory fallback
+            const newSubmission = {
+                id: submissionId,
+                assignmentId,
+                studentId,
+                totalScore: finalScore,
+                submittedAt: new Date().toISOString(),
+                status: 'graded' as const
+            };
+            db.submissions.push(newSubmission);
+            return res.status(201).json({ success: true, submission: newSubmission, answers: evaluatedAnswers });
+        }
+
+        // Real SQLite path
+        await executeTransaction(async () => {
+            await sqliteDb.prepare(`
+                INSERT INTO submissions (id, assignment_id, student_id, total_score, status, submitted_at)
+                VALUES (?, ?, ?, ?, 'graded', CURRENT_TIMESTAMP)
+            `).run(submissionId, assignmentId, studentId, finalScore);
+
+            for (const ans of evaluatedAnswers) {
+                await sqliteDb.prepare(`
+                    INSERT INTO submission_answers (id, submission_id, question_id, type, answer_text, is_correct, score, ai_feedback, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                `).run(ans.id, submissionId, ans.questionId, ans.type, ans.answerText, ans.isCorrect, ans.score, ans.aiFeedback, ans.createdAt);
+            }
+
+            // Also update assignment_attempts if it exists
+            await sqliteDb.prepare(`
+                UPDATE assignment_attempts
+                SET status = 'submitted', score = ?, submitted_at = CURRENT_TIMESTAMP
+                WHERE assignment_id = ? AND student_id = ?
+            `).run(finalScore, assignmentId, studentId);
+        });
+
+        res.status(201).json({ success: true, submissionId, score: finalScore, answers: evaluatedAnswers });
+    } catch (error: any) {
+        console.error('[DB] Error submitting assignment:', error);
+        res.status(500).json({ success: false, error: 'Internal server error processing submission' });
     }
-
-    const assignment = db.assignments.find(a => a.id === assignmentId);
-    if (!assignment) {
-        res.status(404).json({ error: 'Assignment not found' });
-        return;
-    }
-
-    const newSubmission: Submission = {
-        id: `sub_${Date.now()}`,
-        assignmentId,
-        studentId,
-        content,
-        submittedAt: new Date().toISOString(),
-        status: 'pending'
-    };
-
-    db.submissions.push(newSubmission);
-
-    res.status(201).json(newSubmission);
 };
 
 export const createAssignment = async (req: AuthRequest, res: Response) => {

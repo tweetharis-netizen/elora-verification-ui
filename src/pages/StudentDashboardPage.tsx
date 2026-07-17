@@ -1928,6 +1928,8 @@ export default function StudentDashboardPage({
                                                                 }
 
                                                                 const isMission = (item as any).source === 'mission' || item.type === 'mission' || ((item as any).metrics && (item as any).metrics.xp);
+                                                                const parsedQuestions = typeof item.questions === 'string' ? JSON.parse(item.questions) : item.questions || [];
+                                                                const completedCount = (item as any).metrics?.completed || 0;
 
                                                                 return (
                                                                     <AssignmentRowBase
@@ -1950,7 +1952,7 @@ export default function StudentDashboardPage({
                                                                                 value3: ''
                                                                             } : {
                                                                                 label1: 'Questions',
-                                                                                value1: `${(item as any).metrics?.completed || 0}/${(item as any).metrics?.total || 0}`,
+                                                                                value1: `${completedCount}/${parsedQuestions.length}`,
                                                                                 label2: '',
                                                                                 value2: '',
                                                                                 label3: '',

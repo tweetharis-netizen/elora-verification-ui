@@ -291,13 +291,20 @@ User request: "${userMsg}"`;
                     <div className="max-w-3xl mx-auto space-y-6 pb-20">
                         {/* Assignment Details */}
                         <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 sm:p-8">
-                            <h3 className="text-sm font-bold text-slate-800 mb-2">Assignment Briefing</h3>
-                            <TextareaAutosize
-                                minRows={2}
-                                placeholder="Mission briefing... (e.g. In this mission, you will explore the fundamentals of kinematics.)"
+                            <h3 className="text-sm font-bold text-slate-800 mb-4">Assignment Details</h3>
+                            <input 
+                                type="text" 
+                                value={title}
+                                onChange={(e) => setTitle(e.target.value)}
+                                className="w-full p-3 rounded-xl border border-slate-200 focus:border-purple-600 focus:ring-1 focus:ring-purple-600 outline-none transition-all" 
+                                placeholder="Assignment Title (e.g., Past & Present Tense)" 
+                            />
+                            <textarea 
                                 value={description}
                                 onChange={(e) => setDescription(e.target.value)}
-                                className="w-full text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-400 transition-all resize-none"
+                                className="w-full p-3 rounded-xl border border-slate-200 focus:border-purple-600 focus:ring-1 focus:ring-purple-600 outline-none transition-all mt-3" 
+                                placeholder="Mission Briefing / Bio (Optional)" 
+                                rows={2} 
                             />
                         </div>
 

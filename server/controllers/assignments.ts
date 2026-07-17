@@ -39,6 +39,7 @@ export const getAssignments = async (req: AuthRequest, res: Response) => {
     gamePackId: r.game_pack_id,
     title: r.title,
     description: r.description,
+    questions: r.questions,
     dueDate: r.due_date,
     isPublished: r.status === 'published',
     createdAt: r.created_at,
@@ -673,6 +674,7 @@ export const getStudentAssignments = async (req: AuthRequest, res: Response) => 
             difficulty: (assignment as any)?.difficulty,
             reward: (assignment as any)?.reward,
             standardIds: (assignment as any)?.standardIds,
+            questions: (assignment as any)?.questions,
         };
     }).filter(a => a.assignmentId);
 
@@ -730,6 +732,7 @@ export const getStudentAssignments = async (req: AuthRequest, res: Response) => 
       a.reward_badge,
       a.reward_label,
       a.standard_ids,
+      a.questions,
       c.name as class_name
     FROM assignment_attempts aa
     JOIN assignments a ON a.id = aa.assignment_id
@@ -784,6 +787,7 @@ export const getStudentAssignments = async (req: AuthRequest, res: Response) => 
           return [];
         }
       })() : undefined,
+      questions: r.questions,
     };
   });
 

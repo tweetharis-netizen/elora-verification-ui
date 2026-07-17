@@ -289,25 +289,6 @@ User request: "${userMsg}"`;
                 {/* Canvas Body */}
                 <div className="flex-1 overflow-y-auto p-8 relative">
                     <div className="max-w-3xl mx-auto space-y-6 pb-20">
-                        {/* Assignment Details */}
-                        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 sm:p-8">
-                            <h3 className="text-sm font-bold text-slate-800 mb-4">Assignment Details</h3>
-                            <input 
-                                type="text" 
-                                value={title}
-                                onChange={(e) => setTitle(e.target.value)}
-                                className="w-full p-3 rounded-xl border border-slate-200 focus:border-purple-600 focus:ring-1 focus:ring-purple-600 outline-none transition-all" 
-                                placeholder="Assignment Title (e.g., Past & Present Tense)" 
-                            />
-                            <textarea 
-                                value={description}
-                                onChange={(e) => setDescription(e.target.value)}
-                                className="w-full p-3 rounded-xl border border-slate-200 focus:border-purple-600 focus:ring-1 focus:ring-purple-600 outline-none transition-all mt-3" 
-                                placeholder="Mission Briefing / Bio (Optional)" 
-                                rows={2} 
-                            />
-                        </div>
-
                         {(() => {
                             const activeIndex = Math.min(currentQuestionIndex, questions.length - 1);
                             const q = questions[activeIndex];
@@ -602,27 +583,48 @@ User request: "${userMsg}"`;
                 )}
                 
                 <div className="p-4 bg-white border-t border-slate-100 shrink-0">
-                    <form onSubmit={handleCopilotSubmit} className={`relative flex items-end gap-2 bg-slate-50 border border-slate-200 rounded-2xl p-2 transition-all shadow-inner ${theme.inputFocus}`}>
-                        <textarea
-                            value={input}
-                            onChange={(e) => setInput(e.target.value)}
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter' && !e.shiftKey) {
-                                    e.preventDefault();
-                                    handleCopilotSubmit(e);
-                                }
-                            }}
-                            placeholder="Ask Elora to tweak this assignment..."
-                            className="w-full bg-transparent border-none focus:ring-0 resize-none text-sm p-2 text-slate-700 placeholder:text-slate-400 max-h-32 min-h-[44px]"
-                            rows={1}
-                        />
-                        <button
-                            type="submit"
-                            disabled={!input.trim() || isTyping}
-                            className={`shrink-0 w-9 h-9 rounded-xl flex items-center justify-center text-white transition-colors shadow-sm mb-0.5 mr-0.5 ${theme.accent}`}
-                        >
-                            <Send size={14} className="ml-0.5" />
-                        </button>
+                    <form onSubmit={handleCopilotSubmit} className={`relative flex flex-col bg-slate-50 border border-slate-200 rounded-2xl p-4 transition-all shadow-inner focus-within:border-teal-600 focus-within:ring-1 focus-within:ring-teal-600`}>
+                        <div className="flex flex-col gap-2">
+                            <input 
+                                type="text" 
+                                value={title}
+                                onChange={(e) => setTitle(e.target.value)}
+                                className="w-full text-sm font-bold text-slate-800 bg-transparent border-none focus:outline-none focus:ring-0 p-0 placeholder:text-slate-400 transition-colors" 
+                                placeholder="Assignment Title (e.g., Past & Present Tense)" 
+                            />
+                            <textarea 
+                                value={description}
+                                onChange={(e) => setDescription(e.target.value)}
+                                className="w-full text-xs text-slate-600 bg-transparent border-none focus:outline-none focus:ring-0 p-0 placeholder:text-slate-400 transition-colors resize-none" 
+                                placeholder="Mission Briefing / Bio (Optional)" 
+                                rows={2} 
+                            />
+                        </div>
+                        
+                        <div className="h-px w-full bg-slate-100 my-4" />
+                        
+                        <div className="relative flex items-end gap-2">
+                            <textarea
+                                value={input}
+                                onChange={(e) => setInput(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && !e.shiftKey) {
+                                        e.preventDefault();
+                                        handleCopilotSubmit(e);
+                                    }
+                                }}
+                                placeholder="Ask Elora to tweak this assignment..."
+                                className="w-full bg-transparent border-none focus:ring-0 resize-none text-sm p-0 text-slate-700 placeholder:text-slate-400 max-h-32 min-h-[44px]"
+                                rows={1}
+                            />
+                            <button
+                                type="submit"
+                                disabled={!input.trim() || isTyping}
+                                className={`shrink-0 w-9 h-9 rounded-xl flex items-center justify-center text-white transition-colors shadow-sm mb-0.5 mr-0.5 ${theme.accent}`}
+                            >
+                                <Send size={14} className="ml-0.5" />
+                            </button>
+                        </div>
                     </form>
                     <div className="mt-3 flex flex-wrap gap-2">
                         {(activeQuestionId 

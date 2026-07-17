@@ -889,9 +889,9 @@ export default function App() {
               <Route path="library" element={<LibraryPage role="student" embeddedInShell />} />
               <Route path="settings" element={<SettingsPage role="student" />} />
               <Route path="docs" element={<DocsPage />} />
+              <Route path="play/:packId" element={<StudentGamePage />} />
+              <Route path="assignments/:id" element={<StudentGamePage />} />
             </Route>
-            <Route path="play/:packId" element={<StudentGamePage />} />
-            <Route path="assignments/:id" element={<StudentGamePage />} />
           </Route>
 
           <Route path="/parent" element={<ProtectedRoute allowedRole="parent" />}>

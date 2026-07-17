@@ -88,7 +88,7 @@ export default function StudentGamePage() {
 
     if (loading) {
         return (
-            <div className="flex justify-center items-center min-h-screen bg-[#F4F0F7] text-slate-900">
+            <div className="fixed inset-0 z-[100] flex justify-center items-center bg-slate-900/60 backdrop-blur-sm text-white">
                 <p>Loading game...</p>
             </div>
         );
@@ -96,11 +96,13 @@ export default function StudentGamePage() {
 
     if (error || !gamePack) {
         return (
-            <div className="flex flex-col items-center min-h-screen bg-[#F4F0F7] pt-[10vh]">
-                <p className="text-red-600 mb-4">{error || 'Game not found'}</p>
-                <button onClick={() => navigate('/student/dashboard')} className="btn-primary">
-                    Back to Dashboard
-                </button>
+            <div className="fixed inset-0 z-[100] flex flex-col justify-center items-center bg-slate-900/60 backdrop-blur-sm">
+                <div className="bg-white p-8 rounded-2xl shadow-xl flex flex-col items-center">
+                    <p className="text-red-600 mb-6 font-medium">{error || 'Game not found'}</p>
+                    <button onClick={() => navigate(-1)} className="px-6 py-2 bg-slate-900 text-white rounded-full font-bold hover:bg-slate-800 transition-colors">
+                        Go Back
+                    </button>
+                </div>
             </div>
         );
     }
@@ -186,7 +188,7 @@ export default function StudentGamePage() {
     };
 
     const handleQuit = () => {
-        navigate('/student/dashboard');
+        navigate(-1);
     };
 
     let status: 'idle' | 'answering' | 'checked' | 'finished' = 'idle';

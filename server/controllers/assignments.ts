@@ -443,6 +443,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
     teacherId: assignment.teacher_id,
     title: assignment.title,
     description: assignment.description,
+    questions: assignment.questions,
     gamePackId: assignment.game_pack_id,
     subject: assignment.subject,
     level: assignment.level,

@@ -39,7 +39,14 @@ export const getAssignments = async (req: AuthRequest, res: Response) => {
     gamePackId: r.game_pack_id,
     title: r.title,
     description: r.description,
-    questions: r.questions,
+    questionCount: (() => {
+      try {
+        const q = typeof r.questions === 'string' ? JSON.parse(r.questions) : r.questions;
+        return Array.isArray(q) ? q.length : 0;
+      } catch {
+        return 0;
+      }
+    })(),
     dueDate: r.due_date,
     isPublished: r.status === 'published',
     createdAt: r.created_at,
@@ -674,7 +681,14 @@ export const getStudentAssignments = async (req: AuthRequest, res: Response) => 
             difficulty: (assignment as any)?.difficulty,
             reward: (assignment as any)?.reward,
             standardIds: (assignment as any)?.standardIds,
-            questions: (assignment as any)?.questions,
+            questionCount: (() => {
+                try {
+                    const q = typeof (assignment as any)?.questions === 'string' ? JSON.parse((assignment as any)?.questions) : (assignment as any)?.questions;
+                    return Array.isArray(q) ? q.length : 0;
+                } catch {
+                    return 0;
+                }
+            })(),
         };
     }).filter(a => a.assignmentId);
 
@@ -787,7 +801,14 @@ export const getStudentAssignments = async (req: AuthRequest, res: Response) => 
           return [];
         }
       })() : undefined,
-      questions: r.questions,
+      questionCount: (() => {
+        try {
+          const q = typeof r.questions === 'string' ? JSON.parse(r.questions) : r.questions;
+          return Array.isArray(q) ? q.length : 0;
+        } catch {
+          return 0;
+        }
+      })(),
     };
   });
 
@@ -1009,5 +1030,88 @@ export const getAttemptsByAssignment = async (req: AuthRequest, res: Response) =
   `).all(assignmentId) as any[];
 
   res.json(rows);
+};
+
+export const getTeacherDashboardAnalytics = async (req: AuthRequest, res: Response) => {
+  const teacherId = req.user!.id;
+
+  if (isDemoContext(req)) {
+     return res.json({
+        averageScore: 82,
+        pendingGrading: 3,
+        upcomingAssignments: db.assignments.filter(a => a.teacherId === teacherId).slice(0, 5)
+     });
+  }
+
+  const avgScoreRow = await sqliteDb.prepare(`
+    SELECT AVG(s.total_score) as avg_score 
+    FROM submissions s
+    JOIN assignments a ON a.id = s.assignment_id
+    WHERE a.teacher_id = ?
+  `).get(teacherId) as any;
+
+  const pendingGradingRow = await sqliteDb.prepare(`
+    SELECT COUNT(*) as count 
+    FROM submissions s
+    JOIN assignments a ON a.id = s.assignment_id
+    WHERE a.teacher_id = ? AND s.status = 'pending'
+  `).get(teacherId) as any;
+
+  const upcomingAssignments = await sqliteDb.prepare(`
+    SELECT a.*, c.name as class_name,
+      (SELECT COUNT(*) FROM assignment_attempts aa WHERE aa.assignment_id = a.id) as total_students,
+      (SELECT COUNT(*) FROM assignment_attempts aa WHERE aa.assignment_id = a.id AND aa.status = 'submitted') as submitted_count
+    FROM assignments a
+    JOIN classes c ON c.id = a.class_id
+    WHERE a.teacher_id = ?
+    ORDER BY a.created_at DESC
+    LIMIT 5
+  `).all(teacherId) as any[];
+
+  const mappedUpcoming = upcomingAssignments.map(r => ({
+    id: r.id,
+    classroomId: r.class_id,
+    teacherId: r.teacher_id,
+    gamePackId: r.game_pack_id,
+    title: r.title,
+    description: r.description,
+    questionCount: (() => {
+      try {
+        const q = typeof r.questions === 'string' ? JSON.parse(r.questions) : r.questions;
+        return Array.isArray(q) ? q.length : 0;
+      } catch {
+        return 0;
+      }
+    })(),
+    dueDate: r.due_date,
+    isPublished: r.status === 'published',
+    createdAt: r.created_at,
+    className: r.class_name,
+    status: r.status === 'draft' ? 'info' : 
+            new Date(r.due_date) < new Date() ? 'warning' : 'info',
+    statusLabel: r.status === 'draft' ? 'DRAFT' : 
+                 new Date(r.due_date) < new Date() ? 'OVERDUE' : 'DUE SOON',
+    count: `${r.submitted_count} / ${r.total_students} submitted`,
+    missionType: r.mission_type || undefined,
+    difficulty: r.difficulty || undefined,
+    reward: r.reward_xp ? {
+      xp: r.reward_xp,
+      badge: r.reward_badge || undefined,
+      label: r.reward_label,
+    } : undefined,
+    standardIds: r.standard_ids ? (() => {
+      try {
+        return JSON.parse(r.standard_ids);
+      } catch {
+        return [];
+      }
+    })() : undefined,
+  }));
+
+  res.json({
+    averageScore: Math.round(avgScoreRow?.avg_score || 0),
+    pendingGrading: pendingGradingRow?.count || 0,
+    upcomingAssignments: mappedUpcoming
+  });
 };
 

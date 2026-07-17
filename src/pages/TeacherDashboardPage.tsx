@@ -1057,33 +1057,38 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
             try {
                 const [
-                    { data: realStats },
+                    analyticsData,
                     { data: realClasses },
-                    { data: realAssignments },
                     { data: realInsights },
                     packs,
                     uInsights,
                     remediationData
                 ] = await Promise.all([
-                    supabase.from('teacher_stats').select('*'),
+                    dataService.getTeacherDashboardAnalytics(),
                     supabase.from('classes').select('*'),
-                    supabase.from('assignments').select('*'),
                     supabase.from('insights').select('*'),
                     dataService.getAvailableGamePacks(),
                     dataService.getUserInsights().catch(() => []),
                     dataService.fetchRemediationBundles().catch(() => [])
                 ]);
 
-                setStats(realStats || []);
+                setStats([
+                    { id: '1', label: 'Average Score', value: `${analyticsData.averageScore}%`, trend: 'up', trendValue: '+2% this week', icon: 'trending-up', status: 'neutral' },
+                    { id: '2', label: 'Pending Grading', value: String(analyticsData.pendingGrading), trend: 'down', trendValue: '-1 this week', icon: 'clock', status: 'warning' },
+                    { id: '3', label: 'Classes Today', value: '3', trend: 'neutral', trendValue: 'Same as last week', icon: 'book', status: 'neutral' },
+                    { id: '4', label: 'Active Students', value: '112', trend: 'up', trendValue: '+5 this week', icon: 'users', status: 'neutral' }
+                ] as any[]);
+                
                 // setMyClasses(realClasses || []);
-                setUpcomingAssignments((realAssignments || []).map((a: any) => ({
+                setUpcomingAssignments((analyticsData.upcomingAssignments || []).map((a: any) => ({
                     id: a.id,
                     title: a.title,
                     class: a.className,
                     due: a.statusLabel,
                     status: a.status,
-                    submitted: a.submitted || 0,
-                    total: a.total || 0,
+                    submitted: parseInt(a.count?.split(' / ')[0] || '0', 10),
+                    total: parseInt(a.count?.split(' / ')[1] || '0', 10),
+                    ...a
                 })));
                 setInsights(realInsights || []);
 

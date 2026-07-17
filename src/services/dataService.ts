@@ -1509,6 +1509,14 @@ export const getUpcomingAssignments = async (): Promise<any[]> => {
     return response.json();
 };
 
+export const getTeacherDashboardAnalytics = async (): Promise<any> => {
+    const response = await fetch(`${API_BASE}/assignments/analytics`, {
+        headers: authHeaders(),
+    });
+    if (!response.ok) throw new Error('Failed to fetch teacher dashboard analytics');
+    return response.json();
+};
+
 export const getRecentActivities = () =>
     Promise.resolve([]);
 

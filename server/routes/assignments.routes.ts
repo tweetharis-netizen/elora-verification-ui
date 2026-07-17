@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import { requireAuth, requireRole } from '../middleware/auth.js';
-import { getAssignments, submitAssignment, createAssignment, getStudentAssignments, getAssignmentResults, submitAssignmentAttempt, getAttemptsByAssignment, publishAssignment, uploadAssignmentAttachment } from '../controllers/assignments.js';
+import { getAssignments, submitAssignment, createAssignment, getStudentAssignments, getAssignmentResults, submitAssignmentAttempt, getAttemptsByAssignment, publishAssignment, uploadAssignmentAttachment, getTeacherDashboardAnalytics } from '../controllers/assignments.js';
 
 const router = Router();
 const assignmentUpload = multer({
@@ -11,6 +11,7 @@ const assignmentUpload = multer({
 
 // /api/assignments
 router.get('/', requireAuth, requireRole('teacher'), getAssignments);
+router.get('/analytics', requireAuth, requireRole('teacher'), getTeacherDashboardAnalytics);
 router.post('/', requireAuth, requireRole('teacher'), createAssignment);
 router.post('/:id/attachments', requireAuth, requireRole('teacher'), assignmentUpload.single('file'), uploadAssignmentAttachment);
 router.post('/:id/publish', requireAuth, requireRole('teacher'), publishAssignment);

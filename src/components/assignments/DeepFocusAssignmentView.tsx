@@ -320,7 +320,7 @@ Student message: "${messageText}"]
             Foundational
           </span>
           <span className="px-2.5 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200">
-            {totalQuestions} Questions
+            {currentQuestionIndex + 1} / {totalQuestions}
           </span>
           <h2 className="text-xl font-bold text-slate-800 line-clamp-1">{gameTitle}</h2>
         </div>

@@ -50,6 +50,7 @@ export interface Assignment {
     gamePackId?: string;
     title: string;
     description?: string;
+    questions?: string | any[];
     subject?: string;
     level?: string;
     estimatedDurationMinutes?: number;

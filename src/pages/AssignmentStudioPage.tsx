@@ -57,7 +57,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     
     const [showPublishModal, setShowPublishModal] = useState(false);
     const [publishSuccess, setPublishSuccess] = useState(false);
-    const [publishData, setPublishData] = useState<{questions: GeneratedQuestion[], title: string} | null>(null);
+    const [publishData, setPublishData] = useState<{questions: GeneratedQuestion[], title: string, description: string} | null>(null);
 
     useEffect(() => {
         if (!generatedQuestions || generatedQuestions.length === 0) {
@@ -89,8 +89,8 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
         navigate(isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');
     };
 
-    const handlePublish = (finalQuestions: GeneratedQuestion[], finalTitle: string) => {
-        setPublishData({ questions: finalQuestions, title: finalTitle });
+    const handlePublish = (finalQuestions: GeneratedQuestion[], finalTitle: string, finalDescription: string) => {
+        setPublishData({ questions: finalQuestions, title: finalTitle, description: finalDescription });
         setShowPublishModal(true);
     };
 
@@ -110,7 +110,8 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 status: 'not_started',
                 type: 'ASSIGNMENT',
                 gamePackId: 'practice-general',
-                description: JSON.stringify(publishData.questions),
+                description: publishData.description,
+                questions: JSON.stringify(publishData.questions),
                 createdAt: new Date().toISOString(),
             });
         } catch (err) {

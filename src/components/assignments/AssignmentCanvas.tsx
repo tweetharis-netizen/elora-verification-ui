@@ -13,7 +13,7 @@ interface AssignmentCanvasProps {
     className: string;
     initialQuestions: GeneratedQuestion[];
     onBack: () => void;
-    onPublish: (questions: GeneratedQuestion[], title: string) => void;
+    onPublish: (questions: GeneratedQuestion[], title: string, description: string) => void;
     isPublishing?: boolean;
 }
 
@@ -26,6 +26,7 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     isPublishing = false
 }) => {
     const [title, setTitle] = useState(intent || 'Untitled Assignment');
+    const [description, setDescription] = useState('');
     const [questions, setQuestions] = useState<GeneratedQuestion[]>(initialQuestions);
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
     const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
@@ -275,7 +276,7 @@ User request: "${userMsg}"`;
                     </div>
                     <div className="flex items-center gap-3">
                         <button 
-                            onClick={() => onPublish(questions, title)}
+                            onClick={() => onPublish(questions, title, description)}
                             disabled={isPublishing}
                             className={`${isPublishing ? 'bg-slate-300 cursor-not-allowed' : 'bg-teal-600 hover:bg-teal-700 active:scale-95'} text-white text-sm font-semibold px-5 py-2 rounded-xl shadow-sm transition-all flex items-center gap-2`}
                         >
@@ -288,6 +289,18 @@ User request: "${userMsg}"`;
                 {/* Canvas Body */}
                 <div className="flex-1 overflow-y-auto p-8 relative">
                     <div className="max-w-3xl mx-auto space-y-6 pb-20">
+                        {/* Assignment Details */}
+                        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 sm:p-8">
+                            <h3 className="text-sm font-bold text-slate-800 mb-2">Assignment Briefing</h3>
+                            <TextareaAutosize
+                                minRows={2}
+                                placeholder="Mission briefing... (e.g. In this mission, you will explore the fundamentals of kinematics.)"
+                                value={description}
+                                onChange={(e) => setDescription(e.target.value)}
+                                className="w-full text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-400 transition-all resize-none"
+                            />
+                        </div>
+
                         {(() => {
                             const activeIndex = Math.min(currentQuestionIndex, questions.length - 1);
                             const q = questions[activeIndex];

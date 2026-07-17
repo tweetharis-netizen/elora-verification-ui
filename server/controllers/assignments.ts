@@ -195,9 +195,11 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   const teacherId = req.user!.id;
   const {
     classId,
+    targetClassId,
     gamePackId,
     title,
     description,
+    questions,
     dueDate,
     publish,
     subject,
@@ -218,8 +220,9 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   const normalizedTasks = Array.isArray(tasks) ? tasks : [];
   const normalizedTaskObjectives = Array.isArray(taskObjectives) ? taskObjectives : [];
   const normalizedAttachments = Array.isArray(attachments) ? attachments : [];
+  const resolvedClassId = classId || targetClassId;
 
-  if (!title || !classId || !dueDate) {
+  if (!title || !resolvedClassId || !dueDate) {
     return res.status(400).json({ error: 'title, classId, and dueDate are required' });
   }
 
@@ -228,11 +231,12 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
     const isPublished = publish !== false;
     const newAssignment: Assignment = {
         id: `assign_${Date.now()}`,
-        classroomId: classId,
+        classroomId: resolvedClassId,
         teacherId,
         gamePackId,
         title,
         description,
+        questions,
       subject,
       level,
       estimatedDurationMinutes,
@@ -250,8 +254,8 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
 
     db.assignments.push(newAssignment);
 
-    const enrolledStudents = db.enrollments.filter(e => e.classroomId === classId && e.status === 'active');
-    const classroom = db.classes.find(c => c.id === classId);
+    const enrolledStudents = db.enrollments.filter(e => e.classroomId === resolvedClassId && e.status === 'active');
+    const classroom = db.classes.find(c => c.id === resolvedClassId);
     const studentIds = new Set<string>();
 
     enrolledStudents.forEach(e => studentIds.add(e.studentId));
@@ -286,8 +290,8 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   const insertAssignment = sqliteDb.prepare(`
     INSERT INTO assignments 
       (id, class_id, teacher_id, title, description, game_pack_id, subject, level, estimated_duration_minutes, source_material, due_date, status,
-       mission_type, difficulty, reward_xp, reward_badge, reward_label, standard_ids)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       mission_type, difficulty, reward_xp, reward_badge, reward_label, standard_ids, questions)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   const insertObjective = sqliteDb.prepare(`
@@ -325,7 +329,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
     await executeTransaction(async () => {
       await insertAssignment.run(
         id,
-        classId,
+        resolvedClassId,
         teacherId,
         title,
         description || null,
@@ -342,6 +346,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
         reward && typeof reward.badge === 'string' ? reward.badge : null,
         reward && typeof reward.label === 'string' ? reward.label : null,
         Array.isArray(standardIds) ? JSON.stringify(standardIds) : null,
+        typeof questions === 'string' ? questions : (questions ? JSON.stringify(questions) : null)
       );
 
       for (const objective of normalizedObjectives) {
@@ -388,7 +393,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
       if (status === 'published') {
         const enrolled = await sqliteDb.prepare(
                   `SELECT student_id FROM enrollments WHERE class_id = ? AND status = 'active'`
-                ).all(classId) as { student_id: string }[];
+                ).all(resolvedClassId) as { student_id: string }[];
 
         for (let index = 0; index < enrolled.length; index++) {
           const student = enrolled[index];
@@ -430,7 +435,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   // Count enrolled students for response
   const studentCount = await sqliteDb.prepare(
       `SELECT COUNT(*) as count FROM enrollments WHERE class_id = ? AND status = 'active'`
-    ).get(classId) as { count: number };
+    ).get(resolvedClassId) as { count: number };
 
   res.status(201).json({
     id: assignment.id,

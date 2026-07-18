@@ -47,6 +47,13 @@ export const getAssignments = async (req: AuthRequest, res: Response) => {
         return 0;
       }
     })(),
+    questions: (() => {
+      try {
+        return typeof r.questions === 'string' ? JSON.parse(r.questions) : (r.questions || []);
+      } catch {
+        return [];
+      }
+    })(),
     dueDate: r.due_date,
     isPublished: r.status === 'published',
     createdAt: r.created_at,
@@ -361,7 +368,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
         reward && typeof reward.badge === 'string' ? reward.badge : null,
         reward && typeof reward.label === 'string' ? reward.label : null,
         Array.isArray(standardIds) ? JSON.stringify(standardIds) : null,
-        Array.isArray(questions) ? JSON.stringify(questions) : (typeof questions === 'string' ? questions : null)
+        typeof questions === 'string' ? questions : JSON.stringify(questions || [])
       );
 
       for (const objective of normalizedObjectives) {
@@ -816,6 +823,13 @@ export const getStudentAssignments = async (req: AuthRequest, res: Response) => 
           return 0;
         }
       })(),
+      questions: (() => {
+        try {
+          return typeof r.questions === 'string' ? JSON.parse(r.questions) : (r.questions || []);
+        } catch {
+          return [];
+        }
+      })(),
     };
   });
 
@@ -1130,6 +1144,13 @@ export const getTeacherDashboardAnalytics = async (req: AuthRequest, res: Respon
         return Array.isArray(q) ? q.length : 0;
       } catch {
         return 0;
+      }
+    })(),
+    questions: (() => {
+      try {
+        return typeof r.questions === 'string' ? JSON.parse(r.questions) : (r.questions || []);
+      } catch {
+        return [];
       }
     })(),
     dueDate: r.due_date,

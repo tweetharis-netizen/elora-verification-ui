@@ -712,6 +712,14 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
             }
             await sql`UPDATE classes SET access_code = ${code} WHERE id = ${row.id}`;
         }
+        
+        try {
+            await sql`ALTER TABLE assignments ADD COLUMN questions TEXT DEFAULT '[]'`;
+            console.log("Migrated: added questions column to assignments table");
+        } catch (e) {
+            // column exists
+        }
+
         console.log("Database initialized successfully!");
     } catch (e) {
         console.error("Failed to initialize database:", e);

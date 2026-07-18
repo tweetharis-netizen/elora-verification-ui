@@ -101,11 +101,13 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
 
             const assignmentId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
             
-            console.log("🚨 FRONTEND SENDING:", { 
+            const payload = { 
                 title: publishData.title || 'Untitled Assignment', 
                 description: publishData.description || '', 
                 questions: publishData?.questions 
-            });
+            };
+            
+            console.log("🚨 REAL FRONTEND SENDING:", payload);
 
             await createAssignment({
                 id: assignmentId,

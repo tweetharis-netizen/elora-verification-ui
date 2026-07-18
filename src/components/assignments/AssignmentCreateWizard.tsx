@@ -1468,17 +1468,25 @@ export default function AssignmentCreateWizard({
       return;
     }
 
-    const payload = buildCreatePayload(mode === 'publish');
-    if (!payload) {
+    const basePayload = buildCreatePayload(mode === 'publish');
+    if (!basePayload) {
       setCurrentStep(1);
       setErrors((prev) => ({ ...prev, classId: 'Please select a class before creating this assignment.' }));
       setReviewError('Please select a class before creating this assignment.');
       return;
     }
 
+    const payload = {
+      ...basePayload,
+      title: basePayload.title || 'Untitled Assignment',
+      description: basePayload.description || '',
+      questions: basePayload.tasks,
+    };
+
     setSubmitMode(mode);
 
     try {
+      console.log("🚨 REAL FRONTEND SENDING:", payload);
       // ── OFFLINE: bypass backend, write directly to localStorage ──
       const assignmentId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const existing: any[] = JSON.parse(localStorage.getItem('elora_assignments') || '[]');
@@ -1494,6 +1502,7 @@ export default function AssignmentCreateWizard({
         subject: payload.subject || '',
         level: payload.level || '',
         createdAt: new Date().toISOString(),
+        questions: typeof payload.questions === 'string' ? payload.questions : JSON.stringify(payload.questions || []),
       });
       localStorage.setItem('elora_assignments', JSON.stringify(existing));
       // Notify same-tab listeners (StudentDashboardPage same-window)

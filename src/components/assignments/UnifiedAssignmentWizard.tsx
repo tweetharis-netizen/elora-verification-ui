@@ -253,7 +253,7 @@ export default function UnifiedAssignmentWizard({ classes, isLoadingClasses, onC
     if (!basics.classId) return;
     setSaving(true);
     try {
-      const payload: CreateTeacherAssignmentPayload = {
+      const payload: CreateTeacherAssignmentPayload & { questions?: any } = {
         classId: basics.classId,
         title: title || `${basics.topic} ${isMissionFormat ? 'Mission' : 'Assignment'}`,
         dueDate: basics.dueDate,
@@ -267,6 +267,7 @@ export default function UnifiedAssignmentWizard({ classes, isLoadingClasses, onC
         objectives: objectives.map((o, i) => ({ id: o.id, text: o.text, order: i })),
         tasks: tasks.map((t, i) => ({ id: t.id, title: t.title, description: t.description, type: t.type, estimatedMinutes: t.estimatedMinutes, order: i })),
         taskObjectives: tasks.flatMap(t => t.objectiveIds.map(oid => ({ taskId: t.id, objectiveId: oid }))),
+        questions: tasks,
       };
 
       if (isMissionFormat) {
@@ -276,6 +277,7 @@ export default function UnifiedAssignmentWizard({ classes, isLoadingClasses, onC
         payload.estimatedDurationMinutes = difficulty ? DIFFICULTY_META[difficulty].suggestedMinutes : undefined;
       }
 
+      console.log("🚨 REAL FRONTEND SENDING:", payload);
       const created = await createTeacherAssignment(payload);
       
       if (attachments.length > 0 && created?.id) {

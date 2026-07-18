@@ -133,7 +133,7 @@ export default function StudentGamePage() {
             setIsFinished(true);
 
             // Calculate final state
-            const totalQuestions = gamePack.questions.length;
+            const totalQuestions = questions.length;
             const finalScore = isCorrect ? score + 1 : score;
             const endTime = new Date().toISOString();
             const status = (livesLeft === 0 && !isCorrect && !isLastQuestion) ? 'abandoned' : 'completed';

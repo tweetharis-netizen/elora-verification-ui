@@ -69,6 +69,12 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
   isLoading = false,
   questions = [],
 }) => {
+  const safeQuestions = Array.isArray(questions) ? questions : [];
+  // Use the passed question prop if valid, else derive from safeQuestions
+  const derivedQuestion = safeQuestions.length > 0 ? safeQuestions[currentQuestionIndex] : null;
+  const currentQuestion = question || derivedQuestion;
+  const safeTotalQuestions = safeQuestions.length > 0 ? safeQuestions.length : totalQuestions;
+
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
@@ -126,17 +132,18 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
   };
 
   useEffect(() => {
-    if (question?.text) {
+    const qText = currentQuestion?.text || currentQuestion?.prompt;
+    if (qText) {
       setThreadContext({
         label: "Question " + (currentQuestionIndex + 1),
         className: topicLabel,
         metadata: {
           questionId: currentQuestionIndex,
-          questionText: question.text
+          questionText: qText
         }
       });
     }
-  }, [currentQuestionIndex, question?.text, topicLabel]);
+  }, [currentQuestionIndex, currentQuestion, topicLabel]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -157,8 +164,8 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
     try {
       const socraticPrompt = `
 [SYSTEM CONTEXT: You are a Socratic tutor assisting a student who is currently solving a multiple-choice question.
-QUESTION: "${question?.text || ''}"
-OPTIONS: ${(question?.choices || []).map((c, i) => `[Option ${i + 1}] ${c}`).join(', ')}
+QUESTION: "${currentQuestion?.text || currentQuestion?.prompt || ''}"
+OPTIONS: ${(currentQuestion?.choices || currentQuestion?.options || []).map((c: string, i: number) => `[Option ${i + 1}] ${c}`).join(', ')}
 
 CRITICAL INSTRUCTIONS:
 1. STRICTLY FORBIDDEN: You must NEVER reveal the correct answer, correct option, correct option index, or give direct steps that solve the question for the student.
@@ -197,7 +204,7 @@ Student message: "${messageText}"]
     handleSendChatMessage(actionText);
   };
 
-  const progressPercent = status === 'finished' ? 100 : (currentQuestionIndex / totalQuestions) * 100;
+  const progressPercent = status === 'finished' ? 100 : safeTotalQuestions > 0 ? (currentQuestionIndex / safeTotalQuestions) * 100 : 0;
 
   if (status === 'finished') {
     const wrongResults = results ? results.filter((r) => !r.isCorrect) : [];
@@ -326,7 +333,7 @@ Student message: "${messageText}"]
             Foundational
           </span>
           <span className="px-2.5 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200">
-            {currentQuestionIndex + 1} / {totalQuestions}
+            {safeTotalQuestions > 0 ? currentQuestionIndex + 1 : 0} / {safeTotalQuestions}
           </span>
           <h2 className="text-xl font-bold text-slate-800 line-clamp-1">{gameTitle}</h2>
         </div>
@@ -382,7 +389,7 @@ Student message: "${messageText}"]
             <div className="flex-1 flex flex-col items-center justify-center h-full min-h-[400px]">
               <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-teal-600"></div>
             </div>
-          ) : !questions || questions.length === 0 ? (
+          ) : !currentQuestion ? (
             <div className="flex-1 flex flex-col items-center justify-center h-full min-h-[400px] text-center">
               <h3 className="text-xl font-semibold text-slate-800 mb-2">No Questions Found</h3>
               <p className="text-slate-500">This assignment is empty or still generating.</p>
@@ -390,19 +397,19 @@ Student message: "${messageText}"]
           ) : (
             <div className="flex-1 overflow-y-auto p-8 flex flex-col">
               <LibraryMCQ
-                question={question?.text || ''}
-                options={question?.choices || []}
+                question={currentQuestion?.text || currentQuestion?.prompt || ''}
+                options={currentQuestion?.choices || currentQuestion?.options || []}
                 onSelect={(idx) => status !== 'checked' && onSelectChoice(idx)}
-                selectedIndex={question?.selectedIndex ?? null}
+                selectedIndex={currentQuestion?.selectedIndex ?? null}
                 currentStep={currentQuestionIndex + 1}
-                totalSteps={totalQuestions}
+                totalSteps={safeTotalQuestions}
                 progressPercentage={progressPercent}
                 role="student"
-                status={status === 'checked' ? 'checked' : status === 'answering' || question?.selectedIndex !== null ? 'answering' : 'idle'}
-                correctIndex={question?.correctIndex || 0}
+                status={status === 'checked' ? 'checked' : status === 'answering' || currentQuestion?.selectedIndex !== null ? 'answering' : 'idle'}
+                correctIndex={currentQuestion?.correctIndex || 0}
                 disabled={status === 'checked'}
                 isAuthoring={false}
-                hint={question?.hint}
+                hint={currentQuestion?.hint || currentQuestion?.explanation}
                 borderless={true}
                 className=""
               />
@@ -432,7 +439,7 @@ Student message: "${messageText}"]
                   )}
                   <button
                     onClick={status === 'checked' ? onNextQuestion : onCheckAnswer}
-                    disabled={status !== 'checked' && question?.selectedIndex == null}
+                    disabled={status !== 'checked' && currentQuestion?.selectedIndex == null}
                     className="px-8 py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-full shadow-lg transition-transform hover:-translate-y-0.5 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2"
                   >
                     {status === 'checked' ? (
@@ -462,13 +469,13 @@ Student message: "${messageText}"]
               )}
 
               {/* Explanation box on checked state */}
-              {status === 'checked' && question?.explanation && (
+              {status === 'checked' && (currentQuestion?.explanation || currentQuestion?.hint) && (
                 <div className="mt-6 mx-8 mb-8 p-5 bg-slate-50 border border-slate-200 rounded-2xl animate-in fade-in slide-in-from-top-1 duration-200 shadow-sm">
                   <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">
-                    {question?.selectedIndex === question?.correctIndex ? 'Correct!' : 'Explanation'}
+                    {currentQuestion?.selectedIndex === currentQuestion?.correctIndex ? 'Correct!' : 'Explanation'}
                   </h3>
                   <p className="text-sm text-slate-700 leading-relaxed">
-                    {question.explanation}
+                    {currentQuestion?.explanation || currentQuestion?.hint}
                   </p>
                 </div>
               )}

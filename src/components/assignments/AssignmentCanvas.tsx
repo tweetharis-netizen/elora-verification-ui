@@ -257,7 +257,7 @@ User request: "${userMsg}"`;
             {/* Left: Canvas */}
             <div className="flex-1 flex flex-col relative">
                 {/* Header */}
-                <div className="h-16 border-b border-slate-200/60 bg-white/50 backdrop-blur-md px-6 flex items-center justify-between sticky top-0 z-10 shrink-0">
+                <div className="h-16 border-b border-teal-500 bg-white/50 backdrop-blur-md px-6 flex items-center justify-between sticky top-0 z-10 shrink-0">
                     <div className="flex items-center gap-4">
                         <button onClick={onBack} className="p-2 -ml-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-colors">
                             <ArrowLeft size={18} />
@@ -614,7 +614,7 @@ User request: "${userMsg}"`;
                                     }
                                 }}
                                 placeholder="Ask Elora to tweak this assignment..."
-                                className="w-full bg-transparent border-none focus:ring-0 resize-none text-sm p-0 text-slate-700 placeholder:text-slate-400 max-h-32 min-h-[44px]"
+                                className="w-full bg-white border border-teal-500 rounded-3xl focus:outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600 resize-none text-sm px-4 py-2.5 text-slate-700 placeholder:text-slate-400 max-h-32 min-h-[44px]"
                                 rows={1}
                             />
                             <button

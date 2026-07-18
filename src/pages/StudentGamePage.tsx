@@ -86,29 +86,12 @@ export default function StudentGamePage() {
         fetchGame();
     }, []);
 
-    if (loading) {
-        return (
-            <div className="fixed inset-0 z-[100] flex justify-center items-center bg-slate-900/60 backdrop-blur-sm text-white">
-                <p>Loading game...</p>
-            </div>
-        );
-    }
-
-    if (error || !gamePack) {
-        return (
-            <div className="fixed inset-0 z-[100] flex flex-col justify-center items-center bg-slate-900/60 backdrop-blur-sm">
-                <div className="bg-white p-8 rounded-2xl shadow-xl flex flex-col items-center">
-                    <p className="text-red-600 mb-6 font-medium">{error || 'Game not found'}</p>
-                    <button onClick={() => navigate(-1)} className="px-6 py-2 bg-slate-900 text-white rounded-full font-bold hover:bg-slate-800 transition-colors">
-                        Go Back
-                    </button>
-                </div>
-            </div>
-        );
-    }
-
-    const question = gamePack.questions[currentQuestionIndex];
-    const isLastQuestion = currentQuestionIndex === gamePack.questions.length - 1;
+    // Remove early returns so we always render the modal shell.
+    // DeepFocusAssignmentView will handle loading and empty states inside its Right Column.
+    
+    const questions = gamePack?.questions || [];
+    const question = questions[currentQuestionIndex];
+    const isLastQuestion = questions.length > 0 && currentQuestionIndex === questions.length - 1;
 
     const handleOptionSelect = (index: number) => {
         if (isAnswerChecked) return;
@@ -135,9 +118,9 @@ export default function StudentGamePage() {
             questionId: currentQuestionIndex,
             isCorrect,
             timeSpentSeconds,
-            studentAnswer: question.options[selectedOptionIndex ?? 0],
-            topicTag: question.topic,
-            explanation: question.explanation || 'No explanation available.'
+            studentAnswer: question?.options[selectedOptionIndex ?? 0] || '',
+            topicTag: question?.topic || '',
+            explanation: question?.explanation || 'No explanation available.'
         };
 
         const updatedResults = [...results, newResult];
@@ -158,7 +141,7 @@ export default function StudentGamePage() {
             try {
                 // 1. Save the game session
                 const session = await createStudentGameSession({
-                    packId: gamePack.id,
+                    packId: gamePack?.id || '',
                     score: finalScore,
                     totalQuestions: totalQuestions,
                     accuracy: finalScore / totalQuestions,
@@ -207,7 +190,7 @@ export default function StudentGamePage() {
     };
 
     const detailedResults = results.map(r => ({
-        questionText: gamePack.questions[r.questionId].prompt,
+        questionText: questions[r.questionId]?.prompt || '',
         studentAnswer: r.studentAnswer,
         isCorrect: r.isCorrect,
         topicTag: r.topicTag,
@@ -218,22 +201,24 @@ export default function StudentGamePage() {
 
     return (
         <DeepFocusAssignmentView
-            gameTitle={gamePack.title}
-            topicLabel={gamePack.topic}
-            description={gamePack.description}
-            xp={gamePack.rewardXp}
-            totalQuestions={gamePack.questions?.length || 0}
+            isLoading={loading}
+            questions={questions}
+            gameTitle={gamePack?.title || (loading ? 'Loading...' : 'Assignment')}
+            topicLabel={gamePack?.topic || ''}
+            description={gamePack?.description || ''}
+            xp={gamePack?.rewardXp || 150}
+            totalQuestions={questions.length}
             currentQuestionIndex={currentQuestionIndex}
             score={score}
-            maxScore={gamePack.questions.length}
+            maxScore={questions.length}
             livesLeft={livesLeft}
-            question={{
-                text: question?.prompt || 'No question text',
-                choices: question?.options || [],
+            question={question ? {
+                text: question.prompt || 'No question text',
+                choices: question.options || [],
                 selectedIndex: selectedOptionIndex,
-                correctIndex: question?.correctIndex || 0,
-                explanation: question?.explanation || 'No explanation available.'
-            }}
+                correctIndex: question.correctIndex || 0,
+                explanation: question.explanation || 'No explanation available.'
+            } : undefined}
             status={status}
             onSelectChoice={handleOptionSelect}
             onCheckAnswer={handleCheckAnswer}

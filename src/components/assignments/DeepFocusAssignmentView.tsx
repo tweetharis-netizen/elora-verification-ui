@@ -13,7 +13,9 @@ export interface DeepFocusAssignmentViewProps {
   score: number;
   maxScore: number;
   livesLeft: number;
-  question: {
+  isLoading?: boolean;
+  questions?: any[];
+  question?: {
     text: string;
     choices: string[];
     selectedIndex: number | null;
@@ -64,6 +66,8 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
   onReplayVariant,
   description,
   xp,
+  isLoading = false,
+  questions = [],
 }) => {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
     {
@@ -122,15 +126,17 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
   };
 
   useEffect(() => {
-    setThreadContext({
-      label: "Question " + (currentQuestionIndex + 1),
-      className: topicLabel,
-      metadata: {
-        questionId: currentQuestionIndex,
-        questionText: question.text
-      }
-    });
-  }, [currentQuestionIndex, question.text, topicLabel]);
+    if (question?.text) {
+      setThreadContext({
+        label: "Question " + (currentQuestionIndex + 1),
+        className: topicLabel,
+        metadata: {
+          questionId: currentQuestionIndex,
+          questionText: question.text
+        }
+      });
+    }
+  }, [currentQuestionIndex, question?.text, topicLabel]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -151,8 +157,8 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
     try {
       const socraticPrompt = `
 [SYSTEM CONTEXT: You are a Socratic tutor assisting a student who is currently solving a multiple-choice question.
-QUESTION: "${question.text}"
-OPTIONS: ${question.choices.map((c, i) => `[Option ${i + 1}] ${c}`).join(', ')}
+QUESTION: "${question?.text || ''}"
+OPTIONS: ${(question?.choices || []).map((c, i) => `[Option ${i + 1}] ${c}`).join(', ')}
 
 CRITICAL INSTRUCTIONS:
 1. STRICTLY FORBIDDEN: You must NEVER reveal the correct answer, correct option, correct option index, or give direct steps that solve the question for the student.
@@ -372,91 +378,102 @@ Student message: "${messageText}"]
 
         {/* Right Content (Questions) */}
         <div className="w-2/3 flex flex-col bg-white h-full relative">
-          <div className="flex-1 overflow-y-auto p-8 flex flex-col">
-            <LibraryMCQ
-              question={question.text}
-              options={question.choices}
-              onSelect={(idx) => status !== 'checked' && onSelectChoice(idx)}
-              selectedIndex={question.selectedIndex}
-              currentStep={currentQuestionIndex + 1}
-              totalSteps={totalQuestions}
-              progressPercentage={progressPercent}
-              role="student"
-              status={status === 'checked' ? 'checked' : status === 'answering' || question.selectedIndex !== null ? 'answering' : 'idle'}
-              correctIndex={question.correctIndex}
-              disabled={status === 'checked'}
-              isAuthoring={false}
-              hint={question.hint}
-              borderless={true}
-              className=""
-            />
-
-          {/* Action Footer */}
-          <div className="mt-auto pt-6 border-t border-slate-200 flex items-center justify-between bg-white px-8 pb-8">
-            <div>
-              {onPrevQuestion && (
-                <button
-                  onClick={onPrevQuestion}
-                  disabled={currentQuestionIndex === 0}
-                  className="px-6 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 text-xs font-bold uppercase tracking-wider disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors shadow-sm"
-                >
-                  Previous
-                </button>
-              )}
+          {isLoading ? (
+            <div className="flex-1 flex flex-col items-center justify-center h-full min-h-[400px]">
+              <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-teal-600"></div>
             </div>
-            <div className="flex gap-3">
-              {status !== 'checked' && (
-                <button 
-                  onClick={handleCheckWork}
-                  disabled={loading}
-                  className="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-6 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors disabled:opacity-50 flex items-center justify-center shadow-sm"
-                >
-                  {loading ? 'Checking...' : 'AI Feedback'}
-                </button>
-              )}
-              <button
-                onClick={status === 'checked' ? onNextQuestion : onCheckAnswer}
-                disabled={status !== 'checked' && question.selectedIndex === null}
-                className="px-8 py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-full shadow-lg transition-transform hover:-translate-y-0.5 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2"
-              >
-                {status === 'checked' ? (
-                  <>
-                    Next Question <ArrowRight size={14} />
-                  </>
-                ) : (
-                  'Check Answer'
-                )}
-              </button>
+          ) : !questions || questions.length === 0 ? (
+            <div className="flex-1 flex flex-col items-center justify-center h-full min-h-[400px] text-center">
+              <h3 className="text-xl font-semibold text-slate-800 mb-2">No Questions Found</h3>
+              <p className="text-slate-500">This assignment is empty or still generating.</p>
             </div>
-          </div>
+          ) : (
+            <div className="flex-1 overflow-y-auto p-8 flex flex-col">
+              <LibraryMCQ
+                question={question?.text || ''}
+                options={question?.choices || []}
+                onSelect={(idx) => status !== 'checked' && onSelectChoice(idx)}
+                selectedIndex={question?.selectedIndex ?? null}
+                currentStep={currentQuestionIndex + 1}
+                totalSteps={totalQuestions}
+                progressPercentage={progressPercent}
+                role="student"
+                status={status === 'checked' ? 'checked' : status === 'answering' || question?.selectedIndex !== null ? 'answering' : 'idle'}
+                correctIndex={question?.correctIndex || 0}
+                disabled={status === 'checked'}
+                isAuthoring={false}
+                hint={question?.hint}
+                borderless={true}
+                className=""
+              />
 
-          {aiFeedback && (
-            <div className="bg-white border border-slate-200 p-5 text-slate-800 mt-6 mx-8 rounded-2xl shadow-sm animate-in fade-in duration-200">
-              <h3 className="font-bold mb-2 text-sm text-slate-900">Formative AI Feedback</h3>
-              <div className="mb-2 text-sm"><strong>Score:</strong> {aiFeedback.score}</div>
-              <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-600">{aiFeedback.ai_feedback}</p>
-              {aiFeedback.actionable_items && (
-                <ul className="list-disc pl-5 mt-3 space-y-1 text-sm text-slate-600">
-                  {aiFeedback.actionable_items.map((item: string, i: number) => (
-                    <li key={i}>{item}</li>
-                  ))}
-                </ul>
+              {/* Action Footer */}
+              <div className="mt-auto pt-6 border-t border-slate-200 flex items-center justify-between bg-white px-8 pb-8">
+                <div>
+                  {onPrevQuestion && (
+                    <button
+                      onClick={onPrevQuestion}
+                      disabled={currentQuestionIndex === 0}
+                      className="px-6 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 text-xs font-bold uppercase tracking-wider disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors shadow-sm"
+                    >
+                      Previous
+                    </button>
+                  )}
+                </div>
+                <div className="flex gap-3">
+                  {status !== 'checked' && (
+                    <button 
+                      onClick={handleCheckWork}
+                      disabled={loading}
+                      className="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-6 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors disabled:opacity-50 flex items-center justify-center shadow-sm"
+                    >
+                      {loading ? 'Checking...' : 'AI Feedback'}
+                    </button>
+                  )}
+                  <button
+                    onClick={status === 'checked' ? onNextQuestion : onCheckAnswer}
+                    disabled={status !== 'checked' && question?.selectedIndex == null}
+                    className="px-8 py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-full shadow-lg transition-transform hover:-translate-y-0.5 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2"
+                  >
+                    {status === 'checked' ? (
+                      <>
+                        Next Question <ArrowRight size={14} />
+                      </>
+                    ) : (
+                      'Check Answer'
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {aiFeedback && (
+                <div className="bg-white border border-slate-200 p-5 text-slate-800 mt-6 mx-8 rounded-2xl shadow-sm animate-in fade-in duration-200">
+                  <h3 className="font-bold mb-2 text-sm text-slate-900">Formative AI Feedback</h3>
+                  <div className="mb-2 text-sm"><strong>Score:</strong> {aiFeedback.score}</div>
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-600">{aiFeedback.ai_feedback}</p>
+                  {aiFeedback.actionable_items && (
+                    <ul className="list-disc pl-5 mt-3 space-y-1 text-sm text-slate-600">
+                      {aiFeedback.actionable_items.map((item: string, i: number) => (
+                        <li key={i}>{item}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+
+              {/* Explanation box on checked state */}
+              {status === 'checked' && question?.explanation && (
+                <div className="mt-6 mx-8 mb-8 p-5 bg-slate-50 border border-slate-200 rounded-2xl animate-in fade-in slide-in-from-top-1 duration-200 shadow-sm">
+                  <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">
+                    {question?.selectedIndex === question?.correctIndex ? 'Correct!' : 'Explanation'}
+                  </h3>
+                  <p className="text-sm text-slate-700 leading-relaxed">
+                    {question.explanation}
+                  </p>
+                </div>
               )}
             </div>
           )}
-
-          {/* Explanation box on checked state */}
-          {status === 'checked' && question.explanation && (
-            <div className="mt-6 mx-8 mb-8 p-5 bg-slate-50 border border-slate-200 rounded-2xl animate-in fade-in slide-in-from-top-1 duration-200 shadow-sm">
-              <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">
-                {question.selectedIndex === question.correctIndex ? 'Correct!' : 'Explanation'}
-              </h3>
-              <p className="text-sm text-slate-700 leading-relaxed">
-                {question.explanation}
-              </p>
-            </div>
-          )}
-          </div>
         </div>
       </div>
       

@@ -53,7 +53,7 @@ export default function StudentGamePage() {
                     
                     const mappedQuestions = parsedQuestions.map((q: any, index: number) => ({
                         id: q.id || String(index),
-                        prompt: q.text || q.prompt || 'Question text missing',
+                        prompt: q.text || q.prompt || q.questionText || 'Question text missing',
                         options: q.options || q.choices || [],
                         correctIndex: q.correctIndex !== undefined ? q.correctIndex : 0,
                         difficulty: q.difficulty || 'medium',

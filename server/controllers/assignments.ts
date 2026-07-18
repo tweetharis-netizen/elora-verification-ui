@@ -202,6 +202,7 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
 export const createAssignment = async (req: AuthRequest, res: Response) => {
   const teacherId = req.user!.id;
   const {
+    id: reqId,
     classId,
     targetClassId,
     gamePackId,
@@ -210,7 +211,9 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
     questions,
     dueDate,
     publish,
+    status: reqStatus,
     subject,
+    subjectName,
     level,
     estimatedDurationMinutes,
     sourceMaterial,
@@ -229,6 +232,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   const normalizedTaskObjectives = Array.isArray(taskObjectives) ? taskObjectives : [];
   const normalizedAttachments = Array.isArray(attachments) ? attachments : [];
   const resolvedClassId = classId || targetClassId;
+  const resolvedSubject = subject || subjectName;
 
   if (!title || !resolvedClassId || !dueDate) {
     return res.status(400).json({ error: 'title, classId, and dueDate are required' });
@@ -236,16 +240,16 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
 
   // Demo path: use existing in-memory logic unchanged
   if (isDemoContext(req)) {
-    const isPublished = publish !== false;
+    const isPublished = publish !== false && reqStatus !== 'draft';
     const newAssignment: Assignment = {
-        id: `assign_${Date.now()}`,
+        id: reqId || `assign_${Date.now()}`,
         classroomId: resolvedClassId,
         teacherId,
         gamePackId,
         title,
         description,
         questions,
-      subject,
+      subject: resolvedSubject,
       level,
       estimatedDurationMinutes,
       sourceMaterial,
@@ -293,13 +297,15 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   }
 
   // Real path:
-  const id = `assign_${Date.now()}_${Math.random().toString(36).slice(2,7)}`;
-  const status = publish ? 'published' : 'draft';
+  const id = reqId || `assign_${Date.now()}_${Math.random().toString(36).slice(2,7)}`;
+  // If the frontend erroneously sent not_started for the assignment status, map it to published.
+  const mappedReqStatus = reqStatus === 'not_started' ? 'published' : reqStatus;
+  const status = mappedReqStatus || (publish ? 'published' : 'draft');
   const insertAssignment = sqliteDb.prepare(`
     INSERT INTO assignments 
       (id, class_id, teacher_id, title, description, game_pack_id, subject, level, estimated_duration_minutes, source_material, due_date, status,
-       mission_type, difficulty, reward_xp, reward_badge, reward_label, standard_ids, questions)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       mission_type, difficulty, reward_xp, reward_badge, reward_label, standard_ids, questions, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
   `);
 
   const insertObjective = sqliteDb.prepare(`
@@ -342,7 +348,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
         title,
         description || null,
         gamePackId || null,
-        typeof subject === 'string' ? subject : null,
+        typeof resolvedSubject === 'string' ? resolvedSubject : null,
         typeof level === 'string' ? level : null,
         typeof estimatedDurationMinutes === 'number' ? estimatedDurationMinutes : null,
         typeof sourceMaterial === 'string' ? sourceMaterial : null,

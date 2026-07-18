@@ -2,359 +2,67 @@ import postgres from 'postgres';
 
 export const DEMO_USER_IDS = new Set(['teacher_1', 'student_1', 'parent_1']);
 
-if (!process.env.POSTGRES_URL) {
-    console.warn("WARNING: POSTGRES_URL environment variable is not set. Database connections will use an in-memory mock fallback.");
-}
+import Database from 'better-sqlite3';
 
-// Global in-memory tables for test/fallback persistence
-const inMemoryTables: { [tableName: string]: any[] } = {
-  users: [],
-  waitlist: [],
-  classes: [],
-  enrollments: [],
-  parent_children: [],
-  parent_links: [],
-  assignments: [],
-  assignment_objectives: [],
-  assignment_tasks: [],
-  assignment_task_objectives: [],
-  assignment_attachments: [],
-  assignment_attempts: [],
-  game_sessions: [],
-  teacher_conversations: [],
-  teacher_conversation_messages: [],
-  student_conversations: [],
-  student_conversation_messages: [],
-  classroom_posts: [],
-  materials: [],
-  daily_synthesis: [],
-  assessment_submissions: []
-};
+const isPostgres = !!process.env.POSTGRES_URL;
 
-// Helper tokenizer to split SQL values correctly while respecting quoted strings
-function parseInsertValues(valuesStr: string, params: any[]): any[] {
-    const result: any[] = [];
-    let paramIndex = 0;
-    
-    const tokens: string[] = [];
-    let current = '';
-    let inQuote = false;
-    let quoteChar = '';
-    
-    for (let i = 0; i < valuesStr.length; i++) {
-        const char = valuesStr[i];
-        if ((char === "'" || char === '"') && (i === 0 || valuesStr[i-1] !== '\\')) {
-            if (!inQuote) {
-                inQuote = true;
-                quoteChar = char;
-            } else if (char === quoteChar) {
-                inQuote = false;
-            }
-            current += char;
-        } else if (char === ',' && !inQuote) {
-            tokens.push(current.trim());
-            current = '';
-        } else {
-            current += char;
-        }
-    }
-    if (current.trim()) {
-        tokens.push(current.trim());
-    }
-
-    for (const token of tokens) {
-        const lowerToken = token.toLowerCase();
-        if (token === '?') {
-            result.push(params[paramIndex++]);
-        } else if (token.startsWith("'") && token.endsWith("'")) {
-            result.push(token.slice(1, -1));
-        } else if (token.startsWith('"') && token.endsWith('"')) {
-            result.push(token.slice(1, -1));
-        } else if (lowerToken === 'null') {
-            result.push(null);
-        } else if (lowerToken === "datetime('now')" || lowerToken === "now()" || lowerToken === "current_timestamp") {
-            result.push(new Date().toISOString());
-        } else if (!isNaN(Number(token))) {
-            result.push(Number(token));
-        } else {
-            result.push(token);
-        }
-    }
-    return result;
-}
-
-// Simple query handler that mocks SQLite/Postgres operations in memory
-function queryInMemory(queryText: string, params: any[]): any {
-    const unifiedQuery = queryText.replace(/\$\d+/g, '?');
-    const normalized = unifiedQuery.replace(/\s+/g, ' ').trim();
-    
-    // 1. CREATE TABLE (noop)
-    if (normalized.toUpperCase().startsWith('CREATE TABLE')) {
-        const res: any = [];
-        res.count = 0;
-        return res;
-    }
-    
-    // 2. INSERT
-    if (normalized.toUpperCase().startsWith('INSERT')) {
-        const tableMatch = normalized.match(/INSERT\s+(?:OR\s+IGNORE\s+)?INTO\s+(\w+)/i);
-        const tableName = tableMatch ? tableMatch[1].toLowerCase() : '';
-        const isIgnore = normalized.toUpperCase().includes('OR IGNORE');
-        
-        const colsMatch = normalized.match(/\(([^)]+)\)\s*VALUES\s*\((.+)\)/is);
-        if (colsMatch && tableName && inMemoryTables[tableName]) {
-            const columns = colsMatch[1].split(',').map(s => s.trim().toLowerCase().replace(/["'`]/g, ''));
-            const valuesStr = colsMatch[2];
-            const parsedValues = parseInsertValues(valuesStr, params);
-            
-            const row: any = {};
-            for (let i = 0; i < columns.length; i++) {
-                row[columns[i]] = parsedValues[i];
-            }
-            
-            // Apply unique checks
-            const tableData = inMemoryTables[tableName];
-            let isDuplicate = false;
-            
-            if (tableName === 'users') {
-                if (tableData.some((r: any) => r.id === row.id || (row.email && r.email === row.email))) {
-                    isDuplicate = true;
-                }
-            } else if (tableName === 'classes') {
-                if (tableData.some((r: any) => r.id === row.id || (row.join_code && r.join_code === row.join_code) || (row.access_code && r.access_code === row.access_code))) {
-                    isDuplicate = true;
-                }
-            } else if (tableName === 'enrollments') {
-                if (tableData.some((r: any) => r.id === row.id || (r.class_id === row.class_id && r.student_id === row.student_id))) {
-                    isDuplicate = true;
-                }
-            } else {
-                if (row.id && tableData.some((r: any) => r.id === row.id)) {
-                    isDuplicate = true;
-                }
-            }
-            
-            if (isDuplicate) {
-                if (isIgnore) {
-                    const res: any = [];
-                    res.count = 0;
-                    return res;
-                } else {
-                    throw new Error(`UNIQUE constraint failed: Duplicate entry in ${tableName}`);
-                }
-            }
-            
-            tableData.push(row);
-            const res: any = [];
-            res.count = 1;
-            return res;
-        }
-    }
-    
-    // 3. SELECT
-    if (normalized.toUpperCase().startsWith('SELECT')) {
-        const fromMatch = normalized.match(/FROM\s+(\w+)/i);
-        const tableName = fromMatch ? fromMatch[1].toLowerCase() : '';
-        const tableData = inMemoryTables[tableName] || [];
-        
-        // SELECT 1 FROM classes WHERE access_code = ${code}
-        if (tableName === 'classes' && normalized.includes('access_code =')) {
-            const val = params[0];
-            const found = tableData.filter((r: any) => r.access_code === val);
-            return found;
-        }
-
-        // SELECT * FROM users WHERE id = ? or LOWER(id) = LOWER(?)
-        if (tableName === 'users' && (normalized.includes('id =') || normalized.includes('lower(id) ='))) {
-            const val = params[0];
-            return tableData.filter((r: any) => String(r.id).toLowerCase() === String(val).toLowerCase());
-        }
-
-        // SELECT * FROM users WHERE email = ?
-        if (tableName === 'users' && normalized.includes('email =')) {
-            const val = params[0];
-            return tableData.filter((r: any) => String(r.email).toLowerCase() === String(val).toLowerCase());
-        }
-        
-        // SELECT * FROM classes WHERE UPPER(REPLACE(REPLACE(access_code, '-', ''), '\r', '')) = ? OR UPPER(REPLACE(REPLACE(join_code, '-', ''), '\r', '')) = ?
-        if (tableName === 'classes' && normalized.includes('REPLACE(access_code')) {
-            const val1 = String(params[0] ?? '').replace(/[- \r\n]/g, '').toUpperCase();
-            const val2 = String(params[1] ?? '').replace(/[- \r\n]/g, '').toUpperCase();
-            const found = tableData.filter((r: any) => {
-                const c1 = String(r.access_code ?? '').replace(/[- \r\n]/g, '').toUpperCase();
-                const c2 = String(r.join_code ?? '').replace(/[- \r\n]/g, '').toUpperCase();
-                return c1 === val1 || c2 === val2;
-            });
-            return found;
-        }
-        
-        // SELECT * FROM classes WHERE id = ?
-        if (tableName === 'classes' && normalized.includes('id =')) {
-            const val = params[0];
-            return tableData.filter((r: any) => r.id === val);
-        }
-        
-        // SELECT * FROM enrollments WHERE class_id = ? AND student_id = ?
-        if (tableName === 'enrollments' && normalized.includes('class_id =') && normalized.includes('student_id =')) {
-            const valClass = params[0];
-            const valStudent = params[1];
-            return tableData.filter((r: any) => r.class_id === valClass && r.student_id === valStudent);
-        }
-        
-        // SELECT * FROM student_conversation_messages WHERE conversation_id = ? ORDER BY created_at DESC LIMIT 200
-        if (tableName === 'student_conversation_messages' && normalized.includes('conversation_id =')) {
-            const val = params[0];
-            let list = tableData.filter((r: any) => r.conversation_id === val);
-            list = [...list].sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
-            return list.slice(0, 200);
-        }
-
-        // SELECT id FROM classes WHERE access_code IS NULL OR trim(access_code) = ''
-        if (tableName === 'classes' && normalized.includes('access_code IS NULL')) {
-            return tableData.filter((r: any) => !r.access_code || !r.access_code.trim());
-        }
-        
-        // Default select all
-        return tableData;
-    }
-    
-    // 4. UPDATE
-    if (normalized.toUpperCase().startsWith('UPDATE')) {
-        const updateMatch = normalized.match(/UPDATE\s+(\w+)/i);
-        const tableName = updateMatch ? updateMatch[1].toLowerCase() : '';
-        const tableData = inMemoryTables[tableName] || [];
-        
-        // UPDATE classes SET access_code = ${code} WHERE id = ${row.id}
-        if (tableName === 'classes' && normalized.includes('access_code =') && normalized.includes('id =')) {
-            const code = params[0];
-            const id = params[1];
-            const row = tableData.find((r: any) => r.id === id);
-            if (row) row.access_code = code;
-            const res: any = []; res.count = 1; return res;
-        }
-        
-        // UPDATE users SET is_verified = 1, verification_token = NULL WHERE id = ?
-        if (tableName === 'users' && normalized.includes('is_verified = 1')) {
-            const id = params[0];
-            const row = tableData.find((r: any) => r.id === id);
-            if (row) {
-                row.is_verified = true;
-                row.verification_token = null;
-            }
-            const res: any = []; res.count = 1; return res;
-        }
-        
-        // UPDATE users SET verification_token = ? WHERE id = ?
-        if (tableName === 'users' && normalized.includes('verification_token =') && !normalized.includes('is_verified')) {
-            const token = params[0];
-            const id = params[1];
-            const row = tableData.find((r: any) => r.id === id);
-            if (row) row.verification_token = token;
-            const res: any = []; res.count = 1; return res;
-        }
-        
-        // UPDATE users SET password_hash = ? WHERE id = ?
-        if (tableName === 'users' && normalized.includes('password_hash =')) {
-            const hash = params[0];
-            const id = params[1];
-            const row = tableData.find((r: any) => r.id === id);
-            if (row) row.password_hash = hash;
-            const res: any = []; res.count = 1; return res;
-        }
-    }
-    
-    // 5. DELETE
-    if (normalized.toUpperCase().startsWith('DELETE')) {
-        const deleteMatch = normalized.match(/DELETE\s+FROM\s+(\w+)/i);
-        const tableName = deleteMatch ? deleteMatch[1].toLowerCase() : '';
-        
-        if (tableName && inMemoryTables[tableName]) {
-            let count = 0;
-            // DELETE FROM student_conversation_messages WHERE conversation_id = ?
-            if (tableName === 'student_conversation_messages' && normalized.includes('conversation_id =')) {
-                const val = params[0];
-                const beforeCount = inMemoryTables[tableName].length;
-                inMemoryTables[tableName] = inMemoryTables[tableName].filter((r: any) => r.conversation_id !== val);
-                count = beforeCount - inMemoryTables[tableName].length;
-            }
-            // DELETE FROM student_conversations WHERE id = ?
-            else if (tableName === 'student_conversations' && normalized.includes('id =')) {
-                const val = params[0];
-                const beforeCount = inMemoryTables[tableName].length;
-                inMemoryTables[tableName] = inMemoryTables[tableName].filter((r: any) => r.id !== val);
-                count = beforeCount - inMemoryTables[tableName].length;
-            }
-            // DELETE FROM enrollments WHERE id = ?
-            else if (tableName === 'enrollments' && normalized.includes('id =')) {
-                const val = params[0];
-                const beforeCount = inMemoryTables[tableName].length;
-                inMemoryTables[tableName] = inMemoryTables[tableName].filter((r: any) => r.id !== val);
-                count = beforeCount - inMemoryTables[tableName].length;
-            }
-            // DELETE FROM classes WHERE id = ?
-            else if (tableName === 'classes' && normalized.includes('id =')) {
-                const val = params[0];
-                const beforeCount = inMemoryTables[tableName].length;
-                inMemoryTables[tableName] = inMemoryTables[tableName].filter((r: any) => r.id !== val);
-                count = beforeCount - inMemoryTables[tableName].length;
-            }
-            // DELETE FROM users WHERE id = ?
-            else if (tableName === 'users' && normalized.includes('id =')) {
-                const val = params[0];
-                const beforeCount = inMemoryTables[tableName].length;
-                inMemoryTables[tableName] = inMemoryTables[tableName].filter((r: any) => r.id !== val);
-                count = beforeCount - inMemoryTables[tableName].length;
-            }
-            // general cleanup for DUP-00 class
-            else if (tableName === 'classes' && normalized.includes("id = 'dupe_test'")) {
-                const beforeCount = inMemoryTables[tableName].length;
-                inMemoryTables[tableName] = inMemoryTables[tableName].filter((r: any) => r.id !== 'dupe_test');
-                count = beforeCount - inMemoryTables[tableName].length;
-            }
-            
-            const res: any = [];
-            res.count = count;
-            return res;
-        }
-    }
-    
-    const res: any = [];
-    res.count = 0;
-    return res;
-}
-
-// Transaction Pooler / Direct Postgres connection
 let sql: any;
-if (process.env.POSTGRES_URL) {
+let localDb: any;
+
+if (isPostgres) {
     sql = postgres(process.env.POSTGRES_URL, {
         ssl: 'require',
         max: 10,
         idle_timeout: 20
     });
 } else {
-    const noopSql: any = function(strings: any, ...values: any[]) {
-        const queryText = strings.join('?');
-        return Promise.resolve(queryInMemory(queryText, values));
+    console.log("Using local SQLite database: ./database.sqlite");
+    localDb = new Database('./database.sqlite');
+    
+    // Provide a sql template tag for the initialization script
+    sql = function(strings: any, ...values: any[]) {
+        let queryText = strings.join('?');
+        // Translate Postgres specific syntax to SQLite syntax
+        queryText = queryText.replace(/SERIAL PRIMARY KEY/gi, 'INTEGER PRIMARY KEY AUTOINCREMENT');
+        
+        const stmt = localDb.prepare(queryText);
+        let result;
+        if (queryText.trim().toUpperCase().startsWith('SELECT')) {
+            result = stmt.all(...values);
+        } else {
+            result = stmt.run(...values);
+            (result as any).count = result.changes;
+        }
+        return Promise.resolve(result);
     };
-    noopSql.unsafe = async (query: string, params: any[] = []) => {
-        return await queryInMemory(query, params);
+    sql.unsafe = async (query: string, params: any[] = []) => {
+        let queryText = query.replace(/SERIAL PRIMARY KEY/gi, 'INTEGER PRIMARY KEY AUTOINCREMENT');
+        const stmt = localDb.prepare(queryText);
+        let result;
+        if (queryText.trim().toUpperCase().startsWith('SELECT')) {
+            result = stmt.all(...params);
+        } else {
+            result = stmt.run(...params);
+            (result as any).count = result.changes;
+        }
+        return result;
     };
-    sql = noopSql;
 }
 
-// Polyfill array push to ensure we can work with query results like arrays
 function polyfillResult(res: any) {
   if (Array.isArray(res)) return res;
   return res || [];
 }
 
 export const translateSql = (query: string): string => {
+    if (!isPostgres) return query; // Keep SQLite native syntax (e.g. datetime('now'))
     return query
         .replace(/datetime\('now'\)/gi, 'CURRENT_TIMESTAMP')
         .replace(/datetime\('now',\s*'(-?\d+)\s+days'\)/gi, "(CURRENT_TIMESTAMP + INTERVAL '$1 days')");
 };
 
 const mapParams = (query: string) => {
+    if (!isPostgres) return query;
     const translated = translateSql(query);
     let i = 1;
     return translated.replace(/\?/g, () => `$${i++}`);
@@ -362,25 +70,42 @@ const mapParams = (query: string) => {
 
 export const sqliteDb = {
     prepare: (query: string) => {
-        const pgQuery = mapParams(query);
+        const mappedQuery = mapParams(query);
         return {
             get: async (...params: any[]): Promise<any> => {
-                const result = await sql.unsafe(pgQuery, params as any);
-                return result[0];
+                if (isPostgres) {
+                    const result = await sql.unsafe(mappedQuery, params as any);
+                    return result[0];
+                } else {
+                    return localDb.prepare(mappedQuery).get(...params);
+                }
             },
             all: async (...params: any[]): Promise<any[]> => {
-                const result = await sql.unsafe(pgQuery, params as any);
-                return polyfillResult(result);
+                if (isPostgres) {
+                    const result = await sql.unsafe(mappedQuery, params as any);
+                    return polyfillResult(result);
+                } else {
+                    return localDb.prepare(mappedQuery).all(...params);
+                }
             },
             run: async (...params: any[]): Promise<any> => {
-                const result = await sql.unsafe(pgQuery, params as any);
-                return { changes: result.count || 0, lastInsertRowid: null };
+                if (isPostgres) {
+                    const result = await sql.unsafe(mappedQuery, params as any);
+                    return { changes: result.count || 0, lastInsertRowid: null };
+                } else {
+                    const result = localDb.prepare(mappedQuery).run(...params);
+                    return { changes: result.changes || 0, lastInsertRowid: result.lastInsertRowid };
+                }
             }
         };
     },
     exec: async (query: string): Promise<any> => {
-        const translated = translateSql(query);
-        return await sql.unsafe(translated);
+        if (isPostgres) {
+            const translated = translateSql(query);
+            return await sql.unsafe(translated);
+        } else {
+            return localDb.exec(query);
+        }
     },
     transaction: (fn: any) => {
         return async (...args: any[]) => {

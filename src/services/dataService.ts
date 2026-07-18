@@ -1401,7 +1401,28 @@ export const getGamePackById = async (id: string): Promise<GamePack> => {
         throw new Error(`Assignment with ID "${id}" not found.`);
     }
     
-    return response.json();
+    const json = await response.json();
+    
+    let parsedQuestions = [];
+    if (json.questions) {
+        try {
+            parsedQuestions = typeof json.questions === 'string' 
+                ? JSON.parse(json.questions) 
+                : (Array.isArray(json.questions) ? json.questions : []);
+        } catch (e) {
+            console.error('Failed to parse questions JSON in dataService', e);
+        }
+    }
+
+    return {
+        id: json.id,
+        title: json.title || 'Assignment',
+        description: json.description,
+        topic: json.subject || json.topic || 'Assignment',
+        level: json.level || 'mixed',
+        rewardXp: json.rewardXp || 150,
+        questions: parsedQuestions
+    };
 }
 
 export const generateGamePack = async (params: {

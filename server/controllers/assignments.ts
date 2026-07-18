@@ -354,7 +354,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
         reward && typeof reward.badge === 'string' ? reward.badge : null,
         reward && typeof reward.label === 'string' ? reward.label : null,
         Array.isArray(standardIds) ? JSON.stringify(standardIds) : null,
-        typeof questions === 'string' ? questions : (questions ? JSON.stringify(questions) : null)
+        Array.isArray(questions) ? JSON.stringify(questions) : (typeof questions === 'string' ? questions : null)
       );
 
       for (const objective of normalizedObjectives) {
@@ -861,33 +861,35 @@ export const getStudentAssignments = async (req: AuthRequest, res: Response) => 
 export const getAssignmentById = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
-    const assignment = await sqliteDb.prepare(`SELECT * FROM assignments WHERE id = ?`).get(id) as any;
+    const row = await sqliteDb.prepare(`SELECT id, title, description, questions, class_id, teacher_id, game_pack_id, subject, level, estimated_duration_minutes, source_material, due_date, status FROM assignments WHERE id = ?`).get(id) as any;
     
-    if (!assignment) {
+    if (!row) {
       return res.status(404).json({ error: 'Assignment not found' });
     }
     
     let parsedQuestions = [];
     try {
-      parsedQuestions = typeof assignment.questions === 'string' ? JSON.parse(assignment.questions) : (assignment.questions || []);
+      if (row.questions) {
+        parsedQuestions = typeof row.questions === 'string' ? JSON.parse(row.questions) : (row.questions || []);
+      }
     } catch (e) {
       console.error('Failed to parse questions for assignment', id, e);
     }
     
     res.json({
-      id: assignment.id,
-      title: assignment.title,
-      description: assignment.description,
+      id: row.id,
+      title: row.title,
+      description: row.description,
       questions: parsedQuestions,
-      classroomId: assignment.class_id,
-      teacherId: assignment.teacher_id,
-      gamePackId: assignment.game_pack_id,
-      subject: assignment.subject,
-      level: assignment.level,
-      estimatedDurationMinutes: assignment.estimated_duration_minutes,
-      sourceMaterial: assignment.source_material,
-      dueDate: assignment.due_date,
-      status: assignment.status,
+      classroomId: row.class_id,
+      teacherId: row.teacher_id,
+      gamePackId: row.game_pack_id,
+      subject: row.subject,
+      level: row.level,
+      estimatedDurationMinutes: row.estimated_duration_minutes,
+      sourceMaterial: row.source_material,
+      dueDate: row.due_date,
+      status: row.status,
     });
   } catch (error) {
     console.error('[DB] Error fetching assignment by ID:', error);

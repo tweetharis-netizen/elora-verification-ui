@@ -95,11 +95,18 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     };
 
     const executePublish = async () => {
-        if (!publishData) return;
-        setIsPublishing(true);
-
         try {
+            if (!publishData) return;
+            setIsPublishing(true);
+
             const assignmentId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+            
+            console.log("🚨 FRONTEND SENDING:", { 
+                title: publishData.title || 'Untitled Assignment', 
+                description: publishData.description || '', 
+                questions: publishData?.questions 
+            });
+
             await createAssignment({
                 id: assignmentId,
                 title: publishData.title || 'Untitled Assignment',
@@ -111,22 +118,24 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 type: 'ASSIGNMENT',
                 gamePackId: 'practice-general',
                 description: publishData.description || '',
-                questions: JSON.stringify(publishData.questions),
+                questions: JSON.stringify(publishData?.questions?.map(q => q) || []),
                 createdAt: new Date().toISOString(),
             });
-        } catch (err) {
-            console.error('Publish failed', err);
+
+            // UI polish delay
+            await new Promise(resolve => setTimeout(resolve, 800));
+
+            setIsPublishing(false);
+            setPublishSuccess(true);
+
+            setTimeout(() => {
+                navigate(isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');
+            }, 600);
+        } catch (error: any) {
+            setIsPublishing(false);
+            console.error("🚨 PUBLISH CRASH:", error);
+            alert("Publish failed to send! Error: " + (error.message || JSON.stringify(error)));
         }
-
-        // UI polish delay
-        await new Promise(resolve => setTimeout(resolve, 800));
-
-        setIsPublishing(false);
-        setPublishSuccess(true);
-
-        setTimeout(() => {
-            navigate(isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');
-        }, 600);
     };
 
     return (

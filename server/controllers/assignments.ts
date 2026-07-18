@@ -200,6 +200,7 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
 };
 
 export const createAssignment = async (req: AuthRequest, res: Response) => {
+  console.log("🚨 INCOMING CREATE PAYLOAD:", JSON.stringify(req.body).substring(0, 500));
   const teacherId = req.user!.id;
   const {
     id: reqId,
@@ -882,7 +883,7 @@ export const getAssignmentById = async (req: AuthRequest, res: Response) => {
       console.error('Failed to parse questions for assignment', id, e);
     }
     
-    res.json({
+    const assignment = {
       id: row.id,
       title: row.title,
       description: row.description,
@@ -896,7 +897,10 @@ export const getAssignmentById = async (req: AuthRequest, res: Response) => {
       sourceMaterial: row.source_material,
       dueDate: row.due_date,
       status: row.status,
-    });
+    };
+    
+    console.log("🚨 FETCHED ASSIGNMENT:", assignment.title, assignment.description);
+    res.json(assignment);
   } catch (error) {
     console.error('[DB] Error fetching assignment by ID:', error);
     res.status(500).json({ error: 'Internal server error' });

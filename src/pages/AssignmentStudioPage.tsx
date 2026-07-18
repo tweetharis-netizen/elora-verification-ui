@@ -102,7 +102,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
             const assignmentId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
             await createAssignment({
                 id: assignmentId,
-                title: publishData.title,
+                title: publishData.title || 'Untitled Assignment',
                 targetClassId: resolvedClassId,
                 subjectName: safeSubjectName,
                 studentId: studentIdParam || null,
@@ -110,7 +110,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 status: 'not_started',
                 type: 'ASSIGNMENT',
                 gamePackId: 'practice-general',
-                description: publishData.description,
+                description: publishData.description || '',
                 questions: JSON.stringify(publishData.questions),
                 createdAt: new Date().toISOString(),
             });

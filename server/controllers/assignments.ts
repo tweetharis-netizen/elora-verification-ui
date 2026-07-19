@@ -211,6 +211,8 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   const teacherId = req.user!.id;
   const {
     id: reqId,
+    teacherId: bodyTeacherId,
+    teacher_id,
     classId,
     class_id,
     targetClassId,
@@ -242,6 +244,10 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   const normalizedAttachments = Array.isArray(attachments) ? attachments : [];
   const resolvedClassId = class_id || classId || targetClassId || 'General Class';
   const resolvedSubject = subject || subjectName;
+  const finalTeacherId = teacher_id || bodyTeacherId || (req.user && req.user.id) || 'demo-teacher-id';
+  const finalTitle = title || 'Untitled Assignment';
+  const finalDueDate = dueDate || new Date(Date.now() + 86400000).toISOString();
+  const finalStatus = reqStatus || 'draft';
 
   if (!title || !resolvedClassId || !dueDate) {
     return res.status(400).json({ error: 'title, classId, and dueDate are required' });
@@ -253,9 +259,9 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
     const newAssignment: Assignment = {
         id: reqId || `assign_${Date.now()}`,
         classroomId: resolvedClassId,
-        teacherId,
+        teacherId: finalTeacherId,
         gamePackId,
-        title,
+        title: finalTitle,
         description,
         questions,
       subject: resolvedSubject,
@@ -353,16 +359,16 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
       insertAssignment.run(
         id,
         resolvedClassId,
-        teacherId,
-        title,
+        finalTeacherId,
+        finalTitle,
         description || null,
         gamePackId || null,
         typeof resolvedSubject === 'string' ? resolvedSubject : null,
         typeof level === 'string' ? level : null,
         typeof estimatedDurationMinutes === 'number' ? estimatedDurationMinutes : null,
         typeof sourceMaterial === 'string' ? sourceMaterial : null,
-        dueDate,
-        status,
+        finalDueDate,
+        finalStatus,
         typeof missionType === 'string' ? missionType : null,
         typeof difficulty === 'string' ? difficulty : null,
         reward && typeof reward.xp === 'number' ? reward.xp : null,

@@ -178,21 +178,21 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
         }
 
         // Real SQLite path
-        await executeTransaction(async () => {
-            await sqliteDb.prepare(`
+        await executeTransaction(() => {
+            sqliteDb.prepare(`
                 INSERT INTO submissions (id, assignment_id, student_id, total_score, status, submitted_at)
                 VALUES (?, ?, ?, ?, 'graded', CURRENT_TIMESTAMP)
             `).run(submissionId, assignmentId, studentId, finalScore);
 
             for (const ans of evaluatedAnswers) {
-                await sqliteDb.prepare(`
+                sqliteDb.prepare(`
                     INSERT INTO submission_answers (id, submission_id, question_id, type, answer_text, is_correct, score, ai_feedback, created_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 `).run(ans.id, submissionId, ans.questionId, ans.type, ans.answerText, ans.isCorrect, ans.score, ans.aiFeedback, ans.createdAt);
             }
 
             // Also update assignment_attempts if it exists
-            await sqliteDb.prepare(`
+            sqliteDb.prepare(`
                 UPDATE assignment_attempts
                 SET status = 'submitted', score = ?, submitted_at = CURRENT_TIMESTAMP
                 WHERE assignment_id = ? AND student_id = ?
@@ -348,8 +348,8 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
 
   const requestId = (req as any).requestId;
   try {
-    await executeTransaction(async () => {
-      await insertAssignment.run(
+    await executeTransaction(() => {
+      insertAssignment.run(
         id,
         resolvedClassId,
         teacherId,
@@ -373,7 +373,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
 
       for (const objective of normalizedObjectives) {
         if (!objective || typeof objective.id !== 'string' || typeof objective.text !== 'string') continue;
-        await insertObjective.run(
+        insertObjective.run(
           id,
           objective.id,
           objective.text,
@@ -385,7 +385,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
 
       for (const task of normalizedTasks) {
         if (!task || typeof task.id !== 'string' || typeof task.title !== 'string' || typeof task.description !== 'string') continue;
-        await insertTask.run(
+        insertTask.run(
           id,
           task.id,
           task.title,
@@ -398,12 +398,12 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
 
       for (const taskObjective of normalizedTaskObjectives) {
         if (!taskObjective || typeof taskObjective.taskId !== 'string' || typeof taskObjective.objectiveId !== 'string') continue;
-        await insertTaskObjective.run(id, taskObjective.taskId, taskObjective.objectiveId);
+        insertTaskObjective.run(id, taskObjective.taskId, taskObjective.objectiveId);
       }
 
       for (const attachment of normalizedAttachments) {
         if (!attachment || typeof attachment.id !== 'string' || typeof attachment.filename !== 'string') continue;
-        await insertAttachment.run(
+        insertAttachment.run(
           id,
           attachment.id,
           attachment.filename,
@@ -413,13 +413,13 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
       }
 
       if (status === 'published') {
-        const enrolled = await sqliteDb.prepare(
+        const enrolled = sqliteDb.prepare(
                   `SELECT student_id FROM enrollments WHERE class_id = ? AND status = 'active'`
                 ).all(resolvedClassId) as { student_id: string }[];
 
         for (let index = 0; index < enrolled.length; index++) {
           const student = enrolled[index];
-          await insertAttempt.run(
+          insertAttempt.run(
             `att_${Date.now()}_${student.student_id.slice(0,6)}_${index}`,
             id,
             student.student_id,
@@ -609,13 +609,13 @@ export const publishAssignment = async (req: AuthRequest, res: Response) => {
 
   const requestId = (req as any).requestId;
   try {
-    await executeTransaction(async () => {
-      await sqliteDb.prepare(
+    await executeTransaction(() => {
+      sqliteDb.prepare(
         `UPDATE assignments SET status = 'published' WHERE id = ?`
       ).run(id);
 
       // Auto-create attempts for enrolled students not yet having one
-      const enrolled = await sqliteDb.prepare(
+      const enrolled = sqliteDb.prepare(
         `SELECT student_id FROM enrollments WHERE class_id = ? AND status = 'active'`
       ).all(assignment.class_id) as { student_id: string }[];
 
@@ -627,7 +627,7 @@ export const publishAssignment = async (req: AuthRequest, res: Response) => {
 
       for (let index = 0; index < enrolled.length; index++) {
         const s = enrolled[index];
-        await insertAttempt.run(
+        insertAttempt.run(
           `att_${Date.now()}_${s.student_id.slice(0,6)}_${index}_pub`,
           id,
           s.student_id
@@ -1011,8 +1011,8 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
 
   const requestId = (req as any).requestId;
   try {
-    await executeTransaction(async () => {
-      await sqliteDb.prepare(`
+    await executeTransaction(() => {
+      sqliteDb.prepare(`
         UPDATE assignment_attempts
         SET status = 'submitted',
             best_session_id = ?,
@@ -1024,7 +1024,7 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
 
       // Link game session to assignment and class for real users
       if (gameSessionId && !isDemoContext(req)) {
-        const attemptInfo = await sqliteDb.prepare(`
+        const attemptInfo = sqliteDb.prepare(`
             SELECT aa.assignment_id, a.class_id 
             FROM assignment_attempts aa
             JOIN assignments a ON a.id = aa.assignment_id
@@ -1032,7 +1032,7 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
         `).get(attemptId) as any;
 
         if (attemptInfo) {
-            await sqliteDb.prepare(`
+            sqliteDb.prepare(`
                 UPDATE game_sessions 
                 SET assignment_id = ?, class_id = ?
                 WHERE id = ?

@@ -72,26 +72,23 @@ export const sqliteDb = {
     prepare: (query: string) => {
         const mappedQuery = mapParams(query);
         return {
-            get: async (...params: any[]): Promise<any> => {
+            get: (...params: any[]): any => {
                 if (isPostgres) {
-                    const result = await sql.unsafe(mappedQuery, params as any);
-                    return result[0];
+                    return sql.unsafe(mappedQuery, params as any).then((res: any) => res[0]);
                 } else {
                     return localDb.prepare(mappedQuery).get(...params);
                 }
             },
-            all: async (...params: any[]): Promise<any[]> => {
+            all: (...params: any[]): any => {
                 if (isPostgres) {
-                    const result = await sql.unsafe(mappedQuery, params as any);
-                    return polyfillResult(result);
+                    return sql.unsafe(mappedQuery, params as any).then((res: any) => polyfillResult(res));
                 } else {
                     return localDb.prepare(mappedQuery).all(...params);
                 }
             },
-            run: async (...params: any[]): Promise<any> => {
+            run: (...params: any[]): any => {
                 if (isPostgres) {
-                    const result = await sql.unsafe(mappedQuery, params as any);
-                    return { changes: result.count || 0, lastInsertRowid: null };
+                    return sql.unsafe(mappedQuery, params as any).then((result: any) => ({ changes: result.count || 0, lastInsertRowid: null }));
                 } else {
                     const result = localDb.prepare(mappedQuery).run(...params);
                     return { changes: result.changes || 0, lastInsertRowid: result.lastInsertRowid };
@@ -99,28 +96,33 @@ export const sqliteDb = {
             }
         };
     },
-    exec: async (query: string): Promise<any> => {
+    exec: (...params: any[]): any => {
+        const query = params[0];
         if (isPostgres) {
             const translated = translateSql(query);
-            return await sql.unsafe(translated);
+            return sql.unsafe(translated);
         } else {
             return localDb.exec(query);
         }
     },
     transaction: (fn: any) => {
-        return async (...args: any[]) => {
-            return await fn(...args);
-        };
+        if (isPostgres) {
+            return async (...args: any[]) => {
+                return await fn(...args);
+            };
+        } else {
+            return localDb.transaction(fn);
+        }
     }
 };
 
 export const db = {
     prepare: (query: string) => sqliteDb.prepare(query),
-    exec: async (query: string): Promise<any> => sqliteDb.exec(query),
+    exec: (query: string): any => sqliteDb.exec(query),
     transaction: (fn: any) => sqliteDb.transaction(fn),
-    get: async (query: string, ...params: any[]): Promise<any> => await sqliteDb.prepare(query).get(...params),
-    all: async (query: string, ...params: any[]): Promise<any[]> => await sqliteDb.prepare(query).all(...params),
-    run: async (query: string, ...params: any[]): Promise<any> => await sqliteDb.prepare(query).run(...params),
+    get: (query: string, ...params: any[]): any => sqliteDb.prepare(query).get(...params),
+    all: (query: string, ...params: any[]): any => sqliteDb.prepare(query).all(...params),
+    run: (query: string, ...params: any[]): any => sqliteDb.prepare(query).run(...params),
 };
 
 export const executeTransaction = db.transaction((fn: (...args: any[]) => any) => fn());

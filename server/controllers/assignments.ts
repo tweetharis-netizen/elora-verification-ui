@@ -212,6 +212,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   const {
     id: reqId,
     classId,
+    class_id,
     targetClassId,
     gamePackId,
     title,
@@ -239,7 +240,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   const normalizedTasks = Array.isArray(tasks) ? tasks : [];
   const normalizedTaskObjectives = Array.isArray(taskObjectives) ? taskObjectives : [];
   const normalizedAttachments = Array.isArray(attachments) ? attachments : [];
-  const resolvedClassId = classId || targetClassId;
+  const resolvedClassId = class_id || classId || targetClassId || 'General Class';
   const resolvedSubject = subject || subjectName;
 
   if (!title || !resolvedClassId || !dueDate) {

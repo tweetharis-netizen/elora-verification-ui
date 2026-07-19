@@ -35,12 +35,13 @@ router.get('/:id', async (req, res) => {
 // POST / - Create a new assignment
 router.post('/', async (req, res) => {
     try {
-        const { teacher_id, title, description, rubric, due_date } = req.body;
+        const { teacher_id, title, description, rubric, due_date, class_id, classId } = req.body;
         const id = randomUUID();
+        const finalClassId = class_id || classId || 'General Class';
         
         await db.run(
-            `INSERT INTO assignments (id, teacher_id, title, description, rubric, due_date) VALUES (?, ?, ?, ?, ?, ?)`,
-            id, teacher_id, title, description, rubric, due_date
+            `INSERT INTO assignments (id, teacher_id, title, description, rubric, due_date, class_id) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            id, teacher_id, title, description, rubric, due_date, finalClassId
         );
         
         const newAssignment = await db.get(`SELECT * FROM assignments WHERE id = ?`, id);

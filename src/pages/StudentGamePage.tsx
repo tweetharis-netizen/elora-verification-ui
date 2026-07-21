@@ -38,7 +38,8 @@ export default function StudentGamePage() {
                 if (assignmentId) {
                     const res = await fetch(`/api/assignments/${assignmentId}`);
                     if (!res.ok) throw new Error('Failed to load assignment');
-                    const json = await res.json();
+                    const jsonResponse = await res.json();
+                    const json = jsonResponse.data || jsonResponse;
                     
                     let parsedQuestions = [];
                     if (json.questions) {

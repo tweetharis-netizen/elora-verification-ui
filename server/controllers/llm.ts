@@ -5,6 +5,7 @@ import type { LLMMessage, UseCase, UserRole } from '../../src/lib/llm/types.js';
 import { normalizeReferenceMentions } from '../../src/lib/mentions/referenceMentions.js';
 import type { AuthRequest } from '../middleware/auth.js';
 import { compileSystemPrompt } from '../services/promptEngine.js';
+import { privacyFirewall } from '../services/securityFirewall.js';
 
 const USER_ROLES: UserRole[] = ['teacher', 'student', 'parent'];
 
@@ -262,6 +263,18 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       res.setHeader('Connection', 'keep-alive');
     }
 
+    // ── Stage: PII sanitization ────────────────────────────────────────────
+    // Pass every user-role message through the dual-stage firewall (regex + NER).
+    // Platform-authored system messages are intentionally skipped.
+    const sanitizedMessages: LLMMessage[] = await Promise.all(
+      messages.map(async (msg: LLMMessage): Promise<LLMMessage> => {
+        if (msg.role !== 'user') return msg;
+        const sanitizedContent = await privacyFirewall.sanitize(msg.content);
+        return { role: msg.role, content: sanitizedContent };
+      }),
+    );
+
+    // ── Stage: Persona prefix ─────────────────────────────────────────────
     // Inject the multi-role persona prefix as the first message in the conversation.
     // This is additive: the existing buildSystemPrompt logic in llmRouter runs after.
     const personaPrefix = compileSystemPrompt({
@@ -273,7 +286,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
     });
     const messagesWithPersona: LLMMessage[] = [
       { role: 'system', content: personaPrefix },
-      ...messages,
+      ...sanitizedMessages,
     ];
 
     const result = await llmRouter({

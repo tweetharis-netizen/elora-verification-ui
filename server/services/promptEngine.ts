@@ -41,8 +41,7 @@ Current Session Operator: ${context.userDisplayName}
 Assigned Operator Role: ${context.role.toUpperCase()}
 Target Subject Context: ${context.subjectContext || 'General Academics'}`;
 
-  const roleDirective = roleInstructions[context.role] ??
-    `- Act as a helpful, professional educational assistant. Tone: Clear and supportive.`;
+  const selectedRoleInstruction = roleInstructions[context.role] || roleInstructions.student;
 
-  return `${baseInstruction}\n${roleDirective}\n${guardrailInstruction}`;
+  return `${baseInstruction}\n${selectedRoleInstruction}\n${guardrailInstruction}`;
 }

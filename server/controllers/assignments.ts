@@ -362,7 +362,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
         reward && typeof reward.badge === 'string' ? reward.badge : null,
         reward && typeof reward.label === 'string' ? reward.label : null,
         Array.isArray(standardIds) ? JSON.stringify(standardIds) : null,
-        typeof questions === 'string' ? questions : JSON.stringify(questions || [])
+        JSON.stringify(questions || [])
       );
 
       for (const objective of normalizedObjectives) {

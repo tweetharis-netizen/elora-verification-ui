@@ -122,7 +122,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 type: 'ASSIGNMENT',
                 gamePackId: 'practice-general',
                 description: publishData.description || '',
-                questions: JSON.stringify(publishData?.questions?.map(q => q) || []),
+                questions: publishData?.questions || [],
                 createdAt: new Date().toISOString(),
             });
 

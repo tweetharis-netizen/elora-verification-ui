@@ -19,7 +19,7 @@ import { seedTeacherDemoNotifications, seedParentDemoNotifications, seedStudentD
 
 import teacherRoutes from './routes/teacher.routes.js';
 import classesRoutes from './routes/classes.routes.js';
-import assignmentsRouter from './routes/assignments.routes.js';
+import assignmentsRouter from './routes/assignments.js';
 import studentsRoutes from './routes/students.routes.js';
 import parentsRoutes from './routes/parents.routes.js';
 import aiRoutes from './routes/ai.routes.js';

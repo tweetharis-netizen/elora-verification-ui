@@ -35,7 +35,7 @@ router.get('/:id', async (req, res) => {
 // POST / - Create a new assignment
 router.post('/', async (req, res) => {
     try {
-        const { teacher_id, teacherId, title, description, rubric, due_date, dueDate, class_id, classId } = req.body;
+        const { teacher_id, teacherId, title, description, rubric, due_date, dueDate, class_id, classId, questions } = req.body;
         const id = randomUUID();
         const finalClassId = class_id || classId || 'General Class';
         const finalTeacherId = teacher_id || teacherId || 'demo-teacher-id';
@@ -43,8 +43,8 @@ router.post('/', async (req, res) => {
         const finalDueDate = due_date || dueDate || new Date(Date.now() + 86400000).toISOString();
         
         await db.run(
-            `INSERT INTO assignments (id, teacher_id, title, description, rubric, due_date, class_id) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-            id, finalTeacherId, finalTitle, description, rubric, finalDueDate, finalClassId
+            `INSERT INTO assignments (id, teacher_id, title, description, rubric, due_date, class_id, questions) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            id, finalTeacherId, finalTitle, description, rubric, finalDueDate, finalClassId, typeof questions === 'string' ? questions : JSON.stringify(questions || [])
         );
         
         const newAssignment = await db.get(`SELECT * FROM assignments WHERE id = ?`, id);

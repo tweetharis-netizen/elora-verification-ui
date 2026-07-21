@@ -6,6 +6,7 @@ import { normalizeReferenceMentions } from '../../src/lib/mentions/referenceMent
 import type { AuthRequest } from '../middleware/auth.js';
 import { compileSystemPrompt } from '../services/promptEngine.js';
 import { privacyFirewall } from '../services/securityFirewall.js';
+import { semanticRouter } from '../services/semanticRouter.js';
 
 const USER_ROLES: UserRole[] = ['teacher', 'student', 'parent'];
 
@@ -273,6 +274,37 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
         return { role: msg.role, content: sanitizedContent };
       }),
     );
+
+    // ── Stage: Local Semantic Router ─────────────────────────────────────────
+    // Classify the latest sanitized user message against known FAQ/nav routes.
+    // If a high-confidence local match is found, return the baked answer
+    // immediately without hitting the cloud LLM.
+    const lastUserText = [...sanitizedMessages].reverse().find((m) => m.role === 'user')?.content ?? '';
+    const route = await semanticRouter.determineRoute(lastUserText);
+
+    if (route !== 'escalate_llm') {
+      const localAnswer = semanticRouter.localResponses[route] ?? '';
+      console.info('[semantic-router] local hit', { route, useCase: rawUseCase, role });
+
+      if (isStream) {
+        // Emit the local answer as a single chunk then close the SSE stream.
+        res.write(`data: ${JSON.stringify({ chunk: localAnswer })}\n\n`);
+        res.write(`data: ${JSON.stringify({ final: true, reviewUsed: false, reviewOutcome: undefined, reviewRemarks: undefined, cognitive_telemetry: {} })}\n\n`);
+        res.write('data: [DONE]\n\n');
+        res.end();
+        return;
+      }
+
+      // Non-stream: mirror the exact shape returned by the cloud LLM path.
+      res.status(200).json({
+        content: localAnswer,
+        reviewUsed: false,
+        reviewOutcome: undefined,
+        reviewRemarks: undefined,
+        cognitive_telemetry: {},
+      });
+      return;
+    }
 
     // ── Stage: Persona prefix ─────────────────────────────────────────────
     // Inject the multi-role persona prefix as the first message in the conversation.

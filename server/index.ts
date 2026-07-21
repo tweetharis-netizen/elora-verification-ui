@@ -44,6 +44,8 @@ import calendarRoutes from './routes/calendar.routes.js';
 import questRoutes from './routes/quest.routes.js';
 import documentRoutes from './routes/document.routes.js';
 import submissionsRouter from './routes/submissions.js';
+import { privacyFirewall } from './services/securityFirewall.js';
+import { semanticRouter } from './services/semanticRouter.js';
 
 const app = express();
 app.set('trust proxy', 1);
@@ -185,6 +187,12 @@ app.use(express.static(distPath));
 app.get('*', (req, res) => {
     res.sendFile(path.join(distPath, 'index.html'));
 });
+
+// ── Background AI Initialization (Non-blocking for Render port binding) ──────
+// Models are downloaded/loaded in the background after the port is bound.
+// Both services degrade gracefully if the model cannot load.
+privacyFirewall.init().catch(console.error);
+semanticRouter.init().catch(console.error);
 
 app.listen(Number(PORT), '0.0.0.0', async () => {
     console.log(`Server is running on http://localhost:${PORT}`);

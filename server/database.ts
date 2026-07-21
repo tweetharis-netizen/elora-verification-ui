@@ -213,7 +213,7 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
             reward_badge TEXT,
             reward_label TEXT,
             standard_ids TEXT,
-            questions   TEXT,
+            questions   TEXT DEFAULT '[]',
             rubric      TEXT,
             due_date    TEXT NOT NULL,
             status      TEXT NOT NULL DEFAULT 'draft' 

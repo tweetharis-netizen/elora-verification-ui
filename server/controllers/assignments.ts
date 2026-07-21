@@ -39,21 +39,8 @@ export const getAssignments = async (req: AuthRequest, res: Response) => {
     gamePackId: r.game_pack_id,
     title: r.title,
     description: r.description,
-    questionCount: (() => {
-      try {
-        const q = typeof r.questions === 'string' ? JSON.parse(r.questions) : r.questions;
-        return Array.isArray(q) ? q.length : 0;
-      } catch {
-        return 0;
-      }
-    })(),
-    questions: (() => {
-      try {
-        return typeof r.questions === 'string' ? JSON.parse(r.questions) : (r.questions || []);
-      } catch {
-        return [];
-      }
-    })(),
+    questionCount: r.questions ? (typeof r.questions === 'string' ? JSON.parse(r.questions).length : r.questions.length) : 0,
+    questions: r.questions ? (typeof r.questions === 'string' ? JSON.parse(r.questions) : r.questions) : [],
     dueDate: r.due_date,
     isPublished: r.status === 'published',
     createdAt: r.created_at,
@@ -472,7 +459,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
     teacherId: assignment.teacher_id,
     title: assignment.title,
     description: assignment.description,
-    questions: assignment.questions,
+    questions: assignment.questions ? (typeof assignment.questions === 'string' ? JSON.parse(assignment.questions) : assignment.questions) : [],
     gamePackId: assignment.game_pack_id,
     subject: assignment.subject,
     level: assignment.level,
@@ -822,21 +809,8 @@ export const getStudentAssignments = async (req: AuthRequest, res: Response) => 
           return [];
         }
       })() : undefined,
-      questionCount: (() => {
-        try {
-          const q = typeof r.questions === 'string' ? JSON.parse(r.questions) : r.questions;
-          return Array.isArray(q) ? q.length : 0;
-        } catch {
-          return 0;
-        }
-      })(),
-      questions: (() => {
-        try {
-          return typeof r.questions === 'string' ? JSON.parse(r.questions) : (r.questions || []);
-        } catch {
-          return [];
-        }
-      })(),
+      questionCount: r.questions ? (typeof r.questions === 'string' ? JSON.parse(r.questions).length : r.questions.length) : 0,
+      questions: r.questions ? (typeof r.questions === 'string' ? JSON.parse(r.questions) : r.questions) : [],
     };
   });
 
@@ -1145,21 +1119,8 @@ export const getTeacherDashboardAnalytics = async (req: AuthRequest, res: Respon
     gamePackId: r.game_pack_id,
     title: r.title,
     description: r.description,
-    questionCount: (() => {
-      try {
-        const q = typeof r.questions === 'string' ? JSON.parse(r.questions) : r.questions;
-        return Array.isArray(q) ? q.length : 0;
-      } catch {
-        return 0;
-      }
-    })(),
-    questions: (() => {
-      try {
-        return typeof r.questions === 'string' ? JSON.parse(r.questions) : (r.questions || []);
-      } catch {
-        return [];
-      }
-    })(),
+    questionCount: r.questions ? (typeof r.questions === 'string' ? JSON.parse(r.questions).length : r.questions.length) : 0,
+    questions: r.questions ? (typeof r.questions === 'string' ? JSON.parse(r.questions) : r.questions) : [],
     dueDate: r.due_date,
     isPublished: r.status === 'published',
     createdAt: r.created_at,

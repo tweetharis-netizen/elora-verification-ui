@@ -39,8 +39,21 @@ export const getAssignments = async (req: AuthRequest, res: Response) => {
     gamePackId: r.game_pack_id,
     title: r.title,
     description: r.description,
-    questionCount: r.questions ? (typeof r.questions === 'string' ? JSON.parse(r.questions).length : r.questions.length) : 0,
-    questions: r.questions ? (typeof r.questions === 'string' ? JSON.parse(r.questions) : r.questions) : [],
+    questionCount: (() => {
+      try {
+        const q = typeof r.questions === 'string' ? JSON.parse(r.questions) : r.questions;
+        return Array.isArray(q) ? q.length : 0;
+      } catch {
+        return 0;
+      }
+    })(),
+    questions: (() => {
+      try {
+        return r.questions ? (typeof r.questions === 'string' ? JSON.parse(r.questions) : r.questions) : [];
+      } catch {
+        return [];
+      }
+    })(),
     dueDate: r.due_date,
     isPublished: r.status === 'published',
     createdAt: r.created_at,

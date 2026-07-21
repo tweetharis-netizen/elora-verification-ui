@@ -1928,10 +1928,10 @@ export default function StudentDashboardPage({
                                                                 }
 
                                                                 const isMission = (item as any).source === 'mission' || item.type === 'mission' || ((item as any).metrics && (item as any).metrics.xp);
+                                                                const count = Array.isArray(item.questions) ? item.questions.length : 0;
                                                                 const completedCount = (item as any).metrics?.completed || 0;
-                                                                const totalCount = item.questionCount || 0;
                                                                 
-                                                                const displayValue = totalCount > 0 ? `${completedCount}/${totalCount}` : '—';
+                                                                const displayValue = `${completedCount}/${count}`;
 
                                                                 return (
                                                                     <AssignmentRowBase

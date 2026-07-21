@@ -10,6 +10,8 @@ export default function StudentGamePage() {
     const [searchParams] = useSearchParams();
     // If launched from an assignment: ?attemptId=aa_1
     const attemptId = searchParams.get('attemptId');
+    const searchAssignmentId = searchParams.get('assignmentId');
+    const assignmentId = searchAssignmentId || id;
 
     const [gamePack, setGamePack] = useState<GamePack | null>(null);
     const [loading, setLoading] = useState(true);
@@ -33,10 +35,8 @@ export default function StudentGamePage() {
                 setLoading(true);
                 let data: GamePack;
                 
-                if (packId) {
-                    data = await getGamePackById(packId);
-                } else if (id) {
-                    const res = await fetch(`/api/assignments/${id}`);
+                if (assignmentId) {
+                    const res = await fetch(`/api/assignments/${assignmentId}`);
                     if (!res.ok) throw new Error('Failed to load assignment');
                     const json = await res.json();
                     
@@ -70,6 +70,8 @@ export default function StudentGamePage() {
                         rewardXp: 150,
                         questions: mappedQuestions
                     };
+                } else if (packId) {
+                    data = await getGamePackById(packId);
                 } else {
                     throw new Error('Missing game pack or assignment id.');
                 }

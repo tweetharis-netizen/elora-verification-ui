@@ -266,7 +266,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
     // This is additive: the existing buildSystemPrompt logic in llmRouter runs after.
     const personaPrefix = compileSystemPrompt({
       role: role as 'teacher' | 'student' | 'admin' | 'parent',
-      userDisplayName: req.user?.displayName ?? req.user?.name ?? 'User',
+      userDisplayName: req.user?.name ?? 'User',
       subjectContext: typeof normalizedContext?.subjectContext === 'string'
         ? normalizedContext.subjectContext
         : undefined,

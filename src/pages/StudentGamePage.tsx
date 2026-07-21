@@ -54,15 +54,34 @@ export default function StudentGamePage() {
                         }
                     }
                     
-                    const mappedQuestions = parsedQuestions.map((q: any, index: number) => ({
-                        id: q.id || String(index),
-                        prompt: q.text || q.prompt || q.questionText || 'Question text missing',
-                        options: q.options || q.choices || [],
-                        correctIndex: q.correctIndex !== undefined ? q.correctIndex : 0,
-                        difficulty: q.difficulty || 'medium',
-                        topic: q.topic || json.subject || 'Assignment',
-                        explanation: q.explanation || 'No explanation provided.'
-                    }));
+                    const mappedQuestions = parsedQuestions.map((q: any, index: number) => {
+                        let correctIndex = 0;
+                        if (typeof q.correctIndex === 'number') {
+                            correctIndex = q.correctIndex;
+                        } else if (typeof q.correctOptionIndex === 'number') {
+                            correctIndex = q.correctOptionIndex;
+                        } else if (q.correctAnswer !== undefined && (q.options || q.choices)) {
+                            const opts = q.options || q.choices || [];
+                            const idx = opts.indexOf(q.correctAnswer);
+                            if (idx !== -1) {
+                                correctIndex = idx;
+                            }
+                        }
+
+                        return {
+                            id: q.id || String(index),
+                            prompt: q.text || q.prompt || q.questionText || 'Question text missing',
+                            options: q.options || q.choices || [],
+                            correctIndex,
+                            correctOptionIndex: q.correctOptionIndex,
+                            correctAnswer: q.correctAnswer,
+                            difficulty: q.difficulty || 'medium',
+                            topic: q.topic || json.subject || 'Assignment',
+                            explanation: q.explanation || q.hint || q.reasoning || 'No explanation provided.',
+                            hint: q.hint || q.explanation || q.reasoning || '',
+                            reasoning: q.reasoning || ''
+                        };
+                    });
 
                     data = {
                         id: json.id,
@@ -119,7 +138,13 @@ export default function StudentGamePage() {
             // For now, open-ended counts as correct
             setScore(prev => prev + 1);
         } else {
-            if (selectedOptionIndex === question.correctIndex) {
+            const selectedOption = question.options[selectedOptionIndex];
+            const isCorrect = 
+                (question.correctOptionIndex !== undefined && selectedOptionIndex === question.correctOptionIndex) || 
+                (question.correctAnswer !== undefined && selectedOption === question.correctAnswer) ||
+                (selectedOptionIndex === question.correctIndex);
+
+            if (isCorrect) {
                 setScore(prev => prev + 1);
             } else {
                 setLivesLeft(prev => Math.max(0, prev - 1));
@@ -130,7 +155,12 @@ export default function StudentGamePage() {
     const handleNext = async () => {
         // Record QuestionResult
         const timeSpentSeconds = Math.round((Date.now() - questionStartTime) / 1000);
-        const isCorrect = isOpenEnded ? true : selectedOptionIndex === question.correctIndex;
+        const selectedOption = question?.options[selectedOptionIndex ?? 0];
+        const isCorrect = isOpenEnded ? true : (
+            (question.correctOptionIndex !== undefined && selectedOptionIndex === question.correctOptionIndex) || 
+            (question.correctAnswer !== undefined && selectedOption === question.correctAnswer) ||
+            (selectedOptionIndex === question.correctIndex)
+        );
 
         const newResult: QuestionResult = {
             questionId: currentQuestionIndex,
@@ -236,7 +266,11 @@ export default function StudentGamePage() {
                 choices: question.options || [],
                 selectedIndex: selectedOptionIndex,
                 correctIndex: question.correctIndex || 0,
-                explanation: question.explanation || 'No explanation available.'
+                correctOptionIndex: question.correctOptionIndex,
+                correctAnswer: question.correctAnswer,
+                explanation: question.explanation || 'No explanation available.',
+                reasoning: question.reasoning,
+                hint: question.hint
             } : undefined}
             status={status}
             onSelectChoice={handleOptionSelect}

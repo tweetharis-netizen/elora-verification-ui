@@ -343,9 +343,13 @@ export interface GameQuestion {
     prompt: string;
     options: string[];
     correctIndex: number;
+    correctOptionIndex?: number;
+    correctAnswer?: string;
     difficulty: 'easy' | 'medium' | 'hard';
     topic: string;
     explanation?: string;
+    hint?: string;
+    reasoning?: string;
 }
 
 export interface GamePack {

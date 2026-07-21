@@ -79,6 +79,12 @@ export interface LibraryMCQProps {
   textValue?: string;
   /** Called when the textarea value changes */
   onTextChange?: (value: string) => void;
+  
+  // ─── Grading & robust hint mapping ───────────────────────────────────────
+  correctOptionIndex?: number;
+  correctAnswer?: string;
+  explanation?: string;
+  reasoning?: string;
 }
 
 // ─── Color Theme Map ──────────────────────────────────────────────────────────
@@ -185,6 +191,10 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
   totalSteps,
   progressPercentage,
   borderless = false,
+  correctOptionIndex,
+  correctAnswer,
+  explanation,
+  reasoning,
 }) => {
   const accentColor = role === 'teacher' ? 'teal' : 'purple';
   const t = THEME[accentColor];
@@ -196,12 +206,38 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
   // Student-side local reveal toggle
   const [hintRevealed, setHintRevealed] = useState(false);
 
+  // Safely check both the index and the literal string for display and formatting
+  const actualCorrectIndex = (() => {
+    if (correctOptionIndex !== undefined) return correctOptionIndex;
+    if (correctIndex !== undefined) return correctIndex;
+    if (correctAnswer !== undefined && options) {
+      const idx = options.indexOf(correctAnswer);
+      if (idx !== -1) return idx;
+    }
+    return 0;
+  })();
+
+  const correctText = (() => {
+    if (correctOptionIndex !== undefined && options && options[correctOptionIndex] !== undefined) {
+      return options[correctOptionIndex];
+    }
+    if (correctAnswer !== undefined) {
+      return correctAnswer;
+    }
+    if (correctIndex !== undefined && options && options[correctIndex] !== undefined) {
+      return options[correctIndex];
+    }
+    return options && options[0] ? options[0] : '';
+  })();
+
+  const hintText = hint || explanation || reasoning || "No hint available for this question.";
+
   // ─── Option styling helpers ──────────────────────────────────────────────────
 
   const resolveOptionClass = (idx: number): string => {
     if (isChecked) {
-      if (idx === correctIndex) return t.optionCorrect;
-      if (idx === activeSelectedIndex && idx !== correctIndex) return t.optionWrong;
+      if (idx === actualCorrectIndex) return t.optionCorrect;
+      if (idx === activeSelectedIndex && idx !== actualCorrectIndex) return t.optionWrong;
       return t.optionDimmed;
     }
     if (activeSelectedIndex === idx) return t.optionSelected;
@@ -210,8 +246,8 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
 
   const resolveIndicatorClass = (idx: number): string => {
     if (isChecked) {
-      if (idx === correctIndex) return t.indicatorCorrect;
-      if (idx === activeSelectedIndex && idx !== correctIndex) return t.indicatorWrong;
+      if (idx === actualCorrectIndex) return t.indicatorCorrect;
+      if (idx === activeSelectedIndex && idx !== actualCorrectIndex) return t.indicatorWrong;
       return t.indicator;
     }
     if (activeSelectedIndex === idx) return t.indicatorSelected;
@@ -220,7 +256,7 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
 
   const showDot = (idx: number): boolean => {
     if (isChecked)
-      return idx === correctIndex || (idx === activeSelectedIndex && idx !== correctIndex);
+      return idx === actualCorrectIndex || (idx === activeSelectedIndex && idx !== actualCorrectIndex);
     return activeSelectedIndex === idx;
   };
 
@@ -249,7 +285,7 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
               <div
                 className={`h-2 rounded-full ${accentColor === 'teal' ? 'bg-teal-500' : 'bg-[#68507B]'}`}
                 style={{ width: Math.round(progressPercentage) + '%' }}
-              />
+                />
             </div>
           )}
         </>
@@ -325,7 +361,7 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
               className={t.hintTextarea}
             />
           </div>
-        ) : hint ? (
+        ) : (hint || explanation || reasoning) ? (
           /* ── Student consumption mode: toggle button + reveal panel ─────────── */
           <div>
             <button
@@ -338,7 +374,7 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
             </button>
             {hintRevealed && (
               <div className={t.hintBox}>
-                {hint}
+                {hintText}
               </div>
             )}
           </div>
@@ -346,10 +382,10 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
       </div>
 
       {/* Correct Answer Box */}
-      {isChecked && correctIndex !== undefined && (
+      {isChecked && correctText && (
         <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4 mt-4 flex items-center gap-2 text-emerald-700 font-medium">
           <CheckCircle2 className="text-emerald-600" size={16} />
-          <span>Correct Answer: {options[correctIndex]}</span>
+          <span>Correct Answer: {correctText}</span>
         </div>
       )}
     </div>

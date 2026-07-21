@@ -18,6 +18,7 @@ if (isPostgres) {
 } else {
     console.log("Using local SQLite database: ./database.sqlite");
     localDb = new Database('./database.sqlite');
+    localDb.pragma('foreign_keys = OFF');
     
     // Provide a sql template tag for the initialization script
     sql = function(strings: any, ...values: any[]) {
@@ -439,6 +440,11 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
             }
             await sql`UPDATE classes SET access_code = ${code} WHERE id = ${row.id}`;
         }
+        
+        // Seed dummy parent records for assignments prototype
+        await sql`INSERT OR IGNORE INTO users (id, name, email, role, is_verified) VALUES ('demo-teacher-id', 'Demo Teacher', 'demo-teacher@demo.com', 'teacher', true)`;
+        await sql`INSERT OR IGNORE INTO classes (id, name, subject, teacher_id, join_code, access_code) VALUES ('General Class', 'General Class', 'General', 'demo-teacher-id', 'DEMO-JOIN-CODE', 'DEMO-ACCESS-CODE')`;
+
         
         try {
             await sql`ALTER TABLE assignments ADD COLUMN questions TEXT DEFAULT '[]'`;

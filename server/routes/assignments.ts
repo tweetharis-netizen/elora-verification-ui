@@ -7,7 +7,21 @@ const router = Router();
 // GET / - Fetch all assignments
 router.get('/', async (req, res) => {
     try {
-        const assignments = await db.all(`SELECT * FROM assignments ORDER BY created_at DESC`);
+        const rows = await db.all(`SELECT * FROM assignments ORDER BY created_at DESC`);
+        const assignments = rows.map(row => {
+            let parsedQuestions = [];
+            try {
+                if (row.questions) {
+                    parsedQuestions = typeof row.questions === 'string' ? JSON.parse(row.questions) : (row.questions || []);
+                }
+            } catch (e) {
+                console.error('Failed to parse questions for assignment', row.id, e);
+            }
+            return {
+                ...row,
+                questions: parsedQuestions
+            };
+        });
         res.status(200).json({ success: true, data: assignments });
     } catch (error: any) {
         console.error('[DB] Error fetching assignments:', error);
@@ -25,7 +39,21 @@ router.get('/:id', async (req, res) => {
             return res.status(404).json({ success: false, error: 'Assignment not found' });
         }
         
-        res.status(200).json({ success: true, data: assignment });
+        let parsedQuestions = [];
+        try {
+            if (assignment.questions) {
+                parsedQuestions = typeof assignment.questions === 'string' ? JSON.parse(assignment.questions) : (assignment.questions || []);
+            }
+        } catch (e) {
+            console.error('Failed to parse questions for assignment', assignment.id, e);
+        }
+        
+        const result = {
+            ...assignment,
+            questions: parsedQuestions
+        };
+        
+        res.status(200).json({ success: true, data: result });
     } catch (error: any) {
         console.error('[DB] Error fetching assignment by ID:', error);
         res.status(500).json({ success: false, error: 'Internal server error fetching assignment' });

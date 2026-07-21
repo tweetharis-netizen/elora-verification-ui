@@ -9,6 +9,7 @@ export interface GeneratedQuestion {
   options?: string[];
   correctOptionIndex?: number;
   hint?: string; // Optional Socratic hint authored by the teacher for student use
+  reasoning?: string;
 }
 
 const DEMO_FALLBACK_QUESTIONS: GeneratedQuestion[] = [
@@ -67,6 +68,8 @@ QUESTION DIVERSITY: You must generate a dynamic mix of question formats. Explici
 
 ACADEMIC RIGOR: Every answer key, rubric, and grading logic provided must be 100% factually accurate, logically sound, and make perfect sense for the target grade level. No hallucinations.
 
+CRITICAL ACCURACY RULE: You must be factually perfect. Before generating the options or the answer, you MUST write out your step-by-step logical calculation in the 'reasoning' field. Only after establishing the absolute truth should you generate the options array and the 0-based integer 'correctOptionIndex'.
+
 CRITICAL RULE FOR MULTIPLE CHOICE: You must first determine the factual truth. Then, generate the options. Finally, the 'correctAnswer' field MUST be an exact, word-for-word string match of one of the items in the 'options' array. Do not use letters like 'A)' or 'B)' unless they are explicitly part of the option string.
 
 Your sole purpose is to generate high-quality assignment questions based on the provided topic and context.
@@ -86,8 +89,10 @@ The JSON array must contain objects where each object strictly matches this JSON
   "id": "string",
   "type": "string ('multiple_choice' or 'open_ended')",
   "questionText": "string",
+  "reasoning": "string (your step-by-step logical calculation to determine the factual truth before generating options or answers)",
   "options": ["Option A", "Option B", "Option C", "Option D"], // ONLY include this if type is 'multiple_choice'. Make sure there are exactly 4 distinct and plausible options.
   "correctAnswer": "string", // ONLY include this if type is 'multiple_choice'. MUST exactly match one of the strings in the 'options' array.
+  "correctOptionIndex": 0, // ONLY include this if type is 'multiple_choice'. The 0-based index of the correct option.
   "hint": "string (a Socratic hint that guides the student with a nudge/question, without giving away the answer)",
   "rubricCriteria": "string (standard answer or general criteria description)",
   "rubric": "string (comprehensive grading rubric for open_ended questions)"
@@ -99,6 +104,7 @@ The JSON array must contain objects where each object strictly matches this JSON
     const rawResponse = await callEloraCopilot({
       role: 'teacher',
       useCase: 'teacher_chat',
+      temperature: 0.1,
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userMessage },
@@ -118,6 +124,7 @@ The JSON array must contain objects where each object strictly matches this JSON
       id: q?.id || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString() + index),
       type: q?.type || 'multiple_choice',
       questionText: q?.questionText || 'Failed to parse question text.',
+      reasoning: q?.reasoning || '',
       options: q?.options || [],
       correctOptionIndex: typeof q?.correctOptionIndex === 'number' ? q.correctOptionIndex : (q?.correctAnswer && q?.options ? Math.max(0, q.options.indexOf(q.correctAnswer)) : 0),
       hint: q?.hint || '',

@@ -225,7 +225,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
     return;
   }
 
-  const { role, messages, userId, context } = req.body ?? {};
+  const { role, messages, userId, context, temperature } = req.body ?? {};
 
   if (!isUserRole(role)) {
     res.status(400).json({ error: 'Field "role" must be one of teacher, student, parent.' });
@@ -267,6 +267,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       messages,
       userId: resolvedUserId,
       context: normalizedContext,
+      temperature: typeof temperature === 'number' ? temperature : undefined,
       onChunk: isStream ? (chunk: string) => {
         res.write(`data: ${JSON.stringify({ chunk })}\n\n`);
       } : undefined,

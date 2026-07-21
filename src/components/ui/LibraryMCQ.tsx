@@ -300,10 +300,10 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
           onChange={(e) => onTextChange?.(e.target.value)}
           disabled={disabled || isChecked}
           placeholder="Type your answer here..."
-          className={`w-full p-4 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 transition-all resize-y min-h-[120px] text-slate-700 bg-white ${
+          className={`w-full p-4 border border-gray-200 rounded-md focus:outline-none focus:ring-2 transition-all resize-y min-h-[120px] text-slate-700 bg-white ${
             accentColor === 'teal' 
-              ? 'focus:ring-teal-400/40 focus:border-teal-400' 
-              : 'focus:ring-[#68507B]/40 focus:border-[#68507B]'
+              ? 'focus:ring-teal-500/50 focus:border-teal-500' 
+              : 'focus:ring-[#68507B]/50 focus:border-[#68507B]'
           } ${disabled ? 'opacity-70 bg-slate-50 cursor-not-allowed' : ''}`}
         />
       )}

@@ -514,17 +514,32 @@ export default function StudentDashboardPage({
                 }));
                 setStudentClasses(mappedLocalClasses);
 
-                const mappedLocalAssignments: dataService.StudentAssignment[] = (localAssignments || []).map((a: any) => ({
-                    id: a.id,
-                    title: a.title,
-                    status: a.status || 'not_started',
-                    dueDate: a.dueDate || null,
-                    type: a.type || 'ASSIGNMENT',
-                    attemptId: a.attemptId,
-                    classroomId: a.targetClassId,
-                    className: mappedLocalClasses.find(c => c.id === a.targetClassId)?.name || 'General',
-                    gamePackId: a.gamePackId || 'practice-general',
-                }));
+                const mappedLocalAssignments: dataService.StudentAssignment[] = (localAssignments || []).map((a: any) => {
+                    const cid = a.targetClassId || a.class_id;
+                    const parsedQuestions = Array.isArray(a.questions) ? a.questions : (() => {
+                        try {
+                            return typeof a.questions === 'string' ? JSON.parse(a.questions) : [];
+                        } catch {
+                            return [];
+                        }
+                    })();
+                    return {
+                        id: a.id,
+                        title: a.title,
+                        status: a.status || a.attempt_status || 'not_started',
+                        dueDate: a.dueDate || a.due_date || null,
+                        type: a.type || 'ASSIGNMENT',
+                        attemptId: a.attemptId || a.attempt_id,
+                        classroomId: cid,
+                        className: mappedLocalClasses.find(c => c.id === cid)?.name || 'General',
+                        gamePackId: a.gamePackId || a.game_pack_id || 'practice-general',
+                        questions: parsedQuestions,
+                        metrics: a.metrics || {
+                            completed: (a.status === 'completed' || a.status === 'submitted' || a.attempt_status === 'submitted') ? parsedQuestions.length : 0,
+                            progress: (a.status === 'completed' || a.status === 'submitted' || a.attempt_status === 'submitted') ? 100 : 0
+                        }
+                    };
+                });
                 setAssignments(mappedLocalAssignments);
 
                 if (localClasses.length === 0 && localAssignments.length === 0) {
@@ -546,17 +561,32 @@ export default function StudentDashboardPage({
                 setStudentClasses(mappedClasses);
 
                 const assignmentsData = await dataService.getAssignments('student');
-                const mappedAssignments: dataService.StudentAssignment[] = (assignmentsData || []).map((a: any) => ({
-                    id: a.id,
-                    title: a.title,
-                    status: a.status || 'not_started',
-                    dueDate: a.dueDate || null,
-                    type: a.type || 'ASSIGNMENT',
-                    attemptId: a.attemptId,
-                    classroomId: a.targetClassId,
-                    className: mappedClasses.find(c => c.id === a.targetClassId)?.name || 'General',
-                    gamePackId: a.gamePackId || 'practice-general',
-                }));
+                const mappedAssignments: dataService.StudentAssignment[] = (assignmentsData || []).map((a: any) => {
+                    const cid = a.targetClassId || a.class_id;
+                    const parsedQuestions = Array.isArray(a.questions) ? a.questions : (() => {
+                        try {
+                            return typeof a.questions === 'string' ? JSON.parse(a.questions) : [];
+                        } catch {
+                            return [];
+                        }
+                    })();
+                    return {
+                        id: a.id,
+                        title: a.title,
+                        status: a.status || a.attempt_status || 'not_started',
+                        dueDate: a.dueDate || a.due_date || null,
+                        type: a.type || 'ASSIGNMENT',
+                        attemptId: a.attemptId || a.attempt_id,
+                        classroomId: cid,
+                        className: mappedClasses.find(c => c.id === cid)?.name || 'General',
+                        gamePackId: a.gamePackId || a.game_pack_id || 'practice-general',
+                        questions: parsedQuestions,
+                        metrics: a.metrics || {
+                            completed: (a.status === 'completed' || a.status === 'submitted' || a.attempt_status === 'submitted') ? parsedQuestions.length : 0,
+                            progress: (a.status === 'completed' || a.status === 'submitted' || a.attempt_status === 'submitted') ? 100 : 0
+                        }
+                    };
+                });
                 setAssignments(mappedAssignments);
                 
                 setRecentPerformance({ scores: [], weakTopics: [] });
@@ -1814,7 +1844,7 @@ export default function StudentDashboardPage({
                                                             </div>
                                                             <button
                                                                 onClick={() => setIsFiltersOpen(!isFiltersOpen)}
-                                                                className={`inline-flex items-center justify-center p-2.5 rounded-2xl border ${isFiltersOpen ? 'border-purple-500 text-purple-600 bg-purple-50' : 'border-purple-900/5 bg-[#FDFCF8] text-slate-600 hover:bg-[#FAF9F6]'} shadow-sm transition-colors`}
+                                                                className={`inline-flex items-center justify-center p-2.5 rounded-2xl border ${isFiltersOpen ? 'border-[#68507B] text-[#68507B] bg-[#F5EEFF]' : 'border-[#68507B]/10 bg-[#FDFCF8] text-slate-600 hover:bg-[#FAF9F6]'} shadow-sm transition-colors`}
                                                             >
                                                                 <SlidersHorizontal size={18} />
                                                             </button>

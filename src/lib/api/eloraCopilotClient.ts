@@ -17,6 +17,7 @@ export async function callEloraCopilot(params: {
   onChunk?: (text: string) => void;
   onTelemetry?: (telemetry: any) => void;
   signal?: AbortSignal;
+  temperature?: number;
 }): Promise<string> {
   let authHeaders: Record<string, string> = {};
   try {

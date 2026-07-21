@@ -39,6 +39,8 @@ export interface DeepFocusAssignmentViewProps {
   onReplayVariant?: () => void;
   description?: string;
   xp?: number;
+  textValue?: string;
+  onTextChange?: (value: string) => void;
 }
 
 interface ChatMessage {
@@ -66,6 +68,8 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
   onReplayVariant,
   description,
   xp,
+  textValue,
+  onTextChange,
   isLoading = false,
   questions = [],
 }) => {
@@ -222,7 +226,7 @@ Student message: "${messageText}"]
           {/* Left Column (60%): Conceptual Gap Analysis */}
           <div className="w-full md:w-[60%] flex flex-col p-8 md:p-12 overflow-y-auto">
             <div className="max-w-3xl w-full mx-auto space-y-8">
-              <div className="border-b border-purple-900/5 dark:border-zinc-800 pb-4">
+              <div className="border-b border-[#68507B]/10 dark:border-zinc-800 pb-4">
                 <h2 className="text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
                   Conceptual Gap Analysis
                 </h2>
@@ -235,8 +239,8 @@ Student message: "${messageText}"]
                 <div className="flex flex-col gap-8">
                   {wrongResults.map((wrong, idx) => (
                     <div key={idx} className="flex flex-col gap-4">
-                      <div className="bg-[#FDFCF8] dark:bg-zinc-900 border border-purple-900/5 dark:border-zinc-800 rounded-2xl p-6 space-y-4">
-                        <div className="inline-flex items-center gap-1.5 px-2 py-1 bg-zinc-100 dark:bg-zinc-800 border border-zinc-250 dark:border-zinc-700 rounded-2xl text-[10px] font-bold text-purple-900 dark:text-zinc-300 uppercase tracking-wider">
+                      <div className="bg-[#FDFCF8] dark:bg-zinc-900 border border-[#68507B]/10 dark:border-zinc-800 rounded-2xl p-6 space-y-4">
+                        <div className="inline-flex items-center gap-1.5 px-2 py-1 bg-zinc-100 dark:bg-zinc-800 border border-zinc-250 dark:border-zinc-700 rounded-2xl text-[10px] font-bold text-[#68507B] dark:text-zinc-300 uppercase tracking-wider">
                           {wrong.topicTag}
                         </div>
                         <h3 className="text-lg font-semibold leading-relaxed text-zinc-900 dark:text-zinc-100">
@@ -256,7 +260,7 @@ Student message: "${messageText}"]
                           <span className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">
                             Logical Breakdown
                           </span>
-                          <div className="p-4 bg-[#FAF9F6] dark:bg-zinc-800/50 border border-purple-900/5 dark:border-zinc-700/50 rounded-2xl text-sm text-purple-900 dark:text-zinc-300 leading-relaxed">
+                          <div className="p-4 bg-[#FAF9F6] dark:bg-zinc-800/50 border border-[#68507B]/10 dark:border-zinc-700/50 rounded-2xl text-sm text-[#68507B] dark:text-zinc-300 leading-relaxed">
                             {wrong.explanation ||
                               'The answer provided was incorrect based on the core principles of this topic. Review the concept carefully and ensure you understand the step-by-step mechanics. Try again to solidify your understanding.'}
                           </div>
@@ -265,7 +269,7 @@ Student message: "${messageText}"]
                       {onReplayVariant && (
                         <button
                           onClick={onReplayVariant}
-                          className="self-start py-2 px-6 bg-[#FDFCF8] dark:bg-zinc-900 text-purple-900 dark:text-zinc-300 border border-purple-900/5 dark:border-zinc-800 rounded-2xl text-xs font-bold uppercase tracking-wider hover:bg-[#FAF9F6] dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-purple-50 transition-all cursor-pointer shadow-sm"
+                          className="self-start py-2 px-6 bg-[#FDFCF8] dark:bg-zinc-900 text-[#68507B] dark:text-zinc-300 border border-[#68507B]/10 dark:border-zinc-800 rounded-2xl text-xs font-bold uppercase tracking-wider hover:bg-[#FAF9F6] dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-[#F5EEFF] transition-all cursor-pointer shadow-sm"
                         >
                           Replay Alternate Variant
                         </button>
@@ -283,22 +287,22 @@ Student message: "${messageText}"]
           </div>
 
           {/* Right Column (40%): Performance Diagnostics & Recovery */}
-          <div className="w-full md:w-[40%] border-t md:border-t-0 md:border-l border-purple-900/5 dark:border-zinc-900 bg-[#FDFCF8] dark:bg-zinc-950 flex flex-col p-8 md:p-12 overflow-y-auto">
+          <div className="w-full md:w-[40%] border-t md:border-t-0 md:border-l border-[#68507B]/10 dark:border-zinc-900 bg-[#FDFCF8] dark:bg-zinc-950 flex flex-col p-8 md:p-12 overflow-y-auto">
             <div className="max-w-md w-full mx-auto space-y-8">
               <h2 className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">
                 Performance Diagnostics
               </h2>
 
               <div className="grid grid-cols-2 gap-4">
-                <div className="bg-[#FAF9F6] dark:bg-zinc-900/50 rounded-2xl p-4 flex flex-col items-center justify-center border border-purple-900/5 dark:border-zinc-800">
-                  <span className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest mb-1">
+                <div className="bg-[#FAF9F6] dark:bg-zinc-900/50 rounded-2xl p-4 flex flex-col items-center justify-center border border-[#68507B]/10 dark:border-zinc-800">
+                  <span className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider mb-1">
                     Score
                   </span>
-                  <span className="text-3xl font-extrabold text-zinc-900 dark:text-zinc-100">
-                    {accuracy}%
+                  <span className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
+                    {Math.round((score / Math.max(1, maxScore)) * 100)}%
                   </span>
                 </div>
-                <div className="bg-[#FAF9F6] dark:bg-zinc-900/50 rounded-2xl p-4 flex flex-col items-center justify-center border border-purple-900/5 dark:border-zinc-800">
+                <div className="bg-[#FAF9F6] dark:bg-zinc-900/50 rounded-2xl p-4 flex flex-col items-center justify-center border border-[#68507B]/10 dark:border-zinc-800">
                   <span className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest mb-1 flex items-center gap-1">
                     XP Earned
                   </span>
@@ -308,7 +312,7 @@ Student message: "${messageText}"]
                 </div>
               </div>
 
-              <div className="space-y-3 pt-6 border-t border-purple-900/5 dark:border-zinc-900">
+              <div className="space-y-3 pt-6 border-t border-[#68507B]/10 dark:border-zinc-900">
                 <button
                   onClick={onQuit}
                   className="w-full py-2 btn-role-filled rounded-2xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm"
@@ -329,7 +333,7 @@ Student message: "${messageText}"]
       {/* Top Header */}
       <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
         <div className="flex items-center gap-4">
-          <span className="px-3 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider bg-purple-100 text-purple-700">
+          <span className="px-3 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider bg-[#F5EEFF] text-[#68507B]">
             Foundational
           </span>
           <span className="px-2.5 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200">
@@ -401,6 +405,8 @@ Student message: "${messageText}"]
                 options={currentQuestion?.choices || currentQuestion?.options || []}
                 onSelect={(idx) => status !== 'checked' && onSelectChoice(idx)}
                 selectedIndex={currentQuestion?.selectedIndex ?? null}
+                textValue={textValue}
+                onTextChange={onTextChange}
                 currentStep={currentQuestionIndex + 1}
                 totalSteps={safeTotalQuestions}
                 progressPercentage={progressPercent}
@@ -439,7 +445,7 @@ Student message: "${messageText}"]
                   )}
                   <button
                     onClick={status === 'checked' ? onNextQuestion : onCheckAnswer}
-                    disabled={status !== 'checked' && currentQuestion?.selectedIndex == null}
+                    disabled={status !== 'checked' && currentQuestion?.selectedIndex == null && !textValue?.trim()}
                     className="px-8 py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-full shadow-lg transition-transform hover:-translate-y-0.5 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2"
                   >
                     {status === 'checked' ? (

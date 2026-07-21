@@ -73,6 +73,12 @@ export interface LibraryMCQProps {
   progressPercentage?: number;
   /** If true, renders without the card container's borders, padding, background, and shadow */
   borderless?: boolean;
+  
+  // ─── Open-ended support ───────────────────────────────────────────────────
+  /** Current text value for open-ended questions */
+  textValue?: string;
+  /** Called when the textarea value changes */
+  onTextChange?: (value: string) => void;
 }
 
 // ─── Color Theme Map ──────────────────────────────────────────────────────────
@@ -111,9 +117,9 @@ const THEME = {
   },
   purple: {
     optionBase:
-      'border border-slate-200 rounded-xl p-4 mb-3 transition-all cursor-pointer flex items-center gap-3 bg-white hover:border-purple-500 hover:bg-slate-50',
+      'border border-slate-200 rounded-xl p-4 mb-3 transition-all cursor-pointer flex items-center gap-3 bg-white hover:border-[#68507B] hover:bg-slate-50',
     optionSelected:
-      'border border-purple-500 bg-purple-50 rounded-xl p-4 mb-3 transition-all cursor-pointer flex items-center gap-3',
+      'border border-[#68507B] bg-[#F5EEFF] rounded-xl p-4 mb-3 transition-all cursor-pointer flex items-center gap-3',
     optionCorrect:
       'border border-emerald-500 bg-emerald-50 rounded-xl p-4 mb-3 transition-all flex items-center gap-3',
     optionWrong:
@@ -123,21 +129,21 @@ const THEME = {
     indicator:
       'w-5 h-5 rounded-full border-2 border-slate-300 shrink-0 flex items-center justify-center transition-all',
     indicatorSelected:
-      'w-5 h-5 rounded-full bg-purple-600 border-2 border-purple-600 shrink-0 flex items-center justify-center transition-all',
+      'w-5 h-5 rounded-full bg-[#68507B] border-2 border-[#68507B] shrink-0 flex items-center justify-center transition-all',
     indicatorCorrect:
       'w-5 h-5 rounded-full bg-emerald-500 border-2 border-emerald-500 shrink-0 flex items-center justify-center transition-all',
     indicatorWrong:
       'w-5 h-5 rounded-full bg-red-400 border-2 border-red-400 shrink-0 flex items-center justify-center transition-all',
-    labelSelected: 'font-medium text-sm text-purple-700',
+    labelSelected: 'font-medium text-sm text-[#68507B]',
     labelDefault: 'font-medium text-sm text-slate-600',
     hintToggle:
-      'flex items-center gap-2 mt-2 text-sm font-medium text-purple-600 hover:text-purple-700 transition-colors',
+      'flex items-center gap-2 mt-2 text-sm font-medium text-[#68507B] hover:opacity-80 transition-opacity',
     hintBox:
       'bg-slate-50 border-none rounded-xl p-4 mt-3 text-slate-700 text-sm leading-relaxed',
     hintTextarea:
-      'w-full text-sm text-slate-700 bg-white border border-slate-200 rounded-xl p-3 resize-none focus:outline-none focus:ring-2 focus:ring-purple-400/40 focus:border-purple-400 placeholder:text-slate-300 transition-colors',
+      'w-full text-sm text-slate-700 bg-white border border-slate-200 rounded-xl p-3 resize-none focus:outline-none focus:ring-2 focus:ring-[#68507B]/40 focus:border-[#68507B] placeholder:text-slate-300 transition-colors',
     aiButton:
-      'flex items-center gap-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold rounded-xl transition-colors shadow-sm',
+      'flex items-center gap-1.5 px-3 py-1.5 bg-[#68507B] hover:opacity-90 text-white text-xs font-semibold rounded-xl transition-all shadow-sm',
   },
 } as const;
 
@@ -158,6 +164,8 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
   hint = '',
   onHintChange,
   onGenerateHint,
+  textValue,
+  onTextChange,
   totalSteps,
   progressPercentage,
   borderless = false,
@@ -223,7 +231,7 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
           {progressPercentage !== undefined && (
             <div className="w-full h-2 bg-slate-100 rounded-full mb-6">
               <div
-                className={`h-2 rounded-full ${accentColor === 'teal' ? 'bg-teal-500' : 'bg-purple-500'}`}
+                className={`h-2 rounded-full ${accentColor === 'teal' ? 'bg-teal-500' : 'bg-[#68507B]'}`}
                 style={{ width: progressPercentage + '%' }}
               />
             </div>
@@ -238,37 +246,51 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
         </p>
       )}
 
-      {/* Options list */}
-      <div role="radiogroup" aria-label="Answer choices">
-        {options.map((opt, idx) => (
-          <button
-            key={idx}
-            role="radio"
-            aria-checked={activeSelectedIndex === idx}
-            onClick={() => !disabled && !isChecked && onSelect(idx)}
-            disabled={disabled || isChecked}
-            className={`w-full text-left ${resolveOptionClass(idx)}`}
-          >
-            {/* Radio indicator */}
-            <span className={resolveIndicatorClass(idx)}>
-              {showDot(idx) && (
-                <span className="w-2 h-2 rounded-full bg-white block" />
-              )}
-            </span>
-
-            {/* Option text */}
-            <span
-              className={
-                activeSelectedIndex === idx && !isChecked
-                  ? t.labelSelected
-                  : t.labelDefault
-              }
+      {/* Options list or Textarea for open-ended */}
+      {options && options.length > 0 ? (
+        <div role="radiogroup" aria-label="Answer choices">
+          {options.map((opt, idx) => (
+            <button
+              key={idx}
+              role="radio"
+              aria-checked={activeSelectedIndex === idx}
+              onClick={() => !disabled && !isChecked && onSelect(idx)}
+              disabled={disabled || isChecked}
+              className={`w-full text-left ${resolveOptionClass(idx)}`}
             >
-              {opt}
-            </span>
-          </button>
-        ))}
-      </div>
+              {/* Radio indicator */}
+              <span className={resolveIndicatorClass(idx)}>
+                {showDot(idx) && (
+                  <span className="w-2 h-2 rounded-full bg-white block" />
+                )}
+              </span>
+
+              {/* Option text */}
+              <span
+                className={
+                  activeSelectedIndex === idx && !isChecked
+                    ? t.labelSelected
+                    : t.labelDefault
+                }
+              >
+                {opt}
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <textarea
+          value={textValue || ''}
+          onChange={(e) => onTextChange?.(e.target.value)}
+          disabled={disabled || isChecked}
+          placeholder="Type your answer here..."
+          className={`w-full p-4 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 transition-all resize-y min-h-[120px] text-slate-700 bg-white ${
+            accentColor === 'teal' 
+              ? 'focus:ring-teal-400/40 focus:border-teal-400' 
+              : 'focus:ring-[#68507B]/40 focus:border-[#68507B]'
+          } ${disabled ? 'opacity-70 bg-slate-50 cursor-not-allowed' : ''}`}
+        />
+      )}
 
       {/* ─── Hint section ──────────────────────────────────────────────────────── */}
       <div className="mt-4">

@@ -29,6 +29,8 @@ export default function StudentGamePage() {
     const [questionStartTime, setQuestionStartTime] = useState<number>(0);
     const [results, setResults] = useState<QuestionResult[]>([]);
 
+    const [openEndedAnswer, setOpenEndedAnswer] = useState<string>('');
+
     useEffect(() => {
         const fetchGame = async () => {
             try {
@@ -95,33 +97,46 @@ export default function StudentGamePage() {
     const questions = gamePack?.questions || [];
     const question = questions[currentQuestionIndex];
     const isLastQuestion = questions.length > 0 && currentQuestionIndex === questions.length - 1;
+    const isOpenEnded = question?.options?.length === 0;
 
     const handleOptionSelect = (index: number) => {
         if (isAnswerChecked) return;
         setSelectedOptionIndex(index);
     };
 
+    const handleTextAnswerChange = (val: string) => {
+        if (isAnswerChecked) return;
+        setOpenEndedAnswer(val);
+    };
+
     const handleCheckAnswer = () => {
-        if (selectedOptionIndex === null || isAnswerChecked) return;
+        if (isAnswerChecked) return;
+        if (!isOpenEnded && selectedOptionIndex === null) return;
+        if (isOpenEnded && !openEndedAnswer.trim()) return;
 
         setIsAnswerChecked(true);
-        if (selectedOptionIndex === question.correctIndex) {
+        if (isOpenEnded) {
+            // For now, open-ended counts as correct
             setScore(prev => prev + 1);
         } else {
-            setLivesLeft(prev => Math.max(0, prev - 1));
+            if (selectedOptionIndex === question.correctIndex) {
+                setScore(prev => prev + 1);
+            } else {
+                setLivesLeft(prev => Math.max(0, prev - 1));
+            }
         }
     };
 
     const handleNext = async () => {
         // Record QuestionResult
         const timeSpentSeconds = Math.round((Date.now() - questionStartTime) / 1000);
-        const isCorrect = selectedOptionIndex === question.correctIndex;
+        const isCorrect = isOpenEnded ? true : selectedOptionIndex === question.correctIndex;
 
         const newResult: QuestionResult = {
             questionId: currentQuestionIndex,
             isCorrect,
             timeSpentSeconds,
-            studentAnswer: question?.options[selectedOptionIndex ?? 0] || '',
+            studentAnswer: isOpenEnded ? openEndedAnswer : (question?.options[selectedOptionIndex ?? 0] || ''),
             topicTag: question?.topic || '',
             explanation: question?.explanation || 'No explanation available.'
         };
@@ -168,6 +183,7 @@ export default function StudentGamePage() {
         } else {
             setCurrentQuestionIndex(prev => prev + 1);
             setSelectedOptionIndex(null);
+            setOpenEndedAnswer('');
             setIsAnswerChecked(false);
             setQuestionStartTime(Date.now());
         }
@@ -224,6 +240,8 @@ export default function StudentGamePage() {
             } : undefined}
             status={status}
             onSelectChoice={handleOptionSelect}
+            textValue={openEndedAnswer}
+            onTextChange={handleTextAnswerChange}
             onCheckAnswer={handleCheckAnswer}
             onNextQuestion={handleNext}
             onQuit={handleQuit}

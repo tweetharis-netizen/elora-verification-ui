@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef, memo } from 'react';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import rehypeRaw from 'rehype-raw';
 import { useNavigate } from 'react-router-dom';
 import {
     Sparkles,
@@ -1133,7 +1135,11 @@ export const CopilotMessageBubble = memo(({
                                         },
                                     };
 
-                                    return <ReactMarkdown components={markdownComponents}>{cleanContent}</ReactMarkdown>;
+                                    return <ReactMarkdown
+                                        remarkPlugins={[remarkGfm]}
+                                        rehypePlugins={[rehypeRaw]}
+                                        components={markdownComponents}
+                                    >{cleanContent}</ReactMarkdown>;
                                 })()
                             }
                         </div>

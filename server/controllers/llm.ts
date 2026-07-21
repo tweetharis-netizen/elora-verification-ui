@@ -4,6 +4,7 @@ import { llmRouter, LLMTemporarilyUnavailableError } from '../../src/lib/llm/rou
 import type { LLMMessage, UseCase, UserRole } from '../../src/lib/llm/types.js';
 import { normalizeReferenceMentions } from '../../src/lib/mentions/referenceMentions.js';
 import type { AuthRequest } from '../middleware/auth.js';
+import { compileSystemPrompt } from '../services/promptEngine.js';
 
 const USER_ROLES: UserRole[] = ['teacher', 'student', 'parent'];
 
@@ -261,10 +262,24 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       res.setHeader('Connection', 'keep-alive');
     }
 
+    // Inject the multi-role persona prefix as the first message in the conversation.
+    // This is additive: the existing buildSystemPrompt logic in llmRouter runs after.
+    const personaPrefix = compileSystemPrompt({
+      role: role as 'teacher' | 'student' | 'admin' | 'parent',
+      userDisplayName: req.user?.displayName ?? req.user?.name ?? 'User',
+      subjectContext: typeof normalizedContext?.subjectContext === 'string'
+        ? normalizedContext.subjectContext
+        : undefined,
+    });
+    const messagesWithPersona: LLMMessage[] = [
+      { role: 'system', content: personaPrefix },
+      ...messages,
+    ];
+
     const result = await llmRouter({
       role,
       useCase: rawUseCase as UseCase,
-      messages,
+      messages: messagesWithPersona,
       userId: resolvedUserId,
       context: normalizedContext,
       temperature: typeof temperature === 'number' ? temperature : undefined,

@@ -1930,6 +1930,8 @@ export default function StudentDashboardPage({
                                                                 const isMission = (item as any).source === 'mission' || item.type === 'mission' || ((item as any).metrics && (item as any).metrics.xp);
                                                                 const completedCount = (item as any).metrics?.completed || 0;
                                                                 const totalCount = item.questionCount || 0;
+                                                                
+                                                                const displayValue = totalCount > 0 ? `${completedCount}/${totalCount}` : '—';
 
                                                                 return (
                                                                     <AssignmentRowBase
@@ -1952,7 +1954,7 @@ export default function StudentDashboardPage({
                                                                                 value3: ''
                                                                             } : {
                                                                                 label1: 'Questions',
-                                                                                value1: `${completedCount}/${totalCount}`,
+                                                                                value1: displayValue,
                                                                                 label2: '',
                                                                                 value2: '',
                                                                                 label3: '',

@@ -149,6 +149,22 @@ const THEME = {
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
+// ─── Markdown Utility ────────────────────────────────────────────────────────
+const renderMarkdownBold = (text: string) => {
+  if (!text) return null;
+  const parts = text.split(/(\*\*.*?\*\*)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length >= 4) {
+      return (
+        <span key={i} className="font-bold text-slate-900">
+          {part.slice(2, -2)}
+        </span>
+      );
+    }
+    return part;
+  });
+};
+
 export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
   question,
   options,
@@ -222,7 +238,7 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
             <div className="flex items-center gap-1.5">
               {progressPercentage !== undefined && (
                 <span className="text-xs font-bold text-slate-400">
-                  {progressPercentage}%
+                  {Math.round(progressPercentage)}%
                 </span>
               )}
               {isAuthoring && <Pencil size={14} className="text-slate-400" />}
@@ -232,7 +248,7 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
             <div className="w-full h-2 bg-slate-100 rounded-full mb-6">
               <div
                 className={`h-2 rounded-full ${accentColor === 'teal' ? 'bg-teal-500' : 'bg-[#68507B]'}`}
-                style={{ width: progressPercentage + '%' }}
+                style={{ width: Math.round(progressPercentage) + '%' }}
               />
             </div>
           )}
@@ -241,8 +257,8 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
 
       {/* Question text */}
       {question && (
-        <p className="text-2xl font-bold text-slate-800 mb-6">
-          {question}
+        <p className="text-2xl font-medium text-slate-700 mb-6">
+          {renderMarkdownBold(question)}
         </p>
       )}
 

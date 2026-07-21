@@ -809,8 +809,26 @@ export const getStudentAssignments = async (req: AuthRequest, res: Response) => 
           return [];
         }
       })() : undefined,
-      questionCount: r.questions ? (typeof r.questions === 'string' ? JSON.parse(r.questions).length : r.questions.length) : 0,
+      questionCount: (() => {
+        try {
+          const q = typeof r.questions === 'string' ? JSON.parse(r.questions) : r.questions;
+          return Array.isArray(q) ? q.length : 0;
+        } catch {
+          return 0;
+        }
+      })(),
       questions: r.questions ? (typeof r.questions === 'string' ? JSON.parse(r.questions) : r.questions) : [],
+      metrics: {
+        completed: r.attempt_status === 'submitted' ? (() => {
+          try {
+            const q = typeof r.questions === 'string' ? JSON.parse(r.questions) : r.questions;
+            return Array.isArray(q) ? q.length : 0;
+          } catch {
+            return 0;
+          }
+        })() : 0,
+        progress: r.attempt_status === 'submitted' ? 100 : 0
+      }
     };
   });
 

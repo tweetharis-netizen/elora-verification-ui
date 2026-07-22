@@ -1,18 +1,20 @@
 import express from 'express';
 import multer from 'multer';
 // @ts-expect-error pdf-parse has no default export in its types but works at runtime
-import pdfParse from 'pdf-parse';
+import pdfParse from 'pdf-parse/lib/pdf-parse.js';
 import { v4 as uuidv4 } from 'uuid';
 
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
 
-router.post('/upload', upload.single('file'), async (req: any, res: any) => {
+router.post('/upload', upload.single('document'), async (req: any, res: any) => {
   try {
-    if (!req.file || !req.body.classId) return res.status(400).json({ error: 'Missing file or classId' });
+    if (!req.file || !req.body.classId) return res.status(400).json({ error: 'Missing document or classId' });
     
     // 1. Extract Text using lightweight pdf-parse
-    const pdfData = await pdfParse(req.file.buffer);
+    // Safely resolve the parsing function whether it's a default export or direct function
+    const parse = typeof pdfParse === 'function' ? pdfParse : (pdfParse as any).default || pdfParse;
+    const pdfData = await parse(req.file.buffer);
     const rawText = pdfData.text;
     
     // 2. Chunking (Approx 500 characters, respecting word boundaries)

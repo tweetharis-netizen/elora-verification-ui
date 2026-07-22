@@ -152,9 +152,11 @@ export async function callEloraCopilot(params: {
           return accumulatedText;
         }
 
+        let cleanText = dataStr.replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();
+
         try {
-          const parsed = JSON.parse(dataStr);
-          const textChunk = parsed.chunk || parsed.content || parsed.text || '';
+          const parsed = JSON.parse(cleanText);
+          const textChunk = parsed.primaryResponse || parsed.chunk || parsed.content || parsed.text || '';
           
           if (textChunk && typeof textChunk === 'string') {
             accumulatedText += textChunk;
@@ -167,7 +169,14 @@ export async function callEloraCopilot(params: {
             params.onTelemetry(parsed.cognitive_telemetry);
           }
         } catch (e) {
-          // Partial chunk — will be completed when the next network packet arrives.
+          // FALLBACK: If JSON fails to parse (e.g. mid-stream or broken format),
+          // do NOT blank the UI. Output the raw text as the primary response.
+          if (cleanText && cleanText !== '[DONE]') {
+            accumulatedText += cleanText;
+            if (params.onChunk) {
+              params.onChunk(cleanText);
+            }
+          }
         }
       }
     }

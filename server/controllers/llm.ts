@@ -341,9 +341,15 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
     try {
       const docs = db.prepare('SELECT filename, extracted_text FROM class_knowledge WHERE class_id = ?').all(classId || 'general') as Array<{ filename: string, extracted_text: string }>;
       if (docs && docs.length > 0) {
-        documentContext = "\n\n<KNOWLEDGE_BASE>\nThe following uploaded syllabus/documents are available for this class:\n" +
-          docs.map(d => `--- DOCUMENT: ${d.filename} ---\n${d.extracted_text.slice(0, 15000)}`).join('\n\n') +
-          "\n</KNOWLEDGE_BASE>";
+        if (role === 'student') {
+          documentContext = "\n\n<KNOWLEDGE_BASE>\nThe following syllabus and course materials have been provided by the teacher for this class. Rely strictly on these documents to answer the student's questions regarding class rules, schedules, and materials:\n" +
+            docs.map(d => `--- DOCUMENT: ${d.filename} ---\n${d.extracted_text.slice(0, 15000)}`).join('\n\n') +
+            "\n</KNOWLEDGE_BASE>";
+        } else {
+          documentContext = "\n\n<KNOWLEDGE_BASE>\nThe following uploaded syllabus/documents are available for this class:\n" +
+            docs.map(d => `--- DOCUMENT: ${d.filename} ---\n${d.extracted_text.slice(0, 15000)}`).join('\n\n') +
+            "\n</KNOWLEDGE_BASE>";
+        }
       }
     } catch (err) {
       console.warn('[llm-route] Knowledge base context injection skipped:', err);

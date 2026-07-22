@@ -1,27 +1,21 @@
 import express from 'express';
 import multer from 'multer';
-// @ts-expect-error pdf-parse has no default export in its types but works at runtime
-import pdfParse from 'pdf-parse/lib/pdf-parse.js';
-import { v4 as uuidv4 } from 'uuid';
+import { extractText, getDocumentProxy } from 'unpdf';
 
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
 
-router.post('/upload', upload.single('document'), async (req: any, res: any) => {
+router.post('/upload', upload.single('file'), async (req, res) => {
   try {
-    if (!req.file || !req.body.classId) return res.status(400).json({ error: 'Missing document or classId' });
+    if (!req.file) return res.status(400).json({ error: 'Missing file' });
     
-    // 1. Extract Text using lightweight pdf-parse
-    // Safely resolve the parsing function whether it's a default export or direct function
-    const parse = typeof pdfParse === 'function' ? pdfParse : (pdfParse as any).default || pdfParse;
-    const pdfData = await parse(req.file.buffer);
-    const rawText = pdfData.text;
+    // Extract Text using modern unpdf
+    const buffer = new Uint8Array(req.file.buffer);
+    const pdf = await getDocumentProxy(buffer);
+    const { text } = await extractText(pdf, { mergePages: true });
     
-    // 2. Chunking (Approx 500 characters, respecting word boundaries)
-    const chunks = rawText.match(/.{1,500}(\s|$)/g) || [];
-    
-    // 3. (Agent Note: The embeddings generation and SQLite insertion logic will go here. 
-    // For this strike, just return the chunk success to verify the pipeline).
+    // Chunking (Approx 500 characters, respecting word boundaries)
+    const chunks = text.match(/.{1,500}(\s|$)/g) || [];
     
     res.json({ success: true, chunksProcessed: chunks.length, filename: req.file.originalname });
   } catch (error) {
@@ -29,5 +23,4 @@ router.post('/upload', upload.single('document'), async (req: any, res: any) => 
     res.status(500).json({ error: 'Failed to process document' });
   }
 });
-
 export default router;

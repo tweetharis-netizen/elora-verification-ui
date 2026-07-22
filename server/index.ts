@@ -145,6 +145,8 @@ app.use('/api/analytics', aiRateLimiter, analyticsRoutes);
 app.use('/api/messages', aiRateLimiter, messagesRoutes);
 app.use('/api/quests', aiRateLimiter, questRoutes);
 app.use('/api/documents', documentRoutes);
+import pdfExtractRoutes from './routes/documents.js';
+app.use('/api/documents', pdfExtractRoutes);
 app.use('/api/submissions', submissionsRouter);
 
 // Default API route to verify API is running

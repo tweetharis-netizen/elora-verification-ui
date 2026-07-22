@@ -444,6 +444,18 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
           );
         `;
+
+        await sql`
+          CREATE TABLE IF NOT EXISTS document_embeddings (
+            id TEXT PRIMARY KEY,
+            class_id TEXT,
+            filename TEXT,
+            chunk_text TEXT,
+            embedding TEXT
+          );
+        `;
+        
+        console.log('✅ DB Schema verified: document_embeddings table ready.');
         
         // Ensure access codes are sanitized
         const badRows = await sql`SELECT id FROM classes WHERE access_code IS NULL OR trim(access_code) = ''`;

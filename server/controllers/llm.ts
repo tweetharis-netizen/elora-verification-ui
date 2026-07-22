@@ -320,13 +320,18 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
     // ── Stage: Persona prefix ─────────────────────────────────────────────
     // Inject the multi-role persona prefix as the first message in the conversation.
     // This is additive: the existing buildSystemPrompt logic in llmRouter runs after.
+    let stateAwareness = "";
+    if (req.body.appContext) {
+      stateAwareness = `\n[LIVE CONTEXT]: The user is currently viewing route: ${req.body.appContext.activeRoute || 'unknown'}. Active Class ID: ${req.body.appContext.selectedClassId || 'none'}. Use this situational awareness to predict their needs without asking for basic details.`;
+    }
+
     const personaPrefix = compileSystemPrompt({
       role: role as 'teacher' | 'student' | 'admin' | 'parent',
       userDisplayName: req.user?.name ?? 'User',
       subjectContext: typeof normalizedContext?.subjectContext === 'string'
         ? normalizedContext.subjectContext
         : undefined,
-    });
+    }) + stateAwareness;
     const messagesWithPersona: LLMMessage[] = [
       { role: 'system', content: personaPrefix },
       ...sanitizedMessages,

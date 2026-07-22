@@ -1,6 +1,8 @@
 import express from 'express';
 import multer from 'multer';
 import { extractText, getDocumentProxy } from 'unpdf';
+import { v4 as uuidv4 } from 'uuid';
+import { db } from '../database.js';
 
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
@@ -14,6 +16,16 @@ router.post('/upload', upload.single('file'), async (req, res) => {
     const pdf = await getDocumentProxy(buffer);
     const { text } = await extractText(pdf, { mergePages: true });
     
+    // Insert into class_knowledge
+    try {
+      const insertStmt = db.prepare(
+        'INSERT INTO class_knowledge (id, class_id, filename, extracted_text) VALUES (?, ?, ?, ?)'
+      );
+      insertStmt.run(uuidv4(), req.body.classId || 'general', req.file.originalname, text);
+    } catch (saveErr) {
+      console.error('Failed to save to class_knowledge:', saveErr);
+    }
+
     // Chunking (Approx 500 characters, respecting word boundaries)
     const chunks = text.match(/.{1,500}(\s|$)/g) || [];
     
@@ -24,3 +36,4 @@ router.post('/upload', upload.single('file'), async (req, res) => {
   }
 });
 export default router;
+

@@ -8,35 +8,42 @@ import { getAuthHeaders, API_BASE } from './dataService';
 async function generateEmbedding(text: string): Promise<number[]> {
     if (!text || typeof text !== 'string') return [];
 
-    let authHeaders: Record<string, string> = {};
     try {
-        authHeaders = getAuthHeaders();
-    } catch (e) {
-        // Ignore strict auth check (Pitch Bypass fallback)
-    }
+        let authHeaders: Record<string, string> = {};
+        try {
+            authHeaders = getAuthHeaders();
+        } catch (e) {
+            // Ignore strict auth check (Pitch Bypass fallback)
+        }
 
-    const fallbackToken = localStorage.getItem('token') || localStorage.getItem('supabase.auth.token');
-    if (fallbackToken && !authHeaders['Authorization']) {
-        authHeaders['Authorization'] = `Bearer ${fallbackToken}`;
-    }
+        const fallbackToken = localStorage.getItem('token') || localStorage.getItem('supabase.auth.token');
+        if (fallbackToken && !authHeaders['Authorization']) {
+            authHeaders['Authorization'] = `Bearer ${fallbackToken}`;
+        }
 
-    // We assume the backend exposes an embedding endpoint
-    const response = await fetch(`${API_BASE}/llm/embed`, {
-        method: 'POST',
-        headers: {
-            ...authHeaders,
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ input: text }),
-    });
+        const response = await fetch(`${API_BASE}/llm/embed`, {
+            method: 'POST',
+            headers: {
+                ...authHeaders,
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ input: text }),
+        });
 
-    if (!response.ok) {
-        console.warn(`[MemoryVault] Embedding endpoint returned ${response.status} — skipping vector memory.`);
+        if (!response.ok) {
+            console.warn(`[MemoryVault] Embedding endpoint returned ${response.status} — skipping vector memory.`);
+            return [];
+        }
+
+        const data = await response.json();
+        if (data?.disabled) {
+            return [];
+        }
+        return data.embedding ?? [];
+    } catch (err: any) {
+        console.warn('[MemoryVault] Failed to generate embedding:', err?.message || err);
         return [];
     }
-
-    const data = await response.json();
-    return data.embedding ?? [];
 }
 
 export async function storeInteraction(userId: string, role: string, text: string, metadata: Record<string, any> = {}): Promise<void> {
@@ -56,6 +63,19 @@ export async function storeInteraction(userId: string, role: string, text: strin
 
             if (error) {
                 console.warn('[MemoryVault] Silent DB bypass: Error storing cognitive memory:', error.message);
+                // Fallback insert without metadata column if schema cache lacks metadata
+                if (error.code === 'PGRST204' || error.status === 400 || error.message?.includes('metadata')) {
+                    try {
+                        await supabase.from('cognitive_memory').insert({
+                            user_id: userId,
+                            role,
+                            content: text,
+                            embedding
+                        });
+                    } catch (fbErr: any) {
+                        console.warn('[MemoryVault] Fallback insert without metadata bypassed:', fbErr?.message || fbErr);
+                    }
+                }
             }
         } catch (dbInsertError: any) {
             console.warn('[MemoryVault] Silent DB bypass: Database insert failed:', dbInsertError?.message || dbInsertError);
@@ -75,24 +95,30 @@ export async function retrieveRelevantMemory(userId: string, currentInputText: s
             return [];
         }
 
-        const { data, error } = await supabase.rpc('match_cognitive_memory', {
-            query_embedding,
-            match_threshold: 0.78, // Cosine similarity threshold
-            match_count: 3,
-            p_user_id: userId
-        });
+        try {
+            const { data, error } = await supabase.rpc('match_cognitive_memory', {
+                query_embedding,
+                match_threshold: 0.78, // Cosine similarity threshold
+                match_count: 3,
+                p_user_id: userId
+            });
 
-        if (error) {
-            console.warn('[MemoryVault] Error retrieving cognitive memory:', error.message);
+            if (error) {
+                console.warn('[MemoryVault] Error retrieving cognitive memory:', error.message);
+                return [];
+            }
+
+            return (data || []).map((item: any) => ({
+                content: item.content,
+                metadata: item.metadata || {}
+            }));
+        } catch (rpcErr: any) {
+            console.warn('[MemoryVault] Supabase RPC execution failed silently:', rpcErr?.message || rpcErr);
             return [];
         }
-
-        return (data || []).map((item: any) => ({
-            content: item.content,
-            metadata: item.metadata || {}
-        }));
     } catch (e) {
         console.warn('Failed to retrieve relevant memory from vector vault:', e);
         return [];
     }
 }
+

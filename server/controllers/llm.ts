@@ -1,4 +1,5 @@
 import type { Response } from 'express';
+import { db } from '../database.js';
 import { isUseCase } from '../../src/lib/llm/config.js';
 import { llmRouter, LLMTemporarilyUnavailableError } from '../../src/lib/llm/router.js';
 import type { LLMMessage, UseCase, UserRole } from '../../src/lib/llm/types.js';
@@ -9,6 +10,11 @@ import { privacyFirewall } from '../services/securityFirewall.js';
 import { semanticRouter } from '../services/semanticRouter.js';
 
 const USER_ROLES: UserRole[] = ['teacher', 'student', 'parent'];
+
+export const postEmbedLLMHandler = async (_req: AuthRequest, res: Response): Promise<void> => {
+  res.status(200).json({ success: true, embedding: [], disabled: true });
+};
+
 
 const isRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -223,6 +229,10 @@ const buildDegradedModeContent = ({
 
 export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Promise<void> => {
   const rawUseCase = req.params.useCase;
+  if (rawUseCase === 'embed') {
+    res.status(200).json({ success: true, embedding: [], disabled: true });
+    return;
+  }
   if (!isUseCase(rawUseCase)) {
     res.status(400).json({ error: 'Invalid useCase path parameter.' });
     return;
@@ -325,13 +335,27 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       stateAwareness = `\n[LIVE CONTEXT]: The user is currently viewing route: ${req.body.appContext.activeRoute || 'unknown'}. Active Class ID: ${req.body.appContext.selectedClassId || 'none'}. Use this situational awareness to predict their needs without asking for basic details.`;
     }
 
+    const classId = req.body.classId || req.body.appContext?.selectedClassId || req.body.appContext?.classId || (normalizedContext as any)?.classId || (normalizedContext as any)?.selectedClassId;
+
+    let documentContext = "";
+    try {
+      const docs = db.prepare('SELECT filename, extracted_text FROM class_knowledge WHERE class_id = ?').all(classId || 'general') as Array<{ filename: string, extracted_text: string }>;
+      if (docs && docs.length > 0) {
+        documentContext = "\n\n<KNOWLEDGE_BASE>\nThe following uploaded syllabus/documents are available for this class:\n" +
+          docs.map(d => `--- DOCUMENT: ${d.filename} ---\n${d.extracted_text.slice(0, 15000)}`).join('\n\n') +
+          "\n</KNOWLEDGE_BASE>";
+      }
+    } catch (err) {
+      console.warn('[llm-route] Knowledge base context injection skipped:', err);
+    }
+
     const personaPrefix = compileSystemPrompt({
       role: role as 'teacher' | 'student' | 'admin' | 'parent',
       userDisplayName: req.user?.name ?? 'User',
       subjectContext: typeof normalizedContext?.subjectContext === 'string'
         ? normalizedContext.subjectContext
         : undefined,
-    }) + stateAwareness;
+    }) + stateAwareness + documentContext;
     const messagesWithPersona: LLMMessage[] = [
       { role: 'system', content: personaPrefix },
       ...sanitizedMessages,

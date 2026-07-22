@@ -455,7 +455,17 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
           );
         `;
         
-        console.log('✅ DB Schema verified: document_embeddings table ready.');
+        await sql`
+          CREATE TABLE IF NOT EXISTS class_knowledge (
+            id TEXT PRIMARY KEY,
+            class_id TEXT NOT NULL,
+            filename TEXT NOT NULL,
+            extracted_text TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+          );
+        `;
+
+        console.log('✅ DB Schema verified: document_embeddings & class_knowledge tables ready.');
         
         // Ensure access codes are sanitized
         const badRows = await sql`SELECT id FROM classes WHERE access_code IS NULL OR trim(access_code) = ''`;

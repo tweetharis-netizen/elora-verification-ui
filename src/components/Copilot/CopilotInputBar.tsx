@@ -249,49 +249,115 @@ export const CopilotInputBar: React.FC<{
         el.style.height = Math.min(el.scrollHeight, 128) + 'px';
     };
 
+    const [isDragging, setIsDragging] = useState(false);
+
+    const uploadDocument = async (file: File) => {
+        try {
+            setMockToast('Indexing document...');
+            setLocalError(null);
+            
+            const urlParams = new URLSearchParams(window.location.search);
+            let classId = urlParams.get('class') || urlParams.get('classId') || 'general';
+            if (taggedAssignment && taggedAssignment.type === 'class') {
+                classId = taggedAssignment.id;
+            } else if (taggedAssignment && taggedAssignment.classId) {
+                classId = taggedAssignment.classId;
+            }
+
+            const formData = new FormData();
+            formData.append('document', file);
+            formData.append('classId', classId);
+
+            const res = await fetch('/api/documents/upload', {
+                method: 'POST',
+                body: formData
+            });
+
+            if (!res.ok) {
+                throw new Error('Upload failed');
+            }
+
+            const data = await res.json();
+            const docIdStr = `\n[Document ID: ${data.documentId}]`;
+            setValue(prev => (prev || '') + docIdStr);
+            setMockToast('Document indexed and attached');
+            setTimeout(() => setMockToast(null), 3000);
+        } catch (err) {
+            setLocalError('Failed to index document');
+            setTimeout(() => setLocalError(null), 3500);
+        }
+    };
+
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
 
-        setLocalError(null);
-
-        // Local validation
-        const MAX_SIZE = 500 * 1024; // 500KB
-        if (file.size > MAX_SIZE) {
-            setLocalError("File exceeds 500KB limit");
-            setTimeout(() => setLocalError(null), 3500);
-            if (fileInputRef.current) fileInputRef.current.value = '';
-            if (e.target) e.target.value = '';
-            return;
-        }
-
-        const isTextFile = file.type.startsWith('text/') || 
-                           file.name.endsWith('.txt') || 
-                           file.name.endsWith('.md') || 
-                           file.name.endsWith('.csv');
-        
-        if (!isTextFile) {
-            setLocalError("Only text-based files are supported");
-            setTimeout(() => setLocalError(null), 3500);
-            if (fileInputRef.current) fileInputRef.current.value = '';
-            if (e.target) e.target.value = '';
-            return;
-        }
-
-        const reader = new FileReader();
-        reader.onload = (event) => {
-            const content = event.target?.result as string;
-            setAttachedFile({ name: file.name, content });
-            setAttachedDoc(file.name);
-        };
-        reader.readAsText(file);
-
-        if (onFileAttach) {
-            onFileAttach(file);
-        }
         if (fileInputRef.current) fileInputRef.current.value = '';
         if (e.target) e.target.value = '';
+
+        if (file.name.toLowerCase().endsWith('.pdf') || file.name.toLowerCase().endsWith('.txt')) {
+            uploadDocument(file);
+        } else {
+            setLocalError("Only PDF and TXT files are supported for indexing");
+            setTimeout(() => setLocalError(null), 3500);
+        }
     };
+
+    useEffect(() => {
+        let dragCounter = 0;
+
+        const handleDragOver = (e: DragEvent) => {
+            e.preventDefault();
+            e.stopPropagation();
+        };
+
+        const handleDragEnter = (e: DragEvent) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dragCounter++;
+            if (dragCounter === 1) {
+                setIsDragging(true);
+            }
+        };
+
+        const handleDragLeave = (e: DragEvent) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dragCounter--;
+            if (dragCounter === 0) {
+                setIsDragging(false);
+            }
+        };
+
+        const handleDrop = (e: DragEvent) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dragCounter = 0;
+            setIsDragging(false);
+
+            const file = e.dataTransfer?.files?.[0];
+            if (file) {
+                if (file.name.toLowerCase().endsWith('.pdf') || file.name.toLowerCase().endsWith('.txt')) {
+                    uploadDocument(file);
+                } else {
+                    setLocalError("Only PDF and TXT files are supported for indexing");
+                    setTimeout(() => setLocalError(null), 3000);
+                }
+            }
+        };
+
+        window.addEventListener('dragover', handleDragOver);
+        window.addEventListener('dragenter', handleDragEnter);
+        window.addEventListener('dragleave', handleDragLeave);
+        window.addEventListener('drop', handleDrop);
+
+        return () => {
+            window.removeEventListener('dragover', handleDragOver);
+            window.removeEventListener('dragenter', handleDragEnter);
+            window.removeEventListener('dragleave', handleDragLeave);
+            window.removeEventListener('drop', handleDrop);
+        };
+    }, [taggedAssignment]);
 
     // Dynamic Greetings
     const isDemo = !!demoTelemetry;
@@ -357,6 +423,12 @@ export const CopilotInputBar: React.FC<{
 
     return (
         <div className="flex flex-col gap-2 pb-1 relative">
+            {isDragging && (
+                <div className="fixed inset-0 z-[100] backdrop-blur-xs bg-[#F5EEFF]/80 border-2 border-dashed border-[#68507B]/40 flex flex-col items-center justify-center transition-all duration-200 m-4 rounded-2xl pointer-events-none">
+                    <Paperclip size={48} className="text-[#68507B]/60 mb-4" />
+                    <p className="text-xl font-semibold text-[#68507B] tracking-tight">Drop PDF syllabus, rubric, or document to index for Copilot</p>
+                </div>
+            )}
 
             {localError && (
                 <div className="flex flex-col gap-1.5 px-1 animate-in fade-in slide-in-from-bottom-1 duration-300">
@@ -645,7 +717,7 @@ export const CopilotInputBar: React.FC<{
                     ref={fileInputRef} 
                     onChange={handleFileChange} 
                     className="hidden" 
-                    accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg"
+                    accept=".pdf,.txt"
                 />
 
                 {hasMentions && microcopy && (

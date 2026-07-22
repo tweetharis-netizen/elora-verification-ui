@@ -64,7 +64,7 @@ export function ClassSummaryCard({
     return (
         <div 
             onClick={onEnter}
-            className={`group relative bg-white dark:bg-zinc-900 rounded-[24px] border border-slate-200/60 dark:border-zinc-800 shadow-sm hover:shadow-md ${roleStyles.borderHover} hover:-translate-y-1 transition-all duration-300 cursor-pointer overflow-hidden flex flex-col`}
+            className={`group relative bg-white dark:bg-zinc-900 rounded-[24px] border border-slate-200/60 dark:border-zinc-800 shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)] hover:border-slate-300/60 ${roleStyles.borderHover} hover:-translate-y-1 transition-all duration-300 cursor-pointer overflow-hidden flex flex-col`}
         >
             {/* Header/Banner Area */}
             <div className={`h-24 w-full relative overflow-hidden bg-gradient-to-br transition-all duration-500 ${backgroundGradient}`}>

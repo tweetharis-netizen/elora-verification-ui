@@ -4,10 +4,15 @@ import { db } from '../database.js';
 
 const router = Router();
 
-// GET / - Fetch all assignments
+// GET / - Fetch all assignments (optionally filtered by ?classId=)
 router.get('/', async (req, res) => {
     try {
-        const rows = await db.all(`SELECT * FROM assignments ORDER BY created_at DESC`);
+        const { classId } = req.query as { classId?: string };
+
+        const rows = classId
+            ? await db.all(`SELECT * FROM assignments WHERE class_id = ? ORDER BY created_at DESC`, classId)
+            : await db.all(`SELECT * FROM assignments ORDER BY created_at DESC`);
+
         const assignments = rows.map(row => {
             let parsedQuestions = [];
             try {

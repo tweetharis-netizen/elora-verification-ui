@@ -205,7 +205,7 @@ export function ClassroomTabs({ activeTab, onTabChange, tabs, themeColor, themeA
         subject,
         role,
     });
-    const activeColor = '#0D9488';
+    const themeStyles = resolveClassTheme(resolvedTheme.themeColor);
     const displayTabs = tabs || [
         { id: 'stream', label: 'Stream' },
         { id: 'classwork', label: 'Classwork' },
@@ -221,13 +221,15 @@ export function ClassroomTabs({ activeTab, onTabChange, tabs, themeColor, themeA
                     <button
                         key={tab.id}
                         onClick={() => onTabChange(tab.id)}
-                        className={`group relative px-4 py-3 pb-3 text-[15px] font-semibold transition-colors duration-200 outline-none ${isActive ? '' : 'text-slate-500 hover:text-slate-700'}`}
-                        style={isActive ? { color: activeColor } : undefined}
+                        className={`group relative px-4 py-3 pb-3 text-[15px] font-semibold transition-colors duration-200 outline-none ${
+                            isActive
+                                ? themeStyles.tabActiveText
+                                : `text-slate-500 ${themeStyles.tabHoverText}`
+                        }`}
                     >
                         {tab.label}
                         <div
-                            className={`absolute left-0 right-0 bottom-0 h-[3px] rounded-full transition-opacity ${isActive ? 'opacity-100' : 'opacity-0'}`}
-                            style={{ backgroundColor: activeColor }}
+                            className={`absolute left-0 right-0 bottom-0 h-[3px] rounded-full ${themeStyles.tabUnderline} transition-opacity ${isActive ? 'opacity-100' : 'opacity-0'}`}
                         />
                     </button>
                 );
@@ -592,7 +594,7 @@ export function AssignmentsPracticeTab({
                                     : 'No due date';
 
                                 return (
-                                    <article key={item.id} className="rounded-xl border border-[#EAEAEA] bg-white px-4 py-4 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+                                    <article key={item.id} className="rounded-xl border border-[#EAEAEA] bg-white px-4 py-4 shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.07)] hover:border-slate-200 transition-all duration-200">
                                         <div className="flex items-start justify-between gap-3">
                                             <div className="min-w-0">
                                                 <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-500">{item.itemType}</p>

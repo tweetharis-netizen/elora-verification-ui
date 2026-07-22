@@ -112,8 +112,8 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
             await createAssignment({
                 id: assignmentId,
                 title: publishData.title || 'Untitled Assignment',
-                class_id: safeClassName || resolvedClassId || 'General Class',
-                classId: resolvedClassId || safeClassName || 'General Class',
+                class_id: resolvedClassId || 'General Class',
+                classId: resolvedClassId || 'General Class',
                 targetClassId: resolvedClassId,
                 subjectName: safeSubjectName,
                 studentId: studentIdParam || null,

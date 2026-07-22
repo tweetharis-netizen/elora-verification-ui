@@ -1372,6 +1372,22 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         };
     }, [selectedClassroom?.id]);
 
+    // ── Live assignments for the selected class (real DB) ────────────────────────
+    const [liveClassAssignments, setLiveClassAssignments] = useState<any[]>([]);
+
+    useEffect(() => {
+        if (!selectedClassroom?.id) {
+            setLiveClassAssignments([]);
+            return;
+        }
+        let cancelled = false;
+        dataService.getAssignmentsByClassId(selectedClassroom.id).then((rows) => {
+            if (!cancelled) setLiveClassAssignments(rows);
+        });
+        return () => { cancelled = true; };
+    }, [selectedClassroom?.id]);
+
+
     const selectedClassroomWithPeople = React.useMemo(() => {
         if (!selectedClassroom) return selectedClassroom;
         return {
@@ -2599,7 +2615,23 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                     {classroomActiveTab === 'classwork' && (
                                                         <AssignmentsPracticeTab
                                                             role="teacher"
-                                                            assignments={classroomMockBundle.assignments}
+                                                            assignments={
+                                                                // Use live DB data when available; fall back to mock bundle for demo mode
+                                                                liveClassAssignments.length > 0
+                                                                    ? liveClassAssignments.map((a: any) => ({
+                                                                          id: a.id,
+                                                                          title: a.title,
+                                                                          topic: a.description || '',
+                                                                          dueDate: a.due_date,
+                                                                          status: a.status || 'Upcoming',
+                                                                          statusLabel: a.statusLabel || a.status || 'Upcoming',
+                                                                          submittedCount: a.submitted_count ?? 0,
+                                                                          totalCount: a.total_students ?? 0,
+                                                                          averageScore: a.averageScore ?? undefined,
+                                                                          needsAttention: false,
+                                                                      }))
+                                                                    : classroomMockBundle.assignments
+                                                            }
                                                             practices={classroomMockBundle.practices}
                                                         />
                                                     )}

@@ -1815,6 +1815,25 @@ export const getAssignments = async (role: string, targetId?: string): Promise<a
     return json.data || [];
 };
 
+/**
+ * Fetch assignments linked to a specific class from the real database.
+ * Used in the Class Detail classwork tab to show live data alongside (or
+ * instead of) the demo mock bundle.
+ */
+export const getAssignmentsByClassId = async (classId: string): Promise<any[]> => {
+    try {
+        const res = await fetch(`${API_BASE}/assignments?classId=${encodeURIComponent(classId)}`, {
+            headers: authHeaders(),
+        });
+        if (!res.ok) throw new Error('Failed to fetch assignments by classId');
+        const json = await res.json();
+        return json.data || [];
+    } catch (err) {
+        console.warn('[dataService] getAssignmentsByClassId failed, returning []', err);
+        return [];
+    }
+};
+
 export const getClassroomData = async (role: string): Promise<any> => {
     try {
         const res = await fetch(`${API_BASE}/classroom/data?role=${role}`, {

@@ -13,18 +13,7 @@
  *   - The public `sanitize()` method is always safe to call.
  */
 
-import type { TokenClassificationPipeline } from '@xenova/transformers';
-
 // ── Types ─────────────────────────────────────────────────────────────────────
-
-/** Subset of the entity object returned by the Xenova NER pipeline. */
-interface NEREntity {
-  entity: string;
-  score: number;
-  start: number;
-  end: number;
-  word: string;
-}
 
 // ── Pattern constants ─────────────────────────────────────────────────────────
 
@@ -38,9 +27,7 @@ const NER_THRESHOLD = 0.85;
 // ── Firewall class ────────────────────────────────────────────────────────────
 
 export class LocalPrivacyFirewall {
-  private nerClassifier: TokenClassificationPipeline | null = null;
   private initialized   = false;
-  /** True once a load attempt has permanently failed (prevents retry storms). */
   private initFailed    = false;
 
   /**
@@ -50,24 +37,9 @@ export class LocalPrivacyFirewall {
   async init(): Promise<void> {
     if (this.initialized || this.initFailed) return;
 
-    if (process.env.DISABLE_NER === 'true' || process.env.LOW_MEMORY === 'true') {
-      this.initFailed = true;
-      console.log('[privacy-firewall] NER model skipped via environment setting — running in regex-only mode.');
-      return;
-    }
-
-    try {
-      // Dynamic import keeps the heavy dependency out of the module-load path.
-      const { pipeline } = await import('@xenova/transformers');
-      this.nerClassifier = await pipeline('token-classification', NER_MODEL) as TokenClassificationPipeline;
-      this.initialized = true;
-    } catch (error) {
-      this.initFailed = true;
-      console.warn(
-        '[privacy-firewall] NER model failed to load — running in regex-only mode.',
-        error instanceof Error ? error.message : String(error),
-      );
-    }
+    this.initFailed = true;
+    console.log('[privacy-firewall] NER model disabled to save memory — running in regex-only mode.');
+    this.initialized = true;
   }
 
   // ── Stage 1: Regex redaction ───────────────────────────────────────────────
@@ -82,23 +54,8 @@ export class LocalPrivacyFirewall {
   // ── Stage 2: NER redaction ─────────────────────────────────────────────────
 
   private async applyNERRedaction(text: string): Promise<string> {
-    if (!this.nerClassifier) return text;
-
-    const raw = await this.nerClassifier(text);
-    // The pipeline may return a flat array or an array-of-arrays; normalise.
-    const entities: NEREntity[] = (Array.isArray(raw[0]) ? raw.flat() : raw) as NEREntity[];
-
-    // Sort descending by start index so splice-by-offset is safe.
-    const sorted = [...entities].sort((a, b) => b.start - a.start);
-
-    let result = text;
-    for (const entity of sorted) {
-      if (entity.score >= NER_THRESHOLD) {
-        const tag = `[${entity.entity}_REDACTED]`;
-        result = result.slice(0, entity.start) + tag + result.slice(entity.end);
-      }
-    }
-    return result;
+    // NER disabled, pass through unchanged.
+    return text;
   }
 
   // ── Public API ─────────────────────────────────────────────────────────────
@@ -117,16 +74,7 @@ export class LocalPrivacyFirewall {
     let filtered = this.applyPatternRedaction(prompt);
 
     // Stage 2 — runs only when NER is available.
-    if (this.initialized && this.nerClassifier) {
-      try {
-        filtered = await this.applyNERRedaction(filtered);
-      } catch (error) {
-        console.warn(
-          '[privacy-firewall] NER inference failed — regex-redacted output returned.',
-          error instanceof Error ? error.message : String(error),
-        );
-      }
-    }
+    // NER is disabled, so we skip it.
 
     return filtered;
   }

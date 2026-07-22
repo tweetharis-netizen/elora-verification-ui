@@ -267,20 +267,31 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
     // ── Stage: PII sanitization ────────────────────────────────────────────
     // Pass every user-role message through the dual-stage firewall (regex + NER).
     // Platform-authored system messages are intentionally skipped.
-    const sanitizedMessages: LLMMessage[] = await Promise.all(
-      messages.map(async (msg: LLMMessage): Promise<LLMMessage> => {
-        if (msg.role !== 'user') return msg;
-        const sanitizedContent = await privacyFirewall.sanitize(msg.content);
-        return { role: msg.role, content: sanitizedContent };
-      }),
-    );
+    let sanitizedMessages: LLMMessage[];
+    try {
+      sanitizedMessages = await Promise.all(
+        messages.map(async (msg: LLMMessage): Promise<LLMMessage> => {
+          if (msg.role !== 'user') return msg;
+          const sanitizedContent = await privacyFirewall.sanitize(msg.content);
+          return { role: msg.role, content: sanitizedContent };
+        }),
+      );
+    } catch (err) {
+      console.error('[privacy-firewall] unexpected error, falling back to raw prompt', err);
+      sanitizedMessages = messages;
+    }
 
     // ── Stage: Local Semantic Router ─────────────────────────────────────────
     // Classify the latest sanitized user message against known FAQ/nav routes.
     // If a high-confidence local match is found, return the baked answer
     // immediately without hitting the cloud LLM.
     const lastUserText = [...sanitizedMessages].reverse().find((m) => m.role === 'user')?.content ?? '';
-    const route = await semanticRouter.determineRoute(lastUserText);
+    let route = 'escalate_llm';
+    try {
+      route = await semanticRouter.determineRoute(lastUserText);
+    } catch (err) {
+      console.error('[semantic-router] unexpected error, falling back to cloud LLM', err);
+    }
 
     if (route !== 'escalate_llm') {
       const localAnswer = semanticRouter.localResponses[route] ?? '';

@@ -19,7 +19,25 @@ if (isPostgres) {
     console.log("Using local SQLite database: ./database.sqlite");
     localDb = new Database('./database.sqlite');
     localDb.pragma('foreign_keys = OFF');
+    localDb.pragma('journal_mode = WAL');
     
+    try {
+        // Patch cognitive_memory schema
+        localDb.prepare(`ALTER TABLE cognitive_memory ADD COLUMN metadata TEXT DEFAULT '{}'`).run();
+        console.log('✅ DB Schema patched: Added metadata column to cognitive_memory');
+    } catch (e) {}
+
+    try {
+        // Patch messages schemas
+        localDb.prepare(`ALTER TABLE teacher_conversation_messages ADD COLUMN metadata TEXT DEFAULT '{}'`).run();
+        console.log('✅ DB Schema patched: Added metadata column to teacher_conversation_messages');
+    } catch (e) {}
+
+    try {
+        localDb.prepare(`ALTER TABLE student_conversation_messages ADD COLUMN metadata TEXT DEFAULT '{}'`).run();
+        console.log('✅ DB Schema patched: Added metadata column to student_conversation_messages');
+    } catch (e) {}
+
     // Provide a sql template tag for the initialization script
     sql = function(strings: any, ...values: any[]) {
         let queryText = strings.join('?');

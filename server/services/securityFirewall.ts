@@ -50,6 +50,12 @@ export class LocalPrivacyFirewall {
   async init(): Promise<void> {
     if (this.initialized || this.initFailed) return;
 
+    if (process.env.DISABLE_NER === 'true' || process.env.LOW_MEMORY === 'true') {
+      this.initFailed = true;
+      console.log('[privacy-firewall] NER model skipped via environment setting — running in regex-only mode.');
+      return;
+    }
+
     try {
       // Dynamic import keeps the heavy dependency out of the module-load path.
       const { pipeline } = await import('@xenova/transformers');

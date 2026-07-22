@@ -50,6 +50,11 @@ export async function storeInteraction(userId: string, role: string, text: strin
     try {
         const embedding = await generateEmbedding(text);
         
+        if (!embedding || !Array.isArray(embedding) || embedding.length === 0) {
+            console.warn('[MemoryVault] Vector Validation Guard triggered: invalid or missing embedding. Skipping memory storage.');
+            return;
+        }
+
         try {
             const { error } = await supabase
                 .from('cognitive_memory')

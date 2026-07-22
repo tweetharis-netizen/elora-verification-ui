@@ -64,7 +64,7 @@ export async function storeInteraction(userId: string, role: string, text: strin
             if (error) {
                 console.warn('[MemoryVault] Silent DB bypass: Error storing cognitive memory:', error.message);
                 // Fallback insert without metadata column if schema cache lacks metadata
-                if (error.code === 'PGRST204' || error.status === 400 || error.message?.includes('metadata')) {
+                if (error.code === 'PGRST204' || (error as any).status === 400 || error.message?.includes('metadata')) {
                     try {
                         await supabase.from('cognitive_memory').insert({
                             user_id: userId,

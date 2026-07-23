@@ -173,7 +173,7 @@ const SidebarRow: React.FC<SidebarRowProps> = ({
             </div>
 
             {/* Title */}
-            <div className="flex-1 min-w-0">
+            <div className="flex-1 min-w-0 pr-2">
                 {isRenaming ? (
                     <input
                         ref={inputRef}
@@ -189,11 +189,8 @@ const SidebarRow: React.FC<SidebarRowProps> = ({
                         style={{ borderColor: themeColor + '40', color: themeColor }}
                     />
                 ) : (
-                    <span
-                        title={fullTitle}
-                        className={`block truncate overflow-hidden text-ellipsis whitespace-nowrap text-sm font-medium ${isActive ? 'text-slate-900' : 'text-slate-600 group-hover:text-slate-900'}`}
-                    >
-                        {displayTitle}
+                    <span className="block truncate text-sm font-medium">
+                        {thread.title}
                     </span>
                 )}
             </div>
@@ -668,7 +665,7 @@ const CopilotThreadSidebar: React.FC<CopilotThreadSidebarProps> = ({
 
     return (
         <>
-            <div className="flex flex-col h-full bg-slate-50 border-r border-slate-100 overflow-hidden select-none">
+            <div className="flex flex-col h-full w-72 shrink-0 bg-slate-50 border-r border-slate-100 overflow-hidden select-none">
 
                 {/* ── Header ── */}
                 <div className="p-5 space-y-4 shrink-0 bg-white border-b border-slate-100 shadow-sm">

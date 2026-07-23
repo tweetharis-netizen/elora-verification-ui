@@ -1,6 +1,13 @@
 import { Request, Response } from 'express';
 import { google } from 'googleapis';
 import { db } from '../database.js';
+import dotenv from 'dotenv';
+dotenv.config();
+
+// Safety check to prevent silent failures
+if (!process.env.GOOGLE_CLIENT_ID) {
+  console.error("CRITICAL: GOOGLE_CLIENT_ID is missing or undefined in environment variables.");
+}
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 

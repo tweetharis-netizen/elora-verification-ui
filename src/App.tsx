@@ -915,6 +915,9 @@ export default function App() {
           {/* Legacy /dashboard → teacher dashboard (backward compat) */}
           <Route path="/dashboard" element={<Navigate to="/teacher/dashboard" replace />} />
 
+          {/* Specific 404 route */}
+          <Route path="/404" element={<NotFoundPage />} />
+
           {/* Catch-all: 404 page */}
           <Route path="*" element={<NotFoundPage />} />
           </Routes>

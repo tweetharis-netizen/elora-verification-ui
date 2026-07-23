@@ -48,7 +48,7 @@ export default function ProtectedRoute({ children, allowedRole, allowedRoles }: 
     }
 
     if (!currentUser) {
-        return <Navigate to="/" replace />;
+        return <Navigate to="/404?snoop=true" replace />;
     }
 
     // Determine if the current role is permitted (supports both single allowedRole and allowedRoles array)

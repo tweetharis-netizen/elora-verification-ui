@@ -507,6 +507,20 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
             // column exists
         }
 
+        try {
+            sqliteDb.exec("ALTER TABLE users ADD COLUMN google_refresh_token TEXT");
+            console.log("Migrated: added google_refresh_token column to users table");
+        } catch (e) {
+            // column exists
+        }
+
+        try {
+            sqliteDb.exec("ALTER TABLE users ADD COLUMN google_access_token TEXT");
+            console.log("Migrated: added google_access_token column to users table");
+        } catch (e) {
+            // column exists
+        }
+
         console.log("Database initialized successfully!");
     } catch (e) {
         console.error("Failed to initialize database:", e);

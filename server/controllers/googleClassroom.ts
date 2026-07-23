@@ -46,7 +46,22 @@ const getOAuth2Client = () => {
 const teacherTokensStore = new Map<string, any>();
 
 export const getTeacherOAuth2Client = (teacherId: string) => {
-  const tokens = teacherTokensStore.get(teacherId);
+  let tokens = teacherTokensStore.get(teacherId);
+  if (!tokens) {
+    try {
+      const user = db.prepare('SELECT google_access_token, google_refresh_token FROM users WHERE id = ?').get(teacherId) as any;
+      if (user && (user.google_access_token || user.google_refresh_token)) {
+        tokens = {
+          access_token: user.google_access_token,
+          refresh_token: user.google_refresh_token,
+        };
+        teacherTokensStore.set(teacherId, tokens);
+      }
+    } catch (e) {
+      console.error('[Google OAuth] Failed to load stored tokens for user', teacherId, e);
+    }
+  }
+
   if (!tokens) return null;
   const client = getOAuth2Client();
   client.setCredentials(tokens);
@@ -64,7 +79,7 @@ export const generateAuthUrl = (req: Request, res: Response) => {
   const url = oauth2Client.generateAuthUrl({
     access_type: 'offline',
     state: teacherId,
-    // redirect_uri is intentionally removed from here
+    prompt: 'consent', // FORCES GOOGLE TO SHOW THE NEW SCOPES
     scope: [
       'https://www.googleapis.com/auth/classroom.courses.readonly',
       'https://www.googleapis.com/auth/classroom.rosters.readonly',
@@ -102,6 +117,16 @@ export const handleCallback = async (req: Request, res: Response): Promise<void>
         oauth2Client.setCredentials(tokens);
         if (teacherId) {
             teacherTokensStore.set(teacherId, tokens);
+            try {
+                const updateTokens = db.prepare(`
+                  UPDATE users 
+                  SET google_access_token = ?, google_refresh_token = COALESCE(?, google_refresh_token)
+                  WHERE id = ?
+                `);
+                updateTokens.run(tokens.access_token, tokens.refresh_token || null, teacherId);
+            } catch (e) {
+                console.error('[Google OAuth] Failed to persist tokens to database:', e);
+            }
         }
 
         const classroom = google.classroom({ version: 'v1', auth: oauth2Client });

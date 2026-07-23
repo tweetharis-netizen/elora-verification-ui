@@ -24,10 +24,12 @@ const getUniqueJoinCode = (): string => {
 };
 
 /** Build an OAuth2 client whose redirect URI honours reverse proxies. */
-const getOAuth2Client = (req: Request) => {
-    const protocol = req.headers['x-forwarded-proto'] || req.protocol;
-    const host = req.headers.host;
-    const redirectUri = `${protocol}://${host}/api/auth/google/callback`;
+const getOAuth2Client = () => {
+    const isProd = process.env.NODE_ENV === 'production';
+    const redirectUri = isProd
+        ? 'https://elora-shbe.onrender.com/api/auth/google/callback'
+        : 'http://localhost:5173/api/auth/google/callback';
+
     return new google.auth.OAuth2(
         process.env.GOOGLE_CLIENT_ID,
         process.env.GOOGLE_CLIENT_SECRET,
@@ -51,7 +53,7 @@ export const generateAuthUrl = (req: Request, res: Response): void => {
         teacherId = fallback ? fallback.id : 'unknown_teacher';
     }
 
-    const oauth2Client = getOAuth2Client(req);
+    const oauth2Client = getOAuth2Client();
     const url = oauth2Client.generateAuthUrl({
         access_type: 'offline',
         state: teacherId, // ferry teacher ID through the OAuth round-trip
@@ -86,7 +88,7 @@ export const handleCallback = async (req: Request, res: Response): Promise<void>
     }
 
     try {
-        const oauth2Client = getOAuth2Client(req);
+        const oauth2Client = getOAuth2Client();
         const { tokens } = await oauth2Client.getToken(code);
         oauth2Client.setCredentials(tokens);
 

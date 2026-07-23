@@ -191,7 +191,7 @@ const SidebarRow: React.FC<SidebarRowProps> = ({
                 ) : (
                     <span
                         title={fullTitle}
-                        className={`block text-sm font-semibold truncate flex-1 text-left ${isActive ? 'text-slate-900' : 'text-slate-600 group-hover:text-slate-900'}`}
+                        className={`flex-1 min-w-0 truncate block text-sm font-semibold text-left ${isActive ? 'text-slate-900' : 'text-slate-600 group-hover:text-slate-900'}`}
                     >
                         {displayTitle}
                     </span>
@@ -316,7 +316,7 @@ const ArchiveRow: React.FC<ArchiveRowProps> = ({
                 ) : (
                     <p
                         title={fullTitle}
-                        className="block w-full min-w-0 truncate text-[13px] font-bold leading-snug"
+                        className="flex-1 min-w-0 truncate block w-full text-[13px] font-bold leading-snug"
                         style={{ color: isActive ? themeColor : '#1e293b' }}
                     >
                         {displayTitle}

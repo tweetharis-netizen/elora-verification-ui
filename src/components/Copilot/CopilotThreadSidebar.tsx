@@ -138,11 +138,6 @@ const SidebarRow: React.FC<SidebarRowProps> = ({
     };
 
     const fullTitle = thread.title?.trim() || 'Untitled conversation';
-    const displayTitle = compactTitle(fullTitle, {
-        maxWords: 3,
-        maxChars: 24,
-        maxTokenLength: 8,
-    });
 
     const themeMap: Record<string, { bg: string; text: string; iconBg: string; border: string; hoverText: string }> = {
         '#D97706': { bg: 'bg-orange-50', text: 'text-orange-600', iconBg: 'bg-orange-100', border: 'border-orange-200', hoverText: 'hover:text-orange-600' },
@@ -173,7 +168,7 @@ const SidebarRow: React.FC<SidebarRowProps> = ({
             </div>
 
             {/* Title */}
-            <div className="flex-1 min-w-0">
+            <div className="flex-1 min-w-0 overflow-hidden">
                 {isRenaming ? (
                     <input
                         ref={inputRef}
@@ -191,16 +186,16 @@ const SidebarRow: React.FC<SidebarRowProps> = ({
                 ) : (
                     <span
                         title={fullTitle}
-                        className={`flex-1 min-w-0 truncate block text-sm font-semibold text-left ${isActive ? 'text-slate-900' : 'text-slate-600 group-hover:text-slate-900'}`}
+                        className={`block w-full min-w-0 truncate text-sm font-semibold text-left ${isActive ? 'text-slate-900' : 'text-slate-600 group-hover:text-slate-900'}`}
                     >
-                        {displayTitle}
+                        {fullTitle}
                     </span>
                 )}
             </div>
 
             {/* Actions are always visible in a fixed-width slot to prevent overlap/layout jumps */}
             {!isRenaming && (
-                <div className={`flex items-center gap-2 transition-opacity duration-200 shrink-0 ${isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
+                <div className={`flex items-center gap-2 transition-opacity duration-200 shrink-0 ml-2 ${isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
                     <button onClick={e => { e.stopPropagation(); onPin(!isPinned); }}
                         className={`p-1 rounded-lg hover:bg-white hover:shadow-sm transition-all ${isPinned ? activeTheme.text : `text-slate-400 ${activeTheme.hoverText}`}`}
                         title={isPinned ? 'Unpin' : 'Pin'}>
@@ -263,11 +258,6 @@ const ArchiveRow: React.FC<ArchiveRowProps> = ({
     };
 
     const fullTitle = thread.title?.trim() || 'Untitled conversation';
-    const displayTitle = compactTitle(fullTitle, {
-        maxWords: 4,
-        maxChars: 30,
-        maxTokenLength: 10,
-    });
     const ts = relativeTime(thread.updatedAt ?? thread.createdAt);
     const fd = fullDate(thread.updatedAt ?? thread.createdAt);
 
@@ -297,7 +287,7 @@ const ArchiveRow: React.FC<ArchiveRowProps> = ({
             </div>
 
             {/* Content */}
-            <div className="flex-1 min-w-0">
+            <div className="flex-1 min-w-0 overflow-hidden">
                 {isRenaming ? (
                     <input
                         ref={inputRef}
@@ -316,10 +306,10 @@ const ArchiveRow: React.FC<ArchiveRowProps> = ({
                 ) : (
                     <p
                         title={fullTitle}
-                        className="flex-1 min-w-0 truncate block w-full text-[13px] font-bold leading-snug"
+                        className="block w-full min-w-0 truncate text-[13px] font-bold leading-snug"
                         style={{ color: isActive ? themeColor : '#1e293b' }}
                     >
-                        {displayTitle}
+                        {fullTitle}
                     </p>
                 )}
                 <div className="flex items-center gap-2 mt-1">

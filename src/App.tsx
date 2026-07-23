@@ -752,6 +752,16 @@ export const Footer = () => {
                 LinkedIn
               </a>
             </li>
+            <li>
+              <a
+                href="https://github.com/tweetharis-netizen"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-white transition-colors"
+              >
+                GitHub
+              </a>
+            </li>
           </ul>
         </div>
         <div>

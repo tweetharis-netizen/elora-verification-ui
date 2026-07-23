@@ -23,53 +23,37 @@ const getUniqueJoinCode = (): string => {
     return code;
 };
 
-/** Build an OAuth2 client whose redirect URI honours reverse proxies. */
 const getOAuth2Client = () => {
-    const isProd = process.env.NODE_ENV === 'production';
-    const redirectUri = isProd
-        ? 'https://elora-shbe.onrender.com/api/auth/google/callback'
-        : 'http://localhost:4000/api/auth/google/callback';
+  const isProd = process.env.NODE_ENV === 'production';
+  const redirectUri = isProd 
+    ? 'https://elora-shbe.onrender.com/api/auth/google/callback' 
+    : 'http://localhost:5173/api/auth/google/callback';
 
-    return new google.auth.OAuth2(
-        process.env.GOOGLE_CLIENT_ID,
-        process.env.GOOGLE_CLIENT_SECRET,
-        redirectUri
-    );
+  return new google.auth.OAuth2(
+    process.env.GOOGLE_CLIENT_ID,
+    process.env.GOOGLE_CLIENT_SECRET,
+    redirectUri // THIS MUST BE IN THE CONSTRUCTOR
+  );
 };
 
-// ── Route Handlers ─────────────────────────────────────────────────────────────
+export const generateAuthUrl = (req: Request, res: Response) => {
+  let teacherId = req.query.teacherId as string;
+  if (!teacherId) {
+    const fallback = db.prepare("SELECT id FROM users WHERE role = 'teacher' LIMIT 1").get() as any;
+    teacherId = fallback ? fallback.id : 'unknown_teacher';
+  }
 
-/**
- * GET /api/auth/google
- * Starts the OAuth consent flow.  The teacher ID travels safely through
- * the round-trip via the `state` parameter (CSRF-safe bearer).
- */
-export const generateAuthUrl = (req: Request, res: Response): void => {
-    let teacherId = req.query.teacherId as string | undefined;
-    if (!teacherId) {
-        const fallback = db
-            .prepare("SELECT id FROM users WHERE role = 'teacher' LIMIT 1")
-            .get() as { id: string } | undefined;
-        teacherId = fallback ? fallback.id : 'unknown_teacher';
-    }
-
-    const isProd = process.env.NODE_ENV === 'production';
-    const redirectUri = isProd 
-        ? 'https://elora-shbe.onrender.com/api/auth/google/callback' 
-        : 'http://localhost:4000/api/auth/google/callback';
-
-    const oauth2Client = getOAuth2Client();
-    const url = oauth2Client.generateAuthUrl({
-        access_type: 'offline',
-        state: teacherId, // ferry teacher ID through the OAuth round-trip
-        redirect_uri: redirectUri, // FORCE EXPLICIT URI HERE
-        scope: [
-            'https://www.googleapis.com/auth/classroom.courses.readonly',
-            'https://www.googleapis.com/auth/classroom.rosters.readonly',
-        ],
-    });
-
-    res.redirect(url);
+  const oauth2Client = getOAuth2Client(); 
+  const url = oauth2Client.generateAuthUrl({
+    access_type: 'offline',
+    state: teacherId,
+    // redirect_uri is intentionally removed from here
+    scope: [
+      'https://www.googleapis.com/auth/classroom.courses.readonly',
+      'https://www.googleapis.com/auth/classroom.rosters.readonly'
+    ],
+  });
+  res.redirect(url);
 };
 
 /**

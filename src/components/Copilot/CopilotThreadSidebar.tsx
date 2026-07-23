@@ -191,7 +191,7 @@ const SidebarRow: React.FC<SidebarRowProps> = ({
                 ) : (
                     <span
                         title={fullTitle}
-                        className={`block text-sm font-semibold truncate flex-1 text-left ${isActive ? 'text-slate-900' : 'text-slate-600 group-hover:text-slate-900'}`}
+                        className={`block truncate overflow-hidden text-ellipsis whitespace-nowrap text-sm font-medium ${isActive ? 'text-slate-900' : 'text-slate-600 group-hover:text-slate-900'}`}
                     >
                         {displayTitle}
                     </span>

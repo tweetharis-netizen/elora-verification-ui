@@ -28,7 +28,7 @@ const getOAuth2Client = () => {
     const isProd = process.env.NODE_ENV === 'production';
     const redirectUri = isProd
         ? 'https://elora-shbe.onrender.com/api/auth/google/callback'
-        : 'http://localhost:5173/api/auth/google/callback';
+        : 'http://localhost:4000/api/auth/google/callback';
 
     return new google.auth.OAuth2(
         process.env.GOOGLE_CLIENT_ID,
@@ -53,10 +53,16 @@ export const generateAuthUrl = (req: Request, res: Response): void => {
         teacherId = fallback ? fallback.id : 'unknown_teacher';
     }
 
+    const isProd = process.env.NODE_ENV === 'production';
+    const redirectUri = isProd 
+        ? 'https://elora-shbe.onrender.com/api/auth/google/callback' 
+        : 'http://localhost:4000/api/auth/google/callback';
+
     const oauth2Client = getOAuth2Client();
     const url = oauth2Client.generateAuthUrl({
         access_type: 'offline',
         state: teacherId, // ferry teacher ID through the OAuth round-trip
+        redirect_uri: redirectUri, // FORCE EXPLICIT URI HERE
         scope: [
             'https://www.googleapis.com/auth/classroom.courses.readonly',
             'https://www.googleapis.com/auth/classroom.rosters.readonly',

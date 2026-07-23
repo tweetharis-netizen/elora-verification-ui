@@ -149,6 +149,7 @@ router.post('/:id/submit', async (req, res) => {
 router.post('/:id/grade', async (req, res) => {
     try {
         const submissionId = req.params.id;
+        const { score: reqScore, feedback: reqFeedback } = req.body || {};
         const submission = await db.get(`SELECT * FROM submissions WHERE id = ?`, submissionId);
         
         if (!submission) {
@@ -158,13 +159,20 @@ router.post('/:id/grade', async (req, res) => {
         const assignment = await db.get(`SELECT * FROM assignments WHERE id = ?`, submission.assignment_id);
         const rubric = assignment?.rubric || '';
 
-        const evaluation = await evaluateSubmission(rubric, submission.content, false);
+        let finalScore = reqScore;
+        let finalFeedback = reqFeedback;
+
+        if (finalScore === undefined || finalScore === null || isNaN(Number(finalScore))) {
+            const evaluation = await evaluateSubmission(rubric, submission.content, false);
+            finalScore = evaluation.score;
+            finalFeedback = evaluation.ai_feedback;
+        }
 
         // Record the summative evaluation
         const evalId = randomUUID();
         await db.run(
             `INSERT INTO evaluations (id, submission_id, score, ai_feedback, evaluation_type) VALUES (?, ?, ?, ?, ?)`,
-            evalId, submissionId, evaluation.score, evaluation.ai_feedback, 'summative'
+            evalId, submissionId, finalScore, finalFeedback || '', 'summative'
         );
 
         // Update submission status
@@ -173,7 +181,7 @@ router.post('/:id/grade', async (req, res) => {
             submissionId
         );
 
-        res.json({ evaluation, status: 'graded' });
+        res.json({ evaluation: { score: finalScore, ai_feedback: finalFeedback }, status: 'graded' });
     } catch (error: any) {
         console.error('Error grading:', error);
         res.status(500).json({ error: 'Failed to grade submission' });

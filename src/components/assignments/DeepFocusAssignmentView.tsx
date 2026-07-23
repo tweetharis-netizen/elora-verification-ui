@@ -96,7 +96,32 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
   const { showToast } = useToast();
   const [aiFeedback, setAiFeedback] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isTurnedIn, setIsTurnedIn] = useState(false);
   const submissionId = 'test-id';
+
+  const handleTurnIn = async () => {
+      setIsSubmitting(true);
+      try {
+          const res = await fetch(`/api/submissions/${submissionId}/submit`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+          });
+          
+          if (res.ok) {
+              setIsTurnedIn(true);
+              showToast("Assignment turned in successfully");
+          } else {
+              const data = await res.json();
+              showToast(data.error || "Failed to turn in assignment");
+          }
+      } catch (err) {
+          console.error("Turn-in error:", err);
+          showToast("Failed to connect to server");
+      } finally {
+          setIsSubmitting(false);
+      }
+  };
 
   const handleCheckWork = async () => {
       console.log("Button clicked");
@@ -440,7 +465,7 @@ Student message: "${messageText}"]
                     </button>
                   )}
                 </div>
-                <div className="flex gap-3">
+                <div className="flex items-center gap-3">
                   {status !== 'checked' && (
                     <button 
                       onClick={handleCheckWork}
@@ -450,6 +475,24 @@ Student message: "${messageText}"]
                       {loading ? 'Checking...' : 'AI Feedback'}
                     </button>
                   )}
+
+                  {isTurnedIn ? (
+                    <div className="flex items-center gap-2 px-4 py-2 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl font-medium">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path>
+                      </svg>
+                      Turned In
+                    </div>
+                  ) : (
+                    <button
+                      onClick={handleTurnIn}
+                      disabled={isSubmitting}
+                      className="px-5 py-2.5 text-white rounded-xl font-medium shadow-sm transition-all bg-[#68507B] hover:bg-[#523e63] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                    >
+                      {isSubmitting ? 'Submitting...' : 'Turn In Assignment'}
+                    </button>
+                  )}
+
                   <button
                     onClick={status === 'checked' ? onNextQuestion : onCheckAnswer}
                     disabled={status !== 'checked' && currentQuestion?.selectedIndex == null && !textValue?.trim()}

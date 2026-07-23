@@ -2183,13 +2183,27 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                 <div id="classes-section" className="flex flex-col gap-6">
                                     <div className="flex items-center justify-between mb-2">
                                         <h2 className="text-xl font-semibold text-slate-900 tracking-tight">Manage Classes</h2>
-                                        <button
-                                            onClick={() => setShowCreateClass(true)}
-                                            className="flex items-center gap-2 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-medium text-sm transition-colors shadow-sm"
-                                        >
-                                            <Plus size={16} /> Create New Class
-                                        </button>
+                                        <div className="flex items-center gap-3">
+                                            {/* ── Google Classroom Sync ─────────────────────────────── */}
+                                            <a
+                                                href={`/api/auth/google?teacherId=${encodeURIComponent(currentUser?.id ?? '')}`}
+                                                className="flex items-center gap-2 px-4 py-2 bg-white border border-[#68507B]/20 text-[#2B1B38] rounded-xl hover:bg-[#F5EEFF] transition-all font-medium shadow-sm text-sm"
+                                                title="Import your active Google Classroom courses"
+                                            >
+                                                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                                    <path d="M12.24 10.285V14.4h6.806c-.275 1.765-2.056 5.174-6.806 5.174-4.095 0-7.439-3.389-7.439-7.574s3.345-7.574 7.439-7.574c2.33 0 3.891.989 4.785 1.849l3.254-3.138C18.189 1.186 15.479 0 12.24 0c-6.635 0-12 5.365-12 12s5.365 12 12 12c6.926 0 11.52-4.869 11.52-11.726 0-.788-.085-1.39-.189-1.989H12.24z"/>
+                                                </svg>
+                                                Sync Google Classroom
+                                            </a>
+                                            <button
+                                                onClick={() => setShowCreateClass(true)}
+                                                className="flex items-center gap-2 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-medium text-sm transition-colors shadow-sm"
+                                            >
+                                                <Plus size={16} /> Create New Class
+                                            </button>
+                                        </div>
                                     </div>
+
 
                                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                                         {loading ? (

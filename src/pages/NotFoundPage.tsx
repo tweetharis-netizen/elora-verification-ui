@@ -1,7 +1,9 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 export function NotFoundPage() {
+  const [searchParams] = useSearchParams();
+  const isSnooping = searchParams.get('snoop') === 'true';
 
   return (
     <div className="min-h-screen bg-[#FAFAFA] flex flex-col font-sans selection:bg-[#68507B]/20">
@@ -39,7 +41,9 @@ export function NotFoundPage() {
 
         <div className="flex flex-col items-start md:items-end text-left md:text-right gap-6 mb-4">
           <p className="text-xl md:text-2xl text-gray-500 font-medium max-w-sm">
-            We couldn't find the page you were looking for.
+            {isSnooping 
+              ? "Nice try. What are you trying to do, infiltrate an account? You need to log in first, super spy." 
+              : "We couldn't find the page you were looking for."}
           </p>
           <Link
             className="px-8 py-4 bg-white border border-gray-200 text-[#2B1B38] rounded-2xl font-medium shadow-sm hover:shadow-md hover:border-[#68507B]/30 hover:text-[#68507B] transition-all duration-300"

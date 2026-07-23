@@ -43,6 +43,16 @@ const getOAuth2Client = () => {
   );
 };
 
+const teacherTokensStore = new Map<string, any>();
+
+export const getTeacherOAuth2Client = (teacherId: string) => {
+  const tokens = teacherTokensStore.get(teacherId);
+  if (!tokens) return null;
+  const client = getOAuth2Client();
+  client.setCredentials(tokens);
+  return client;
+};
+
 export const generateAuthUrl = (req: Request, res: Response) => {
   let teacherId = req.query.teacherId as string;
   if (!teacherId) {
@@ -57,7 +67,9 @@ export const generateAuthUrl = (req: Request, res: Response) => {
     // redirect_uri is intentionally removed from here
     scope: [
       'https://www.googleapis.com/auth/classroom.courses.readonly',
-      'https://www.googleapis.com/auth/classroom.rosters.readonly'
+      'https://www.googleapis.com/auth/classroom.rosters.readonly',
+      'https://www.googleapis.com/auth/classroom.coursework.students',
+      'https://www.googleapis.com/auth/classroom.coursework.me'
     ],
   });
   res.redirect(url);
@@ -88,6 +100,9 @@ export const handleCallback = async (req: Request, res: Response): Promise<void>
         const oauth2Client = getOAuth2Client();
         const { tokens } = await oauth2Client.getToken(code);
         oauth2Client.setCredentials(tokens);
+        if (teacherId) {
+            teacherTokensStore.set(teacherId, tokens);
+        }
 
         const classroom = google.classroom({ version: 'v1', auth: oauth2Client });
         const response = await classroom.courses.list({
@@ -127,4 +142,126 @@ export const handleCallback = async (req: Request, res: Response): Promise<void>
         console.error('[Google Classroom Sync Error]', error);
         res.redirect('/teacher/dashboard?sync=error');
     }
+};
+
+/**
+ * Creates a CourseWork item in Google Classroom for a specified courseId.
+ */
+export const createGoogleCoursework = async (
+  teacherId: string,
+  courseId: string,
+  assignment: { title: string; description?: string; dueDate?: string }
+): Promise<string | null> => {
+  try {
+    const auth = getTeacherOAuth2Client(teacherId);
+    if (!auth) {
+      console.warn(`[Google Sync] No OAuth tokens found for teacher ${teacherId}`);
+      return null;
+    }
+
+    const classroom = google.classroom({ version: 'v1', auth });
+
+    let dueDateObj: { year?: number; month?: number; day?: number } | undefined;
+    let dueTimeObj: { hours?: number; minutes?: number } | undefined;
+
+    if (assignment.dueDate) {
+      const d = new Date(assignment.dueDate);
+      if (!isNaN(d.getTime())) {
+        dueDateObj = { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate() };
+        dueTimeObj = { hours: d.getHours(), minutes: d.getMinutes() };
+      }
+    }
+
+    const res = await classroom.courses.courseWork.create({
+      courseId,
+      requestBody: {
+        title: assignment.title,
+        description: assignment.description || '',
+        workType: 'ASSIGNMENT',
+        state: 'PUBLISHED',
+        dueDate: dueDateObj,
+        dueTime: dueTimeObj,
+      },
+    });
+
+    console.log(`[Google Sync] Coursework created with ID: ${res.data.id}`);
+    return res.data.id || null;
+  } catch (error) {
+    console.error('[Google Sync Error] createGoogleCoursework failed:', error);
+    return null;
+  }
+};
+
+/**
+ * Syncs a graded student submission score back to Google Classroom.
+ */
+export const syncStudentSubmissionToGoogle = async (
+  teacherId: string,
+  courseId: string,
+  courseworkId: string,
+  studentEmail: string,
+  score: number,
+  feedback?: string
+): Promise<boolean> => {
+  try {
+    const auth = getTeacherOAuth2Client(teacherId);
+    if (!auth) {
+      console.warn(`[Google Sync] No OAuth tokens found for teacher ${teacherId}`);
+      return false;
+    }
+
+    const classroom = google.classroom({ version: 'v1', auth });
+
+    // 1. List student submissions for this coursework
+    const submissionsRes = await classroom.courses.courseWork.studentSubmissions.list({
+      courseId,
+      courseWorkId: courseworkId,
+    });
+
+    const studentSubmissions = submissionsRes.data.studentSubmissions || [];
+    if (studentSubmissions.length === 0) {
+      console.warn(`[Google Sync] No student submissions found for coursework ${courseworkId}`);
+      return false;
+    }
+
+    // 2. Fetch course roster to map student email to Google userId
+    const studentsRes = await classroom.courses.students.list({ courseId });
+    const students = studentsRes.data.students || [];
+
+    const matchedStudent = students.find(
+      (s) => s.profile?.emailAddress?.toLowerCase() === studentEmail.toLowerCase()
+    );
+
+    if (!matchedStudent || !matchedStudent.userId) {
+      console.warn(`[Google Sync] Student with email ${studentEmail} not found in Google Classroom roster.`);
+      return false;
+    }
+
+    const googleUserId = matchedStudent.userId;
+
+    // 3. Find the matching student submission by userId
+    const targetSubmission = studentSubmissions.find((sub) => sub.userId === googleUserId);
+    if (!targetSubmission || !targetSubmission.id) {
+      console.warn(`[Google Sync] Submission for user ${googleUserId} not found in coursework.`);
+      return false;
+    }
+
+    // 4. Patch draftGrade and assignedGrade
+    await classroom.courses.courseWork.studentSubmissions.patch({
+      courseId,
+      courseWorkId: courseworkId,
+      id: targetSubmission.id,
+      updateMask: 'draftGrade,assignedGrade',
+      requestBody: {
+        draftGrade: score,
+        assignedGrade: score,
+      },
+    });
+
+    console.log(`[Google Sync] Successfully synced grade ${score} for ${studentEmail} to Google Submission ${targetSubmission.id}`);
+    return true;
+  } catch (error) {
+    console.error('[Google Sync Error] syncStudentSubmissionToGoogle failed:', error);
+    return false;
+  }
 };

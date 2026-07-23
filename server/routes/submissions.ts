@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { db } from '../database.js';
 import { evaluateSubmission } from '../services/aiGradingService.js';
 import { randomUUID } from 'crypto';
+import { syncStudentSubmissionToGoogle } from '../controllers/googleClassroom.js';
 
 const router = Router();
 
@@ -180,6 +181,27 @@ router.post('/:id/grade', async (req, res) => {
             `UPDATE submissions SET status = 'graded' WHERE id = ?`,
             submissionId
         );
+
+        // If assignment is synced to Google Classroom, push grade back to Google Classroom in background
+        if (assignment?.google_coursework_id) {
+            (async () => {
+                try {
+                    const student = await db.get(`SELECT email FROM users WHERE id = ?`, submission.student_id);
+                    if (student?.email) {
+                        await syncStudentSubmissionToGoogle(
+                            assignment.teacher_id,
+                            assignment.class_id,
+                            assignment.google_coursework_id,
+                            student.email,
+                            finalScore,
+                            finalFeedback
+                        );
+                    }
+                } catch (err) {
+                    console.error('[Google Grade Sync Error]', err);
+                }
+            })();
+        }
 
         res.json({ evaluation: { score: finalScore, ai_feedback: finalFeedback }, status: 'graded' });
     } catch (error: any) {

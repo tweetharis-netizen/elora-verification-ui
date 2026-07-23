@@ -493,6 +493,20 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
             // column exists
         }
 
+        try {
+            sqliteDb.exec("ALTER TABLE assignments ADD COLUMN google_coursework_id TEXT");
+            console.log("Migrated: added google_coursework_id column to assignments table");
+        } catch (e) {
+            // column exists
+        }
+
+        try {
+            sqliteDb.exec("ALTER TABLE submissions ADD COLUMN google_submission_id TEXT");
+            console.log("Migrated: added google_submission_id column to submissions table");
+        } catch (e) {
+            // column exists
+        }
+
         console.log("Database initialized successfully!");
     } catch (e) {
         console.error("Failed to initialize database:", e);

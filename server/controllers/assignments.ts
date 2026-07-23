@@ -5,6 +5,7 @@ import { db, Submission, Assignment, AssignmentAttempt } from '../db.js';
 import { AuthRequest } from '../middleware/auth.js';
 import { sqliteDb, executeTransaction } from '../database.js';
 import { isDemoContext } from '../middleware/context.js';
+import { createGoogleCoursework } from './googleClassroom.js';
 
 export const getAssignments = async (req: AuthRequest, res: Response) => {
   const teacherId = req.user!.id;
@@ -443,6 +444,23 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
       recordId: id,
       timestamp: new Date().toISOString()
     }));
+
+    if (finalStatus === 'published') {
+      (async () => {
+        try {
+          const googleCourseworkId = await createGoogleCoursework(
+            teacherId,
+            resolvedClassId,
+            { title: finalTitle, description, dueDate: finalDueDate }
+          );
+          if (googleCourseworkId) {
+            sqliteDb.prepare(`UPDATE assignments SET google_coursework_id = ? WHERE id = ?`).run(googleCourseworkId, id);
+          }
+        } catch (e) {
+          console.error('[Google Sync Error] Failed background coursework sync on create:', e);
+        }
+      })();
+    }
   } catch (error: any) {
     console.error('[DB-WRITE-FAILURE]', JSON.stringify({
       requestId,
@@ -650,6 +668,22 @@ export const publishAssignment = async (req: AuthRequest, res: Response) => {
       recordId: id,
       timestamp: new Date().toISOString()
     }));
+
+    // Trigger background sync to Google Classroom if class is linked
+    (async () => {
+      try {
+        const googleCourseworkId = await createGoogleCoursework(
+          teacherId,
+          assignment.class_id,
+          { title: assignment.title, description: assignment.description, dueDate: assignment.due_date }
+        );
+        if (googleCourseworkId) {
+          sqliteDb.prepare(`UPDATE assignments SET google_coursework_id = ? WHERE id = ?`).run(googleCourseworkId, id);
+        }
+      } catch (e) {
+        console.error('[Google Sync Error] Failed to sync published assignment to Google:', e);
+      }
+    })();
   } catch (error: any) {
     console.error('[DB-WRITE-FAILURE]', JSON.stringify({
       requestId,

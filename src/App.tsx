@@ -42,6 +42,7 @@ import { DemoProvider, DemoAuthProvider } from './contexts/DemoContext';
 import { DemoTelemetryProvider } from './contexts/DemoTelemetryContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import { AssignmentProvider } from './contexts/AssignmentContext';
+import { NotFoundPage } from './pages/NotFoundPage';
 
 // ─── Homepage components ──────────────────────────────────────────────────────
 
@@ -914,8 +915,8 @@ export default function App() {
           {/* Legacy /dashboard → teacher dashboard (backward compat) */}
           <Route path="/dashboard" element={<Navigate to="/teacher/dashboard" replace />} />
 
-          {/* Catch-all */}
-          <Route path="*" element={<Navigate to="/" replace />} />
+          {/* Catch-all: 404 page */}
+          <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </AssignmentProvider>
       </ErrorBoundary>

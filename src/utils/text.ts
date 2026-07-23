@@ -6,14 +6,14 @@ export function compactTitle(
         maxTokenLength?: number;
     }
 ): string {
-    const { maxWords = 5, maxChars = 24, maxTokenLength } = options || {};
+    const { maxWords = 5, maxChars = 48, maxTokenLength = 16 } = options || {};
 
     const raw = (title || '').trim();
     if (!raw) return 'Untitled conversation';
 
     const words = raw.split(/\s+/);
     const limitedWords = words.slice(0, maxWords).map((word) => {
-        if (!maxTokenLength || word.length <= maxTokenLength) return word;
+        if (word.length <= maxTokenLength) return word;
         return `${word.slice(0, maxTokenLength)}...`;
     });
 

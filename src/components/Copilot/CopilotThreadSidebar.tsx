@@ -140,7 +140,8 @@ const SidebarRow: React.FC<SidebarRowProps> = ({
     const fullTitle = thread.title?.trim() || 'Untitled conversation';
     const displayTitle = compactTitle(fullTitle, {
         maxWords: 3,
-        maxChars: 20,
+        maxChars: 24,
+        maxTokenLength: 8,
     });
 
     const themeMap: Record<string, { bg: string; text: string; iconBg: string; border: string; hoverText: string }> = {
@@ -155,7 +156,7 @@ const SidebarRow: React.FC<SidebarRowProps> = ({
 
     return (
         <div
-            className={`group flex items-center justify-between w-full min-w-0 px-3 py-2.5 mb-1 rounded-2xl transition-all duration-200 border ${isActive ? `${activeTheme.bg} ${activeTheme.border} shadow-sm` : 'border-transparent hover:bg-slate-50'}`}
+            className={`group flex items-center justify-between w-full px-3 py-2.5 mb-1 rounded-2xl transition-all duration-200 border ${isActive ? `${activeTheme.bg} ${activeTheme.border} shadow-sm` : 'border-transparent hover:bg-slate-50'}`}
             onClick={() => { if (!isRenaming) onSelect(); }}
         >
             {/* Icon */}
@@ -172,7 +173,7 @@ const SidebarRow: React.FC<SidebarRowProps> = ({
             </div>
 
             {/* Title */}
-            <div className="flex-1 min-w-0 overflow-hidden pr-1">
+            <div className="flex-1 min-w-0">
                 {isRenaming ? (
                     <input
                         ref={inputRef}
@@ -190,7 +191,7 @@ const SidebarRow: React.FC<SidebarRowProps> = ({
                 ) : (
                     <span
                         title={fullTitle}
-                        className={`block w-full min-w-0 truncate text-sm font-semibold text-left ${isActive ? 'text-slate-900' : 'text-slate-600 group-hover:text-slate-900'}`}
+                        className={`block text-sm font-semibold truncate flex-1 text-left ${isActive ? 'text-slate-900' : 'text-slate-600 group-hover:text-slate-900'}`}
                     >
                         {displayTitle}
                     </span>
@@ -199,7 +200,7 @@ const SidebarRow: React.FC<SidebarRowProps> = ({
 
             {/* Actions are always visible in a fixed-width slot to prevent overlap/layout jumps */}
             {!isRenaming && (
-                <div className={`flex items-center gap-1.5 shrink-0 ml-1 ${isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition-opacity duration-200`}>
+                <div className={`flex items-center gap-2 transition-opacity duration-200 shrink-0 ${isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
                     <button onClick={e => { e.stopPropagation(); onPin(!isPinned); }}
                         className={`p-1 rounded-lg hover:bg-white hover:shadow-sm transition-all ${isPinned ? activeTheme.text : `text-slate-400 ${activeTheme.hoverText}`}`}
                         title={isPinned ? 'Unpin' : 'Pin'}>
@@ -264,7 +265,8 @@ const ArchiveRow: React.FC<ArchiveRowProps> = ({
     const fullTitle = thread.title?.trim() || 'Untitled conversation';
     const displayTitle = compactTitle(fullTitle, {
         maxWords: 4,
-        maxChars: 24,
+        maxChars: 30,
+        maxTokenLength: 10,
     });
     const ts = relativeTime(thread.updatedAt ?? thread.createdAt);
     const fd = fullDate(thread.updatedAt ?? thread.createdAt);
@@ -288,12 +290,14 @@ const ArchiveRow: React.FC<ArchiveRowProps> = ({
             >
                 {isPinned
                     ? <Pin size={14} className="fill-current opacity-80" />
-                    : <MessageSquare size={14} />
+                    : isActive
+                        ? <MessageSquare size={14} />
+                        : <MessageSquare size={14} />
                 }
             </div>
 
             {/* Content */}
-            <div className="flex-1 min-w-0 overflow-hidden">
+            <div className="flex-1 min-w-0">
                 {isRenaming ? (
                     <input
                         ref={inputRef}

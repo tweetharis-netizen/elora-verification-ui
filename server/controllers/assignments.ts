@@ -236,6 +236,10 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
     missionType,
     difficulty,
     reward,
+    reward_xp,
+    rewardXp,
+    reward_badge,
+    rewardBadge,
     standardIds,
   } = req.body;
 
@@ -249,6 +253,8 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   const finalTitle = title || 'Untitled Assignment';
   const finalDueDate = dueDate || new Date(Date.now() + 86400000).toISOString();
   const finalStatus = reqStatus || 'draft';
+  const finalRewardXp = reward_xp ?? rewardXp ?? (reward && typeof reward.xp === 'number' ? reward.xp : 100);
+  const finalRewardBadge = reward_badge ?? rewardBadge ?? (reward && typeof reward.badge === 'string' ? reward.badge : 'Scholar');
 
   if (!title || !resolvedClassId || !dueDate) {
     return res.status(400).json({ error: 'title, classId, and dueDate are required' });
@@ -372,8 +378,8 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
         finalStatus,
         typeof missionType === 'string' ? missionType : null,
         typeof difficulty === 'string' ? difficulty : null,
-        reward && typeof reward.xp === 'number' ? reward.xp : null,
-        reward && typeof reward.badge === 'string' ? reward.badge : null,
+        finalRewardXp,
+        finalRewardBadge,
         reward && typeof reward.label === 'string' ? reward.label : null,
         Array.isArray(standardIds) ? JSON.stringify(standardIds) : null,
         JSON.stringify(questions || [])
@@ -462,6 +468,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
       })();
     }
   } catch (error: any) {
+    console.error("[DB INSERT ERROR] Failed to create assignment:", error);
     console.error('[DB-WRITE-FAILURE]', JSON.stringify({
       requestId,
       userId: teacherId,
@@ -472,7 +479,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
       timestamp: new Date().toISOString()
     }));
     const message = error instanceof Error ? error.message : 'Failed to create assignment';
-    return res.status(500).json({ error: message });
+    return res.status(500).json({ success: false, error: "Failed to create assignment", details: message });
   }
 
   const assignment = await sqliteDb.prepare(

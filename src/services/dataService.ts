@@ -1779,7 +1779,11 @@ export const createAssignment = async (assignmentPayload: any): Promise<any> => 
         },
         body: JSON.stringify(assignmentPayload)
     });
-    if (!res.ok) throw new Error('Failed to create assignment');
+    if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        const msg = errJson.details || errJson.error || 'Failed to create assignment';
+        throw new Error(msg);
+    }
     return res.json();
 };
 

@@ -68,26 +68,26 @@ router.get('/:id', async (req, res) => {
 // POST / - Create a new assignment
 router.post('/', async (req, res) => {
     try {
-        const { teacher_id, teacherId, title, description, rubric, due_date, dueDate, class_id, classId, questions } = req.body;
+        const { teacher_id, teacherId, title, description, rubric, due_date, dueDate, class_id, classId, questions, reward_xp, rewardXp, reward_badge, rewardBadge, reward } = req.body;
         const id = randomUUID();
         const finalClassId = class_id || classId || 'General Class';
         const finalTeacherId = teacher_id || teacherId || 'demo-teacher-id';
         const finalTitle = title || 'Untitled Assignment';
         const finalDueDate = due_date || dueDate || new Date(Date.now() + 86400000).toISOString();
         
-        const reward_xp = req.body.reward_xp || 100;
-        const reward_badge = req.body.reward_badge || 'Scholar';
+        const finalRewardXp = reward_xp ?? rewardXp ?? (reward && typeof reward.xp === 'number' ? reward.xp : 100);
+        const finalRewardBadge = reward_badge ?? rewardBadge ?? (reward && typeof reward.badge === 'string' ? reward.badge : 'Scholar');
         
         await db.run(
             `INSERT INTO assignments (id, teacher_id, title, description, rubric, due_date, class_id, questions, reward_xp, reward_badge) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            id, finalTeacherId, finalTitle, description, rubric, finalDueDate, finalClassId, typeof questions === 'string' ? questions : JSON.stringify(questions || []), reward_xp, reward_badge
+            id, finalTeacherId, finalTitle, description, rubric, finalDueDate, finalClassId, typeof questions === 'string' ? questions : JSON.stringify(questions || []), finalRewardXp, finalRewardBadge
         );
         
         const newAssignment = await db.get(`SELECT * FROM assignments WHERE id = ?`, id);
         res.status(201).json({ success: true, data: newAssignment });
     } catch (error: any) {
-        console.error('[DB] Error creating assignment:', error);
-        res.status(500).json({ success: false, error: 'Internal server error creating assignment' });
+        console.error("[DB INSERT ERROR] Failed to create assignment:", error);
+        res.status(500).json({ success: false, error: "Failed to create assignment", details: error instanceof Error ? error.message : "Unknown DB Error" });
     }
 });
 

@@ -488,10 +488,16 @@ Student message: "${messageText}"]
                   ) : (
                     <button
                       onClick={handleTurnIn}
-                      disabled={isSubmitting}
+                      disabled={isSubmitting || isParentSubmitting || currentQuestionIndex < safeTotalQuestions - 1 || (currentQuestion?.selectedIndex == null && !textValue?.trim())}
                       className="px-5 py-2.5 text-white rounded-xl font-medium shadow-sm transition-all bg-[#68507B] hover:bg-[#523e63] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                     >
-                      {isSubmitting ? 'Submitting...' : 'Turn In Assignment'}
+                      {isSubmitting || isParentSubmitting ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" /> ✨ Elora AI is grading your work...
+                        </>
+                      ) : (
+                        'Turn In Assignment'
+                      )}
                     </button>
                   )}
 
@@ -502,11 +508,11 @@ Student message: "${messageText}"]
                   >
                     {isParentSubmitting ? (
                       <>
-                        <Loader2 className="w-4 h-4 animate-spin" /> Submitting...
+                        <Loader2 className="w-4 h-4 animate-spin" /> ✨ Elora AI is grading your work...
                       </>
                     ) : status === 'checked' ? (
                       <>
-                        Next Question <ArrowRight size={14} />
+                        {currentQuestionIndex === safeTotalQuestions - 1 ? 'Finish & Submit' : 'Next Question'} <ArrowRight size={14} />
                       </>
                     ) : (
                       'Check Answer'

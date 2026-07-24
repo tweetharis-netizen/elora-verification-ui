@@ -182,9 +182,14 @@ router.post('/:id/grade', async (req, res) => {
             submissionId
         );
 
-        // Prevent Double-XP Exploit
-        if (submission.status !== 'graded') {
-            const xpToAward = assignment?.reward_xp || 100;
+        // Prevent Double-XP Exploit & Conditionally Award XP based on AI evaluation score
+        const isFirstTimeGrading = submission.status !== 'graded';
+        const numScore = Number(finalScore) || 85;
+        const isPassing = numScore >= 50; // Must pass (>= 50%) to get full XP
+
+        if (isFirstTimeGrading) {
+            const baseReward = assignment?.reward_xp || 100;
+            const xpToAward = isPassing ? baseReward : Math.floor(baseReward * 0.1); // 10% for trying
             await db.run(
                 `UPDATE users SET total_xp = total_xp + ? WHERE id = ?`,
                 xpToAward, submission.student_id

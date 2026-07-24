@@ -478,29 +478,6 @@ Student message: "${messageText}"]
                     </button>
                   )}
 
-                  {isTurnedIn ? (
-                    <div className="flex items-center gap-2 px-4 py-2 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl font-medium">
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path>
-                      </svg>
-                      Turned In
-                    </div>
-                  ) : (
-                    <button
-                      onClick={handleTurnIn}
-                      disabled={isSubmitting || isParentSubmitting || currentQuestionIndex < safeTotalQuestions - 1 || (currentQuestion?.selectedIndex == null && !textValue?.trim())}
-                      className="px-5 py-2.5 text-white rounded-xl font-medium shadow-sm transition-all bg-[#68507B] hover:bg-[#523e63] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-                    >
-                      {isSubmitting || isParentSubmitting ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin" /> ✨ Elora AI is grading your work...
-                        </>
-                      ) : (
-                        'Turn In Assignment'
-                      )}
-                    </button>
-                  )}
-
                   <button
                     onClick={status === 'checked' ? onNextQuestion : onCheckAnswer}
                     disabled={isParentSubmitting || (status !== 'checked' && currentQuestion?.selectedIndex == null && !textValue?.trim())}
@@ -512,7 +489,8 @@ Student message: "${messageText}"]
                       </>
                     ) : status === 'checked' ? (
                       <>
-                        {currentQuestionIndex === safeTotalQuestions - 1 ? 'Finish & Submit' : 'Next Question'} <ArrowRight size={14} />
+                        {currentQuestionIndex === safeTotalQuestions - 1 ? 'Finish & Submit →' : 'Next Question'}
+                        {currentQuestionIndex !== safeTotalQuestions - 1 && <ArrowRight size={14} />}
                       </>
                     ) : (
                       'Check Answer'

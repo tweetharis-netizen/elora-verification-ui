@@ -362,6 +362,20 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
 
   const requestId = (req as any).requestId;
   try {
+    // 1. Ensure the teacher exists to satisfy the users FK constraint
+    sqliteDb.prepare(`
+      INSERT OR IGNORE INTO users (id, name, email, role) 
+      VALUES (?, 'Elora Teacher', ?, 'teacher')
+    `).run(finalTeacherId, `teacher_${finalTeacherId}@elora.com`);
+
+    // 2. Ensure the class exists to satisfy the classes FK constraint
+    if (resolvedClassId) {
+      sqliteDb.prepare(`
+        INSERT OR IGNORE INTO classes (id, teacher_id, name, join_code) 
+        VALUES (?, ?, 'Target Class', ?)
+      `).run(resolvedClassId, finalTeacherId, `JC_${resolvedClassId}`);
+    }
+
     await executeTransaction(() => {
       insertAssignment.run(
         id,

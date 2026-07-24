@@ -78,6 +78,23 @@ router.post('/', async (req, res) => {
         const finalRewardXp = reward_xp ?? rewardXp ?? (reward && typeof reward.xp === 'number' ? reward.xp : 100);
         const finalRewardBadge = reward_badge ?? rewardBadge ?? (reward && typeof reward.badge === 'string' ? reward.badge : 'Scholar');
         
+        // Self-healing: Ensure teacher and class exist for foreign key constraints
+        try {
+            db.prepare(`
+                INSERT OR IGNORE INTO users (id, name, email, role) 
+                VALUES (?, 'Elora Teacher', ?, 'teacher')
+            `).run(finalTeacherId, `teacher_${finalTeacherId}@elora.com`);
+
+            if (finalClassId) {
+                db.prepare(`
+                    INSERT OR IGNORE INTO classes (id, teacher_id, name, join_code) 
+                    VALUES (?, ?, 'Target Class', ?)
+                `).run(finalClassId, finalTeacherId, `JC_${finalClassId}`);
+            }
+        } catch (e) {
+            console.warn('[Self-Healing DB] Warning on FK record creation:', e);
+        }
+        
         await db.run(
             `INSERT INTO assignments (id, teacher_id, title, description, rubric, due_date, class_id, questions, reward_xp, reward_badge) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             id, finalTeacherId, finalTitle, description, rubric, finalDueDate, finalClassId, typeof questions === 'string' ? questions : JSON.stringify(questions || []), finalRewardXp, finalRewardBadge

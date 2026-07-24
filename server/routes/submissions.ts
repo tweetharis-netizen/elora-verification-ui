@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { db } from '../database.js';
-import { evaluateSubmission } from '../services/aiGradingService.js';
+import { evaluateSubmission, gradeSubmissionWithAI } from '../services/aiGradingService.js';
 import { randomUUID } from 'crypto';
 import { syncStudentSubmissionToGoogle } from '../controllers/googleClassroom.js';
 
@@ -129,24 +129,74 @@ router.post('/:id/ai-check', async (req, res) => {
     }
 });
 
-// POST /:id/submit - Update submission status to submitted
+// POST /:id/submit - Turn in submission & execute AI Auto-Grading pipeline
 router.post('/:id/submit', async (req, res) => {
     try {
         const submissionId = req.params.id;
-        await db.run(
-            `UPDATE submissions SET status = 'submitted', submitted_at = CURRENT_TIMESTAMP WHERE id = ?`,
-            submissionId
-        );
+        const submission = await db.get(`SELECT * FROM submissions WHERE id = ?`, submissionId);
         
+        if (!submission) {
+            return res.status(404).json({ error: 'Submission not found' });
+        }
+
+        const assignment = await db.get(`SELECT * FROM assignments WHERE id = ?`, submission.assignment_id);
+        const studentAnswers = submission.content || req.body.content || '';
+
+        // STEP 1: AI Evaluation Hook
+        const aiResult = await gradeSubmissionWithAI(
+            {
+                title: assignment?.title,
+                description: assignment?.description,
+                rubric: assignment?.rubric,
+                questions: assignment?.questions,
+            },
+            studentAnswers
+        );
+        const score = aiResult.score;
+        const feedback = aiResult.feedback;
+
+        // Record summative evaluation in evaluations table
+        const evalId = randomUUID();
+        await db.run(
+            `INSERT INTO evaluations (id, submission_id, score, ai_feedback, evaluation_type) VALUES (?, ?, ?, ?, ?)`,
+            evalId, submissionId, score, feedback, 'summative'
+        );
+
+        // Update submissions table to store status, score, and feedback natively
+        await db.run(
+            `UPDATE submissions SET status = 'graded', score = ?, total_score = ?, feedback = ?, submitted_at = CURRENT_TIMESTAMP WHERE id = ?`,
+            score, score, feedback, submissionId
+        );
+
+        // STEP 2: Conditional XP Distribution
+        const isFirstTimeGrading = submission.status !== 'graded';
+        const isPassing = score >= 50;
+        const rewardXp = assignment?.reward_xp || 100;
+        const xpToAward = isPassing ? rewardXp : Math.floor(rewardXp * 0.1); // 10% XP for attempting
+
+        if (isFirstTimeGrading) {
+            await db.run(
+                `UPDATE users SET total_xp = total_xp + ? WHERE id = ?`,
+                xpToAward, submission.student_id
+            );
+        }
+
         const updated = await db.get(`SELECT * FROM submissions WHERE id = ?`, submissionId);
-        res.json(updated);
+        res.json({
+            submission: updated,
+            score,
+            feedback,
+            isPassing,
+            xpAwarded: isFirstTimeGrading ? xpToAward : 0,
+            status: 'graded'
+        });
     } catch (error: any) {
-        console.error('Error submitting:', error);
-        res.status(500).json({ error: 'Failed to submit' });
+        console.error('Error submitting and grading assignment:', error);
+        res.status(500).json({ error: 'Failed to submit assignment' });
     }
 });
 
-// POST /:id/grade - Summative grading by teacher
+// POST /:id/grade - Summative grading by teacher or LLM fallback
 router.post('/:id/grade', async (req, res) => {
     try {
         const submissionId = req.params.id;
@@ -158,38 +208,47 @@ router.post('/:id/grade', async (req, res) => {
         }
 
         const assignment = await db.get(`SELECT * FROM assignments WHERE id = ?`, submission.assignment_id);
-        const rubric = assignment?.rubric || '';
 
         let finalScore = reqScore;
         let finalFeedback = reqFeedback;
 
+        // If no score was explicitly provided by teacher, run LLM auto-grading
         if (finalScore === undefined || finalScore === null || isNaN(Number(finalScore))) {
-            const evaluation = await evaluateSubmission(rubric, submission.content, false);
-            finalScore = evaluation.score;
-            finalFeedback = evaluation.ai_feedback;
+            const aiResult = await gradeSubmissionWithAI(
+                {
+                    title: assignment?.title,
+                    description: assignment?.description,
+                    rubric: assignment?.rubric,
+                    questions: assignment?.questions,
+                },
+                submission.content || ''
+            );
+            finalScore = aiResult.score;
+            finalFeedback = aiResult.feedback;
         }
+
+        const numScore = Number(finalScore);
 
         // Record the summative evaluation
         const evalId = randomUUID();
         await db.run(
             `INSERT INTO evaluations (id, submission_id, score, ai_feedback, evaluation_type) VALUES (?, ?, ?, ?, ?)`,
-            evalId, submissionId, finalScore, finalFeedback || '', 'summative'
+            evalId, submissionId, numScore, finalFeedback || '', 'summative'
         );
 
-        // Update submission status
+        // Update submission status, score, and feedback in submissions table
         await db.run(
-            `UPDATE submissions SET status = 'graded' WHERE id = ?`,
-            submissionId
+            `UPDATE submissions SET status = 'graded', score = ?, total_score = ?, feedback = ? WHERE id = ?`,
+            numScore, numScore, finalFeedback || '', submissionId
         );
 
-        // Prevent Double-XP Exploit & Conditionally Award XP based on AI evaluation score
+        // STEP 2: Conditional XP Distribution
         const isFirstTimeGrading = submission.status !== 'graded';
-        const numScore = Number(finalScore) || 85;
         const isPassing = numScore >= 50; // Must pass (>= 50%) to get full XP
+        const rewardXp = assignment?.reward_xp || 100;
+        const xpToAward = isPassing ? rewardXp : Math.floor(rewardXp * 0.1); // 10% for trying
 
         if (isFirstTimeGrading) {
-            const baseReward = assignment?.reward_xp || 100;
-            const xpToAward = isPassing ? baseReward : Math.floor(baseReward * 0.1); // 10% for trying
             await db.run(
                 `UPDATE users SET total_xp = total_xp + ? WHERE id = ?`,
                 xpToAward, submission.student_id
@@ -207,7 +266,7 @@ router.post('/:id/grade', async (req, res) => {
                             assignment.class_id,
                             assignment.google_coursework_id,
                             student.email,
-                            finalScore,
+                            numScore,
                             finalFeedback
                         );
                     }
@@ -217,7 +276,13 @@ router.post('/:id/grade', async (req, res) => {
             })();
         }
 
-        res.json({ evaluation: { score: finalScore, ai_feedback: finalFeedback }, status: 'graded' });
+        res.json({
+            evaluation: { score: numScore, ai_feedback: finalFeedback },
+            score: numScore,
+            feedback: finalFeedback,
+            xpAwarded: isFirstTimeGrading ? xpToAward : 0,
+            status: 'graded'
+        });
     } catch (error: any) {
         console.error('Error grading:', error);
         res.status(500).json({ error: 'Failed to grade submission' });

@@ -309,9 +309,12 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
             id              TEXT PRIMARY KEY,
             assignment_id   TEXT NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
             student_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            content         TEXT,
             total_score     INTEGER,
-            status          TEXT NOT NULL DEFAULT 'pending'
-                            CHECK(status IN ('pending', 'graded', 'late')),
+            score           INTEGER,
+            feedback        TEXT,
+            ai_check_count  INTEGER DEFAULT 0,
+            status          TEXT NOT NULL DEFAULT 'pending',
             submitted_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
           );
         `;
@@ -505,6 +508,34 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
         try {
             sqliteDb.exec("ALTER TABLE submissions ADD COLUMN google_submission_id TEXT");
             console.log("Migrated: added google_submission_id column to submissions table");
+        } catch (e) {
+            // column exists
+        }
+
+        try {
+            sqliteDb.exec("ALTER TABLE submissions ADD COLUMN content TEXT");
+            console.log("Migrated: added content column to submissions table");
+        } catch (e) {
+            // column exists
+        }
+
+        try {
+            sqliteDb.exec("ALTER TABLE submissions ADD COLUMN score INTEGER");
+            console.log("Migrated: added score column to submissions table");
+        } catch (e) {
+            // column exists
+        }
+
+        try {
+            sqliteDb.exec("ALTER TABLE submissions ADD COLUMN feedback TEXT");
+            console.log("Migrated: added feedback column to submissions table");
+        } catch (e) {
+            // column exists
+        }
+
+        try {
+            sqliteDb.exec("ALTER TABLE submissions ADD COLUMN ai_check_count INTEGER DEFAULT 0");
+            console.log("Migrated: added ai_check_count column to submissions table");
         } catch (e) {
             // column exists
         }

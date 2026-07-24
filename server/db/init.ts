@@ -33,6 +33,9 @@ export const initDb = async () => {
             student_id TEXT NOT NULL,
             content TEXT NOT NULL,
             status TEXT NOT NULL DEFAULT 'draft',
+            score INTEGER,
+            feedback TEXT,
+            total_score INTEGER,
             ai_check_count INTEGER DEFAULT 0,
             submitted_at DATETIME,
             FOREIGN KEY (assignment_id) REFERENCES assignments(id)

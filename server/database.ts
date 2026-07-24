@@ -521,6 +521,18 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
             // column exists
         }
 
+        db.exec(`
+          CREATE TABLE IF NOT EXISTS ai_training_feedback (
+            id TEXT PRIMARY KEY,
+            teacher_id TEXT NOT NULL,
+            context_payload TEXT NOT NULL, -- JSON string of the prompt/settings
+            generated_output TEXT NOT NULL, -- JSON string of Elora's output
+            score INTEGER NOT NULL, -- 1 for Thumbs Up, -1 for Thumbs Down
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+          )
+        `);
+        console.log("Migrated: added ai_training_feedback table");
+
         console.log("Database initialized successfully!");
     } catch (e) {
         console.error("Failed to initialize database:", e);

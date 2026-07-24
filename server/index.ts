@@ -26,6 +26,7 @@ import aiRoutes from './routes/ai.routes.js';
 import llmRoutes from './routes/llm.routes.js';
 import copilotFeedbackRoutes from './routes/copilotFeedback.routes.js';
 import copilotInsightsRoutes from './routes/copilotInsights.routes.js';
+import mlFeedbackRoutes from './routes/mlFeedback.routes.js';
 import notificationsRoutes from './routes/notifications.routes.js';
 import userRoutes from './routes/user.routes.js';
 
@@ -130,6 +131,7 @@ app.use('/api/ai', aiRateLimiter, aiRoutes);
 app.use('/api/llm', aiRateLimiter, llmRoutes);
 app.use('/api/copilot', copilotFeedbackRoutes);
 app.use('/api/internal/copilot', copilotInsightsRoutes);
+app.use('/api/ml/feedback', mlFeedbackRoutes);
 app.use('/api/elora', eloraRoutes);
 app.use('/api', geminiRoutes);
 app.use('/api/remediation', remediationRoutes);

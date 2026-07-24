@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Sparkles, ArrowLeft, Send, Play, Type, Settings2, GripVertical, CheckCircle2, ChevronRight, Check, Pencil } from 'lucide-react';
+import { Sparkles, ArrowLeft, Send, Play, Type, Settings2, GripVertical, CheckCircle2, ChevronRight, Check, Pencil, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import TextareaAutosize from 'react-textarea-autosize';
 import type { GeneratedQuestion } from '../../services/assignmentGenerator';
@@ -39,6 +39,26 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
 
     const { currentUser } = useAuth();
     const role = currentUser?.role || 'teacher';
+
+    const [feedbackGiven, setFeedbackGiven] = useState<number | null>(null);
+
+    const submitFeedback = async (score: number) => {
+        setFeedbackGiven(score);
+        try {
+            await fetch('/api/ml/feedback', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    teacherId: currentUser?.id,
+                    contextPayload: JSON.stringify({ intent, className }),
+                    generatedOutput: JSON.stringify(questions),
+                    score
+                })
+            });
+        } catch (e) {
+            console.error("Silent fail for ML feedback", e); // Never disrupt the user
+        }
+    };
 
     const getThemeClasses = () => {
         // The Assignment Studio is strictly a Teacher tool. We enforce the original Teal theme
@@ -512,6 +532,25 @@ User request: "${userMsg}"`;
                             <Type size={16} />
                             Add another question
                         </button>
+
+                        {/* ML Feedback Widget */}
+                        <div className="flex items-center gap-4 mt-6 p-4 bg-gray-50 rounded-xl border border-gray-100">
+                          <span className="text-sm text-gray-500 font-medium">How did Elora do?</span>
+                          <button 
+                            onClick={() => submitFeedback(1)}
+                            disabled={feedbackGiven !== null}
+                            className={`p-2 rounded-lg transition-colors ${feedbackGiven === 1 ? 'bg-teal-100 text-teal-700' : 'hover:bg-gray-200 text-gray-400'}`}
+                          >
+                            <ThumbsUp className="w-5 h-5"/>
+                          </button>
+                          <button 
+                            onClick={() => submitFeedback(-1)}
+                            disabled={feedbackGiven !== null}
+                            className={`p-2 rounded-lg transition-colors ${feedbackGiven === -1 ? 'bg-red-100 text-red-700' : 'hover:bg-gray-200 text-gray-400'}`}
+                          >
+                            <ThumbsDown className="w-5 h-5"/>
+                          </button>
+                        </div>
                     </div>
                 </div>
             </div>

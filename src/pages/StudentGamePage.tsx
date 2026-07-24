@@ -32,6 +32,7 @@ export default function StudentGamePage() {
 
     const [openEndedAnswer, setOpenEndedAnswer] = useState<string>('');
     const [showXpToast, setShowXpToast] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(() => {
         const fetchGame = async () => {
@@ -190,6 +191,7 @@ export default function StudentGamePage() {
             const status = (livesLeft === 0 && !isCorrect && !isLastQuestion) ? 'abandoned' : 'completed';
 
             try {
+                setIsSubmitting(true);
                 // 1. Save the game session
                 const session = await createStudentGameSession({
                     packId: gamePack?.id || '',
@@ -209,9 +211,15 @@ export default function StudentGamePage() {
                         score: Math.round((finalScore / totalQuestions) * 100)
                     });
                     setShowXpToast(true);
+                    setTimeout(() => {
+                        navigate('/student/dashboard');
+                    }, 3500);
+                } else {
+                    setIsSubmitting(false);
                 }
             } catch (err) {
                 console.error('Failed to save game session:', err);
+                setIsSubmitting(false);
                 // Fail silently to keep the game playable
             }
         } else {
@@ -286,6 +294,7 @@ export default function StudentGamePage() {
             onQuit={handleQuit}
             results={detailedResults}
             onReplayVariant={triggerSynthesisGeneration}
+            isSubmitting={isSubmitting}
         />
         <XpRewardToast 
             xpAmount={(gamePack as any)?.rewardXp || 100} 

@@ -44,6 +44,7 @@ export interface DeepFocusAssignmentViewProps {
   xp?: number;
   textValue?: string;
   onTextChange?: (value: string) => void;
+  isSubmitting?: boolean;
 }
 
 interface ChatMessage {
@@ -73,6 +74,7 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
   xp,
   textValue,
   onTextChange,
+  isSubmitting: isParentSubmitting = false,
   isLoading = false,
   questions = [],
 }) => {
@@ -495,10 +497,14 @@ Student message: "${messageText}"]
 
                   <button
                     onClick={status === 'checked' ? onNextQuestion : onCheckAnswer}
-                    disabled={status !== 'checked' && currentQuestion?.selectedIndex == null && !textValue?.trim()}
+                    disabled={isParentSubmitting || (status !== 'checked' && currentQuestion?.selectedIndex == null && !textValue?.trim())}
                     className="px-8 py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-full shadow-lg transition-transform hover:-translate-y-0.5 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2"
                   >
-                    {status === 'checked' ? (
+                    {isParentSubmitting ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" /> Submitting...
+                      </>
+                    ) : status === 'checked' ? (
                       <>
                         Next Question <ArrowRight size={14} />
                       </>

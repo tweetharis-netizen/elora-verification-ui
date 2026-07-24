@@ -11,6 +11,7 @@ import { Lock, Loader2 } from 'lucide-react';
 import { RoleSelector } from './auth/RoleSelector';
 import { PrismNodeLoader } from './ui/PrismNodeLoader';
 import { useState, useEffect } from 'react';
+import { NotFoundPage } from '../pages/NotFoundPage';
 
 interface ProtectedRouteProps {
     children?: React.ReactNode;
@@ -48,7 +49,7 @@ export default function ProtectedRoute({ children, allowedRole, allowedRoles }: 
     }
 
     if (!currentUser) {
-        return <Navigate to="/" replace />;
+        return <NotFoundPage forceSnoop={true} />;
     }
 
     // Determine if the current role is permitted (supports both single allowedRole and allowedRoles array)

@@ -9,6 +9,7 @@ import type {
 import { updateUserPreferenceSignals } from '../../src/server/memory/copilotPreferenceStore.js';
 import type { AuthRequest } from '../middleware/auth.js';
 import { recordCopilotFeedback } from '../metrics/copilotMetricsStore.js';
+import { supabase } from '../supabase.js';
 
 const USER_ROLES: UserRole[] = ['teacher', 'student', 'parent'];
 const VALID_REASONS: CopilotFeedbackReason[] = ['not_accurate', 'too_long', 'not_my_level', 'other', 'helpful'];
@@ -116,5 +117,139 @@ export const submitCopilotFeedbackHandler = async (req: AuthRequest, res: Respon
   } catch (error) {
     console.error('[copilot-feedback] submit failed', error);
     res.status(500).json({ ok: false, error: 'Unable to submit feedback right now.' });
+  }
+};
+
+export const postCopilotMessageHandler = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const { input, role, metadata } = req.body;
+    const authUserId = req.user?.id ?? normalize(req.headers['x-user-id']) ?? 'anonymous';
+
+    if (!input) {
+      res.status(400).json({ error: 'input is required' });
+      return;
+    }
+
+    const apiKey = process.env.OPENAI_API_KEY;
+    if (!apiKey) {
+      res.status(500).json({ error: 'OPENAI_API_KEY is missing in backend' });
+      return;
+    }
+
+    const openAiRes = await fetch('https://api.openai.com/v1/embeddings', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        input,
+        model: 'text-embedding-ada-002'
+      })
+    });
+
+    if (!openAiRes.ok) {
+       res.status(500).json({ error: 'Failed to generate embedding via OpenAI' });
+       return;
+    }
+
+    const data = await openAiRes.json();
+    const embedding = data.data?.[0]?.embedding;
+
+    if (!embedding || embedding.length !== 1536) {
+      res.status(500).json({ error: 'Invalid embedding returned' });
+      return;
+    }
+
+    const { error } = await supabase
+        .from('cognitive_memory')
+        .insert({
+            user_id: authUserId,
+            role: role || 'student',
+            content: input,
+            embedding,
+            metadata: metadata || {}
+        });
+
+    if (error) {
+        if (error.code === 'PGRST204' || (error as any).status === 400 || error.message?.includes('metadata')) {
+             await supabase.from('cognitive_memory').insert({
+                user_id: authUserId,
+                role: role || 'student',
+                content: input,
+                embedding
+            });
+        }
+    }
+
+    res.status(200).json({ success: true });
+  } catch (err: any) {
+    console.error('[copilot-message] backend error', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+export const postCopilotRetrieveHandler = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const { input, userId } = req.body;
+
+    if (!input) {
+      res.status(400).json({ error: 'input is required' });
+      return;
+    }
+
+    const apiKey = process.env.OPENAI_API_KEY;
+    if (!apiKey) {
+      res.status(500).json({ error: 'OPENAI_API_KEY is missing in backend' });
+      return;
+    }
+
+    const openAiRes = await fetch('https://api.openai.com/v1/embeddings', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        input,
+        model: 'text-embedding-ada-002'
+      })
+    });
+
+    if (!openAiRes.ok) {
+       res.status(500).json({ error: 'Failed to generate embedding via OpenAI' });
+       return;
+    }
+
+    const data = await openAiRes.json();
+    const query_embedding = data.data?.[0]?.embedding;
+
+    if (!query_embedding || query_embedding.length !== 1536) {
+      res.status(500).json({ error: 'Invalid embedding returned' });
+      return;
+    }
+
+    const { data: matchedData, error } = await supabase.rpc('match_cognitive_memory', {
+        query_embedding,
+        match_threshold: 0.78,
+        match_count: 3,
+        p_user_id: userId
+    });
+
+    if (error) {
+        console.warn('[MemoryVault] Error retrieving cognitive memory:', error.message);
+        res.status(500).json({ error: 'Failed to match memory' });
+        return;
+    }
+
+    const memories = (matchedData || []).map((item: any) => ({
+        content: item.content,
+        metadata: item.metadata || {}
+    }));
+
+    res.status(200).json({ success: true, memories });
+  } catch (err: any) {
+    console.error('[copilot-retrieve] backend error', err);
+    res.status(500).json({ error: 'Internal server error' });
   }
 };

@@ -145,29 +145,10 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     return (
         <div className={`min-h-screen bg-slate-50 ${embeddedInShell ? 'pt-0' : ''}`}>
             {isGenerating ? (
-                <div className="flex flex-col items-center justify-center h-[calc(100vh-4rem)] relative overflow-hidden">
-                    <div className="absolute inset-0 bg-gradient-to-b from-teal-50/50 to-slate-50 pointer-events-none"></div>
-                    <div className="w-16 h-16 rounded-2xl bg-teal-100 border border-teal-200 flex items-center justify-center animate-pulse mb-6 relative z-10 shadow-sm">
-                        <Sparkles className="text-teal-600 w-8 h-8" />
-                    </div>
-                    <h2 className="text-xl font-bold text-slate-800 mb-2 relative z-10">✨ Elora is structuring your curriculum...</h2>
-                    <p className="text-sm text-slate-500 relative z-10 mb-10">Analyzing intent and crafting pedagogical blocks.</p>
-                    
-                    {/* Skeleton Cards */}
-                    <div className="w-full max-w-3xl space-y-4 px-6 relative z-10">
-                        {[1, 2, 3].map(i => (
-                            <div key={i} className="bg-white rounded-2xl border border-slate-200/80 p-6 flex gap-4 opacity-70">
-                                <div className="w-6 h-6 rounded-full bg-slate-100 shrink-0"></div>
-                                <div className="flex-1 space-y-4">
-                                    <div className="h-4 bg-slate-100 rounded w-3/4 animate-pulse"></div>
-                                    <div className="h-4 bg-slate-100 rounded w-1/2 animate-pulse" style={{ animationDelay: `${i * 150}ms` }}></div>
-                                    <div className="bg-slate-50 rounded-xl p-4 border border-slate-100 space-y-2 mt-4">
-                                        <div className="h-3 bg-slate-200 rounded w-1/4 animate-pulse"></div>
-                                        <div className="h-3 bg-slate-200 rounded w-5/6 animate-pulse" style={{ animationDelay: `${i * 200}ms` }}></div>
-                                    </div>
-                                </div>
-                            </div>
-                        ))}
+                <div className="flex flex-col items-center justify-center h-[calc(100vh-4rem)]">
+                    <div className="flex flex-col items-center gap-4 p-8 rounded-xl border border-slate-200 bg-white shadow-sm animate-pulse">
+                        <Loader2 className="w-6 h-6 animate-spin text-teal-600" />
+                        <p className="text-sm font-medium text-slate-600">Structuring AI-driven assignment...</p>
                     </div>
                 </div>
             ) : (

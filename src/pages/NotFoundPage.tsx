@@ -1,9 +1,9 @@
 import React from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
-export function NotFoundPage() {
+export function NotFoundPage({ forceSnoop }: { forceSnoop?: boolean }) {
   const [searchParams] = useSearchParams();
-  const isSnooping = searchParams.get('snoop') === 'true';
+  const isSnooping = forceSnoop || searchParams.get('snoop') === 'true';
 
   return (
     <div className="min-h-screen bg-[#FAFAFA] flex flex-col font-sans selection:bg-[#68507B]/20">

@@ -19,8 +19,8 @@ export async function storeInteraction(userId: string, role: string, text: strin
         if (!response.ok) {
             console.warn(`[MemoryVault] /copilot/message endpoint returned ${response.status}`);
         }
-    } catch (e: any) {
-        console.warn('[MemoryVault] Failed to store interaction in vector vault:', e?.message || e);
+    } catch (error: any) {
+        console.warn('[MemoryVault] Backend memory unavailable. Falling back to standard chat.', error?.message || error);
     }
 }
 
@@ -41,8 +41,8 @@ export async function retrieveRelevantMemory(userId: string, currentInputText: s
         if (!response.ok) return [];
         const data = await response.json();
         return data.memories || [];
-    } catch (e) {
-        console.warn('Failed to retrieve relevant memory from vector vault:', e);
+    } catch (error) {
+        console.warn('[MemoryVault] Backend memory unavailable. Falling back to standard chat.', error);
         return [];
     }
 }

@@ -62,25 +62,33 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     useEffect(() => {
         if (!generatedQuestions || generatedQuestions.length === 0) {
             let isMounted = true;
-            // Pass subject as classDesc if not provided, or combine them
-            generateAssignmentQuestions(safeIntent, safeClassName, classDescParam || safeSubjectName).then(res => {
-                if (isMounted) {
-                    setQuestions(res);
-                    setIsGenerating(false);
+            
+            const fetchQuestions = async () => {
+                try {
+                    const res = await generateAssignmentQuestions(safeIntent, safeClassName, classDescParam || safeSubjectName);
+                    if (isMounted) {
+                        setQuestions(res);
+                    }
+                } catch (err) {
+                    console.error("Failed to generate assignment:", err);
+                    if (isMounted) {
+                        setQuestions([
+                            {
+                                id: 'error-1',
+                                questionText: '⚠️ Elora encountered an error analyzing your intent. Please try tweaking your prompt in the Copilot.',
+                                rubricCriteria: 'Generation Error State'
+                            }
+                        ]);
+                    }
+                } finally {
+                    if (isMounted) {
+                        setIsGenerating(false);
+                    }
                 }
-            }).catch(err => {
-                console.error("Failed to generate assignment:", err);
-                if (isMounted) {
-                    setQuestions([
-                        {
-                            id: 'error-1',
-                            questionText: '⚠️ Elora encountered an error analyzing your intent. Please try tweaking your prompt in the Copilot.',
-                            rubricCriteria: 'Generation Error State'
-                        }
-                    ]);
-                    setIsGenerating(false);
-                }
-            });
+            };
+
+            fetchQuestions();
+
             return () => { isMounted = false; };
         }
     }, [generatedQuestions, safeIntent]);

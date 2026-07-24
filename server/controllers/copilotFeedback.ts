@@ -121,6 +121,12 @@ export const submitCopilotFeedbackHandler = async (req: AuthRequest, res: Respon
 };
 
 export const postCopilotMessageHandler = async (req: AuthRequest, res: Response): Promise<void> => {
+  if (!process.env.OPENAI_API_KEY) {
+    console.warn("[MemoryVault] Skipping: OPENAI_API_KEY is missing on server.");
+    res.status(503).json({ success: false, error: "Vector services disabled" });
+    return;
+  }
+
   try {
     const { input, role, metadata } = req.body;
     const authUserId = req.user?.id ?? normalize(req.headers['x-user-id']) ?? 'anonymous';
@@ -131,22 +137,25 @@ export const postCopilotMessageHandler = async (req: AuthRequest, res: Response)
     }
 
     const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) {
-      res.status(500).json({ error: 'OPENAI_API_KEY is missing in backend' });
+
+    let openAiRes;
+    try {
+      openAiRes = await fetch('https://api.openai.com/v1/embeddings', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          input,
+          model: 'text-embedding-ada-002'
+        })
+      });
+    } catch (networkError) {
+      console.warn("[MemoryVault] OpenAI fetch failed", networkError);
+      res.status(503).json({ error: 'Vector services disabled due to network error' });
       return;
     }
-
-    const openAiRes = await fetch('https://api.openai.com/v1/embeddings', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        input,
-        model: 'text-embedding-ada-002'
-      })
-    });
 
     if (!openAiRes.ok) {
        res.status(500).json({ error: 'Failed to generate embedding via OpenAI' });
@@ -161,25 +170,31 @@ export const postCopilotMessageHandler = async (req: AuthRequest, res: Response)
       return;
     }
 
-    const { error } = await supabase
-        .from('cognitive_memory')
-        .insert({
-            user_id: authUserId,
-            role: role || 'student',
-            content: input,
-            embedding,
-            metadata: metadata || {}
-        });
+    try {
+      const { error } = await supabase
+          .from('cognitive_memory')
+          .insert({
+              user_id: authUserId,
+              role: role || 'student',
+              content: input,
+              embedding,
+              metadata: metadata || {}
+          });
 
-    if (error) {
-        if (error.code === 'PGRST204' || (error as any).status === 400 || error.message?.includes('metadata')) {
-             await supabase.from('cognitive_memory').insert({
-                user_id: authUserId,
-                role: role || 'student',
-                content: input,
-                embedding
-            });
-        }
+      if (error) {
+          if (error.code === 'PGRST204' || (error as any).status === 400 || error.message?.includes('metadata')) {
+               await supabase.from('cognitive_memory').insert({
+                  user_id: authUserId,
+                  role: role || 'student',
+                  content: input,
+                  embedding
+              });
+          }
+      }
+    } catch (dbError) {
+      console.warn("[MemoryVault] Supabase insert failed", dbError);
+      res.status(500).json({ error: 'Failed to save memory' });
+      return;
     }
 
     res.status(200).json({ success: true });
@@ -190,6 +205,12 @@ export const postCopilotMessageHandler = async (req: AuthRequest, res: Response)
 };
 
 export const postCopilotRetrieveHandler = async (req: AuthRequest, res: Response): Promise<void> => {
+  if (!process.env.OPENAI_API_KEY) {
+    console.warn("[MemoryVault] Skipping: OPENAI_API_KEY is missing on server.");
+    res.status(503).json({ success: false, error: "Vector services disabled" });
+    return;
+  }
+
   try {
     const { input, userId } = req.body;
 
@@ -199,22 +220,25 @@ export const postCopilotRetrieveHandler = async (req: AuthRequest, res: Response
     }
 
     const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) {
-      res.status(500).json({ error: 'OPENAI_API_KEY is missing in backend' });
+
+    let openAiRes;
+    try {
+      openAiRes = await fetch('https://api.openai.com/v1/embeddings', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          input,
+          model: 'text-embedding-ada-002'
+        })
+      });
+    } catch (networkError) {
+      console.warn("[MemoryVault] OpenAI fetch failed", networkError);
+      res.status(503).json({ error: 'Vector services disabled due to network error' });
       return;
     }
-
-    const openAiRes = await fetch('https://api.openai.com/v1/embeddings', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        input,
-        model: 'text-embedding-ada-002'
-      })
-    });
 
     if (!openAiRes.ok) {
        res.status(500).json({ error: 'Failed to generate embedding via OpenAI' });
@@ -229,12 +253,22 @@ export const postCopilotRetrieveHandler = async (req: AuthRequest, res: Response
       return;
     }
 
-    const { data: matchedData, error } = await supabase.rpc('match_cognitive_memory', {
-        query_embedding,
-        match_threshold: 0.78,
-        match_count: 3,
-        p_user_id: userId
-    });
+    let matchedData;
+    let error;
+    try {
+      const result = await supabase.rpc('match_cognitive_memory', {
+          query_embedding,
+          match_threshold: 0.78,
+          match_count: 3,
+          p_user_id: userId
+      });
+      matchedData = result.data;
+      error = result.error;
+    } catch (dbError) {
+      console.warn("[MemoryVault] Supabase RPC failed", dbError);
+      res.status(500).json({ error: 'Failed to retrieve memory' });
+      return;
+    }
 
     if (error) {
         console.warn('[MemoryVault] Error retrieving cognitive memory:', error.message);

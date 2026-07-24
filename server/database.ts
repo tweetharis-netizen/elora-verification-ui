@@ -158,6 +158,8 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
             password_hash TEXT,
             is_verified BOOLEAN DEFAULT false,
             verification_token TEXT,
+            total_xp INTEGER DEFAULT 0,
+            current_rank TEXT DEFAULT 'Novice',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
           );
         `;
@@ -503,6 +505,20 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
         try {
             sqliteDb.exec("ALTER TABLE submissions ADD COLUMN google_submission_id TEXT");
             console.log("Migrated: added google_submission_id column to submissions table");
+        } catch (e) {
+            // column exists
+        }
+
+        try {
+            sqliteDb.exec("ALTER TABLE users ADD COLUMN total_xp INTEGER DEFAULT 0");
+            console.log("Migrated: added total_xp column to users table");
+        } catch (e) {
+            // column exists
+        }
+
+        try {
+            sqliteDb.exec("ALTER TABLE users ADD COLUMN current_rank TEXT DEFAULT 'Novice'");
+            console.log("Migrated: added current_rank column to users table");
         } catch (e) {
             // column exists
         }

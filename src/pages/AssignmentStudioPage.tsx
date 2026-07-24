@@ -24,6 +24,8 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     const classIdParam = searchParams.get('classId') || searchParams.get('class') || searchParams.get('className');
     const classDescParam = searchParams.get('classDesc');
     const studentIdParam = searchParams.get('studentId') || searchParams.get('student');
+    const rewardXpParam = searchParams.get('reward_xp');
+    const rewardBadgeParam = searchParams.get('reward_badge');
 
     let resolvedClassName = 'General Class';
     let resolvedSubjectName = 'General Subject';
@@ -131,6 +133,8 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 gamePackId: 'practice-general',
                 description: publishData.description || '',
                 questions: publishData?.questions || [],
+                reward_xp: rewardXpParam ? parseInt(rewardXpParam, 10) : 100,
+                reward_badge: rewardBadgeParam || 'Scholar',
                 createdAt: new Date().toISOString(),
             });
 

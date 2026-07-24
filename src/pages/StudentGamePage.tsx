@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams, useParams } from 'react-router-dom';
 import { getGamePackById, GamePack, createStudentGameSession, submitAssignmentAttempt, QuestionResult } from '../services/dataService';
 import { DeepFocusAssignmentView } from '../components/assignments/DeepFocusAssignmentView';
 import { Trophy, Flame, Star, ArrowRight, RotateCcw } from 'lucide-react';
+import { XpRewardToast } from '../components/common/XpRewardToast';
 
 export default function StudentGamePage() {
     const navigate = useNavigate();
@@ -30,6 +31,7 @@ export default function StudentGamePage() {
     const [results, setResults] = useState<QuestionResult[]>([]);
 
     const [openEndedAnswer, setOpenEndedAnswer] = useState<string>('');
+    const [showXpToast, setShowXpToast] = useState(false);
 
     useEffect(() => {
         const fetchGame = async () => {
@@ -89,9 +91,10 @@ export default function StudentGamePage() {
                         topic: json.subject || 'Assignment',
                         level: json.level || 'mixed',
                         description: json.description,
-                        rewardXp: 150,
+                        rewardXp: json.reward_xp || 150,
+                        rewardBadge: json.reward_badge,
                         questions: mappedQuestions
-                    };
+                    } as any;
                 } else if (packId) {
                     data = await getGamePackById(packId);
                 } else {
@@ -205,6 +208,7 @@ export default function StudentGamePage() {
                         gameSessionId: session.id,
                         score: Math.round((finalScore / totalQuestions) * 100)
                     });
+                    setShowXpToast(true);
                 }
             } catch (err) {
                 console.error('Failed to save game session:', err);
@@ -249,6 +253,7 @@ export default function StudentGamePage() {
 
 
     return (
+        <>
         <DeepFocusAssignmentView
             isLoading={loading}
             questions={questions}
@@ -282,5 +287,12 @@ export default function StudentGamePage() {
             results={detailedResults}
             onReplayVariant={triggerSynthesisGeneration}
         />
+        <XpRewardToast 
+            xpAmount={(gamePack as any)?.rewardXp || 100} 
+            badgeName={(gamePack as any)?.rewardBadge} 
+            isVisible={showXpToast} 
+            onClose={() => setShowXpToast(false)} 
+        />
+        </>
     );
 }

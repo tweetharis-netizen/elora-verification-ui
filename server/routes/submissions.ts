@@ -182,6 +182,15 @@ router.post('/:id/grade', async (req, res) => {
             submissionId
         );
 
+        // Prevent Double-XP Exploit
+        if (submission.status !== 'graded') {
+            const xpToAward = assignment?.reward_xp || 100;
+            await db.run(
+                `UPDATE users SET total_xp = total_xp + ? WHERE id = ?`,
+                xpToAward, submission.student_id
+            );
+        }
+
         // If assignment is synced to Google Classroom, push grade back to Google Classroom in background
         if (assignment?.google_coursework_id) {
             (async () => {

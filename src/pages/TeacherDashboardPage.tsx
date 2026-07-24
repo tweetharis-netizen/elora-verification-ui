@@ -34,6 +34,8 @@ import {
     Target,
     MonitorPlay,
     UploadCloud,
+    ArrowRight,
+    ArrowLeft,
 } from 'lucide-react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
@@ -550,10 +552,18 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [createTargetClass, setCreateTargetClass] = useState('Chemistry 101');
     const [createObjective, setCreateObjective] = useState('');
+    
+    // New Gamification Wizard State
+    const [createStep, setCreateStep] = useState(1);
+    const [rewardXp, setRewardXp] = useState(100);
+    const [rewardBadge, setRewardBadge] = useState('Scholar');
 
     const closeCreateModal = () => {
         setIsCreateModalOpen(false);
         setCreateObjective('');
+        setCreateStep(1);
+        setRewardXp(100);
+        setRewardBadge('Scholar');
     };
 
     // ── Insights state ──
@@ -3093,61 +3103,125 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                      onClick={(e) => { if (e.target === e.currentTarget) closeCreateModal(); }}>
                     <div className="bg-white/95 backdrop-blur-md shadow-2xl rounded-2xl max-w-lg w-full border border-teal-100 flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
                         <div className="p-6 border-b border-teal-100/50 flex items-center justify-between">
-                            <h2 className="text-xl font-semibold text-teal-900">Create New Assignment</h2>
+                            <h2 className="text-xl font-semibold text-teal-900">
+                                {createStep === 1 ? 'Create New Assignment' : 'Set Gamification Rewards'}
+                            </h2>
                             <button onClick={closeCreateModal} className="text-slate-400 hover:text-slate-600">
                                 <X size={20} />
                             </button>
                         </div>
                         <div className="p-6 space-y-5">
-                            <div>
-                                <label className="block text-sm font-medium text-slate-700 mb-1.5">Target Class</label>
-                                <select 
-                                    value={createTargetClass} 
-                                    onChange={e => setCreateTargetClass(e.target.value)}
-                                    className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-shadow"
-                                >
-                                    {myClasses.length === 0 ? (
-                                        <option disabled value="">No classes yet</option>
-                                    ) : (
-                                        <>
-                                            <option value="" disabled>-- Select a class --</option>
-                                            {myClasses.map((cls) => (
-                                                <option key={cls.id} value={cls.name}>{cls.name}</option>
+                            {createStep === 1 ? (
+                                <>
+                                    <div>
+                                        <label className="block text-sm font-medium text-slate-700 mb-1.5">Target Class</label>
+                                        <select 
+                                            value={createTargetClass} 
+                                            onChange={e => setCreateTargetClass(e.target.value)}
+                                            className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-shadow"
+                                        >
+                                            {myClasses.length === 0 ? (
+                                                <option disabled value="">No classes yet</option>
+                                            ) : (
+                                                <>
+                                                    <option value="" disabled>-- Select a class --</option>
+                                                    {myClasses.map((cls) => (
+                                                        <option key={cls.id} value={cls.name}>{cls.name}</option>
+                                                    ))}
+                                                </>
+                                            )}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-slate-700 mb-1.5">Learning Objective</label>
+                                        <textarea 
+                                            value={createObjective}
+                                            onChange={e => setCreateObjective(e.target.value)}
+                                            placeholder="E.g., Assess the students' understanding of the water cycle..."
+                                            className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-slate-800 min-h-[100px] resize-y focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-shadow placeholder:text-slate-400"
+                                        />
+                                    </div>
+                                </>
+                            ) : (
+                                <>
+                                    <div>
+                                        <div className="flex justify-between items-center mb-1.5">
+                                            <label className="block text-sm font-medium text-slate-700">XP Reward</label>
+                                            <span className="text-teal-600 font-bold bg-teal-50 px-2 py-0.5 rounded-full text-xs">+{rewardXp} XP</span>
+                                        </div>
+                                        <input
+                                            type="range"
+                                            min="50"
+                                            max="500"
+                                            step="50"
+                                            value={rewardXp}
+                                            onChange={e => setRewardXp(Number(e.target.value))}
+                                            className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-teal-600"
+                                        />
+                                        <div className="flex justify-between text-xs text-slate-400 mt-2">
+                                            <span>50</span>
+                                            <span>500</span>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-slate-700 mb-2">Completion Badge</label>
+                                        <div className="grid grid-cols-3 gap-3">
+                                            {[{id: 'Scholar', icon: '🧠'}, {id: 'Explorer', icon: '🌍'}, {id: 'Master', icon: '⚡️'}].map(badge => (
+                                                <button
+                                                    key={badge.id}
+                                                    onClick={() => setRewardBadge(badge.id)}
+                                                    className={`p-3 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all ${rewardBadge === badge.id ? 'border-teal-500 bg-teal-50 text-teal-700 shadow-sm' : 'border-slate-200 bg-white text-slate-600 hover:border-teal-200 hover:bg-slate-50'}`}
+                                                >
+                                                    <span className="text-2xl">{badge.icon}</span>
+                                                    <span className="text-xs font-semibold">{badge.id}</span>
+                                                </button>
                                             ))}
-                                        </>
-                                    )}
-                                </select>
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-slate-700 mb-1.5">Learning Objective</label>
-                                <textarea 
-                                    value={createObjective}
-                                    onChange={e => setCreateObjective(e.target.value)}
-                                    placeholder="E.g., Assess the students' understanding of the water cycle..."
-                                    className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-slate-800 min-h-[100px] resize-y focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-shadow placeholder:text-slate-400"
-                                />
-                            </div>
+                                        </div>
+                                    </div>
+                                </>
+                            )}
                         </div>
                         <div className="px-6 py-4 bg-slate-50/50 border-t border-slate-100 flex justify-end gap-3">
-                            <button 
-                                onClick={closeCreateModal}
-                                className="px-4 py-2 rounded-xl text-slate-600 font-medium hover:bg-slate-100 transition-colors"
-                            >
-                                Cancel
-                            </button>
-                            <button 
-                                onClick={() => {
-                                    const params = new URLSearchParams();
-                                    params.append('class', createTargetClass);
-                                    params.append('topic', createObjective);
-                                    navigate(`/teacher/assignments/studio?${params.toString()}`);
-                                }}
-                                disabled={!createObjective.trim()}
-                                className="px-5 py-2 rounded-xl bg-teal-600 text-white font-medium hover:bg-teal-700 shadow-sm transition-all disabled:opacity-50 flex items-center gap-2"
-                            >
-                                <Sparkles size={16} />
-                                Launch AI Studio
-                            </button>
+                            {createStep === 1 ? (
+                                <>
+                                    <button 
+                                        onClick={closeCreateModal}
+                                        className="px-4 py-2 rounded-xl text-slate-600 font-medium hover:bg-slate-100 transition-colors"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button 
+                                        onClick={() => setCreateStep(2)}
+                                        disabled={!createObjective.trim()}
+                                        className="px-5 py-2 rounded-xl bg-slate-900 text-white font-medium hover:bg-slate-800 shadow-sm transition-all disabled:opacity-50 flex items-center gap-2"
+                                    >
+                                        Next: Set Rewards <ArrowRight size={16} />
+                                    </button>
+                                </>
+                            ) : (
+                                <>
+                                    <button 
+                                        onClick={() => setCreateStep(1)}
+                                        className="px-4 py-2 rounded-xl text-slate-600 font-medium hover:bg-slate-100 transition-colors flex items-center gap-2 mr-auto"
+                                    >
+                                        <ArrowLeft size={16} /> Back
+                                    </button>
+                                    <button 
+                                        onClick={() => {
+                                            const params = new URLSearchParams();
+                                            params.append('class', createTargetClass);
+                                            params.append('topic', createObjective);
+                                            params.append('reward_xp', rewardXp.toString());
+                                            params.append('reward_badge', rewardBadge);
+                                            navigate(`/teacher/assignments/studio?${params.toString()}`);
+                                        }}
+                                        className="px-5 py-2 rounded-xl bg-teal-600 text-white font-medium hover:bg-teal-700 shadow-sm transition-all flex items-center gap-2"
+                                    >
+                                        <Sparkles size={16} />
+                                        Launch AI Studio
+                                    </button>
+                                </>
+                            )}
                         </div>
                     </div>
                 </div>

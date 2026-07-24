@@ -524,6 +524,20 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
         }
 
         try {
+            sqliteDb.exec("ALTER TABLE assignments ADD COLUMN reward_xp INTEGER DEFAULT 100");
+            console.log("Migrated: added reward_xp column to assignments table");
+        } catch (e) {
+            // column exists
+        }
+
+        try {
+            sqliteDb.exec("ALTER TABLE assignments ADD COLUMN reward_badge TEXT DEFAULT 'Scholar'");
+            console.log("Migrated: added reward_badge column to assignments table");
+        } catch (e) {
+            // column exists
+        }
+
+        try {
             sqliteDb.exec("ALTER TABLE users ADD COLUMN google_refresh_token TEXT");
             console.log("Migrated: added google_refresh_token column to users table");
         } catch (e) {

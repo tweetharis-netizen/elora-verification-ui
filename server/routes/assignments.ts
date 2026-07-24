@@ -75,9 +75,12 @@ router.post('/', async (req, res) => {
         const finalTitle = title || 'Untitled Assignment';
         const finalDueDate = due_date || dueDate || new Date(Date.now() + 86400000).toISOString();
         
+        const reward_xp = req.body.reward_xp || 100;
+        const reward_badge = req.body.reward_badge || 'Scholar';
+        
         await db.run(
-            `INSERT INTO assignments (id, teacher_id, title, description, rubric, due_date, class_id, questions) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-            id, finalTeacherId, finalTitle, description, rubric, finalDueDate, finalClassId, typeof questions === 'string' ? questions : JSON.stringify(questions || [])
+            `INSERT INTO assignments (id, teacher_id, title, description, rubric, due_date, class_id, questions, reward_xp, reward_badge) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            id, finalTeacherId, finalTitle, description, rubric, finalDueDate, finalClassId, typeof questions === 'string' ? questions : JSON.stringify(questions || []), reward_xp, reward_badge
         );
         
         const newAssignment = await db.get(`SELECT * FROM assignments WHERE id = ?`, id);

@@ -903,6 +903,17 @@ export default function App() {
               <Route path="play" element={<StudentGamePage />} />
               <Route path="play/:packId" element={<StudentGamePage />} />
               <Route path="assignments/:id" element={<StudentGamePage />} />
+
+              {/* Student Demo Routes */}
+              <Route path="demo" element={<StudentDashboardPage embeddedInShell />} />
+              <Route path="demo/dashboard" element={<StudentDashboardPage embeddedInShell />} />
+              <Route path="demo/classes" element={<StudentDashboardPage activeTab="classes" embeddedInShell />} />
+              <Route path="demo/class/:classId" element={<StudentClassroomPage />} />
+              <Route path="demo/assignments" element={<StudentDashboardPage activeTab="assignments" embeddedInShell />} />
+              <Route path="demo/copilot" element={<StudentCopilotPage embeddedInShell />} />
+              <Route path="demo/calendar" element={<CalendarWorkspacePage role="student" embeddedInShell />} />
+              <Route path="demo/library" element={<LibraryPage role="student" embeddedInShell />} />
+              <Route path="demo/settings" element={<SettingsPage role="student" />} />
             </Route>
           </Route>
 

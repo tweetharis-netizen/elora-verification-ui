@@ -241,9 +241,10 @@ Student message: "${messageText}"]
   const progressPercent = status === 'finished' ? 100 : safeTotalQuestions > 0 ? (currentQuestionIndex / safeTotalQuestions) * 100 : 0;
 
   if (status === 'finished') {
-    const wrongResults = results ? results.filter((r) => !r.isCorrect) : [];
-    const accuracy = Math.round((score / maxScore) * 100) || 0;
-    const xpEarned = score * 10 + livesLeft * 5;
+    const maxXP = xp || 100;
+    const totalQ = Math.max(1, maxScore || safeTotalQuestions);
+    const accuracyRatio = Math.max(0, Math.min(1, score / totalQ));
+    const xpEarned = Math.min(maxXP, Math.max(0, Math.round(maxXP * accuracyRatio)));
 
     return (
       <div className="min-h-screen w-full bg-[#FAF9F6] dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 flex flex-col font-sans relative">

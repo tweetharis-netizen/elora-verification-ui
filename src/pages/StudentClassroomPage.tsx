@@ -80,10 +80,10 @@ export default function StudentClassroomPage() {
                     }
                 }
 
-                let foundClass = classes.find(c => c.id === classId) || classes[0] || {
+                let foundClass = classes.find(c => c.id === classId) || {
                     id: classId,
-                    name: 'Sec 3 Mathematics',
-                    subject: 'Mathematics',
+                    name: classId === 'demo-class-2' ? 'Sec 1 Science' : 'Sec 3 Mathematics',
+                    subject: classId === 'demo-class-2' ? 'Science' : 'Mathematics',
                     teacherName: 'Mr. Michael Lee',
                     joinCode: 'X7B9Q2M',
                     enrolledAt: new Date().toISOString(),

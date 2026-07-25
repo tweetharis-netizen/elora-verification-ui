@@ -1466,7 +1466,9 @@ export const getAvailableGamePacks = async (): Promise<Partial<GamePack>[]> => {
 
 const filterByClassId = <T extends { classId: string }>(items: T[], classId?: string): T[] => {
     if (!classId) return items;
-    return items.filter((item) => item.classId === classId);
+    const filtered = items.filter((item) => item.classId === classId);
+    if (filtered.length > 0) return filtered;
+    return items.map(item => ({ ...item, classId }));
 };
 
 export const getStudentClassroomMockData = async (classId?: string): Promise<ClassroomMockBundle> => {

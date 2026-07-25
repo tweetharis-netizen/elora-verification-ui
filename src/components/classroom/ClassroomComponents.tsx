@@ -527,6 +527,7 @@ export function AssignmentsPracticeTab({
     practices: any[];
     role?: 'student' | 'teacher';
 }) {
+    const navigate = useNavigate();
     const [remindingStatus, setRemindingStatus] = useState<Record<string, 'idle' | 'loading' | 'success'>>({});
 
     const handleRemind = async (assignmentId: string) => {
@@ -594,7 +595,15 @@ export function AssignmentsPracticeTab({
                                     : 'No due date';
 
                                 return (
-                                    <article key={item.id} className="rounded-xl border border-[#EAEAEA] bg-white px-4 py-4 shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.07)] hover:border-slate-200 transition-all duration-200">
+                                    <article 
+                                        key={item.id} 
+                                        onClick={() => {
+                                            if (role === 'student') {
+                                                navigate(`/student/play/practice-general?assignmentId=${item.id}`);
+                                            }
+                                        }}
+                                        className="rounded-xl border border-[#EAEAEA] bg-white px-4 py-4 shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.07)] hover:border-slate-200 transition-all duration-200 cursor-pointer"
+                                    >
                                         <div className="flex items-start justify-between gap-3">
                                             <div className="min-w-0">
                                                 <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-500">{item.itemType}</p>

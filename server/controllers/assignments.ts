@@ -807,8 +807,9 @@ export const getStudentAssignments = async (req: AuthRequest, res: Response) => 
     });
   }
 
-  // Real path
-  const attempts = await sqliteDb.prepare(`
+  const classId = req.query.classId as string | undefined;
+
+  let attemptsQuery = `
     SELECT 
       aa.id as attempt_id,
       aa.status as attempt_status,
@@ -832,8 +833,17 @@ export const getStudentAssignments = async (req: AuthRequest, res: Response) => 
     JOIN assignments a ON a.id = aa.assignment_id
     JOIN classes c ON c.id = a.class_id
     WHERE aa.student_id = ? AND a.status = 'published'
-    ORDER BY a.due_date ASC
-  `).all(studentId) as any[];
+  `;
+  const attemptsParams: any[] = [studentId];
+
+  if (classId) {
+    attemptsQuery += ` AND a.class_id = ?`;
+    attemptsParams.push(classId);
+  }
+
+  attemptsQuery += ` ORDER BY a.due_date ASC`;
+
+  const attempts = await sqliteDb.prepare(attemptsQuery).all(...attemptsParams) as any[];
 
   const now = new Date();
 

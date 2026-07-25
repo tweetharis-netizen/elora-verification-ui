@@ -20,15 +20,24 @@ router.get('/', async (req, res) => {
                 console.warn("[Self-Healing DB] Warning on student enrollment:", e);
             }
 
-            const rawStream = db.prepare(`
+            let query = `
                 SELECT a.*, c.name as class_name, t.name as teacher_name, s.status as student_submission_status
                 FROM assignments a
                 LEFT JOIN classes c ON a.class_id = c.id
                 LEFT JOIN users t ON a.teacher_id = t.id
                 LEFT JOIN submissions s ON a.id = s.assignment_id AND s.student_id = ?
                 WHERE a.status = 'published'
-                ORDER BY a.created_at DESC
-            `).all(effectiveUserId);
+            `;
+            const dbParams: any[] = [effectiveUserId];
+
+            if (classId) {
+                query += ` AND a.class_id = ?`;
+                dbParams.push(classId);
+            }
+
+            query += ` ORDER BY a.created_at DESC`;
+
+            const rawStream = db.prepare(query).all(...dbParams);
 
             const stream = (rawStream || []).map((row: any) => {
                 let parsedQuestions = [];

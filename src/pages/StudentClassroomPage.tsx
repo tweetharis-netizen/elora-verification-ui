@@ -140,9 +140,42 @@ export default function StudentClassroomPage() {
 
                 const classroomMockData = await dataService.getStudentClassroomMockData(fetchedClass.id);
                 setStreamItems(classroomMockData.streamItems);
-                setAssignments(classroomMockData.assignments);
                 setPractices(classroomMockData.practices);
                 setPeople(classroomMockData.people);
+
+                try {
+                    const res = await fetch(`/api/assignments?classId=${fetchedClass.id}&role=student`);
+                    if (res.ok) {
+                        const json = await res.json();
+                        if (json.success && Array.isArray(json.data)) {
+                            const apiAssignments = json.data.map((item: any) => ({
+                                id: item.id,
+                                classId: item.class_id || fetchedClass.id,
+                                className: item.class_name || fetchedClass.name,
+                                title: item.title,
+                                topic: item.subject || fetchedClass.subject || 'General',
+                                dueDate: item.due_date,
+                                status: item.student_submission_status === 'submitted' ? 'completed' : 'upcoming',
+                                statusLabel: item.student_submission_status === 'submitted' ? 'SUBMITTED' : 'ASSIGNED',
+                                submittedCount: 0,
+                                totalCount: 1,
+                                averageScore: null,
+                                needsAttention: false,
+                                studentStatus: item.student_submission_status === 'submitted' ? 'completed' : 'upcoming',
+                                questionCount: Array.isArray(item.questions) ? item.questions.length : 0,
+                                questions: item.questions,
+                            }));
+                            setAssignments(apiAssignments.length > 0 ? apiAssignments : classroomMockData.assignments);
+                        } else {
+                            setAssignments(classroomMockData.assignments);
+                        }
+                    } else {
+                        setAssignments(classroomMockData.assignments);
+                    }
+                } catch (err) {
+                    console.warn('Failed to fetch assignments for classroom:', err);
+                    setAssignments(classroomMockData.assignments);
+                }
 
             } catch (err) {
                 console.error('Failed to load classroom data:', err);

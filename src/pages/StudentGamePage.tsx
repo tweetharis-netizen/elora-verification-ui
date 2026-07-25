@@ -19,6 +19,8 @@ export default function StudentGamePage() {
     const [gamePack, setGamePack] = useState<GamePack | null>(null);
     const [title, setTitle] = useState<string>('');
     const [description, setDescription] = useState<string>('');
+    const assignmentData = gamePack as any;
+    const selectedPack = gamePack as any;
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -301,9 +303,9 @@ export default function StudentGamePage() {
         <DeepFocusAssignmentView
             isLoading={loading}
             questions={questions}
-            gameTitle={title || gamePack?.title || (loading ? 'Loading...' : 'Assignment')}
+            gameTitle={title || assignmentData?.title || selectedPack?.title || 'Assignment'}
             topicLabel={gamePack?.topic || ''}
-            description={description || gamePack?.description || ''}
+            description={description || assignmentData?.description || selectedPack?.description}
             xp={gamePack?.rewardXp ?? 100}
             totalQuestions={questions.length}
             currentQuestionIndex={currentQuestionIndex}

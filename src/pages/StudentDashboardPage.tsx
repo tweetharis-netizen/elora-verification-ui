@@ -1863,8 +1863,7 @@ export default function StudentDashboardPage({
                                                                         toast.success("Already submitted");
                                                                         return;
                                                                     }
-                                                                    const packId = (assignment as any).gamePackId || 'practice-general';
-                                                                    navigate(`/student/play/${packId}?assignmentId=${assignment.id}`);
+                                                                    navigate(`/student/play/practice-general?assignmentId=${assignment.id}`);
                                                                 };
 
                                                                 return (

@@ -217,42 +217,70 @@ export default function StudentGamePage() {
                 });
 
                 // 2. If this was launched from an assignment, mark the attempt as submitted
+                const scorePercent = totalQuestions > 0 ? Math.round((finalScore / totalQuestions) * 100) : 100;
+                const calculatedXp = Math.round((gamePack?.rewardXp ?? 100) * (scorePercent / 100));
+
                 if (attemptId) {
-                    const response = await submitAssignmentAttempt(attemptId, {
-                        gameSessionId: session.id,
-                        score: Math.round((finalScore / totalQuestions) * 100)
-                    });
-                    if (response) {
-                        if (response.awarded_xp !== undefined) {
-                            setAwardedXp(response.awarded_xp);
-                        }
-                        if (response.badge !== undefined) {
-                            setAwardedBadge(response.badge);
-                        }
-                        if (response.new_total_xp !== undefined) {
-                            if (updateProfile) {
-                                updateProfile({ total_xp: response.new_total_xp, totalXp: response.new_total_xp } as any);
+                    let calculatedNewTotal: number | null = null;
+                    try {
+                        const response = await submitAssignmentAttempt(attemptId, {
+                            gameSessionId: session.id,
+                            score: scorePercent
+                        });
+                        if (response) {
+                            if (response.awarded_xp !== undefined) {
+                                setAwardedXp(response.awarded_xp);
+                            } else {
+                                setAwardedXp(calculatedXp);
                             }
-                            try {
-                                const rawUser = localStorage.getItem('elora_current_user') || localStorage.getItem('user');
-                                if (rawUser) {
-                                    const parsed = JSON.parse(rawUser);
-                                    parsed.total_xp = response.new_total_xp;
-                                    parsed.totalXp = response.new_total_xp;
-                                    localStorage.setItem('elora_current_user', JSON.stringify(parsed));
-                                    localStorage.setItem('user', JSON.stringify(parsed));
-                                }
-                                localStorage.setItem('elora_student_xp', String(response.new_total_xp));
-                            } catch (e) {
-                                console.error('Failed to sync XP to localStorage', e);
+                            if (response.badge !== undefined) {
+                                setAwardedBadge(response.badge);
+                            }
+                            if (response.new_total_xp !== undefined) {
+                                calculatedNewTotal = response.new_total_xp;
                             }
                         }
+                    } catch (submitErr) {
+                        console.warn('API assignment submit error, falling back to local XP sync:', submitErr);
+                        setAwardedXp(calculatedXp);
                     }
+
+                    if (calculatedNewTotal === null) {
+                        const currentXp = parseInt(localStorage.getItem('elora_student_xp') || '0', 10);
+                        calculatedNewTotal = currentXp + calculatedXp;
+                    }
+
+                    if (updateProfile) {
+                        updateProfile({ total_xp: calculatedNewTotal, totalXp: calculatedNewTotal } as any);
+                    }
+                    try {
+                        const rawUser = localStorage.getItem('elora_current_user') || localStorage.getItem('user');
+                        if (rawUser) {
+                            const parsed = JSON.parse(rawUser);
+                            parsed.total_xp = calculatedNewTotal;
+                            parsed.totalXp = calculatedNewTotal;
+                            localStorage.setItem('elora_current_user', JSON.stringify(parsed));
+                            localStorage.setItem('user', JSON.stringify(parsed));
+                        }
+                        localStorage.setItem('elora_student_xp', String(calculatedNewTotal));
+                    } catch (e) {
+                        console.error('Failed to sync XP to localStorage', e);
+                    }
+
                     setShowXpToast(true);
                     setTimeout(() => {
                         navigate('/student/dashboard');
                     }, 3500);
                 } else {
+                    // Practice / standalone game session without attemptId
+                    setAwardedXp(calculatedXp);
+                    const currentXp = parseInt(localStorage.getItem('elora_student_xp') || '0', 10);
+                    const newTotal = currentXp + calculatedXp;
+                    localStorage.setItem('elora_student_xp', String(newTotal));
+                    if (updateProfile) {
+                        updateProfile({ total_xp: newTotal, totalXp: newTotal } as any);
+                    }
+                    setShowXpToast(true);
                     setIsSubmitting(false);
                 }
             } catch (err) {

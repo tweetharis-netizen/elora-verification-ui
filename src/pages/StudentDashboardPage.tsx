@@ -234,9 +234,10 @@ export default function StudentDashboardPage({
     const [totalXP, setTotalXP] = useState(0);
 
     useEffect(() => {
-      const storedXP = parseInt(localStorage.getItem('elora_student_xp') || '0', 10);
-      setTotalXP(storedXP);
-    }, []);
+      const storedXP = localStorage.getItem('elora_student_xp');
+      const val = storedXP !== null ? parseInt(storedXP, 10) : ((currentUser as any)?.total_xp || (currentUser as any)?.totalXp || 0);
+      setTotalXP(val || 0);
+    }, [currentUser]);
 
     const getRankDetails = (xp: number) => {
       const tiers = [

@@ -1064,8 +1064,8 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
 
     const assignment = db.assignments.find(a => a.id === attempt.assignmentId);
     const rewardXp = (assignment as any)?.reward_xp || (assignment as any)?.rewardXp || 100;
-    const isPassing = (score || 0) >= 50;
-    const xpToAward = isPassing ? rewardXp : Math.floor(rewardXp * 0.1);
+    const scorePercent = Math.max(0, Math.min(100, Number(score || 0)));
+    const xpToAward = Math.round(rewardXp * (scorePercent / 100));
     const isFirstTimeSubmitting = attempt.status !== 'submitted';
 
     attempt.status = 'submitted';
@@ -1103,8 +1103,8 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
 
   const assignment = await sqliteDb.prepare('SELECT reward_xp, reward_badge FROM assignments WHERE id = ?').get(attempt.assignment_id) as any;
   const rewardXp = assignment?.reward_xp || 100;
-  const isPassing = (score || 0) >= 50;
-  const xpToAward = isPassing ? rewardXp : Math.floor(rewardXp * 0.1);
+  const scorePercent = Math.max(0, Math.min(100, Number(score || 0)));
+  const xpToAward = Math.round(rewardXp * (scorePercent / 100));
   const isFirstTimeSubmitting = attempt.status !== 'submitted';
 
   const requestId = (req as any).requestId;

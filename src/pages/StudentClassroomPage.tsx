@@ -80,7 +80,7 @@ export default function StudentClassroomPage() {
                     }
                 }
 
-                let foundClass = classes.find(c => c.id === classId || c.id === 'demo-class-1') || {
+                let foundClass = classes.find(c => c.id === classId) || classes[0] || {
                     id: classId,
                     name: 'Sec 3 Mathematics',
                     subject: 'Mathematics',

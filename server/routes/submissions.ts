@@ -190,7 +190,8 @@ router.post('/:id/submit', async (req, res) => {
         const isFirstTimeGrading = submission.status !== 'graded';
         const isPassing = score >= 50;
         const rewardXp = assignment?.reward_xp || 100;
-        const xpToAward = isPassing ? rewardXp : Math.floor(rewardXp * 0.1); // 10% XP for attempting
+        const scorePercent = Math.max(0, Math.min(100, Number(score || 0)));
+        const xpToAward = Math.round(rewardXp * (scorePercent / 100));
 
         if (isFirstTimeGrading) {
             await db.run(
@@ -288,9 +289,10 @@ router.post('/:id/grade', async (req, res) => {
 
         // STEP 2: Conditional XP Distribution
         const isFirstTimeGrading = submission.status !== 'graded';
-        const isPassing = numScore >= 50; // Must pass (>= 50%) to get full XP
+        const isPassing = numScore >= 50;
         const rewardXp = assignment?.reward_xp || 100;
-        const xpToAward = isPassing ? rewardXp : Math.floor(rewardXp * 0.1); // 10% for trying
+        const scorePercent = Math.max(0, Math.min(100, Number(numScore || 0)));
+        const xpToAward = Math.round(rewardXp * (scorePercent / 100));
 
         if (isFirstTimeGrading) {
             await db.run(

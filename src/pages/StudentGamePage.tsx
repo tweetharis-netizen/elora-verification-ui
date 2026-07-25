@@ -3,7 +3,6 @@ import { useNavigate, useSearchParams, useParams } from 'react-router-dom';
 import { getGamePackById, GamePack, createStudentGameSession, submitAssignmentAttempt, QuestionResult } from '../services/dataService';
 import { DeepFocusAssignmentView } from '../components/assignments/DeepFocusAssignmentView';
 import { Trophy, Flame, Star, ArrowRight, RotateCcw } from 'lucide-react';
-import { XpRewardToast } from '../components/common/XpRewardToast';
 import { useAuth } from '../auth/AuthContext';
 
 export default function StudentGamePage() {
@@ -275,10 +274,7 @@ export default function StudentGamePage() {
                         console.error('Failed to sync XP to localStorage', e);
                     }
 
-                    setShowXpToast(true);
-                    setTimeout(() => {
-                        navigate('/student/dashboard');
-                    }, 3500);
+                    setIsSubmitting(false);
                 } else {
                     // Practice / standalone game session without attemptId
                     setAwardedXp(calculatedXp);
@@ -288,7 +284,6 @@ export default function StudentGamePage() {
                     if (updateProfile) {
                         updateProfile({ total_xp: newTotal, totalXp: newTotal } as any);
                     }
-                    setShowXpToast(true);
                     setIsSubmitting(false);
                 }
             } catch (err) {
@@ -332,10 +327,7 @@ export default function StudentGamePage() {
         explanation: r.explanation
     }));
 
-
-
     return (
-        <>
         <DeepFocusAssignmentView
             isLoading={loading}
             questions={questions}
@@ -370,12 +362,5 @@ export default function StudentGamePage() {
             onReplayVariant={triggerSynthesisGeneration}
             isSubmitting={isSubmitting}
         />
-        <XpRewardToast 
-            xpAmount={awardedXp ?? (gamePack as any)?.rewardXp ?? 100} 
-            badgeName={awardedBadge ?? (gamePack as any)?.rewardBadge} 
-            isVisible={showXpToast} 
-            onClose={() => setShowXpToast(false)} 
-        />
-        </>
     );
 }

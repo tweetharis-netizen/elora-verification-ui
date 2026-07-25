@@ -310,7 +310,7 @@ export default function StudentShellLayout() {
             avatarInitials={initials || 'S'}
             onMobileMenuToggle={() => setIsMobileMenuOpen(true)}
           />
-          <div className="flex-1 min-h-0 flex flex-col">
+          <div className="flex-1 min-h-0 flex flex-col overflow-y-auto">
             <Outlet />
           </div>
         </main>

@@ -21,12 +21,14 @@ type ClassroomTab = 'stream' | 'classwork' | 'people' | 'grades';
 const VALID_TABS: ClassroomTab[] = ['stream', 'classwork', 'people', 'grades'];
 
 export default function StudentClassroomPage() {
-    const { classId } = useParams<{ classId: string }>();
+    const { id, classId } = useParams<{ id?: string; classId?: string }>();
+    const effectiveId = classId || id;
     const [searchParams, setSearchParams] = useSearchParams();
     const navigate = useNavigate();
     const { currentUser, login } = useAuth();
     const isDemo = useDemoMode();
 
+    const [classData, setClassData] = useState<any>(null);
     const [loading, setLoading] = useState(true);
     const [currentClass, setCurrentClass] = useState<any>(null);
     const [streamItems, setStreamItems] = useState<dataService.ClassroomStreamItemMock[]>([]);
@@ -62,48 +64,81 @@ export default function StudentClassroomPage() {
         const loadClassData = async () => {
             setLoading(true);
             try {
-                let classes: any[] = [];
+                let fetchedClass: any = null;
 
-                // In demo mode, use demo data; otherwise, fetch from API
-                if (isDemo) {
-                    classes = demoStudentClasses;
-                } else {
-                    try {
-                        classes = await dataService.getStudentClasses();
-                    } catch (err) {
-                        // If RedirectError or 403, redirect to login
-                        if (err instanceof dataService.RedirectError) {
-                            navigate(err.to);
-                            return;
+                // 1. First check localStorage for created/edited classes (matches teacher storage key 'elora_classes')
+                try {
+                    const rawStored = localStorage.getItem('elora_classes');
+                    if (rawStored) {
+                        const parsed = JSON.parse(rawStored);
+                        const match = parsed.find((c: any) => c.id === effectiveId);
+                        if (match) {
+                            fetchedClass = match;
                         }
-                        throw err;
+                    }
+                } catch (e) {
+                    console.error('Error reading elora_classes', e);
+                }
+
+                // 2. Fetch from backend API /api/classes/:id if not found in localStorage
+                if (!fetchedClass && effectiveId) {
+                    try {
+                        const res = await fetch(`/api/classes/${effectiveId}`);
+                        if (res.ok) {
+                            const resData = await res.json();
+                            fetchedClass = resData.data || resData;
+                        }
+                    } catch (e) {
+                        console.warn('API fetch for class failed:', e);
                     }
                 }
 
-                let foundClass = classes.find(c => c.id === classId) || {
-                    id: classId,
-                    name: classId === 'demo-class-2' ? 'Sec 1 Science' : 'Sec 3 Mathematics',
-                    subject: classId === 'demo-class-2' ? 'Science' : 'Mathematics',
-                    teacherName: 'Mr. Michael Lee',
-                    joinCode: 'X7B9Q2M',
-                    enrolledAt: new Date().toISOString(),
-                };
+                // 3. Fallback to getStudentClasses / demoStudentClasses
+                if (!fetchedClass) {
+                    let classes: any[] = [];
+                    if (isDemo) {
+                        classes = demoStudentClasses;
+                    } else {
+                        try {
+                            classes = await dataService.getStudentClasses();
+                        } catch (err) {
+                            if (err instanceof dataService.RedirectError) {
+                                navigate(err.to);
+                                return;
+                            }
+                        }
+                    }
+                    fetchedClass = classes.find(c => c.id === effectiveId);
+                }
+
+                // 4. Default fallback if still null
+                if (!fetchedClass) {
+                    fetchedClass = {
+                        id: effectiveId,
+                        name: effectiveId === 'demo-class-2' ? 'Sec 1 Science' : 'Sec 3 Mathematics',
+                        subject: effectiveId === 'demo-class-2' ? 'Science' : 'Mathematics',
+                        teacherName: 'Mr. Michael Lee',
+                        joinCode: 'X7B9Q2M',
+                        enrolledAt: new Date().toISOString(),
+                    };
+                }
 
                 try {
                     const saved = localStorage.getItem('elora.classSettings');
                     if (saved) {
                         const overrides = JSON.parse(saved);
-                        if (overrides[foundClass.id]) {
-                            foundClass = { ...foundClass, ...overrides[foundClass.id] };
+                        if (overrides[fetchedClass.id]) {
+                            fetchedClass = { ...fetchedClass, ...overrides[fetchedClass.id] };
                         }
                     }
                 } catch (e) {
                     console.error('Failed to parse class settings', e);
                 }
 
-                setCurrentClass(foundClass);
+                setClassData(fetchedClass);
+                setCurrentClass(fetchedClass);
 
-                const classroomMockData = await dataService.getStudentClassroomMockData(foundClass.id);
+                const classroomMockData = await dataService.getStudentClassroomMockData(fetchedClass.id);
                 setStreamItems(classroomMockData.streamItems);
                 setAssignments(classroomMockData.assignments);
                 setPractices(classroomMockData.practices);
@@ -111,7 +146,6 @@ export default function StudentClassroomPage() {
 
             } catch (err) {
                 console.error('Failed to load classroom data:', err);
-                // If there was an unhandled error and we're not in demo mode, redirect to login as a fallback
                 if (!isDemo) {
                     navigate('/login');
                 }
@@ -121,7 +155,7 @@ export default function StudentClassroomPage() {
         };
 
         loadClassData();
-    }, [classId, isDemo, navigate]);
+    }, [effectiveId, isDemo, navigate]);
 
     const currentTheme = currentClass ? inferClassTheme(currentClass) : undefined;
     const classroomUpcoming = [...assignments, ...practices]
@@ -140,16 +174,16 @@ export default function StudentClassroomPage() {
                     <ClassroomBreadcrumb
                         items={[
                             { label: 'Classes', href: isDemo ? '/student/demo/classes' : '/student/classes' },
-                            { label: currentClass?.name || 'Classroom' },
+                            { label: classData?.name || currentClass?.name || 'Loading Class...' },
                         ]}
                     />
 
                     <div className="flex flex-col">
                         <ClassroomHeader
-                            currentClass={currentClass}
-                            classroomTitle={currentClass?.name || 'Classroom'}
+                            currentClass={classData || currentClass}
+                            classroomTitle={classData?.name || currentClass?.name || 'Loading Class...'}
                             role="student"
-                            leftUtilityBadge={currentClass?.subject || 'Mathematics'}
+                            leftUtilityBadge={classData?.subject || currentClass?.subject || 'Classroom'}
                             rightUtilityBadge="Progress"
                             themeColor="teal"
                             bannerStyle={currentTheme?.bannerStyle}

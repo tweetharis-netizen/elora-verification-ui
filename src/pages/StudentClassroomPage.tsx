@@ -192,9 +192,7 @@ export default function StudentClassroomPage() {
     }, [effectiveId, isDemo, navigate]);
 
     const currentTheme = currentClass ? inferClassTheme(currentClass) : undefined;
-    const classroomUpcoming = [...assignments, ...practices]
-        .filter(item => ['overdue', 'due_soon', 'upcoming'].includes(item.studentStatus || item.status))
-        .slice(0, 4);
+    const classroomUpcoming = [...assignments, ...practices].slice(0, 4);
 
     const classroomPeople = people.filter((person) => person.role === 'student');
     const currentClassWithPeople = { ...currentClass, students: classroomPeople };

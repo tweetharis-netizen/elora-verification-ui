@@ -570,7 +570,9 @@ export function AssignmentsPracticeTab({
         return acc;
     }, {});
 
-    const sectionOrder = ['Overdue', 'Due Soon', 'Upcoming', 'Completed'];
+    const defaultSections = ['Overdue', 'Due Soon', 'Upcoming', 'Completed'];
+    const extraSections = Object.keys(grouped).filter(k => !defaultSections.includes(k));
+    const sectionOrder = [...defaultSections, ...extraSections];
 
     return (
         <div className="space-y-6">

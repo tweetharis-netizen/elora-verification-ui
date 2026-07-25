@@ -1478,6 +1478,8 @@ export default function AssignmentCreateWizard({
 
     const payload = {
       ...basePayload,
+      class_id: basePayload.classId,
+      classId: basePayload.classId,
       title: basePayload.title || 'Untitled Assignment',
       description: basePayload.description || '',
       questions: basePayload.tasks,

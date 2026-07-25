@@ -1771,13 +1771,19 @@ export const getPrismQuests = async (): Promise<PrismQuest[]> => {
 };
 
 export const createAssignment = async (assignmentPayload: any): Promise<any> => {
+    const selectedClassId = assignmentPayload.class_id || assignmentPayload.classId || assignmentPayload.targetClassId || assignmentPayload.classroomId || null;
+    const payload = {
+        ...assignmentPayload,
+        class_id: selectedClassId,
+        classId: selectedClassId,
+    };
     const res = await fetch(`${API_BASE}/assignments`, {
         method: 'POST',
         headers: {
             ...authHeaders(),
             'Content-Type': 'application/json'
         },
-        body: JSON.stringify(assignmentPayload)
+        body: JSON.stringify(payload)
     });
     if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));

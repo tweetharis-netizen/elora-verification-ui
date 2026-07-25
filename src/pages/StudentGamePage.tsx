@@ -4,9 +4,11 @@ import { getGamePackById, GamePack, createStudentGameSession, submitAssignmentAt
 import { DeepFocusAssignmentView } from '../components/assignments/DeepFocusAssignmentView';
 import { Trophy, Flame, Star, ArrowRight, RotateCcw } from 'lucide-react';
 import { XpRewardToast } from '../components/common/XpRewardToast';
+import { useAuth } from '../auth/AuthContext';
 
 export default function StudentGamePage() {
     const navigate = useNavigate();
+    const { updateProfile } = useAuth();
     const { packId, id } = useParams();
     const [searchParams] = useSearchParams();
     // If launched from an assignment: ?attemptId=aa_1
@@ -17,6 +19,9 @@ export default function StudentGamePage() {
     const [gamePack, setGamePack] = useState<GamePack | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+
+    const [awardedXp, setAwardedXp] = useState<number | null>(null);
+    const [awardedBadge, setAwardedBadge] = useState<string | undefined>(undefined);
 
     // Gameplay state
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
@@ -90,11 +95,11 @@ export default function StudentGamePage() {
                     data = {
                         id: json.id,
                         title: json.title || 'Assignment',
-                        topic: json.subject || 'Assignment',
+                        topic: json.subject || json.topic || 'Assignment',
                         level: json.level || 'mixed',
                         description: json.description || '',
-                        rewardXp: json.reward_xp || json.rewardXp || 150,
-                        rewardBadge: json.reward_badge || json.rewardBadge,
+                        rewardXp: (json.reward_xp !== undefined && json.reward_xp !== null) ? Number(json.reward_xp) : (json.rewardXp !== undefined && json.rewardXp !== null ? Number(json.rewardXp) : (json.reward?.xp !== undefined && json.reward?.xp !== null ? Number(json.reward.xp) : 100)),
+                        rewardBadge: json.reward_badge ?? json.rewardBadge ?? json.reward?.badge ?? '🏆',
                         questions: mappedQuestions
                     } as any;
                 } else if (packId) {
@@ -207,10 +212,36 @@ export default function StudentGamePage() {
 
                 // 2. If this was launched from an assignment, mark the attempt as submitted
                 if (attemptId) {
-                    await submitAssignmentAttempt(attemptId, {
+                    const response = await submitAssignmentAttempt(attemptId, {
                         gameSessionId: session.id,
                         score: Math.round((finalScore / totalQuestions) * 100)
                     });
+                    if (response) {
+                        if (response.awarded_xp !== undefined) {
+                            setAwardedXp(response.awarded_xp);
+                        }
+                        if (response.badge !== undefined) {
+                            setAwardedBadge(response.badge);
+                        }
+                        if (response.new_total_xp !== undefined) {
+                            if (updateProfile) {
+                                updateProfile({ total_xp: response.new_total_xp, totalXp: response.new_total_xp } as any);
+                            }
+                            try {
+                                const rawUser = localStorage.getItem('elora_current_user') || localStorage.getItem('user');
+                                if (rawUser) {
+                                    const parsed = JSON.parse(rawUser);
+                                    parsed.total_xp = response.new_total_xp;
+                                    parsed.totalXp = response.new_total_xp;
+                                    localStorage.setItem('elora_current_user', JSON.stringify(parsed));
+                                    localStorage.setItem('user', JSON.stringify(parsed));
+                                }
+                                localStorage.setItem('elora_student_xp', String(response.new_total_xp));
+                            } catch (e) {
+                                console.error('Failed to sync XP to localStorage', e);
+                            }
+                        }
+                    }
                     setShowXpToast(true);
                     setTimeout(() => {
                         navigate('/student/dashboard');
@@ -269,7 +300,7 @@ export default function StudentGamePage() {
             gameTitle={gamePack?.title || (loading ? 'Loading...' : 'Assignment')}
             topicLabel={gamePack?.topic || ''}
             description={gamePack?.description || ''}
-            xp={gamePack?.rewardXp || 150}
+            xp={gamePack?.rewardXp ?? 100}
             totalQuestions={questions.length}
             currentQuestionIndex={currentQuestionIndex}
             score={score}
@@ -298,8 +329,8 @@ export default function StudentGamePage() {
             isSubmitting={isSubmitting}
         />
         <XpRewardToast 
-            xpAmount={(gamePack as any)?.rewardXp || 100} 
-            badgeName={(gamePack as any)?.rewardBadge} 
+            xpAmount={awardedXp ?? (gamePack as any)?.rewardXp ?? 100} 
+            badgeName={awardedBadge ?? (gamePack as any)?.rewardBadge} 
             isVisible={showXpToast} 
             onClose={() => setShowXpToast(false)} 
         />

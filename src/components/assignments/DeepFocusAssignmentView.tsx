@@ -412,7 +412,7 @@ Student message: "${messageText}"]
             <Sparkles className="w-5 h-5 shrink-0" />
             <div>
               <p className="text-xs font-semibold text-white/70">Completion Reward</p>
-              <p className="text-lg font-extrabold">{xp || 150} XP</p>
+              <p className="text-lg font-extrabold">{xp || 100} XP</p>
             </div>
           </div>
         </div>

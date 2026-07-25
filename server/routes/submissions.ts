@@ -199,13 +199,18 @@ router.post('/:id/submit', async (req, res) => {
             );
         }
 
+        const updatedUser = await db.prepare('SELECT total_xp FROM users WHERE id = ?').get(submission.student_id);
         const updated = await db.get(`SELECT * FROM submissions WHERE id = ?`, submissionId);
         res.json({
+            success: true,
             submission: updated,
             score,
             feedback,
             isPassing,
             xpAwarded: isFirstTimeGrading ? xpToAward : 0,
+            awarded_xp: isFirstTimeGrading ? xpToAward : 0,
+            new_total_xp: updatedUser?.total_xp || 0,
+            badge: assignment?.reward_badge,
             status: 'graded'
         });
     } catch (error: any) {
@@ -293,6 +298,7 @@ router.post('/:id/grade', async (req, res) => {
                 xpToAward, submission.student_id
             );
         }
+        const updatedUser = await db.prepare('SELECT total_xp FROM users WHERE id = ?').get(submission.student_id);
 
         // If assignment is synced to Google Classroom, push grade back to Google Classroom in background
         if (assignment?.google_coursework_id) {
@@ -316,10 +322,14 @@ router.post('/:id/grade', async (req, res) => {
         }
 
         res.json({
+            success: true,
             evaluation: { score: numScore, ai_feedback: finalFeedback },
             score: numScore,
             feedback: finalFeedback,
             xpAwarded: isFirstTimeGrading ? xpToAward : 0,
+            awarded_xp: isFirstTimeGrading ? xpToAward : 0,
+            new_total_xp: updatedUser?.total_xp || 0,
+            badge: assignment?.reward_badge,
             status: 'graded'
         });
     } catch (error: any) {

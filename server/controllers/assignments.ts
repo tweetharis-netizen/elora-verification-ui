@@ -525,6 +525,10 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
     createdAt: assignment.created_at,
     missionType: assignment.mission_type || undefined,
     difficulty: assignment.difficulty || undefined,
+    reward_xp: assignment.reward_xp || undefined,
+    reward_badge: assignment.reward_badge || undefined,
+    rewardXp: assignment.reward_xp || undefined,
+    rewardBadge: assignment.reward_badge || undefined,
     reward: assignment.reward_xp ? {
       xp: assignment.reward_xp,
       badge: assignment.reward_badge || undefined,
@@ -1058,13 +1062,34 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
         return;
     }
 
+    const assignment = db.assignments.find(a => a.id === attempt.assignmentId);
+    const rewardXp = (assignment as any)?.reward_xp || (assignment as any)?.rewardXp || 100;
+    const isPassing = (score || 0) >= 50;
+    const xpToAward = isPassing ? rewardXp : Math.floor(rewardXp * 0.1);
+    const isFirstTimeSubmitting = attempt.status !== 'submitted';
+
     attempt.status = 'submitted';
     attempt.updatedAt = new Date().toISOString();
     if (gameSessionId) {
         attempt.bestAttemptId = gameSessionId;
     }
 
-    return res.json({ success: true, attemptId, status: 'submitted', score });
+    const user = db.users.find(u => u.id === studentId);
+    if (user && isFirstTimeSubmitting) {
+        (user as any).total_xp = ((user as any).total_xp || (user as any).totalXp || 0) + xpToAward;
+        (user as any).totalXp = (user as any).total_xp;
+    }
+    const newTotalXp = user ? ((user as any).total_xp || (user as any).totalXp || 0) : 0;
+
+    return res.json({
+      success: true,
+      attemptId,
+      status: 'submitted',
+      score,
+      awarded_xp: isFirstTimeSubmitting ? xpToAward : 0,
+      new_total_xp: newTotalXp,
+      badge: (assignment as any)?.reward_badge || (assignment as any)?.rewardBadge
+    });
   }
 
   // Real path
@@ -1075,6 +1100,12 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
   if (!attempt) {
     return res.status(404).json({ error: 'Attempt not found' });
   }
+
+  const assignment = await sqliteDb.prepare('SELECT reward_xp, reward_badge FROM assignments WHERE id = ?').get(attempt.assignment_id) as any;
+  const rewardXp = assignment?.reward_xp || 100;
+  const isPassing = (score || 0) >= 50;
+  const xpToAward = isPassing ? rewardXp : Math.floor(rewardXp * 0.1);
+  const isFirstTimeSubmitting = attempt.status !== 'submitted';
 
   const requestId = (req as any).requestId;
   try {
@@ -1088,6 +1119,10 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
             updated_at = datetime('now')
         WHERE id = ?
       `).run(gameSessionId || null, score || null, attemptId);
+
+      if (isFirstTimeSubmitting) {
+        sqliteDb.prepare(`UPDATE users SET total_xp = total_xp + ? WHERE id = ?`).run(xpToAward, studentId);
+      }
 
       // Link game session to assignment and class for real users
       if (gameSessionId && !isDemoContext(req)) {
@@ -1130,7 +1165,17 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
     return res.status(500).json({ error: 'Failed to submit assignment attempt' });
   }
 
-  res.json({ success: true, attemptId, status: 'submitted', score });
+  const updatedUser = await sqliteDb.prepare('SELECT total_xp FROM users WHERE id = ?').get(studentId) as any;
+
+  res.json({
+    success: true,
+    attemptId,
+    status: 'submitted',
+    score,
+    awarded_xp: isFirstTimeSubmitting ? xpToAward : 0,
+    new_total_xp: updatedUser?.total_xp || 0,
+    badge: assignment?.reward_badge
+  });
 };
 
 export const getAttemptsByAssignment = async (req: AuthRequest, res: Response) => {

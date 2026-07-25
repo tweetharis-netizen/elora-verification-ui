@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 import { RoadmapPreview } from '../components/ui/RoadmapPreview';
 import {
@@ -236,9 +235,8 @@ export default function StudentDashboardPage({
 
     useEffect(() => {
       const storedXP = parseInt(localStorage.getItem('elora_student_xp') || '0', 10);
-      const userXP = (currentUser as any)?.total_xp ?? (currentUser as any)?.totalXp ?? storedXP ?? 0;
-      setTotalXP(userXP);
-    }, [currentUser]);
+      setTotalXP(storedXP);
+    }, []);
 
     const getRankDetails = (xp: number) => {
       const tiers = [
@@ -954,7 +952,7 @@ export default function StudentDashboardPage({
             gs.results?.some(r => !r.isCorrect && r.topicTag === topWeakTopic)
         );
         const lastScore = matchSession ? Math.round(matchSession.accuracy * 100) : null;
-        const href = `/student/play/practice-general`;
+        const href = `/play/practice-general`;
         nextSteps.push({
             id: 'rec-weak-topic',
             icon: 'retry',
@@ -973,6 +971,7 @@ export default function StudentDashboardPage({
     if (urgentAssignment && !seenAttemptIds.has(urgentAssignment.id)) {
         seenAttemptIds.add(urgentAssignment.id);
         const packId = (urgentAssignment as any).gamePackId || 'practice-general';
+        const attemptId = (urgentAssignment as any).attemptId;
         nextSteps.push({
             id: `rec-urgent-${urgentAssignment.id}`,
             icon: 'start',
@@ -980,7 +979,7 @@ export default function StudentDashboardPage({
             detail: urgentAssignment.status === 'danger'
                 ? `⚠️ Overdue — start as soon as possible.`
                 : `Due ${new Date(urgentAssignment.dueDate).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}.`,
-            href: `/student/play/${packId}?assignmentId=${urgentAssignment.id}`,
+            href: `/play/${packId}${attemptId ? `?attemptId=${attemptId}` : ''}`,
         });
     }
 
@@ -991,13 +990,14 @@ export default function StudentDashboardPage({
     if (lowScoreAssignment && nextSteps.length < 3 && !seenAttemptIds.has(lowScoreAssignment.id)) {
         seenAttemptIds.add(lowScoreAssignment.id);
         const packId = (lowScoreAssignment as any).gamePackId || 'practice-general';
+        const attemptId = (lowScoreAssignment as any).attemptId;
         const score = (lowScoreAssignment as any).bestScore;
         nextSteps.push({
             id: `rec-improve-${lowScoreAssignment.id}`,
             icon: 'improve',
             label: `Improve: ${lowScoreAssignment.title}`,
             detail: `You scored ${score}% — aim for 70%+ to master this topic.`,
-            href: `/student/play/${packId}?assignmentId=${lowScoreAssignment.id}`,
+            href: `/play/${packId}${attemptId ? `?attemptId=${attemptId}` : ''}`,
         });
     }
 
@@ -1373,32 +1373,34 @@ export default function StudentDashboardPage({
                                                         </div>
                                                     </div>
                                                     <div>
-                                                        <div className="flex flex-col">
-                                                          {(() => {
-                                                            const displayRankName = (currentUser as any)?.current_rank || (currentUser as any)?.roleRank || currentRank.name || 'Novice';
-                                                            const progressPercentage = Math.min(100, (totalXP / 500) * 100);
-
-                                                            return (
-                                                              <>
-                                                                <label className="text-[11px] font-medium text-slate-500 uppercase tracking-widest block mb-1.5 opacity-80">Current Rank</label>
-                                                                <div className="flex items-center gap-3 mb-3">
-                                                                  <RankBadge rank={displayRankName} className="w-10 h-10 shrink-0 drop-shadow-sm" />
-                                                                  <div className="text-xl font-bold text-slate-800 truncate">{displayRankName}</div>
-                                                                </div>
-
-                                                                <div className="w-full">
-                                                                  <div className="flex justify-between text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                                                                    <span>{totalXP} / 500 XP</span>
-                                                                    <span>Next Rank</span>
-                                                                  </div>
-                                                                  <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200/60 shadow-inner">
-                                                                    <div className="h-full rounded-full bg-gradient-to-r from-purple-500 to-indigo-500 transition-all duration-1000" style={{ width: `${progressPercentage}%` }}></div>
-                                                                  </div>
-                                                                </div>
-                                                              </>
-                                                            );
-                                                          })()}
+                                                        <label className="text-[11px] font-medium text-slate-500 uppercase tracking-widest block mb-1.5 opacity-80">XP Reward</label>
+                                                        <div className="flex items-baseline gap-2">
+                                                            <span className="text-2xl font-semibold text-slate-900 tracking-tighter tabular-nums">{totalXP.toLocaleString()}</span>
                                                         </div>
+                                                    </div>
+                                                    <div className="flex flex-col">
+                                                      <div className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Weekly Rank</div>
+                                                      <div className="flex items-center gap-3 mb-3">
+                                                        {currentRank.name.toLowerCase().includes('bronze') ? (
+                                                          <RankBadge rank={currentRank.name} className="w-10 h-10 shrink-0 drop-shadow-sm" />
+                                                        ) : (
+                                                          <div className={`p-2.5 rounded-lg border ${currentRank.bg} ${currentRank.border} ${currentRank.color} flex items-center justify-center shadow-sm`}>
+                                                            <Star className="w-5 h-5 fill-current"/>
+                                                          </div>
+                                                        )}
+                                                        <div className="text-xl font-bold text-slate-800 truncate">{currentRank.name}</div>
+                                                      </div>
+
+                                                      {/* Progress to Next Rank */}
+                                                      <div className="w-full">
+                                                        <div className="flex justify-between text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                                                          <span>{totalXP} XP</span>
+                                                          <span>{currentRank.nextMax} XP</span>
+                                                        </div>
+                                                        <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                                          <div className={`h-full rounded-full ${currentRank.bg.replace('100', '400')} transition-all duration-1000`} style={{ width: `${currentRank.progress}%` }}></div>
+                                                        </div>
+                                                      </div>
                                                     </div>
                                                     <div>
                                                         <label className="text-[11px] font-medium text-slate-500 uppercase tracking-widest block mb-1.5 opacity-80">Active Streak</label>
@@ -1809,45 +1811,238 @@ export default function StudentDashboardPage({
                                 </div>
                             ) : activeTab === 'assignments' ? (
                                 <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700" id="assignments-section">
-                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                        {assignments.map((assignment) => {
-                                            const subStatus = (assignment as any).student_submission_status;
-                                            const isCompleted = subStatus === 'graded' || subStatus === 'pending' || assignment.status === 'completed' || assignment.status === 'submitted';
+                                    {(() => {
+                                        const normalisedAssignments = assignments.map(a => ({
+                                            ...a,
+                                            type: (a as any).type || 'ASSIGNMENT',
+                                            topic: (a as any).topic || 'General Practice'
+                                        }));
 
-                                            return (
-                                                <div 
-                                                    key={assignment.id} 
-                                                    onClick={() => !isCompleted && navigate(`/student/play/practice-general?assignmentId=${assignment.id}`)}
-                                                    className={`group relative p-6 rounded-xl border transition-all ${
-                                                        isCompleted 
-                                                            ? 'bg-gray-800/30 border-gray-700/50 opacity-60 cursor-default' 
-                                                            : 'bg-gray-900/50 border-gray-700 hover:border-purple-500/50 cursor-pointer hover:shadow-lg hover:shadow-purple-500/10'
-                                                    }`}
-                                                >
-                                                    {isCompleted && (
-                                                        <div className="absolute top-4 right-4 text-emerald-400 flex items-center gap-1.5 text-xs font-medium">
-                                                            <CheckCircle2 size={16} />
-                                                            <span>✓ Done</span>
-                                                        </div>
-                                                    )}
-                                                    <div className="flex justify-between items-start mb-4">
-                                                        <h3 className="text-lg font-semibold text-white">{assignment.title || 'Untitled Mission'}</h3>
+                                        return (
+                                            <div className="flex flex-col gap-6">
+                                                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+                                                    <div>
+                                                        <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Assignments & Quizzes</h2>
+                                                        <p className="text-[14px] text-slate-500 mt-1">A focused command center for your active and completed work.</p>
                                                     </div>
-                                                    <p className="text-sm text-gray-400 mb-6 line-clamp-2">
-                                                        {assignment.description || 'No briefing provided.'}
-                                                    </p>
-                                                    <div className="flex items-center justify-between mt-auto pt-4 border-t border-gray-800">
-                                                        <span className="text-xs font-medium px-2 py-1 rounded-md bg-purple-500/10 text-purple-400">
-                                                            {(assignment as any).reward_xp || (assignment as any).xp_reward || 100} XP
-                                                        </span>
-                                                        <span className="text-sm font-medium text-purple-400 group-hover:text-purple-300">
-                                                            {isCompleted ? 'Completed ✨' : 'Start Mission →'}
-                                                        </span>
+
+                                                </div>
+
+
+
+                                                <div className="space-y-4">
+                                                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                                                        
+                                                        <div className="flex items-center gap-3 w-full md:max-w-md">
+                                                            <div className="flex-1">
+                                                                <div className="w-full">
+                                                            <AssignmentSearchBar 
+                                                                value={searchQuery}
+                                                                onChange={setSearchQuery}
+                                                            />
+                                                        </div>
+                                                            </div>
+                                                            <button
+                                                                onClick={() => setIsFiltersOpen(!isFiltersOpen)}
+                                                                className={`inline-flex items-center justify-center p-2.5 rounded-2xl border ${isFiltersOpen ? 'border-[#68507B] text-[#68507B] bg-[#F5EEFF]' : 'border-[#68507B]/10 bg-[#FDFCF8] text-slate-600 hover:bg-[#FAF9F6]'} shadow-sm transition-colors`}
+                                                            >
+                                                                <SlidersHorizontal size={18} />
+                                                            </button>
+                                                        </div>
+        
+                                                        
+                                                        <AnimatePresence>
+                                                            {isFiltersOpen && (
+                                                                <motion.div
+                                                                    initial={{ height: 0, opacity: 0 }}
+                                                                    animate={{ height: 'auto', opacity: 1 }}
+                                                                    exit={{ height: 0, opacity: 0 }}
+                                                                    transition={{ duration: 0.2 }}
+                                                                    className="w-full overflow-hidden"
+                                                                >
+                                                                    <div className="w-full mt-4">
+                                                            <AssignmentFilterBar
+                                                                classes={Array.from(new Set(normalisedAssignments.map(a => a.className))).sort()}
+                                                                activeClass={activeClassFilter}
+                                                                onClassChange={setActiveClassFilter}
+                                                                activeStatus={statusFilter}
+                                                                onStatusChange={setStatusFilter}
+                                                                activeType={typeFilter}
+                                                                onTypeChange={setTypeFilter}
+                                                            />
+                                                        </div>
+                                                                </motion.div>
+                                                            )}
+                                                        </AnimatePresence>
+        
+                                                    </div>
+
+                                                    <div className="space-y-3">
+                                                        {(() => {
+                                                            const filtered = normalisedAssignments.filter(a => {
+                                                                const matchesSearch = searchQuery === '' || 
+                                                                    a.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                                                                    a.className.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                                                                    a.topic.toLowerCase().includes(searchQuery.toLowerCase());
+                                                                
+                                                                const matchesClass = !activeClassFilter || a.className === activeClassFilter;
+
+                                                                const statusLower = String(a.status || '').toLowerCase();
+                                                                const isSubmitted = statusLower === 'submitted' || statusLower === 'scored';
+                                                                const isCompleted = statusLower === 'completed' || statusLower === 'success';
+                                                                const isOverdue = statusLower === 'danger' || statusLower === 'at_risk' || statusLower === 'overdue';
+                                                                const dueDate = a.dueDate ? new Date(a.dueDate).getTime() : Number.POSITIVE_INFINITY;
+                                                                const isDueSoon = dueDate <= Date.now() + (48 * 60 * 60 * 1000) && !isCompleted && !isSubmitted && !isOverdue;
+
+                                                                let matchesStatus = true;
+                                                                if (statusFilter === 'completed') matchesStatus = isCompleted || isSubmitted;
+                                                                else if (statusFilter === 'overdue') matchesStatus = isOverdue;
+                                                                else if (statusFilter === 'due_soon') matchesStatus = isDueSoon;
+                                                                
+                                                                const isMission = (a as any).source === 'mission' || a.type === 'mission' || ((a as any).metrics && (a as any).metrics.xp);
+                                                                let matchesType = true;
+                                                                if (typeFilter === 'mission') matchesType = isMission;
+                                                                else if (typeFilter === 'standard') matchesType = !isMission;
+
+                                                                return matchesSearch && matchesClass && matchesStatus && matchesType;
+                                                            });
+
+                                                            if (filtered.length === 0) {
+                                                                return (
+                                                                    <div className="rounded-2xl border p-16 text-center shadow-sm" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
+                                                                                <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4" style={{ backgroundColor: theme.cardBgMuted, color: theme.textMuted }}>
+                                                                                    <Inbox size={32} />
+                                                                                </div>
+                                                                                <h3 className="text-lg font-semibold" style={{ color: theme.textPrimary }}>No assignments found</h3>
+                                                                        <p className="text-sm text-slate-500 mt-1 max-w-xs mx-auto">Try adjusting your filters or search query to find what you're looking for.</p>
+                                                                        {(searchQuery !== '' || activeClassFilter || statusFilter !== 'all' || typeFilter !== 'all') && (
+                                                                            <button 
+                                                                                onClick={() => {
+                                                                                    setSearchQuery('');
+                                                                                    setActiveClassFilter(null);
+                                                                                    setStatusFilter('all');
+                                                                                    setTypeFilter('all');
+                                                                                }}
+                                                                                className="mt-4 px-4 py-2 bg-slate-100 text-purple-900 rounded-lg hover:bg-slate-200 transition-colors text-sm font-medium"
+                                                                            >
+                                                                                Clear filters
+                                                                            </button>
+                                                                        )}
+                                                                    </div>
+                                                                );
+                                                            }
+
+                                                            const getStatusCategory = (a: any) => {
+                                                                const statusLower = String(a.status || '').toLowerCase();
+                                                                if (statusLower === 'danger' || statusLower === 'overdue' || statusLower === 'at_risk') return 'overdue';
+                                                                if (statusLower === 'completed' || statusLower === 'success' || statusLower === 'submitted' || statusLower === 'scored') return 'completed';
+                                                                const dueDate = a.dueDate ? new Date(a.dueDate).getTime() : Number.POSITIVE_INFINITY;
+                                                                if (dueDate <= Date.now() + (48 * 60 * 60 * 1000)) return 'dueSoon';
+                                                                return 'active';
+                                                            };
+
+                                                            const overdueItems = filtered.filter(a => getStatusCategory(a) === 'overdue');
+                                                            const dueSoonItems = filtered.filter(a => getStatusCategory(a) === 'dueSoon');
+                                                            const activeItems = filtered.filter(a => getStatusCategory(a) === 'active');
+                                                            const completedItems = filtered.filter(a => getStatusCategory(a) === 'completed');
+
+                                                            const renderAssignment = (item: any) => {
+                                                                let normalizedStatus = 'active';
+                                                                const lower = String(item.status || '').toLowerCase();
+                                                                if (lower.includes('completed') || lower.includes('done') || lower.includes('success')) {
+                                                                    normalizedStatus = 'completed';
+                                                                } else if (lower.includes('overdue') || lower.includes('danger') || lower.includes('at_risk')) {
+                                                                    normalizedStatus = 'overdue';
+                                                                } else if (lower.includes('warning') || lower.includes('info') || lower.includes('due soon')) {
+                                                                    normalizedStatus = 'due_soon';
+                                                                }
+
+                                                                const isMission = (item as any).source === 'mission' || item.type === 'mission' || ((item as any).metrics && (item as any).metrics.xp);
+                                                                const count = Array.isArray(item.questions) ? item.questions.length : 0;
+                                                                const completedCount = (item as any).metrics?.completed || 0;
+                                                                
+                                                                const displayValue = `${completedCount}/${count}`;
+
+                                                                return (
+                                                                    <AssignmentRowBase
+                                                                        key={`${item.type}-${item.id}`}
+                                                                        role="student"
+                                                                        title={item.title}
+                                                                        typeLabel={isMission ? 'Mission' : 'Standard'}
+                                                                        className={item.className || item.classroomId}
+                                                                        topic={item.topic || 'General'}
+                                                                        statusLabel={item.status || normalizedStatus}
+                                                                        status={normalizedStatus as any}
+                                                                        dueDate={item.dueDate ? new Date(item.dueDate).toLocaleDateString() : 'No date'}
+                                                                        metrics={
+                                                                            isMission ? {
+                                                                                label1: 'XP Reward',
+                                                                                value1: `+${(item as any).metrics?.xp || 0}`,
+                                                                                label2: 'Coins',
+                                                                                value2: `+${(item as any).metrics?.coins || 0}`,
+                                                                                label3: '',
+                                                                                value3: ''
+                                                                            } : {
+                                                                                label1: 'Questions',
+                                                                                value1: displayValue,
+                                                                                label2: '',
+                                                                                value2: '',
+                                                                                label3: '',
+                                                                                value3: ''
+                                                                            }
+                                                                        }
+                                                                        progressPercent={(item as any).metrics?.progress || 0}
+                                                                        onClick={() => navigate(`/student/play/practice-general?assignmentId=${item.id}`)}
+                                                                        
+                                                                        missionType={isMission ? item.title : undefined}
+                                                                        rewardXp={(item as any).metrics?.xp}
+                                                                        rewardLabel={isMission ? 'Bonus' : undefined}
+                                                                    />
+                                                                );
+                                                            };
+
+                                                            return (
+                                                                <div className="space-y-8 pb-10">
+                                                                    {overdueItems.length > 0 && (
+                                                                        <div className="space-y-4">
+                                                                            <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-rose-600 border-b border-slate-100 pb-2 flex items-center gap-2">
+                                                                                <AlertCircle size={16} /> Needs Attention
+                                                                            </h3>
+                                                                            <div className="space-y-3">{overdueItems.map(renderAssignment)}</div>
+                                                                        </div>
+                                                                    )}
+                                                                    {dueSoonItems.length > 0 && (
+                                                                        <div className="space-y-4">
+                                                                            <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-amber-600 border-b border-slate-100 pb-2 flex items-center gap-2">
+                                                                                <Clock size={16} /> Due Soon
+                                                                            </h3>
+                                                                            <div className="space-y-3">{dueSoonItems.map(renderAssignment)}</div>
+                                                                        </div>
+                                                                    )}
+                                                                    {activeItems.length > 0 && (
+                                                                        <div className="space-y-4">
+                                                                            <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-slate-500 border-b border-slate-100 pb-2 flex items-center gap-2">
+                                                                                <Zap size={16} /> Active Assignments
+                                                                            </h3>
+                                                                            <div className="space-y-3">{activeItems.map(renderAssignment)}</div>
+                                                                        </div>
+                                                                    )}
+                                                                    {completedItems.length > 0 && (
+                                                                        <div className="space-y-4 opacity-80 hover:opacity-100 transition-opacity">
+                                                                            <h3 className="text-[13px] font-bold uppercase tracking-[0.15em] text-emerald-600 border-b border-slate-100 pb-2 flex items-center gap-2">
+                                                                                <CheckCircle2 size={16} /> Completed
+                                                                            </h3>
+                                                                            <div className="space-y-3">{completedItems.map(renderAssignment)}</div>
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            );
+                                                        })()}
                                                     </div>
                                                 </div>
-                                            );
-                                        })}
-                                    </div>
+                                            </div>
+                                        );
+                                    })()}
                                 </div>
                             ) : activeTab === 'classes' ? (
                                 <div className="animate-in fade-in slide-in-from-bottom-2 duration-500">

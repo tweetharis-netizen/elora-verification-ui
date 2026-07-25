@@ -17,6 +17,8 @@ export default function StudentGamePage() {
     const assignmentId = searchAssignmentId || id;
 
     const [gamePack, setGamePack] = useState<GamePack | null>(null);
+    const [title, setTitle] = useState<string>('');
+    const [description, setDescription] = useState<string>('');
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -109,6 +111,8 @@ export default function StudentGamePage() {
                 }
                 
                 setGamePack(data);
+                setTitle(data.title || '');
+                setDescription(data.description || '');
                 setSessionStartTime(new Date().toISOString());
                 setQuestionStartTime(Date.now());
             } catch (err: any) {
@@ -297,9 +301,9 @@ export default function StudentGamePage() {
         <DeepFocusAssignmentView
             isLoading={loading}
             questions={questions}
-            gameTitle={gamePack?.title || (loading ? 'Loading...' : 'Assignment')}
+            gameTitle={title || gamePack?.title || (loading ? 'Loading...' : 'Assignment')}
             topicLabel={gamePack?.topic || ''}
-            description={gamePack?.description || ''}
+            description={description || gamePack?.description || ''}
             xp={gamePack?.rewardXp ?? 100}
             totalQuestions={questions.length}
             currentQuestionIndex={currentQuestionIndex}

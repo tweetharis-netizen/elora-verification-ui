@@ -1813,7 +1813,7 @@ export default function StudentDashboardPage({
                                         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                                             <div>
                                                 <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Classroom Stream</h2>
-                                                <p className="text-[14px] text-slate-500 mt-1">Assignments grouped by classroom with direct activity launching.</p>
+                                                <p className="text-[14px] text-slate-500 mt-1">Your assigned missions and activities across all classrooms.</p>
                                             </div>
                                         </div>
 

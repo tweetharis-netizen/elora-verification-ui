@@ -594,6 +594,21 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
         `);
         console.log("Migrated: added ai_training_feedback table");
 
+        try {
+          db.exec(`
+            CREATE TABLE IF NOT EXISTS enrollments (
+              student_id TEXT NOT NULL,
+              class_id TEXT NOT NULL,
+              joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+              PRIMARY KEY (student_id, class_id),
+              FOREIGN KEY (student_id) REFERENCES users (id),
+              FOREIGN KEY (class_id) REFERENCES classes (id)
+            )
+          `);
+        } catch (e) {
+          console.error("Enrollments table error:", e);
+        }
+
         console.log("Database initialized successfully!");
     } catch (e) {
         console.error("Failed to initialize database:", e);

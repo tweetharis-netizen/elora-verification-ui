@@ -57,5 +57,20 @@ export const initDb = async () => {
         );
     `);
     
+    try {
+        db.exec(`
+            CREATE TABLE IF NOT EXISTS enrollments (
+              student_id TEXT NOT NULL,
+              class_id TEXT NOT NULL,
+              joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+              PRIMARY KEY (student_id, class_id),
+              FOREIGN KEY (student_id) REFERENCES users (id),
+              FOREIGN KEY (class_id) REFERENCES classes (id)
+            )
+        `);
+    } catch (e) {
+        console.error("Enrollments table error:", e);
+    }
+
     console.log('[DB] Database schema initialized successfully.');
 };

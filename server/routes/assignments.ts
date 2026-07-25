@@ -7,7 +7,57 @@ const router = Router();
 // GET / - Fetch all assignments (optionally filtered by ?classId=)
 router.get('/', async (req, res) => {
     try {
-        const { classId } = req.query as { classId?: string };
+        const { classId, role, studentId, userId } = req.query as { classId?: string; role?: string; studentId?: string; userId?: string };
+        const userRole = role || (req as any).user?.role;
+        const effectiveUserId = userId || studentId || (req as any).user?.id || 'student_1';
+
+        if (userRole === 'student') {
+            // STEP 2: Self-Healing Stream Engine for Students
+            try {
+                db.prepare("INSERT OR IGNORE INTO users (id, name, email, role) VALUES (?, 'Demo Student', 'student@elora.com', 'student')").run(effectiveUserId);
+                db.prepare("INSERT OR IGNORE INTO enrollments (student_id, class_id) SELECT ?, id FROM classes").run(effectiveUserId);
+            } catch (e) {
+                console.warn("[Self-Healing DB] Warning on student enrollment:", e);
+            }
+
+            const rawStream = db.prepare(`
+                SELECT a.*, c.name as class_name, t.name as teacher_name
+                FROM assignments a
+                JOIN classes c ON a.class_id = c.id
+                JOIN enrollments e ON c.id = e.class_id
+                JOIN users t ON a.teacher_id = t.id
+                WHERE e.student_id = ?
+                ORDER BY a.created_at DESC
+            `).all(effectiveUserId);
+
+            const stream = (rawStream || []).map((row: any) => {
+                let parsedQuestions = [];
+                try {
+                    if (row.questions) {
+                        parsedQuestions = typeof row.questions === 'string' ? JSON.parse(row.questions) : (row.questions || []);
+                    }
+                } catch (e) {
+                    console.error('Failed to parse questions for assignment', row.id, e);
+                }
+
+                let parsedRubric = row.rubric;
+                try {
+                    if (row.rubric && typeof row.rubric === 'string' && (row.rubric.startsWith('{') || row.rubric.startsWith('['))) {
+                        parsedRubric = JSON.parse(row.rubric);
+                    }
+                } catch (e) {
+                    // preserve string
+                }
+
+                return {
+                    ...row,
+                    questions: parsedQuestions,
+                    rubric: parsedRubric
+                };
+            });
+
+            return res.status(200).json({ success: true, data: stream });
+        }
 
         const rows = classId
             ? await db.all(`SELECT * FROM assignments WHERE class_id = ? ORDER BY created_at DESC`, classId)

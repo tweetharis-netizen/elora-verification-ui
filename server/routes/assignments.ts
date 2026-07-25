@@ -26,11 +26,9 @@ router.get('/', async (req, res) => {
                 LEFT JOIN classes c ON a.class_id = c.id
                 LEFT JOIN users t ON a.teacher_id = t.id
                 LEFT JOIN submissions s ON a.id = s.assignment_id AND s.student_id = ?
-                WHERE a.class_id IN (SELECT class_id FROM enrollments WHERE student_id = ?)
-                   OR a.class_id IS NULL
-                   OR a.class_id = ''
+                WHERE a.status = 'published'
                 ORDER BY a.created_at DESC
-            `).all(effectiveUserId, effectiveUserId);
+            `).all(effectiveUserId);
 
             const stream = (rawStream || []).map((row: any) => {
                 let parsedQuestions = [];
@@ -148,7 +146,7 @@ router.post('/', async (req, res) => {
         }
         
         await db.run(
-            `INSERT INTO assignments (id, teacher_id, title, description, rubric, due_date, class_id, questions, reward_xp, reward_badge) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO assignments (id, teacher_id, title, description, rubric, due_date, class_id, questions, reward_xp, reward_badge, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'published')`,
             id, finalTeacherId, finalTitle, description, rubric, finalDueDate, finalClassId, typeof questions === 'string' ? questions : JSON.stringify(questions || []), finalRewardXp, finalRewardBadge
         );
         

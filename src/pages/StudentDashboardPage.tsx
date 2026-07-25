@@ -1374,41 +1374,31 @@ export default function StudentDashboardPage({
                                                     </div>
                                                     <div>
                                                         <div className="flex flex-col">
-                                                         {(() => {
-                                                           const xpPerLevel = 500;
-                                                           const currentLevel = Math.floor(totalXP / xpPerLevel) + 1;
-                                                           const xpIntoCurrentLevel = totalXP % xpPerLevel;
-                                                           const progressPercentage = (xpIntoCurrentLevel / xpPerLevel) * 100;
-                                                           const displayRankName = (currentUser as any)?.current_rank || (currentUser as any)?.roleRank || currentRank.name || 'Novice';
+                                                          {(() => {
+                                                            const displayRankName = (currentUser as any)?.current_rank || (currentUser as any)?.roleRank || currentRank.name || 'Novice';
+                                                            const progressPercentage = Math.min(100, (totalXP / 500) * 100);
 
-                                                           return (
-                                                             <>
-                                                               <div className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Level {currentLevel} • {displayRankName}</div>
-                                                               <div className="flex items-center gap-3 mb-3">
-                                                                 {displayRankName.toLowerCase().includes('bronze') ? (
-                                                                   <RankBadge rank={displayRankName} className="w-10 h-10 shrink-0 drop-shadow-sm" />
-                                                                 ) : (
-                                                                   <div className={`p-2.5 rounded-lg border ${currentRank.bg} ${currentRank.border} ${currentRank.color} flex items-center justify-center shadow-sm`}>
-                                                                     <Star className="w-5 h-5 fill-current"/>
-                                                                   </div>
-                                                                 )}
-                                                                 <div className="text-xl font-bold text-slate-800 truncate">Level {currentLevel}</div>
-                                                               </div>
+                                                            return (
+                                                              <>
+                                                                <label className="text-[11px] font-medium text-slate-500 uppercase tracking-widest block mb-1.5 opacity-80">Current Rank</label>
+                                                                <div className="flex items-center gap-3 mb-3">
+                                                                  <RankBadge rank={displayRankName} className="w-10 h-10 shrink-0 drop-shadow-sm" />
+                                                                  <div className="text-xl font-bold text-slate-800 truncate">{displayRankName}</div>
+                                                                </div>
 
-                                                               {/* Progress to Next Level */}
-                                                               <div className="w-full">
-                                                                 <div className="flex justify-between text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                                                                   <span>{xpIntoCurrentLevel} / {xpPerLevel} XP</span>
-                                                                   <span>Level {currentLevel + 1}</span>
-                                                                 </div>
-                                                                 <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                                                                   <div className="h-full rounded-full bg-purple-500 transition-all duration-1000" style={{ width: `${progressPercentage}%` }}></div>
-                                                                 </div>
-                                                               </div>
-                                                             </>
-                                                           );
-                                                         })()}
-                                                       </div>
+                                                                <div className="w-full">
+                                                                  <div className="flex justify-between text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                                                                    <span>{totalXP} / 500 XP</span>
+                                                                    <span>Next Rank</span>
+                                                                  </div>
+                                                                  <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200/60 shadow-inner">
+                                                                    <div className="h-full rounded-full bg-gradient-to-r from-purple-500 to-indigo-500 transition-all duration-1000" style={{ width: `${progressPercentage}%` }}></div>
+                                                                  </div>
+                                                                </div>
+                                                              </>
+                                                            );
+                                                          })()}
+                                                        </div>
                                                     </div>
                                                     <div>
                                                         <label className="text-[11px] font-medium text-slate-500 uppercase tracking-widest block mb-1.5 opacity-80">Active Streak</label>

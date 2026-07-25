@@ -40,8 +40,9 @@ export default function StudentGamePage() {
                 setLoading(true);
                 let data: GamePack;
                 
-                if (assignmentId) {
-                    const res = await fetch(`/api/assignments/${assignmentId}`);
+                const dbId = searchParams.get('assignmentId') || id;
+                if (dbId) {
+                    const res = await fetch(`/api/assignments/${dbId}`);
                     if (!res.ok) throw new Error('Failed to load assignment');
                     const jsonResponse = await res.json();
                     const json = jsonResponse.data || jsonResponse;
@@ -91,9 +92,9 @@ export default function StudentGamePage() {
                         title: json.title || 'Assignment',
                         topic: json.subject || 'Assignment',
                         level: json.level || 'mixed',
-                        description: json.description,
-                        rewardXp: json.reward_xp || 150,
-                        rewardBadge: json.reward_badge,
+                        description: json.description || '',
+                        rewardXp: json.reward_xp || json.rewardXp || 150,
+                        rewardBadge: json.reward_badge || json.rewardBadge,
                         questions: mappedQuestions
                     } as any;
                 } else if (packId) {
@@ -112,7 +113,7 @@ export default function StudentGamePage() {
             }
         };
         fetchGame();
-    }, []);
+    }, [id, packId, searchParams]);
 
     // Remove early returns so we always render the modal shell.
     // DeepFocusAssignmentView will handle loading and empty states inside its Right Column.

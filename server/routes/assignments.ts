@@ -23,11 +23,12 @@ router.get('/', async (req, res) => {
             const rawStream = db.prepare(`
                 SELECT a.*, c.name as class_name, t.name as teacher_name, s.status as student_submission_status
                 FROM assignments a
-                JOIN classes c ON a.class_id = c.id
-                JOIN enrollments e ON c.id = e.class_id
-                JOIN users t ON a.teacher_id = t.id
+                LEFT JOIN classes c ON a.class_id = c.id
+                LEFT JOIN users t ON a.teacher_id = t.id
                 LEFT JOIN submissions s ON a.id = s.assignment_id AND s.student_id = ?
-                WHERE e.student_id = ?
+                WHERE a.class_id IN (SELECT class_id FROM enrollments WHERE student_id = ?)
+                   OR a.class_id IS NULL
+                   OR a.class_id = ''
                 ORDER BY a.created_at DESC
             `).all(effectiveUserId, effectiveUserId);
 

@@ -954,7 +954,7 @@ export default function StudentDashboardPage({
             gs.results?.some(r => !r.isCorrect && r.topicTag === topWeakTopic)
         );
         const lastScore = matchSession ? Math.round(matchSession.accuracy * 100) : null;
-        const href = `/play/practice-general`;
+        const href = `/student/play/practice-general`;
         nextSteps.push({
             id: 'rec-weak-topic',
             icon: 'retry',
@@ -973,7 +973,6 @@ export default function StudentDashboardPage({
     if (urgentAssignment && !seenAttemptIds.has(urgentAssignment.id)) {
         seenAttemptIds.add(urgentAssignment.id);
         const packId = (urgentAssignment as any).gamePackId || 'practice-general';
-        const attemptId = (urgentAssignment as any).attemptId;
         nextSteps.push({
             id: `rec-urgent-${urgentAssignment.id}`,
             icon: 'start',
@@ -981,7 +980,7 @@ export default function StudentDashboardPage({
             detail: urgentAssignment.status === 'danger'
                 ? `⚠️ Overdue — start as soon as possible.`
                 : `Due ${new Date(urgentAssignment.dueDate).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}.`,
-            href: `/play/${packId}${attemptId ? `?attemptId=${attemptId}` : ''}`,
+            href: `/student/play/${packId}?assignmentId=${urgentAssignment.id}`,
         });
     }
 
@@ -992,14 +991,13 @@ export default function StudentDashboardPage({
     if (lowScoreAssignment && nextSteps.length < 3 && !seenAttemptIds.has(lowScoreAssignment.id)) {
         seenAttemptIds.add(lowScoreAssignment.id);
         const packId = (lowScoreAssignment as any).gamePackId || 'practice-general';
-        const attemptId = (lowScoreAssignment as any).attemptId;
         const score = (lowScoreAssignment as any).bestScore;
         nextSteps.push({
             id: `rec-improve-${lowScoreAssignment.id}`,
             icon: 'improve',
             label: `Improve: ${lowScoreAssignment.title}`,
             detail: `You scored ${score}% — aim for 70%+ to master this topic.`,
-            href: `/play/${packId}${attemptId ? `?attemptId=${attemptId}` : ''}`,
+            href: `/student/play/${packId}?assignmentId=${lowScoreAssignment.id}`,
         });
     }
 
@@ -1894,7 +1892,8 @@ export default function StudentDashboardPage({
                                                                                     toast.success("Already submitted");
                                                                                     return;
                                                                                 }
-                                                                                navigate(`/student/play?assignmentId=${assignment.id}`);
+                                                                                const packId = (assignment as any).gamePackId || 'practice-general';
+                                                                                navigate(`/student/play/${packId}?assignmentId=${assignment.id}`);
                                                                             };
 
                                                                             return (

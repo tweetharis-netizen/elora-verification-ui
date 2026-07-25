@@ -10,13 +10,13 @@ export interface AssignmentContext {
 export async function gradeSubmissionWithAI(
     assignmentContext: AssignmentContext,
     studentAnswers: string
-): Promise<{ score: number; feedback: string }> {
+): Promise<{ score: number | null; feedback: string }> {
     const apiKey = process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY;
     if (!apiKey) {
         console.warn('[AI Auto-Grader] No API key configured. Providing fallback evaluation.');
         return {
-            score: 85,
-            feedback: 'Submission received and evaluated. Good effort on your assignment!'
+            score: null,
+            feedback: "Elora is experiencing high traffic. Your submission was saved successfully and is pending teacher review."
         };
     }
 
@@ -47,28 +47,38 @@ ${studentAnswers || 'No answer provided'}
             }
         });
 
-        const textResponse = response.text;
-        if (!textResponse) {
+        const responseText = response.text;
+        if (!responseText) {
             throw new Error('Empty response from LLM');
         }
 
-        const cleanedResponse = textResponse.replace(/^\s*```json/mi, '').replace(/```\s*$/m, '').trim();
-        const parsed = JSON.parse(cleanedResponse);
+        const cleanedText = responseText.replace(/```(?:json)?\n?/g, '').replace(/```/g, '').trim();
+        let parsedResult: any;
+        try {
+            parsedResult = JSON.parse(cleanedText);
+        } catch (parseError) {
+            console.error("[AI GRADING] JSON Parse failed on:", cleanedText);
+            throw new Error("LLM Formatting Error");
+        }
 
-        const rawScore = parsed.score;
+        const rawScore = parsedResult.score;
         const score = typeof rawScore === 'number' && !isNaN(rawScore)
             ? Math.max(0, Math.min(100, Math.round(rawScore)))
-            : 75;
-        const feedback = typeof parsed.feedback === 'string' && parsed.feedback.trim().length > 0
-            ? parsed.feedback.trim()
-            : 'Good submission. Meets baseline expectations.';
+            : null;
+        const feedback = typeof parsedResult.feedback === 'string' && parsedResult.feedback.trim().length > 0
+            ? parsedResult.feedback.trim()
+            : 'Submission received and saved.';
+
+        if (score === null) {
+            throw new Error("LLM Score Missing");
+        }
 
         return { score, feedback };
     } catch (error) {
         console.error('[AI Auto-Grader Error]:', error);
         return {
-            score: 70,
-            feedback: 'Submission evaluated. Demonstrates understanding of core concepts.'
+            score: null,
+            feedback: "Elora is experiencing high traffic. Your submission was saved successfully and is pending teacher review."
         };
     }
 }
@@ -104,9 +114,14 @@ ${isFormative
             throw new Error("Empty response from AI");
         }
 
-        // Robust JSON parsing fallback
-        const cleanedResponse = textResponse.replace(/^\s*```json/mi, '').replace(/```\s*$/m, '').trim();
-        const parsed = JSON.parse(cleanedResponse);
+        const cleanedText = textResponse.replace(/```(?:json)?\n?/g, '').replace(/```/g, '').trim();
+        let parsed: any;
+        try {
+            parsed = JSON.parse(cleanedText);
+        } catch (parseError) {
+            console.error("[AI GRADING] JSON Parse failed on:", cleanedText);
+            throw new Error("LLM Formatting Error");
+        }
 
         return {
             score: parsed.score !== undefined ? parsed.score : null,

@@ -162,6 +162,24 @@ router.post('/:id/submit', async (req, res) => {
             evalId, submissionId, score, feedback, 'summative'
         );
 
+        if (score === null) {
+            // Fallback state: AI auto-grading failed, set status to 'pending' and skip XP deposit
+            await db.run(
+                `UPDATE submissions SET status = 'pending', score = NULL, total_score = NULL, feedback = ?, submitted_at = CURRENT_TIMESTAMP WHERE id = ?`,
+                feedback, submissionId
+            );
+
+            const updated = await db.get(`SELECT * FROM submissions WHERE id = ?`, submissionId);
+            return res.json({
+                submission: updated,
+                score: null,
+                feedback,
+                isPassing: false,
+                xpAwarded: 0,
+                status: 'pending'
+            });
+        }
+
         // Update submissions table to store status, score, and feedback natively
         await db.run(
             `UPDATE submissions SET status = 'graded', score = ?, total_score = ?, feedback = ?, submitted_at = CURRENT_TIMESTAMP WHERE id = ?`,
@@ -225,6 +243,27 @@ router.post('/:id/grade', async (req, res) => {
             );
             finalScore = aiResult.score;
             finalFeedback = aiResult.feedback;
+        }
+
+        if (finalScore === null) {
+            const evalId = randomUUID();
+            await db.run(
+                `INSERT INTO evaluations (id, submission_id, score, ai_feedback, evaluation_type) VALUES (?, ?, ?, ?, ?)`,
+                evalId, submissionId, null, finalFeedback || '', 'summative'
+            );
+
+            await db.run(
+                `UPDATE submissions SET status = 'pending', score = NULL, total_score = NULL, feedback = ? WHERE id = ?`,
+                finalFeedback || '', submissionId
+            );
+
+            return res.json({
+                evaluation: { score: null, ai_feedback: finalFeedback },
+                score: null,
+                feedback: finalFeedback,
+                xpAwarded: 0,
+                status: 'pending'
+            });
         }
 
         const numScore = Number(finalScore);

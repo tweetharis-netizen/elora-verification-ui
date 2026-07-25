@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 import { RoadmapPreview } from '../components/ui/RoadmapPreview';
 import {
@@ -1374,34 +1375,42 @@ export default function StudentDashboardPage({
                                                         </div>
                                                     </div>
                                                     <div>
-                                                        <label className="text-[11px] font-medium text-slate-500 uppercase tracking-widest block mb-1.5 opacity-80">XP Reward</label>
-                                                        <div className="flex items-baseline gap-2">
-                                                            <span className="text-2xl font-semibold text-slate-900 tracking-tighter tabular-nums">{totalXP.toLocaleString()}</span>
-                                                        </div>
-                                                    </div>
-                                                    <div className="flex flex-col">
-                                                      <div className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Weekly Rank</div>
-                                                      <div className="flex items-center gap-3 mb-3">
-                                                        {currentRank.name.toLowerCase().includes('bronze') ? (
-                                                          <RankBadge rank={currentRank.name} className="w-10 h-10 shrink-0 drop-shadow-sm" />
-                                                        ) : (
-                                                          <div className={`p-2.5 rounded-lg border ${currentRank.bg} ${currentRank.border} ${currentRank.color} flex items-center justify-center shadow-sm`}>
-                                                            <Star className="w-5 h-5 fill-current"/>
-                                                          </div>
-                                                        )}
-                                                        <div className="text-xl font-bold text-slate-800 truncate">{currentRank.name}</div>
-                                                      </div>
+                                                        <div className="flex flex-col">
+                                                         {(() => {
+                                                           const xpPerLevel = 500;
+                                                           const currentLevel = Math.floor(totalXP / xpPerLevel) + 1;
+                                                           const xpIntoCurrentLevel = totalXP % xpPerLevel;
+                                                           const progressPercentage = (xpIntoCurrentLevel / xpPerLevel) * 100;
+                                                           const displayRankName = (currentUser as any)?.current_rank || (currentUser as any)?.roleRank || currentRank.name || 'Novice';
 
-                                                      {/* Progress to Next Rank */}
-                                                      <div className="w-full">
-                                                        <div className="flex justify-between text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                                                          <span>{totalXP} XP</span>
-                                                          <span>{currentRank.nextMax} XP</span>
-                                                        </div>
-                                                        <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                                                          <div className={`h-full rounded-full ${currentRank.bg.replace('100', '400')} transition-all duration-1000`} style={{ width: `${currentRank.progress}%` }}></div>
-                                                        </div>
-                                                      </div>
+                                                           return (
+                                                             <>
+                                                               <div className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Level {currentLevel} • {displayRankName}</div>
+                                                               <div className="flex items-center gap-3 mb-3">
+                                                                 {displayRankName.toLowerCase().includes('bronze') ? (
+                                                                   <RankBadge rank={displayRankName} className="w-10 h-10 shrink-0 drop-shadow-sm" />
+                                                                 ) : (
+                                                                   <div className={`p-2.5 rounded-lg border ${currentRank.bg} ${currentRank.border} ${currentRank.color} flex items-center justify-center shadow-sm`}>
+                                                                     <Star className="w-5 h-5 fill-current"/>
+                                                                   </div>
+                                                                 )}
+                                                                 <div className="text-xl font-bold text-slate-800 truncate">Level {currentLevel}</div>
+                                                               </div>
+
+                                                               {/* Progress to Next Level */}
+                                                               <div className="w-full">
+                                                                 <div className="flex justify-between text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                                                                   <span>{xpIntoCurrentLevel} / {xpPerLevel} XP</span>
+                                                                   <span>Level {currentLevel + 1}</span>
+                                                                 </div>
+                                                                 <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                                                   <div className="h-full rounded-full bg-purple-500 transition-all duration-1000" style={{ width: `${progressPercentage}%` }}></div>
+                                                                 </div>
+                                                               </div>
+                                                             </>
+                                                           );
+                                                         })()}
+                                                       </div>
                                                     </div>
                                                     <div>
                                                         <label className="text-[11px] font-medium text-slate-500 uppercase tracking-widest block mb-1.5 opacity-80">Active Streak</label>
@@ -1875,42 +1884,70 @@ export default function StudentDashboardPage({
                                                                         </span>
                                                                     </div>
                                                                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                                                        {classAssignments.map(assignment => (
-                                                                            <div
-                                                                                key={assignment.id}
-                                                                                onClick={() => navigate(`/student/play?assignmentId=${assignment.id}`)}
-                                                                                className="group relative border border-slate-200/80 bg-white/80 backdrop-blur-md rounded-2xl p-5 shadow-sm hover:shadow-md hover:border-purple-300 transition-all cursor-pointer flex flex-col justify-between"
-                                                                            >
-                                                                                <div>
-                                                                                    <div className="flex items-center justify-between gap-2 mb-2">
-                                                                                        <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 bg-purple-50 px-2 py-0.5 rounded-md">
-                                                                                            {(assignment as any).class_name || assignment.className || 'General'}
-                                                                                        </span>
-                                                                                        <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
-                                                                                            assignment.status === 'danger' || assignment.status === 'overdue' ? 'bg-red-50 text-red-600' :
-                                                                                            assignment.status === 'warning' || assignment.status === 'due_soon' ? 'bg-amber-50 text-amber-600' :
-                                                                                            assignment.status === 'completed' || assignment.status === 'graded' ? 'bg-emerald-50 text-emerald-600' :
-                                                                                            'bg-slate-100 text-slate-600'
-                                                                                        }`}>
-                                                                                            {assignment.status || 'Assigned'}
-                                                                                        </span>
-                                                                                    </div>
-                                                                                    <h4 className="text-base font-bold text-slate-900 group-hover:text-purple-700 transition-colors line-clamp-2 mb-2">
-                                                                                        {assignment.title}
-                                                                                    </h4>
-                                                                                    {assignment.dueDate && (
-                                                                                        <p className="text-xs text-slate-500 flex items-center gap-1">
-                                                                                            <Clock size={12} />
-                                                                                            Due {new Date(assignment.dueDate).toLocaleDateString()}
-                                                                                        </p>
+                                                                        {classAssignments.map(assignment => {
+                                                                            const subStatus = (assignment as any).student_submission_status;
+                                                                            const isCompleted = subStatus === 'graded' || subStatus === 'pending' || assignment.status === 'completed' || assignment.status === 'submitted' || assignment.status === 'graded';
+                                                                            const isPending = subStatus === 'pending';
+
+                                                                            const handleCardClick = () => {
+                                                                                if (isCompleted) {
+                                                                                    toast.success("Already submitted");
+                                                                                    return;
+                                                                                }
+                                                                                navigate(`/student/play?assignmentId=${assignment.id}`);
+                                                                            };
+
+                                                                            return (
+                                                                                <div
+                                                                                    key={assignment.id}
+                                                                                    onClick={handleCardClick}
+                                                                                    className={`group relative border rounded-2xl p-5 shadow-sm transition-all flex flex-col justify-between ${
+                                                                                        isCompleted 
+                                                                                            ? 'opacity-60 bg-slate-100/60 border-slate-200/60 cursor-default' 
+                                                                                            : 'bg-white/80 border-slate-200/80 backdrop-blur-md hover:shadow-md hover:border-purple-300 cursor-pointer'
+                                                                                    }`}
+                                                                                >
+                                                                                    {isCompleted && (
+                                                                                        <div className="absolute top-3 right-3 text-emerald-500 bg-emerald-50 rounded-full p-0.5">
+                                                                                            <CheckCircle2 size={18} className="text-emerald-500" />
+                                                                                        </div>
                                                                                     )}
+                                                                                    <div>
+                                                                                        <div className="flex items-center justify-between gap-2 mb-2 pr-6">
+                                                                                            <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 bg-purple-50 px-2 py-0.5 rounded-md">
+                                                                                                {(assignment as any).class_name || assignment.className || 'General'}
+                                                                                            </span>
+                                                                                            <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                                                                                                isPending ? 'bg-amber-50 text-amber-600' :
+                                                                                                isCompleted ? 'bg-emerald-50 text-emerald-600' :
+                                                                                                assignment.status === 'danger' || assignment.status === 'overdue' ? 'bg-red-50 text-red-600' :
+                                                                                                assignment.status === 'warning' || assignment.status === 'due_soon' ? 'bg-amber-50 text-amber-600' :
+                                                                                                'bg-slate-100 text-slate-600'
+                                                                                            }`}>
+                                                                                                {isPending ? 'Pending' : isCompleted ? 'Submitted' : (assignment.status || 'Assigned')}
+                                                                                            </span>
+                                                                                        </div>
+                                                                                        <h4 className="text-base font-bold text-slate-900 group-hover:text-purple-700 transition-colors line-clamp-2 mb-2">
+                                                                                            {assignment.title}
+                                                                                        </h4>
+                                                                                        {assignment.dueDate && (
+                                                                                            <p className="text-xs text-slate-500 flex items-center gap-1">
+                                                                                                <Clock size={12} />
+                                                                                                Due {new Date(assignment.dueDate).toLocaleDateString()}
+                                                                                            </p>
+                                                                                        )}
+                                                                                    </div>
+                                                                                    <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-purple-600 group-hover:text-purple-800">
+                                                                                        <span>
+                                                                                            {isPending ? "Pending Review" : isCompleted ? "Completed ✨" : "Start Activity"}
+                                                                                        </span>
+                                                                                        {!isCompleted && (
+                                                                                            <ChevronRight size={16} className="group-hover:translate-x-1 transition-transform" />
+                                                                                        )}
+                                                                                    </div>
                                                                                 </div>
-                                                                                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-purple-600 group-hover:text-purple-800">
-                                                                                    <span>Start Activity</span>
-                                                                                    <ChevronRight size={16} className="group-hover:translate-x-1 transition-transform" />
-                                                                                </div>
-                                                                            </div>
-                                                                        ))}
+                                                                            );
+                                                                        })}
                                                                     </div>
                                                                 </div>
                                                             ))}

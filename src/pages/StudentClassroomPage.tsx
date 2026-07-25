@@ -147,28 +147,29 @@ export default function StudentClassroomPage() {
                     const res = await fetch(`/api/assignments?classId=${fetchedClass.id}&role=student`);
                     if (res.ok) {
                         const json = await res.json();
-                        if (json.success && Array.isArray(json.data)) {
-                            const apiAssignments = json.data.map((item: any) => ({
+                        const rawData = json.data || json;
+                        const actualAssignments = Array.isArray(rawData) ? rawData : (Array.isArray(json) ? json : []);
+                        const formattedAssignments: dataService.ClassroomAssignmentMock[] = actualAssignments.map((item: any) => {
+                            const itemStatus: dataService.ClassroomWorkStatus = (item.student_submission_status === 'submitted' || item.status === 'submitted' || item.status === 'completed') ? 'completed' : 'upcoming';
+                            return {
                                 id: item.id,
-                                classId: item.class_id || fetchedClass.id,
-                                className: item.class_name || fetchedClass.name,
+                                classId: item.class_id || item.classId || fetchedClass.id,
+                                className: item.class_name || item.className || fetchedClass.name,
                                 title: item.title,
-                                topic: item.subject || fetchedClass.subject || 'General',
-                                dueDate: item.due_date,
-                                status: item.student_submission_status === 'submitted' ? 'completed' : 'upcoming',
-                                statusLabel: item.student_submission_status === 'submitted' ? 'SUBMITTED' : 'ASSIGNED',
-                                submittedCount: 0,
-                                totalCount: 1,
-                                averageScore: null,
-                                needsAttention: false,
-                                studentStatus: item.student_submission_status === 'submitted' ? 'completed' : 'upcoming',
-                                questionCount: Array.isArray(item.questions) ? item.questions.length : 0,
+                                topic: item.subject || item.topic || fetchedClass.subject || 'General',
+                                dueDate: item.due_date || item.dueDate,
+                                status: itemStatus,
+                                statusLabel: itemStatus === 'completed' ? 'SUBMITTED' : 'ASSIGNED',
+                                submittedCount: item.submittedCount || 0,
+                                totalCount: item.totalCount || 1,
+                                averageScore: item.averageScore || null,
+                                needsAttention: item.needsAttention || false,
+                                studentStatus: itemStatus,
+                                questionCount: Array.isArray(item.questions) ? item.questions.length : (item.questionCount || 0),
                                 questions: item.questions,
-                            }));
-                            setAssignments(apiAssignments.length > 0 ? apiAssignments : classroomMockData.assignments);
-                        } else {
-                            setAssignments(classroomMockData.assignments);
-                        }
+                            };
+                        });
+                        setAssignments(formattedAssignments.length > 0 ? formattedAssignments : classroomMockData.assignments);
                     } else {
                         setAssignments(classroomMockData.assignments);
                     }

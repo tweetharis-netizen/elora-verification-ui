@@ -127,9 +127,10 @@ router.get('/:id', async (req, res) => {
 // POST / - Create a new assignment
 router.post('/', async (req, res) => {
     try {
-        const { teacher_id, teacherId, title, description, rubric, due_date, dueDate, class_id, classId, questions, reward_xp, rewardXp, reward_badge, rewardBadge, reward } = req.body;
+        const { teacher_id, teacherId, title, description, rubric, due_date, dueDate, class_id, classId, targetClassId, classroomId, questions, reward_xp, rewardXp, reward_badge, rewardBadge, reward } = req.body;
         const id = randomUUID();
-        const finalClassId = class_id || classId || 'General Class';
+        const classIdToSave = class_id || classId || targetClassId || classroomId || req.body.class_id || req.body.classId || null;
+        const finalClassId = classIdToSave || 'General Class';
         const finalTeacherId = teacher_id || teacherId || 'demo-teacher-id';
         const finalTitle = title || 'Untitled Assignment';
         const finalDueDate = due_date || dueDate || new Date(Date.now() + 86400000).toISOString();

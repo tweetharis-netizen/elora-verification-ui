@@ -521,10 +521,12 @@ function StatusPill({ status }: { status: string }) {
 export function AssignmentsPracticeTab({
     assignments = [],
     practices = [],
+    items,
     role = 'student',
 }: {
-    assignments: any[];
-    practices: any[];
+    assignments?: any[];
+    practices?: any[];
+    items?: any[];
     role?: 'student' | 'teacher';
 }) {
     const navigate = useNavigate();
@@ -552,9 +554,12 @@ export function AssignmentsPracticeTab({
         });
     };
 
+    const rawAssignments = Array.isArray(items) ? items : (Array.isArray(assignments) ? assignments : []);
+    const rawPractices = Array.isArray(practices) ? practices : [];
+
     const workItems = [
-        ...assignments.map((item) => ({ ...item, itemType: 'Assignment' })),
-        ...practices.map((item) => ({ ...item, itemType: 'Practice' })),
+        ...(rawAssignments || []).map((item) => ({ ...item, itemType: item.itemType || 'Assignment' })),
+        ...(rawPractices || []).map((item) => ({ ...item, itemType: item.itemType || 'Practice' })),
     ];
 
     const grouped = workItems.reduce((acc: Record<string, any[]>, item) => {

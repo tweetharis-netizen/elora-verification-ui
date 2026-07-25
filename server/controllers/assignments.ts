@@ -247,7 +247,8 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   const normalizedTasks = Array.isArray(tasks) ? tasks : [];
   const normalizedTaskObjectives = Array.isArray(taskObjectives) ? taskObjectives : [];
   const normalizedAttachments = Array.isArray(attachments) ? attachments : [];
-  const resolvedClassId = class_id || classId || targetClassId || 'General Class';
+  const classIdToSave = class_id || classId || targetClassId || req.body.classroomId || req.body.class_id || req.body.classId || null;
+  const resolvedClassId = classIdToSave || 'General Class';
   const resolvedSubject = subject || subjectName;
   const finalTeacherId = teacher_id || bodyTeacherId || (req.user && req.user.id) || 'demo-teacher-id';
   const finalTitle = title || 'Untitled Assignment';

@@ -106,6 +106,14 @@ export default function StudentGamePage() {
                         rewardBadge: json.reward_badge ?? json.rewardBadge ?? json.reward?.badge ?? '🏆',
                         questions: mappedQuestions
                     } as any;
+
+                    const statusLower = String(json.status || json.attemptStatus || json.studentStatus || '').toLowerCase();
+                    if (statusLower === 'completed' || statusLower === 'submitted' || statusLower === 'scored') {
+                        setIsFinished(true);
+                        const completedScore = json.score !== undefined ? json.score : mappedQuestions.length;
+                        setScore(completedScore);
+                        setAwardedXp(Math.round(((data as any).rewardXp || 100) * (completedScore / Math.max(1, mappedQuestions.length))));
+                    }
                 } else if (packId) {
                     data = await getGamePackById(packId);
                 } else {
@@ -117,14 +125,6 @@ export default function StudentGamePage() {
                 setDescription(data.description || '');
                 setSessionStartTime(new Date().toISOString());
                 setQuestionStartTime(Date.now());
-
-                const statusLower = String(json.status || json.attemptStatus || json.studentStatus || '').toLowerCase();
-                if (statusLower === 'completed' || statusLower === 'submitted' || statusLower === 'scored') {
-                    setIsFinished(true);
-                    const completedScore = json.score !== undefined ? json.score : mappedQuestions.length;
-                    setScore(completedScore);
-                    setAwardedXp(Math.round((data.rewardXp || 100) * (completedScore / Math.max(1, mappedQuestions.length))));
-                }
             } catch (err: any) {
                 setError(err.message || 'Failed to load game');
             } finally {

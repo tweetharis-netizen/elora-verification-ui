@@ -241,6 +241,7 @@ Student message: "${messageText}"]
   const progressPercent = status === 'finished' ? 100 : safeTotalQuestions > 0 ? (currentQuestionIndex / safeTotalQuestions) * 100 : 0;
 
   if (status === 'finished') {
+    const wrongResults = results ? results.filter((r) => !r.isCorrect) : [];
     const maxXP = xp || 100;
     const totalQ = Math.max(1, maxScore || safeTotalQuestions);
     const accuracyRatio = Math.max(0, Math.min(1, score / totalQ));

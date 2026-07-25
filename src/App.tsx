@@ -900,6 +900,7 @@ export default function App() {
               <Route path="library" element={<LibraryPage role="student" embeddedInShell />} />
               <Route path="settings" element={<SettingsPage role="student" />} />
               <Route path="docs" element={<DocsPage />} />
+              <Route path="play" element={<StudentGamePage />} />
               <Route path="play/:packId" element={<StudentGamePage />} />
               <Route path="assignments/:id" element={<StudentGamePage />} />
             </Route>

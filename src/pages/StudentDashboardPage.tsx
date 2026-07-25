@@ -1809,120 +1809,44 @@ export default function StudentDashboardPage({
                                 </div>
                             ) : activeTab === 'assignments' ? (
                                 <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700" id="assignments-section">
-                                    <div className="flex flex-col gap-6">
-                                        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-                                            <div>
-                                                <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Classroom Stream</h2>
-                                                <p className="text-[14px] text-slate-500 mt-1">Your assigned missions and activities across all classrooms.</p>
-                                            </div>
-                                        </div>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                        {assignments.map((assignment) => {
+                                            const subStatus = (assignment as any).student_submission_status;
+                                            const isCompleted = subStatus === 'graded' || subStatus === 'pending' || assignment.status === 'completed' || assignment.status === 'submitted';
 
-                                        <div className="space-y-4">
-                                            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                                                <div className="flex items-center gap-3 w-full md:max-w-md">
-                                                    <div className="flex-1">
-                                                        <AssignmentSearchBar 
-                                                            value={searchQuery}
-                                                            onChange={setSearchQuery}
-                                                        />
+                                            return (
+                                                <div 
+                                                    key={assignment.id} 
+                                                    onClick={() => !isCompleted && navigate(`/student/play/practice-general?assignmentId=${assignment.id}`)}
+                                                    className={`group relative p-6 rounded-xl border transition-all ${
+                                                        isCompleted 
+                                                            ? 'bg-gray-800/30 border-gray-700/50 opacity-60 cursor-default' 
+                                                            : 'bg-gray-900/50 border-gray-700 hover:border-purple-500/50 cursor-pointer hover:shadow-lg hover:shadow-purple-500/10'
+                                                    }`}
+                                                >
+                                                    {isCompleted && (
+                                                        <div className="absolute top-4 right-4 text-emerald-400 flex items-center gap-1.5 text-xs font-medium">
+                                                            <CheckCircle2 size={16} />
+                                                            <span>✓ Done</span>
+                                                        </div>
+                                                    )}
+                                                    <div className="flex justify-between items-start mb-4">
+                                                        <h3 className="text-lg font-semibold text-white">{assignment.title || 'Untitled Mission'}</h3>
+                                                    </div>
+                                                    <p className="text-sm text-gray-400 mb-6 line-clamp-2">
+                                                        {assignment.description || 'No briefing provided.'}
+                                                    </p>
+                                                    <div className="flex items-center justify-between mt-auto pt-4 border-t border-gray-800">
+                                                        <span className="text-xs font-medium px-2 py-1 rounded-md bg-purple-500/10 text-purple-400">
+                                                            {(assignment as any).reward_xp || (assignment as any).xp_reward || 100} XP
+                                                        </span>
+                                                        <span className="text-sm font-medium text-purple-400 group-hover:text-purple-300">
+                                                            {isCompleted ? 'Completed ✨' : 'Start Mission →'}
+                                                        </span>
                                                     </div>
                                                 </div>
-                                            </div>
-
-                                            <div className="space-y-8 pb-10">
-                                                {(() => {
-                                                    const filteredAssignments = assignments.filter(a => {
-                                                        const matchesSearch = searchQuery === '' || 
-                                                            a.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                                                            (a.className || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-                                                            ((a as any).class_name || '').toLowerCase().includes(searchQuery.toLowerCase());
-                                                        return matchesSearch;
-                                                    });
-
-                                                    if (filteredAssignments.length === 0) {
-                                                        return (
-                                                            <div className="rounded-2xl border p-12 text-center shadow-sm" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
-                                                                <div className="w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-3" style={{ backgroundColor: theme.cardBgMuted, color: theme.textMuted }}>
-                                                                    <Inbox size={28} />
-                                                                </div>
-                                                                <h3 className="text-base font-semibold" style={{ color: theme.textPrimary }}>No assignments in stream</h3>
-                                                                <p className="text-xs text-slate-500 mt-1">Your classroom stream is clear right now.</p>
-                                                            </div>
-                                                        );
-                                                    }
-
-                                                    return (
-                                                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                                            {filteredAssignments.map(assignment => {
-                                                                const subStatus = (assignment as any).student_submission_status;
-                                                                const isCompleted = subStatus === 'graded' || subStatus === 'pending' || assignment.status === 'completed' || assignment.status === 'submitted' || assignment.status === 'graded';
-                                                                const isPending = subStatus === 'pending';
-
-                                                                const handleCardClick = () => {
-                                                                    if (isCompleted) {
-                                                                        toast.success("Already submitted");
-                                                                        return;
-                                                                    }
-                                                                    const packId = (assignment as any).gamePackId || 'practice-general';
-                                                                    navigate(`/student/play/${packId}?assignmentId=${assignment.id}`);
-                                                                };
-
-                                                                return (
-                                                                    <div
-                                                                        key={assignment.id}
-                                                                        onClick={handleCardClick}
-                                                                        className={`group relative border rounded-2xl p-5 shadow-sm transition-all flex flex-col justify-between ${
-                                                                            isCompleted 
-                                                                                ? 'opacity-60 bg-slate-100/60 border-slate-200/60 cursor-default' 
-                                                                                : 'bg-white/80 border-slate-200/80 backdrop-blur-md hover:shadow-md hover:border-purple-300 cursor-pointer'
-                                                                        }`}
-                                                                    >
-                                                                        {isCompleted && (
-                                                                            <div className="absolute top-3 right-3 text-emerald-500 bg-emerald-50 rounded-full p-0.5">
-                                                                                <CheckCircle2 size={18} className="text-emerald-500" />
-                                                                            </div>
-                                                                        )}
-                                                                        <div>
-                                                                            <div className="flex items-center justify-between gap-2 mb-2 pr-6">
-                                                                                <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 bg-purple-50 px-2 py-0.5 rounded-md">
-                                                                                    {(assignment as any).class_name || assignment.className || 'General'}
-                                                                                </span>
-                                                                                <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
-                                                                                    isPending ? 'bg-amber-50 text-amber-600' :
-                                                                                    isCompleted ? 'bg-emerald-50 text-emerald-600' :
-                                                                                    assignment.status === 'danger' || assignment.status === 'overdue' ? 'bg-red-50 text-red-600' :
-                                                                                    assignment.status === 'warning' || assignment.status === 'due_soon' ? 'bg-amber-50 text-amber-600' :
-                                                                                    'bg-slate-100 text-slate-600'
-                                                                                }`}>
-                                                                                    {isPending ? 'Pending' : isCompleted ? 'Submitted' : (assignment.status || 'Assigned')}
-                                                                                </span>
-                                                                            </div>
-                                                                            <h4 className="text-base font-bold text-slate-900 group-hover:text-purple-700 transition-colors line-clamp-2 mb-2">
-                                                                                {assignment.title}
-                                                                            </h4>
-                                                                            {assignment.dueDate && (
-                                                                                <p className="text-xs text-slate-500 flex items-center gap-1">
-                                                                                    <Clock size={12} />
-                                                                                    Due {new Date(assignment.dueDate).toLocaleDateString()}
-                                                                                </p>
-                                                                            )}
-                                                                        </div>
-                                                                        <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-purple-600 group-hover:text-purple-800">
-                                                                            <span>
-                                                                                {isPending ? "Pending Review" : isCompleted ? "Completed ✨" : "Start Activity"}
-                                                                            </span>
-                                                                            {!isCompleted && (
-                                                                                <ChevronRight size={16} className="group-hover:translate-x-1 transition-transform" />
-                                                                            )}
-                                                                        </div>
-                                                                    </div>
-                                                                );
-                                                            })}
-                                                        </div>
-                                                    );
-                                                })()}
-                                            </div>
-                                        </div>
+                                            );
+                                        })}
                                     </div>
                                 </div>
                             ) : activeTab === 'classes' ? (

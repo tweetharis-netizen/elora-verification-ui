@@ -14,50 +14,309 @@ export interface GeneratedQuestion {
   reasoning?: string;
 }
 
-const DEMO_FALLBACK_QUESTIONS: GeneratedQuestion[] = [
-    {
-        id: "demo-q1",
+export function getTopicAwareFallbackQuestions(topic: string, count: number = 4): GeneratedQuestion[] {
+  const cleanTopic = (topic || 'General Practice').trim();
+  const lowerTopic = cleanTopic.toLowerCase();
+
+  const topicDictionary: Record<string, GeneratedQuestion[]> = {
+    photosynthesis: [
+      {
+        id: `fallback-photo-1-${Date.now()}`,
         type: "multiple_choice",
-        questionText: "How do valence electrons determine the chemical reactivity of alkali metals?",
+        questionText: "What is the primary energy source that drives the process of photosynthesis in green plants?",
+        question: "What is the primary energy source that drives the process of photosynthesis in green plants?",
         options: [
-            "Alkali metals have a full valence shell, making them highly unreactive.",
-            "They have a single valence electron that is easily lost to achieve a stable octet, making them highly reactive.",
-            "They share seven valence electrons with halogens, forming weak covalent bonds.",
-            "Their valence electrons are tightly bound to the nucleus, preventing reaction."
+          "Thermal energy from soil decomposition",
+          "Solar photons absorbed by chlorophyll pigments",
+          "Chemical energy released from ATP hydrolysis",
+          "Kinetic energy from water transport in xylem"
         ],
         correctOptionIndex: 1,
-        hint: "Think about the octet rule and how many electrons alkali metals need to lose or gain to achieve a stable outer shell.",
-        rubricCriteria: "Student correctly identifies that the single valence electron is easily lost, leading to high reactivity."
-    },
-    {
-        id: "demo-q2",
+        correctAnswer: "Solar photons absorbed by chlorophyll pigments",
+        hint: "Consider which pigment in chloroplasts captures electromagnetic radiation from the sun.",
+        reasoning: "Photosynthesis begins with the absorption of solar photons by chlorophyll molecules in chloroplasts, initiating light-dependent reactions.",
+        rubricCriteria: "Student correctly identifies solar photons absorbed by chlorophyll as the primary energy driving photosynthesis."
+      },
+      {
+        id: `fallback-photo-2-${Date.now()}`,
         type: "multiple_choice",
-        questionText: "Explain the role of activation energy in exothermic reactions.",
+        questionText: "During the light-dependent reactions of photosynthesis, what role does water (H2O) play?",
+        question: "During the light-dependent reactions of photosynthesis, what role does water (H2O) play?",
         options: [
-            "Activation energy is only required for endothermic reactions, not exothermic ones.",
-            "It is the minimum energy required to initiate the reaction by breaking initial bonds.",
-            "It represents the total net energy released to the surroundings.",
-            "It acts as a catalyst to speed up the rate of reaction."
+          "It acts as an electron donor through photolysis, releasing molecular oxygen as a byproduct.",
+          "It serves as a final electron acceptor in the electron transport chain.",
+          "It directly fixes carbon dioxide into 3-phosphoglycerate.",
+          "It inhibits enzyme activity when light intensity is too high."
+        ],
+        correctOptionIndex: 0,
+        correctAnswer: "It acts as an electron donor through photolysis, releasing molecular oxygen as a byproduct.",
+        hint: "Think about where the oxygen we breathe comes from during light reactions.",
+        reasoning: "Water undergoes photolysis in photosystem II, donating electrons to replace those excited by photons and releasing O2 as a byproduct.",
+        rubricCriteria: "Student explains that water acts as an electron donor via photolysis and releases oxygen."
+      },
+      {
+        id: `fallback-photo-3-${Date.now()}`,
+        type: "multiple_choice",
+        questionText: "In which specific chloroplast structure does the Calvin cycle (light-independent reactions) take place?",
+        question: "In which specific chloroplast structure does the Calvin cycle (light-independent reactions) take place?",
+        options: [
+          "The thylakoid lumen",
+          "The outer mitochondrial membrane",
+          "The chloroplast stroma",
+          "The grana membrane"
+        ],
+        correctOptionIndex: 2,
+        correctAnswer: "The chloroplast stroma",
+        hint: "This fluid-filled space surrounds the thylakoid membranes inside the chloroplast.",
+        reasoning: "The Calvin cycle enzymes, including RuBisCO, reside in the stroma, where ATP and NADPH from light reactions are used to fix carbon.",
+        rubricCriteria: "Student identifies the chloroplast stroma as the site of the Calvin cycle."
+      },
+      {
+        id: `fallback-photo-4-${Date.now()}`,
+        type: "multiple_choice",
+        questionText: "What is the primary chemical purpose of the Calvin cycle in plant cells?",
+        question: "What is the primary chemical purpose of the Calvin cycle in plant cells?",
+        options: [
+          "To generate NADPH and ATP from ADP and NADP+",
+          "To fix atmospheric carbon dioxide (CO2) into organic sugar molecules like glucose",
+          "To break down glucose molecules to generate cellular energy for respiration",
+          "To absorb green wavelengths of light for thermal regulation"
         ],
         correctOptionIndex: 1,
-        hint: "Even if a reaction ultimately releases energy, what is the initial barrier that the reactant molecules must overcome to react?",
-        rubricCriteria: "Student accurately describes activation energy as the initial energy required to start the reaction, despite the overall release of energy."
-    },
-    {
-        id: "demo-q3",
+        correctAnswer: "To fix atmospheric carbon dioxide (CO2) into organic sugar molecules like glucose",
+        hint: "Think about how plants build carbohydrate structures from gas in the air.",
+        reasoning: "The Calvin cycle uses chemical energy (ATP and NADPH) to convert inorganic CO2 into glyceraldehyde-3-phosphate (G3P), which forms glucose.",
+        rubricCriteria: "Student recognizes that the Calvin cycle fixes inorganic carbon dioxide into organic carbohydrates."
+      }
+    ],
+    fractions: [
+      {
+        id: `fallback-frac-1-${Date.now()}`,
         type: "multiple_choice",
-        questionText: "Describe the function of covalent bonds in the context of Singapore's NEWater purification process.",
+        questionText: "What is the first required step when adding or subtracting two fractions with different denominators?",
+        question: "What is the first required step when adding or subtracting two fractions with different denominators?",
         options: [
-            "Covalent bonds hold salt molecules together, allowing them to be filtered easily.",
-            "Strong covalent bonds within water molecules keep them stable during advanced filtration and reverse osmosis.",
-            "Covalent bonds form between impurities and filtration membranes, binding them.",
-            "They are broken to separate hydrogen and oxygen for chemical treatment."
+          "Multiply the numerators directly and add the denominators",
+          "Find a common denominator by identifying the least common multiple of the denominators",
+          "Invert the second fraction and change the operation to multiplication",
+          "Reduce both fractions to their simplest form before doing anything else"
         ],
         correctOptionIndex: 1,
-        hint: "NEWater involves high-pressure membrane filtration. Consider why water molecules (H2O) remain intact rather than breaking down under stress.",
-        rubricCriteria: "Student connects the strong covalent bonds in water molecules to their stability during the advanced filtration and reverse osmosis phases."
+        correctAnswer: "Find a common denominator by identifying the least common multiple of the denominators",
+        hint: "Think about why we cannot add pieces of different sizes without standardizing their sizes first.",
+        reasoning: "To combine fractional quantities with different denominators, they must first be expressed in terms of a common unit size (common denominator).",
+        rubricCriteria: "Student identifies finding a common denominator as the essential first step for adding unlike fractions."
+      },
+      {
+        id: `fallback-frac-2-${Date.now()}`,
+        type: "multiple_choice",
+        questionText: "When dividing a fraction by another fraction (e.g., 2/3 ÷ 4/5), which mathematical operation is performed?",
+        question: "When dividing a fraction by another fraction (e.g., 2/3 ÷ 4/5), which mathematical operation is performed?",
+        options: [
+          "Multiply the first fraction by the reciprocal of the second fraction",
+          "Divide the numerators and multiply the denominators",
+          "Subtract the second numerator from the first and keep the common denominator",
+          "Cross-multiply and add the products together"
+        ],
+        correctOptionIndex: 0,
+        correctAnswer: "Multiply the first fraction by the reciprocal of the second fraction",
+        hint: "Remember the standard rule for fraction division: 'Keep, Change, Flip'.",
+        reasoning: "Dividing by a number is mathematically equivalent to multiplying by its multiplicative inverse (reciprocal).",
+        rubricCriteria: "Student correctly states that dividing by a fraction requires multiplying by its reciprocal."
+      },
+      {
+        id: `fallback-frac-3-${Date.now()}`,
+        type: "multiple_choice",
+        questionText: "Which of the following fractions is strictly equivalent to 3/4?",
+        question: "Which of the following fractions is strictly equivalent to 3/4?",
+        options: [
+          "9/16",
+          "15/20",
+          "6/10",
+          "12/15"
+        ],
+        correctOptionIndex: 1,
+        correctAnswer: "15/20",
+        hint: "Multiply both the numerator and denominator of 3/4 by the same whole number.",
+        reasoning: "Multiplying numerator and denominator by 5 gives (3×5)/(4×5) = 15/20.",
+        rubricCriteria: "Student accurately identifies 15/20 as equivalent to 3/4 through proportional scaling."
+      },
+      {
+        id: `fallback-frac-4-${Date.now()}`,
+        type: "multiple_choice",
+        questionText: "How do you convert the mixed number 2 3/5 into an improper fraction?",
+        question: "How do you convert the mixed number 2 3/5 into an improper fraction?",
+        options: [
+          "Multiply 2 by 3 and add 5, keeping 5 as the denominator (11/5)",
+          "Multiply 2 by 5 and add 3, keeping 5 as the denominator (13/5)",
+          "Add 2, 3, and 5 together for the numerator over 5 (10/5)",
+          "Multiply 2 by 5 and subtract 3, keeping 5 as the denominator (7/5)"
+        ],
+        correctOptionIndex: 1,
+        correctAnswer: "Multiply 2 by 5 and add 3, keeping 5 as the denominator (13/5)",
+        hint: "Multiply the whole number by the denominator to find how many fifths are in 2 whole units, then add the remaining numerator.",
+        reasoning: "2 whole units equal 10 fifths (2×5=10). Adding the existing 3 fifths gives 13 fifths (13/5).",
+        rubricCriteria: "Student demonstrates correct conversion of a mixed number to an improper fraction."
+      }
+    ],
+    "world war": [
+      {
+        id: `fallback-ww-1-${Date.now()}`,
+        type: "multiple_choice",
+        questionText: "Which major event directly precipitated the entry of the United States into World War II?",
+        question: "Which major event directly precipitated the entry of the United States into World War II?",
+        options: [
+          "The sinking of the Lusitania by German U-boats",
+          "The surprise naval attack on Pearl Harbor on December 7, 1941",
+          "The invasion of Poland by Axis forces in September 1939",
+          "The signing of the Treaty of Versailles in 1919"
+        ],
+        correctOptionIndex: 1,
+        correctAnswer: "The surprise naval attack on Pearl Harbor on December 7, 1941",
+        hint: "Think about the military event in Hawaii in December 1941 that led President Roosevelt to declare war.",
+        reasoning: "The attack on Pearl Harbor on December 7, 1941, directly prompted the United States to declare war on Japan and enter WWII.",
+        rubricCriteria: "Student identifies the attack on Pearl Harbor as the immediate catalyst for US entry into WWII."
+      },
+      {
+        id: `fallback-ww-2-${Date.now()}`,
+        type: "multiple_choice",
+        questionText: "Which battle is widely considered the decisive turning point of the war in the Pacific theater during World War II?",
+        question: "Which battle is widely considered the decisive turning point of the war in the Pacific theater during World War II?",
+        options: [
+          "The Battle of Midway",
+          "The Battle of Iwo Jima",
+          "The Battle of Coral Sea",
+          "The Battle of Guadalcanal"
+        ],
+        correctOptionIndex: 0,
+        correctAnswer: "The Battle of Midway",
+        hint: "During this naval battle in June 1942, four Japanese aircraft carriers were sunk, halting Japanese expansion.",
+        reasoning: "The Battle of Midway in June 1942 dealt a devastating blow to the Japanese carrier fleet, permanently halting their advance in the Pacific.",
+        rubricCriteria: "Student identifies the Battle of Midway as the primary strategic turning point in the Pacific theater."
+      },
+      {
+        id: `fallback-ww-3-${Date.now()}`,
+        type: "multiple_choice",
+        questionText: "What was the primary strategic objective of the Allied D-Day invasion (Operation Overlord) on June 6, 1944?",
+        question: "What was the primary strategic objective of the Allied D-Day invasion (Operation Overlord) on June 6, 1944?",
+        options: [
+          "To capture Berlin directly from naval vessels in the Baltic Sea",
+          "To establish a major Western front in German-occupied France to liberate Western Europe",
+          "To secure North African oil fields for Allied armored divisions",
+          "To force Italy into an immediate unconditional surrender in Rome"
+        ],
+        correctOptionIndex: 1,
+        correctAnswer: "To establish a major Western front in German-occupied France to liberate Western Europe",
+        hint: "Consider why landing Allied troops on the beaches of Normandy was essential for defeating Nazi Germany.",
+        reasoning: "Operation Overlord established a crucial Western front in Normandy, forcing Germany to fight a major two-front war in Europe.",
+        rubricCriteria: "Student explains that D-Day established a Western front in France to liberate Western Europe."
+      },
+      {
+        id: `fallback-ww-4-${Date.now()}`,
+        type: "multiple_choice",
+        questionText: "How did the home front effort contribute to Allied victory during World War II?",
+        question: "How did the home front effort contribute to Allied victory during World War II?",
+        options: [
+          "By halting industrial manufacturing to preserve raw materials for post-war trade",
+          "Through mass industrial mobilization, rationing, and women entering the manufacturing workforce in record numbers",
+          "By relying exclusively on imported weapons and supplies from neutral nations",
+          "By dismantling civilian communication networks to prevent espionage"
+        ],
+        correctOptionIndex: 1,
+        correctAnswer: "Through mass industrial mobilization, rationing, and women entering the manufacturing workforce in record numbers",
+        hint: "Think about factories converting to wartime production and the symbol of 'Rosie the Riveter'.",
+        reasoning: "The total war effort on the home front mobilized millions of workers, especially women, converting factories to produce tanks, planes, and munitions.",
+        rubricCriteria: "Student describes the vital role of industrial mobilization and female workforce participation on the home front."
+      }
+    ]
+  };
+
+  // Find matching dictionary entry
+  let matchedQuestions: GeneratedQuestion[] | undefined;
+  for (const [key, questions] of Object.entries(topicDictionary)) {
+    if (lowerTopic.includes(key) || key.includes(lowerTopic)) {
+      matchedQuestions = questions;
+      break;
     }
-];
+  }
+
+  // If no dictionary match, generate dynamic high-quality topic template questions
+  const sourceQuestions = matchedQuestions || [
+    {
+      id: `fallback-dyn-1-${Date.now()}`,
+      type: "multiple_choice",
+      questionText: `What is the foundational principle and primary definition of ${cleanTopic}?`,
+      question: `What is the foundational principle and primary definition of ${cleanTopic}?`,
+      options: [
+        `${cleanTopic} refers to the core mechanisms, theoretical principles, and structured rules driving this domain.`,
+        `An obsolete hypothesis that has been largely abandoned by modern subject experts.`,
+        `A secondary peripheral phenomenon with minimal impact on overall system behavior.`,
+        `An arbitrary concept applied exclusively in isolated, theoretical simulations.`
+      ],
+      correctOptionIndex: 0,
+      correctAnswer: `${cleanTopic} refers to the core mechanisms, theoretical principles, and structured rules driving this domain.`,
+      hint: `Focus on the fundamental definition and overarching significance of ${cleanTopic}.`,
+      reasoning: `The first option accurately describes the core significance and definition of ${cleanTopic}, while the others represent common misconceptions.`,
+      rubricCriteria: `Student correctly identifies the foundational definition and significance of ${cleanTopic}.`
+    },
+    {
+      id: `fallback-dyn-2-${Date.now()}`,
+      type: "multiple_choice",
+      questionText: `When analyzing problem-solving scenarios involving ${cleanTopic}, which critical factor must be evaluated first?`,
+      question: `When analyzing problem-solving scenarios involving ${cleanTopic}, which critical factor must be evaluated first?`,
+      options: [
+        `The direct interaction and relational dependencies between key variables and system constraints.`,
+        `The assumption that external environment conditions remain entirely static and unchanging.`,
+        `The immediate elimination of all measurable empirical evidence and baseline data.`,
+        `The exclusive focus on historical anecdotes rather than analytical evidence.`
+      ],
+      correctOptionIndex: 0,
+      correctAnswer: `The direct interaction and relational dependencies between key variables and system constraints.`,
+      hint: `Think about how the key variables and constraints within ${cleanTopic} interact with one another.`,
+      reasoning: `Evaluating the interaction and relational dependencies between key variables is essential for solving problems in ${cleanTopic}.`,
+      rubricCriteria: `Student recognizes the critical relationship between variables and constraints in ${cleanTopic}.`
+    },
+    {
+      id: `fallback-dyn-3-${Date.now()}`,
+      type: "multiple_choice",
+      questionText: `In a practical application of ${cleanTopic}, what is the expected outcome when core parameters are effectively optimized?`,
+      question: `In a practical application of ${cleanTopic}, what is the expected outcome when core parameters are effectively optimized?`,
+      options: [
+        `System efficiency, analytical accuracy, and overall performance are significantly enhanced.`,
+        `The system experiences rapid destabilization, unpredictable errors, and process failure.`,
+        `No measurable change or divergence occurs in the baseline operational metrics.`,
+        `The underlying process becomes entirely random and resistant to further measurement.`
+      ],
+      correctOptionIndex: 0,
+      correctAnswer: `System efficiency, analytical accuracy, and overall performance are significantly enhanced.`,
+      hint: `Reflect on the positive performance objectives achieved by applying and optimizing ${cleanTopic}.`,
+      reasoning: `Effective optimization of parameters within ${cleanTopic} systematically enhances efficiency, accuracy, and performance.`,
+      rubricCriteria: `Student identifies the positive performance enhancements resulting from optimizing ${cleanTopic}.`
+    },
+    {
+      id: `fallback-dyn-4-${Date.now()}`,
+      type: "multiple_choice",
+      questionText: `Which of the following represents a common misconception or error regarding ${cleanTopic}?`,
+      question: `Which of the following represents a common misconception or error regarding ${cleanTopic}?`,
+      options: [
+        `That it operates arbitrarily without relying on systematic principles or evidence-based reasoning.`,
+        `That it requires rigorous analysis, logical structure, and verifiable domain knowledge.`,
+        `That its core concepts build directly upon established foundational rules.`,
+        `That it can be applied to solve complex analytical challenges within its scope.`
+      ],
+      correctOptionIndex: 0,
+      correctAnswer: `That it operates arbitrarily without relying on systematic principles or evidence-based reasoning.`,
+      hint: `Identify which statement contradicts the structured, logical, and evidence-based nature of ${cleanTopic}.`,
+      reasoning: `Assuming that ${cleanTopic} operates arbitrarily without systematic principles is a classic pedagogical misconception.`,
+      rubricCriteria: `Student distinguishes between valid analytical principles and common misconceptions regarding ${cleanTopic}.`
+    }
+  ];
+
+  return sourceQuestions.slice(0, Math.max(1, Math.min(count, sourceQuestions.length))).map((q, idx) => ({
+    ...q,
+    id: q.id || `fallback-${idx}-${Date.now()}`
+  }));
+}
 
 export async function generateAssignmentQuestions(topic: string, contextString?: string, classDescription?: string | null): Promise<GeneratedQuestion[]> {
   const systemPrompt = `You are Elora, an elite pedagogical architect.
@@ -113,27 +372,26 @@ The JSON array must contain objects where each object strictly matches this JSON
       ],
     });
 
-    // Strip markdown wrappers if the LLM hallucinated them
-    const cleanedResponse = rawResponse.replace(/^\s*```json/mi, '').replace(/```\s*$/m, '').trim();
+    let cleanedText = rawResponse.trim();
+    // Strip markdown fences
+    cleanedText = cleanedText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
+
+    // Extract bracket boundaries for JSON arrays/objects if prose exists
+    const firstBracket = cleanedText.indexOf('[');
+    const lastBracket = cleanedText.lastIndexOf(']');
+    if (firstBracket !== -1 && lastBracket !== -1) {
+      cleanedText = cleanedText.substring(firstBracket, lastBracket + 1);
+    }
     
     let parsed: any;
     try {
-      parsed = JSON.parse(cleanedResponse);
+      parsed = JSON.parse(cleanedText);
       if (!Array.isArray(parsed)) {
         throw new Error('LLM did not return an array of questions.');
       }
     } catch (error) {
-      console.warn("Failed to parse LLM JSON. Returning safe fallback.");
-      return [{
-        id: 'fallback-q1',
-        type: 'multiple_choice',
-        question: "API Key missing or generation failed. Please check server logs.",
-        questionText: "API Key missing or generation failed. Please check server logs.",
-        options: ["Option 1", "Option 2"],
-        correctOptionIndex: 0,
-        correctAnswer: "Option 1",
-        rubricCriteria: "API Key missing or generation failed. Please check server logs."
-      }];
+      console.warn("Failed to parse LLM JSON. Returning topic-aware fallback questions.");
+      return getTopicAwareFallbackQuestions(topic, 4);
     }
     
     // Ensure shape matching
@@ -154,15 +412,6 @@ The JSON array must contain objects where each object strictly matches this JSON
     if (error instanceof Error) {
         console.error('Error Message:', error.message);
     }
-    return [{
-      id: 'fallback-q1',
-      type: 'multiple_choice',
-      question: "API Key missing or generation failed. Please check server logs.",
-      questionText: "API Key missing or generation failed. Please check server logs.",
-      options: ["Option 1", "Option 2"],
-      correctOptionIndex: 0,
-      correctAnswer: "Option 1",
-      rubricCriteria: "API Key missing or generation failed. Please check server logs."
-    }];
+    return getTopicAwareFallbackQuestions(topic, 4);
   }
 }

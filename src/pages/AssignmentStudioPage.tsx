@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AssignmentCanvas } from '../components/assignments/AssignmentCanvas';
-import { generateAssignmentQuestions, type GeneratedQuestion } from '../services/assignmentGenerator';
+import { generateAssignmentQuestions, getTopicAwareFallbackQuestions, type GeneratedQuestion } from '../services/assignmentGenerator';
 import { createAssignment } from '../services/dataService';
 
 import { useDemoMode } from '../hooks/useDemoMode';
@@ -78,13 +78,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 } catch (err) {
                     console.error("Failed to generate assignment:", err);
                     if (isMounted) {
-                        setQuestions([
-                            {
-                                id: 'error-1',
-                                questionText: '⚠️ Elora encountered an error analyzing your intent. Please try tweaking your prompt in the Copilot.',
-                                rubricCriteria: 'Generation Error State'
-                            }
-                        ]);
+                        setQuestions(getTopicAwareFallbackQuestions(safeIntent, 4));
                     }
                 } finally {
                     if (isMounted) {

@@ -7,7 +7,23 @@ import type { ReferenceMention, CopilotFileAttachment, MentionedAssignment } fro
 import { retrieveRelevantMemory, storeInteraction } from './memoryVault';
 
 // DIAGNOSTIC LOG
-console.log('[DEBUG] API Key status:', typeof process !== 'undefined' ? !!process?.env?.API_KEY : !!(import.meta as any).env?.VITE_API_KEY);
+const hasAnyKey = !!(
+  (typeof process !== 'undefined' && (
+    process.env.GEMINI_API_KEY || 
+    process.env.GROQ_API_KEY || 
+    process.env.OPENROUTER_API_KEY || 
+    process.env.OPENAI_API_KEY ||
+    process.env.API_KEY
+  )) ||
+  ((import.meta as any).env && (
+    (import.meta as any).env.VITE_GEMINI_API_KEY ||
+    (import.meta as any).env.VITE_GROQ_API_KEY ||
+    (import.meta as any).env.VITE_OPENROUTER_API_KEY ||
+    (import.meta as any).env.VITE_OPENAI_API_KEY ||
+    (import.meta as any).env.VITE_API_KEY
+  ))
+);
+console.log(`[DEBUG] API Key status: ${hasAnyKey}`);
 
 const DEFAULT_USE_CASE_BY_ROLE: Record<'teacher' | 'student' | 'parent', UseCase> = {
   teacher: 'teacher_chat',

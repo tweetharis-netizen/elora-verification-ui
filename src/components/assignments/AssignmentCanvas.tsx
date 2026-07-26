@@ -231,7 +231,7 @@ User request: "${userMsg}"`;
                     } catch (e) {
                         console.warn("Failed to parse LLM JSON. Returning safe fallback.");
                         return {
-                            reply: rawText || "API Key missing or generation failed. Please check server logs.",
+                            reply: rawText || "I couldn't quite parse that update into structured questions, but I'm ready to help! Could you try rephrasing what you'd like changed?",
                             updatedQuestions: []
                         };
                     }

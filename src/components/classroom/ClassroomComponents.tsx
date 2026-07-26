@@ -435,54 +435,61 @@ export function ClassworkTab({ classroomTopicGroups, onNavigateToWork, role = 't
         role,
     });
     const themeStyles = resolveClassTheme(resolvedTheme.themeColor);
-    const iconShellClass = 'bg-teal-500/10 text-teal-600';
+    const iconShellClass = 'bg-purple-500/10 text-purple-400 border border-purple-500/20';
 
     return (
         <div>
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <h3 className="text-lg font-semibold text-slate-900 tracking-tight">Classwork</h3>
-                    <p className="text-sm text-slate-500 mt-1">Organized by topic.</p>
+                    <h3 className="text-lg font-bold text-white tracking-tight">Classwork</h3>
+                    <p className="text-sm text-gray-400 mt-1">Organized by topic.</p>
                 </div>
                 {role !== 'student' && (
-                    <button onClick={onNavigateToWork} className={`inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 border ${themeStyles.outlineBorder} ${themeStyles.outlineHoverBg} ${themeStyles.outlineText} rounded-lg text-xs font-semibold transition-colors`}>
-                        <Plus size={14} /> Create
+                    <button onClick={onNavigateToWork} className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-gray-900/80 hover:bg-gray-800 border border-gray-700/80 text-gray-200 rounded-xl text-xs font-semibold transition-all duration-200 shadow-sm hover:border-purple-500/40">
+                        <Plus size={14} className="text-purple-400" /> Create
                     </button>
                 )}
             </div>
 
             {classroomTopicGroups.length === 0 ? (
-                <div className="mt-5 bg-[#FDFBF5] border border-dashed border-[#EAE7DD] rounded-xl p-6">
-                    <p className="text-sm text-slate-600 font-medium">No classwork yet for this class.</p>
+                <div className="mt-5 bg-gray-900/40 border border-dashed border-gray-800 rounded-xl p-6 backdrop-blur-sm">
+                    <p className="text-sm text-gray-400 font-medium">No classwork yet for this class.</p>
                 </div>
             ) : (
                 <div className="mt-6 space-y-7">
                     {classroomTopicGroups.map((group: any) => (
                         <section key={group.topicId}>
-                            <div className={`flex items-baseline gap-2 border-l-4 ${themeStyles.topicBorder} pl-3`}>
-                                <h4 className="text-base font-semibold text-slate-900 tracking-tight">{group.topicName}</h4>
-                                <span className="text-xs font-medium text-slate-500">· {group.items.length} items</span>
+                            <div className="flex items-baseline gap-2 border-l-4 border-l-purple-500 pl-3">
+                                <h4 className="text-base font-bold text-white tracking-tight">{group.topicName}</h4>
+                                <span className="text-xs font-medium text-gray-400">· {group.items.length} items</span>
                             </div>
-                            <div className="mt-3 grid grid-cols-1 gap-3">
+                            <div className="mt-3 grid grid-cols-1 gap-4">
                                 {group.items.map((item: any) => {
                                     const isUrgent = hasUrgentStatus(item.status);
                                     return (
-                                        <div key={item.id} className={`bg-white border border-[#EAEAEA] rounded-xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-4 flex flex-wrap items-start justify-between gap-3 ${isUrgent ? 'border-l-4 border-l-[#9F1239]' : ''}`}>
-                                            <div className="min-w-0 flex items-start gap-3">
-                                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${iconShellClass}`}>
-                                                    <ClipboardList size={16} />
+                                        <div key={item.id} className={`bg-gray-900/60 backdrop-blur-md border border-gray-800/80 hover:border-purple-500/40 transition-all duration-200 rounded-xl p-6 group hover:shadow-lg hover:shadow-purple-500/5 ${isUrgent ? 'border-l-4 border-l-rose-500' : ''}`}>
+                                            <div className="flex flex-wrap items-start justify-between gap-3">
+                                                <div className="min-w-0 flex items-start gap-3">
+                                                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${iconShellClass}`}>
+                                                        <ClipboardList size={18} />
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                        <span className="bg-purple-500/10 text-purple-400 border border-purple-500/20 text-xs font-semibold px-2.5 py-1 rounded-full uppercase tracking-wider inline-block mb-1.5">{item.type}</span>
+                                                        <h5 className="text-lg font-bold text-white group-hover:text-purple-300 transition-colors truncate">{item.title}</h5>
+                                                    </div>
                                                 </div>
-                                                <div className="min-w-0">
-                                                    <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">{item.type}</p>
-                                                    <h5 className="mt-1 text-sm sm:text-[15px] font-semibold text-slate-900 truncate">{item.title}</h5>
+                                                <div className="flex flex-col items-end gap-1.5">
+                                                    <div className={`text-xs ${isUrgent ? 'font-semibold text-rose-400' : 'text-gray-400'}`}>{item.dueDateRaw ? `Due ${item.dueLabel}` : 'No due date'}</div>
                                                 </div>
                                             </div>
-                                            <div className="flex flex-col items-end gap-1.5">
-                                                <div className={`text-xs ${isUrgent ? 'font-semibold text-[#9F1239]' : 'text-slate-500'}`}>{item.dueDateRaw ? `Due ${item.dueLabel}` : 'No due date'}</div>
+                                            <div className="border-t border-gray-800/80 mt-4 pt-4 flex items-center justify-between text-xs text-gray-400">
                                                 <div className="flex items-center gap-2">
-                                                    <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${themeStyles.chipBg} ${themeStyles.chipText} ${themeStyles.chipBorder}`}>
-                                                        {item.type}
-                                                    </span>
+                                                    <Clock size={13} className="text-purple-400" />
+                                                    <span>{item.dueDateRaw ? `Due ${item.dueLabel}` : 'No due date'}</span>
+                                                </div>
+                                                <div className="text-purple-400 group-hover:translate-x-1 transition-transform flex items-center gap-1 font-semibold">
+                                                    <span>View Details</span>
+                                                    <ArrowRight size={14} />
                                                 </div>
                                             </div>
                                         </div>
@@ -508,14 +515,14 @@ function getStatusGroup(status: string | undefined) {
 function StatusPill({ status }: { status: string }) {
     const value = String(status).toLowerCase();
     const className = value.includes('overdue')
-        ? 'bg-rose-50 text-rose-700 border-rose-200'
+        ? 'bg-rose-500/10 text-rose-400 border-rose-500/20 shadow-[0_0_12px_rgba(244,63,94,0.15)]'
         : value.includes('due_soon') || value.includes('due soon')
-            ? 'bg-amber-50 text-amber-700 border-amber-200'
+            ? 'bg-amber-500/10 text-amber-400 border-amber-500/20 shadow-[0_0_12px_rgba(245,158,11,0.15)]'
             : value.includes('completed')
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                : 'bg-sky-50 text-sky-700 border-sky-200';
+                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20 shadow-[0_0_12px_rgba(16,185,129,0.15)]'
+                : 'bg-purple-500/10 text-purple-400 border-purple-500/20 shadow-[0_0_12px_rgba(168,85,247,0.15)]';
 
-    return <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${className}`}>{status}</span>;
+    return <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold tracking-wider uppercase ${className}`}>{status}</span>;
 }
 
 export function AssignmentsPracticeTab({
@@ -578,8 +585,8 @@ export function AssignmentsPracticeTab({
         <div className="space-y-6">
             <div className="flex items-center justify-between">
                 <div>
-                    <h3 className="text-lg font-semibold text-slate-900 tracking-tight">Assignments & Practice</h3>
-                    <p className="text-sm text-slate-500 mt-1">Unified view of classwork and practice sets.</p>
+                    <h3 className="text-lg font-bold text-white tracking-tight">Assignments & Practice</h3>
+                    <p className="text-sm text-gray-400 mt-1">Unified view of classwork and practice sets.</p>
                 </div>
             </div>
 
@@ -588,13 +595,13 @@ export function AssignmentsPracticeTab({
                 if (items.length === 0) return null;
 
                 return (
-                    <section key={section} className="space-y-3">
+                    <section key={section} className="space-y-4">
                         <div className="flex items-center gap-2">
-                            <h4 className="text-sm font-semibold uppercase tracking-wider text-slate-600">{section}</h4>
-                            <span className="text-xs text-slate-500">{items.length}</span>
+                            <h4 className="text-sm font-bold uppercase tracking-wider text-gray-400">{section}</h4>
+                            <span className="text-xs font-semibold px-2 py-0.5 bg-gray-800/80 rounded-full text-gray-300">{items.length}</span>
                         </div>
 
-                        <div className="space-y-3">
+                        <div className="space-y-4">
                             {items.map((item) => {
                                 const status = role === 'student' ? (item.studentStatus || item.status) : item.status;
                                 const dueLabel = item.dueDate
@@ -609,29 +616,29 @@ export function AssignmentsPracticeTab({
                                                 navigate(`/student/play/practice-general?assignmentId=${item.id}`);
                                             }
                                         }}
-                                        className="rounded-xl border border-[#EAEAEA] bg-white px-4 py-4 shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.07)] hover:border-slate-200 transition-all duration-200 cursor-pointer"
+                                        className="bg-gray-900/60 backdrop-blur-md border border-gray-800/80 hover:border-purple-500/40 transition-all duration-200 rounded-xl p-6 group hover:shadow-lg hover:shadow-purple-500/5 cursor-pointer"
                                     >
                                         <div className="flex items-start justify-between gap-3">
                                             <div className="min-w-0">
-                                                <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-500">{item.itemType}</p>
-                                                <h5 className="mt-1 text-sm font-semibold text-slate-900 truncate">{item.title}</h5>
-                                                <p className="mt-1 text-xs text-slate-500">{item.topic}</p>
+                                                <span className="bg-purple-500/10 text-purple-400 border border-purple-500/20 text-xs font-semibold px-2.5 py-1 rounded-full uppercase tracking-wider inline-block mb-1.5">{item.itemType}</span>
+                                                <h5 className="text-lg font-bold text-white group-hover:text-purple-300 transition-colors truncate">{item.title}</h5>
+                                                <p className="mt-0.5 text-xs text-gray-400">{item.topic}</p>
                                             </div>
-                                            <div className="flex flex-col items-end gap-2 shrink-0">
+                                            <div className="flex flex-col items-end gap-2 shrink-0" onClick={(e) => { if (role === 'teacher') e.stopPropagation(); }}>
                                                 <StatusPill status={status} />
                                                 {role === 'teacher' && (
                                                     <button 
                                                         onClick={() => handleRemind(item.id)}
                                                         disabled={remindingStatus[item.id] === 'loading' || remindingStatus[item.id] === 'success'}
-                                                        className={`text-xs font-semibold px-2.5 py-1.5 rounded-md transition-all flex items-center gap-1.5 border ${
+                                                        className={`text-xs font-semibold px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 border ${
                                                             remindingStatus[item.id] === 'success'
-                                                                ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
-                                                                : 'bg-transparent text-teal-600 border-transparent hover:bg-teal-50 hover:border-teal-100 disabled:opacity-50'
+                                                                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30 shadow-sm'
+                                                                : 'bg-purple-500/10 text-purple-400 border-purple-500/20 hover:bg-purple-500/20 hover:border-purple-500/40 disabled:opacity-50'
                                                         }`}
                                                     >
                                                         {remindingStatus[item.id] === 'loading' ? (
                                                             <>
-                                                                <div className="w-3.5 h-3.5 border-2 border-teal-600 border-t-transparent rounded-full animate-spin shrink-0" />
+                                                                <div className="w-3.5 h-3.5 border-2 border-purple-400 border-t-transparent rounded-full animate-spin shrink-0" />
                                                                 Sending...
                                                             </>
                                                         ) : remindingStatus[item.id] === 'success' ? (
@@ -648,26 +655,32 @@ export function AssignmentsPracticeTab({
                                             </div>
                                         </div>
 
-                                        <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600">
-                                            <div className="flex items-center gap-1.5"><Clock size={13} /> Due {dueLabel}</div>
-                                            {role === 'teacher' ? (
-                                                <>
-                                                    <div className="font-medium">Submitted {item.submittedCount}/{item.totalCount}</div>
-                                                    <div className="font-medium">Avg score {item.averageScore ?? '--'}%</div>
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <div className="font-medium">Your score {item.studentScore ?? '--'}%</div>
-                                                    <div className="font-medium">{item.questionCount ? `${item.questionCount} questions` : item.statusLabel}</div>
-                                                </>
-                                            )}
-                                        </div>
-
                                         {item.needsAttention && (
-                                            <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700">
+                                            <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1 text-xs font-semibold text-rose-400 shadow-sm">
                                                 <AlertCircle size={12} /> Needs attention
                                             </div>
                                         )}
+
+                                        <div className="border-t border-gray-800/80 mt-4 pt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-gray-400">
+                                            <div className="flex flex-wrap items-center gap-4">
+                                                <div className="flex items-center gap-1.5 font-medium"><Clock size={13} className="text-purple-400" /> Due {dueLabel}</div>
+                                                {role === 'teacher' ? (
+                                                    <>
+                                                        <div className="font-medium text-gray-300">Submitted {item.submittedCount}/{item.totalCount}</div>
+                                                        <div className="font-medium text-gray-300">Avg score {item.averageScore ?? '--'}%</div>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <div className="font-medium text-gray-300">Your score {item.studentScore ?? '--'}%</div>
+                                                        <div className="font-medium text-gray-300">{item.questionCount ? `${item.questionCount} questions` : item.statusLabel}</div>
+                                                    </>
+                                                )}
+                                            </div>
+                                            <div className="text-purple-400 group-hover:translate-x-1 transition-transform flex items-center gap-1 font-semibold">
+                                                <span>{role === 'student' ? 'Start Mission' : 'View Details'}</span>
+                                                <ArrowRight size={14} />
+                                            </div>
+                                        </div>
                                     </article>
                                 );
                             })}
@@ -677,8 +690,8 @@ export function AssignmentsPracticeTab({
             })}
 
             {workItems.length === 0 && (
-                <div className="rounded-xl border border-dashed border-[#EAE7DD] bg-[#FDFBF5] p-6 text-center">
-                    <p className="text-sm font-medium text-slate-700">No assignments or practice items yet.</p>
+                <div className="rounded-xl border border-dashed border-gray-800 bg-gray-900/40 p-6 text-center backdrop-blur-sm">
+                    <p className="text-sm font-medium text-gray-400">No assignments or practice items yet.</p>
                 </div>
             )}
         </div>
@@ -696,70 +709,88 @@ export function PeopleTab({ currentClass, role = 'teacher', themeColor, themeAcc
     const themeStyles = resolveClassTheme(resolvedTheme.themeColor);
     const students = currentClass?.students || mockStudents; // Fallback to mock data if empty
     return (
-        <div>
-            <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold text-slate-900 tracking-tight">People</h3>
-                <span className="text-sm font-medium text-slate-500">{students?.length || 0} students</span>
+        <div className="space-y-8">
+            <div className="flex items-center justify-between">
+                <h3 className="text-lg font-bold text-white tracking-tight">People</h3>
+                <span className="text-xs font-semibold px-3 py-1 bg-gray-800/80 border border-gray-700/50 rounded-full text-gray-300 font-mono uppercase tracking-wider">{students?.length || 0} students</span>
             </div>
             
-            <div className="bg-white border border-[#EAE7DD] rounded-2xl overflow-hidden shadow-sm">
-                <div className="border-b border-[#EAE7DD] bg-slate-50 px-5 py-3">
-                    <h4 className="text-sm font-semibold text-slate-700">Teachers</h4>
+            <section className="space-y-3">
+                <div className="flex items-center gap-2 border-b border-gray-800/80 pb-2">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 font-mono">Teachers</h4>
+                    <span className="text-[10px] font-mono text-gray-500">· 1</span>
                 </div>
-                <div className="px-5 py-4">
-                    <div className="flex items-center gap-3 w-full">
-                        {role !== 'student' ? (
-                            <>
-                                <div className={`w-10 h-10 rounded-full ${themeStyles.chipBg} border ${themeStyles.chipBorder} flex items-center justify-center shrink-0`}>
-                                    <span className={`font-semibold ${themeStyles.chipText}`}>ME</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                    <div className="bg-gray-900/60 backdrop-blur-md border border-gray-800/80 hover:border-purple-500/40 transition-all duration-200 rounded-xl p-4 flex items-center justify-between gap-3 group hover:shadow-lg hover:shadow-purple-500/5">
+                        <div className="flex items-center gap-3 min-w-0">
+                            <div className="p-0.5 rounded-full bg-gradient-to-tr from-purple-500 to-indigo-500 shrink-0">
+                                <div className="w-10 h-10 rounded-full bg-gray-900 flex items-center justify-center text-white font-bold text-xs tracking-wider">
+                                    {role !== 'student' ? 'ME' : 'TE'}
                                 </div>
-                                <span className="font-semibold text-slate-900">Mr. T. Explorer</span>
-                            </>
-                        ) : (
-                            <>
-                                <div className={`w-10 h-10 rounded-full ${themeStyles.chipBg} border ${themeStyles.chipBorder} flex items-center justify-center shrink-0`}>
-                                    <User className={`${themeStyles.chipText} w-5 h-5`} />
-                                </div>
-                                <span className="font-semibold text-slate-900">Mr. T. Explorer</span>
-                            </>
-                        )}
-                    </div>
-                </div>
-            </div>
-
-            <div className="mt-6 bg-white border border-[#EAE7DD] rounded-2xl overflow-hidden shadow-sm">
-                <div className="border-b border-[#EAE7DD] bg-slate-50 px-5 py-3 flex items-center justify-between">
-                    <h4 className="text-sm font-semibold text-slate-700">Classmates</h4>
-                </div>
-                <div className="divide-y divide-[#EAE7DD]">
-                    {students?.map((student: any) => (
-                        <div key={student.id} className="flex items-center justify-between px-5 py-3 hover:bg-slate-50 transition-colors group">
-                            <div className="flex items-center gap-3">
-                                <div className="w-9 h-9 rounded-full bg-slate-200 shrink-0"></div>
-                                <span className="font-medium text-slate-800">{student.name} {role === 'student' && student.id === 'demo-student-jordan' && "(You)"}</span>
                             </div>
-                            <div className="flex items-center gap-2 text-[11px]">
-                                {student.participationLevel && (
-                                    <span className={`inline-flex rounded-full border px-2 py-0.5 font-semibold ${
-                                        student.participationLevel === 'high'
-                                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                                            : student.participationLevel === 'medium'
-                                                ? 'border-amber-200 bg-amber-50 text-amber-700'
-                                                : 'border-slate-200 bg-slate-100 text-slate-700'
-                                    }`}>
-                                        {student.participationLevel} participation
-                                    </span>
-                                )}
-                                {student.riskFlag && (
-                                    <span className="inline-flex rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 font-semibold text-rose-700">
-                                        at risk
-                                    </span>
-                                )}
+                            <div className="min-w-0">
+                                <span className="font-bold text-white truncate block group-hover:text-purple-300 transition-colors">Mr. T. Explorer</span>
+                                <span className="text-[11px] text-gray-400 truncate block">Lead Instructor</span>
                             </div>
                         </div>
-                    ))}
+                        <span className="bg-gray-800/80 text-gray-300 border border-gray-700/50 text-[10px] font-mono uppercase tracking-widest px-2 py-0.5 rounded shrink-0">Teacher</span>
+                    </div>
                 </div>
-            </div>
+            </section>
+
+            <section className="space-y-3">
+                <div className="flex items-center justify-between border-b border-gray-800/80 pb-2">
+                    <div className="flex items-center gap-2">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 font-mono">Classmates</h4>
+                        <span className="text-[10px] font-mono text-gray-500">· {students?.length || 0}</span>
+                    </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                    {students?.map((student: any) => {
+                        const initials = student.name ? student.name.split(' ').map((n: string) => n[0]).slice(0, 2).join('').toUpperCase() : 'ST';
+                        return (
+                            <div key={student.id} className="bg-gray-900/60 backdrop-blur-md border border-gray-800/80 hover:border-purple-500/40 transition-all duration-200 rounded-xl p-4 flex flex-col justify-between gap-3 group hover:shadow-lg hover:shadow-purple-500/5">
+                                <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-3 min-w-0">
+                                        <div className="p-0.5 rounded-full bg-gradient-to-tr from-purple-500 to-indigo-500 shrink-0">
+                                            <div className="w-10 h-10 rounded-full bg-gray-900 flex items-center justify-center text-white font-bold text-xs tracking-wider">
+                                                {initials}
+                                            </div>
+                                        </div>
+                                        <div className="min-w-0">
+                                            <span className="font-bold text-white truncate block group-hover:text-purple-300 transition-colors">
+                                                {student.name} {role === 'student' && student.id === 'demo-student-jordan' && "(You)"}
+                                            </span>
+                                            <span className="text-[11px] text-gray-400 truncate block">Student</span>
+                                        </div>
+                                    </div>
+                                    <span className="bg-gray-800/80 text-gray-300 border border-gray-700/50 text-[10px] font-mono uppercase tracking-widest px-2 py-0.5 rounded shrink-0">Member</span>
+                                </div>
+                                {(student.participationLevel || student.riskFlag) && (
+                                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-gray-800/50">
+                                        {student.participationLevel && (
+                                            <span className={`inline-flex rounded text-[10px] font-mono uppercase tracking-widest px-2 py-0.5 ${
+                                                student.participationLevel === 'high'
+                                                    ? 'border border-emerald-500/20 bg-emerald-500/10 text-emerald-400'
+                                                    : student.participationLevel === 'medium'
+                                                        ? 'border border-amber-500/20 bg-amber-500/10 text-amber-400'
+                                                        : 'border border-gray-700/50 bg-gray-800/80 text-gray-400'
+                                            }`}>
+                                                {student.participationLevel}
+                                            </span>
+                                        )}
+                                        {student.riskFlag && (
+                                            <span className="inline-flex rounded border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[10px] font-mono uppercase tracking-widest text-rose-400">
+                                                at risk
+                                            </span>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
+            </section>
         </div>
     );
 }
@@ -771,7 +802,7 @@ export function GradesTab({ currentClass, role = 'teacher', themeColor, subject 
     });
     const students = currentClass?.students || mockStudents;
     const assignments = [
-        { id: 'a1', title: 'Fractions Quiz', score: '--', status: 'Graded' },
+        { id: 'a1', title: 'Fractions Quiz', score: '88%', status: 'Graded' },
         { id: 'a2', title: 'Algebra Homework', score: 'Pending', status: 'Submitted' },
         { id: 'a3', title: 'Geometry Intro', score: '--', status: 'Missing' }
     ];
@@ -779,27 +810,42 @@ export function GradesTab({ currentClass, role = 'teacher', themeColor, subject 
     if (role === 'student') {
         return (
             <div className="flex flex-col gap-6">
-                <div className="flex flex-wrap items-baseline gap-3">
-                    <h3 className="text-lg font-semibold text-slate-900 tracking-tight">Your Grades</h3>
-                    <span className="text-sm font-medium text-slate-500">Overall: --</span>
+                <div className="flex flex-wrap items-baseline justify-between gap-3">
+                    <h3 className="text-lg font-bold text-white tracking-tight">Your Grades & Telemetry</h3>
+                    <span className="text-xs font-mono uppercase tracking-wider text-purple-400 bg-purple-500/10 border border-purple-500/20 px-3 py-1 rounded-full">Overall: 88%</span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="bg-gray-900/40 border border-gray-800 rounded-xl p-5 backdrop-blur-sm">
+                        <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider font-mono">Overall Average</p>
+                        <p className="text-2xl font-bold mt-1 bg-clip-text text-transparent bg-gradient-to-r from-purple-400 to-indigo-400">88%</p>
+                    </div>
+                    <div className="bg-gray-900/40 border border-gray-800 rounded-xl p-5 backdrop-blur-sm">
+                        <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider font-mono">Completed Missions</p>
+                        <p className="text-2xl font-bold mt-1 bg-clip-text text-transparent bg-gradient-to-r from-purple-400 to-indigo-400">12 / 14</p>
+                    </div>
+                    <div className="bg-gray-900/40 border border-gray-800 rounded-xl p-5 backdrop-blur-sm">
+                        <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider font-mono">Telemetry Status</p>
+                        <p className="text-2xl font-bold mt-1 bg-clip-text text-transparent bg-gradient-to-r from-emerald-400 to-teal-400">Optimal</p>
+                    </div>
                 </div>
                 
-                <div className="bg-white border border-slate-200 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden">
-                    <div className="divide-y divide-slate-100">
+                <div className="bg-gray-900/60 backdrop-blur-md border border-gray-800/80 rounded-2xl shadow-lg overflow-hidden">
+                    <div className="divide-y divide-gray-800/50">
                         {assignments.map(a => (
-                            <div key={a.id} className="flex flex-wrap items-center justify-between p-4 hover:bg-slate-50 transition-colors">
-                                <div className="flex flex-col gap-1">
-                                    <span className="font-semibold text-slate-800">{a.title}</span>
-                                    <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full w-fit ${
-                                        a.status === 'Missing' ? 'bg-rose-50 text-[#9F1239]' :
-                                        a.status === 'Submitted' ? 'bg-blue-50 text-blue-700' :
-                                        'bg-slate-100 text-slate-700'
+                            <div key={a.id} className="flex flex-wrap items-center justify-between p-5 hover:bg-gray-800/30 transition-colors group">
+                                <div className="flex flex-col gap-1.5">
+                                    <span className="font-bold text-white group-hover:text-purple-300 transition-colors">{a.title}</span>
+                                    <span className={`text-[10px] font-mono uppercase tracking-widest px-2.5 py-0.5 rounded-full w-fit border ${
+                                        a.status === 'Missing' ? 'bg-rose-500/10 text-rose-400 border-rose-500/20' :
+                                        a.status === 'Submitted' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' :
+                                        'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
                                     }`}>
                                         {a.status}
                                     </span>
                                 </div>
                                 <div className="text-right">
-                                    <span className="text-lg font-semibold text-slate-900 tabular-nums">{a.score}</span>
+                                    <span className={`text-lg font-bold tabular-nums font-mono ${a.score !== '--' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-3 py-1 rounded-full text-sm' : 'text-gray-500'}`}>{a.score}</span>
                                 </div>
                             </div>
                         ))}
@@ -810,25 +856,60 @@ export function GradesTab({ currentClass, role = 'teacher', themeColor, subject 
     }
 
     return (
-        <div className="flex flex-col gap-4">
-            <h3 className="text-lg font-semibold text-slate-900 tracking-tight">Grades</h3>
-            <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-x-auto">
+        <div className="flex flex-col gap-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+                <h3 className="text-lg font-bold text-white tracking-tight">Classroom Gradebook & Telemetry</h3>
+                <span className="text-xs font-mono uppercase tracking-wider text-purple-400 bg-purple-500/10 border border-purple-500/20 px-3 py-1 rounded-full">Live Sync Active</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="bg-gray-900/40 border border-gray-800 rounded-xl p-5 backdrop-blur-sm">
+                    <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider font-mono">Class Average</p>
+                    <p className="text-2xl font-bold mt-1 bg-clip-text text-transparent bg-gradient-to-r from-purple-400 to-indigo-400">74%</p>
+                </div>
+                <div className="bg-gray-900/40 border border-gray-800 rounded-xl p-5 backdrop-blur-sm">
+                    <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider font-mono">Active Learners</p>
+                    <p className="text-2xl font-bold mt-1 bg-clip-text text-transparent bg-gradient-to-r from-purple-400 to-indigo-400">{students?.length || 0}</p>
+                </div>
+                <div className="bg-gray-900/40 border border-gray-800 rounded-xl p-5 backdrop-blur-sm">
+                    <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider font-mono">Submission Rate</p>
+                    <p className="text-2xl font-bold mt-1 bg-clip-text text-transparent bg-gradient-to-r from-emerald-400 to-teal-400">92%</p>
+                </div>
+            </div>
+
+            <div className="bg-gray-900/60 backdrop-blur-md border border-gray-800/80 rounded-2xl shadow-lg overflow-x-auto">
                 <table className="w-full text-left border-collapse min-w-[600px]">
                     <thead>
-                        <tr className={`border-b ${themeStyles.gradesBorder} bg-slate-50/50`}>
-                            <th className="py-4 px-5 text-sm font-semibold text-slate-700">Student</th>
+                        <tr>
+                            <th className="text-xs font-semibold text-gray-400 uppercase tracking-wider bg-gray-900/80 px-5 py-3.5 border-b border-gray-800 font-mono">Student</th>
                             {assignments.map(a => (
-                                <th key={a.id} className="py-4 px-5 text-sm font-semibold text-slate-700">{a.title}</th>
+                                <th key={a.id} className="text-xs font-semibold text-gray-400 uppercase tracking-wider bg-gray-900/80 px-5 py-3.5 border-b border-gray-800 font-mono">{a.title}</th>
                             ))}
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-gray-800/50">
                         {students?.map((s: any) => (
-                            <tr key={s.id} className="hover:bg-slate-50">
-                                <td className="py-3 px-5 font-semibold text-slate-800">{s.name}</td>
-                                {assignments.map(a => (
-                                    <td key={a.id} className="py-3 px-5 text-sm">--</td>
-                                ))}
+                            <tr key={s.id} className="hover:bg-gray-800/30 transition-colors group">
+                                <td className="py-4 px-5 font-bold text-white group-hover:text-purple-300 transition-colors">{s.name}</td>
+                                {assignments.map((a, idx) => {
+                                    const displayScore = idx === 0 ? (s.score || '--') : idx === 1 ? 'Submitted' : '--';
+                                    const isScore = displayScore.includes('%');
+                                    return (
+                                        <td key={a.id} className="py-4 px-5">
+                                            {isScore ? (
+                                                <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2.5 py-1 rounded-full text-xs font-semibold font-mono inline-block">
+                                                    {displayScore}
+                                                </span>
+                                            ) : displayScore === 'Submitted' ? (
+                                                <span className="bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2.5 py-1 rounded-full text-xs font-semibold font-mono inline-block">
+                                                    {displayScore}
+                                                </span>
+                                            ) : (
+                                                <span className="text-gray-600 font-mono text-sm">--</span>
+                                            )}
+                                        </td>
+                                    );
+                                })}
                             </tr>
                         ))}
                     </tbody>

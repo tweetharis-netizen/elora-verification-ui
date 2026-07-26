@@ -144,12 +144,16 @@ export default function StudentClassroomPage() {
                 setPeople(classroomMockData.people);
 
                 try {
-                    const res = await fetch(`/api/assignments?classId=${fetchedClass.id}&role=student`);
+                    const res = await fetch(`/api/assignments?role=student`);
                     if (res.ok) {
                         const json = await res.json();
                         const rawData = json.data || json;
-                        const actualAssignments = Array.isArray(rawData) ? rawData : (Array.isArray(json) ? json : []);
-                        const formattedAssignments: dataService.ClassroomAssignmentMock[] = actualAssignments.map((item: any) => {
+                        const allAssignments = Array.isArray(rawData) ? rawData : (Array.isArray(json) ? json : []);
+                        // Force client-side filtering to guarantee accuracy
+                        const thisClassAssignments = allAssignments.filter((a: any) =>
+                            a.class_id === fetchedClass.id || a.classId === fetchedClass.id
+                        );
+                        const formattedAssignments: dataService.ClassroomAssignmentMock[] = thisClassAssignments.map((item: any) => {
                             const itemStatus: dataService.ClassroomWorkStatus = (item.student_submission_status === 'submitted' || item.status === 'submitted' || item.status === 'completed') ? 'completed' : 'upcoming';
                             return {
                                 id: item.id,

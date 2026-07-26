@@ -415,31 +415,42 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       }
     });
   } catch (error) {
-    if (error instanceof LLMTemporarilyUnavailableError) {
-      console.error('[llm-route] provider temporarily unavailable', {
-        useCase: rawUseCase,
-        role,
-        userId: resolvedUserId ?? null,
-        details: error.details,
-      });
-
-      const fallbackContent = buildDegradedModeContent({
-        useCase: rawUseCase as UseCase,
-        role,
-        userMessage: extractLastUserMessage(messages),
-      });
-
-      res.status(200).json({ content: fallbackContent });
-      return;
-    }
-
-    console.error('[llm-route] request failed', {
+    console.error('[llm-route] LLM execution error or timeout', {
       useCase: rawUseCase,
       role,
       userId: resolvedUserId ?? null,
       error,
     });
 
-    res.status(500).json({ error: 'Elora Copilot is temporarily unavailable.' });
+    const fallbackContent = buildDegradedModeContent({
+      useCase: rawUseCase as UseCase,
+      role,
+      userMessage: extractLastUserMessage(messages),
+    });
+
+    const isStream = req.body?.stream === true;
+    if (isStream) {
+      try {
+        if (!res.headersSent) {
+          res.setHeader('Content-Type', 'text/event-stream');
+          res.setHeader('Cache-Control', 'no-cache');
+          res.setHeader('Connection', 'keep-alive');
+        }
+        res.write(`data: ${JSON.stringify({ chunk: fallbackContent })}\n\n`);
+        res.write(`data: ${JSON.stringify({ final: true, cognitive_telemetry: {} })}\n\n`);
+        res.write('data: [DONE]\n\n');
+        res.end();
+        return;
+      } catch (streamErr) {
+        console.error('[llm-route] Error writing fallback to stream', streamErr);
+        return;
+      }
+    }
+
+    res.status(200).json({
+      content: fallbackContent,
+      reviewUsed: false,
+      cognitive_telemetry: {},
+    });
   }
 };

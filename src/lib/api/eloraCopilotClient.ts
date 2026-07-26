@@ -112,76 +112,89 @@ export async function callEloraCopilot(params: {
     let accumulatedText = '';
     let buffer = '';
 
-    while (true) {
-      let done: boolean = false;
-      let value: Uint8Array | undefined;
-      try {
-        // 45-second per-chunk deadline prevents the stream from hanging
-        // indefinitely if the LLM generator stalls mid-response.
-        const CHUNK_TIMEOUT_MS = 45_000;
-        const result = await Promise.race([
-          reader.read(),
-          new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error('CHUNK_TIMEOUT')), CHUNK_TIMEOUT_MS)
-          ),
-        ]) as ReadableStreamReadResult<Uint8Array>;
-        done = result.done;
-        value = result.value;
-      } catch (err: any) {
-        if (err?.name === 'AbortError') throw err;
-        if (err?.message === 'CHUNK_TIMEOUT') {
-          reader.cancel();
-          throw new Error('Elora took too long to respond. The connection timed out. Please try again.');
-        }
-        throw new Error('Sorry, I hit a snag. Please try again.');
-      }
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      // Split on single newlines so a JSON payload split across two TCP
-      // chunks is carried forward in `buffer` instead of being silently dropped.
-      const lines = buffer.split('\n');
-      buffer = lines.pop() ?? '';
-
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed.startsWith('data: ')) continue;
-        const dataStr = trimmed.slice(6).trim();
-        
-        if (dataStr === '[DONE]') {
-          return accumulatedText;
-        }
-
-        let cleanText = dataStr.replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();
-
+    try {
+      while (true) {
+        let done: boolean = false;
+        let value: Uint8Array | undefined;
         try {
-          const parsed = JSON.parse(cleanText);
-          const textChunk = parsed.primaryResponse || parsed.chunk || parsed.content || parsed.text || '';
+          // 45-second per-chunk deadline prevents the stream from hanging
+          // indefinitely if the LLM generator stalls mid-response.
+          const CHUNK_TIMEOUT_MS = 45_000;
+          const result = await Promise.race([
+            reader.read(),
+            new Promise<never>((_, reject) =>
+              setTimeout(() => reject(new Error('CHUNK_TIMEOUT')), CHUNK_TIMEOUT_MS)
+            ),
+          ]) as ReadableStreamReadResult<Uint8Array>;
+          done = result.done;
+          value = result.value;
+        } catch (err: any) {
+          if (err?.name === 'AbortError') throw err;
+          if (err?.message === 'CHUNK_TIMEOUT') {
+            reader.cancel();
+            throw new Error('Elora took too long to respond. The connection timed out. Please try again.');
+          }
+          throw new Error('Sorry, I hit a snag. Please try again.');
+        }
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        // Split on single newlines so a JSON payload split across two TCP
+        // chunks is carried forward in `buffer` instead of being silently dropped.
+        const lines = buffer.split('\n');
+        buffer = lines.pop() ?? '';
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith('data: ')) continue;
+          const dataStr = trimmed.slice(6).trim();
           
-          if (textChunk && typeof textChunk === 'string') {
-            accumulatedText += textChunk;
-            if (params.onChunk) {
-              params.onChunk(textChunk);
-            }
+          if (dataStr === '[DONE]') {
+            return accumulatedText;
           }
 
-          if (parsed.final && parsed.cognitive_telemetry && params.onTelemetry) {
-            params.onTelemetry(parsed.cognitive_telemetry);
-          }
-        } catch (e) {
-          // FALLBACK: If JSON fails to parse (e.g. mid-stream or broken format),
-          // do NOT blank the UI. Output the raw text as the primary response.
-          if (cleanText && cleanText !== '[DONE]') {
-            accumulatedText += cleanText;
-            if (params.onChunk) {
-              params.onChunk(cleanText);
+          let cleanText = dataStr.replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();
+
+          try {
+            const parsed = JSON.parse(cleanText);
+            const textChunk = parsed.primaryResponse || parsed.chunk || parsed.content || parsed.text || '';
+            
+            if (textChunk && typeof textChunk === 'string') {
+              accumulatedText += textChunk;
+              if (params.onChunk) {
+                params.onChunk(textChunk);
+              }
+            }
+
+            if (parsed.final && parsed.cognitive_telemetry && params.onTelemetry) {
+              params.onTelemetry(parsed.cognitive_telemetry);
+            }
+          } catch (e) {
+            // FALLBACK: If JSON fails to parse (e.g. mid-stream or broken format),
+            // do NOT blank the UI. Output the raw text as the primary response.
+            if (cleanText && cleanText !== '[DONE]') {
+              accumulatedText += cleanText;
+              if (params.onChunk) {
+                params.onChunk(cleanText);
+              }
             }
           }
         }
       }
+      
+      return accumulatedText;
+    } catch (streamErr: any) {
+      if (streamErr?.name === 'AbortError') throw streamErr;
+      if (accumulatedText.trim().length > 0) {
+        const errorMsg = "\n\n[Connection interrupted. Please try again.]";
+        accumulatedText += errorMsg;
+        if (params.onChunk) {
+          params.onChunk(errorMsg);
+        }
+        return accumulatedText;
+      }
+      throw streamErr;
     }
-    
-    return accumulatedText;
   }
 
   const data = await response.json().catch(() => ({}));

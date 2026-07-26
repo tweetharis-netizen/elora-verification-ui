@@ -28,7 +28,7 @@ export type EloraLlmCallOptions = {
   classId?: string;
 };
 
-type EloraLlmProvider = 'openai' | 'openrouter' | 'gemini' | 'mock';
+type EloraLlmProvider = 'openai' | 'openrouter' | 'gemini' | 'groq' | 'mock';
 type RealEloraLlmProvider = Exclude<EloraLlmProvider, 'mock'>;
 
 type AgentModelDefaults = {
@@ -89,6 +89,7 @@ const toRealProvider = (value: string): RealEloraLlmProvider | undefined => {
   if (value === 'openai') return 'openai';
   if (value === 'openrouter') return 'openrouter';
   if (value === 'gemini') return 'gemini';
+  if (value === 'groq') return 'groq';
   return undefined;
 };
 
@@ -137,6 +138,53 @@ const resolveModel = ({
   return readModelEnv(['ELORA_LLM_MODEL_ASSIGNMENT_QUALITY', 'ELORA_LLM_MODEL']);
 };
 
+const resolveModelForProvider = (
+  provider: RealEloraLlmProvider,
+  agentName: EloraAgentName,
+  complexity?: 'fast' | 'reasoning',
+): string => {
+  const configuredModel = resolveModel({ agentName, complexity });
+
+  if (provider === 'gemini') {
+    if (configuredModel && configuredModel.toLowerCase().includes('gemini')) {
+      return configuredModel;
+    }
+    return process.env.ELORA_GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
+  }
+
+  if (provider === 'groq') {
+    if (
+      configuredModel &&
+      (configuredModel.toLowerCase().includes('llama') ||
+        configuredModel.toLowerCase().includes('mixtral') ||
+        configuredModel.toLowerCase().includes('gemma'))
+    ) {
+      return configuredModel;
+    }
+    return (
+      process.env.ELORA_GROQ_MODEL?.trim() ||
+      (complexity === 'reasoning' ? 'llama-3.3-70b-versatile' : 'llama-3.1-8b-instant')
+    );
+  }
+
+  if (provider === 'openrouter') {
+    if (configuredModel && configuredModel.includes('/')) {
+      return configuredModel;
+    }
+    return process.env.ELORA_OPENROUTER_MODEL?.trim() || 'openai/gpt-4.1-mini';
+  }
+
+  if (
+    configuredModel &&
+    (configuredModel.toLowerCase().includes('gpt') ||
+      configuredModel.toLowerCase().includes('o1') ||
+      configuredModel.toLowerCase().includes('o3'))
+  ) {
+    return configuredModel;
+  }
+  return process.env.ELORA_OPENAI_MODEL?.trim() || 'gpt-4o-mini';
+};
+
 const resolveApiKey = (provider: RealEloraLlmProvider): string => {
   const common = process.env.ELORA_LLM_API_KEY?.trim();
   if (common) return common;
@@ -159,6 +207,15 @@ const resolveApiKey = (provider: RealEloraLlmProvider): string => {
     );
   }
 
+  if (provider === 'groq') {
+    return (
+      process.env.GROQ_API_KEY?.trim() ||
+      process.env.ELORA_GROQ_API_KEY?.trim() ||
+      process.env.ELORA_LLM_GROQ_API_KEY?.trim() ||
+      ''
+    );
+  }
+
   return (
     process.env.GEMINI_API_KEY?.trim() ||
     process.env.ELORA_GEMINI_API_KEY?.trim() ||
@@ -167,11 +224,13 @@ const resolveApiKey = (provider: RealEloraLlmProvider): string => {
   );
 };
 
-const resolveOpenAiCompatibleBaseUrl = (provider: 'openai' | 'openrouter'): string => {
+const resolveOpenAiCompatibleBaseUrl = (provider: 'openai' | 'openrouter' | 'groq'): string => {
   const customBaseUrl = process.env.ELORA_LLM_BASE_URL?.trim();
   if (customBaseUrl) return customBaseUrl;
 
-  return provider === 'openrouter' ? 'https://openrouter.ai/api/v1' : 'https://api.openai.com/v1';
+  if (provider === 'openrouter') return 'https://openrouter.ai/api/v1';
+  if (provider === 'groq') return 'https://api.groq.com/openai/v1';
+  return 'https://api.openai.com/v1';
 };
 
 const resolveGeminiBaseUrl = (): string => {
@@ -222,7 +281,7 @@ const callOpenAiCompatible = async ({
   temperature,
   maxTokens,
 }: {
-  provider: 'openai' | 'openrouter';
+  provider: 'openai' | 'openrouter' | 'groq';
   model: string;
   apiKey: string;
   messages: Array<{ role: EloraMessageRole; content: string }>;
@@ -570,58 +629,62 @@ async function executeCallModel(options: EloraLlmCallOptions): Promise<string> {
   const temperature = options.temperature ?? defaults.temperature;
   const maxTokens = options.maxTokens ?? defaults.maxTokens;
   const rawProvider = normalizeProvider();
-  if (!rawProvider || rawProvider === 'mock') {
+  if (rawProvider === 'mock') {
     return callMock({ agentName: options.agentName });
   }
 
-  const provider = toRealProvider(rawProvider);
-  if (!provider) {
-    console.warn('[elora-llm-client] unknown provider, using mock', {
-      provider: rawProvider,
-      agentName: options.agentName,
-    });
+  const hasGemini = !!resolveApiKey('gemini');
+  const hasGroq = !!resolveApiKey('groq');
+  const hasOpenRouter = !!resolveApiKey('openrouter');
+  const hasOpenAi = !!resolveApiKey('openai');
+
+  if (!hasGemini && !hasGroq && !hasOpenRouter && !hasOpenAi) {
+    console.warn('[MOCK MODE] All AI API keys are missing. Returning offline data.');
     return callMock({ agentName: options.agentName });
   }
 
-  const model = resolveModel({ agentName: options.agentName, complexity: options.complexity });
-  const apiKey = resolveApiKey(provider);
-  const missing: string[] = [];
-  if (!apiKey) missing.push('apiKey');
-  if (!model) missing.push('model');
+  const preferredProvider: RealEloraLlmProvider = (rawProvider ? toRealProvider(rawProvider) : undefined) || 'gemini';
+  const candidates: RealEloraLlmProvider[] = [preferredProvider, 'gemini', 'groq', 'openrouter', 'openai'];
+  const providerOrder: RealEloraLlmProvider[] = Array.from(new Set<RealEloraLlmProvider>(candidates)).filter(
+    (p): p is RealEloraLlmProvider => !!resolveApiKey(p),
+  );
 
-  if (missing.length > 0) {
-    console.warn('[elora-llm-client] missing provider config, using mock', {
-      provider,
-      agentName: options.agentName,
-      missing,
-    });
+  if (providerOrder.length === 0) {
+    console.warn('[MOCK MODE] All AI API keys are missing. Returning offline data.');
     return callMock({ agentName: options.agentName });
   }
 
-  try {
-    if (provider === 'gemini') {
-      return await callGemini({ model, apiKey, messages, temperature, maxTokens });
-    }
+  let lastError: unknown = null;
+  for (const provider of providerOrder) {
+    try {
+      const apiKey = resolveApiKey(provider);
+      const model = resolveModelForProvider(provider, options.agentName, options.complexity);
+      if (!model || !apiKey) continue;
 
-    return await callOpenAiCompatible({ provider, model, apiKey, messages, temperature, maxTokens });
-  } catch (error) {
-    if (error instanceof EloraLlmClientError) {
-      console.error('[elora-llm-client] provider call failed', {
-        provider,
-        agentName: options.agentName,
-        code: error.code,
-        message: error.message,
+      if (provider === 'gemini') {
+        return await callGemini({ model, apiKey, messages, temperature, maxTokens });
+      }
+
+      return await callOpenAiCompatible({
+        provider: provider as 'openai' | 'openrouter' | 'groq',
+        model,
+        apiKey,
+        messages,
+        temperature,
+        maxTokens,
       });
-      throw error;
+    } catch (error) {
+      lastError = error;
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      console.warn(`[elora-llm-client] Provider ${provider} failed/skipped. Falling back to next provider...`, {
+        agentName: options.agentName,
+        error: errorMessage,
+      });
     }
-
-    console.error('[elora-llm-client] unexpected provider error', {
-      provider,
-      agentName: options.agentName,
-      message: error instanceof Error ? error.message : String(error),
-    });
-    throw new EloraLlmClientError(`[${provider}] unexpected provider error`, 'PROVIDER');
   }
+
+  console.error('[elora-llm-client] All LLM providers failed:', lastError);
+  return callMock({ agentName: options.agentName });
 }
 
 export async function* streamModelResponse(
@@ -634,40 +697,6 @@ export async function* streamModelResponse(
   const maxTokens = options.maxTokens ?? defaults.maxTokens;
   const rawProvider = normalizeProvider();
 
-  if (!rawProvider || rawProvider === 'mock') {
-    const mockOutput = callMock({ agentName });
-    const chunks = mockOutput.match(/.{1,4}/g) || [mockOutput];
-    for (const chunk of chunks) {
-      await new Promise((resolve) => setTimeout(resolve, 30));
-      yield chunk;
-    }
-    return;
-  }
-
-  const provider = toRealProvider(rawProvider);
-  if (!provider) {
-    const mockOutput = callMock({ agentName });
-    const chunks = mockOutput.match(/.{1,4}/g) || [mockOutput];
-    for (const chunk of chunks) {
-      await new Promise((resolve) => setTimeout(resolve, 30));
-      yield chunk;
-    }
-    return;
-  }
-
-  const model = resolveModel({ agentName, complexity: options.complexity });
-  const apiKey = resolveApiKey(provider);
-
-  if (!apiKey || !model) {
-    const mockOutput = callMock({ agentName });
-    const chunks = mockOutput.match(/.{1,4}/g) || [mockOutput];
-    for (const chunk of chunks) {
-      await new Promise((resolve) => setTimeout(resolve, 30));
-      yield chunk;
-    }
-    return;
-  }
-
   const messages = [];
   if (options.systemInstruction) {
     messages.push({ role: 'system' as const, content: options.systemInstruction });
@@ -679,7 +708,7 @@ export async function* streamModelResponse(
     const { getClassContextForAi } = await import('./contextEngine.js');
     const classContextStr = await getClassContextForAi(options.classId);
     if (classContextStr) {
-      const sysMsgIndex = messages.findIndex(m => m.role === 'system');
+      const sysMsgIndex = messages.findIndex((m) => m.role === 'system');
       if (sysMsgIndex >= 0) {
         messages[sysMsgIndex].content = classContextStr + '\n\n' + messages[sysMsgIndex].content;
       } else {
@@ -690,143 +719,201 @@ export async function* streamModelResponse(
 
   messages.push({ role: 'user' as const, content: prompt });
 
-  try {
-    if (provider === 'gemini') {
-      const baseUrl = resolveGeminiBaseUrl();
-      const endpoint = `${baseUrl.replace(/\/$/, '')}/${model}:streamGenerateContent?key=${encodeURIComponent(apiKey)}`;
-
-      const systemText = messages
-        .filter((message) => message.role === 'system')
-        .map((message) => message.content.trim())
-        .filter(Boolean)
-        .join('\n\n');
-
-      const userTurns = messages
-        .filter((message) => message.role !== 'system')
-        .map((message) => ({
-          role: message.role === 'assistant' ? 'model' : 'user',
-          parts: [{ text: message.content }],
-        }));
-
-      const contents = systemText
-        ? [{ role: 'user', parts: [{ text: `System instruction:\n${systemText}` }] }, ...userTurns]
-        : userTurns;
-
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents,
-          generationConfig: {
-            temperature,
-            maxOutputTokens: 2048,
-          },
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error(`[gemini] stream request failed (${response.status})`);
-      }
-
-      const reader = response.body;
-      if (!reader) return;
-
-      let buffer = '';
-      let braceCount = 0;
-      let inString = false;
-      let startIdx = -1;
-
-      for await (const chunk of reader as any) {
-        const text = chunk.toString();
-        for (let i = 0; i < text.length; i++) {
-          const char = text[i];
-          if (char === '"' && text[i - 1] !== '\\') {
-            inString = !inString;
-          }
-          if (!inString) {
-            if (char === '{') {
-              if (braceCount === 0) {
-                startIdx = buffer.length;
-              }
-              braceCount++;
-            }
-            buffer += char;
-            if (char === '}') {
-              braceCount--;
-              if (braceCount === 0 && startIdx !== -1) {
-                const objStr = buffer.substring(startIdx);
-                try {
-                  const obj = JSON.parse(objStr);
-                  const token = obj?.candidates?.[0]?.content?.parts?.[0]?.text;
-                  if (token) {
-                    yield token;
-                  }
-                } catch {
-                  // Ignore parse errors for incomplete JSON
-                }
-                startIdx = -1;
-              }
-            }
-          } else {
-            buffer += char;
-          }
-        }
-      }
-    } else {
-      // OpenAI / OpenRouter streaming
-      const baseUrl = resolveOpenAiCompatibleBaseUrl(provider);
-      const response = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
-          model,
-          messages,
-          temperature,
-          max_tokens: maxTokens,
-          stream: true,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error(`[${provider}] stream request failed (${response.status})`);
-      }
-
-      const reader = response.body;
-      if (!reader) return;
-
-      let buffer = '';
-      for await (const chunk of reader as any) {
-        buffer += chunk.toString();
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-
-        for (const line of lines) {
-          const cleaned = line.trim();
-          if (!cleaned.startsWith('data: ')) continue;
-          const dataStr = cleaned.slice(6);
-          if (dataStr === '[DONE]') break;
-          try {
-            const parsed = JSON.parse(dataStr);
-            const token = parsed?.choices?.[0]?.delta?.content;
-            if (token) {
-              yield token;
-            }
-          } catch {
-            // Ignore incomplete JSON
-          }
-        }
-      }
-    }
-  } catch (error) {
-    console.error(`[elora-llm-client] streaming failed, falling back to mock`, error);
+  if (rawProvider === 'mock') {
     const mockOutput = callMock({ agentName });
     const chunks = mockOutput.match(/.{1,4}/g) || [mockOutput];
     for (const chunk of chunks) {
       await new Promise((resolve) => setTimeout(resolve, 30));
       yield chunk;
     }
+    return;
+  }
+
+  const hasGemini = !!resolveApiKey('gemini');
+  const hasGroq = !!resolveApiKey('groq');
+  const hasOpenRouter = !!resolveApiKey('openrouter');
+  const hasOpenAi = !!resolveApiKey('openai');
+
+  if (!hasGemini && !hasGroq && !hasOpenRouter && !hasOpenAi) {
+    console.warn('[MOCK MODE] All AI API keys are missing. Returning offline data.');
+    const mockOutput = callMock({ agentName });
+    const chunks = mockOutput.match(/.{1,4}/g) || [mockOutput];
+    for (const chunk of chunks) {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      yield chunk;
+    }
+    return;
+  }
+
+  const preferredProvider: RealEloraLlmProvider = (rawProvider ? toRealProvider(rawProvider) : undefined) || 'gemini';
+  const candidates: RealEloraLlmProvider[] = [preferredProvider, 'gemini', 'groq', 'openrouter', 'openai'];
+  const providerOrder: RealEloraLlmProvider[] = Array.from(new Set<RealEloraLlmProvider>(candidates)).filter(
+    (p): p is RealEloraLlmProvider => !!resolveApiKey(p),
+  );
+
+  if (providerOrder.length === 0) {
+    console.warn('[MOCK MODE] All AI API keys are missing. Returning offline data.');
+    const mockOutput = callMock({ agentName });
+    const chunks = mockOutput.match(/.{1,4}/g) || [mockOutput];
+    for (const chunk of chunks) {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      yield chunk;
+    }
+    return;
+  }
+
+  let lastError: unknown = null;
+  for (const provider of providerOrder) {
+    try {
+      const apiKey = resolveApiKey(provider);
+      const model = resolveModelForProvider(provider, agentName, options.complexity);
+      if (!model || !apiKey) continue;
+
+      if (provider === 'gemini') {
+        const baseUrl = resolveGeminiBaseUrl();
+        const endpoint = `${baseUrl.replace(/\/$/, '')}/${model}:streamGenerateContent?key=${encodeURIComponent(apiKey)}`;
+
+        const systemText = messages
+          .filter((message) => message.role === 'system')
+          .map((message) => message.content.trim())
+          .filter(Boolean)
+          .join('\n\n');
+
+        const userTurns = messages
+          .filter((message) => message.role !== 'system')
+          .map((message) => ({
+            role: message.role === 'assistant' ? 'model' : 'user',
+            parts: [{ text: message.content }],
+          }));
+
+        const contents = systemText
+          ? [{ role: 'user', parts: [{ text: `System instruction:\n${systemText}` }] }, ...userTurns]
+          : userTurns;
+
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents,
+            generationConfig: {
+              temperature,
+              maxOutputTokens: 2048,
+            },
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error(`[gemini] stream request failed (${response.status})`);
+        }
+
+        const reader = response.body;
+        if (!reader) continue;
+
+        let buffer = '';
+        let braceCount = 0;
+        let inString = false;
+        let startIdx = -1;
+
+        for await (const chunk of reader as any) {
+          const text = chunk.toString();
+          for (let i = 0; i < text.length; i++) {
+            const char = text[i];
+            if (char === '"' && text[i - 1] !== '\\') {
+              inString = !inString;
+            }
+            if (!inString) {
+              if (char === '{') {
+                if (braceCount === 0) {
+                  startIdx = buffer.length;
+                }
+                braceCount++;
+              }
+              buffer += char;
+              if (char === '}') {
+                braceCount--;
+                if (braceCount === 0 && startIdx !== -1) {
+                  const objStr = buffer.substring(startIdx);
+                  try {
+                    const obj = JSON.parse(objStr);
+                    const token = obj?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (token) {
+                      yield token;
+                    }
+                  } catch {
+                    // Ignore parse errors for incomplete JSON
+                  }
+                  startIdx = -1;
+                }
+              }
+            } else {
+              buffer += char;
+            }
+          }
+        }
+        return;
+      } else {
+        // OpenAI / OpenRouter / Groq streaming
+        const baseUrl = resolveOpenAiCompatibleBaseUrl(provider);
+        const response = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify({
+            model,
+            messages,
+            temperature,
+            max_tokens: maxTokens,
+            stream: true,
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error(`[${provider}] stream request failed (${response.status})`);
+        }
+
+        const reader = response.body;
+        if (!reader) continue;
+
+        let buffer = '';
+        for await (const chunk of reader as any) {
+          buffer += chunk.toString();
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+
+          for (const line of lines) {
+            const cleaned = line.trim();
+            if (!cleaned.startsWith('data: ')) continue;
+            const dataStr = cleaned.slice(6);
+            if (dataStr === '[DONE]') break;
+            try {
+              const parsed = JSON.parse(dataStr);
+              const token = parsed?.choices?.[0]?.delta?.content;
+              if (token) {
+                yield token;
+              }
+            } catch {
+              // Ignore incomplete JSON
+            }
+          }
+        }
+        return;
+      }
+    } catch (error) {
+      lastError = error;
+      console.warn(`[elora-llm-client] Provider ${provider} streaming failed/skipped. Falling back to next provider...`, {
+        agentName,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  console.error('[elora-llm-client] streaming failed across all providers, falling back to mock', lastError);
+  const mockOutput = callMock({ agentName });
+  const chunks = mockOutput.match(/.{1,4}/g) || [mockOutput];
+  for (const chunk of chunks) {
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    yield chunk;
   }
 }

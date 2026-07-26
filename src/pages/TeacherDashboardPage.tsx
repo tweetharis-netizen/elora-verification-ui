@@ -557,6 +557,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     const [createStep, setCreateStep] = useState(1);
     const [rewardXp, setRewardXp] = useState(100);
     const [rewardBadge, setRewardBadge] = useState('Scholar');
+    const [createDueDate, setCreateDueDate] = useState('');
 
     const closeCreateModal = () => {
         setIsCreateModalOpen(false);
@@ -564,6 +565,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         setCreateStep(1);
         setRewardXp(100);
         setRewardBadge('Scholar');
+        setCreateDueDate('');
     };
 
     // ── Insights state ──
@@ -3104,7 +3106,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                     <div className="bg-white/95 backdrop-blur-md shadow-2xl rounded-2xl max-w-lg w-full border border-teal-100 flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
                         <div className="p-6 border-b border-teal-100/50 flex items-center justify-between">
                             <h2 className="text-xl font-semibold text-teal-900">
-                                {createStep === 1 ? 'Create New Assignment' : 'Set Gamification Rewards'}
+                                {createStep === 1 ? 'Create New Assignment' : createStep === 2 ? 'Set Gamification Rewards' : 'Schedule (Due Date & Time)'}
                             </h2>
                             <button onClick={closeCreateModal} className="text-slate-400 hover:text-slate-600">
                                 <X size={20} />
@@ -3142,7 +3144,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                         />
                                     </div>
                                 </>
-                            ) : (
+                            ) : createStep === 2 ? (
                                 <>
                                     <div>
                                         <div className="flex justify-between items-center mb-1.5">
@@ -3179,6 +3181,18 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                         </div>
                                     </div>
                                 </>
+                            ) : (
+                                <div className="space-y-4">
+                                    <h3 className="text-lg font-bold text-gray-900">Schedule</h3>
+                                    <p className="text-sm text-gray-500 mb-4">Set a precise due date and time for this assignment.</p>
+                                    <label className="block text-sm font-semibold text-gray-700 mb-2">Due Date & Time</label>
+                                    <input 
+                                        type="datetime-local" 
+                                        value={createDueDate || ''} 
+                                        onChange={(e) => setCreateDueDate(e.target.value)} 
+                                        className="w-full bg-white border border-gray-200 rounded-lg px-4 py-2 text-gray-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all shadow-sm" 
+                                    />
+                                </div>
                             )}
                         </div>
                         <div className="px-6 py-4 bg-slate-50/50 border-t border-slate-100 flex justify-end gap-3">
@@ -3198,10 +3212,25 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                         Next: Set Rewards <ArrowRight size={16} />
                                     </button>
                                 </>
-                            ) : (
+                            ) : createStep === 2 ? (
                                 <>
                                     <button 
                                         onClick={() => setCreateStep(1)}
+                                        className="px-4 py-2 rounded-xl text-slate-600 font-medium hover:bg-slate-100 transition-colors flex items-center gap-2 mr-auto"
+                                    >
+                                        <ArrowLeft size={16} /> Back
+                                    </button>
+                                    <button 
+                                        onClick={() => setCreateStep(3)}
+                                        className="px-5 py-2 rounded-xl bg-slate-900 text-white font-medium hover:bg-slate-800 shadow-sm transition-all flex items-center gap-2"
+                                    >
+                                        Next: Schedule <ArrowRight size={16} />
+                                    </button>
+                                </>
+                            ) : (
+                                <>
+                                    <button 
+                                        onClick={() => setCreateStep(2)}
                                         className="px-4 py-2 rounded-xl text-slate-600 font-medium hover:bg-slate-100 transition-colors flex items-center gap-2 mr-auto"
                                     >
                                         <ArrowLeft size={16} /> Back
@@ -3223,6 +3252,10 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                             params.append('topic', createObjective);
                                             params.append('reward_xp', rewardXp.toString());
                                             params.append('reward_badge', rewardBadge);
+                                            if (createDueDate) {
+                                                params.append('dueDate', createDueDate);
+                                                params.append('due_date', createDueDate);
+                                            }
                                             navigate(`/teacher/assignments/studio?${params.toString()}`);
                                         }}
                                         className="px-5 py-2 rounded-xl bg-teal-600 text-white font-medium hover:bg-teal-700 shadow-sm transition-all flex items-center gap-2"

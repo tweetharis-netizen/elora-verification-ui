@@ -210,6 +210,7 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
 export const createAssignment = async (req: AuthRequest, res: Response) => {
   console.log("🚨 INCOMING CREATE PAYLOAD:", JSON.stringify(req.body).substring(0, 500));
   const teacherId = req.user!.id;
+  const dueDate = req.body.dueDate || req.body.due_date || null;
   const {
     id: reqId,
     teacherId: bodyTeacherId,
@@ -221,7 +222,6 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
     title,
     description,
     questions,
-    dueDate,
     publish,
     status: reqStatus,
     subject,
@@ -257,8 +257,8 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   const finalRewardXp = reward_xp ?? rewardXp ?? (reward && typeof reward.xp === 'number' ? reward.xp : 100);
   const finalRewardBadge = reward_badge ?? rewardBadge ?? (reward && typeof reward.badge === 'string' ? reward.badge : 'Scholar');
 
-  if (!title || !resolvedClassId || !dueDate) {
-    return res.status(400).json({ error: 'title, classId, and dueDate are required' });
+  if (!title || !resolvedClassId) {
+    return res.status(400).json({ error: 'title and classId are required' });
   }
 
   // Demo path: use existing in-memory logic unchanged

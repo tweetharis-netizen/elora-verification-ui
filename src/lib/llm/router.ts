@@ -880,6 +880,18 @@ export async function llmRouter({
 You are asked to analyze up to 50 provided sources. Return three sections: Connective Tissue (themes across documents), Blind Spots (missing perspectives), and Contradiction Finder (three discussion prompts where authors disagree). Cite the source id and page where relevant. Keep each section concise with bullet points.`;
     fullMessages.unshift({ role: 'system', content: analyzeInstruction });
   }
+
+  const getMessagesForProvider = (provider: ProviderName): LLMMessage[] => {
+    if (provider === 'groq' && ['student_chat', 'teacher_chat', 'parent_chat'].includes(useCase)) {
+      const systemMsgs = fullMessages.filter(m => m.role === 'system');
+      const conversationMsgs = fullMessages.filter(m => m.role !== 'system');
+      if (conversationMsgs.length > 10) {
+        return [...systemMsgs, ...conversationMsgs.slice(-10)];
+      }
+    }
+    return fullMessages;
+  };
+
   let activeProvider = config.provider;
   let activeModel = config.model;
   let usedFallback = false;
@@ -906,7 +918,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
     const callPrimary = () =>
       providerCaller({
         model: config.model,
-        messages: fullMessages,
+        messages: getMessagesForProvider(config.provider),
         maxTokens: config.maxTokens,
         temperature: temperature !== undefined ? temperature : config.temperature,
         tools,
@@ -971,7 +983,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
       const fallbackCaller = PROVIDER_CALLS[fallback.provider];
       response = await fallbackCaller({
         model: fallback.model,
-        messages: fullMessages,
+        messages: getMessagesForProvider(fallback.provider),
         maxTokens: fallback.maxTokens,
         temperature: temperature !== undefined ? temperature : fallback.temperature,
         tools,

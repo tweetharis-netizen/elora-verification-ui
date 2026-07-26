@@ -274,6 +274,20 @@ const withTimeout = async (request: (signal: AbortSignal) => Promise<Response>):
   }
 };
 
+const sliceMessagesForGroq = (
+  provider: string,
+  msgs: Array<{ role: EloraMessageRole; content: string }>
+): Array<{ role: EloraMessageRole; content: string }> => {
+  if (provider === 'groq') {
+    const sysMsgs = msgs.filter((m) => m.role === 'system');
+    const convMsgs = msgs.filter((m) => m.role !== 'system');
+    if (convMsgs.length > 10) {
+      return [...sysMsgs, ...convMsgs.slice(-10)];
+    }
+  }
+  return msgs;
+};
+
 const callOpenAiCompatible = async ({
   provider,
   model,
@@ -301,7 +315,7 @@ const callOpenAiCompatible = async ({
       },
       body: JSON.stringify({
         model,
-        messages,
+        messages: sliceMessagesForGroq(provider, messages),
         temperature,
         max_tokens: maxTokens,
       }),
@@ -881,7 +895,7 @@ export async function* streamModelResponse(
           },
           body: JSON.stringify({
             model,
-            messages,
+            messages: sliceMessagesForGroq(provider, messages),
             temperature,
             max_tokens: maxTokens,
             stream: true,

@@ -421,8 +421,9 @@ export async function askElora(
       }
     }
   } catch (error: any) {
-    if (error.name === 'AbortError') {
-      throw error;
+    const isAbort = error?.name === 'AbortError' || error?.name === 'CanceledError' || error?.message === 'Aborted' || error?.message?.includes('AbortError') || options?.signal?.aborted;
+    if (isAbort) {
+      throw new DOMException('Aborted', 'AbortError');
     }
     console.error('LLM API Error:', error);
     return "I'm here to help. What's on your mind regarding your current work?";

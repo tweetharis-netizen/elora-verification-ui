@@ -75,11 +75,9 @@ export async function callEloraCopilot(params: {
       signal: controller.signal
     });
   } catch (networkError: any) {
-    if (networkError.name === 'AbortError') {
-      if (signal?.aborted) {
-        throw networkError; // Component unmounted
-      }
-      throw new Error("The logic engine is waking up from sleep. Please try your request again in a few seconds.");
+    const isAbort = networkError?.name === 'AbortError' || networkError?.name === 'CanceledError' || networkError?.message === 'Aborted' || networkError?.message?.includes('AbortError') || signal?.aborted;
+    if (isAbort) {
+      throw new DOMException('Aborted', 'AbortError');
     }
     throw new Error("I'm having trouble connecting to the network. Please try again.");
   } finally {
@@ -129,7 +127,8 @@ export async function callEloraCopilot(params: {
           done = result.done;
           value = result.value;
         } catch (err: any) {
-          if (err?.name === 'AbortError') throw err;
+          const isErrAbort = err?.name === 'AbortError' || err?.name === 'CanceledError' || err?.message === 'Aborted' || err?.message?.includes('AbortError') || signal?.aborted;
+          if (isErrAbort) throw new DOMException('Aborted', 'AbortError');
           if (err?.message === 'CHUNK_TIMEOUT') {
             reader.cancel();
             throw new Error('Elora took too long to respond. The connection timed out. Please try again.');
@@ -184,7 +183,8 @@ export async function callEloraCopilot(params: {
       
       return accumulatedText;
     } catch (streamErr: any) {
-      if (streamErr?.name === 'AbortError') throw streamErr;
+      const isStreamAbort = streamErr?.name === 'AbortError' || streamErr?.name === 'CanceledError' || streamErr?.message === 'Aborted' || streamErr?.message?.includes('AbortError') || signal?.aborted;
+      if (isStreamAbort) throw new DOMException('Aborted', 'AbortError');
       if (accumulatedText.trim().length > 0) {
         const errorMsg = "\n\n[Connection interrupted. Please try again.]";
         accumulatedText += errorMsg;

@@ -280,6 +280,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
     const isNearBottomRef = useRef(true);
     const threadCreationLock = useRef<Promise<string> | null>(null);
     const abortControllerRef = useRef<AbortController | null>(null);
+    const rafRef = useRef<number | null>(null);
     const isMountedRef = useRef(true);
     const [showScrollButton, setShowScrollButton] = useState(false);
 
@@ -288,6 +289,10 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
         return () => {
             isMountedRef.current = false;
             if (abortControllerRef.current) abortControllerRef.current.abort();
+            if (rafRef.current !== null) {
+                cancelAnimationFrame(rafRef.current);
+                rafRef.current = null;
+            }
         };
     }, []);
 
@@ -403,12 +408,18 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                 content: '',
                 steps: [contextStep],
                 useCase: resolvedUseCase,
-                isNew: true
+                conversationId: null,
+                source: 'ask-elora',
+                threadContext: {
+                    studentId: selectedChildId ?? undefined,
+                    studentName: selectedChildId ? childName : undefined,
+                    label: query.slice(0, 42) || 'New Chat',
+                },
+                isNew: true,
             };
             setMessages(prev => [...prev, initialAssistantMsg]);
 
             let isFirstChunk = true;
-            let rafId: number | null = null;
             let pendingChunkText = '';
 
             const response = await askElora({
@@ -454,9 +465,9 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                         setIsThinking(false);
                     }
                     pendingChunkText = chunkText;
-                    if (rafId === null) {
-                        rafId = requestAnimationFrame(() => {
-                            rafId = null;
+                    if (rafRef.current === null) {
+                        rafRef.current = requestAnimationFrame(() => {
+                            rafRef.current = null;
                             if (!isMountedRef.current) return;
                             setMessages((prev) =>
                                 prev.map((m) =>
@@ -483,9 +494,9 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                 }
             });
 
-            if (rafId !== null) {
-                cancelAnimationFrame(rafId);
-                rafId = null;
+            if (rafRef.current !== null) {
+                cancelAnimationFrame(rafRef.current);
+                rafRef.current = null;
             }
             if (!isMountedRef.current) return;
 
@@ -540,7 +551,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                 return next.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
             });
         } catch (error: unknown) {
-            if ((error as any)?.name === 'AbortError') return;
+            if ((error as any)?.name === 'AbortError' || (error as any)?.name === 'CanceledError' || (error as any)?.message === 'Aborted' || (error as any)?.message?.includes('AbortError')) return;
             console.error('API call failed:', error);
             if (!isMountedRef.current) return;
             if (error instanceof dataService.RedirectError) {
@@ -563,6 +574,10 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                 );
             }
         } finally {
+            if (rafRef.current !== null) {
+                cancelAnimationFrame(rafRef.current);
+                rafRef.current = null;
+            }
             if (isMountedRef.current) {
                 setIsThinking(false);
                 setAttachedFiles([]);

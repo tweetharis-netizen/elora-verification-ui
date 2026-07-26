@@ -4,10 +4,12 @@ export interface GeneratedQuestion {
   id: string; // A unique identifier (e.g., crypto.randomUUID() or Date.now())
   type?: string; // e.g. 'multiple_choice', 'open-ended'
   questionText: string; // The core problem statement or question
+  question?: string; // Optional alias for questionText
   rubricCriteria: string; // A 1-sentence grading heuristic for the teacher
   rubric?: string; // A comprehensive grading rubric for open-ended questions
   options?: string[];
   correctOptionIndex?: number;
+  correctAnswer?: string;
   hint?: string; // Optional Socratic hint authored by the teacher for student use
   reasoning?: string;
 }
@@ -114,18 +116,33 @@ The JSON array must contain objects where each object strictly matches this JSON
     // Strip markdown wrappers if the LLM hallucinated them
     const cleanedResponse = rawResponse.replace(/^\s*```json/mi, '').replace(/```\s*$/m, '').trim();
     
-    const parsed = JSON.parse(cleanedResponse);
-    if (!Array.isArray(parsed)) {
-      throw new Error('LLM did not return an array of questions.');
+    let parsed: any;
+    try {
+      parsed = JSON.parse(cleanedResponse);
+      if (!Array.isArray(parsed)) {
+        throw new Error('LLM did not return an array of questions.');
+      }
+    } catch (error) {
+      console.warn("Failed to parse LLM JSON. Returning safe fallback.");
+      return [{
+        id: 'fallback-q1',
+        type: 'multiple_choice',
+        question: "API Key missing or generation failed. Please check server logs.",
+        questionText: "API Key missing or generation failed. Please check server logs.",
+        options: ["Option 1", "Option 2"],
+        correctOptionIndex: 0,
+        correctAnswer: "Option 1",
+        rubricCriteria: "API Key missing or generation failed. Please check server logs."
+      }];
     }
     
     // Ensure shape matching
     return parsed.map((q: any, index: number) => ({
       id: q?.id || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString() + index),
       type: q?.type || 'multiple_choice',
-      questionText: q?.questionText || 'Failed to parse question text.',
+      questionText: q?.questionText || q?.question || 'Failed to parse question text.',
       reasoning: q?.reasoning || '',
-      options: q?.options || [],
+      options: q?.options || ["Option 1", "Option 2"],
       correctOptionIndex: typeof q?.correctOptionIndex === 'number' ? q.correctOptionIndex : (q?.correctAnswer && q?.options ? Math.max(0, q.options.indexOf(q.correctAnswer)) : 0),
       hint: q?.hint || '',
       rubricCriteria: q?.rubricCriteria || 'Failed to parse rubric criteria.',
@@ -137,6 +154,15 @@ The JSON array must contain objects where each object strictly matches this JSON
     if (error instanceof Error) {
         console.error('Error Message:', error.message);
     }
-    return DEMO_FALLBACK_QUESTIONS;
+    return [{
+      id: 'fallback-q1',
+      type: 'multiple_choice',
+      question: "API Key missing or generation failed. Please check server logs.",
+      questionText: "API Key missing or generation failed. Please check server logs.",
+      options: ["Option 1", "Option 2"],
+      correctOptionIndex: 0,
+      correctAnswer: "Option 1",
+      rubricCriteria: "API Key missing or generation failed. Please check server logs."
+    }];
   }
 }

@@ -229,8 +229,11 @@ User request: "${userMsg}"`;
                         const parsed = JSON.parse(cleaned.substring(startIndex, endIndex + 1));
                         return Array.isArray(parsed) ? { updatedQuestions: parsed } : parsed;
                     } catch (e) {
-                        console.error("RAW LLM RESPONSE FAILED PARSE:", rawText);
-                        throw e;
+                        console.warn("Failed to parse LLM JSON. Returning safe fallback.");
+                        return {
+                            reply: rawText || "API Key missing or generation failed. Please check server logs.",
+                            updatedQuestions: []
+                        };
                     }
                 };
                 

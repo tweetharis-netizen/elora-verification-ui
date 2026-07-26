@@ -111,20 +111,15 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
 
             const assignmentId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
             
-            const payload = { 
-                title: publishData.title || 'Untitled Assignment', 
-                description: publishData.description || '', 
-                questions: publishData?.questions 
-            };
+            const urlClassId = searchParams.get('class') || searchParams.get('classId') || searchParams.get('className');
+            const targetClassId = urlClassId || resolvedClassId || null;
             
-            console.log("🚨 REAL FRONTEND SENDING:", payload);
-
-            await createAssignment({
+            const payload = {
                 id: assignmentId,
                 title: publishData.title || 'Untitled Assignment',
-                class_id: resolvedClassId || 'General Class',
-                classId: resolvedClassId || 'General Class',
-                targetClassId: resolvedClassId,
+                class_id: urlClassId || targetClassId || null,
+                classId: urlClassId || targetClassId || null,
+                targetClassId: urlClassId || targetClassId || null,
                 subjectName: safeSubjectName,
                 studentId: studentIdParam || null,
                 dueDate: new Date(Date.now() + 86400000).toISOString(),
@@ -136,7 +131,11 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 reward_xp: rewardXpParam ? parseInt(rewardXpParam, 10) : 100,
                 reward_badge: rewardBadgeParam || 'Scholar',
                 createdAt: new Date().toISOString(),
-            });
+            };
+            
+            console.log("🚨 REAL FRONTEND SENDING:", payload);
+
+            await createAssignment(payload);
 
             // UI polish delay
             await new Promise(resolve => setTimeout(resolve, 800));

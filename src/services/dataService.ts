@@ -948,10 +948,16 @@ export interface SuggestAssignmentObjectivesResponse {
 }
 
 export const createTeacherAssignment = async (payload: CreateTeacherAssignmentPayload): Promise<any> => {
+    const selectedClassId = (payload as any).class_id || payload.classId || (payload as any).targetClassId || (payload as any).classroomId || null;
+    const enrichedPayload = {
+        ...payload,
+        class_id: selectedClassId,
+        classId: selectedClassId,
+    };
     const response = await fetch(`${API_BASE}/assignments`, {
         method: 'POST',
         headers: authHeaders(),
-        body: JSON.stringify(payload),
+        body: JSON.stringify(enrichedPayload),
     });
     if (!response.ok) throw new Error('Failed to create assignment');
     return response.json();

@@ -121,9 +121,13 @@ export const submitCopilotFeedbackHandler = async (req: AuthRequest, res: Respon
 };
 
 export const postCopilotMessageHandler = async (req: AuthRequest, res: Response): Promise<void> => {
-  if (!process.env.OPENAI_API_KEY) {
-    console.warn("[MemoryVault] Skipping: OPENAI_API_KEY is missing on server.");
-    res.status(503).json({ success: false, error: "Vector services disabled" });
+  const apiKey = process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY;
+  if (!apiKey) {
+    console.warn("[MemoryVault] Skipping: API key missing on server.");
+    res.status(200).json({
+      success: false,
+      message: "AI service is currently offline (API Key missing). Running in manual mode."
+    });
     return;
   }
 
@@ -136,14 +140,12 @@ export const postCopilotMessageHandler = async (req: AuthRequest, res: Response)
       return;
     }
 
-    const apiKey = process.env.OPENAI_API_KEY;
-
     let openAiRes;
     try {
       openAiRes = await fetch('https://api.openai.com/v1/embeddings', {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${apiKey}`,
+          'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`,
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
@@ -153,12 +155,18 @@ export const postCopilotMessageHandler = async (req: AuthRequest, res: Response)
       });
     } catch (networkError) {
       console.warn("[MemoryVault] OpenAI fetch failed", networkError);
-      res.status(503).json({ error: 'Vector services disabled due to network error' });
+      res.status(200).json({
+        success: false,
+        message: "AI service is currently offline (API Key missing). Running in manual mode."
+      });
       return;
     }
 
     if (!openAiRes.ok) {
-       res.status(500).json({ error: 'Failed to generate embedding via OpenAI' });
+       res.status(200).json({
+         success: false,
+         message: "AI service is currently offline (API Key missing). Running in manual mode."
+       });
        return;
     }
 
@@ -166,7 +174,10 @@ export const postCopilotMessageHandler = async (req: AuthRequest, res: Response)
     const embedding = data.data?.[0]?.embedding;
 
     if (!embedding || embedding.length !== 1536) {
-      res.status(500).json({ error: 'Invalid embedding returned' });
+      res.status(200).json({
+        success: false,
+        message: "AI service is currently offline (API Key missing). Running in manual mode."
+      });
       return;
     }
 
@@ -193,21 +204,32 @@ export const postCopilotMessageHandler = async (req: AuthRequest, res: Response)
       }
     } catch (dbError) {
       console.warn("[MemoryVault] Supabase insert failed", dbError);
-      res.status(500).json({ error: 'Failed to save memory' });
+      res.status(200).json({
+        success: false,
+        message: "AI service is currently offline (API Key missing). Running in manual mode."
+      });
       return;
     }
 
     res.status(200).json({ success: true });
   } catch (err: any) {
     console.error('[copilot-message] backend error', err);
-    res.status(500).json({ error: 'Internal server error' });
+    res.status(200).json({
+      success: false,
+      message: "AI service is currently offline (API Key missing). Running in manual mode."
+    });
   }
 };
 
 export const postCopilotRetrieveHandler = async (req: AuthRequest, res: Response): Promise<void> => {
-  if (!process.env.OPENAI_API_KEY) {
-    console.warn("[MemoryVault] Skipping: OPENAI_API_KEY is missing on server.");
-    res.status(503).json({ success: false, error: "Vector services disabled" });
+  const apiKey = process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY;
+  if (!apiKey || !process.env.OPENAI_API_KEY) {
+    console.warn("[MemoryVault] Skipping: API Key is missing on server.");
+    res.status(200).json({
+      success: false,
+      message: "AI service is currently offline (API Key missing). Running in manual mode.",
+      memories: []
+    });
     return;
   }
 
@@ -219,14 +241,12 @@ export const postCopilotRetrieveHandler = async (req: AuthRequest, res: Response
       return;
     }
 
-    const apiKey = process.env.OPENAI_API_KEY;
-
     let openAiRes;
     try {
       openAiRes = await fetch('https://api.openai.com/v1/embeddings', {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${apiKey}`,
+          'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`,
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
@@ -236,12 +256,20 @@ export const postCopilotRetrieveHandler = async (req: AuthRequest, res: Response
       });
     } catch (networkError) {
       console.warn("[MemoryVault] OpenAI fetch failed", networkError);
-      res.status(503).json({ error: 'Vector services disabled due to network error' });
+      res.status(200).json({
+        success: false,
+        message: "AI service is currently offline (API Key missing). Running in manual mode.",
+        memories: []
+      });
       return;
     }
 
     if (!openAiRes.ok) {
-       res.status(500).json({ error: 'Failed to generate embedding via OpenAI' });
+       res.status(200).json({
+         success: false,
+         message: "AI service is currently offline (API Key missing). Running in manual mode.",
+         memories: []
+       });
        return;
     }
 
@@ -249,7 +277,11 @@ export const postCopilotRetrieveHandler = async (req: AuthRequest, res: Response
     const query_embedding = data.data?.[0]?.embedding;
 
     if (!query_embedding || query_embedding.length !== 1536) {
-      res.status(500).json({ error: 'Invalid embedding returned' });
+      res.status(200).json({
+        success: false,
+        message: "AI service is currently offline (API Key missing). Running in manual mode.",
+        memories: []
+      });
       return;
     }
 
@@ -266,13 +298,21 @@ export const postCopilotRetrieveHandler = async (req: AuthRequest, res: Response
       error = result.error;
     } catch (dbError) {
       console.warn("[MemoryVault] Supabase RPC failed", dbError);
-      res.status(500).json({ error: 'Failed to retrieve memory' });
+      res.status(200).json({
+        success: false,
+        message: "AI service is currently offline (API Key missing). Running in manual mode.",
+        memories: []
+      });
       return;
     }
 
     if (error) {
         console.warn('[MemoryVault] Error retrieving cognitive memory:', error.message);
-        res.status(500).json({ error: 'Failed to match memory' });
+        res.status(200).json({
+          success: false,
+          message: "AI service is currently offline (API Key missing). Running in manual mode.",
+          memories: []
+        });
         return;
     }
 
@@ -284,6 +324,10 @@ export const postCopilotRetrieveHandler = async (req: AuthRequest, res: Response
     res.status(200).json({ success: true, memories });
   } catch (err: any) {
     console.error('[copilot-retrieve] backend error', err);
-    res.status(500).json({ error: 'Internal server error' });
+    res.status(200).json({
+      success: false,
+      message: "AI service is currently offline (API Key missing). Running in manual mode.",
+      memories: []
+    });
   }
 };

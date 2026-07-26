@@ -21,21 +21,25 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
 
     const [searchParams] = useSearchParams();
     const topicParam = searchParams.get('topic');
-    const classIdParam = searchParams.get('classId') || searchParams.get('class') || searchParams.get('className');
+    const urlClassId = searchParams.get('classId'); // Gets the true UUID
+    const urlClassName = searchParams.get('className') || searchParams.get('class');
+    const classIdParam = urlClassId || urlClassName;
     const classDescParam = searchParams.get('classDesc');
     const studentIdParam = searchParams.get('studentId') || searchParams.get('student');
     const rewardXpParam = searchParams.get('reward_xp');
     const rewardBadgeParam = searchParams.get('reward_badge');
 
-    let resolvedClassName = 'General Class';
+    let resolvedClassName = urlClassName || 'General Class';
     let resolvedSubjectName = 'General Subject';
-    let resolvedClassId = classIdParam || 'general';
+    let resolvedClassId = urlClassId || classIdParam || 'general';
 
     try {
         const rawClasses = localStorage.getItem('elora_classes');
         if (rawClasses) {
             const classes = JSON.parse(rawClasses);
             const matchedClass = classes.find((c: any) => 
+                (urlClassId && c.id === urlClassId) || 
+                (urlClassName && c.name.toLowerCase() === urlClassName.toLowerCase()) ||
                 (classIdParam && c.id === classIdParam) || 
                 (classIdParam && c.name.toLowerCase() === classIdParam.toLowerCase())
             );
@@ -111,15 +115,14 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
 
             const assignmentId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
             
-            const urlClassId = searchParams.get('class') || searchParams.get('classId') || searchParams.get('className');
             const targetClassId = urlClassId || resolvedClassId || null;
             
             const payload = {
                 id: assignmentId,
                 title: publishData.title || 'Untitled Assignment',
-                class_id: urlClassId || targetClassId || null,
-                classId: urlClassId || targetClassId || null,
-                targetClassId: urlClassId || targetClassId || null,
+                class_id: targetClassId,
+                classId: targetClassId,
+                targetClassId: targetClassId,
                 subjectName: safeSubjectName,
                 studentId: studentIdParam || null,
                 dueDate: new Date(Date.now() + 86400000).toISOString(),

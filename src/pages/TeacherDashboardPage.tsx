@@ -3208,8 +3208,18 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                     </button>
                                     <button 
                                         onClick={() => {
+                                            const matchedClass = myClasses.find(c => c.name === createTargetClass);
+                                            const targetClassId = matchedClass ? matchedClass.id : (selectedClassroom ? selectedClassroom.id : (myClasses[0]?.id || ''));
+                                            const targetClassName = createTargetClass || (matchedClass ? matchedClass.name : '');
+
                                             const params = new URLSearchParams();
-                                            params.append('class', createTargetClass);
+                                            if (targetClassId) {
+                                                params.append('classId', targetClassId);
+                                            }
+                                            if (targetClassName) {
+                                                params.append('className', targetClassName);
+                                            }
+                                            params.append('class', targetClassName);
                                             params.append('topic', createObjective);
                                             params.append('reward_xp', rewardXp.toString());
                                             params.append('reward_badge', rewardBadge);

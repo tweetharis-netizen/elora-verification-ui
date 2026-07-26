@@ -12,6 +12,7 @@ import type { StudentCopilotReviewContext } from './studentReview.js';
 import { getStudentMemory } from '../../server/memory/studentMemoryStore.js';
 import { getUserPreferenceSignals } from '../../server/memory/copilotPreferenceStore.js';
 import { classifyIntent } from './semanticRouter.js';
+import { isGroqInCooldown, activateGroqCooldown } from './groqCooldown.js';
 import type {
   LLMMessage,
   LLMResponse,
@@ -827,6 +828,9 @@ export async function llmRouter({
     
     const intentClass = lastText ? await classifyIntent(lastText) : undefined;
 
+    // Stash intentClass for FAQ cache short-circuit check below
+    normalizedContext._intentClass = intentClass;
+
     // Only treat a turn as a greeting when it is the first message in the session
     normalizedContext.isGreeting = Boolean(normalizedContext.isFirstMessage === true && intentClass?.isGreeting);
     normalizedContext.isCapabilityQuery = Boolean(intentClass?.isCapabilityQuery);
@@ -858,6 +862,20 @@ export async function llmRouter({
     normalizedContext.isReportExplanation = false;
     normalizedContext.shouldPrioritizeClarification = false;
     normalizedContext.shouldUseWebSearch = false;
+  }
+
+  // 0ms FAQ cache short-circuit: if the semantic router returned a cached response,
+  // skip the LLM entirely and return the pre-crafted FAQ response.
+  const intentClass = normalizedContext._intentClass as import('./semanticRouter.js').SemanticIntent | undefined;
+  if (intentClass?.isCached && intentClass.cachedResponse) {
+    console.info('[llm-router] FAQ cache HIT — returning 0ms cached response');
+    const cachedContent = appendSuggestionsBlock({ useCase, content: intentClass.cachedResponse });
+    return {
+      content: cachedContent,
+      provider: 'mock' as ProviderName,
+      model: 'faq-cache',
+      usedFallback: false,
+    };
   }
 
   normalizedContext.ENABLE_WEB_RESEARCH = isWebResearchEnabled();

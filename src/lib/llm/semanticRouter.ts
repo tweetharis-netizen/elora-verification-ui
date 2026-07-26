@@ -1,4 +1,5 @@
 import { callModel } from '../../../server/llm/eloraLlmClient.js';
+import { matchFaqCache } from './faqCache.js';
 
 export interface SemanticIntent {
   intent: string;
@@ -12,6 +13,10 @@ export interface SemanticIntent {
   isReportExplanation: boolean;
   shouldPrioritizeClarification: boolean;
   confidence: number;
+  /** When true, the response was served from the local FAQ cache (0ms latency). */
+  isCached?: boolean;
+  /** Pre-crafted response from the FAQ cache. Only present when isCached is true. */
+  cachedResponse?: string;
 }
 
 const SYSTEM_PROMPT = `You are a fast, highly accurate semantic router for the Elora Copilot.
@@ -47,6 +52,17 @@ IMPORTANT: Return raw JSON only, no markdown blocks.`;
 export async function classifyIntent(userMessage: string): Promise<SemanticIntent> {
   if (!userMessage || userMessage.trim().length === 0) {
     return buildFallbackIntent();
+  }
+
+  // 0ms FAQ cache — intercept common platform/pedagogical queries before LLM call
+  const faqHit = matchFaqCache(userMessage);
+  if (faqHit) {
+    const cached = buildFallbackIntent();
+    cached.intent = faqHit.intent;
+    cached.confidence = 1.0;
+    cached.isCached = true;
+    cached.cachedResponse = faqHit.response;
+    return cached;
   }
 
   // Fast-path bypass for very obvious simple greetings to save tokens

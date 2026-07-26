@@ -1,4 +1,5 @@
 import type { LLMResponse, ProviderCallArgs } from '../types.js';
+import { activateGroqCooldown } from '../groqCooldown.js';
 
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
@@ -49,6 +50,9 @@ export async function callGroq(args: ProviderCallArgs): Promise<LLMResponse> {
   });
 
   if (!response.ok) {
+    if (response.status === 429 || response.status === 503) {
+      activateGroqCooldown();
+    }
     const errorPayload = await response.text();
     throw new Error(`[groq] Request failed (${response.status}): ${errorPayload}`);
   }

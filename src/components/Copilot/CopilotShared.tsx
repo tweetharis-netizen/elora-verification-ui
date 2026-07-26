@@ -97,6 +97,56 @@ export type Message = {
     /** Files attached to this message. */
     fileAttachments?: CopilotFileAttachment[];
 };
+/**
+ * Queue-based hook for smooth "typewriter" text interpolation.
+ * Drains characters from the pending chunk at a steady rate (~60 chars/s),
+ * preventing jarring multi-word "pops" when tokens arrive extremely fast (e.g. Groq LPU).
+ */
+export function useTypewriterQueue(speedCharsPerFrame = 3) {
+    const [displayedText, setDisplayedText] = useState('');
+    const fullTextRef = useRef('');
+    const rafRef = useRef<number | null>(null);
+
+    const animate = () => {
+        setDisplayedText((prev) => {
+            const target = fullTextRef.current;
+            if (prev.length < target.length) {
+                const nextText = target.substring(0, prev.length + speedCharsPerFrame);
+                rafRef.current = requestAnimationFrame(animate);
+                return nextText;
+            } else {
+                rafRef.current = null;
+                return prev; // We're caught up
+            }
+        });
+    };
+
+    const enqueue = (chunk: string) => {
+        fullTextRef.current = chunk;
+        if (rafRef.current === null) {
+            rafRef.current = requestAnimationFrame(animate);
+        }
+    };
+
+    const flush = () => {
+        if (rafRef.current !== null) {
+            cancelAnimationFrame(rafRef.current);
+            rafRef.current = null;
+        }
+        setDisplayedText(fullTextRef.current);
+    };
+
+    const reset = () => {
+        if (rafRef.current !== null) {
+            cancelAnimationFrame(rafRef.current);
+            rafRef.current = null;
+        }
+        fullTextRef.current = '';
+        setDisplayedText('');
+    };
+
+    return { displayedText, enqueue, flush, reset, isAnimating: rafRef.current !== null };
+}
 
 /** A standard privacy and retention note for Copilot file uploads. */
 export const CopilotPrivacyNote: React.FC<{
@@ -1046,6 +1096,26 @@ export const CopilotMessageBubble = memo(({
         const { submitFeedback } = useAnalytics();
         const [feedbackGiven, setFeedbackGiven] = useState<'up' | 'down' | null>(null);
         void showFeedback;
+
+        const isStreaming = 
+            (message as any).isStreaming === true || 
+            (message.metadata as any)?.isStreaming === true ||
+            (message as any).isGenerating === true ||
+            ((message as any).isComplete === false) ||
+            (isLastAssistantMessage && !message.suggestions && (message as any).isComplete !== true);
+
+        const typewriter = useTypewriterQueue(3);
+
+        useEffect(() => {
+            if (isStreaming && message.role === 'assistant') {
+                typewriter.enqueue(message.content);
+            } else {
+                typewriter.flush();
+            }
+        }, [message.content, isStreaming, message.role]);
+
+        const displayContent = (isStreaming && message.role === 'assistant') ? typewriter.displayedText : message.content;
+
         if (message.role === 'system') {
             const isInterruption = message.content.includes("interrupted") || message.content.includes("interruption");
             return (
@@ -1083,7 +1153,7 @@ export const CopilotMessageBubble = memo(({
                             {
                                 (() => {
                                     // Extract both citations and home actions from message content
-                                    const { cleanContent: contentAfterCitations, citations } = extractTrailingCitations(message.content);
+                                    const { cleanContent: contentAfterCitations, citations } = extractTrailingCitations(displayContent);
                                     const { cleanContent } = extractTrailingHomeActions(contentAfterCitations);
                                     
                                     const markdownComponents: any = {
@@ -1105,16 +1175,7 @@ export const CopilotMessageBubble = memo(({
                                         code: ({ inline, className, children, ...props }: any) => {
                                             if (className && className.includes('language-simulation')) {
                                                 const contentStr = String(children);
-                                                // Determine if actively streaming
-                                                // We check explicit flags if they exist, or fallback to the parent's isLastAssistantMessage prop
-                                                // combined with the absence of completion markers (like suggestions)
-                                                const isStreaming = 
-                                                    (message as any).isStreaming === true || 
-                                                    (message.metadata as any)?.isStreaming === true ||
-                                                    (message as any).isGenerating === true ||
-                                                    ((message as any).isComplete === false) ||
-                                                    // Fallback: If it's the last message and it lacks suggestions, it might still be streaming
-                                                    (isLastAssistantMessage && !message.suggestions && (message as any).isComplete !== true);
+                                                // Using the isStreaming flag calculated at the component level
 
                                                 if (isStreaming) {
                                                     return (

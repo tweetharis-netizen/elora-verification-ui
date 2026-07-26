@@ -1,6 +1,7 @@
 import { EloraTelemetry } from '../metrics/telemetry.js';
 import { ROLE_BUDGET_LIMITS } from '../../src/lib/llm/config.js';
 import type { UserRole } from '../../src/lib/llm/types.js';
+import { isGroqInCooldown, activateGroqCooldown } from '../../src/lib/llm/groqCooldown.js';
 
 const sessionTokenBudgets = new Map<string, number>();
 
@@ -660,9 +661,13 @@ async function executeCallModel(options: EloraLlmCallOptions): Promise<string> {
 
   const preferredProvider: RealEloraLlmProvider = (rawProvider ? toRealProvider(rawProvider) : undefined) || 'gemini';
   const candidates: RealEloraLlmProvider[] = [preferredProvider, 'gemini', 'groq', 'openrouter', 'openai'];
-  const providerOrder: RealEloraLlmProvider[] = Array.from(new Set<RealEloraLlmProvider>(candidates)).filter(
+  let providerOrder: RealEloraLlmProvider[] = Array.from(new Set<RealEloraLlmProvider>(candidates)).filter(
     (p): p is RealEloraLlmProvider => !!resolveApiKey(p),
   );
+
+  if (isGroqInCooldown()) {
+    providerOrder = providerOrder.filter(p => p !== 'groq');
+  }
 
   if (providerOrder.length === 0) {
     console.warn('[MOCK MODE] All AI API keys are missing. Returning offline data.');
@@ -691,6 +696,11 @@ async function executeCallModel(options: EloraLlmCallOptions): Promise<string> {
     } catch (error) {
       lastError = error;
       const errorMessage = error instanceof Error ? error.message : String(error);
+      
+      if (provider === 'groq' && (errorMessage.includes('429') || errorMessage.includes('rate_limit') || errorMessage.includes('503'))) {
+        activateGroqCooldown();
+      }
+
       console.warn(`[elora-llm-client] Provider ${provider} failed/skipped. Falling back to next provider...`, {
         agentName: options.agentName,
         error: errorMessage,
@@ -762,9 +772,13 @@ export async function* streamModelResponse(
 
   const preferredProvider: RealEloraLlmProvider = (rawProvider ? toRealProvider(rawProvider) : undefined) || 'gemini';
   const candidates: RealEloraLlmProvider[] = [preferredProvider, 'gemini', 'groq', 'openrouter', 'openai'];
-  const providerOrder: RealEloraLlmProvider[] = Array.from(new Set<RealEloraLlmProvider>(candidates)).filter(
+  let providerOrder: RealEloraLlmProvider[] = Array.from(new Set<RealEloraLlmProvider>(candidates)).filter(
     (p): p is RealEloraLlmProvider => !!resolveApiKey(p),
   );
+
+  if (isGroqInCooldown()) {
+    providerOrder = providerOrder.filter(p => p !== 'groq');
+  }
 
   if (providerOrder.length === 0) {
     console.warn('[MOCK MODE] All AI API keys are missing. Returning offline data.');
@@ -947,9 +961,15 @@ export async function* streamModelResponse(
         throw error;
       }
       lastError = error;
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      
+      if (provider === 'groq' && (errorMessage.includes('429') || errorMessage.includes('rate_limit') || errorMessage.includes('503'))) {
+        activateGroqCooldown();
+      }
+
       console.warn(`[elora-llm-client] Provider ${provider} streaming failed/skipped. Falling back to next provider...`, {
         agentName,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage,
       });
     } finally {
       if (ttftTimeout) clearTimeout(ttftTimeout);

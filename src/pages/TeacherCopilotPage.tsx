@@ -255,9 +255,12 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const isNearBottomRef = useRef(true);
     const abortControllerRef = useRef<AbortController | null>(null);
     const threadCreationLock = useRef<Promise<string> | null>(null);
+    const isMountedRef = useRef(true);
 
     useEffect(() => {
+        isMountedRef.current = true;
         return () => {
+            isMountedRef.current = false;
             if (abortControllerRef.current) abortControllerRef.current.abort();
         };
     }, []);
@@ -708,6 +711,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             }
         }
 
+        const streamingMessageId = 'msg-stream-' + Date.now();
         try {
             setServiceNotice(null);
             const currentClassNameText = selectedClassId
@@ -753,6 +757,27 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
 
             abortControllerRef.current = new AbortController();
 
+            const initialAssistantMsg: Message = {
+                id: streamingMessageId,
+                role: 'assistant',
+                content: '',
+                steps: [contextStep],
+                useCase: resolvedUseCase,
+                conversationId: ensuredConversationId ?? undefined,
+                source: 'ask-elora',
+                threadContext: {
+                    classId: selectedClassId,
+                    className: selectedClassId ? (classList.find((c: any) => c.id === selectedClassId)?.name ?? null) : null,
+                    label: ensuredConversationTitle,
+                },
+                isNew: true,
+            };
+            setMessages((prev) => [...prev, initialAssistantMsg]);
+
+            let isFirstChunk = true;
+            let rafId: number | null = null;
+            let pendingChunkText = '';
+
             const response = await askElora({
                 message: query,
                 role: 'teacher',
@@ -781,6 +806,27 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 conversationId: ensuredConversationId ?? null,
                 history: messages,
                 signal: abortControllerRef.current.signal,
+                onChunk: (chunkText: string) => {
+                    if (!isMountedRef.current) return;
+                    if (isFirstChunk) {
+                        isFirstChunk = false;
+                        setIsThinking(false);
+                    }
+                    pendingChunkText = chunkText;
+                    if (rafId === null) {
+                        rafId = requestAnimationFrame(() => {
+                            rafId = null;
+                            if (!isMountedRef.current) return;
+                            setMessages((prev) =>
+                                prev.map((m) =>
+                                    m.id === streamingMessageId
+                                        ? { ...m, content: pendingChunkText }
+                                        : m
+                                )
+                            );
+                        });
+                    }
+                },
                 onTelemetry: (telemetry: any) => {
                     if (telemetry.tools_used && telemetry.tools_used.length > 0) {
                         telemetrySteps.push({ id: 'tool', text: `Tools used: ${telemetry.tools_used.join(', ')}` });
@@ -795,10 +841,17 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     }
                 }
             });
+
+            if (rafId !== null) {
+                cancelAnimationFrame(rafId);
+                rafId = null;
+            }
+            if (!isMountedRef.current) return;
+
             const { cleanContent, suggestions, metadata } = parseSuggestionsFromResponse(response);
 
             const assistantMsg: Message = {
-                id: Date.now().toString() + '-a',
+                id: streamingMessageId,
                 role: 'assistant',
                 steps: [contextStep, ...telemetrySteps],
                 content: cleanContent,
@@ -816,7 +869,9 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 isNew: true,
             };
 
-            setMessages((prev) => [...prev, assistantMsg]);
+            setMessages((prev) =>
+                prev.map((m) => (m.id === streamingMessageId ? assistantMsg : m))
+            );
 
             if (!isDemo && ensuredConversationId) {
                 try {
@@ -825,9 +880,10 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                         content: cleanContent,
                         source: 'ask-elora',
                     });
+                    if (!isMountedRef.current) return;
                     setMessages((prev) =>
                         prev.map((m) =>
-                            m.id === assistantMsg.id
+                            m.id === streamingMessageId
                                 ? { ...m, id: persisted.id, persistedAt: persisted.createdAt }
                                 : m
                         )
@@ -844,6 +900,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         } catch (error: any) {
             if (error.name === 'AbortError') return;
             console.error('API call failed:', error);
+            if (!isMountedRef.current) return;
             
             // Phase 2: THE RESTORATION CATCH
             if (typeof window !== 'undefined') {
@@ -859,17 +916,22 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 // Do NOT return — allow finally to clear loading states
             } else {
                 setServiceNotice("Network error. Your prompt has been restored.");
-                setMessages((prev) => [
-                    ...prev,
-                    {
-                        id: Date.now().toString() + '-err',
-                        role: 'assistant',
-                        content: "I'm sorry, I'm having trouble connecting right now. Please try again.",
-                    },
-                ]);
+                setMessages((prev) =>
+                    prev.map((m) =>
+                        m.id === streamingMessageId
+                            ? {
+                                  id: Date.now().toString() + '-err',
+                                  role: 'assistant',
+                                  content: "I'm sorry, I'm having trouble connecting right now. Please try again.",
+                              }
+                            : m
+                    )
+                );
             }
         } finally {
-            setIsThinking(false);
+            if (isMountedRef.current) {
+                setIsThinking(false);
+            }
         }
     };
 

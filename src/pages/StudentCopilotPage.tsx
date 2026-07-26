@@ -331,7 +331,16 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const isNearBottomRef = useRef(true);
     const abortControllerRef = useRef<AbortController | null>(null);
     const threadCreationLock = useRef<Promise<string> | null>(null);
+    const isMountedRef = useRef(true);
     const [showScrollButton, setShowScrollButton] = useState(false);
+
+    useEffect(() => {
+        isMountedRef.current = true;
+        return () => {
+            isMountedRef.current = false;
+            if (abortControllerRef.current) abortControllerRef.current.abort();
+        };
+    }, []);
 
     // ── Skill indicator ───────────────────────────────────────────────────────
     const activeStudentSkills = getActiveSkillsForContext('student', activeCopilotUseCase);
@@ -723,6 +732,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
 
         setServiceNotice(null);
 
+        const streamingMessageId = 'msg-stream-' + Date.now();
         try {
             if (conversationIdForMessage && !isDemo && !isEphemeral) {
                 try {
@@ -758,6 +768,26 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
 
             let telemetrySteps: any[] | undefined;
 
+            abortControllerRef.current = new AbortController();
+
+            const initialAssistantMsg: Message = {
+                id: streamingMessageId,
+                role: 'assistant',
+                content: '',
+                useCase: resolvedUseCase,
+                conversationId: conversationIdForMessage ?? undefined,
+                source: 'copilot_page',
+                threadContext: {
+                    label: conversationTitleForMessage,
+                },
+                isNew: true,
+            };
+            setMessages(prev => [...prev, initialAssistantMsg]);
+
+            let isFirstChunk = true;
+            let rafId: number | null = null;
+            let pendingChunkText = '';
+
             const response = await askElora({
                 message: query,
                 role: 'student',
@@ -787,6 +817,28 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 conversationId: conversationIdForMessage,
                 fileAttachments: attachedFiles,
                 history: messages,
+                signal: abortControllerRef.current.signal,
+                onChunk: (chunkText: string) => {
+                    if (!isMountedRef.current) return;
+                    if (isFirstChunk) {
+                        isFirstChunk = false;
+                        setIsThinking(false);
+                    }
+                    pendingChunkText = chunkText;
+                    if (rafId === null) {
+                        rafId = requestAnimationFrame(() => {
+                            rafId = null;
+                            if (!isMountedRef.current) return;
+                            setMessages((prev) =>
+                                prev.map((m) =>
+                                    m.id === streamingMessageId
+                                        ? { ...m, content: pendingChunkText }
+                                        : m
+                                )
+                            );
+                        });
+                    }
+                },
                 onTelemetry: (telemetry: any) => {
                     const steps = [];
                     if (telemetry.tools_used && telemetry.tools_used.length > 0) {
@@ -803,10 +855,17 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     if (steps.length > 0) telemetrySteps = steps;
                 }
             });
+
+            if (rafId !== null) {
+                cancelAnimationFrame(rafId);
+                rafId = null;
+            }
+            if (!isMountedRef.current) return;
+
             const { cleanContent, suggestions, metadata } = parseSuggestionsFromResponse(response);
 
             const eloraMsg: Message = {
-                id: (Date.now() + 1).toString(),
+                id: streamingMessageId,
                 role: 'assistant',
                 content: cleanContent,
                 suggestions,
@@ -834,10 +893,15 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 }
             }
 
-            setMessages(prev => [...prev, eloraMsg]);
+            if (!isMountedRef.current) return;
+            setMessages(prev =>
+                prev.map(m => (m.id === streamingMessageId ? eloraMsg : m))
+            );
             setAttachedFiles([]);
         } catch (error: unknown) {
+            if ((error as any)?.name === 'AbortError') return;
             console.error('API call failed:', error);
+            if (!isMountedRef.current) return;
             if (error instanceof dataService.RedirectError) {
                 navigate(error.to);
                 return;
@@ -851,14 +915,21 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 errorContent = "Authentication missing. Please sign in to continue.";
             }
 
-            const errorMsg: Message = {
-                id: (Date.now() + 1).toString(),
-                role: 'assistant',
-                content: errorContent
-            };
-            setMessages(prev => [...prev, errorMsg]);
+            setMessages(prev =>
+                prev.map(m =>
+                    m.id === streamingMessageId
+                        ? {
+                              id: (Date.now() + 1).toString(),
+                              role: 'assistant',
+                              content: errorContent,
+                          }
+                        : m
+                )
+            );
         } finally {
-            setIsThinking(false);
+            if (isMountedRef.current) {
+                setIsThinking(false);
+            }
         }
     };
 

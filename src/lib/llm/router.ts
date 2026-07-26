@@ -25,6 +25,8 @@ import type {
   UserRole,
 } from './types.js';
 
+export const TTFT_TIMEOUT_MS = 1200;
+
 const callMock = async (args: ProviderCallArgs): Promise<LLMResponse> => {
   return {
     content: "This is a mock response.",
@@ -42,11 +44,23 @@ const PROVIDER_CALLS: Record<ProviderName, (args: ProviderCallArgs) => Promise<L
 };
 
 const FALLBACK_CONFIG: Partial<Record<UseCase, UseCaseConfig>> = {
+  teacher_chat: {
+    provider: 'gemini',
+    model: 'gemini-2.5-flash',
+    maxTokens: 4096,
+    temperature: 0.45,
+  },
   teacher_planning: {
     provider: 'gemini',
     model: 'gemini-2.5-flash',
     maxTokens: 4096,
     temperature: 0.4,
+  },
+  student_chat: {
+    provider: 'gemini',
+    model: 'gemini-2.5-flash',
+    maxTokens: 4096,
+    temperature: 0.55,
   },
   student_study_help: {
     provider: 'gemini',
@@ -871,17 +885,60 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
   let usedFallback = false;
   let response: LLMResponse;
 
+  let firstTokenReceived = false;
+  let ttftTimer: any = null;
+
+  const wrappedOnChunk = onChunk
+    ? (chunk: string) => {
+        if (!firstTokenReceived) {
+          firstTokenReceived = true;
+          if (ttftTimer) {
+            clearTimeout(ttftTimer);
+            ttftTimer = null;
+          }
+        }
+        onChunk(chunk);
+      }
+    : undefined;
+
   try {
     const providerCaller = PROVIDER_CALLS[config.provider];
-    response = await providerCaller({
-      model: config.model,
-      messages: fullMessages,
-      maxTokens: config.maxTokens,
-      temperature: temperature !== undefined ? temperature : config.temperature,
-      tools,
-      onChunk,
-    });
+    const callPrimary = () =>
+      providerCaller({
+        model: config.model,
+        messages: fullMessages,
+        maxTokens: config.maxTokens,
+        temperature: temperature !== undefined ? temperature : config.temperature,
+        tools,
+        onChunk: wrappedOnChunk,
+      });
+
+    if (onChunk && config.provider === 'groq') {
+      response = await new Promise<LLMResponse>((resolve, reject) => {
+        ttftTimer = setTimeout(() => {
+          if (!firstTokenReceived) {
+            reject(new Error(`[ttft_timeout] Primary provider (${config.provider}) failed to deliver first token within ${TTFT_TIMEOUT_MS}ms`));
+          }
+        }, TTFT_TIMEOUT_MS);
+
+        callPrimary()
+          .then((res) => {
+            if (ttftTimer) clearTimeout(ttftTimer);
+            resolve(res);
+          })
+          .catch((err) => {
+            if (ttftTimer) clearTimeout(ttftTimer);
+            reject(err);
+          });
+      });
+    } else {
+      response = await callPrimary();
+    }
   } catch (primaryError) {
+    if (firstTokenReceived) {
+      console.warn('[llm-router] Primary provider errored mid-stream after provider lock; no fallback attempted.');
+      throw primaryError;
+    }
     const normalizedPrimaryError = normalizeProviderError({
       error: primaryError,
       useCase,
@@ -918,6 +975,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
         maxTokens: fallback.maxTokens,
         temperature: temperature !== undefined ? temperature : fallback.temperature,
         tools,
+        onChunk,
       });
     } catch (fallbackError) {
       const normalizedFallbackError = normalizeProviderError({

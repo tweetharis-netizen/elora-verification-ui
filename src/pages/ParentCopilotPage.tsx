@@ -279,7 +279,17 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
     const messagesAreaRef = useRef<HTMLDivElement>(null);
     const isNearBottomRef = useRef(true);
     const threadCreationLock = useRef<Promise<string> | null>(null);
+    const abortControllerRef = useRef<AbortController | null>(null);
+    const isMountedRef = useRef(true);
     const [showScrollButton, setShowScrollButton] = useState(false);
+
+    useEffect(() => {
+        isMountedRef.current = true;
+        return () => {
+            isMountedRef.current = false;
+            if (abortControllerRef.current) abortControllerRef.current.abort();
+        };
+    }, []);
 
     const currentChild = children.find(c => c.id === selectedChildId) || null;
     const childName = currentChild?.name || 'your child';
@@ -361,6 +371,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
         setIsThinking(true);
         setServiceNotice(null);
 
+        const streamingMessageId = 'msg-stream-' + Date.now();
         try {
             // Context enrichment for parent
             const contextStep: Step = {
@@ -383,6 +394,22 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
             ].filter(Boolean).join(' ');
 
             let telemetrySteps: any[] = [];
+
+            abortControllerRef.current = new AbortController();
+
+            const initialAssistantMsg: Message = {
+                id: streamingMessageId,
+                role: 'assistant',
+                content: '',
+                steps: [contextStep],
+                useCase: resolvedUseCase,
+                isNew: true
+            };
+            setMessages(prev => [...prev, initialAssistantMsg]);
+
+            let isFirstChunk = true;
+            let rafId: number | null = null;
+            let pendingChunkText = '';
 
             const response = await askElora({
                 message: query,
@@ -419,6 +446,28 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                 conversationId: null,
                 fileAttachments: attachedFiles,
                 history: messages,
+                signal: abortControllerRef.current.signal,
+                onChunk: (chunkText: string) => {
+                    if (!isMountedRef.current) return;
+                    if (isFirstChunk) {
+                        isFirstChunk = false;
+                        setIsThinking(false);
+                    }
+                    pendingChunkText = chunkText;
+                    if (rafId === null) {
+                        rafId = requestAnimationFrame(() => {
+                            rafId = null;
+                            if (!isMountedRef.current) return;
+                            setMessages((prev) =>
+                                prev.map((m) =>
+                                    m.id === streamingMessageId
+                                        ? { ...m, content: pendingChunkText }
+                                        : m
+                                )
+                            );
+                        });
+                    }
+                },
                 onTelemetry: (telemetry: any) => {
                     if (telemetry.tools_used && telemetry.tools_used.length > 0) {
                         telemetrySteps.push({ id: 'tool', text: `Tools used: ${telemetry.tools_used.join(', ')}` });
@@ -433,10 +482,17 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                     }
                 }
             });
+
+            if (rafId !== null) {
+                cancelAnimationFrame(rafId);
+                rafId = null;
+            }
+            if (!isMountedRef.current) return;
+
             const { cleanContent, suggestions, metadata } = parseSuggestionsFromResponse(response, query);
 
             const assistantMsg: Message = {
-                id: Date.now().toString() + '-a',
+                id: streamingMessageId,
                 role: 'assistant',
                 steps: [contextStep, ...telemetrySteps],
                 content: cleanContent,
@@ -447,7 +503,9 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                 isNew: true
             };
 
-            setMessages(prev => [...prev, assistantMsg]);
+            setMessages(prev =>
+                prev.map(m => (m.id === streamingMessageId ? assistantMsg : m))
+            );
             setAttachedFiles([]);
 
             // Parse artifact payload if present (---ARTIFACT---)
@@ -482,7 +540,9 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                 return next.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
             });
         } catch (error: unknown) {
+            if ((error as any)?.name === 'AbortError') return;
             console.error('API call failed:', error);
+            if (!isMountedRef.current) return;
             if (error instanceof dataService.RedirectError) {
                 navigate(error.to);
                 // Do NOT return — allow finally to clear loading states
@@ -490,17 +550,24 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                 const normalized = dataService.toEloraServiceError(error);
                 setServiceNotice(dataService.getFriendlyServiceErrorMessage(normalized));
                 const errorContent = "I'm sorry, I'm having trouble connecting right now. Please try again.";
-                const errorMsg: Message = {
-                    id: Date.now().toString() + '-err',
-                    role: 'assistant',
-                    content: errorContent
-                };
-                setMessages(prev => [...prev, errorMsg]);
+                setMessages(prev =>
+                    prev.map(m =>
+                        m.id === streamingMessageId
+                            ? {
+                                  id: Date.now().toString() + '-err',
+                                  role: 'assistant',
+                                  content: errorContent,
+                              }
+                            : m
+                    )
+                );
             }
         } finally {
-            setIsThinking(false);
-            setAttachedFiles([]);
-            setIsUploading(false);
+            if (isMountedRef.current) {
+                setIsThinking(false);
+                setAttachedFiles([]);
+                setIsUploading(false);
+            }
         }
     };
 

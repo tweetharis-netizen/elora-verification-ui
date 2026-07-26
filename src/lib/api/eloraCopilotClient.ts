@@ -27,7 +27,7 @@ export async function callEloraCopilot(params: {
   }
   
   // Find Supabase token if not already in headers
-  if (!authHeaders['Authorization']) {
+  if (!authHeaders['Authorization'] && typeof localStorage !== 'undefined') {
     let fallbackToken = localStorage.getItem('token') || localStorage.getItem('auth_token');
     if (!fallbackToken) {
       for (let i = 0; i < localStorage.length; i++) {
@@ -106,7 +106,7 @@ export async function callEloraCopilot(params: {
     throw new Error(message);
   }
 
-  if (response.body) {
+  if (response.body && response.headers.get('content-type')?.includes('text/event-stream')) {
     const reader = response.body.getReader();
     const decoder = new TextDecoder('utf-8');
     let accumulatedText = '';
@@ -162,7 +162,7 @@ export async function callEloraCopilot(params: {
             if (textChunk && typeof textChunk === 'string') {
               accumulatedText += textChunk;
               if (params.onChunk) {
-                params.onChunk(textChunk);
+                params.onChunk(accumulatedText);
               }
             }
 
@@ -175,7 +175,7 @@ export async function callEloraCopilot(params: {
             if (cleanText && cleanText !== '[DONE]') {
               accumulatedText += cleanText;
               if (params.onChunk) {
-                params.onChunk(cleanText);
+                params.onChunk(accumulatedText);
               }
             }
           }

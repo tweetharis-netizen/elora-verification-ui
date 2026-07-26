@@ -28,6 +28,7 @@ const readOpenAIContent = (payload: any): string => {
 
 export async function callGroq(args: ProviderCallArgs): Promise<LLMResponse> {
   const apiKey = readGroqKey();
+  const isStreaming = !!args.onChunk;
 
   const response = await fetch(GROQ_URL, {
     method: 'POST',
@@ -43,12 +44,65 @@ export async function callGroq(args: ProviderCallArgs): Promise<LLMResponse> {
       })),
       temperature: args.temperature,
       max_tokens: args.maxTokens,
+      stream: isStreaming,
     }),
   });
 
   if (!response.ok) {
     const errorPayload = await response.text();
     throw new Error(`[groq] Request failed (${response.status}): ${errorPayload}`);
+  }
+
+  if (isStreaming && response.body) {
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let accumulatedContent = '';
+    let buffer = '';
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (value) {
+          buffer += decoder.decode(value, { stream: !done });
+        } else if (done) {
+          buffer += decoder.decode();
+        }
+
+        if (done && buffer.trim().length > 0 && !buffer.endsWith('\n')) {
+          buffer += '\n';
+        }
+
+        let newlineIndex;
+        while ((newlineIndex = buffer.indexOf('\n')) >= 0) {
+          const line = buffer.slice(0, newlineIndex).trim();
+          buffer = buffer.slice(newlineIndex + 1);
+          if (line.startsWith('data: ') && line !== 'data: [DONE]') {
+            try {
+              const data = JSON.parse(line.slice(6));
+              const delta = data?.choices?.[0]?.delta?.content;
+              if (delta && typeof delta === 'string') {
+                accumulatedContent += delta;
+                args.onChunk?.(delta);
+              }
+            } catch (e) {
+              // Ignore partial or invalid JSON
+            }
+          }
+        }
+        if (done) break;
+      }
+    } finally {
+      reader.releaseLock();
+    }
+
+    if (!accumulatedContent) {
+      throw new Error('[groq] Empty streaming response content');
+    }
+
+    return {
+      content: accumulatedContent,
+      raw: { streamed: true },
+    };
   }
 
   const data = await response.json();

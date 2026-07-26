@@ -47,6 +47,7 @@ export class EloraLlmClientError extends Error {
 }
 
 const REQUEST_TIMEOUT_MS = 18000;
+export const TTFT_TIMEOUT_MS = 1200;
 
 const AGENT_DEFAULTS: Record<EloraAgentName, AgentModelDefaults> = {
   'assignment-objectives': {
@@ -764,10 +765,19 @@ export async function* streamModelResponse(
 
   let lastError: unknown = null;
   for (const provider of providerOrder) {
+    let ttftTimeout: any = null;
+    let firstChunkReceived = false;
     try {
       const apiKey = resolveApiKey(provider);
       const model = resolveModelForProvider(provider, agentName, options.complexity);
       if (!model || !apiKey) continue;
+
+      const controller = new AbortController();
+      ttftTimeout = setTimeout(() => {
+        if (!firstChunkReceived) {
+          controller.abort(new Error(`[ttft_timeout] Provider ${provider} failed to yield first token within ${TTFT_TIMEOUT_MS}ms`));
+        }
+      }, TTFT_TIMEOUT_MS);
 
       if (provider === 'gemini') {
         const baseUrl = resolveGeminiBaseUrl();
@@ -792,6 +802,7 @@ export async function* streamModelResponse(
 
         const response = await fetch(endpoint, {
           method: 'POST',
+          signal: controller.signal,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             contents,
@@ -837,6 +848,13 @@ export async function* streamModelResponse(
                     const obj = JSON.parse(objStr);
                     const token = obj?.candidates?.[0]?.content?.parts?.[0]?.text;
                     if (token) {
+                      if (!firstChunkReceived) {
+                        firstChunkReceived = true;
+                        if (ttftTimeout) {
+                          clearTimeout(ttftTimeout);
+                          ttftTimeout = null;
+                        }
+                      }
                       yield token;
                     }
                   } catch {
@@ -856,6 +874,7 @@ export async function* streamModelResponse(
         const baseUrl = resolveOpenAiCompatibleBaseUrl(provider);
         const response = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
           method: 'POST',
+          signal: controller.signal,
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${apiKey}`,
@@ -891,6 +910,13 @@ export async function* streamModelResponse(
               const parsed = JSON.parse(dataStr);
               const token = parsed?.choices?.[0]?.delta?.content;
               if (token) {
+                if (!firstChunkReceived) {
+                  firstChunkReceived = true;
+                  if (ttftTimeout) {
+                    clearTimeout(ttftTimeout);
+                    ttftTimeout = null;
+                  }
+                }
                 yield token;
               }
             } catch {
@@ -901,11 +927,18 @@ export async function* streamModelResponse(
         return;
       }
     } catch (error) {
+      if (ttftTimeout) clearTimeout(ttftTimeout);
+      if (firstChunkReceived) {
+        console.warn(`[elora-llm-client] Provider ${provider} failed mid-stream after provider lock; no fallback attempted.`);
+        throw error;
+      }
       lastError = error;
       console.warn(`[elora-llm-client] Provider ${provider} streaming failed/skipped. Falling back to next provider...`, {
         agentName,
         error: error instanceof Error ? error.message : String(error),
       });
+    } finally {
+      if (ttftTimeout) clearTimeout(ttftTimeout);
     }
   }
 

@@ -22,8 +22,8 @@ export const isUseCase = (value: unknown): value is UseCase => {
 
 export const USE_CASE_CONFIG: Record<UseCase, UseCaseConfig> = {
   teacher_chat: {
-    provider: 'gemini',
-    model: 'gemini-2.5-flash',
+    provider: 'groq',
+    model: 'llama-3.3-70b-versatile',
     maxTokens: 4096,
     temperature: 0.45,
   },
@@ -52,8 +52,8 @@ export const USE_CASE_CONFIG: Record<UseCase, UseCaseConfig> = {
     temperature: 0.35,
   },
   student_chat: {
-    provider: 'gemini',
-    model: 'gemini-2.5-flash',
+    provider: 'groq',
+    model: 'llama-3.3-70b-versatile',
     maxTokens: 4096,
     temperature: 0.55,
   },
@@ -64,14 +64,14 @@ export const USE_CASE_CONFIG: Record<UseCase, UseCaseConfig> = {
     temperature: 0.45,
   },
   student_study_mode: {
-    provider: 'gemini',
-    model: 'gemini-2.5-flash',
+    provider: 'groq',
+    model: 'llama-3.3-70b-versatile',
     maxTokens: 4096,
     temperature: 0.4,
   },
   parent_chat: {
-    provider: 'openrouter',
-    model: 'openai/gpt-4.1-mini',
+    provider: 'groq',
+    model: 'llama-3.3-70b-versatile',
     maxTokens: 4096,
     temperature: 0.4,
   },

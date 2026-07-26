@@ -1,3 +1,10 @@
+process.on('uncaughtException', (err) => {
+  console.error('[SERVER BOOT ERROR] Uncaught Exception:', err);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[SERVER BOOT ERROR] Unhandled Rejection:', reason);
+});
+
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -198,33 +205,31 @@ app.get('*', (req, res) => {
 // Initialize MiniLM Semantic Router (~90MB RAM) while relying on Regex for Privacy Firewall to stay under 512MB RAM.
 semanticRouter.init().catch(err => console.error('Semantic Router init skipped:', err));
 
-app.listen(PORT, HOST, async () => {
-    console.log(`[SERVER] Server actively listening on http://${HOST}:${PORT}`);
+app.listen(PORT, HOST, () => {
+    console.log(`[ELORA SERVER] Actively listening on http://${HOST}:${PORT}`);
 
-    try {
-        await initDb();
-    } catch (err) {
+    initDb().then(() => {
+        // Seed initial demo notifications in non-production environments.
+        if (process.env.NODE_ENV !== 'production') {
+            const teacher = db.users.find(u => u.role === 'teacher');
+            if (teacher) {
+                seedTeacherDemoNotifications(teacher.id);
+                console.log(`[seed] Seeded notifications for teacher ${teacher.id}`);
+            }
+            
+            const parent = db.users.find(u => u.role === 'parent');
+            if (parent) {
+                seedParentDemoNotifications(parent.id);
+                console.log(`[seed] Seeded notifications for parent ${parent.id}`);
+            }
+
+            const student = db.users.find(u => u.role === 'student');
+            if (student) {
+                seedStudentDemoNotifications(student.id);
+                console.log(`[seed] Seeded notifications for student ${student.id}`);
+            }
+        }
+    }).catch(err => {
         console.error('[DB] Failed to initialize database:', err);
-    }
-
-    // Seed initial demo notifications in non-production environments.
-    if (process.env.NODE_ENV !== 'production') {
-        const teacher = db.users.find(u => u.role === 'teacher');
-        if (teacher) {
-            seedTeacherDemoNotifications(teacher.id);
-            console.log(`[seed] Seeded notifications for teacher ${teacher.id}`);
-        }
-        
-        const parent = db.users.find(u => u.role === 'parent');
-        if (parent) {
-            seedParentDemoNotifications(parent.id);
-            console.log(`[seed] Seeded notifications for parent ${parent.id}`);
-        }
-
-        const student = db.users.find(u => u.role === 'student');
-        if (student) {
-            seedStudentDemoNotifications(student.id);
-            console.log(`[seed] Seeded notifications for student ${student.id}`);
-        }
-    }
+    });
 });

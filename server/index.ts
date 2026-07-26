@@ -51,7 +51,8 @@ import { semanticRouter } from './services/semanticRouter.js';
 const app = express();
 app.set('trust proxy', 1);
 
-const PORT = process.env.PORT || 4000;
+const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
+const HOST = '0.0.0.0';
 
 // ── HTTP Security Headers ─────────────────────────────────────────────────────
 // Helmet sets X-Frame-Options, HSTS, CSP, XSS-Filter and more.
@@ -197,8 +198,8 @@ app.get('*', (req, res) => {
 // Initialize MiniLM Semantic Router (~90MB RAM) while relying on Regex for Privacy Firewall to stay under 512MB RAM.
 semanticRouter.init().catch(err => console.error('Semantic Router init skipped:', err));
 
-app.listen(Number(PORT), '0.0.0.0', async () => {
-    console.log(`Server is running on http://localhost:${PORT}`);
+app.listen(PORT, HOST, async () => {
+    console.log(`[SERVER] Server actively listening on http://${HOST}:${PORT}`);
 
     try {
         await initDb();

@@ -203,7 +203,7 @@ export async function generateAssignmentTaskPlan(
         agentName: 'assignment-tasks',
         messages,
         temperature: attempt === 1 ? 0.45 : 0.1,
-        maxTokens: 700,
+        maxTokens: 4096,
         complexity: 'reasoning',
         retries: 1,
       });

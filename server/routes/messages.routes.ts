@@ -30,7 +30,7 @@ router.post('/draft-intervention', requireAuth, requireRole('teacher'), async (r
                 { role: 'user', content: userPrompt }
             ],
             temperature: 0.7,
-            maxTokens: 300,
+            maxTokens: 4096,
             complexity: 'fast',
         });
 

@@ -80,7 +80,7 @@ Only return the raw JSON object. Do not wrap it in markdown code blocks or add a
                 { role: 'user', content: promptInput }
             ],
             temperature: 0.2,
-            maxTokens: 800,
+            maxTokens: 4096,
             complexity: 'reasoning'
         });
 

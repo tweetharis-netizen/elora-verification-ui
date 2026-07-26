@@ -296,7 +296,7 @@ const callReviewer = async ({
   const messages = buildReviewMessages({ candidateReply, context });
   const model = modelByProvider[provider];
   const temperature = 0;
-  const maxTokens = 220;
+  const maxTokens = 4096;
 
   const response =
     provider === 'groq'

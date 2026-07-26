@@ -55,7 +55,7 @@ export async function classifySafety(userMessage: string): Promise<SafetyClassif
       agentName: 'semantic-router', // Re-using fast model routing
       complexity: 'fast',
       temperature: 0.0,
-      maxTokens: 50,
+      maxTokens: 4096,
       retries: 1,
       messages: [
         { role: 'system', content: SAFETY_SYSTEM_PROMPT },

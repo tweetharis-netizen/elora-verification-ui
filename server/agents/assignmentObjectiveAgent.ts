@@ -133,7 +133,7 @@ export async function generateAssignmentObjectives(
         agentName: 'assignment-objectives',
         messages,
         temperature: attempt === 1 ? 0.5 : 0.1,
-        maxTokens: 512,
+        maxTokens: 4096,
         complexity: 'reasoning',
         retries: 1,
       });

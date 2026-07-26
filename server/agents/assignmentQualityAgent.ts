@@ -167,7 +167,7 @@ export async function generateAssignmentQualityFeedback(
         agentName: 'assignment-quality',
         messages,
         temperature: attempt === 1 ? 0.45 : 0.1,
-        maxTokens: 450,
+        maxTokens: 4096,
         complexity: 'reasoning',
         retries: 1,
       });

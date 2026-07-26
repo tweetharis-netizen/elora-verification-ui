@@ -37,7 +37,7 @@ Generate exactly 3 questions. Ensure distractors are plausible. Factoids should 
                 { role: 'user', content: userInstruction }
             ],
             temperature: 0.6,
-            maxTokens: 1500,
+            maxTokens: 4096,
             complexity: 'reasoning'
         });
 

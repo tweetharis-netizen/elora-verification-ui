@@ -51,35 +51,35 @@ const REQUEST_TIMEOUT_MS = 18000;
 const AGENT_DEFAULTS: Record<EloraAgentName, AgentModelDefaults> = {
   'assignment-objectives': {
     temperature: 0.5,
-    maxTokens: 512,
+    maxTokens: 4096,
   },
   'assignment-tasks': {
     temperature: 0.45,
-    maxTokens: 700,
+    maxTokens: 4096,
   },
   'assignment-quality': {
     temperature: 0.3,
-    maxTokens: 450,
+    maxTokens: 4096,
   },
   'wizard-copilot': {
     temperature: 0.35,
-    maxTokens: 1400,
+    maxTokens: 4096,
   },
   'semantic-router': {
     temperature: 0.1,
-    maxTokens: 150,
+    maxTokens: 4096,
   },
   'daily-synthesis': {
     temperature: 0.2,
-    maxTokens: 800,
+    maxTokens: 4096,
   },
   'teacher-intervention': {
     temperature: 0.7,
-    maxTokens: 300,
+    maxTokens: 4096,
   },
   'prism-quest-generator': {
     temperature: 0.6,
-    maxTokens: 1500,
+    maxTokens: 4096,
   },
 };
 
@@ -365,7 +365,7 @@ const callGemini = async ({
         contents,
         generationConfig: {
           temperature,
-          maxOutputTokens: 2048,
+          maxOutputTokens: maxTokens,
         },
       }),
     }),
@@ -797,7 +797,7 @@ export async function* streamModelResponse(
             contents,
             generationConfig: {
               temperature,
-              maxOutputTokens: 2048,
+              maxOutputTokens: maxTokens,
             },
           }),
         });

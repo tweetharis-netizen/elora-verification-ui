@@ -129,7 +129,7 @@ router.post('/generate', requireAuth, requireRole('student'), async (req: any, r
                     { role: 'user', content: userPrompt },
                 ],
                 temperature: 0.4,
-                maxTokens: 900,
+                maxTokens: 4096,
                 complexity: 'fast',
             });
         } catch (llmError) {

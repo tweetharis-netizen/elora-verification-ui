@@ -437,7 +437,7 @@ export async function generateAdaptiveCopilotSuggestion(
         agentName: 'wizard-copilot',
         messages,
         temperature: attempt === 1 ? 0.35 : 0.1, // Lower temperature on retries for stricter formatting
-        maxTokens: 1400,
+        maxTokens: 4096,
         complexity: 'reasoning',
         retries: 1,
       });

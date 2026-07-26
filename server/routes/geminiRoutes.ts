@@ -40,7 +40,7 @@ router.post('/gemini-suggest', async (req: Request, res: Response) => {
           }
         ],
         temperature: 0.7,
-        max_tokens: 512,
+        max_tokens: 4096,
       }),
     });
 

@@ -63,7 +63,7 @@ export async function classifyIntent(userMessage: string): Promise<SemanticInten
       agentName: 'semantic-router',
       complexity: 'fast',
       temperature: 0.1,
-      maxTokens: 150,
+      maxTokens: 4096,
       retries: 1, // Only retry once to keep latency low
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },

@@ -164,7 +164,7 @@ router.get('/insights', requireAuth, requireRole('teacher'), async (req: any, re
                     { role: 'user', content: userPrompt },
                 ],
                 temperature: 0.25,
-                maxTokens: 600,
+                maxTokens: 4096,
                 complexity: 'fast',
             });
         } catch (llmError) {

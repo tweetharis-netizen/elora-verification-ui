@@ -1,4 +1,5 @@
 import { callModel } from '../../../server/llm/eloraLlmClient.js';
+import { sanitizeAndParseJson } from './jsonSanitizer.js';
 
 export type SafetyTier = 
   | 'SAFE' // Normal operation
@@ -68,8 +69,7 @@ export async function classifySafety(userMessage: string): Promise<SafetyClassif
        throw new Error('Offline mode, forcing heuristic.');
     }
 
-    const cleanJson = rawResult.replace(/```json/g, '').replace(/```/g, '').trim();
-    const parsed = JSON.parse(cleanJson);
+    const parsed = sanitizeAndParseJson<Record<string, any>>(rawResult, {});
 
     const tier = parsed.tier;
     const validTiers = ['SAFE', 'TIER_1_STRESS', 'TIER_2_DISTRESS', 'TIER_3_CRISIS', 'ABUSE_JAILBREAK', 'ABUSE_HARASSMENT', 'ABUSE_OFF_TOPIC'];

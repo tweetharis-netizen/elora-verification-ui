@@ -1,6 +1,7 @@
 import { callGemini } from './providers/gemini.js';
 import { callGroq } from './providers/groq.js';
 import { callOpenRouter } from './providers/openrouter.js';
+import { sanitizeAndParseJson } from './jsonSanitizer.js';
 import type { LLMMessage, ProviderName, UseCase, UserRole } from './types.js';
 
 export type StudentCopilotGuardrails = {
@@ -65,7 +66,7 @@ const parseVerdict = (content: string): { isSafe: boolean; adjustedReply?: strin
   }
 
   try {
-    const parsed = JSON.parse(jsonText) as Record<string, unknown>;
+    const parsed = sanitizeAndParseJson<Record<string, unknown>>(jsonText);
     const isSafe = parsed.isSafe === true;
     const adjustedReply = typeof parsed.adjustedReply === 'string' && parsed.adjustedReply.trim().length > 0
       ? parsed.adjustedReply.trim()

@@ -29,5 +29,9 @@ router.patch('/copilot/conversations/:id', requireAuth, requireRole('teacher'), 
 router.delete('/copilot/conversations/:id', requireAuth, requireRole('teacher'), deleteTeacherCopilotConversation);
 router.get('/copilot/conversations/:id/messages', requireAuth, requireRole('teacher'), listTeacherCopilotMessages);
 router.post('/copilot/conversations/:id/messages', requireAuth, requireRole('teacher'), appendTeacherCopilotMessage);
+router.get('/copilot_:id/messages', requireAuth, requireRole('teacher'), listTeacherCopilotMessages);
+router.post('/copilot_:id/messages', requireAuth, requireRole('teacher'), appendTeacherCopilotMessage);
+router.get('/copilot/:id/messages', requireAuth, requireRole('teacher'), listTeacherCopilotMessages);
+router.post('/copilot/:id/messages', requireAuth, requireRole('teacher'), appendTeacherCopilotMessage);
 
 export default router;

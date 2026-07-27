@@ -519,6 +519,18 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
             );
             setAttachedFiles([]);
 
+            if (threadId && !isDemo) {
+                try {
+                    await dataService.appendParentConversationMessage(threadId, {
+                        role: 'assistant',
+                        content: cleanContent,
+                        source: 'parent_copilot_page',
+                    });
+                } catch (persistError) {
+                    console.error('Failed to persist parent assistant message:', persistError);
+                }
+            }
+
             // Parse artifact payload if present (---ARTIFACT---)
             const marker = '---ARTIFACT---';
             const idx = response.indexOf(marker);

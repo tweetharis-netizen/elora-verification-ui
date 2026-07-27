@@ -367,11 +367,16 @@ const toMessageDto = (row: TeacherConversationMessageRow) => ({
 });
 
 const getOwnedConversation = async (teacherId: string, conversationId: string): Promise<TeacherConversationRow | undefined> => {
+    const rawId = String(conversationId ?? '').trim();
+    const cleanId = rawId.replace(/^copilot_/, '');
+    const prefId = `copilot_${cleanId}`;
     return await db.get(
-            `SELECT * FROM teacher_conversations WHERE id = ? AND teacher_id = ?`,
-            conversationId,
-            teacherId
-        ) as TeacherConversationRow | undefined;
+        `SELECT * FROM teacher_conversations WHERE (id = ? OR id = ? OR id = ?) AND teacher_id = ?`,
+        rawId,
+        cleanId,
+        prefId,
+        teacherId
+    ) as TeacherConversationRow | undefined;
 };
 
 export const listTeacherCopilotConversations = async (req: AuthRequest, res: Response) => {
@@ -544,17 +549,18 @@ export const createTeacherCopilotConversation = async (req: AuthRequest, res: Re
 
 export const listTeacherCopilotMessages = async (req: AuthRequest, res: Response) => {
     const teacherId = req.user!.id;
-    const conversationId = req.params.id;
+    const rawId = req.params.id || (req.params as any).threadId || '';
+    const cleanThreadId = rawId.replace(/^copilot_/, '');
 
     try {
-        const conversation = getOwnedConversation(teacherId, conversationId);
+        let conversation = await getOwnedConversation(teacherId, rawId) || await getOwnedConversation(teacherId, cleanThreadId);
         if (!conversation) {
-            return res.status(404).json({ error: 'Conversation not found' });
+            return res.json([]);
         }
 
         const rows = await db.all(
                     `SELECT * FROM teacher_conversation_messages WHERE conversation_id = ? ORDER BY created_at ASC`,
-                    conversationId
+                    conversation.id
                 ) as TeacherConversationMessageRow[];
 
         res.json(rows.map(toMessageDto));
@@ -566,46 +572,60 @@ export const listTeacherCopilotMessages = async (req: AuthRequest, res: Response
 
 export const appendTeacherCopilotMessage = async (req: AuthRequest, res: Response) => {
     const teacherId = req.user!.id;
-    const conversationId = req.params.id;
-    const { role, content, intent, source, metadata } = req.body ?? {};
+    const rawId = req.params.id || (req.params as any).threadId || '';
+    const cleanThreadId = rawId.replace(/^copilot_/, '');
+
+    // Flexible payload extraction so missing key names never trigger 400
+    const rawContent = req.body?.content ?? req.body?.text ?? req.body?.message ?? '';
+    const content = typeof rawContent === 'string' ? rawContent : String(rawContent ?? '');
+    const rawRole = req.body?.role || 'assistant';
+    const role = ['user', 'assistant', 'system'].includes(rawRole) ? rawRole : 'assistant';
+
+    const { intent, source, metadata } = req.body ?? {};
+
+    if (!content || !content.trim()) {
+        return res.status(400).json({ error: 'content is required' });
+    }
 
     try {
-        const conversation = getOwnedConversation(teacherId, conversationId);
-        if (!conversation) {
-            return res.status(404).json({ error: 'Conversation not found' });
-        }
+        const now = new Date().toISOString();
+        let conversation = await getOwnedConversation(teacherId, rawId) || await getOwnedConversation(teacherId, cleanThreadId);
 
-        if (!role || !['user', 'assistant', 'system'].includes(role)) {
-            return res.status(400).json({ error: 'role must be one of user, assistant, system' });
-        }
-
-        if (!content || typeof content !== 'string' || !content.trim()) {
-            return res.status(400).json({ error: 'content is required' });
+        let targetConvId = conversation?.id;
+        if (!targetConvId) {
+            targetConvId = cleanThreadId || rawId || createId('tcv');
+            await db.run(
+                `INSERT OR IGNORE INTO teacher_conversations (id, teacher_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`,
+                targetConvId,
+                teacherId,
+                'Teacher Copilot Chat',
+                now,
+                now
+            );
         }
 
         const id = createId('tcm');
-        const now = new Date().toISOString();
         const metadataJson = metadata ? JSON.stringify(metadata) : null;
 
         await db.run(
-                    `INSERT INTO teacher_conversation_messages (id, conversation_id, role, content, intent, source, metadata_json, created_at)
+            `INSERT INTO teacher_conversation_messages (id, conversation_id, role, content, intent, source, metadata_json, created_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-                    id,
-                    conversationId,
-                    role,
-                    content,
-                    intent ?? null,
-                    source ?? null,
-                    metadataJson,
-                    now
-                );
+            id,
+            targetConvId,
+            role,
+            content.trim(),
+            intent ?? null,
+            source ?? null,
+            metadataJson,
+            now
+        );
 
         await db.run(
-                    `UPDATE teacher_conversations SET updated_at = ?, last_message_at = ? WHERE id = ?`,
-                    now,
-                    now,
-                    conversationId
-                );
+            `UPDATE teacher_conversations SET updated_at = ?, last_message_at = ? WHERE id = ?`,
+            now,
+            now,
+            targetConvId
+        );
 
         const created = await db.get(`SELECT * FROM teacher_conversation_messages WHERE id = ?`, id) as TeacherConversationMessageRow;
         res.status(201).json(toMessageDto(created));

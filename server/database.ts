@@ -38,6 +38,11 @@ if (isPostgres) {
         console.log('✅ DB Schema patched: Added metadata column to student_conversation_messages');
     } catch (e) {}
 
+    try {
+        localDb.prepare(`ALTER TABLE parent_conversation_messages ADD COLUMN metadata TEXT DEFAULT '{}'`).run();
+        console.log('✅ DB Schema patched: Added metadata column to parent_conversation_messages');
+    } catch (e) {}
+
     // Provide a sql template tag for the initialization script
     sql = function(strings: any, ...values: any[]) {
         let queryText = strings.join('?');
@@ -395,6 +400,31 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
           CREATE TABLE IF NOT EXISTS student_conversation_messages (
             id TEXT PRIMARY KEY,
             conversation_id TEXT NOT NULL REFERENCES student_conversations(id) ON DELETE CASCADE,
+            role TEXT NOT NULL CHECK(role IN ('user','assistant','system')),
+            content TEXT NOT NULL,
+            intent TEXT,
+            source TEXT,
+            metadata_json TEXT,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+          );
+        `;
+
+        await sql`
+          CREATE TABLE IF NOT EXISTS parent_conversations (
+            id TEXT PRIMARY KEY,
+            parent_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            child_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+            title TEXT,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            last_message_at TEXT
+          );
+        `;
+
+        await sql`
+          CREATE TABLE IF NOT EXISTS parent_conversation_messages (
+            id TEXT PRIMARY KEY,
+            conversation_id TEXT NOT NULL REFERENCES parent_conversations(id) ON DELETE CASCADE,
             role TEXT NOT NULL CHECK(role IN ('user','assistant','system')),
             content TEXT NOT NULL,
             intent TEXT,

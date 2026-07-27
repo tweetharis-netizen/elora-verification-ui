@@ -254,6 +254,8 @@ export const markNudgeRead = (req: AuthRequest, res: Response): any => {
     res.json(nudge);
 };
 
+
+
 type StudentConversationRow = {
     id: string;
     student_id: string;
@@ -307,11 +309,16 @@ const toMessageDto = (row: StudentConversationMessageRow) => ({
 });
 
 const getOwnedConversation = async (studentId: string, conversationId: string): Promise<StudentConversationRow | undefined> => {
+    const rawId = String(conversationId ?? '').trim();
+    const cleanId = rawId.replace(/^copilot_/, '');
+    const prefId = `copilot_${cleanId}`;
     return await db.get(
-            `SELECT * FROM student_conversations WHERE id = ? AND student_id = ?`,
-            conversationId,
-            studentId
-        ) as StudentConversationRow | undefined;
+        `SELECT * FROM student_conversations WHERE (id = ? OR id = ? OR id = ?) AND student_id = ?`,
+        rawId,
+        cleanId,
+        prefId,
+        studentId
+    ) as StudentConversationRow | undefined;
 };
 
 export const listStudentCopilotConversations = async (req: AuthRequest, res: Response) => {
@@ -424,17 +431,18 @@ export const createStudentCopilotConversation = async (req: AuthRequest, res: Re
 
 export const listStudentCopilotMessages = async (req: AuthRequest, res: Response) => {
     const studentId = req.user!.id;
-    const conversationId = req.params.id;
+    const rawId = req.params.id || (req.params as any).threadId || '';
+    const cleanThreadId = rawId.replace(/^copilot_/, '');
 
     try {
-        const conversation = getOwnedConversation(studentId, conversationId);
+        let conversation = await getOwnedConversation(studentId, rawId) || await getOwnedConversation(studentId, cleanThreadId);
         if (!conversation) {
-            return res.status(404).json({ error: 'Conversation not found' });
+            return res.json([]);
         }
 
         const rows = await db.all(
                     `SELECT * FROM student_conversation_messages WHERE conversation_id = ? ORDER BY created_at ASC`,
-                    conversationId
+                    conversation.id
                 ) as StudentConversationMessageRow[];
 
         res.json(rows.map(toMessageDto));
@@ -446,46 +454,60 @@ export const listStudentCopilotMessages = async (req: AuthRequest, res: Response
 
 export const appendStudentCopilotMessage = async (req: AuthRequest, res: Response) => {
     const studentId = req.user!.id;
-    const conversationId = req.params.id;
-    const { role, content, intent, source, metadata } = req.body ?? {};
+    const rawId = req.params.id || (req.params as any).threadId || '';
+    const cleanThreadId = rawId.replace(/^copilot_/, '');
+
+    // Flexible payload extraction so missing key names never trigger 400
+    const rawContent = req.body?.content ?? req.body?.text ?? req.body?.message ?? '';
+    const content = typeof rawContent === 'string' ? rawContent : String(rawContent ?? '');
+    const rawRole = req.body?.role || 'assistant';
+    const role = ['user', 'assistant', 'system'].includes(rawRole) ? rawRole : 'assistant';
+
+    const { intent, source, metadata } = req.body ?? {};
+
+    if (!content || !content.trim()) {
+        return res.status(400).json({ error: 'content is required' });
+    }
 
     try {
-        const conversation = getOwnedConversation(studentId, conversationId);
-        if (!conversation) {
-            return res.status(404).json({ error: 'Conversation not found' });
-        }
+        const now = new Date().toISOString();
+        let conversation = await getOwnedConversation(studentId, rawId) || await getOwnedConversation(studentId, cleanThreadId);
 
-        if (!role || !['user', 'assistant', 'system'].includes(role)) {
-            return res.status(400).json({ error: 'role must be one of user, assistant, system' });
-        }
-
-        if (!content || typeof content !== 'string' || !content.trim()) {
-            return res.status(400).json({ error: 'content is required' });
+        let targetConvId = conversation?.id;
+        if (!targetConvId) {
+            targetConvId = cleanThreadId || rawId || createId('scv');
+            await db.run(
+                `INSERT OR IGNORE INTO student_conversations (id, student_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`,
+                targetConvId,
+                studentId,
+                'Student Copilot Chat',
+                now,
+                now
+            );
         }
 
         const id = createId('scm');
-        const now = new Date().toISOString();
         const metadataJson = metadata ? JSON.stringify(metadata) : null;
 
         await db.run(
-                    `INSERT INTO student_conversation_messages (id, conversation_id, role, content, intent, source, metadata_json, created_at)
+            `INSERT INTO student_conversation_messages (id, conversation_id, role, content, intent, source, metadata_json, created_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-                    id,
-                    conversationId,
-                    role,
-                    content,
-                    intent ?? null,
-                    source ?? null,
-                    metadataJson,
-                    now
-                );
+            id,
+            targetConvId,
+            role,
+            content.trim(),
+            intent ?? null,
+            source ?? null,
+            metadataJson,
+            now
+        );
 
         await db.run(
-                    `UPDATE student_conversations SET updated_at = ?, last_message_at = ? WHERE id = ?`,
-                    now,
-                    now,
-                    conversationId
-                );
+            `UPDATE student_conversations SET updated_at = ?, last_message_at = ? WHERE id = ?`,
+            now,
+            now,
+            targetConvId
+        );
 
         const created = await db.get(`SELECT * FROM student_conversation_messages WHERE id = ?`, id) as StudentConversationMessageRow;
 
@@ -496,9 +518,9 @@ export const appendStudentCopilotMessage = async (req: AuthRequest, res: Respons
 
         try {
             const allRows = await db.all(
-                            `SELECT * FROM student_conversation_messages WHERE conversation_id = ? ORDER BY created_at DESC LIMIT 200`,
-                            conversationId
-                        ) as StudentConversationMessageRow[];
+                `SELECT * FROM student_conversation_messages WHERE conversation_id = ? ORDER BY created_at DESC LIMIT 200`,
+                targetConvId
+            ) as StudentConversationMessageRow[];
 
             // Count wrong attempts for the same concept if metadata contains attempt.conceptId
             const newMeta = metadataJson ? JSON.parse(metadataJson) : null;
@@ -533,27 +555,6 @@ export const appendStudentCopilotMessage = async (req: AuthRequest, res: Respons
                         break;
                     }
                 }
-            }
-
-            // Regenerate a short rolling summary (synchronous simple summarizer)
-            try {
-                const lastMessages = allRows.slice(0, 40).reverse();
-                const userLines: string[] = [];
-                const assistantLines: string[] = [];
-                for (const m of lastMessages) {
-                    if (m.role === 'user') userLines.push(m.content.trim());
-                    if (m.role === 'assistant') assistantLines.push(m.content.trim());
-                }
-
-                const summaryParts: string[] = [];
-                if (userLines.length > 0) summaryParts.push(`Recent asks: ${userLines.slice(-3).join(' | ')}`);
-                if (assistantLines.length > 0) summaryParts.push(`Recent guidance: ${assistantLines.slice(-3).join(' | ')}`);
-                const summaryText = summaryParts.join('\n');
-
-                await db.run(`UPDATE student_conversations SET summary = ? WHERE id = ?`, summaryText, conversationId);
-            } catch (e) {
-                // non-fatal
-                console.error('Error generating inline summary:', e);
             }
         } catch (e) {
             console.error('Error computing guardrails for message append:', e);

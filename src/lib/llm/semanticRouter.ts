@@ -1,5 +1,6 @@
 import { callModel } from '../../../server/llm/eloraLlmClient.js';
 import { matchFaqCache } from './faqCache.js';
+import { sanitizeAndParseJson } from './jsonSanitizer.js';
 
 export interface SemanticIntent {
   intent: string;
@@ -87,8 +88,7 @@ export async function classifyIntent(userMessage: string): Promise<SemanticInten
       ]
     });
 
-    const cleanJson = rawResult.replace(/```json/g, '').replace(/```/g, '').trim();
-    const parsed = JSON.parse(cleanJson);
+    const parsed = sanitizeAndParseJson<Record<string, any>>(rawResult, {});
 
     return {
       intent: String(parsed.intent || 'general_task'),

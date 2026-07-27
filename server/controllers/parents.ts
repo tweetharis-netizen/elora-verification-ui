@@ -430,3 +430,165 @@ export const sendNudge = (req: AuthRequest, res: Response): any => {
     db.parentNudges.push(newNudge);
     res.json(newNudge);
 };
+
+type ParentConversationRow = {
+    id: string;
+    parent_id: string;
+    child_id: string | null;
+    title: string | null;
+    created_at: string;
+    updated_at: string;
+    last_message_at: string | null;
+};
+
+type ParentConversationMessageRow = {
+    id: string;
+    conversation_id: string;
+    role: 'user' | 'assistant' | 'system';
+    content: string;
+    intent: string | null;
+    source: string | null;
+    metadata_json: string | null;
+    created_at: string;
+};
+
+const createId = (prefix: string) => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+const getOwnedParentConversation = async (parentId: string, conversationId: string): Promise<ParentConversationRow | undefined> => {
+    const rawId = String(conversationId ?? '').trim();
+    const cleanId = rawId.replace(/^copilot_/, '');
+    const prefId = `copilot_${cleanId}`;
+    return await sqliteDb.prepare(
+        `SELECT * FROM parent_conversations WHERE (id = ? OR id = ? OR id = ?) AND parent_id = ?`
+    ).get(rawId, cleanId, prefId, parentId) as ParentConversationRow | undefined;
+};
+
+export const listParentCopilotConversations = async (req: AuthRequest, res: Response) => {
+    const parentId = req.user!.id;
+    try {
+        const rows = await sqliteDb.prepare(
+            `SELECT * FROM parent_conversations WHERE parent_id = ? ORDER BY updated_at DESC`
+        ).all(parentId) as ParentConversationRow[];
+        res.json(rows.map(r => ({
+            id: r.id,
+            parentId: r.parent_id,
+            childId: r.child_id,
+            title: r.title,
+            createdAt: r.created_at,
+            updatedAt: r.updated_at,
+            lastMessageAt: r.last_message_at,
+        })));
+    } catch (error) {
+        console.error('Error listing parent copilot conversations:', error);
+        res.status(500).json({ error: 'Failed to list parent conversations' });
+    }
+};
+
+export const createParentCopilotConversation = async (req: AuthRequest, res: Response) => {
+    const parentId = req.user!.id;
+    const { childId, title } = req.body ?? {};
+    try {
+        const now = new Date().toISOString();
+        const id = createId('pcv');
+        await sqliteDb.prepare(
+            `INSERT INTO parent_conversations (id, parent_id, child_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`
+        ).run(id, parentId, childId ?? null, title ?? 'Parent Copilot Chat', now, now);
+
+        res.status(201).json({
+            id,
+            parentId,
+            childId: childId ?? null,
+            title: title ?? 'Parent Copilot Chat',
+            createdAt: now,
+            updatedAt: now,
+            lastMessageAt: null,
+        });
+    } catch (error) {
+        console.error('Error creating parent copilot conversation:', error);
+        res.status(500).json({ error: 'Failed to create parent conversation' });
+    }
+};
+
+export const listParentCopilotMessages = async (req: AuthRequest, res: Response) => {
+    const parentId = req.user!.id;
+    const rawId = req.params.id || (req.params as any).threadId || '';
+    const cleanThreadId = rawId.replace(/^copilot_/, '');
+    try {
+        let conversation = await getOwnedParentConversation(parentId, rawId) || await getOwnedParentConversation(parentId, cleanThreadId);
+        if (!conversation) {
+            return res.json([]);
+        }
+        const rows = await sqliteDb.prepare(
+            `SELECT * FROM parent_conversation_messages WHERE conversation_id = ? ORDER BY created_at ASC`
+        ).all(conversation.id) as ParentConversationMessageRow[];
+        res.json(rows.map(r => ({
+            id: r.id,
+            conversationId: r.conversation_id,
+            role: r.role,
+            content: r.content,
+            intent: r.intent,
+            source: r.source,
+            metadata: r.metadata_json ? JSON.parse(r.metadata_json) : null,
+            createdAt: r.created_at,
+        })));
+    } catch (error) {
+        console.error('Error listing parent copilot messages:', error);
+        res.status(500).json({ error: 'Failed to list parent messages' });
+    }
+};
+
+export const appendParentCopilotMessage = async (req: AuthRequest, res: Response) => {
+    const parentId = req.user!.id;
+    const rawId = req.params.id || (req.params as any).threadId || '';
+    const cleanThreadId = rawId.replace(/^copilot_/, '');
+
+    const rawContent = req.body?.content ?? req.body?.text ?? req.body?.message ?? '';
+    const content = typeof rawContent === 'string' ? rawContent : String(rawContent ?? '');
+    const rawRole = req.body?.role || 'assistant';
+    const role = ['user', 'assistant', 'system'].includes(rawRole) ? rawRole : 'assistant';
+    const { intent, source, metadata } = req.body ?? {};
+
+    if (!content || !content.trim()) {
+        return res.status(400).json({ error: 'content is required' });
+    }
+
+    try {
+        const now = new Date().toISOString();
+        let conversation = await getOwnedParentConversation(parentId, rawId) || await getOwnedParentConversation(parentId, cleanThreadId);
+
+        let targetConvId = conversation?.id;
+        if (!targetConvId) {
+            targetConvId = cleanThreadId || rawId || createId('pcv');
+            await sqliteDb.prepare(
+                `INSERT OR IGNORE INTO parent_conversations (id, parent_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`
+            ).run(targetConvId, parentId, 'Parent Copilot Chat', now, now);
+        }
+
+        const id = createId('pcm');
+        const metadataJson = metadata ? JSON.stringify(metadata) : null;
+
+        await sqliteDb.prepare(
+            `INSERT INTO parent_conversation_messages (id, conversation_id, role, content, intent, source, metadata_json, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(id, targetConvId, role, content.trim(), intent ?? null, source ?? null, metadataJson, now);
+
+        await sqliteDb.prepare(
+            `UPDATE parent_conversations SET updated_at = ?, last_message_at = ? WHERE id = ?`
+        ).run(now, now, targetConvId);
+
+        const created = await sqliteDb.prepare(`SELECT * FROM parent_conversation_messages WHERE id = ?`).get(id) as ParentConversationMessageRow;
+        res.status(201).json({
+            id: created.id,
+            conversationId: created.conversation_id,
+            role: created.role,
+            content: created.content,
+            intent: created.intent,
+            source: created.source,
+            metadata: created.metadata_json ? JSON.parse(created.metadata_json) : null,
+            createdAt: created.created_at,
+        });
+    } catch (error) {
+        console.error('Error appending parent copilot message:', error);
+        res.status(500).json({ error: 'Failed to append parent conversation message' });
+    }
+};

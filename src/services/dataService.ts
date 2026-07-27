@@ -1328,6 +1328,35 @@ export const updateTeacherConversationTitle = async (
     return response.json();
 };
 
+export const getParentConversationMessages = async (
+    conversationId: string
+): Promise<TeacherCopilotConversationMessage[]> => {
+    const response = await fetch(`${API_BASE}/parent/copilot/conversations/${conversationId}/messages`, {
+        headers: authHeaders(),
+    });
+    if (!response.ok) throw new Error('Failed to fetch parent conversation messages');
+    return response.json();
+};
+
+export const appendParentConversationMessage = async (
+    conversationId: string,
+    body: {
+        role: CopilotConversationRole;
+        content: string;
+        intent?: string;
+        source?: string;
+        metadata?: Record<string, unknown>;
+    }
+): Promise<TeacherCopilotConversationMessage> => {
+    const response = await fetch(`${API_BASE}/parent/copilot/conversations/${conversationId}/messages`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify(body),
+    });
+    if (!response.ok) throw new Error('Failed to append parent conversation message');
+    return response.json();
+};
+
 export const updateTeacherConversationPin = async (
     conversationId: string,
     isPinned: boolean

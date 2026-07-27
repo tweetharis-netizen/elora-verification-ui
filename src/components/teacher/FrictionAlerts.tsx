@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Play, MessageSquarePlus, X, Check } from 'lucide-react';
+import { getAuthHeaders, API_BASE } from '../../services/dataService';
 
 interface TelemetryEntry {
     id: string;
@@ -20,8 +21,17 @@ export function FrictionAlerts() {
     useEffect(() => {
         const fetchTelemetry = async () => {
             try {
-                const res = await fetch('/api/teacher/telemetry', {
-                    headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+                let headers: Record<string, string> = { 'Content-Type': 'application/json' };
+                try {
+                    headers = getAuthHeaders();
+                } catch (e) {
+                    const token = localStorage.getItem('token') || localStorage.getItem('supabase.auth.token');
+                    if (token && token !== 'null' && token !== 'undefined') {
+                        headers['Authorization'] = `Bearer ${token}`;
+                    }
+                }
+                const res = await fetch(`${API_BASE}/teacher/telemetry`, {
+                    headers
                 });
                 if (res.ok) {
                     const data = await res.json();
@@ -44,12 +54,18 @@ export function FrictionAlerts() {
         if (!selectedStudent || !overrideText.trim()) return;
         setSubmitting(true);
         try {
-            const res = await fetch('/api/teacher/intervene', {
+            let headers: Record<string, string> = { 'Content-Type': 'application/json' };
+            try {
+                headers = getAuthHeaders();
+            } catch (e) {
+                const token = localStorage.getItem('token') || localStorage.getItem('supabase.auth.token');
+                if (token && token !== 'null' && token !== 'undefined') {
+                    headers['Authorization'] = `Bearer ${token}`;
+                }
+            }
+            const res = await fetch(`${API_BASE}/teacher/intervene`, {
                 method: 'POST',
-                headers: { 
-                    'Authorization': `Bearer ${localStorage.getItem('token')}`,
-                    'Content-Type': 'application/json'
-                },
+                headers,
                 body: JSON.stringify({
                     studentId: selectedStudent.id,
                     overrideText

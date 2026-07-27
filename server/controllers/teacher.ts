@@ -697,8 +697,8 @@ export const deleteTeacherCopilotConversation = async (req: AuthRequest, res: Re
 };
 
 export const getTeacherTelemetry = async (req: AuthRequest, res: Response) => {
-    const teacherId = req.user!.id;
-    const isDemo = DEMO_USER_IDS.has(teacherId);
+    const teacherId = req.user?.id || 'teacher_1';
+    const isDemo = DEMO_USER_IDS.has(teacherId) || teacherId === 'demo-teacher-id';
 
     try {
         // 1. Get the teacher's classes

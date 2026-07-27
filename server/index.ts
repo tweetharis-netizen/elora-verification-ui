@@ -89,7 +89,7 @@ app.use(helmet({
                 'https://challenges.cloudflare.com',
                 'https://*.cloudflare.com',
             ],
-            imgSrc: ["'self'", 'data:', 'blob:', 'https://*.supabase.co', 'https://img.youtube.com', 'https://i.ytimg.com'],
+            imgSrc: ["'self'", 'data:', 'blob:', 'https://*.supabase.co', 'https://img.youtube.com', 'https://i.ytimg.com', 'https://*.googleusercontent.com', 'https://*.unsplash.com'],
         }
     }
 }));

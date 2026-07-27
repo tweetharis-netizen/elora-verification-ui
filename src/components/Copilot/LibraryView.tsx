@@ -33,6 +33,9 @@ export const LibraryView: React.FC<{ results: LibraryResult[] }> = ({ results })
                   src={item.thumbnailUrl}
                   alt={item.title}
                   className="object-cover w-full h-full"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360" fill="%23f1f5f9"><rect width="640" height="360" fill="%23f1f5f9"/><path d="M320 150c-16.5 0-30 13.5-30 30s13.5 30 30 30 30-13.5 30-30-13.5-30-30-30zm0 45c-8.3 0-15-6.7-15-15s6.7-15 15-15 15 6.7 15 15-6.7 15-15 15z" fill="%2394a3b8"/></svg>';
+                  }}
                 />
                 <div className="absolute inset-0 flex items-center justify-center bg-black/20 hover:bg-black/40 transition-colors">
                   <div className="bg-white/90 rounded-full p-2">

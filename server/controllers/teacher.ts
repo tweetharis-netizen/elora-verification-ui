@@ -598,7 +598,7 @@ export const appendTeacherCopilotMessage = async (req: AuthRequest, res: Respons
                 `INSERT OR IGNORE INTO teacher_conversations (id, teacher_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`,
                 targetConvId,
                 teacherId,
-                'Teacher Copilot Chat',
+                'New Conversation',
                 now,
                 now
             );

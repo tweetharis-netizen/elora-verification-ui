@@ -987,3 +987,15 @@ export async function* streamModelResponse(
     yield chunk;
   }
 }
+
+export function safeParseJson<T = any>(raw: string): T {
+  try {
+    return JSON.parse(raw);
+  } catch (e) {
+    const cleaned = raw
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/, '')
+      .replace(/,\s*([}\]])/g, '$1');
+    return JSON.parse(cleaned);
+  }
+}

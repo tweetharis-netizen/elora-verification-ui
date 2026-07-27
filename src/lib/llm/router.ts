@@ -1190,3 +1190,15 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
 
   return response;
 }
+
+export function safeParseJson<T = any>(raw: string): T {
+  try {
+    return JSON.parse(raw);
+  } catch (e) {
+    const cleaned = raw
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/, '')
+      .replace(/,\s*([}\]])/g, '$1');
+    return JSON.parse(cleaned);
+  }
+}

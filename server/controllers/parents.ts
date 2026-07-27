@@ -561,7 +561,7 @@ export const appendParentCopilotMessage = async (req: AuthRequest, res: Response
             targetConvId = cleanThreadId || rawId || createId('pcv');
             await sqliteDb.prepare(
                 `INSERT OR IGNORE INTO parent_conversations (id, parent_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`
-            ).run(targetConvId, parentId, 'Parent Copilot Chat', now, now);
+            ).run(targetConvId, parentId, 'New Conversation', now, now);
         }
 
         const id = createId('pcm');

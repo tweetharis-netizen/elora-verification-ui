@@ -457,10 +457,10 @@ const createId = (prefix: string) => `${prefix}_${Date.now()}_${Math.random().to
 const getOwnedParentConversation = async (parentId: string, conversationId: string): Promise<ParentConversationRow | undefined> => {
     const rawId = String(conversationId ?? '').trim();
     const cleanId = rawId.replace(/^copilot_/, '');
-    const prefId = `copilot_${cleanId}`;
+    const prefixedId = rawId.startsWith('copilot_') ? rawId : `copilot_${rawId}`;
     return await sqliteDb.prepare(
         `SELECT * FROM parent_conversations WHERE (id = ? OR id = ? OR id = ?) AND parent_id = ?`
-    ).get(rawId, cleanId, prefId, parentId) as ParentConversationRow | undefined;
+    ).get(rawId, cleanId, prefixedId, parentId) as ParentConversationRow | undefined;
 };
 
 export const listParentCopilotConversations = async (req: AuthRequest, res: Response) => {
@@ -512,9 +512,10 @@ export const createParentCopilotConversation = async (req: AuthRequest, res: Res
 export const listParentCopilotMessages = async (req: AuthRequest, res: Response) => {
     const parentId = req.user!.id;
     const rawId = req.params.id || (req.params as any).threadId || '';
-    const cleanThreadId = rawId.replace(/^copilot_/, '');
+    const cleanId = rawId.replace(/^copilot_/, '');
+    const prefixedId = rawId.startsWith('copilot_') ? rawId : `copilot_${rawId}`;
     try {
-        let conversation = await getOwnedParentConversation(parentId, rawId) || await getOwnedParentConversation(parentId, cleanThreadId);
+        let conversation = await getOwnedParentConversation(parentId, rawId);
         if (!conversation) {
             return res.json([]);
         }
@@ -540,7 +541,8 @@ export const listParentCopilotMessages = async (req: AuthRequest, res: Response)
 export const appendParentCopilotMessage = async (req: AuthRequest, res: Response) => {
     const parentId = req.user!.id;
     const rawId = req.params.id || (req.params as any).threadId || '';
-    const cleanThreadId = rawId.replace(/^copilot_/, '');
+    const cleanId = rawId.replace(/^copilot_/, '');
+    const prefixedId = rawId.startsWith('copilot_') ? rawId : `copilot_${rawId}`;
 
     const rawContent = req.body?.content ?? req.body?.text ?? req.body?.message ?? '';
     const content = typeof rawContent === 'string' ? rawContent : String(rawContent ?? '');
@@ -554,11 +556,11 @@ export const appendParentCopilotMessage = async (req: AuthRequest, res: Response
 
     try {
         const now = new Date().toISOString();
-        let conversation = await getOwnedParentConversation(parentId, rawId) || await getOwnedParentConversation(parentId, cleanThreadId);
+        let conversation = await getOwnedParentConversation(parentId, rawId);
 
         let targetConvId = conversation?.id;
         if (!targetConvId) {
-            targetConvId = cleanThreadId || rawId || createId('pcv');
+            targetConvId = rawId || createId('pcv');
             await sqliteDb.prepare(
                 `INSERT OR IGNORE INTO parent_conversations (id, parent_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`
             ).run(targetConvId, parentId, 'New Conversation', now, now);

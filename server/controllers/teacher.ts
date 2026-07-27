@@ -369,12 +369,12 @@ const toMessageDto = (row: TeacherConversationMessageRow) => ({
 const getOwnedConversation = async (teacherId: string, conversationId: string): Promise<TeacherConversationRow | undefined> => {
     const rawId = String(conversationId ?? '').trim();
     const cleanId = rawId.replace(/^copilot_/, '');
-    const prefId = `copilot_${cleanId}`;
+    const prefixedId = rawId.startsWith('copilot_') ? rawId : `copilot_${rawId}`;
     return await db.get(
         `SELECT * FROM teacher_conversations WHERE (id = ? OR id = ? OR id = ?) AND teacher_id = ?`,
         rawId,
         cleanId,
-        prefId,
+        prefixedId,
         teacherId
     ) as TeacherConversationRow | undefined;
 };
@@ -550,10 +550,11 @@ export const createTeacherCopilotConversation = async (req: AuthRequest, res: Re
 export const listTeacherCopilotMessages = async (req: AuthRequest, res: Response) => {
     const teacherId = req.user!.id;
     const rawId = req.params.id || (req.params as any).threadId || '';
-    const cleanThreadId = rawId.replace(/^copilot_/, '');
+    const cleanId = rawId.replace(/^copilot_/, '');
+    const prefixedId = rawId.startsWith('copilot_') ? rawId : `copilot_${rawId}`;
 
     try {
-        let conversation = await getOwnedConversation(teacherId, rawId) || await getOwnedConversation(teacherId, cleanThreadId);
+        let conversation = await getOwnedConversation(teacherId, rawId);
         if (!conversation) {
             return res.json([]);
         }
@@ -573,7 +574,8 @@ export const listTeacherCopilotMessages = async (req: AuthRequest, res: Response
 export const appendTeacherCopilotMessage = async (req: AuthRequest, res: Response) => {
     const teacherId = req.user!.id;
     const rawId = req.params.id || (req.params as any).threadId || '';
-    const cleanThreadId = rawId.replace(/^copilot_/, '');
+    const cleanId = rawId.replace(/^copilot_/, '');
+    const prefixedId = rawId.startsWith('copilot_') ? rawId : `copilot_${rawId}`;
 
     // Flexible payload extraction so missing key names never trigger 400
     const rawContent = req.body?.content ?? req.body?.text ?? req.body?.message ?? '';
@@ -589,11 +591,11 @@ export const appendTeacherCopilotMessage = async (req: AuthRequest, res: Respons
 
     try {
         const now = new Date().toISOString();
-        let conversation = await getOwnedConversation(teacherId, rawId) || await getOwnedConversation(teacherId, cleanThreadId);
+        let conversation = await getOwnedConversation(teacherId, rawId);
 
         let targetConvId = conversation?.id;
         if (!targetConvId) {
-            targetConvId = cleanThreadId || rawId || createId('tcv');
+            targetConvId = rawId || createId('tcv');
             await db.run(
                 `INSERT OR IGNORE INTO teacher_conversations (id, teacher_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`,
                 targetConvId,
@@ -647,7 +649,7 @@ export const updateTeacherCopilotConversationTitle = async (req: AuthRequest, re
 
         const trimmedTitle = title.trim().slice(0, 80);
 
-        const conversation = getOwnedConversation(teacherId, conversationId);
+        const conversation = await getOwnedConversation(teacherId, conversationId);
         if (!conversation) {
             return res.status(404).json({ error: 'Conversation not found' });
         }
@@ -657,10 +659,10 @@ export const updateTeacherCopilotConversationTitle = async (req: AuthRequest, re
                     `UPDATE teacher_conversations SET title = ?, updated_at = ? WHERE id = ?`,
                     trimmedTitle,
                     now,
-                    conversationId
+                    conversation.id
                 );
 
-        const updated = await db.get(`SELECT * FROM teacher_conversations WHERE id = ?`, conversationId) as TeacherConversationRow;
+        const updated = await db.get(`SELECT * FROM teacher_conversations WHERE id = ?`, conversation.id) as TeacherConversationRow;
         res.json(toConversationDto(updated));
     } catch (error) {
         console.error('Error updating teacher copilot conversation title:', error);
@@ -673,7 +675,7 @@ export const deleteTeacherCopilotConversation = async (req: AuthRequest, res: Re
     const conversationId = req.params.id;
 
     try {
-        const conversation = getOwnedConversation(teacherId, conversationId);
+        const conversation = await getOwnedConversation(teacherId, conversationId);
         if (!conversation) {
             return res.status(404).json({ error: 'Conversation not found' });
         }
@@ -681,12 +683,12 @@ export const deleteTeacherCopilotConversation = async (req: AuthRequest, res: Re
         // Delete messages first (in case there is no cascade defined on the FK)
         await db.run(
                     `DELETE FROM teacher_conversation_messages WHERE conversation_id = ?`,
-                    conversationId
+                    conversation.id
                 );
 
         await db.run(
                     `DELETE FROM teacher_conversations WHERE id = ?`,
-                    conversationId
+                    conversation.id
                 );
 
         res.status(204).send();

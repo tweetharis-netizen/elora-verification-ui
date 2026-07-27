@@ -311,12 +311,12 @@ const toMessageDto = (row: StudentConversationMessageRow) => ({
 const getOwnedConversation = async (studentId: string, conversationId: string): Promise<StudentConversationRow | undefined> => {
     const rawId = String(conversationId ?? '').trim();
     const cleanId = rawId.replace(/^copilot_/, '');
-    const prefId = `copilot_${cleanId}`;
+    const prefixedId = rawId.startsWith('copilot_') ? rawId : `copilot_${rawId}`;
     return await db.get(
         `SELECT * FROM student_conversations WHERE (id = ? OR id = ? OR id = ?) AND student_id = ?`,
         rawId,
         cleanId,
-        prefId,
+        prefixedId,
         studentId
     ) as StudentConversationRow | undefined;
 };
@@ -432,10 +432,11 @@ export const createStudentCopilotConversation = async (req: AuthRequest, res: Re
 export const listStudentCopilotMessages = async (req: AuthRequest, res: Response) => {
     const studentId = req.user!.id;
     const rawId = req.params.id || (req.params as any).threadId || '';
-    const cleanThreadId = rawId.replace(/^copilot_/, '');
+    const cleanId = rawId.replace(/^copilot_/, '');
+    const prefixedId = rawId.startsWith('copilot_') ? rawId : `copilot_${rawId}`;
 
     try {
-        let conversation = await getOwnedConversation(studentId, rawId) || await getOwnedConversation(studentId, cleanThreadId);
+        let conversation = await getOwnedConversation(studentId, rawId);
         if (!conversation) {
             return res.json([]);
         }
@@ -455,7 +456,8 @@ export const listStudentCopilotMessages = async (req: AuthRequest, res: Response
 export const appendStudentCopilotMessage = async (req: AuthRequest, res: Response) => {
     const studentId = req.user!.id;
     const rawId = req.params.id || (req.params as any).threadId || '';
-    const cleanThreadId = rawId.replace(/^copilot_/, '');
+    const cleanId = rawId.replace(/^copilot_/, '');
+    const prefixedId = rawId.startsWith('copilot_') ? rawId : `copilot_${rawId}`;
 
     // Flexible payload extraction so missing key names never trigger 400
     const rawContent = req.body?.content ?? req.body?.text ?? req.body?.message ?? '';
@@ -471,11 +473,11 @@ export const appendStudentCopilotMessage = async (req: AuthRequest, res: Respons
 
     try {
         const now = new Date().toISOString();
-        let conversation = await getOwnedConversation(studentId, rawId) || await getOwnedConversation(studentId, cleanThreadId);
+        let conversation = await getOwnedConversation(studentId, rawId);
 
         let targetConvId = conversation?.id;
         if (!targetConvId) {
-            targetConvId = cleanThreadId || rawId || createId('scv');
+            targetConvId = rawId || createId('scv');
             await db.run(
                 `INSERT OR IGNORE INTO student_conversations (id, student_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`,
                 targetConvId,
@@ -579,12 +581,12 @@ export const summarizeStudentCopilotConversation = async (req: AuthRequest, res:
     const conversationId = req.params.id;
 
     try {
-        const conversation = getOwnedConversation(studentId, conversationId);
+        const conversation = await getOwnedConversation(studentId, conversationId);
         if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
 
         const rows = await db.all(
                     `SELECT * FROM student_conversation_messages WHERE conversation_id = ? ORDER BY created_at ASC LIMIT 200`,
-                    conversationId
+                    conversation.id
                 ) as StudentConversationMessageRow[];
 
         // Simple summarizer: collect recent user asks and assistant guidance
@@ -601,7 +603,7 @@ export const summarizeStudentCopilotConversation = async (req: AuthRequest, res:
 
         const summaryText = parts.join('\n');
 
-        await db.run(`UPDATE student_conversations SET summary = ?, updated_at = ? WHERE id = ?`, summaryText, new Date().toISOString(), conversationId);
+        await db.run(`UPDATE student_conversations SET summary = ?, updated_at = ? WHERE id = ?`, summaryText, new Date().toISOString(), conversation.id);
 
         res.json({ ok: true, summary: summaryText });
     } catch (error) {
@@ -610,13 +612,13 @@ export const summarizeStudentCopilotConversation = async (req: AuthRequest, res:
     }
 };
 
-export const getWarmupExample = (req: AuthRequest, res: Response) => {
+export const getWarmupExample = async (req: AuthRequest, res: Response) => {
     const studentId = req.user!.id;
     const conversationId = req.params.id;
     const conceptId = req.query.conceptId as string | undefined;
 
     try {
-        const conversation = getOwnedConversation(studentId, conversationId);
+        const conversation = await getOwnedConversation(studentId, conversationId);
         if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
 
         // Simple warmup examples keyed by concept

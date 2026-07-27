@@ -376,6 +376,18 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
         setIsThinking(true);
         setServiceNotice(null);
 
+        if (threadId && !isDemo) {
+            try {
+                await dataService.appendParentConversationMessage(threadId, {
+                    role: 'user',
+                    content: query,
+                    source: 'parent_copilot_page',
+                });
+            } catch (persistError) {
+                console.error('Failed to persist parent user message:', persistError);
+            }
+        }
+
         const streamingMessageId = 'msg-stream-' + Date.now();
         try {
             // Context enrichment for parent

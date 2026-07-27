@@ -310,13 +310,18 @@ const toMessageDto = (row: StudentConversationMessageRow) => ({
 
 const getOwnedConversation = async (studentId: string, conversationId: string): Promise<StudentConversationRow | undefined> => {
     const rawId = String(conversationId ?? '').trim();
-    const cleanId = rawId.replace(/^copilot_/, '');
-    const prefixedId = rawId.startsWith('copilot_') ? rawId : `copilot_${rawId}`;
-    return await db.get(
-        `SELECT * FROM student_conversations WHERE (id = ? OR id = ? OR id = ?) AND student_id = ?`,
+    const cleanId = rawId.replace(/^(copilot|tcv|scv|pcv)_/i, '');
+    const candidates = [
         rawId,
         cleanId,
-        prefixedId,
+        `tcv_${cleanId}`,
+        `copilot_${cleanId}`,
+        `scv_${cleanId}`,
+        `pcv_${cleanId}`
+    ];
+    return await db.get(
+        `SELECT * FROM student_conversations WHERE id IN (?, ?, ?, ?, ?, ?) AND student_id = ?`,
+        ...candidates,
         studentId
     ) as StudentConversationRow | undefined;
 };
@@ -432,8 +437,7 @@ export const createStudentCopilotConversation = async (req: AuthRequest, res: Re
 export const listStudentCopilotMessages = async (req: AuthRequest, res: Response) => {
     const studentId = req.user!.id;
     const rawId = req.params.id || (req.params as any).threadId || '';
-    const cleanId = rawId.replace(/^copilot_/, '');
-    const prefixedId = rawId.startsWith('copilot_') ? rawId : `copilot_${rawId}`;
+    const cleanId = rawId.replace(/^(copilot|tcv|scv|pcv)_/i, '');
 
     try {
         let conversation = await getOwnedConversation(studentId, rawId);
@@ -456,20 +460,14 @@ export const listStudentCopilotMessages = async (req: AuthRequest, res: Response
 export const appendStudentCopilotMessage = async (req: AuthRequest, res: Response) => {
     const studentId = req.user!.id;
     const rawId = req.params.id || (req.params as any).threadId || '';
-    const cleanId = rawId.replace(/^copilot_/, '');
-    const prefixedId = rawId.startsWith('copilot_') ? rawId : `copilot_${rawId}`;
+    const cleanId = rawId.replace(/^(copilot|tcv|scv|pcv)_/i, '');
 
     // Flexible payload extraction so missing key names never trigger 400
-    const rawContent = req.body?.content ?? req.body?.text ?? req.body?.message ?? '';
-    const content = typeof rawContent === 'string' ? rawContent : String(rawContent ?? '');
+    const content = req.body?.content || req.body?.text || req.body?.message || req.body?.prompt || ' ';
     const rawRole = req.body?.role || 'assistant';
     const role = ['user', 'assistant', 'system'].includes(rawRole) ? rawRole : 'assistant';
 
     const { intent, source, metadata } = req.body ?? {};
-
-    if (!content || !content.trim()) {
-        return res.status(400).json({ error: 'content is required' });
-    }
 
     try {
         const now = new Date().toISOString();
@@ -497,7 +495,7 @@ export const appendStudentCopilotMessage = async (req: AuthRequest, res: Respons
             id,
             targetConvId,
             role,
-            content.trim(),
+            typeof content === 'string' ? content : String(content),
             intent ?? null,
             source ?? null,
             metadataJson,

@@ -456,11 +456,18 @@ const createId = (prefix: string) => `${prefix}_${Date.now()}_${Math.random().to
 
 const getOwnedParentConversation = async (parentId: string, conversationId: string): Promise<ParentConversationRow | undefined> => {
     const rawId = String(conversationId ?? '').trim();
-    const cleanId = rawId.replace(/^copilot_/, '');
-    const prefixedId = rawId.startsWith('copilot_') ? rawId : `copilot_${rawId}`;
+    const cleanId = rawId.replace(/^(copilot|tcv|scv|pcv)_/i, '');
+    const candidates = [
+        rawId,
+        cleanId,
+        `tcv_${cleanId}`,
+        `copilot_${cleanId}`,
+        `scv_${cleanId}`,
+        `pcv_${cleanId}`
+    ];
     return await sqliteDb.prepare(
-        `SELECT * FROM parent_conversations WHERE (id = ? OR id = ? OR id = ?) AND parent_id = ?`
-    ).get(rawId, cleanId, prefixedId, parentId) as ParentConversationRow | undefined;
+        `SELECT * FROM parent_conversations WHERE id IN (?, ?, ?, ?, ?, ?) AND parent_id = ?`
+    ).get(...candidates, parentId) as ParentConversationRow | undefined;
 };
 
 export const listParentCopilotConversations = async (req: AuthRequest, res: Response) => {
@@ -512,8 +519,7 @@ export const createParentCopilotConversation = async (req: AuthRequest, res: Res
 export const listParentCopilotMessages = async (req: AuthRequest, res: Response) => {
     const parentId = req.user!.id;
     const rawId = req.params.id || (req.params as any).threadId || '';
-    const cleanId = rawId.replace(/^copilot_/, '');
-    const prefixedId = rawId.startsWith('copilot_') ? rawId : `copilot_${rawId}`;
+    const cleanId = rawId.replace(/^(copilot|tcv|scv|pcv)_/i, '');
     try {
         let conversation = await getOwnedParentConversation(parentId, rawId);
         if (!conversation) {
@@ -541,18 +547,12 @@ export const listParentCopilotMessages = async (req: AuthRequest, res: Response)
 export const appendParentCopilotMessage = async (req: AuthRequest, res: Response) => {
     const parentId = req.user!.id;
     const rawId = req.params.id || (req.params as any).threadId || '';
-    const cleanId = rawId.replace(/^copilot_/, '');
-    const prefixedId = rawId.startsWith('copilot_') ? rawId : `copilot_${rawId}`;
+    const cleanId = rawId.replace(/^(copilot|tcv|scv|pcv)_/i, '');
 
-    const rawContent = req.body?.content ?? req.body?.text ?? req.body?.message ?? '';
-    const content = typeof rawContent === 'string' ? rawContent : String(rawContent ?? '');
+    const content = req.body?.content || req.body?.text || req.body?.message || req.body?.prompt || ' ';
     const rawRole = req.body?.role || 'assistant';
     const role = ['user', 'assistant', 'system'].includes(rawRole) ? rawRole : 'assistant';
     const { intent, source, metadata } = req.body ?? {};
-
-    if (!content || !content.trim()) {
-        return res.status(400).json({ error: 'content is required' });
-    }
 
     try {
         const now = new Date().toISOString();
@@ -572,7 +572,7 @@ export const appendParentCopilotMessage = async (req: AuthRequest, res: Response
         await sqliteDb.prepare(
             `INSERT INTO parent_conversation_messages (id, conversation_id, role, content, intent, source, metadata_json, created_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-        ).run(id, targetConvId, role, content.trim(), intent ?? null, source ?? null, metadataJson, now);
+        ).run(id, targetConvId, role, typeof content === 'string' ? content : String(content), intent ?? null, source ?? null, metadataJson, now);
 
         await sqliteDb.prepare(
             `UPDATE parent_conversations SET updated_at = ?, last_message_at = ? WHERE id = ?`

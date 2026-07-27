@@ -1022,7 +1022,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                         <div
                             ref={messagesAreaRef}
                             onScroll={handleMessagesScroll}
-                            className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar w-full p-4 md:p-6 space-y-6 pb-32 scroll-smooth"
+                            className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden w-full p-4 md:p-6 space-y-6 pb-36 md:pb-40 scroll-smooth"
                         >
                             <div className="max-w-[720px] mx-auto flex flex-col min-h-full">
                                 {serviceNotice && (

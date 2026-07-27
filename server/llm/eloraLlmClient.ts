@@ -2,6 +2,9 @@ import { EloraTelemetry } from '../metrics/telemetry.js';
 import { ROLE_BUDGET_LIMITS } from '../../src/lib/llm/config.js';
 import type { UserRole } from '../../src/lib/llm/types.js';
 import { isGroqInCooldown, activateGroqCooldown } from '../../src/lib/llm/groqCooldown.js';
+import { sanitizeAndParseJson } from './jsonSanitizer.js';
+
+export { sanitizeAndParseJson };
 
 const sessionTokenBudgets = new Map<string, number>();
 

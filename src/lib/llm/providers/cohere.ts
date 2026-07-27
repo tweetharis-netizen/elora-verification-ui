@@ -3,11 +3,11 @@ import type { LLMResponse, ProviderCallArgs } from '../types.js';
 const COHERE_CHAT_URL = 'https://api.cohere.com/v2/chat';
 
 const readCohereKey = (): string => {
-  const apiKey = process.env.COHERE_API_KEY;
+  const apiKey = process.env.COHERE_API_KEY || process.env.ELORA_COHERE_API_KEY || process.env.ELORA_LLM_API_KEY;
   if (!apiKey) {
     throw new Error('[cohere] Missing COHERE_API_KEY');
   }
-  return apiKey;
+  return apiKey.trim();
 };
 
 export async function callCohere(args: ProviderCallArgs): Promise<LLMResponse> {
@@ -24,6 +24,7 @@ export async function callCohere(args: ProviderCallArgs): Promise<LLMResponse> {
         content: message.content,
       })),
     temperature: args.temperature,
+    p: args.topP,
     max_tokens: args.maxTokens,
   };
 

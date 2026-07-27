@@ -3,11 +3,16 @@ import type { LLMResponse, ProviderCallArgs } from '../types.js';
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
 const readOpenRouterKey = (): string => {
-  const apiKey = process.env.OPENROUTER_API_KEY;
+  const apiKey =
+    process.env.OPENROUTER_API_KEY ||
+    process.env.ELORA_OPENROUTER_API_KEY ||
+    process.env.ELORA_LLM_API_KEY ||
+    process.env.ELORA_LLM_OPENROUTER_API_KEY ||
+    process.env.OPENAI_API_KEY;
   if (!apiKey) {
     throw new Error('[openrouter] Missing OPENROUTER_API_KEY');
   }
-  return apiKey;
+  return apiKey.trim();
 };
 
 const readOpenAIContent = (payload: any): string => {
@@ -42,6 +47,7 @@ export async function callOpenRouter(args: ProviderCallArgs): Promise<LLMRespons
         content: message.content,
       })),
       temperature: args.temperature,
+      top_p: args.topP,
       max_tokens: args.maxTokens,
     }),
   });

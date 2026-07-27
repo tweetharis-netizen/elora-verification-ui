@@ -1,4 +1,4 @@
-import { callEloraCopilot } from '../lib/api/eloraCopilotClient';
+import { callEloraCopilot, checkServerLlmStatus } from '../lib/api/eloraCopilotClient';
 import type { LLMMessage, UseCase, GuardianAuditEvent } from '../lib/llm/types';
 import { getAuthHeaders, API_BASE } from './dataService';
 import { settingsService } from './settingsService';
@@ -6,24 +6,48 @@ import { normalizeReferenceMentions, parseReferenceMentions } from '../lib/menti
 import type { ReferenceMention, CopilotFileAttachment, MentionedAssignment } from '../lib/llm/types';
 import { retrieveRelevantMemory, storeInteraction } from './memoryVault';
 
-// DIAGNOSTIC LOG
-const hasAnyKey = !!(
-  (typeof process !== 'undefined' && (
-    process.env.GEMINI_API_KEY || 
-    process.env.GROQ_API_KEY || 
-    process.env.OPENROUTER_API_KEY || 
-    process.env.OPENAI_API_KEY ||
-    process.env.API_KEY
-  )) ||
-  ((import.meta as any).env && (
-    (import.meta as any).env.VITE_GEMINI_API_KEY ||
-    (import.meta as any).env.VITE_GROQ_API_KEY ||
-    (import.meta as any).env.VITE_OPENROUTER_API_KEY ||
-    (import.meta as any).env.VITE_OPENAI_API_KEY ||
-    (import.meta as any).env.VITE_API_KEY
-  ))
-);
-console.log(`[DEBUG] API Key status: ${hasAnyKey}`);
+// DIAGNOSTIC LOG & ASYNC KEY DETECTION PIPELINE
+let cachedServerKeyStatus: boolean | null = null;
+
+const checkLocalKeys = (): boolean => {
+  return !!(
+    (typeof process !== 'undefined' && (
+      process.env.GEMINI_API_KEY || 
+      process.env.GROQ_API_KEY || 
+      process.env.OPENROUTER_API_KEY || 
+      process.env.OPENAI_API_KEY ||
+      process.env.API_KEY
+    )) ||
+    ((import.meta as any).env && (
+      (import.meta as any).env.VITE_GEMINI_API_KEY ||
+      (import.meta as any).env.VITE_GROQ_API_KEY ||
+      (import.meta as any).env.VITE_OPENROUTER_API_KEY ||
+      (import.meta as any).env.VITE_OPENAI_API_KEY ||
+      (import.meta as any).env.VITE_API_KEY
+    ))
+  );
+};
+
+export async function verifyLlmApiKeyStatus(): Promise<boolean> {
+  const hasLocal = checkLocalKeys();
+  if (hasLocal) {
+    console.log(`[DEBUG] API Key status: true`);
+    cachedServerKeyStatus = true;
+    return true;
+  }
+
+  if (cachedServerKeyStatus !== null) {
+    return cachedServerKeyStatus;
+  }
+
+  const serverStatus = await checkServerLlmStatus();
+  cachedServerKeyStatus = serverStatus.hasKeys;
+  console.log(`[DEBUG] API Key status: ${serverStatus.hasKeys}`);
+  return serverStatus.hasKeys;
+}
+
+// Initial key verification on client load
+verifyLlmApiKeyStatus().catch(() => {});
 
 const DEFAULT_USE_CASE_BY_ROLE: Record<'teacher' | 'student' | 'parent', UseCase> = {
   teacher: 'teacher_chat',
@@ -318,9 +342,9 @@ export async function askElora(
   const currentTime = new Date().toLocaleString('en-SG', { timeZone: 'Asia/Singapore' });
   let systemPrompt = `The current local time is ${currentTime}. `;
   if (role === 'teacher') {
-    systemPrompt += "You are a Teacher Assistant. Help isolate performance metrics, flag struggling students, audit submitted drafts, or generate structured curriculum rubrics.";
+    systemPrompt += "You are a Teacher Assistant. FORMATTING MANDATE: High-precision, actionable formatting (clear headings, bulleted action items, curriculum alignment). Help isolate performance metrics, flag struggling students, audit submitted drafts, or generate structured curriculum rubrics.";
   } else if (role === 'student') {
-    systemPrompt += "You are a learning co-pilot. Help explain concepts simply, work on assignments, and act as a Socratic tutor.";
+    systemPrompt += "You are a learning co-pilot. STRICT HOMEWORK RULE: FORBID GIVING DIRECT ANSWERS TO HOMEWORK OR QUIZ QUESTIONS. SOCRATIC MANDATE: Always use Socratic scaffolding: guide step-by-step, provide conceptual hints, and ask a single follow-up check question for understanding.";
   } else if (role === 'parent') {
     systemPrompt += "You are an assistant for parents. Help clarify school communications, review class progress insights, or prepare constructive talking points.";
   }

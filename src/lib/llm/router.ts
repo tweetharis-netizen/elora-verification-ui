@@ -3,6 +3,7 @@ import { isWebResearchEnabled } from '../config/featureFlags.js';
 import { logLLMUsage, updateUserMemory } from './hooks.js';
 import { settingsService } from '../../services/settingsService.js';
 import { buildSystemPrompt } from './prompt.js';
+import { recordAiTelemetry } from './telemetry.js';
 import { callCohere } from './providers/cohere.js';
 import { callGemini } from './providers/gemini.js';
 import { callGroq } from './providers/groq.js';
@@ -912,16 +913,46 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
 
   let activeProvider = config.provider;
   let activeModel = config.model;
+
+  // Dynamic provider selection if primary lacks API key in process.env
+  const hasKey = (p: ProviderName): boolean => {
+    if (typeof process === 'undefined' || !process.env) return true;
+    if (p === 'gemini') return !!(process.env.GEMINI_API_KEY || process.env.ELORA_GEMINI_API_KEY || process.env.ELORA_LLM_API_KEY || process.env.ELORA_LLM_GEMINI_API_KEY);
+    if (p === 'groq') return !!(process.env.GROQ_API_KEY || process.env.ELORA_GROQ_API_KEY || process.env.ELORA_LLM_API_KEY || process.env.ELORA_LLM_GROQ_API_KEY);
+    if (p === 'openrouter') return !!(process.env.OPENROUTER_API_KEY || process.env.ELORA_OPENROUTER_API_KEY || process.env.ELORA_LLM_API_KEY || process.env.ELORA_LLM_OPENROUTER_API_KEY || process.env.OPENAI_API_KEY);
+    if (p === 'cohere') return !!(process.env.COHERE_API_KEY || process.env.ELORA_COHERE_API_KEY || process.env.ELORA_LLM_API_KEY);
+    return false;
+  };
+
+  if (!hasKey(activeProvider)) {
+    const candidates: ProviderName[] = ['gemini', 'groq', 'openrouter', 'cohere'];
+    const available = candidates.find((c) => hasKey(c));
+    if (available) {
+      activeProvider = available;
+      const defaultModels: Record<ProviderName, string> = {
+        gemini: 'gemini-2.5-flash',
+        groq: 'llama-3.3-70b-versatile',
+        openrouter: 'openai/gpt-4.1-mini',
+        cohere: 'command-r-plus',
+        mock: 'mock',
+      };
+      activeModel = defaultModels[available];
+    }
+  }
+
   let usedFallback = false;
   let response: LLMResponse;
 
+  const startTime = Date.now();
   let firstTokenReceived = false;
+  let ttftMs: number | null = null;
   let ttftTimer: any = null;
 
   const wrappedOnChunk = onChunk
     ? (chunk: string) => {
         if (!firstTokenReceived) {
           firstTokenReceived = true;
+          ttftMs = Date.now() - startTime;
           if (ttftTimer) {
             clearTimeout(ttftTimer);
             ttftTimer = null;
@@ -932,22 +963,23 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
     : undefined;
 
   try {
-    const providerCaller = PROVIDER_CALLS[config.provider];
+    const providerCaller = PROVIDER_CALLS[activeProvider] || PROVIDER_CALLS[config.provider];
     const callPrimary = () =>
       providerCaller({
-        model: config.model,
-        messages: getMessagesForProvider(config.provider),
+        model: activeModel,
+        messages: getMessagesForProvider(activeProvider),
         maxTokens: config.maxTokens,
         temperature: temperature !== undefined ? temperature : config.temperature,
+        topP: config.topP,
         tools,
         onChunk: wrappedOnChunk,
       });
 
-    if (onChunk && config.provider === 'groq') {
+    if (onChunk && activeProvider === 'groq') {
       response = await new Promise<LLMResponse>((resolve, reject) => {
         ttftTimer = setTimeout(() => {
           if (!firstTokenReceived) {
-            reject(new Error(`[ttft_timeout] Primary provider (${config.provider}) failed to deliver first token within ${TTFT_TIMEOUT_MS}ms`));
+            reject(new Error(`[ttft_timeout] Primary provider (${activeProvider}) failed to deliver first token within ${TTFT_TIMEOUT_MS}ms`));
           }
         }, TTFT_TIMEOUT_MS);
 
@@ -967,13 +999,20 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
   } catch (primaryError) {
     if (firstTokenReceived) {
       console.warn('[llm-router] Primary provider errored mid-stream after provider lock; no fallback attempted.');
+      recordAiTelemetry({
+        useCase,
+        providerUsed: activeProvider,
+        ttftMs,
+        totalLatencyMs: Date.now() - startTime,
+        status: 'error',
+      });
       throw primaryError;
     }
     const normalizedPrimaryError = normalizeProviderError({
       error: primaryError,
       useCase,
-      provider: config.provider,
-      model: config.model,
+      provider: activeProvider,
+      model: activeModel,
       phase: 'primary',
     });
 
@@ -983,6 +1022,13 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
 
     if (!canUseFallback || !fallback) {
       console.error('[llm-router] provider call failed without fallback', normalizedPrimaryError);
+      recordAiTelemetry({
+        useCase,
+        providerUsed: activeProvider,
+        ttftMs,
+        totalLatencyMs: Date.now() - startTime,
+        status: 'error',
+      });
       throw new LLMTemporarilyUnavailableError({
         useCase,
         primaryError: normalizedPrimaryError,
@@ -991,7 +1037,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
 
     console.warn('[llm-router] primary provider failed, using fallback provider', {
       useCase,
-      primaryProvider: config.provider,
+      primaryProvider: activeProvider,
       fallbackProvider: fallback.provider,
       error: normalizedPrimaryError.message,
       category: normalizedPrimaryError.category,
@@ -1004,6 +1050,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
         messages: getMessagesForProvider(fallback.provider),
         maxTokens: fallback.maxTokens,
         temperature: temperature !== undefined ? temperature : fallback.temperature,
+        topP: fallback.topP || config.topP,
         tools,
         onChunk,
       });
@@ -1022,6 +1069,14 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
         fallbackError: normalizedFallbackError,
       });
 
+      recordAiTelemetry({
+        useCase,
+        providerUsed: fallback.provider,
+        ttftMs,
+        totalLatencyMs: Date.now() - startTime,
+        status: 'error',
+      });
+
       throw new LLMTemporarilyUnavailableError({
         useCase,
         primaryError: normalizedPrimaryError,
@@ -1033,6 +1088,14 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
     activeModel = fallback.model;
     usedFallback = true;
   }
+
+  recordAiTelemetry({
+    useCase,
+    providerUsed: activeProvider,
+    ttftMs,
+    totalLatencyMs: Date.now() - startTime,
+    status: usedFallback ? 'fallback' : 'success',
+  });
 
   response = {
     ...response,

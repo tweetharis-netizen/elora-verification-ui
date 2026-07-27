@@ -11,11 +11,15 @@ interface GeminiContent {
 }
 
 const readGeminiKey = (): string => {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey =
+    process.env.GEMINI_API_KEY ||
+    process.env.ELORA_GEMINI_API_KEY ||
+    process.env.ELORA_LLM_API_KEY ||
+    process.env.ELORA_LLM_GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error('[gemini] Missing GEMINI_API_KEY');
   }
-  return apiKey;
+  return apiKey.trim();
 };
 
 const toGeminiRole = (role: LLMMessage['role']): GeminiRole => {
@@ -117,6 +121,7 @@ export async function callGemini(args: ProviderCallArgs): Promise<LLMResponse> {
       },
       generationConfig: {
         temperature: args.temperature,
+        topP: args.topP,
         maxOutputTokens: args.maxTokens,
       },
     };

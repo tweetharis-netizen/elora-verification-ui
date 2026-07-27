@@ -1,4 +1,4 @@
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { db } from '../database.js';
 import { isUseCase } from '../../src/lib/llm/config.js';
 import { llmRouter, LLMTemporarilyUnavailableError } from '../../src/lib/llm/router.js';
@@ -8,8 +8,31 @@ import type { AuthRequest } from '../middleware/auth.js';
 import { compileSystemPrompt } from '../services/promptEngine.js';
 import { privacyFirewall } from '../services/securityFirewall.js';
 import { semanticRouter } from '../services/semanticRouter.js';
+import { getAiTelemetryStats } from '../llm/telemetry.js';
 
 const USER_ROLES: UserRole[] = ['teacher', 'student', 'parent'];
+
+export const getLlmStatusHandler = async (_req: Request, res: Response): Promise<void> => {
+  const env = process.env;
+  const availableProviders: string[] = [];
+  if (env.GROQ_API_KEY || env.ELORA_GROQ_API_KEY || env.ELORA_LLM_GROQ_API_KEY) availableProviders.push('groq');
+  if (env.GEMINI_API_KEY || env.ELORA_GEMINI_API_KEY || env.ELORA_LLM_GEMINI_API_KEY) availableProviders.push('gemini');
+  if (env.OPENROUTER_API_KEY || env.ELORA_OPENROUTER_API_KEY || env.ELORA_LLM_OPENROUTER_API_KEY || env.OPENAI_API_KEY) availableProviders.push('openrouter');
+  if (env.COHERE_API_KEY || env.ELORA_COHERE_API_KEY) availableProviders.push('cohere');
+
+  const hasKeys = availableProviders.length > 0 || !!env.ELORA_LLM_API_KEY || !!env.API_KEY;
+
+  res.status(200).json({
+    hasKeys,
+    status: hasKeys ? 'online' : 'offline',
+    providers: availableProviders,
+  });
+};
+
+export const getLlmTelemetryHandler = async (_req: Request, res: Response): Promise<void> => {
+  const stats = getAiTelemetryStats();
+  res.status(200).json(stats);
+};
 
 export const postEmbedLLMHandler = async (_req: AuthRequest, res: Response): Promise<void> => {
   res.status(200).json({ success: true, embedding: [], disabled: true });

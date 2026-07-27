@@ -249,3 +249,23 @@ export async function sendCopilotFeedback(payload: {
     console.error('Failed to send copilot feedback', error);
   }
 }
+
+export async function checkServerLlmStatus(): Promise<{ hasKeys: boolean; status: string; providers?: string[] }> {
+  try {
+    const response = await fetch(`${API_BASE}/llm/status`, {
+      method: 'GET',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    if (response.ok) {
+      const data = await response.json();
+      return {
+        hasKeys: data.hasKeys === true,
+        status: data.status || 'online',
+        providers: data.providers || [],
+      };
+    }
+  } catch (err) {
+    // If backend cannot be reached or fails, default gracefully
+  }
+  return { hasKeys: false, status: 'offline', providers: [] };
+}

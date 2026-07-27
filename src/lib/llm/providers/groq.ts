@@ -4,11 +4,15 @@ import { activateGroqCooldown } from '../groqCooldown.js';
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
 const readGroqKey = (): string => {
-  const apiKey = process.env.GROQ_API_KEY;
+  const apiKey =
+    process.env.GROQ_API_KEY ||
+    process.env.ELORA_GROQ_API_KEY ||
+    process.env.ELORA_LLM_API_KEY ||
+    process.env.ELORA_LLM_GROQ_API_KEY;
   if (!apiKey) {
     throw new Error('[groq] Missing GROQ_API_KEY');
   }
-  return apiKey;
+  return apiKey.trim();
 };
 
 const readOpenAIContent = (payload: any): string => {
@@ -44,6 +48,7 @@ export async function callGroq(args: ProviderCallArgs): Promise<LLMResponse> {
         content: message.content,
       })),
       temperature: args.temperature,
+      top_p: args.topP,
       max_tokens: args.maxTokens,
       stream: isStreaming,
     }),

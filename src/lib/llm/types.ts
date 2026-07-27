@@ -94,6 +94,7 @@ export interface UseCaseConfig {
   model: string;
   maxTokens?: number;
   temperature?: number;
+  topP?: number;
 }
 
 export interface ProviderCallArgs {
@@ -101,6 +102,7 @@ export interface ProviderCallArgs {
   messages: LLMMessage[];
   maxTokens?: number;
   temperature?: number;
+  topP?: number;
   tools?: any[];
   onChunk?: (chunk: string) => void;
 }

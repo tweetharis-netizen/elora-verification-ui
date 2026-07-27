@@ -488,22 +488,13 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     };
 
     useEffect(() => {
-        if (!messagesAreaRef.current) return;
-        if (isNearBottomRef.current) {
-            messagesAreaRef.current.scrollTo({
-                top: messagesAreaRef.current.scrollHeight,
-                behavior: 'smooth',
-            });
-            setShowScrollButton(false);
-        }
-    }, [messages, isThinking]);
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+        isNearBottomRef.current = true;
+        setShowScrollButton(false);
+    }, [messages, isThinking, scaffoldingPrompt]);
 
     const scrollToBottom = () => {
-        if (!messagesAreaRef.current) return;
-        messagesAreaRef.current.scrollTo({
-            top: messagesAreaRef.current.scrollHeight,
-            behavior: 'smooth',
-        });
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
         isNearBottomRef.current = true;
         setShowScrollButton(false);
     };
@@ -990,14 +981,14 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 <CopilotAuthGate role="Teacher" themeColor="#14b8a6" />
             ) : (
                 <CopilotLayoutShell role="teacher" leftRail={isDemo ? <></> : sidebarContent}>
-                    <div className="flex-1 flex flex-col min-h-0 bg-[#fbfcf8] dark:bg-[var(--elora-chat-canvas)] relative overflow-hidden transition-colors duration-500">
+                    <div className="h-[calc(100vh-4rem)] flex flex-col min-h-0 overflow-hidden bg-gray-50/50 dark:bg-[var(--elora-chat-canvas)] relative transition-colors duration-500">
                         {/* Messages viewport (primary scroll area) */}
                         <div
                             ref={messagesAreaRef}
                             onScroll={handleMessagesScroll}
-                            className="flex-1 overflow-y-auto custom-scrollbar scroll-smooth"
+                            className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar p-4 md:p-6 space-y-6 pb-32 scroll-smooth"
                         >
-                            <div className="max-w-[720px] mx-auto px-6 pt-12 pb-8 flex flex-col min-h-full">
+                            <div className="max-w-[720px] mx-auto flex flex-col min-h-full">
                                 {serviceNotice && (
                                     <div className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-2 text-xs font-medium text-orange-800 mb-6 underline cursor-pointer" onClick={() => window.location.reload()}>
                                         {serviceNotice} (Click to refresh)

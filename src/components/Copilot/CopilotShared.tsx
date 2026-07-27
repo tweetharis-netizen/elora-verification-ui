@@ -744,7 +744,7 @@ export const CopilotLayout: React.FC<{
 
         return (
             <div
-                className={`flex flex-col bg-[#FDFBF5] dark:bg-[var(--elora-bg)] font-sans text-slate-900 dark:text-[var(--elora-text-strong)] overflow-hidden transition-colors duration-500 ${hidePrimarySidebar ? 'h-full min-h-0' : shouldUseViewportLock ? 'h-screen min-h-screen' : 'min-h-screen'}`}
+                className={`flex flex-col bg-[#FDFBF5] dark:bg-[var(--elora-bg)] font-sans text-slate-900 dark:text-[var(--elora-text-strong)] overflow-hidden transition-colors duration-500 ${hidePrimarySidebar ? 'h-full min-h-0' : shouldUseViewportLock ? 'h-screen min-h-screen' : 'h-[calc(100vh-4rem)] min-h-0'}`}
                 style={shouldUseViewportLock ? { minHeight: '100dvh' } : undefined}
             >
                 {isDemo && (
@@ -950,7 +950,7 @@ export const CopilotLayout: React.FC<{
                             )}
 
                             {/* Right Column (Chat Area) */}
-                            <div className={chatAreaClassName || "flex-1 flex flex-col relative min-w-0 transition-all duration-500"}>
+                            <div className={chatAreaClassName || "flex-1 flex flex-col relative min-w-0 min-h-0 overflow-hidden transition-all duration-500"}>
                                 {children}
                             </div>
                         </div>
@@ -1034,14 +1034,14 @@ export const CopilotSuggestionsBar: React.FC<{
 }> = ({ suggestions, onSuggestionClick, themeColor = '#14b8a6' }) => {
     if (!suggestions || suggestions.length === 0) return null;
     return (
-        <div className="flex flex-nowrap overflow-x-auto no-scrollbar gap-2 mt-4 pb-2 -mx-2 px-2 animate-in fade-in slide-in-from-bottom-1 duration-400">
+        <div className="flex flex-wrap items-center gap-2 mt-3 text-xs animate-in fade-in slide-in-from-bottom-1 duration-400">
             {suggestions.map((s) => {
                 return (
                     <button
                         key={s.id}
                         onClick={() => onSuggestionClick(s.label)}
                         title={s.label}
-                        className="truncate shrink-0 px-4 py-2 text-[12px] font-semibold rounded-full border shadow-sm transition-all duration-300 active:scale-95"
+                        className="px-4 py-2 text-[12px] font-semibold rounded-full border shadow-sm transition-all duration-300 active:scale-95 max-w-full text-left break-words"
                         style={{
                             backgroundColor: 'transparent',
                             color: themeColor,
@@ -1137,19 +1137,19 @@ export const CopilotMessageBubble = memo(({
 
         return (
             <div className={`flex w-full ${message.role === 'user' ? 'justify-end' : 'justify-start'} animate-in fade-in slide-in-from-bottom-2 duration-500`}>
-                <div className={`max-w-[95%] md:max-w-3xl flex flex-col ${message.role === 'user' ? 'items-end' : 'items-start'}`}>
+                <div className={`max-w-[95%] md:max-w-3xl flex flex-col min-w-0 max-w-full ${message.role === 'user' ? 'items-end' : 'items-start'}`}>
                     {message.role === 'assistant' && message.steps && message.steps.length > 0 && (
                         <ThinkingStrip steps={message.steps} defaultExpanded={shouldAutoExpandSteps} themeColor={themeColor} headerText={thinkingStripHeader} />
                     )}
 
                     <div
-                        className={`px-6 py-4 text-[15px] md:text-[16px] leading-[1.6] transition-all ${message.role === 'user'
+                        className={`px-6 py-4 text-[15px] md:text-[16px] leading-[1.6] transition-all max-w-full break-words ${message.role === 'user'
                             ? 'text-white rounded-[24px] rounded-br-[4px] shadow-lg shadow-teal-500/10'
                             : 'bg-white rounded-[24px] rounded-bl-[4px] border border-slate-100 shadow-sm text-slate-800'
                             }`}
                         style={message.role === 'user' ? { backgroundColor: themeColor } : {}}
                     >
-                        <div className="text-inherit max-w-none">
+                        <div className="text-inherit max-w-full overflow-hidden break-words">
                             {
                                 (() => {
                                     // Extract both citations and home actions from message content
@@ -1191,7 +1191,7 @@ export const CopilotMessageBubble = memo(({
                                             return inline ? (
                                                 <code className="bg-black/5 dark:bg-white/10 rounded px-1.5 py-0.5 text-[0.9em]" {...props}>{children}</code>
                                             ) : (
-                                                <pre className="bg-slate-800 text-slate-50 dark:bg-black/50 rounded-xl p-4 overflow-x-auto text-[0.9em] mb-4 shadow-sm"><code className={className} {...props}>{children}</code></pre>
+                                                <pre className="bg-slate-800 text-slate-50 dark:bg-black/50 rounded-xl p-4 overflow-x-auto text-[0.9em] mb-4 shadow-sm max-w-full"><code className={className} {...props}>{children}</code></pre>
                                             );
                                         },
                                     };
@@ -1274,12 +1274,12 @@ export const CopilotMessageBubble = memo(({
                             };
                             const chips = FALLBACK[copilotRole ?? 'teacher'] ?? FALLBACK['teacher'];
                             return (
-                                <div className="flex flex-wrap gap-2 mt-4 animate-in fade-in slide-in-from-bottom-1 duration-400">
+                                <div className="flex flex-wrap items-center gap-2 mt-3 text-xs animate-in fade-in slide-in-from-bottom-1 duration-400">
                                     {chips.map((chip) => (
                                         <button
                                             key={chip}
                                             onClick={() => onSuggestionClick(chip)}
-                                            className="shrink-0 px-4 py-2 text-[12px] font-semibold rounded-full border shadow-sm transition-all duration-300 active:scale-95"
+                                            className="px-4 py-2 text-[12px] font-semibold rounded-full border shadow-sm transition-all duration-300 active:scale-95 max-w-full text-left break-words"
                                             style={{
                                                 backgroundColor: 'transparent',
                                                 color: themeColor,
@@ -1422,7 +1422,7 @@ export const CopilotEmptyState: React.FC<{
                                     onClick={() => handleSend(prompt)}
                                     className={`text-left px-5 py-4 rounded-2xl bg-white dark:bg-[var(--elora-surface-main)] border border-slate-100 dark:border-[var(--elora-border-subtle)] shadow-[0_2px_8px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.2)] hover:shadow-[0_8px_20px_rgba(0,0,0,0.07)] dark:hover:shadow-[0_8px_20px_rgba(0,0,0,0.3)] group transition-all duration-300 active:scale-[0.98] hover:border-slate-300 dark:hover:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800`}
                                 >
-                                    <p className={`text-[13px] font-bold text-slate-700 dark:text-[var(--elora-text-strong)] transition-colors leading-snug group-hover:text-slate-900 dark:group-hover:text-slate-200`}>
+                                    <p className={`text-[13px] font-bold text-slate-700 dark:text-[var(--elora-text-strong)] transition-colors leading-snug group-hover:text-slate-900 dark:group-hover:text-slate-200 break-words`}>
                                         {prompt}
                                     </p>
                                     <div className="flex items-center gap-1.5 mt-2 opacity-0 group-hover:opacity-100 transition-all transform translate-x-[-10px] group-hover:translate-x-0 duration-300">
@@ -1637,13 +1637,13 @@ export const HorizontalChips: React.FC<{
             <div
                 ref={scrollRef}
                 onScroll={checkScroll}
-                className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar pr-8"
+                className="flex flex-wrap items-center gap-2 pb-1 no-scrollbar pr-8"
             >
                 {prompts.map((prompt, idx) => (
                     <button
                         key={idx}
                         onClick={() => onSend(prompt)}
-                        className="shrink-0 px-1 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap"
+                        className="px-2 py-1 text-[11px] font-semibold transition-colors max-w-full text-left break-words"
                         style={{
                             color: 'var(--elora-chip-text)',
                         } as any}

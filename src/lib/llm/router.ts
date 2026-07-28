@@ -29,6 +29,8 @@ import type {
 
 export const TTFT_TIMEOUT_MS = 2000;
 
+let geminiCooldownUntil = 0;
+
 const callMock = async (args: ProviderCallArgs): Promise<LLMResponse> => {
   return {
     content: "This is a mock response.",
@@ -954,6 +956,12 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
     }
   }
 
+  if (activeProvider === 'gemini' && Date.now() < geminiCooldownUntil) {
+    console.info('[llm-router] Gemini circuit breaker is open. Routing directly to Groq.');
+    activeProvider = 'groq';
+    activeModel = 'llama-3.3-70b-versatile';
+  }
+
   let usedFallback = false;
   let response: LLMResponse;
 
@@ -1030,7 +1038,20 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
       phase: 'primary',
     });
 
-    const fallback = FALLBACK_CONFIG[useCase];
+    let fallback = FALLBACK_CONFIG[useCase];
+
+    if (activeProvider === 'gemini' && normalizedPrimaryError.category === 'rate_limit') {
+      console.warn('[llm-router] Gemini Quota Exceeded. Activating 60s Groq Circuit Breaker.');
+      geminiCooldownUntil = Date.now() + 60000;
+      fallback = {
+        provider: 'groq',
+        model: 'llama-3.3-70b-versatile',
+        maxTokens: config.maxTokens,
+        temperature: config.temperature,
+        topP: config.topP
+      };
+    }
+
     const canUseFallback =
       Boolean(fallback) && shouldTryFallback({ useCase, error: normalizedPrimaryError });
 
@@ -1066,7 +1087,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
         temperature: temperature !== undefined ? temperature : fallback.temperature,
         topP: fallback.topP || config.topP,
         tools,
-        onChunk,
+        onChunk: wrappedOnChunk,
       });
     } catch (fallbackError) {
       const normalizedFallbackError = normalizeProviderError({

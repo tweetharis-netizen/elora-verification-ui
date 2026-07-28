@@ -156,7 +156,8 @@ export async function callGemini(args: ProviderCallArgs): Promise<LLMResponse> {
         lowerPayload.includes('resource_exhausted') ||
         lowerPayload.includes('rate-limits') ||
         lowerPayload.includes('rate limit') ||
-        lowerPayload.includes('quota')
+        lowerPayload.includes('quota') ||
+        lowerPayload.includes('quotametric')
       ) {
         throw new LLMQuotaExceededError(`[gemini] Quota/Rate-limit exceeded: ${errorPayload}`);
       }

@@ -1215,7 +1215,11 @@ export const CopilotMessageBubble = memo(({
                                         a: ({ children, ...props }: any) => <a className="text-teal-600 dark:text-teal-400 hover:underline" {...props}>{children}</a>,
                                         code: ({ inline, className, children, ...props }: any) => {
                                             const contentStr = String(children);
-                                            const isArtifact = className && (className.includes('language-artifact') || className.includes('language-html:artifact'));
+                                            const classStr = className || '';
+                                            const isExplicitArtifact = classStr.includes('language-artifact') || classStr.includes('language-html:artifact');
+                                            const isMatchedFence = !classStr || classStr.includes('language-html') || classStr.includes('language-xml');
+                                            const hasArtifactIndicators = contentStr.includes('<!DOCTYPE html>') || contentStr.includes('<html>') || contentStr.includes('<script>') || contentStr.includes('<canvas') || contentStr.includes('window.') || contentStr.includes('<div id=');
+                                            const isArtifact = !inline && (isExplicitArtifact || (isMatchedFence && hasArtifactIndicators));
 
                                             if (isArtifact) {
                                                 const code = contentStr.replace(/\n$/, '');

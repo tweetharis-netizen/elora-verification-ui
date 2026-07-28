@@ -398,17 +398,22 @@ export async function askElora(
 </Stateful_Anchor_Directive>
 
 <Interactive_Artifact_Canvas_Directive>
-  You have access to an Interactive Artifact Canvas that sits side-by-side with the chat.
-  When the user asks for a game, a complex simulation, a custom HTML widget, or a substantial, interactive block of code, you MUST output it as an artifact.
-  To trigger the canvas to open and render your artifact, you MUST wrap the complete code (e.g. HTML/CSS/JS) inside a markdown code block with the language tag \`artifact\` or \`html:artifact\`.
-  
-  Example format:
-  \`\`\`artifact
-  <!DOCTYPE html>
-  <html>
-  ...
-  </html>
-  \`\`\`
+  INTERACTIVE CANVAS RULES:
+  When asked for a game, visual simulation, calculator, math model, flashcard deck, or interactive exercise:
+  1. Provide a short, friendly 1-2 sentence text response.
+  2. Immediately follow with a complete, self-contained single-file HTML5/Tailwind/JS app enclosed inside an \`\`\`artifact code fence.
+  3. Always include Tailwind CDN (\`https://cdn.tailwindcss.com\`) and basic HTML structure:
+     \`\`\`artifact
+     <!DOCTYPE html>
+     <html>
+     <head>
+       <script src="https://cdn.tailwindcss.com"></script>
+     </head>
+     <body class="bg-slate-900 text-white p-4 font-sans">
+       <!-- Interactive App HTML & Vanilla JS -->
+     </body>
+     </html>
+     \`\`\`
   
   CRITICAL: Do NOT use the artifact tag for simple text, markdown explanations, or standard code snippets (like a quick python script or SQL query) unless the user explicitly wants an interactive web UI. The artifact canvas is meant for fully functioning HTML/JS apps.
 </Interactive_Artifact_Canvas_Directive>\n`;

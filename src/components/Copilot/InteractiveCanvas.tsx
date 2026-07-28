@@ -4,6 +4,7 @@ import { Copy, RotateCcw, Maximize2, X, Sparkles, Check, Minimize2 } from 'lucid
 export type InteractiveCanvasProps = {
     code: string | null;
     isOpen: boolean;
+    isBuilding?: boolean;
     onClose: () => void;
     onReset?: () => void;
     title?: string;
@@ -12,6 +13,7 @@ export type InteractiveCanvasProps = {
 export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
     code,
     isOpen,
+    isBuilding = false,
     onClose,
     onReset,
     title = 'Interactive Learning Canvas',
@@ -27,6 +29,12 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
             return;
         }
 
+        // Debounce: Only mount if we're done building OR if the stream paused but the code has a closing html/body tag
+        const isComplete = !isBuilding || code.includes('</html>') || code.includes('</body>');
+        if (!isComplete) {
+            return;
+        }
+
         const html = `
 <!DOCTYPE html>
 <html lang="en">
@@ -34,6 +42,12 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Artifact Simulation</title>
+    <script>
+        window.onerror = function(msg, url, line) {
+            console.warn("Canvas App Notice:", msg);
+            return true;
+        };
+    </script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -50,7 +64,7 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
 </body>
 </html>`;
         setSrcDoc(html);
-    }, [code]);
+    }, [code, isBuilding]);
 
     if (!isOpen) return null;
 
@@ -118,17 +132,26 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
 
             {/* Iframe content */}
             <div className="flex-1 w-full bg-slate-50 relative min-h-0">
-                {!srcDoc ? (
+                {(isBuilding && !srcDoc) ? (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/80 backdrop-blur-sm z-10">
+                        <div className="flex items-center gap-3 bg-teal-50 px-6 py-3 rounded-full border border-teal-100 shadow-sm mb-4">
+                            <div className="w-4 h-4 rounded-full bg-teal-500 animate-ping"></div>
+                            <span className="text-sm font-medium text-teal-800">✨ Elora is building your interactive app...</span>
+                        </div>
+                    </div>
+                ) : !srcDoc ? (
                     <div className="absolute inset-0 flex items-center justify-center text-slate-400">
                         <p className="text-sm">Waiting for content...</p>
                     </div>
-                ) : (
+                ) : null}
+                
+                {srcDoc && (
                     <iframe
                         ref={iframeRef}
                         title="Artifact Canvas"
                         srcDoc={srcDoc}
-                        sandbox="allow-scripts allow-modals allow-forms allow-same-origin"
-                        className="w-full h-full border-none bg-white"
+                        sandbox="allow-scripts allow-modals allow-forms"
+                        className="w-full h-full border-none bg-white relative z-0"
                     />
                 )}
             </div>

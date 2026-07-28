@@ -51,6 +51,8 @@ import type {
 export const ArtifactContext = React.createContext<{
     activeArtifact: string | null;
     setActiveArtifact: (code: string | null) => void;
+    isBuilding: boolean;
+    setIsBuilding: (building: boolean) => void;
 } | null>(null);
 
 export const useArtifact = () => {
@@ -1218,8 +1220,19 @@ export const CopilotMessageBubble = memo(({
                                             if (isArtifact) {
                                                 const code = contentStr.replace(/\n$/, '');
                                                 
-                                                if (isStreaming && artifactCtx && artifactCtx.activeArtifact !== code) {
-                                                    artifactCtx.setActiveArtifact(code);
+                                                if (artifactCtx) {
+                                                    if (isStreaming) {
+                                                        if (artifactCtx.activeArtifact !== code && code.length > 0) {
+                                                            artifactCtx.setActiveArtifact(code);
+                                                        }
+                                                        if (!artifactCtx.isBuilding) {
+                                                            artifactCtx.setIsBuilding(true);
+                                                        }
+                                                    } else {
+                                                        if (artifactCtx.isBuilding) {
+                                                            artifactCtx.setIsBuilding(false);
+                                                        }
+                                                    }
                                                 }
 
                                                 return (

@@ -324,6 +324,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const [serviceNotice, setServiceNotice] = useState<string | null>(null);
     const [scaffoldingPrompt, setScaffoldingPrompt] = useState('');
     const [activeArtifact, setActiveArtifact] = useState<string | null>(null);
+    const [isBuilding, setIsBuilding] = useState(false);
     const [attachedFiles, setAttachedFiles] = useState<CopilotFileAttachment[]>([]);
     const [isUploading, setIsUploading] = useState(false);
     const [activeCopilotUseCase, setActiveCopilotUseCase] = useState<UseCase>('student_chat');
@@ -1047,7 +1048,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 <CopilotAuthGate role="Student" themeColor={activeThemeColor} />
             ) : (
                 <CopilotLayoutShell role="student" leftRail={isDemo ? <></> : sidebarContent}>
-                    <ArtifactContext.Provider value={{ activeArtifact, setActiveArtifact }}>
+                    <ArtifactContext.Provider value={{ activeArtifact, setActiveArtifact, isBuilding, setIsBuilding }}>
                         <div className={`flex flex-col lg:flex-row w-full h-[calc(100vh-4rem)] h-[calc(100dvh-4rem)] min-h-0 overflow-hidden bg-gray-50/50 dark:bg-[var(--elora-chat-canvas)] relative transition-colors duration-500 ${activeArtifact ? 'p-3 md:p-5 gap-4' : ''}`}>
                             <div className={`flex flex-col min-h-0 min-w-0 transition-all duration-300 ${activeArtifact ? 'flex-1 lg:w-1/2 xl:w-7/12 border border-slate-200/80 rounded-2xl overflow-hidden shadow-sm bg-white' : 'flex-1 w-full'}`}>
                                 <div
@@ -1199,6 +1200,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                     <InteractiveCanvas 
                                         code={activeArtifact} 
                                         isOpen={!!activeArtifact} 
+                                        isBuilding={isBuilding}
                                         onClose={() => setActiveArtifact(null)} 
                                     />
                                 </div>

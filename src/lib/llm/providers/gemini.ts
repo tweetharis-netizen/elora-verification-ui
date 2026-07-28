@@ -3,6 +3,13 @@ import { TOOL_REGISTRY_SCHEMAS, executeTool } from '../tools.js';
 
 const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 
+export class LLMQuotaExceededError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'LLMQuotaExceededError';
+  }
+}
+
 type GeminiRole = 'user' | 'model' | 'function';
 
 interface GeminiContent {
@@ -142,6 +149,17 @@ export async function callGemini(args: ProviderCallArgs): Promise<LLMResponse> {
 
     if (!response.ok) {
       const errorPayload = await response.text();
+      const lowerPayload = errorPayload.toLowerCase();
+      if (
+        response.status === 429 ||
+        lowerPayload.includes('quotafailure') ||
+        lowerPayload.includes('resource_exhausted') ||
+        lowerPayload.includes('rate-limits') ||
+        lowerPayload.includes('rate limit') ||
+        lowerPayload.includes('quota')
+      ) {
+        throw new LLMQuotaExceededError(`[gemini] Quota/Rate-limit exceeded: ${errorPayload}`);
+      }
       throw new Error(`[gemini] Request failed (${response.status}): ${errorPayload}`);
     }
 

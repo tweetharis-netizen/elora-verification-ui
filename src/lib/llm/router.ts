@@ -5,7 +5,7 @@ import { settingsService } from '../../services/settingsService.js';
 import { buildSystemPrompt } from './prompt.js';
 import { recordAiTelemetry } from './telemetry.js';
 import { callCohere } from './providers/cohere.js';
-import { callGemini } from './providers/gemini.js';
+import { callGemini, LLMQuotaExceededError } from './providers/gemini.js';
 import { callGroq } from './providers/groq.js';
 import { callOpenRouter } from './providers/openrouter.js';
 import { reviewStudentCopilotReply } from './studentReview.js';
@@ -362,7 +362,7 @@ const normalizeProviderError = ({
   let category: ProviderErrorCategory = 'unknown';
   if (statusCode === 401 || statusCode === 403 || /unauthorized|forbidden|missing .*api key|invalid .*api key|auth/.test(lower)) {
     category = 'auth';
-  } else if (statusCode === 429 || /rate limit|quota|too many requests/.test(lower)) {
+  } else if ((error as any)?.name === 'LLMQuotaExceededError' || error instanceof LLMQuotaExceededError || statusCode === 429 || /rate limit|quota|too many requests|resource_exhausted/.test(lower)) {
     category = 'rate_limit';
   } else if ((statusCode !== undefined && statusCode >= 500) || /timeout|timed out|econnreset|fetch failed|network|service unavailable|bad gateway/.test(lower)) {
     category = 'server';
@@ -392,6 +392,11 @@ const shouldTryFallback = ({
   useCase: UseCase;
   error: NormalizedProviderError;
 }): boolean => {
+  // Rate limits and quota exhaustion should trigger an immediate failover
+  if (error.category === 'rate_limit') {
+    return true;
+  }
+
   // If a fallback is configured, always attempt it.
   // Critical use cases should fail soft whenever possible.
   void error;

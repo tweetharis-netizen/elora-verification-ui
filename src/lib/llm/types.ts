@@ -66,7 +66,7 @@ export type UseCase =
   | 'content_generation'
   | 'rag_query';
 
-export type ProviderName = 'openrouter' | 'groq' | 'gemini' | 'cohere' | 'mock';
+export type ProviderName = 'openrouter' | 'groq' | 'gemini' | 'cohere' | 'mock' | 'cerebras' | 'sambanova';
 
 export type ReferenceMentionType = 'question' | 'assignment' | 'resource' | 'studentWork' | 'unknown';
 

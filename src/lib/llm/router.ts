@@ -8,6 +8,8 @@ import { callCohere } from './providers/cohere.js';
 import { callGemini, LLMQuotaExceededError } from './providers/gemini.js';
 import { callGroq } from './providers/groq.js';
 import { callOpenRouter } from './providers/openrouter.js';
+import { callCerebras } from './providers/cerebras.js';
+import { callSambaNova } from './providers/sambanova.js';
 import { reviewStudentCopilotReply } from './studentReview.js';
 import type { StudentCopilotReviewContext } from './studentReview.js';
 import { getStudentMemory } from '../../server/memory/studentMemoryStore.js';
@@ -45,6 +47,8 @@ const PROVIDER_CALLS: Record<ProviderName, (args: ProviderCallArgs) => Promise<L
   gemini: callGemini,
   cohere: callCohere,
   mock: callMock,
+  cerebras: callCerebras,
+  sambanova: callSambaNova,
 };
 
 const FALLBACK_CONFIG: Partial<Record<UseCase, UseCaseConfig>> = {
@@ -935,19 +939,23 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
     if (typeof process === 'undefined' || !process.env) return true;
     if (p === 'gemini') return !!(process.env.GEMINI_API_KEY || process.env.ELORA_GEMINI_API_KEY || process.env.ELORA_LLM_API_KEY || process.env.ELORA_LLM_GEMINI_API_KEY);
     if (p === 'groq') return !!(process.env.GROQ_API_KEY || process.env.ELORA_GROQ_API_KEY || process.env.ELORA_LLM_API_KEY || process.env.ELORA_LLM_GROQ_API_KEY);
+    if (p === 'cerebras') return !!(process.env.CEREBRAS_API_KEY || process.env.ELORA_CEREBRAS_API_KEY || process.env.ELORA_LLM_API_KEY);
+    if (p === 'sambanova') return !!(process.env.SAMBANOVA_API_KEY || process.env.ELORA_SAMBANOVA_API_KEY || process.env.ELORA_LLM_API_KEY);
     if (p === 'openrouter') return !!(process.env.OPENROUTER_API_KEY || process.env.ELORA_OPENROUTER_API_KEY || process.env.ELORA_LLM_API_KEY || process.env.ELORA_LLM_OPENROUTER_API_KEY || process.env.OPENAI_API_KEY);
     if (p === 'cohere') return !!(process.env.COHERE_API_KEY || process.env.ELORA_COHERE_API_KEY || process.env.ELORA_LLM_API_KEY);
     return false;
   };
 
   if (!hasKey(activeProvider)) {
-    const candidates: ProviderName[] = ['gemini', 'groq', 'openrouter', 'cohere'];
+    const candidates: ProviderName[] = ['gemini', 'groq', 'cerebras', 'sambanova', 'openrouter', 'cohere'];
     const available = candidates.find((c) => hasKey(c));
     if (available) {
       activeProvider = available;
       const defaultModels: Record<ProviderName, string> = {
         gemini: 'gemini-2.5-flash',
         groq: 'llama-3.3-70b-versatile',
+        cerebras: 'llama-3.3-70b',
+        sambanova: 'Meta-Llama-3.3-70B-Instruct',
         openrouter: 'openai/gpt-4.1-mini',
         cohere: 'command-r-plus',
         mock: 'mock',
@@ -1038,25 +1046,32 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
       phase: 'primary',
     });
 
-    let fallback = FALLBACK_CONFIG[useCase];
-
+    let fallbackChain: { provider: ProviderName; model: string; maxTokens?: number; temperature?: number; topP?: number }[] = [];
     if (activeProvider === 'gemini' && normalizedPrimaryError.category === 'rate_limit') {
       console.warn('[llm-router] Gemini Quota Exceeded. Activating 60s Groq Circuit Breaker.');
       geminiCooldownUntil = Date.now() + 60000;
-      fallback = {
-        provider: 'groq',
-        model: 'llama-3.3-70b-versatile',
-        maxTokens: config.maxTokens,
-        temperature: config.temperature,
-        topP: config.topP
-      };
+      fallbackChain.push({ provider: 'groq', model: 'llama-3.3-70b-versatile', maxTokens: config.maxTokens, temperature: config.temperature, topP: config.topP });
+      fallbackChain.push({ provider: 'cerebras', model: 'llama-3.3-70b' });
+      fallbackChain.push({ provider: 'sambanova', model: 'Meta-Llama-3.3-70B-Instruct' });
+      fallbackChain.push({ provider: 'openrouter', model: 'openai/gpt-4.1-mini' });
+    } else if (activeProvider === 'groq') {
+      fallbackChain.push({ provider: 'cerebras', model: 'llama-3.3-70b' });
+      fallbackChain.push({ provider: 'sambanova', model: 'Meta-Llama-3.3-70B-Instruct' });
+      fallbackChain.push({ provider: 'openrouter', model: 'openai/gpt-4.1-mini' });
+    } else if (activeProvider === 'cerebras') {
+      fallbackChain.push({ provider: 'sambanova', model: 'Meta-Llama-3.3-70B-Instruct' });
+      fallbackChain.push({ provider: 'openrouter', model: 'openai/gpt-4.1-mini' });
+    } else if (activeProvider === 'sambanova') {
+      fallbackChain.push({ provider: 'openrouter', model: 'openai/gpt-4.1-mini' });
+    } else if (FALLBACK_CONFIG[useCase]) {
+      fallbackChain.push(FALLBACK_CONFIG[useCase]!);
     }
 
     const canUseFallback =
-      Boolean(fallback) && shouldTryFallback({ useCase, error: normalizedPrimaryError });
+      fallbackChain.length > 0 && shouldTryFallback({ useCase, error: normalizedPrimaryError });
 
-    if (!canUseFallback || !fallback) {
-      console.error('[llm-router] provider call failed without fallback', normalizedPrimaryError);
+    if (!canUseFallback) {
+      console.error(`[llm-router] provider call failed without fallback: ${normalizedPrimaryError.message}`, normalizedPrimaryError);
       recordAiTelemetry({
         useCase,
         providerUsed: activeProvider,
@@ -1070,43 +1085,59 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
       });
     }
 
-    console.warn('[llm-router] primary provider failed, using fallback provider', {
+    console.warn('[llm-router] primary provider failed, attempting fallback chain', {
       useCase,
       primaryProvider: activeProvider,
-      fallbackProvider: fallback.provider,
+      fallbackChain: fallbackChain.map((f) => f.provider),
       error: normalizedPrimaryError.message,
       category: normalizedPrimaryError.category,
     });
 
-    try {
-      const fallbackCaller = PROVIDER_CALLS[fallback.provider];
-      response = await fallbackCaller({
-        model: fallback.model,
-        messages: getMessagesForProvider(fallback.provider),
-        maxTokens: fallback.maxTokens,
-        temperature: temperature !== undefined ? temperature : fallback.temperature,
-        topP: fallback.topP || config.topP,
-        tools,
-        onChunk: wrappedOnChunk,
-      });
-    } catch (fallbackError) {
-      const normalizedFallbackError = normalizeProviderError({
-        error: fallbackError,
-        useCase,
-        provider: fallback.provider,
-        model: fallback.model,
-        phase: 'fallback',
-      });
+    let lastError = normalizedPrimaryError;
+    let fallbackSuccess = false;
 
-      console.error('[llm-router] fallback provider also failed', {
-        useCase,
-        primaryError: normalizedPrimaryError,
-        fallbackError: normalizedFallbackError,
-      });
+    for (const fallback of fallbackChain) {
+      try {
+        console.warn(`[llm-router] Trying fallback provider: ${fallback.provider}`);
+        const fallbackCaller = PROVIDER_CALLS[fallback.provider];
+        response = await fallbackCaller({
+          model: fallback.model,
+          messages: getMessagesForProvider(fallback.provider),
+          maxTokens: fallback.maxTokens || config.maxTokens,
+          temperature: temperature !== undefined ? temperature : (fallback.temperature || config.temperature),
+          topP: fallback.topP || config.topP,
+          tools,
+          onChunk: wrappedOnChunk,
+        });
 
+        activeProvider = fallback.provider;
+        activeModel = fallback.model;
+        usedFallback = true;
+        fallbackSuccess = true;
+        break;
+      } catch (fallbackError) {
+        const normalizedFallbackError = normalizeProviderError({
+          error: fallbackError,
+          useCase,
+          provider: fallback.provider,
+          model: fallback.model,
+          phase: 'fallback',
+        });
+
+        console.error(`[llm-router] fallback provider ${fallback.provider} failed: ${normalizedFallbackError.message}`, {
+          useCase,
+          primaryError: normalizedPrimaryError,
+          fallbackError: normalizedFallbackError,
+        });
+
+        lastError = normalizedFallbackError;
+      }
+    }
+
+    if (!fallbackSuccess) {
       recordAiTelemetry({
         useCase,
-        providerUsed: fallback.provider,
+        providerUsed: lastError.provider,
         ttftMs,
         totalLatencyMs: Date.now() - startTime,
         status: 'error',
@@ -1115,13 +1146,9 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
       throw new LLMTemporarilyUnavailableError({
         useCase,
         primaryError: normalizedPrimaryError,
-        fallbackError: normalizedFallbackError,
+        fallbackError: lastError,
       });
     }
-
-    activeProvider = fallback.provider;
-    activeModel = fallback.model;
-    usedFallback = true;
   }
 
   recordAiTelemetry({

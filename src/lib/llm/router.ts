@@ -946,28 +946,43 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
     return false;
   };
 
-  if (!hasKey(activeProvider)) {
-    const candidates: ProviderName[] = ['gemini', 'groq', 'cerebras', 'sambanova', 'openrouter', 'cohere'];
-    const available = candidates.find((c) => hasKey(c));
-    if (available) {
-      activeProvider = available;
-      const defaultModels: Record<ProviderName, string> = {
-        gemini: 'gemini-2.5-flash',
-        groq: 'llama-3.3-70b-versatile',
-        cerebras: 'llama-3.3-70b',
-        sambanova: 'Meta-Llama-3.3-70B-Instruct',
-        openrouter: 'openai/gpt-4.1-mini',
-        cohere: 'command-r-plus',
-        mock: 'mock',
-      };
-      activeModel = defaultModels[available];
+  const defaultModels: Record<ProviderName, string> = {
+    gemini: 'gemini-2.5-flash',
+    groq: 'llama-3.3-70b-versatile',
+    cerebras: 'llama-3.3-70b',
+    sambanova: 'Meta-Llama-3.3-70B-Instruct',
+    openrouter: 'openai/gpt-4.1-mini',
+    cohere: 'command-r-plus',
+    mock: 'mock',
+  };
+
+  const isStandardChat = ['teacher_chat', 'student_chat', 'parent_chat'].includes(useCase);
+  const isInteractiveCanvas = ['generate_artifact', 'interactive_canvas', 'content_generation'].includes(useCase);
+
+  let providerExecutionOrder: ProviderName[] = ['gemini', 'groq', 'cerebras', 'sambanova', 'openrouter', 'cohere'];
+
+  if (isStandardChat) {
+    providerExecutionOrder = ['groq', 'cerebras', 'sambanova', 'openrouter', 'gemini'];
+  } else if (isInteractiveCanvas) {
+    providerExecutionOrder = ['gemini', 'cerebras', 'sambanova', 'groq', 'openrouter'];
+  }
+
+  let availableProviders = providerExecutionOrder.filter(hasKey);
+
+  if (isStandardChat || isInteractiveCanvas || !hasKey(activeProvider)) {
+    if (availableProviders.length > 0) {
+      activeProvider = availableProviders[0];
+      activeModel = defaultModels[activeProvider];
     }
   }
 
   if (activeProvider === 'gemini' && Date.now() < geminiCooldownUntil) {
-    console.info('[llm-router] Gemini circuit breaker is open. Routing directly to Groq.');
-    activeProvider = 'groq';
-    activeModel = 'llama-3.3-70b-versatile';
+    console.info('[llm-router] Gemini circuit breaker is open. Routing directly to next provider.');
+    const nextAvailable = availableProviders.find((p) => p !== 'gemini');
+    if (nextAvailable) {
+      activeProvider = nextAvailable;
+      activeModel = defaultModels[nextAvailable];
+    }
   }
 
   let usedFallback = false;
@@ -1048,21 +1063,20 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
 
     let fallbackChain: { provider: ProviderName; model: string; maxTokens?: number; temperature?: number; topP?: number }[] = [];
     if (activeProvider === 'gemini' && normalizedPrimaryError.category === 'rate_limit') {
-      console.warn('[llm-router] Gemini Quota Exceeded. Activating 60s Groq Circuit Breaker.');
+      console.warn('[llm-router] Gemini Quota Exceeded. Activating 60s Circuit Breaker.');
       geminiCooldownUntil = Date.now() + 60000;
-      fallbackChain.push({ provider: 'groq', model: 'llama-3.3-70b-versatile', maxTokens: config.maxTokens, temperature: config.temperature, topP: config.topP });
-      fallbackChain.push({ provider: 'cerebras', model: 'llama-3.3-70b' });
-      fallbackChain.push({ provider: 'sambanova', model: 'Meta-Llama-3.3-70B-Instruct' });
-      fallbackChain.push({ provider: 'openrouter', model: 'openai/gpt-4.1-mini' });
-    } else if (activeProvider === 'groq') {
-      fallbackChain.push({ provider: 'cerebras', model: 'llama-3.3-70b' });
-      fallbackChain.push({ provider: 'sambanova', model: 'Meta-Llama-3.3-70B-Instruct' });
-      fallbackChain.push({ provider: 'openrouter', model: 'openai/gpt-4.1-mini' });
-    } else if (activeProvider === 'cerebras') {
-      fallbackChain.push({ provider: 'sambanova', model: 'Meta-Llama-3.3-70B-Instruct' });
-      fallbackChain.push({ provider: 'openrouter', model: 'openai/gpt-4.1-mini' });
-    } else if (activeProvider === 'sambanova') {
-      fallbackChain.push({ provider: 'openrouter', model: 'openai/gpt-4.1-mini' });
+    }
+
+    const activeIndex = availableProviders.indexOf(activeProvider);
+    if (activeIndex >= 0) {
+      const remainingProviders = availableProviders.slice(activeIndex + 1);
+      fallbackChain = remainingProviders.map((p) => ({
+        provider: p,
+        model: defaultModels[p],
+        maxTokens: config.maxTokens,
+        temperature: config.temperature,
+        topP: config.topP,
+      }));
     } else if (FALLBACK_CONFIG[useCase]) {
       fallbackChain.push(FALLBACK_CONFIG[useCase]!);
     }

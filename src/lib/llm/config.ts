@@ -13,6 +13,8 @@ export const USE_CASE_VALUES: UseCase[] = [
   'parent_support_mode',
   'grading_feedback',
   'content_generation',
+  'generate_artifact',
+  'interactive_canvas',
   'rag_query',
 ];
 
@@ -104,6 +106,20 @@ export const USE_CASE_CONFIG: Record<UseCase, UseCaseConfig> = {
     maxTokens: 4096,
     temperature: 0.0,
     topP: 0.1,
+  },
+  generate_artifact: {
+    provider: 'gemini',
+    model: 'gemini-2.5-flash',
+    maxTokens: 8192,
+    temperature: 0.7,
+    topP: 0.9,
+  },
+  interactive_canvas: {
+    provider: 'gemini',
+    model: 'gemini-2.5-flash',
+    maxTokens: 8192,
+    temperature: 0.7,
+    topP: 0.9,
   },
   rag_query: {
     provider: 'cohere',

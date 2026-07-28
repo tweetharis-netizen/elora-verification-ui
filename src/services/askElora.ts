@@ -398,25 +398,15 @@ export async function askElora(
 </Stateful_Anchor_Directive>
 
 <Interactive_Artifact_Canvas_Directive>
-  INTERACTIVE CANVAS RULES:
-  When asked for a game, visual simulation, calculator, math model, flashcard deck, or interactive exercise:
-  1. Provide a short, friendly 1-2 sentence text response.
-  2. Immediately follow with a complete, self-contained single-file HTML5/Tailwind/JS app enclosed inside an \`\`\`artifact code fence.
-  3. Always include Tailwind CDN (\`https://cdn.tailwindcss.com\`) and basic HTML structure:
-     \`\`\`artifact
-     <!DOCTYPE html>
-     <html>
-     <head>
-       <script src="https://cdn.tailwindcss.com"></script>
-     </head>
-     <body class="bg-slate-900 text-white p-4 font-sans">
-       <!-- Interactive App HTML & Vanilla JS -->
-     </body>
-     </html>
-     \`\`\`
-  
-  CRITICAL: Do NOT use the artifact tag for simple text, markdown explanations, or standard code snippets (like a quick python script or SQL query) unless the user explicitly wants an interactive web UI. The artifact canvas is meant for fully functioning HTML/JS apps.
-</Interactive_Artifact_Canvas_Directive>\n`;
+  CRITICAL ARTIFACT INTERACTIVITY MANDATE:
+  When requested to build a game, simulation, calculator, or study tool, emit a complete self-contained HTML file in an \`\`\`artifact fence.
+
+  INTERACTIVITY RULES:
+  - ZERO PLACEHOLDERS: All controls, sliders, buttons, inputs, and toggles MUST be fully functional and wired to real-time JavaScript handlers (\`addEventListener\`, \`oninput\`, \`onclick\`).
+  - REAL-TIME ANIMATION/STATE: Simulations MUST use standard HTML5 \`<canvas>\` with \`requestAnimationFrame()\` loops, or reactive DOM state objects that re-render graphics/text dynamically on state changes.
+  - COMPLETE CSS: Include Tailwind CSS via \`<script src="https://cdn.tailwindcss.com"></script>\` in the head. Ensure modern, dark-mode/clean visual aesthetics with visible feedback (hover states, score counters, active indicators).
+  - SINGLE FILE: Put all HTML, CSS, and Vanilla JS inside the single block. Never import external non-CDN JS files.
+</Interactive_Artifact_Canvas_Directive>\n\`;irective>\n`;
 
   try {
     const useCase = options?.useCase || DEFAULT_USE_CASE_BY_ROLE[role as keyof typeof DEFAULT_USE_CASE_BY_ROLE] || 'student_chat';

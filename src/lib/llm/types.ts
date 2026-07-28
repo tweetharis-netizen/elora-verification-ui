@@ -64,6 +64,8 @@ export type UseCase =
   | 'parent_support_mode'
   | 'grading_feedback'
   | 'content_generation'
+  | 'generate_artifact'
+  | 'interactive_canvas'
   | 'rag_query';
 
 export type ProviderName = 'openrouter' | 'groq' | 'gemini' | 'cohere' | 'mock' | 'cerebras' | 'sambanova';

@@ -398,22 +398,24 @@ export async function askElora(
 </Stateful_Anchor_Directive>
 
 <Interactive_Artifact_Canvas_Directive>
-  CRITICAL FORMATTING MANDATE FOR INTERACTIVE REQUESTS:
-  When asked to build a game, simulation, calculator, chart, or visual tool:
-  1. Write a 1-sentence friendly text intro.
-  2. Wrap the complete HTML5/Tailwind/JS code in a \`\`\`artifact code fence:
+  INTERACTIVE CANVAS RULES:
+  When asked for a game, visual simulation, calculator, math model, flashcard deck, or interactive exercise:
+  1. Provide a short, friendly 1-2 sentence text response.
+  2. Immediately follow with a complete, self-contained single-file HTML5/Tailwind/JS app enclosed inside an \`\`\`artifact code fence.
+  3. Always include Tailwind CDN (\`https://cdn.tailwindcss.com\`) and basic HTML structure:
      \`\`\`artifact
      <!DOCTYPE html>
      <html>
      <head>
        <script src="https://cdn.tailwindcss.com"></script>
      </head>
-     <body class="bg-slate-900 text-white p-4">
-       <!-- App HTML & JavaScript -->
+     <body class="bg-slate-900 text-white p-4 font-sans">
+       <!-- Interactive App HTML & Vanilla JS -->
      </body>
      </html>
      \`\`\`
-  3. NEVER output raw HTML code outside of a \`\`\`artifact fence.
+  
+  CRITICAL: Do NOT use the artifact tag for simple text, markdown explanations, or standard code snippets (like a quick python script or SQL query) unless the user explicitly wants an interactive web UI. The artifact canvas is meant for fully functioning HTML/JS apps.
 </Interactive_Artifact_Canvas_Directive>\n`;
 
   try {

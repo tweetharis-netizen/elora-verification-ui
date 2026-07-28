@@ -22,7 +22,9 @@ import {
     Message,
     Step,
     shouldShowFeedback,
+    ArtifactContext,
 } from '../components/Copilot/CopilotShared';
+import { InteractiveCanvas } from '../components/Copilot/InteractiveCanvas';
 import { CopilotInputBar } from '../components/Copilot/CopilotInputBar';
 import CopilotThreadSidebar from '../components/Copilot/CopilotThreadSidebar';
 import { useCopilotThreads } from '../hooks/useCopilotThreads';
@@ -211,6 +213,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const [serviceNotice, setServiceNotice] = useState<string | null>(null);
     const [insights, setInsights] = useState<any[]>(isDemo ? demoInsights : []);
     const [teacherStats, setTeacherStats] = useState<any[]>([]);
+    const [activeArtifact, setActiveArtifact] = useState<string | null>(null);
 
     // ── Thread management (unified hook) ──────────────────────────────────────
     const [
@@ -1005,13 +1008,15 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 <CopilotAuthGate role="Teacher" themeColor="#14b8a6" />
             ) : (
                 <CopilotLayoutShell role="teacher" leftRail={isDemo ? <></> : sidebarContent}>
-                    <div className="h-[calc(100vh-4rem)] h-[calc(100dvh-4rem)] flex flex-col min-h-0 overflow-hidden bg-gray-50/50 dark:bg-[var(--elora-chat-canvas)] relative transition-colors duration-500">
-                        {/* Messages viewport (primary scroll area) */}
-                        <div
-                            ref={messagesAreaRef}
-                            onScroll={handleMessagesScroll}
-                            className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 md:p-6 space-y-6 pb-36 md:pb-40 scroll-smooth"
-                        >
+                    <ArtifactContext.Provider value={{ activeArtifact, setActiveArtifact }}>
+                        <div className={`flex flex-col lg:flex-row w-full h-[calc(100vh-4rem)] h-[calc(100dvh-4rem)] min-h-0 overflow-hidden bg-gray-50/50 dark:bg-[var(--elora-chat-canvas)] relative transition-colors duration-500 ${activeArtifact ? 'p-3 md:p-5 gap-4' : ''}`}>
+                            <div className={`flex flex-col min-h-0 min-w-0 transition-all duration-300 ${activeArtifact ? 'flex-1 lg:w-1/2 xl:w-7/12 border border-slate-200/80 rounded-2xl overflow-hidden shadow-sm bg-white' : 'flex-1 w-full'}`}>
+                                {/* Messages viewport (primary scroll area) */}
+                                <div
+                                    ref={messagesAreaRef}
+                                    onScroll={handleMessagesScroll}
+                                    className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 md:p-6 space-y-6 pb-36 md:pb-40 scroll-smooth"
+                                >
                             <div className="max-w-[720px] mx-auto flex flex-col min-h-full">
                                 {serviceNotice && (
                                     <div className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-2 text-xs font-medium text-orange-800 mb-6 underline cursor-pointer" onClick={() => window.location.reload()}>
@@ -1130,7 +1135,19 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                 <ChevronDown size={20} />
                             </button>
                         )}
-                    </div>
+                            </div>
+                            
+                            {activeArtifact && (
+                                <div className="w-full lg:w-1/2 xl:w-5/12 h-full min-h-0 animate-in slide-in-from-right-5 duration-300">
+                                    <InteractiveCanvas 
+                                        code={activeArtifact} 
+                                        isOpen={!!activeArtifact} 
+                                        onClose={() => setActiveArtifact(null)} 
+                                    />
+                                </div>
+                            )}
+                        </div>
+                    </ArtifactContext.Provider>
                 </CopilotLayoutShell>
             )}
         </CopilotLayout>

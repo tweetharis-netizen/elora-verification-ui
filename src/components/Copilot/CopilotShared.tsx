@@ -48,6 +48,17 @@ import type {
 } from '../../lib/llm/types';
 
 // --- Shared Types ---
+export const ArtifactContext = React.createContext<{
+    activeArtifact: string | null;
+    setActiveArtifact: (code: string | null) => void;
+} | null>(null);
+
+export const useArtifact = () => {
+    const ctx = React.useContext(ArtifactContext);
+    if (!ctx) throw new Error("useArtifact must be used within ArtifactProvider");
+    return ctx;
+};
+
 export type Step = {
     id: string;
     text: string;
@@ -1123,6 +1134,7 @@ export const CopilotMessageBubble = memo(({
         const { submitFeedback } = useAnalytics();
         const [feedbackGiven, setFeedbackGiven] = useState<'up' | 'down' | null>(null);
         void showFeedback;
+        const artifactCtx = React.useContext(ArtifactContext);
 
         const isStreaming = 
             (message as any).isStreaming === true || 
@@ -1200,10 +1212,38 @@ export const CopilotMessageBubble = memo(({
                                         strong: ({ children, ...props }: any) => <strong className="font-bold" {...props}>{children}</strong>,
                                         a: ({ children, ...props }: any) => <a className="text-teal-600 dark:text-teal-400 hover:underline" {...props}>{children}</a>,
                                         code: ({ inline, className, children, ...props }: any) => {
-                                            if (className && className.includes('language-simulation')) {
-                                                const contentStr = String(children);
-                                                // Using the isStreaming flag calculated at the component level
+                                            const contentStr = String(children);
+                                            const isArtifact = className && (className.includes('language-artifact') || className.includes('language-html:artifact'));
 
+                                            if (isArtifact) {
+                                                const code = contentStr.replace(/\n$/, '');
+                                                
+                                                if (isStreaming && artifactCtx && artifactCtx.activeArtifact !== code) {
+                                                    artifactCtx.setActiveArtifact(code);
+                                                }
+
+                                                return (
+                                                    <div className="my-4 border border-teal-200 bg-teal-50/50 dark:bg-teal-900/20 dark:border-teal-800 rounded-xl p-4 flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm">
+                                                        <div className="flex items-center gap-3">
+                                                            <div className="w-10 h-10 rounded-full bg-teal-100 dark:bg-teal-900/50 flex items-center justify-center shrink-0">
+                                                                <Gamepad2 className="w-5 h-5 text-teal-600 dark:text-teal-400" />
+                                                            </div>
+                                                            <div>
+                                                                <h4 className="font-semibold text-slate-800 dark:text-slate-200 text-sm">🎮 Interactive Simulation / Game</h4>
+                                                                <p className="text-xs text-slate-500 dark:text-slate-400">An interactive artifact has been generated.</p>
+                                                            </div>
+                                                        </div>
+                                                        <button 
+                                                            onClick={() => artifactCtx?.setActiveArtifact(code)}
+                                                            className="px-4 py-2 bg-white dark:bg-slate-800 border border-teal-200 dark:border-teal-700 hover:border-teal-400 dark:hover:border-teal-500 text-teal-700 dark:text-teal-400 text-sm font-medium rounded-lg shadow-sm transition-all whitespace-nowrap"
+                                                        >
+                                                            {artifactCtx?.activeArtifact === code ? "Active in Canvas" : "Open in Canvas →"}
+                                                        </button>
+                                                    </div>
+                                                );
+                                            }
+
+                                            if (className && className.includes('language-simulation')) {
                                                 if (isStreaming) {
                                                     return (
                                                         <div className="p-4 my-2 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700 animate-pulse flex items-center gap-3">

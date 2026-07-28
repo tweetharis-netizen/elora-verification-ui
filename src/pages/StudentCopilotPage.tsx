@@ -34,8 +34,11 @@ import {
     CopilotThinkingBubble,
     parseSuggestionsFromResponse,
     Message,
-    shouldShowFeedback
+    Step,
+    shouldShowFeedback,
+    ArtifactContext,
 } from '../components/Copilot/CopilotShared';
+import { InteractiveCanvas } from '../components/Copilot/InteractiveCanvas';
 import { CopilotInputBar } from '../components/Copilot/CopilotInputBar';
 import CopilotThreadSidebar from '../components/Copilot/CopilotThreadSidebar';
 import { useCopilotThreads } from '../hooks/useCopilotThreads';
@@ -316,10 +319,11 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
 
     const [isEphemeral, setIsEphemeral] = useState(false);
     const [messages, setMessages] = useState<Message[]>([]);
-    const [scaffoldingPrompt, setScaffoldingPrompt] = useState(navState?.scaffoldingPrompt ?? '');
     const [isThinking, setIsThinking] = useState(false);
     const [tier, setTier] = useState<'pulse' | 'prism'>('pulse');
     const [serviceNotice, setServiceNotice] = useState<string | null>(null);
+    const [scaffoldingPrompt, setScaffoldingPrompt] = useState('');
+    const [activeArtifact, setActiveArtifact] = useState<string | null>(null);
     const [attachedFiles, setAttachedFiles] = useState<CopilotFileAttachment[]>([]);
     const [isUploading, setIsUploading] = useState(false);
     const [activeCopilotUseCase, setActiveCopilotUseCase] = useState<UseCase>('student_chat');
@@ -1043,152 +1047,164 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 <CopilotAuthGate role="Student" themeColor={activeThemeColor} />
             ) : (
                 <CopilotLayoutShell role="student" leftRail={isDemo ? <></> : sidebarContent}>
-                    <div className="h-[calc(100vh-4rem)] h-[calc(100dvh-4rem)] flex flex-col min-h-0 overflow-hidden bg-gray-50/50 dark:bg-[var(--elora-chat-canvas)] relative transition-colors duration-500">
-                        <div
-                            ref={messagesAreaRef}
-                            onScroll={handleMessagesScroll}
-                            className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden w-full p-4 md:p-6 space-y-6 pb-36 md:pb-40 scroll-smooth"
-                        >
-                            <div className="max-w-[720px] mx-auto flex flex-col min-h-full">
-                                {serviceNotice && (
-                                    <div className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-2 text-xs font-medium text-orange-800 mb-6">
-                                        {serviceNotice}
-                                    </div>
-                                )}
-
-                                {!isDemo && !hasStudentContextData && (
-                                    <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-2 text-xs font-medium text-sky-800 mb-6">
-                                        We do not see assignments or classes yet, so Copilot will give general study guidance.
-                                    </div>
-                                )}
-
-                                {messages.length === 0 ? (
-                                    <div className="flex-1 flex items-center justify-center">
-                                        <CopilotEmptyState
-                                            themeColor={activeThemeColor}
-                                            userName={currentUser?.name}
-                                            title={
-                                                isEphemeral
-                                                    ? 'Ghost Session active. Chat history will not be saved.'
-                                                    : threads.length === 0 ? 'No Copilot conversations yet. Try one of the suggestions below to get started.' : undefined
-                                            }
-                                            description={
-                                                filteredPending.length > 0
-                                                    ? `Ready to tackle your upcoming task: ${filteredPending[0].title}?`
-                                                    : weakTopic
-                                                        ? `Let's work on mastering ${weakTopic} today.`
-                                                        : "I can explain tricky topics, quiz you, and help build a realistic revision plan."
-                                            }
-                                            prompts={
-                                                filteredPending.length > 0
-                                                    ? [`Help me start ${filteredPending[0].title}`, `Quiz me on ${filteredPending[0].subject}`, 'Give me a 20-minute revision plan']
-                                                    : currentPrompts
-                                            }
-                                            handleSend={handleSend}
-                                        />
-                                    </div>
-                                ) : (
-                                    <div className="space-y-4">
-                                        {activeConversationTitle && activeConversationTitle.toLowerCase() !== 'all subjects' && (
-                                            <div className="mb-6 md:mb-8">
-                                                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#68507B] mb-2">
-                                                    {activeConversationTitle}
-                                                </p>
+                    <ArtifactContext.Provider value={{ activeArtifact, setActiveArtifact }}>
+                        <div className={`flex flex-col lg:flex-row w-full h-[calc(100vh-4rem)] h-[calc(100dvh-4rem)] min-h-0 overflow-hidden bg-gray-50/50 dark:bg-[var(--elora-chat-canvas)] relative transition-colors duration-500 ${activeArtifact ? 'p-3 md:p-5 gap-4' : ''}`}>
+                            <div className={`flex flex-col min-h-0 min-w-0 transition-all duration-300 ${activeArtifact ? 'flex-1 lg:w-1/2 xl:w-7/12 border border-slate-200/80 rounded-2xl overflow-hidden shadow-sm bg-white' : 'flex-1 w-full'}`}>
+                                <div
+                                    ref={messagesAreaRef}
+                                    onScroll={handleMessagesScroll}
+                                    className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden w-full p-4 md:p-6 space-y-6 pb-36 md:pb-40 scroll-smooth"
+                                >
+                                    <div className="max-w-[720px] mx-auto flex flex-col min-h-full">
+                                        {serviceNotice && (
+                                            <div className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-2 text-xs font-medium text-orange-800 mb-6">
+                                                {serviceNotice}
                                             </div>
                                         )}
-                                        {messages.map((msg) => {
-                                            const lastAsstIdx = messages.map(m => m.role).lastIndexOf('assistant');
-                                            const isLastAsst = msg.role === 'assistant' && messages.indexOf(msg) === lastAsstIdx;
-                                            return (
-                                                <CopilotMessageBubble
-                                                    key={msg.id}
-                                                    message={msg}
+
+                                        {!isDemo && !hasStudentContextData && (
+                                            <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-2 text-xs font-medium text-sky-800 mb-6">
+                                                We do not see assignments or classes yet, so Copilot will give general study guidance.
+                                            </div>
+                                        )}
+
+                                        {messages.length === 0 ? (
+                                            <div className="flex-1 flex items-center justify-center">
+                                                <CopilotEmptyState
                                                     themeColor={activeThemeColor}
-                                                    shouldAutoExpandSteps={messages.filter(m => m.role === 'assistant' && m.steps && m.steps.length > 0).findIndex(m => m.id === msg.id) < 3}
-                                                    copilotRole="student"
-                                                    showFeedback={msg.showFeedback}
-                                                    isLastAssistantMessage={isLastAsst}
-                                                    onSuggestionClick={(text) => {
-                                                        setScaffoldingPrompt(text);
-                                                        setTimeout(() => {
-                                                            const el = document.querySelector('textarea');
-                                                            el?.focus();
-                                                            el?.setSelectionRange(text.length, text.length);
-                                                        }, 50);
-                                                    }}
-                                                    feedbackSource="student_copilot_page"
+                                                    userName={currentUser?.name}
+                                                    title={
+                                                        isEphemeral
+                                                            ? 'Ghost Session active. Chat history will not be saved.'
+                                                            : threads.length === 0 ? 'No Copilot conversations yet. Try one of the suggestions below to get started.' : undefined
+                                                    }
+                                                    description={
+                                                        filteredPending.length > 0
+                                                            ? `Ready to tackle your upcoming task: ${filteredPending[0].title}?`
+                                                            : weakTopic
+                                                                ? `Let's work on mastering ${weakTopic} today.`
+                                                                : "I can explain tricky topics, quiz you, and help build a realistic revision plan."
+                                                    }
+                                                    prompts={
+                                                        filteredPending.length > 0
+                                                            ? [`Help me start ${filteredPending[0].title}`, `Quiz me on ${filteredPending[0].subject}`, 'Give me a 20-minute revision plan']
+                                                            : currentPrompts
+                                                    }
+                                                    handleSend={handleSend}
                                                 />
-                                            );
-                                        })}
-                                        {isThinking && (
-                                            <CopilotThinkingBubble
-                                                themeColor={activeThemeColor}
-                                                assistantName="Elora"
-                                            />
+                                            </div>
+                                        ) : (
+                                            <div className="space-y-4">
+                                                {activeConversationTitle && activeConversationTitle.toLowerCase() !== 'all subjects' && (
+                                                    <div className="mb-6 md:mb-8">
+                                                        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#68507B] mb-2">
+                                                            {activeConversationTitle}
+                                                        </p>
+                                                    </div>
+                                                )}
+                                                {messages.map((msg) => {
+                                                    const lastAsstIdx = messages.map(m => m.role).lastIndexOf('assistant');
+                                                    const isLastAsst = msg.role === 'assistant' && messages.indexOf(msg) === lastAsstIdx;
+                                                    return (
+                                                        <CopilotMessageBubble
+                                                            key={msg.id}
+                                                            message={msg}
+                                                            themeColor={activeThemeColor}
+                                                            shouldAutoExpandSteps={messages.filter(m => m.role === 'assistant' && m.steps && m.steps.length > 0).findIndex(m => m.id === msg.id) < 3}
+                                                            copilotRole="student"
+                                                            showFeedback={msg.showFeedback}
+                                                            isLastAssistantMessage={isLastAsst}
+                                                            onSuggestionClick={(text) => {
+                                                                setScaffoldingPrompt(text);
+                                                                setTimeout(() => {
+                                                                    const el = document.querySelector('textarea');
+                                                                    el?.focus();
+                                                                    el?.setSelectionRange(text.length, text.length);
+                                                                }, 50);
+                                                            }}
+                                                            feedbackSource="student_copilot_page"
+                                                        />
+                                                    );
+                                                })}
+                                                {isThinking && (
+                                                    <CopilotThinkingBubble
+                                                        themeColor={activeThemeColor}
+                                                        assistantName="Elora"
+                                                    />
+                                                )}
+                                                <div ref={messagesEndRef} className="h-4" />
+                                            </div>
                                         )}
-                                        <div ref={messagesEndRef} className="h-4" />
                                     </div>
+                                </div>
+
+                                <div className="shrink-0 border-t border-slate-200/80 dark:border-[var(--elora-border-subtle)] bg-white dark:bg-[var(--elora-surface-main)] px-6 py-4 z-10 transition-colors duration-500">
+                                    <div className="max-w-3xl mx-auto space-y-4">
+                                        <div className="flex-1">
+                                            {isDemo && messages.filter(m => m.role === 'user').length >= 3 ? (
+                                                <div className="bg-white/95 backdrop-blur-md border border-slate-200 rounded-2xl p-6 text-center shadow-xl">
+                                                    <div className="text-2xl mb-2">✨</div>
+                                                    <p className="text-sm font-semibold text-slate-800 mb-1">You've reached the end of the demo!</p>
+                                                    <p className="text-xs text-slate-500 mb-5">Create a free account to unlock Elora's full memory and infinite assignments.</p>
+                                                    <div className="flex items-center justify-center gap-3">
+                                                        <button
+                                                            onClick={() => navigate('/login')}
+                                                            className="px-5 py-2.5 text-sm font-medium rounded-xl border border-slate-200 text-slate-600 hover:border-purple-300 hover:text-purple-700 transition-all"
+                                                        >
+                                                            Log In
+                                                        </button>
+                                                        <button
+                                                            onClick={() => navigate('/login')}
+                                                            className="px-5 py-2.5 text-sm font-semibold rounded-xl bg-[#68507B] text-white hover:bg-[#56416a] shadow-sm shadow-purple-200 transition-all"
+                                                        >
+                                                            Create Free Account
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            ) : (
+                                                <CopilotInputBar
+                                                    initialValue={scaffoldingPrompt}
+                                                    onSend={handleSend}
+                                                    isThinking={isThinking}
+                                                    themeColor={activeThemeColor}
+                                                    placeholder="Ask about a topic, assignment, or study plan..."
+                                                    files={attachedFiles}
+                                                    onFileAttach={handleFileAttach}
+                                                    onFileRemove={handleFileRemove}
+                                                    isUploading={isUploading}
+                                                    role="student"
+                                                    tier={tier}
+                                                    onTierChange={setTier}
+                                                    showPrivacyNote={false}
+                                                    containerClassName="rounded-[32px]"
+                                                />
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {showScrollButton && (
+                                    <button
+                                        onClick={scrollToBottom}
+                                        className="fixed bottom-32 right-8 p-3 bg-white dark:bg-[var(--elora-surface-main)] border border-slate-200 dark:border-[var(--elora-border-subtle)] rounded-full shadow-lg dark:shadow-md text-slate-400 dark:text-[var(--elora-text-muted)] hover:text-[#8b5cf6] hover:border-purple-100 dark:hover:text-[#8b5cf6] dark:hover:border-[#8b5cf6] transition-all animate-in fade-in slide-in-from-bottom-4 duration-300 z-50 hover:shadow-purple-500/10"
+                                        title="Scroll to bottom"
+                                    >
+                                        <ChevronDown size={20} />
+                                    </button>
                                 )}
                             </div>
-                        </div>
 
-                        <div className="shrink-0 border-t border-slate-200/80 dark:border-[var(--elora-border-subtle)] bg-white dark:bg-[var(--elora-surface-main)] px-6 py-4 z-10 transition-colors duration-500">
-                            <div className="max-w-3xl mx-auto space-y-4">
-                                {/* Lower suggestion chips removed per request */}
-
-                                <div className="flex-1">
-                                    {isDemo && messages.filter(m => m.role === 'user').length >= 3 ? (
-                                        <div className="bg-white/95 backdrop-blur-md border border-slate-200 rounded-2xl p-6 text-center shadow-xl">
-                                            <div className="text-2xl mb-2">✨</div>
-                                            <p className="text-sm font-semibold text-slate-800 mb-1">You've reached the end of the demo!</p>
-                                            <p className="text-xs text-slate-500 mb-5">Create a free account to unlock Elora's full memory and infinite assignments.</p>
-                                            <div className="flex items-center justify-center gap-3">
-                                                <button
-                                                    onClick={() => navigate('/login')}
-                                                    className="px-5 py-2.5 text-sm font-medium rounded-xl border border-slate-200 text-slate-600 hover:border-purple-300 hover:text-purple-700 transition-all"
-                                                >
-                                                    Log In
-                                                </button>
-                                                <button
-                                                    onClick={() => navigate('/login')}
-                                                    className="px-5 py-2.5 text-sm font-semibold rounded-xl bg-[#68507B] text-white hover:bg-[#56416a] shadow-sm shadow-purple-200 transition-all"
-                                                >
-                                                    Create Free Account
-                                                </button>
-                                            </div>
-                                        </div>
-                                    ) : (
-                                        <CopilotInputBar
-                                            initialValue={scaffoldingPrompt}
-                                            onSend={handleSend}
-                                            isThinking={isThinking}
-                                            themeColor={activeThemeColor}
-                                            placeholder="Ask about a topic, assignment, or study plan..."
-                                            files={attachedFiles}
-                                            onFileAttach={handleFileAttach}
-                                            onFileRemove={handleFileRemove}
-                                            isUploading={isUploading}
-                                            role="student"
-                                            tier={tier}
-                                            onTierChange={setTier}
-                                            showPrivacyNote={false}
-                                            containerClassName="rounded-[32px]"
-                                        />
-                                    )}
+                            {activeArtifact && (
+                                <div className="w-full lg:w-1/2 xl:w-5/12 h-full min-h-0 animate-in slide-in-from-right-5 duration-300">
+                                    <InteractiveCanvas 
+                                        code={activeArtifact} 
+                                        isOpen={!!activeArtifact} 
+                                        onClose={() => setActiveArtifact(null)} 
+                                    />
                                 </div>
-                            </div>
+                            )}
                         </div>
-
-                        {showScrollButton && (
-                            <button
-                                onClick={scrollToBottom}
-                                className="fixed bottom-32 right-8 p-3 bg-white border border-slate-200 rounded-full shadow-lg text-slate-400 hover:text-[#68507B] hover:border-[#68507B]/30 transition-all animate-in fade-in slide-in-from-bottom-4 duration-300 z-50"
-                                title="Scroll to bottom"
-                            >
-                                <ChevronDown size={20} />
-                            </button>
-                        )}
-                    </div>
+                    </ArtifactContext.Provider>
                 </CopilotLayoutShell>
             )}
             <ActionProposalModal

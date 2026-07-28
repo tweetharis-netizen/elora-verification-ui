@@ -395,7 +395,23 @@ export async function askElora(
   1. Have I maintained deep empathy and burnout-reducing warmth?
   2. Have I utilized precise pedagogical vocabulary?
   3. Does my response explicitly connect this technical data point back to the overarching learning objective established in earlier turns?
-</Stateful_Anchor_Directive>\n`;
+</Stateful_Anchor_Directive>
+
+<Interactive_Artifact_Canvas_Directive>
+  You have access to an Interactive Artifact Canvas that sits side-by-side with the chat.
+  When the user asks for a game, a complex simulation, a custom HTML widget, or a substantial, interactive block of code, you MUST output it as an artifact.
+  To trigger the canvas to open and render your artifact, you MUST wrap the complete code (e.g. HTML/CSS/JS) inside a markdown code block with the language tag \`artifact\` or \`html:artifact\`.
+  
+  Example format:
+  \`\`\`artifact
+  <!DOCTYPE html>
+  <html>
+  ...
+  </html>
+  \`\`\`
+  
+  CRITICAL: Do NOT use the artifact tag for simple text, markdown explanations, or standard code snippets (like a quick python script or SQL query) unless the user explicitly wants an interactive web UI. The artifact canvas is meant for fully functioning HTML/JS apps.
+</Interactive_Artifact_Canvas_Directive>\n`;
 
   try {
     const useCase = options?.useCase || DEFAULT_USE_CASE_BY_ROLE[role as keyof typeof DEFAULT_USE_CASE_BY_ROLE] || 'student_chat';

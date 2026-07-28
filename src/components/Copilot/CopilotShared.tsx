@@ -53,6 +53,10 @@ export const ArtifactContext = React.createContext<{
     setActiveArtifact: (code: string | null) => void;
     isBuilding: boolean;
     setIsBuilding: (building: boolean) => void;
+    versions: Array<{ id: number, code: string, timestamp: number }>;
+    setVersions: React.Dispatch<React.SetStateAction<Array<{ id: number, code: string, timestamp: number }>>>;
+    activeVersionId: number;
+    setActiveVersionId: (id: number) => void;
 } | null>(null);
 
 export const useArtifact = () => {
@@ -60,6 +64,34 @@ export const useArtifact = () => {
     if (!ctx) throw new Error("useArtifact must be used within ArtifactProvider");
     return ctx;
 };
+
+export function useArtifactState() {
+    const [activeArtifact, setActiveArtifact] = useState<string | null>(null);
+    const [isBuilding, setIsBuilding] = useState(false);
+    const [versions, setVersions] = useState<Array<{ id: number, code: string, timestamp: number }>>([]);
+    const [activeVersionId, setActiveVersionId] = useState<number>(1);
+    
+    useEffect(() => {
+        if (activeArtifact && !isBuilding) {
+            setVersions(prev => {
+                if (prev.length > 0 && prev[prev.length - 1].code === activeArtifact) {
+                    return prev;
+                }
+                const newId = prev.length + 1;
+                // Wait for state to settle before setting active version id
+                setTimeout(() => setActiveVersionId(newId), 0);
+                return [...prev, { id: newId, code: activeArtifact, timestamp: Date.now() }];
+            });
+        }
+    }, [activeArtifact, isBuilding]);
+
+    return {
+        activeArtifact, setActiveArtifact,
+        isBuilding, setIsBuilding,
+        versions, setVersions,
+        activeVersionId, setActiveVersionId
+    };
+}
 
 export type Step = {
     id: string;

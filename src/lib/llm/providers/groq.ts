@@ -35,7 +35,7 @@ export async function callGroq(args: ProviderCallArgs): Promise<LLMResponse> {
   const apiKey = readGroqKey();
   const isStreaming = !!args.onChunk;
 
-  const response = await fetch(GROQ_URL, {
+  let response = await fetch(GROQ_URL, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -53,6 +53,30 @@ export async function callGroq(args: ProviderCallArgs): Promise<LLMResponse> {
       stream: isStreaming,
     }),
   });
+
+  if (!response.ok) {
+    if ((response.status === 429 || response.status === 503) && args.model === 'llama-3.3-70b-versatile') {
+       console.warn('[groq] 429 on 70b, attempting fast secondary try with llama-3.1-8b-instant');
+       response = await fetch(GROQ_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: 'llama-3.1-8b-instant',
+          messages: args.messages.map((message) => ({
+            role: message.role,
+            content: message.content,
+          })),
+          temperature: args.temperature,
+          top_p: args.topP,
+          max_tokens: args.maxTokens,
+          stream: isStreaming,
+        }),
+      });
+    }
+  }
 
   if (!response.ok) {
     if (response.status === 429 || response.status === 503) {

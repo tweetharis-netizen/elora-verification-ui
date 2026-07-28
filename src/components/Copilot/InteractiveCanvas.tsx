@@ -1,5 +1,6 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { Copy, RotateCcw, Maximize2, X, Sparkles, Check, Minimize2 } from 'lucide-react';
+import { Copy, RotateCcw, Maximize2, X, Sparkles, Check, Minimize2, Download } from 'lucide-react';
+import { useArtifact } from './CopilotShared';
 
 export type InteractiveCanvasProps = {
     code: string | null;
@@ -22,15 +23,37 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
     const [isCopied, setIsCopied] = useState(false);
     const [isMaximized, setIsMaximized] = useState(false);
     const [srcDoc, setSrcDoc] = useState('');
+    
+    // Attempt to use Artifact context, fallback gracefully if not inside provider
+    let artifactCtx;
+    try {
+        artifactCtx = useArtifact();
+    } catch (e) {
+        artifactCtx = null;
+    }
+    const versions = artifactCtx?.versions || [];
+    const activeVersionId = artifactCtx?.activeVersionId || 1;
+    const setActiveVersionId = artifactCtx?.setActiveVersionId || (() => {});
+    
+    const displayCode = versions.find(v => v.id === activeVersionId)?.code || code;
 
     useEffect(() => {
-        if (!code) {
+        const handleMessage = (event: MessageEvent) => {
+            if (event.data?.source !== 'elora-canvas') return;
+            const { type, payload } = event.data;
+            console.log('[Elora Canvas Event]:', type, payload);
+        };
+        window.addEventListener('message', handleMessage);
+        return () => window.removeEventListener('message', handleMessage);
+    }, []);
+
+    useEffect(() => {
+        if (!displayCode) {
             setSrcDoc('');
             return;
         }
 
-        // Debounce: Only mount if we're done building OR if the stream paused but the code has a closing html/body tag
-        const isComplete = !isBuilding || code.includes('</html>') || code.includes('</body>');
+        const isComplete = !isBuilding || displayCode.includes('</html>') || displayCode.includes('</body>');
         if (!isComplete) {
             return;
         }
@@ -43,6 +66,11 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Artifact Simulation</title>
     <script>
+        window.Elora = {
+            sendEvent: (type, payload) => {
+                window.parent.postMessage({ source: 'elora-canvas', type, payload }, '*');
+            }
+        };
         window.onerror = function(msg, url, line) {
             console.warn("Canvas App Notice:", msg);
             return true;
@@ -57,22 +85,36 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
     </style>
 </head>
 <body>
-    ${code}
+    ${displayCode}
     <script>
         lucide.createIcons();
     </script>
 </body>
 </html>`;
         setSrcDoc(html);
-    }, [code, isBuilding]);
+    }, [displayCode, isBuilding]);
 
     if (!isOpen) return null;
 
     const handleCopy = () => {
-        if (code) {
-            navigator.clipboard.writeText(code);
+        if (displayCode) {
+            navigator.clipboard.writeText(displayCode);
             setIsCopied(true);
             setTimeout(() => setIsCopied(false), 2000);
+        }
+    };
+
+    const handleDownload = () => {
+        if (displayCode) {
+            const blob = new Blob([displayCode], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `artifact-v${activeVersionId}.html`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
         }
     };
 
@@ -92,30 +134,54 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
     return (
         <div className={containerClasses}>
             {/* Toolbar */}
-            <div className="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-teal-50 to-white border-b border-teal-100 shrink-0">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between px-4 py-3 bg-gradient-to-r from-teal-50 to-white border-b border-teal-100 shrink-0 gap-2 sm:gap-0">
                 <div className="flex items-center gap-2">
                     <Sparkles className="w-5 h-5 text-teal-500" />
                     <h3 className="text-sm font-semibold text-teal-900 tracking-tight">{title}</h3>
+                    
+                    {versions.length > 0 && (
+                        <div className="flex items-center gap-1 ml-4 border-l border-teal-200 pl-4">
+                            {versions.map((v, index) => {
+                                const isLatest = index === versions.length - 1;
+                                return (
+                                    <button
+                                        key={v.id}
+                                        onClick={() => setActiveVersionId(v.id)}
+                                        className={`px-2 py-1 text-xs font-medium rounded-md transition-colors ${activeVersionId === v.id ? 'bg-teal-100 text-teal-800' : 'text-slate-500 hover:bg-slate-100'}`}
+                                    >
+                                        {isLatest ? 'Latest' : `v${v.id}`}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 self-end sm:self-auto">
                     <button
                         onClick={handleCopy}
                         className="p-1.5 text-slate-500 hover:text-teal-600 hover:bg-teal-50 rounded-lg transition-colors"
-                        title="Copy Code"
+                        title="Copy Source Code"
                     >
                         {isCopied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
                     </button>
                     <button
+                        onClick={handleDownload}
+                        className="p-1.5 text-slate-500 hover:text-teal-600 hover:bg-teal-50 rounded-lg transition-colors"
+                        title="Download .html File"
+                    >
+                        <Download className="w-4 h-4" />
+                    </button>
+                    <button
                         onClick={handleReset}
                         className="p-1.5 text-slate-500 hover:text-teal-600 hover:bg-teal-50 rounded-lg transition-colors"
-                        title="Reset Simulation"
+                        title="Refresh / Re-initialize"
                     >
                         <RotateCcw className="w-4 h-4" />
                     </button>
                     <button
                         onClick={toggleMaximize}
                         className="p-1.5 text-slate-500 hover:text-teal-600 hover:bg-teal-50 rounded-lg transition-colors"
-                        title={isMaximized ? "Restore Size" : "Maximize / Pop-out"}
+                        title={isMaximized ? "Restore Size" : "Fullscreen Expansion Toggle"}
                     >
                         {isMaximized ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
                     </button>
@@ -150,7 +216,7 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
                         ref={iframeRef}
                         title="Artifact Canvas"
                         srcDoc={srcDoc}
-                        sandbox="allow-scripts allow-modals allow-forms"
+                        sandbox="allow-scripts allow-forms allow-modals allow-popups"
                         className="w-full h-full border-none bg-white relative z-0"
                     />
                 )}

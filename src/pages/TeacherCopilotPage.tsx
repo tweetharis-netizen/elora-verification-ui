@@ -23,6 +23,7 @@ import {
     Step,
     shouldShowFeedback,
     ArtifactContext,
+    useArtifactState,
 } from '../components/Copilot/CopilotShared';
 import { InteractiveCanvas } from '../components/Copilot/InteractiveCanvas';
 import { CopilotInputBar } from '../components/Copilot/CopilotInputBar';
@@ -213,8 +214,8 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const [serviceNotice, setServiceNotice] = useState<string | null>(null);
     const [insights, setInsights] = useState<any[]>(isDemo ? demoInsights : []);
     const [teacherStats, setTeacherStats] = useState<any[]>([]);
-    const [activeArtifact, setActiveArtifact] = useState<string | null>(null);
-    const [isBuilding, setIsBuilding] = useState(false);
+    const artifactState = useArtifactState();
+    const { activeArtifact, setActiveArtifact, isBuilding, setIsBuilding, activeVersionId } = artifactState;
 
     // ── Thread management (unified hook) ──────────────────────────────────────
     const [
@@ -761,7 +762,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
 
             const avgScore = teacherStats.find((s) => s.label === 'Avg. Class Score')?.value || '68%';
 
-            const contextStr = [
+            let contextStr = [
                 `You are currently looking at ${currentClassNameText}.`,
                 `Average class score: ${avgScore}.`,
                 urgentInsights ? `Urgent alerts: ${urgentInsights}.` : 'No immediate alerts.',
@@ -793,6 +794,10 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
 
             let isFirstChunk = true;
             let pendingChunkText = '';
+
+            if (activeArtifact) {
+                contextStr += `\n<Active_Artifact_Context_v${activeVersionId}>\n${activeArtifact}\n</Active_Artifact_Context>`;
+            }
 
             const response = await askElora({
                 message: query,
@@ -1009,7 +1014,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 <CopilotAuthGate role="Teacher" themeColor="#14b8a6" />
             ) : (
                 <CopilotLayoutShell role="teacher" leftRail={isDemo ? <></> : sidebarContent}>
-                    <ArtifactContext.Provider value={{ activeArtifact, setActiveArtifact, isBuilding, setIsBuilding }}>
+                    <ArtifactContext.Provider value={artifactState}>
                         <div className={`flex flex-col lg:flex-row w-full h-[calc(100vh-4rem)] h-[calc(100dvh-4rem)] min-h-0 overflow-hidden bg-gray-50/50 dark:bg-[var(--elora-chat-canvas)] relative transition-colors duration-500 ${activeArtifact ? 'p-3 md:p-5 gap-4' : ''}`}>
                             <div className={`flex flex-col min-h-0 min-w-0 transition-all duration-300 ${activeArtifact ? 'flex-1 lg:w-1/2 xl:w-7/12 border border-slate-200/80 rounded-2xl overflow-hidden shadow-sm bg-white' : 'flex-1 w-full'}`}>
                                 {/* Messages viewport (primary scroll area) */}

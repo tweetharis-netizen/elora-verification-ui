@@ -143,6 +143,8 @@ const USE_CASE_SUGGESTIONS: Record<UseCase, string[]> = {
     'Make the tasks harder.',
     'Add an exit ticket.',
   ],
+  generate_artifact: [],
+  interactive_canvas: [],
 };
 
 const extractLastUserMessage = (messages: LLMMessage[]): string => {

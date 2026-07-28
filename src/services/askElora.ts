@@ -424,9 +424,11 @@ export async function askElora(
     // In demo mode, suppress context injection (mock class names, student names) so the LLM starts blank
     const demoMode = !!options?.contextMeta?.isDemo;
     messages.push(...buildMessages({ message: safeText, context: demoMode ? undefined : options?.context, recentUserPrompts: demoMode ? undefined : options?.recentUserPrompts }));
+    const cleanMessages = messages.filter(m => m.content && typeof m.content === 'string' && m.content.trim().length > 0);
+    
     try {
       const response = await callEloraCopilot({
-        messages,
+        messages: cleanMessages,
         role: role as 'student' | 'teacher' | 'parent',
         useCase: useCase,
         context: {

@@ -40,7 +40,7 @@ export async function callCerebras(args: ProviderCallArgs): Promise<LLMResponse>
       Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: args.model || 'llama-3.3-70b',
+      model: args.model || 'llama3.3-70b',
       messages: args.messages.map((message) => ({
         role: message.role,
         content: message.content,
@@ -54,6 +54,11 @@ export async function callCerebras(args: ProviderCallArgs): Promise<LLMResponse>
 
   if (!response.ok) {
     const errorPayload = await response.text();
+    if (response.status === 404 || errorPayload.includes('model_not_found')) {
+       const err = new Error(`[cerebras] Model not found (${response.status}): ${errorPayload}`);
+       err.name = 'LLMQuotaExceededError';
+       throw err;
+    }
     throw new Error(`[cerebras] Request failed (${response.status}): ${errorPayload}`);
   }
 

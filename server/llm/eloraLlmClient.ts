@@ -51,7 +51,7 @@ export class EloraLlmClientError extends Error {
 }
 
 const REQUEST_TIMEOUT_MS = 18000;
-export const TTFT_TIMEOUT_MS = 1200;
+export const TTFT_TIMEOUT_MS = 2000;
 
 const AGENT_DEFAULTS: Record<EloraAgentName, AgentModelDefaults> = {
   'assignment-objectives': {

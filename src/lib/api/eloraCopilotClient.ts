@@ -135,13 +135,21 @@ export async function callEloraCopilot(params: {
           }
           throw new Error('Sorry, I hit a snag. Please try again.');
         }
-        if (done) break;
 
-        buffer += decoder.decode(value, { stream: true });
+        if (done) {
+          buffer += decoder.decode();
+        } else if (value) {
+          buffer += decoder.decode(value, { stream: true });
+        }
+
         // Split on single newlines so a JSON payload split across two TCP
         // chunks is carried forward in `buffer` instead of being silently dropped.
         const lines = buffer.split('\n');
-        buffer = lines.pop() ?? '';
+        if (!done) {
+          buffer = lines.pop() ?? '';
+        } else {
+          buffer = '';
+        }
 
         for (const line of lines) {
           const trimmed = line.trim();
@@ -179,6 +187,8 @@ export async function callEloraCopilot(params: {
             }
           }
         }
+
+        if (done) break;
       }
       
       return accumulatedText;
@@ -251,21 +261,31 @@ export async function sendCopilotFeedback(payload: {
 }
 
 export async function checkServerLlmStatus(): Promise<{ hasKeys: boolean; status: string; providers?: string[] }> {
-  try {
-    const response = await fetch(`${API_BASE}/llm/status`, {
-      method: 'GET',
-      headers: { 'Content-Type': 'application/json' },
-    });
-    if (response.ok) {
-      const data = await response.json();
-      return {
-        hasKeys: data.hasKeys === true,
-        status: data.status || 'online',
-        providers: data.providers || [],
-      };
+  const fetchStatus = async () => {
+    try {
+      const response = await fetch(`${API_BASE}/llm/status`, {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      if (response.ok) {
+        const data = await response.json();
+        return {
+          hasKeys: data.hasKeys === true,
+          status: data.status || 'online',
+          providers: data.providers || [],
+        };
+      }
+    } catch (err) {
+      // If backend cannot be reached or fails, default gracefully
     }
-  } catch (err) {
-    // If backend cannot be reached or fails, default gracefully
+    return { hasKeys: false, status: 'offline', providers: [] };
+  };
+
+  let result = await fetchStatus();
+  if (!result.hasKeys) {
+    // Render cold-start soft retry after a 600ms backoff
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    result = await fetchStatus();
   }
-  return { hasKeys: false, status: 'offline', providers: [] };
+  return result;
 }

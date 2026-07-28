@@ -106,16 +106,32 @@ export function useTypewriterQueue(speedCharsPerFrame = 3) {
     const [displayedText, setDisplayedText] = useState('');
     const fullTextRef = useRef('');
     const rafRef = useRef<number | null>(null);
+    const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const lastFrameTimeRef = useRef<number>(0);
 
     const animate = () => {
+        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        const delta = lastFrameTimeRef.current ? now - lastFrameTimeRef.current : 0;
+        lastFrameTimeRef.current = now;
+
         setDisplayedText((prev) => {
             const target = fullTextRef.current;
             if (prev.length < target.length) {
                 const nextText = target.substring(0, prev.length + speedCharsPerFrame);
-                rafRef.current = requestAnimationFrame(animate);
+                // If frame interval took longer than 35ms (power saver / throttled screen), fallback to setTimeout tick
+                if (delta > 35) {
+                    timeoutRef.current = setTimeout(() => {
+                        timeoutRef.current = null;
+                        animate();
+                    }, 16);
+                } else {
+                    rafRef.current = requestAnimationFrame(animate);
+                }
                 return nextText;
             } else {
                 rafRef.current = null;
+                timeoutRef.current = null;
+                lastFrameTimeRef.current = 0;
                 return prev; // We're caught up
             }
         });
@@ -123,7 +139,8 @@ export function useTypewriterQueue(speedCharsPerFrame = 3) {
 
     const enqueue = (chunk: string) => {
         fullTextRef.current = chunk;
-        if (rafRef.current === null) {
+        if (rafRef.current === null && timeoutRef.current === null) {
+            lastFrameTimeRef.current = typeof performance !== 'undefined' ? performance.now() : Date.now();
             rafRef.current = requestAnimationFrame(animate);
         }
     };
@@ -133,6 +150,11 @@ export function useTypewriterQueue(speedCharsPerFrame = 3) {
             cancelAnimationFrame(rafRef.current);
             rafRef.current = null;
         }
+        if (timeoutRef.current !== null) {
+            clearTimeout(timeoutRef.current);
+            timeoutRef.current = null;
+        }
+        lastFrameTimeRef.current = 0;
         setDisplayedText(fullTextRef.current);
     };
 
@@ -141,11 +163,16 @@ export function useTypewriterQueue(speedCharsPerFrame = 3) {
             cancelAnimationFrame(rafRef.current);
             rafRef.current = null;
         }
+        if (timeoutRef.current !== null) {
+            clearTimeout(timeoutRef.current);
+            timeoutRef.current = null;
+        }
+        lastFrameTimeRef.current = 0;
         fullTextRef.current = '';
         setDisplayedText('');
     };
 
-    return { displayedText, enqueue, flush, reset, isAnimating: rafRef.current !== null };
+    return { displayedText, enqueue, flush, reset, isAnimating: rafRef.current !== null || timeoutRef.current !== null };
 }
 
 /** A standard privacy and retention note for Copilot file uploads. */
@@ -744,7 +771,7 @@ export const CopilotLayout: React.FC<{
 
         return (
             <div
-                className={`flex flex-col bg-[#FDFBF5] dark:bg-[var(--elora-bg)] font-sans text-slate-900 dark:text-[var(--elora-text-strong)] overflow-hidden transition-colors duration-500 ${hidePrimarySidebar ? 'h-full min-h-0' : shouldUseViewportLock ? 'h-screen min-h-screen' : 'h-[calc(100vh-4rem)] min-h-0'}`}
+                className={`flex flex-col bg-[#FDFBF5] dark:bg-[var(--elora-bg)] font-sans text-slate-900 dark:text-[var(--elora-text-strong)] overflow-hidden transition-colors duration-500 ${hidePrimarySidebar ? 'h-full min-h-0' : shouldUseViewportLock ? 'h-screen min-h-screen' : 'h-[calc(100vh-4rem)] h-[calc(100dvh-4rem)] min-h-0'}`}
                 style={shouldUseViewportLock ? { minHeight: '100dvh' } : undefined}
             >
                 {isDemo && (

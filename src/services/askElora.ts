@@ -40,7 +40,12 @@ export async function verifyLlmApiKeyStatus(): Promise<boolean> {
     return cachedServerKeyStatus;
   }
 
-  const serverStatus = await checkServerLlmStatus();
+  let serverStatus = await checkServerLlmStatus();
+  if (!serverStatus.hasKeys) {
+    // 1 soft retry after a 600ms backoff before deciding to fall back to backup guidance mode
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    serverStatus = await checkServerLlmStatus();
+  }
   cachedServerKeyStatus = serverStatus.hasKeys;
   console.log(`[DEBUG] API Key status: ${serverStatus.hasKeys}`);
   return serverStatus.hasKeys;

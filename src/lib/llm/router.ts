@@ -27,7 +27,7 @@ import type {
   UserRole,
 } from './types.js';
 
-export const TTFT_TIMEOUT_MS = 1200;
+export const TTFT_TIMEOUT_MS = 2000;
 
 const callMock = async (args: ProviderCallArgs): Promise<LLMResponse> => {
   return {

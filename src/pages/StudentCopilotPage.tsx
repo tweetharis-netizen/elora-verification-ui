@@ -331,6 +331,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const isNearBottomRef = useRef(true);
     const abortControllerRef = useRef<AbortController | null>(null);
     const rafRef = useRef<number | null>(null);
+    const lastChunkTimeRef = useRef<number>(0);
     const threadCreationLock = useRef<Promise<string> | null>(null);
     const isMountedRef = useRef(true);
     const [showScrollButton, setShowScrollButton] = useState(false);
@@ -618,13 +619,30 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
 
     // handleDeleteThread, handleRenameThread, handlePinThread — provided by useCopilotThreads hook
 
+    // ── Auto-scroll & ResizeObserver tracking ─────────────────────────────────
     const handleMessagesScroll = () => {
         if (!messagesAreaRef.current) return;
         const { scrollTop, scrollHeight, clientHeight } = messagesAreaRef.current;
         const distFromBottom = scrollHeight - scrollTop - clientHeight;
-        isNearBottomRef.current = distFromBottom <= 100;
-        setShowScrollButton(distFromBottom > 100);
+        isNearBottomRef.current = distFromBottom <= 150;
+        setShowScrollButton(distFromBottom > 150);
     };
+
+    useEffect(() => {
+        const container = messagesAreaRef.current;
+        if (!container) return;
+
+        const observer = new ResizeObserver(() => {
+            const { scrollTop, scrollHeight, clientHeight } = container;
+            const distFromBottom = scrollHeight - scrollTop - clientHeight;
+            if (distFromBottom <= 150) {
+                messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+            }
+        });
+
+        observer.observe(container);
+        return () => observer.disconnect();
+    }, []);
 
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -821,7 +839,8 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     }
                     pendingChunkText = chunkText;
                     if (rafRef.current === null) {
-                        rafRef.current = requestAnimationFrame(() => {
+                        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+                        const updateFn = () => {
                             rafRef.current = null;
                             if (!isMountedRef.current) return;
                             setMessages((prev) =>
@@ -831,7 +850,13 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                         : m
                                 )
                             );
-                        });
+                        };
+                        if (lastChunkTimeRef.current && now - lastChunkTimeRef.current > 35) {
+                            setTimeout(updateFn, 16);
+                        } else {
+                            rafRef.current = requestAnimationFrame(updateFn);
+                        }
+                        lastChunkTimeRef.current = now;
                     }
                 },
                 onTelemetry: (telemetry: any) => {
@@ -1018,7 +1043,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 <CopilotAuthGate role="Student" themeColor={activeThemeColor} />
             ) : (
                 <CopilotLayoutShell role="student" leftRail={isDemo ? <></> : sidebarContent}>
-                    <div className="h-[calc(100vh-4rem)] flex flex-col min-h-0 overflow-hidden bg-gray-50/50 dark:bg-[var(--elora-chat-canvas)] relative transition-colors duration-500">
+                    <div className="h-[calc(100vh-4rem)] h-[calc(100dvh-4rem)] flex flex-col min-h-0 overflow-hidden bg-gray-50/50 dark:bg-[var(--elora-chat-canvas)] relative transition-colors duration-500">
                         <div
                             ref={messagesAreaRef}
                             onScroll={handleMessagesScroll}

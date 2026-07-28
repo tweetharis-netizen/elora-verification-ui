@@ -13,6 +13,7 @@ import { getAiTelemetryStats } from '../llm/telemetry.js';
 const USER_ROLES: UserRole[] = ['teacher', 'student', 'parent'];
 
 export const getLlmStatusHandler = async (_req: Request, res: Response): Promise<void> => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   const env = process.env;
   const availableProviders: string[] = [];
   if (env.GROQ_API_KEY || env.ELORA_GROQ_API_KEY || env.ELORA_LLM_GROQ_API_KEY) availableProviders.push('groq');
@@ -30,6 +31,7 @@ export const getLlmStatusHandler = async (_req: Request, res: Response): Promise
 };
 
 export const getLlmTelemetryHandler = async (_req: Request, res: Response): Promise<void> => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   const stats = getAiTelemetryStats();
   res.status(200).json(stats);
 };

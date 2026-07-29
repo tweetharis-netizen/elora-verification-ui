@@ -390,6 +390,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         handleDeleteThread,
         handleRenameThread,
         handlePinThread,
+        swapLocalThread,
         canStartNewChat,
     } = useCopilotThreads<dataService.StudentCopilotConversation>({
         role: 'student',
@@ -708,20 +709,17 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             } else {
                 threadCreationLock.current = (async () => {
                     try {
+                        const localIdToReplace = conversationIdForMessage;
+                        const currentLocalTitle = activeConversationTitle || weeklyTitle;
+
                         const created = await dataService.createStudentConversation({
                             weekKey,
                             subject: subjectFilter,
-                            title: weeklyTitle,
+                            title: currentLocalTitle,
                             threadType: 'weekly_subject',
                         });
-                        setActiveConversationId(created.id);
-                        setActiveConversationTitle(created.title || weeklyTitle);
                         
-                        if (isLocalThread) {
-                            setThreads((prev) => [created, ...prev.filter((t) => t.id !== activeConversationId && t.id !== created.id)]);
-                        } else {
-                            setThreads((prev) => [created, ...prev.filter((t) => t.id !== created.id)]);
-                        }
+                        swapLocalThread(localIdToReplace, created);
                         return created.id;
                     } catch (error) {
                         console.error('Failed to ensure student conversation:', error);

@@ -531,6 +531,8 @@ export const createTeacherCopilotConversation = async (req: AuthRequest, res: Re
 
         const now = new Date().toISOString();
         const id = createId('tcv');
+        const userCustomTitle = title && typeof title === 'string' && title.trim() && title.trim() !== 'New Chat' ? title.trim() : null;
+        const finalTitle = userCustomTitle || 'New Conversation';
 
         await db.run(
                     `INSERT INTO teacher_conversations (id, teacher_id, class_id, student_id, title, created_at, updated_at, last_message_at)
@@ -539,7 +541,7 @@ export const createTeacherCopilotConversation = async (req: AuthRequest, res: Re
                     teacherId,
                     normalizedClassId ?? null,
                     normalizedStudentId ?? null,
-                    title ?? null,
+                    finalTitle,
                     now,
                     now
                 );
@@ -598,11 +600,15 @@ export const appendTeacherCopilotMessage = async (req: AuthRequest, res: Respons
         let targetConvId = conversation?.id;
         if (!targetConvId) {
             targetConvId = rawId || createId('tcv');
+            const reqTitle = req.body?.title || req.body?.threadContext?.label;
+            const userCustomTitle = reqTitle && typeof reqTitle === 'string' && reqTitle.trim() && reqTitle.trim() !== 'New Chat' ? reqTitle.trim() : null;
+            const initialTitle = userCustomTitle || 'New Conversation';
+
             await db.run(
                 `INSERT OR IGNORE INTO teacher_conversations (id, teacher_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`,
                 targetConvId,
                 teacherId,
-                'New Conversation',
+                initialTitle,
                 now,
                 now
             );

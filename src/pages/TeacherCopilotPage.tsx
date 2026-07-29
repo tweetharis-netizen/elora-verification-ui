@@ -233,6 +233,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         handleDeleteThread,
         handleRenameThread,
         handlePinThread,
+        swapLocalThread,
         canStartNewChat,
     } = useCopilotThreads<dataService.TeacherCopilotConversation>({
         role: 'teacher',
@@ -669,19 +670,15 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             } else {
                 threadCreationLock.current = (async () => {
                     try {
+                        const localIdToReplace = ensuredConversationId;
+                        const currentLocalTitle = activeConversationTitle || preferredCurrentTitle;
+
                         const created = await dataService.createTeacherConversation({
                             classId: selectedClassId ?? undefined,
-                            title: preferredCurrentTitle,
+                            title: currentLocalTitle,
                         });
                         
-                        setActiveThreadId(created.id);
-                        setActiveConversationTitle(preferredCurrentTitle);
-                        
-                        if (isLocalThread) {
-                            setThreads((prev) => [created, ...prev.filter((t) => t.id !== activeThreadId && t.id !== created.id)]);
-                        } else {
-                            setThreads((prev) => [created, ...prev.filter((t) => t.id !== created.id)]);
-                        }
+                        swapLocalThread(localIdToReplace, created);
                         return created.id;
                     } catch (error) {
                         console.error('Failed to create conversation. Continuing in local-only mode.', error);

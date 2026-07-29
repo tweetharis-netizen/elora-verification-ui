@@ -497,15 +497,18 @@ export const createParentCopilotConversation = async (req: AuthRequest, res: Res
     try {
         const now = new Date().toISOString();
         const id = createId('pcv');
+        const userCustomTitle = title && typeof title === 'string' && title.trim() && title.trim() !== 'New Chat' ? title.trim() : null;
+        const finalTitle = userCustomTitle || 'Parent Copilot Chat';
+
         await sqliteDb.prepare(
             `INSERT INTO parent_conversations (id, parent_id, child_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`
-        ).run(id, parentId, childId ?? null, title ?? 'Parent Copilot Chat', now, now);
+        ).run(id, parentId, childId ?? null, finalTitle, now, now);
 
         res.status(201).json({
             id,
             parentId,
             childId: childId ?? null,
-            title: title ?? 'Parent Copilot Chat',
+            title: finalTitle,
             createdAt: now,
             updatedAt: now,
             lastMessageAt: null,
@@ -565,9 +568,13 @@ export const appendParentCopilotMessage = async (req: AuthRequest, res: Response
         let targetConvId = conversation?.id;
         if (!targetConvId) {
             targetConvId = rawId || createId('pcv');
+            const reqTitle = req.body?.title || req.body?.threadContext?.label;
+            const userCustomTitle = reqTitle && typeof reqTitle === 'string' && reqTitle.trim() && reqTitle.trim() !== 'New Chat' ? reqTitle.trim() : null;
+            const initialTitle = userCustomTitle || 'Parent Copilot Chat';
+
             await sqliteDb.prepare(
                 `INSERT OR IGNORE INTO parent_conversations (id, parent_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`
-            ).run(targetConvId, parentId, 'New Conversation', now, now);
+            ).run(targetConvId, parentId, initialTitle, now, now);
         }
 
         const id = createId('pcm');

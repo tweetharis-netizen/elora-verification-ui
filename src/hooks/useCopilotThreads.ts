@@ -51,6 +51,11 @@ export interface UseCopilotThreadsReturn<T extends CopilotThread> {
     handleRenameThread: (id: string, title: string) => Promise<void>;
     handlePinThread: (id: string, pinned: boolean) => Promise<void>;
     /**
+     * Swaps a local/temporary thread in state with the newly created server thread object.
+     * Replaces localId in threads array and updates activeThreadId to serverThread.id if active.
+     */
+    swapLocalThread: (localId: string | null, serverThread: T) => void;
+    /**
      * Returns `true` if a new chat can be started (caller proceeds with backend
      * call), or `false` if the current thread is empty (prevents phantom accumulation).
      */
@@ -78,6 +83,28 @@ export function useCopilotThreads<T extends CopilotThread>({
             setActiveThreadId(null);
         }
     }, [activeThreadId, threads]);
+
+    // ── swapLocalThread ───────────────────────────────────────────────────────
+    const swapLocalThread = useCallback((localId: string | null, serverThread: T) => {
+        setThreads((prev) => {
+            const localThread = prev.find((t) => t.id === localId);
+            const preservedTitle = serverThread.title || localThread?.title || activeConversationTitle;
+            const updatedThread = { ...serverThread, title: preservedTitle };
+
+            const exists = prev.some((t) => t.id === serverThread.id);
+            if (exists) {
+                return prev.map((t) => (t.id === serverThread.id ? updatedThread : t)).filter((t) => t.id !== localId);
+            }
+            return [updatedThread, ...prev.filter((t) => t.id !== localId)];
+        });
+
+        if (!activeThreadId || activeThreadId === localId) {
+            setActiveThreadId(serverThread.id);
+        }
+        if (serverThread.title) {
+            setActiveConversationTitle(serverThread.title);
+        }
+    }, [activeThreadId, activeConversationTitle]);
 
     // ── handleDeleteThread ────────────────────────────────────────────────────
     const handleDeleteThread = useCallback(async (id: string) => {
@@ -231,6 +258,8 @@ export function useCopilotThreads<T extends CopilotThread>({
         handleDeleteThread,
         handleRenameThread,
         handlePinThread,
+        swapLocalThread,
         canStartNewChat,
     };
 }
+

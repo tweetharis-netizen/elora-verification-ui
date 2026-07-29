@@ -335,7 +335,8 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                         const newMockId = `parent-${Date.now()}`;
                         await Promise.resolve(newMockId);
                         
-                        const titleFromQuery = query.slice(0, 42) || 'New Chat';
+                        const customTitle = (activeConversationTitle && activeConversationTitle !== 'Active Thread' && activeConversationTitle !== 'New Chat') ? activeConversationTitle : null;
+                        const titleFromQuery = customTitle || query.slice(0, 42) || 'New Chat';
                         const seededThread = {
                             id: newMockId,
                             title: titleFromQuery,

@@ -438,8 +438,8 @@ export function estimateMessagesTokens(messages: Array<{ role: string; content: 
 /**
  * Sliding Window Context Trimmer:
  * Preserves all System Prompts (instructions, Arcade directives, persona prefix).
- * Safe payload ceiling of 4,000 tokens (leaving ample headroom for provider limits like Groq's 6,000 TPM limit).
- * Progressively drops older user/assistant message turns from context window until estimated total < 4,000.
+ * Safe payload ceiling of 2,500 tokens (leaving ample headroom for provider limits like Groq's 6,000 TPM limit).
+ * Progressively drops older user/assistant message turns from context window until estimated total < 2,500.
  * Enforces strict user-first role alternation (user -> assistant -> user).
  * Always guarantees at least the latest user prompt and immediately preceding assistant response are preserved when possible.
  * Injects auto-summary notice when history truncation occurs.
@@ -447,7 +447,7 @@ export function estimateMessagesTokens(messages: Array<{ role: string; content: 
 export function trimContextMessages(
   messages: LLMMessage[],
   maxHistoryMessages: number = 8,
-  maxEstimatedTokens: number = 4000
+  maxEstimatedTokens: number = 2500
 ): LLMMessage[] {
   const systemMsgs = messages.filter(
     (m) => m.role === 'system' && m.content !== TRIM_NOTICE_CONTENT
@@ -487,7 +487,7 @@ export function trimContextMessages(
     }
   }
 
-  // 4. Truncate system prompt tail if combined systemPrompt + history still exceeds maxEstimatedTokens
+  // 4. Truncate system prompt tail if combined systemPrompt + history still exceeds maxEstimatedTokens (2,500 tokens)
   const formattedSystemMsgs = systemMsgs.map((sys) => ({ ...sys }));
   while (
     formattedSystemMsgs.length > 0 &&
@@ -1006,9 +1006,9 @@ export async function llmRouter({
     context: normalizedContext,
   });
 
-  // Cap systemPrompt if it exceeds 12,000 characters (~3,000 tokens) to preserve core system directives
-  if (systemPrompt.length > 12000) {
-    systemPrompt = systemPrompt.slice(0, 11800) + '\n\n[Injected context truncated to preserve token ceiling]';
+  // Cap systemPrompt if it exceeds 8,000 characters (~2,100 tokens) to preserve core system directives and maintain safe token headroom
+  if (systemPrompt.length > 8000) {
+    systemPrompt = systemPrompt.slice(0, 7800) + '\n\n[Injected context truncated to preserve token ceiling]';
   }
 
   const fullMessages: LLMMessage[] = [{ role: 'system', content: systemPrompt }, ...cleanedMessages];
@@ -1021,7 +1021,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
   }
 
   const getMessagesForProvider = (provider: ProviderName): LLMMessage[] => {
-    return trimContextMessages(fullMessages, 8, 4000);
+    return trimContextMessages(fullMessages, 8, 2500);
   };
 
   let activeProvider = config.provider;

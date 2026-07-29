@@ -6,6 +6,10 @@ export type InteractiveCanvasProps = {
     code: string | null;
     isOpen: boolean;
     isBuilding?: boolean;
+    /** Set to true while the LLM is actively streaming tokens. The canvas will
+     *  withhold iframe injection until a valid closing tag is detected so that
+     *  broken partial JavaScript never executes inside the sandbox. */
+    isStreaming?: boolean;
     onClose: () => void;
     onReset?: () => void;
     title?: string;
@@ -15,6 +19,7 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
     code,
     isOpen,
     isBuilding = false,
+    isStreaming = false,
     onClose,
     onReset,
     title = 'Interactive Learning Canvas',
@@ -25,6 +30,8 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
     const [srcDoc, setSrcDoc] = useState('');
     const [canvasError, setCanvasError] = useState<{ msg: string; line?: number } | null>(null);
     const [toastMessage, setToastMessage] = useState<string | null>(null);
+    // True while streaming is active but the code doc is not yet complete
+    const [isAssembling, setIsAssembling] = useState(false);
     
     // Attempt to use Artifact context, fallback gracefully if not inside provider
     let artifactCtx;
@@ -59,13 +66,27 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
     useEffect(() => {
         if (!displayCode) {
             setSrcDoc('');
+            setIsAssembling(false);
             return;
         }
 
-        const isComplete = !isBuilding || displayCode.includes('</html>') || displayCode.includes('</body>');
-        if (!isComplete) {
+        // --- SAFE STREAM RENDERING GATE ---
+        // During active streaming, ONLY commit the srcDoc once we detect a
+        // structurally valid closing tag.  This prevents broken partial
+        // JavaScript from executing inside the sandboxed iframe.
+        const streamingActive = isStreaming || isBuilding;
+        const hasValidClose =
+            displayCode.includes('</html>') ||
+            displayCode.includes('</script>');
+
+        if (streamingActive && !hasValidClose) {
+            // Show the assembling skeleton instead of a broken partial render
+            setIsAssembling(true);
             return;
         }
+
+        // Code is structurally complete — clear skeleton and commit to iframe
+        setIsAssembling(false);
 
         const html = `
 <!DOCTYPE html>
@@ -105,7 +126,7 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
 </body>
 </html>`;
         setSrcDoc(html);
-    }, [displayCode, isBuilding]);
+    }, [displayCode, isBuilding, isStreaming]);
 
     if (!isOpen) return null;
 
@@ -226,7 +247,33 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
 
             {/* Iframe content */}
             <div className="flex-1 w-full bg-slate-50 relative min-h-0">
-                {(isBuilding && !srcDoc) ? (
+                {/* ── ASSEMBLING SKELETON OVERLAY ──────────────────────────────────────
+                     Shown while the LLM is streaming and the code is not yet
+                     structurally complete. Prevents broken partial JS execution. */}
+                {isAssembling ? (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-900/95 backdrop-blur-sm z-20">
+                        {/* Animated grid skeleton */}
+                        <div className="w-full max-w-sm px-6 space-y-3 mb-8">
+                            <div className="h-3 bg-slate-700/80 rounded-full animate-pulse w-3/4 mx-auto" />
+                            <div className="h-3 bg-slate-700/60 rounded-full animate-pulse w-full" />
+                            <div className="h-3 bg-slate-700/60 rounded-full animate-pulse w-5/6" />
+                            <div className="h-16 bg-slate-800/80 rounded-xl animate-pulse w-full mt-2" />
+                            <div className="h-3 bg-slate-700/40 rounded-full animate-pulse w-2/3" />
+                            <div className="h-3 bg-slate-700/40 rounded-full animate-pulse w-full" />
+                        </div>
+                        {/* Status badge */}
+                        <div className="flex items-center gap-3 bg-teal-900/80 border border-teal-500/40 px-6 py-3 rounded-2xl shadow-lg shadow-teal-900/30">
+                            <div className="relative">
+                                <div className="w-3 h-3 rounded-full bg-teal-400 animate-ping absolute inset-0" />
+                                <div className="w-3 h-3 rounded-full bg-teal-400" />
+                            </div>
+                            <span className="text-sm font-semibold text-teal-200 tracking-wide">
+                                ✦ Elora is assembling your interactive app...
+                            </span>
+                        </div>
+                        <p className="mt-3 text-xs text-slate-500">Waiting for complete code before launching sandbox</p>
+                    </div>
+                ) : (isBuilding && !srcDoc) ? (
                     <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/80 backdrop-blur-sm z-10">
                         <div className="flex items-center gap-3 bg-teal-50 px-6 py-3 rounded-full border border-teal-100 shadow-sm mb-4">
                             <div className="w-4 h-4 rounded-full bg-teal-500 animate-ping"></div>

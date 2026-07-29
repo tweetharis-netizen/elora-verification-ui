@@ -103,7 +103,7 @@ export const USE_CASE_CONFIG: Record<UseCase, UseCaseConfig> = {
   content_generation: {
     provider: 'gemini',
     model: 'gemini-2.5-flash',
-    maxTokens: 4096,
+    maxTokens: 8192,
     temperature: 0.0,
     topP: 0.1,
   },

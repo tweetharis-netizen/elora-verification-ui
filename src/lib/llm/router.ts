@@ -959,6 +959,16 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
   const isStandardChat = ['teacher_chat', 'student_chat', 'parent_chat'].includes(useCase);
   const isInteractiveCanvas = ['generate_artifact', 'interactive_canvas', 'content_generation'].includes(useCase);
 
+  // ── CANVAS MAX-TOKEN FLOOR GUARD ─────────────────────────────────────────────
+  // Guarantee a minimum of 4096 output tokens for canvas / artifact generation
+  // so that complex HTML/JS games are NEVER silently truncated mid-script.
+  // config.ts already sets 8192 for these use cases; this is a belt-and-suspenders
+  // defence against any future config regression.
+  const CANVAS_MIN_TOKENS = 4096;
+  const effectiveMaxTokens = isInteractiveCanvas
+    ? Math.max(config.maxTokens ?? CANVAS_MIN_TOKENS, CANVAS_MIN_TOKENS)
+    : config.maxTokens;
+
   let providerExecutionOrder: ProviderName[] = ['gemini', 'groq', 'cerebras', 'sambanova', 'openrouter', 'cohere'];
 
   if (isStandardChat) {
@@ -1013,7 +1023,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
       providerCaller({
         model: activeModel,
         messages: getMessagesForProvider(activeProvider),
-        maxTokens: config.maxTokens,
+        maxTokens: effectiveMaxTokens,
         temperature: temperature !== undefined ? temperature : config.temperature,
         topP: config.topP,
         tools,
@@ -1073,7 +1083,11 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
       fallbackChain = remainingProviders.map((p) => ({
         provider: p,
         model: defaultModels[p],
-        maxTokens: config.maxTokens,
+        // Apply the same canvas floor guard to every fallback provider so that
+        // a fallback never uses a lower token budget than the primary.
+        maxTokens: isInteractiveCanvas
+          ? Math.max(config.maxTokens ?? CANVAS_MIN_TOKENS, CANVAS_MIN_TOKENS)
+          : config.maxTokens,
         temperature: config.temperature,
         topP: config.topP,
       }));

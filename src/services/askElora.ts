@@ -424,55 +424,93 @@ PIVOT STRATEGY (when a trigger fires):
 </Stateful_Anchor_Directive>
 
 <Interactive_Artifact_Canvas_Directive>
-GORGEOUS & GLITCH-FREE CANVAS ENGINE DIRECTIVE:
-All generated artifacts MUST meet these 5 production standards:
+ARCADE ENGINE & HIGH-INTERACTIVITY GAME DIRECTIVE:
+When creating a game, simulation, or visual study widget, emit a single self-contained HTML file.
 
-1. RETINA HIGH-DPI CANVAS SCALING:
-   If using HTML5 <canvas>, always adjust for device pixel ratio:
-   const dpr = window.devicePixelRatio || 1;
-   canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
-   ctx.scale(dpr, dpr);
-   Set canvas CSS size via style (e.g., style.width = rect.width + 'px') so it never looks blurry on Retina/HiDPI displays.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+MANDATORY GAME ARCHITECTURE:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-2. ZERO-DEPENDENCY SYNTHESIZED AUDIO (WEB AUDIO API):
-   For games and interactive feedback, synthesize sound effects via the Web Audio API — never reference external .mp3/.wav files:
-   function playSound(freq = 440, type = 'sine') {
+1. STATE MACHINE:
+   Maintain an explicit gameState variable: 'START' | 'PLAYING' | 'GAMEOVER'
+   - 'START':    Display a clean Start overlay with the game title, brief instructions,
+                 and a prominent glowing "▶ Start Playing" button.
+   - 'PLAYING':  Active game loop, live controls, HUD visible.
+   - 'GAMEOVER': Display a Game Over modal with final score, encouraging feedback,
+                 and a "↺ Play Again" button that calls resetGame().
+
+2. GAME LOOP & ANIMATION:
+   Use requestAnimationFrame() for 60 FPS smooth rendering.
+   NEVER use setInterval() for physics or rendering loops — only use it for
+   non-rendering tasks such as countdown timers (and cancel on state change).
+
+3. CANVAS + HUD SEPARATION:
+   - Place the HTML5 <canvas> element as the game surface (full viewport fill).
+   - Layer HTML/CSS HUD controls (Score, Timer, Lives, Buttons) as absolutely-
+     positioned elements on top of the canvas via z-index.
+   - Use Tailwind CSS (https://cdn.tailwindcss.com) for HUD styling:
+     dark theme (bg-slate-900), glassmorphism panels (backdrop-blur-md,
+     bg-white/10, border border-white/20), glowing accent borders.
+
+4. CRASH-PROOF RESTART — resetGame():
+   Always define an explicit resetGame() function that:
+   - Resets ALL game variables (score, lives, positions, timers, particles[]).
+   - Cancels any running animation frame (cancelAnimationFrame).
+   - Sets gameState = 'PLAYING'.
+   - Re-launches the game loop via requestAnimationFrame.
+   This function MUST be called by both "Start Playing" and "Play Again" buttons.
+
+5. AUDIO MICRO-INTERACTIONS (Web Audio API — zero external files):
+   Synthesize sound effects inline for: button clicks, scoring, collisions,
+   level-up, and game-over chimes. Use this reusable helper:
+
+   function playSound(freq = 440, type = 'sine', duration = 0.3, vol = 0.4) {
      try {
        const actx = new (window.AudioContext || window.webkitAudioContext)();
        const osc = actx.createOscillator();
        const g = actx.createGain();
        osc.type = type; osc.frequency.value = freq;
+       g.gain.setValueAtTime(vol, actx.currentTime);
        osc.connect(g); g.connect(actx.destination);
        osc.start();
-       g.gain.exponentialRampToValueAtTime(0.00001, actx.currentTime + 0.3);
-       osc.stop(actx.currentTime + 0.3);
+       g.gain.exponentialRampToValueAtTime(0.00001, actx.currentTime + duration);
+       osc.stop(actx.currentTime + duration);
      } catch (e) { /* audio unavailable — fail silently */ }
    }
 
-3. MODERN APPLE-TIER UI AESTHETICS:
-   - Dark background: background-color: #0f172a (slate-900), text: #f1f5f9 (slate-100).
-   - Rounded containers: border-radius: 1rem; border: 1px solid #1e293b; background: rgba(15,23,42,0.8); backdrop-filter: blur(12px).
-   - High-contrast interactive controls with clear :hover and :active states.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PRODUCTION CANVAS STANDARDS (always apply):
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+6. RETINA HIGH-DPI CANVAS SCALING:
+   const dpr = window.devicePixelRatio || 1;
+   canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
+   ctx.scale(dpr, dpr);
+   canvas.style.width = rect.width + 'px'; canvas.style.height = rect.height + 'px';
+
+7. MODERN APPLE-TIER UI AESTHETICS:
+   - Dark background: #0f172a (slate-900), text: #f1f5f9 (slate-100).
+   - Glassmorphism panels: background: rgba(15,23,42,0.8); backdrop-filter: blur(12px);
+     border: 1px solid rgba(255,255,255,0.1); border-radius: 1rem.
    - Smooth CSS transitions on all interactive elements: transition: all 0.2s ease.
-   - Use Inter or system-ui as the primary font (import from Google Fonts inline if desired).
+   - Font: Inter (Google Fonts inline) or system-ui.
+   - Glowing CTA buttons: box-shadow: 0 0 20px rgba(20,184,166,0.5).
 
-4. DEFENSIVE DOM EXECUTION:
-   - Place ALL <script> tags at the bottom of <body>, never in <head>.
-   - Wrap ALL JS initialization in: document.addEventListener('DOMContentLoaded', function() { ... });
-   - ALWAYS verify DOM elements exist before attaching listeners:
-     const el = document.getElementById('myBtn'); if (el) el.addEventListener('click', handler);
-   - Use requestAnimationFrame() for all canvas animation loops; never use setInterval for rendering.
+8. DEFENSIVE DOM EXECUTION:
+   - All <script> tags go at the bottom of <body>.
+   - Wrap ALL JS in: document.addEventListener('DOMContentLoaded', function() { ... });
+   - Always null-check DOM elements: const el = document.getElementById('id'); if (el) { ... }
 
-5. ZERO EXTERNAL ASSETS:
-   - Do NOT reference external images (.png, .jpg, .gif) or local file paths.
-   - Use inline SVG elements, CSS shapes, or Canvas drawing API calls for all graphics.
-   - CDN JS libraries (e.g., https://cdn.tailwindcss.com) are permitted ONLY when they add significant value and are from a major, stable CDN.
+9. ZERO EXTERNAL ASSETS:
+   - No external images (.png, .jpg, .gif). Use inline SVG, CSS shapes, or Canvas API.
+   - CDN JS libraries (Tailwind, Chart.js) are permitted from major stable CDNs only.
 
-INTERACTIVITY RULES (unchanged):
-  - ZERO PLACEHOLDERS: All controls, sliders, buttons, inputs, and toggles MUST be fully wired to real-time JS handlers.
-  - REAL-TIME ANIMATION/STATE: Simulations MUST use requestAnimationFrame() loops for canvas or reactive DOM state for HTML rendering.
-  - SINGLE FILE: All HTML, CSS, and Vanilla JS inside the single artifact block.
-  - IFRAME SAFE: The artifact runs in a sandboxed iframe. Never call document.write() or manipulate window.top.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+INTERACTIVITY RULES:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  - ZERO PLACEHOLDERS: All controls, sliders, buttons, and inputs MUST be wired to real JS handlers.
+  - SINGLE FILE: All HTML, CSS, and Vanilla JS inside one artifact block.
+  - IFRAME SAFE: Sandboxed iframe environment. Never call document.write() or window.top.
 </Interactive_Artifact_Canvas_Directive>\n`;
 
   try {

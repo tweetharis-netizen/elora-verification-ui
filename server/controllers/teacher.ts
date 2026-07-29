@@ -652,8 +652,15 @@ export const updateTeacherCopilotConversationTitle = async (req: AuthRequest, re
         const trimmedTitle = title.trim().slice(0, 80);
 
         const conversation = await getOwnedConversation(teacherId, conversationId);
+
+        // ── Graceful local-only fallback ──────────────────────────────────────
+        // If the conversation doesn't exist in the DB yet (e.g. the thread was
+        // created locally and hasn't been synced on first message), return 200
+        // instead of 404 so the frontend does NOT roll back the optimistic title.
+        // The correct title will be written to the DB when the first message is sent.
         if (!conversation) {
-            return res.status(404).json({ error: 'Conversation not found' });
+            console.info(`[teacher] PATCH title for unknown conversation "${conversationId}" — returning localOnly success.`);
+            return res.json({ success: true, localOnly: true });
         }
 
         const now = new Date().toISOString();

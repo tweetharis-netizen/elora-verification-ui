@@ -118,12 +118,20 @@ export function useCopilotThreads<T extends CopilotThread>({
     }, [threads, activeThreadId, emptyTitle, apiDeleteThread, onActiveThreadChange]);
 
     // ── handleRenameThread ────────────────────────────────────────────────────
+    /**
+     * Returns true if the thread ID is a client-side local/temp ID that has
+     * not yet been persisted to the server.  Firing an HTTP PATCH for these
+     * causes a guaranteed 404 because no DB row exists yet.
+     */
+    const isLocalThreadId = (threadId: string): boolean =>
+        threadId.startsWith('local-') || threadId.startsWith('temp-');
+
     const handleRenameThread = useCallback(async (id: string, newTitle: string) => {
         const originalThread = threads.find((t) => t.id === id);
         const originalTitle = originalThread?.title?.trim() || emptyTitle;
         const wasActive = id === activeThreadId;
 
-        // Optimistic update
+        // Optimistic update — always applied immediately regardless of sync state
         setThreads((prev) =>
             prev.map((t) =>
                 t.id === id
@@ -132,6 +140,17 @@ export function useCopilotThreads<T extends CopilotThread>({
             )
         );
         if (wasActive) setActiveConversationTitle(newTitle);
+
+        // ── Local ID Guard ───────────────────────────────────────────────────
+        // Do NOT fire an HTTP call for local-* / temp-* threads.
+        // These threads have not been persisted to the server yet (no DB row),
+        // so a PATCH would always return 404 and roll back the title.
+        // The updated title will be carried to the server in the conversation
+        // creation payload when the first message is sent.
+        if (isLocalThreadId(id)) {
+            console.debug(`[useCopilotThreads] Skipping server PATCH for local thread "${id}" — title updated in local state only.`);
+            return;
+        }
 
         if (apiRenameThread) {
             try {

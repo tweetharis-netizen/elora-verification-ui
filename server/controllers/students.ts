@@ -578,6 +578,46 @@ export const appendStudentCopilotMessage = async (req: AuthRequest, res: Respons
     }
 };
 
+export const updateStudentCopilotConversationTitle = async (req: AuthRequest, res: Response) => {
+    const studentId = req.user!.id;
+    const conversationId = req.params.id;
+    const { title } = req.body ?? {};
+
+    try {
+        if (!title || typeof title !== 'string' || !title.trim()) {
+            return res.status(400).json({ error: 'title is required and must be a non-empty string' });
+        }
+
+        const trimmedTitle = title.trim().slice(0, 80);
+
+        const conversation = await getOwnedConversation(studentId, conversationId);
+
+        // ── Graceful local-only fallback ──────────────────────────────────────
+        // If the conversation doesn't exist in the DB yet (e.g. the thread was
+        // created locally and hasn't been synced on first message), return 200
+        // instead of 404 so the frontend does NOT roll back the optimistic title.
+        // The correct title will be written to the DB when the first message is sent.
+        if (!conversation) {
+            console.info(`[student] PATCH title for unknown conversation "${conversationId}" — returning localOnly success.`);
+            return res.json({ success: true, localOnly: true });
+        }
+
+        const now = new Date().toISOString();
+        await db.run(
+            `UPDATE student_conversations SET title = ?, updated_at = ? WHERE id = ?`,
+            trimmedTitle,
+            now,
+            conversation.id
+        );
+
+        const updated = await db.get(`SELECT * FROM student_conversations WHERE id = ?`, conversation.id) as StudentConversationRow;
+        res.json(toConversationDto(updated));
+    } catch (error) {
+        console.error('Error updating student copilot conversation title:', error);
+        res.status(500).json({ error: 'Failed to update conversation title' });
+    }
+};
+
 export const summarizeStudentCopilotConversation = async (req: AuthRequest, res: Response) => {
     const studentId = req.user!.id;
     const conversationId = req.params.id;

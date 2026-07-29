@@ -9,6 +9,7 @@ import {
     createParentCopilotConversation,
     listParentCopilotMessages,
     appendParentCopilotMessage,
+    updateParentCopilotConversationTitle,
 } from '../controllers/parents.js';
 
 const router = Router();
@@ -20,6 +21,7 @@ router.get('/children/:id/classes', requireAuth, requireRole('parent'), getChild
 router.post('/nudges', requireAuth, requireRole('parent'), sendNudge);
 router.get('/copilot/conversations', requireAuth, requireRole('parent'), listParentCopilotConversations);
 router.post('/copilot/conversations', requireAuth, requireRole('parent'), createParentCopilotConversation);
+router.patch('/copilot/conversations/:id', requireAuth, requireRole('parent'), updateParentCopilotConversationTitle);
 router.get('/copilot/conversations/:id/messages', requireAuth, requireRole('parent'), listParentCopilotMessages);
 router.post('/copilot/conversations/:id/messages', requireAuth, requireRole('parent'), appendParentCopilotMessage);
 router.get('/copilot_:id/messages', requireAuth, requireRole('parent'), listParentCopilotMessages);

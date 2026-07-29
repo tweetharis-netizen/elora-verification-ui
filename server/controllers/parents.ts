@@ -598,3 +598,18 @@ export const appendParentCopilotMessage = async (req: AuthRequest, res: Response
         res.status(500).json({ error: 'Failed to append parent conversation message' });
     }
 };
+
+// ── updateParentCopilotConversationTitle ───────────────────────────────────────
+// Parent conversations are local-only by design (no server persistence for titles).
+// This handler is a defensive stub so the route exists and always returns 200,
+// making the endpoint forward-compatible if server-side persistence is added later.
+export const updateParentCopilotConversationTitle = async (req: AuthRequest, res: Response) => {
+    const { title } = req.body ?? {};
+
+    if (!title || typeof title !== 'string' || !title.trim()) {
+        return res.status(400).json({ error: 'title is required and must be a non-empty string' });
+    }
+
+    // Parent threads are local-only — always succeed without DB write
+    return res.json({ success: true, localOnly: true });
+};

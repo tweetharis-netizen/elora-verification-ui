@@ -422,31 +422,58 @@ const normalizeMessages = (messages: LLMMessage[]): LLMMessage[] => {
     }));
 };
 
+const TRIM_NOTICE_CONTENT =
+  '[Note: Earlier conversation turns trimmed to optimize speed. Focus on the latest active task and user request.]';
+
+// Fast character-to-token heuristic (1 token ≈ 3.8 English chars)
+export function estimateTokenCount(text: string): number {
+  if (!text) return 0;
+  return Math.ceil(text.length / 3.8);
+}
+
+export function estimateMessagesTokens(messages: Array<{ role: string; content: string }>): number {
+  return messages.reduce((acc, m) => acc + estimateTokenCount(m.content || ''), 0);
+}
+
 /**
  * Sliding Window Context Trimmer:
  * Preserves all System Prompts (instructions, Arcade directives, persona prefix).
- * Caps chat history (user/assistant turns) to max 8 messages (or ~3,500 estimated tokens max).
- * Prevents 413 Payload Too Large and Groq 6,000 TPM limit crashes during extended sessions.
+ * Safe payload ceiling of 4,500 tokens (leaving ample headroom for provider limits like Groq's 6,000 TPM limit).
+ * Progressively drops older user/assistant message turns from context window until estimated total < 4,500.
+ * Always guarantees at least the latest user prompt and immediately preceding assistant response are preserved.
+ * Injects auto-summary notice when history truncation occurs.
  */
 export function trimContextMessages(
   messages: LLMMessage[],
   maxHistoryMessages: number = 8,
-  maxEstimatedTokens: number = 3500
+  maxEstimatedTokens: number = 4500
 ): LLMMessage[] {
-  const systemMsgs = messages.filter((m) => m.role === 'system');
+  const systemMsgs = messages.filter(
+    (m) => m.role === 'system' && m.content !== TRIM_NOTICE_CONTENT
+  );
   const nonSystemMsgs = messages.filter((m) => m.role !== 'system');
 
-  const estimateTokens = (msgs: LLMMessage[]): number =>
-    msgs.reduce((sum, m) => sum + Math.ceil((m.content || '').length / 4), 0);
-
   let trimmedHistory = nonSystemMsgs.slice(-maxHistoryMessages);
+  let wasTrimmed = nonSystemMsgs.length > trimmedHistory.length;
 
-  while (trimmedHistory.length > 2 && estimateTokens(trimmedHistory) > maxEstimatedTokens) {
+  while (
+    trimmedHistory.length > 2 &&
+    estimateMessagesTokens([...systemMsgs, ...trimmedHistory]) > maxEstimatedTokens
+  ) {
     trimmedHistory.shift();
+    wasTrimmed = true;
+  }
+
+  if (wasTrimmed) {
+    const noticeMsg: LLMMessage = {
+      role: 'system',
+      content: TRIM_NOTICE_CONTENT,
+    };
+    return [...systemMsgs, noticeMsg, ...trimmedHistory];
   }
 
   return [...systemMsgs, ...trimmedHistory];
-};
+}
 
 const parseUserProfile = (context: Record<string, unknown> | undefined): UserProfile | undefined => {
   if (!context || !isRecord(context.userProfile)) {
@@ -947,7 +974,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
   }
 
   const getMessagesForProvider = (provider: ProviderName): LLMMessage[] => {
-    return trimContextMessages(fullMessages, 8, 3500);
+    return trimContextMessages(fullMessages, 8, 4500);
   };
 
   let activeProvider = config.provider;

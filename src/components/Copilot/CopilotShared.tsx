@@ -1229,6 +1229,35 @@ export const CopilotMessageBubble = memo(({
                                     const { cleanContent: contentAfterCitations, citations } = extractTrailingCitations(displayContent);
                                     const { cleanContent } = extractTrailingHomeActions(contentAfterCitations);
                                     
+                                    // Implement Universal Artifact Extractor
+                                    const artifactRegex = /```(?:artifact|html)\n?([\s\S]*?)(?:```|$)/gi;
+                                    let extractedArtifactCode = '';
+                                    let finalCleanContent = cleanContent;
+                                    
+                                    const match = artifactRegex.exec(cleanContent);
+                                    if (match) {
+                                        extractedArtifactCode = match[1].trim();
+                                        finalCleanContent = cleanContent.replace(artifactRegex, '').trim();
+                                        
+                                        if (artifactCtx && extractedArtifactCode) {
+                                            if (isStreaming) {
+                                                if (artifactCtx.activeArtifact !== extractedArtifactCode) {
+                                                    artifactCtx.setActiveArtifact(extractedArtifactCode);
+                                                }
+                                                if (!artifactCtx.isBuilding) {
+                                                    artifactCtx.setIsBuilding(true);
+                                                }
+                                            } else {
+                                                if (artifactCtx.activeArtifact !== extractedArtifactCode) {
+                                                    artifactCtx.setActiveArtifact(extractedArtifactCode);
+                                                }
+                                                if (artifactCtx.isBuilding) {
+                                                    artifactCtx.setIsBuilding(false);
+                                                }
+                                            }
+                                        }
+                                    }
+                                    
                                     const markdownComponents: any = {
                                         p: ({ children, ...props }: any) => {
                                             const processed = processJargonTags(processNodesReplaceCitations(React.Children.toArray(children), citations));
@@ -1247,46 +1276,6 @@ export const CopilotMessageBubble = memo(({
                                         a: ({ children, ...props }: any) => <a className="text-teal-600 dark:text-teal-400 hover:underline" {...props}>{children}</a>,
                                         code: ({ inline, className, children, ...props }: any) => {
                                             const contentStr = String(children);
-                                            const isArtifact = className && (className.includes('language-artifact') || className.includes('language-html:artifact'));
-
-                                            if (isArtifact) {
-                                                const code = contentStr.replace(/\n$/, '');
-                                                
-                                                if (artifactCtx) {
-                                                    if (isStreaming) {
-                                                        if (artifactCtx.activeArtifact !== code && code.length > 0) {
-                                                            artifactCtx.setActiveArtifact(code);
-                                                        }
-                                                        if (!artifactCtx.isBuilding) {
-                                                            artifactCtx.setIsBuilding(true);
-                                                        }
-                                                    } else {
-                                                        if (artifactCtx.isBuilding) {
-                                                            artifactCtx.setIsBuilding(false);
-                                                        }
-                                                    }
-                                                }
-
-                                                return (
-                                                    <div className="my-4 border border-teal-200 bg-teal-50/50 dark:bg-teal-900/20 dark:border-teal-800 rounded-xl p-4 flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm">
-                                                        <div className="flex items-center gap-3">
-                                                            <div className="w-10 h-10 rounded-full bg-teal-100 dark:bg-teal-900/50 flex items-center justify-center shrink-0">
-                                                                <Gamepad2 className="w-5 h-5 text-teal-600 dark:text-teal-400" />
-                                                            </div>
-                                                            <div>
-                                                                <h4 className="font-semibold text-slate-800 dark:text-slate-200 text-sm">🎮 Interactive Simulation / Game</h4>
-                                                                <p className="text-xs text-slate-500 dark:text-slate-400">An interactive artifact has been generated.</p>
-                                                            </div>
-                                                        </div>
-                                                        <button 
-                                                            onClick={() => artifactCtx?.setActiveArtifact(code)}
-                                                            className="px-4 py-2 bg-white dark:bg-slate-800 border border-teal-200 dark:border-teal-700 hover:border-teal-400 dark:hover:border-teal-500 text-teal-700 dark:text-teal-400 text-sm font-medium rounded-lg shadow-sm transition-all whitespace-nowrap"
-                                                        >
-                                                            {artifactCtx?.activeArtifact === code ? "Active in Canvas" : "Open in Canvas →"}
-                                                        </button>
-                                                    </div>
-                                                );
-                                            }
 
                                             if (className && className.includes('language-simulation')) {
                                                 if (isStreaming) {
@@ -1308,11 +1297,35 @@ export const CopilotMessageBubble = memo(({
                                         },
                                     };
 
-                                    return <ReactMarkdown
-                                        remarkPlugins={[remarkGfm]}
-                                        rehypePlugins={[rehypeRaw]}
-                                        components={markdownComponents}
-                                    >{cleanContent}</ReactMarkdown>;
+                                    return (
+                                        <>
+                                            <ReactMarkdown
+                                                remarkPlugins={[remarkGfm]}
+                                                rehypePlugins={[rehypeRaw]}
+                                                components={markdownComponents}
+                                            >{finalCleanContent}</ReactMarkdown>
+                                            
+                                            {extractedArtifactCode && (
+                                                <div className="my-4 border border-teal-200 bg-teal-50/50 dark:bg-teal-900/20 dark:border-teal-800 rounded-xl p-4 flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm">
+                                                    <div className="flex items-center gap-3">
+                                                        <div className="w-10 h-10 rounded-full bg-teal-100 dark:bg-teal-900/50 flex items-center justify-center shrink-0">
+                                                            <Gamepad2 className="w-5 h-5 text-teal-600 dark:text-teal-400" />
+                                                        </div>
+                                                        <div>
+                                                            <h4 className="font-semibold text-slate-800 dark:text-slate-200 text-sm">🎮 Interactive Simulation / Game</h4>
+                                                            <p className="text-xs text-slate-500 dark:text-slate-400">An interactive artifact has been generated.</p>
+                                                        </div>
+                                                    </div>
+                                                    <button 
+                                                        onClick={() => artifactCtx?.setActiveArtifact(extractedArtifactCode)}
+                                                        className="px-4 py-2 bg-white dark:bg-slate-800 border border-teal-200 dark:border-teal-700 hover:border-teal-400 dark:hover:border-teal-500 text-teal-700 dark:text-teal-400 text-sm font-medium rounded-lg shadow-sm transition-all whitespace-nowrap"
+                                                    >
+                                                        {artifactCtx?.activeArtifact === extractedArtifactCode ? "Active in Canvas" : "Open in Canvas →"}
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </>
+                                    );
                                 })()
                             }
                         </div>

@@ -925,7 +925,21 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
 
     let historicalMessages: LLMMessage[] = [];
     try {
-      if (!isDemoContext) {
+      // ── Failsafe: temp-conversation guard ─────────────────────────────────
+      // Client-side conversation IDs prefixed with 'temp-' are optimistic
+      // placeholders generated before a DB row exists. Any DB query using them
+      // will throw a foreign-key or lock error. We detect and skip them here
+      // so a transient DB issue NEVER prevents the AI response from streaming.
+      const isTempConversation =
+        typeof conversationId === 'string' && conversationId.startsWith('temp-');
+
+      if (isTempConversation) {
+        console.warn(
+          '[temp-conv] Skipping historical message fetch for temp conversationId:',
+          conversationId,
+          '— response will stream without prior history.'
+        );
+      } else if (!isDemoContext) {
         const { supabase } = await import('../supabase.js');
         let query = supabase.from('messages').select('*').eq('userId', authUser.id).order('createdAt', { ascending: true });
         if (conversationId) {
@@ -939,11 +953,11 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
           })).filter((m: any) => m.role === 'user' || m.role === 'assistant');
         }
       } else {
-        const rawMessages = ((db as any).messages || []).filter((m: any) => 
-          m.userId === authUser.id && 
+        const rawMessages = ((db as any).messages || []).filter((m: any) =>
+          m.userId === authUser.id &&
           (!conversationId || m.conversationId === conversationId)
         ).sort((a: any, b: any) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime());
-        
+
         historicalMessages = rawMessages.map((m: any) => ({
           role: m.role as 'user' | 'assistant',
           content: m.content

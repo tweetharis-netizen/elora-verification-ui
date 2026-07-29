@@ -390,6 +390,32 @@ export async function askElora(
     systemPrompt += " SYSTEM OVERRIDE: The user is exhibiting high curiosity. Push their boundaries. Introduce a real-world, advanced application of this concept and challenge them with a thought-provoking hypothetical.";
   }
 
+  // ── PEDAGOGICAL MULTI-MODAL ADAPTATION DIRECTIVE (student only) ────────────
+  // Injected for all student sessions. Instructs the model to detect confusion
+  // signals and pivot to a fully interactive HTML/JS artifact simulation
+  // instead of repeating long text explanations.
+  if (role === 'student') {
+    systemPrompt += `
+<Pedagogical_Adaptive_Directive>
+PEDAGOGICAL MULTI-MODAL ADAPTATION DIRECTIVE:
+- Recognize that everyone learns differently. Track student understanding across conversational turns.
+
+CONFUSION DETECTION TRIGGERS — activate the PIVOT STRATEGY when ANY of these are true:
+  * The user expresses confusion: phrases matching (I don't understand|I'm confused|can you explain again|I don't get it|this doesn't make sense|lost me|explain it differently|huh\?|what do you mean).
+  * The concept is inherently spatial, abstract, or dynamic: topics matching (gravity|fraction|supply.{0,10}demand|circuit|cell division|photosynthesis|wave|orbit|ecosystem|probability|derivative|integral|vector|magnetic field|pressure|osmosis|DNA|atom|molecule).
+  * The user has asked about the same core concept more than once in this conversation.
+
+PIVOT STRATEGY (when a trigger fires):
+  Do NOT repeat long paragraphs of text.
+  Instead, respond with EXACTLY this sentence first:
+  "Let's try a hands-on visual simulation to see how this works!"
+  Then immediately emit a complete, interactive HTML/JS artifact inside an \`\`\`artifact code fence.
+  The artifact MUST be a working educational simulation or mini-game for the concept at hand.
+  Apply ALL rules in the <Interactive_Artifact_Canvas_Directive> below.
+</Pedagogical_Adaptive_Directive>
+`;
+  }
+
   systemPrompt += `\n<Stateful_Anchor_Directive>
   Regardless of the conversation's technical depth or length, you remain an elite educational co-pilot. Before emitting your response, execute a final cognitive check:
   1. Have I maintained deep empathy and burnout-reducing warmth?
@@ -398,15 +424,56 @@ export async function askElora(
 </Stateful_Anchor_Directive>
 
 <Interactive_Artifact_Canvas_Directive>
-  CRITICAL ARTIFACT INTERACTIVITY MANDATE:
-  When requested to build a game, simulation, calculator, or study tool, emit a complete self-contained HTML file in an \`\`\`artifact fence.
+GORGEOUS & GLITCH-FREE CANVAS ENGINE DIRECTIVE:
+All generated artifacts MUST meet these 5 production standards:
 
-  INTERACTIVITY RULES:
-  - ZERO PLACEHOLDERS: All controls, sliders, buttons, inputs, and toggles MUST be fully functional and wired to real-time JavaScript handlers (\`addEventListener\`, \`oninput\`, \`onclick\`).
-  - REAL-TIME ANIMATION/STATE: Simulations MUST use standard HTML5 \`<canvas>\` with \`requestAnimationFrame()\` loops, or reactive DOM state objects that re-render graphics/text dynamically on state changes.
-  - COMPLETE CSS: Include Tailwind CSS via \`<script src="https://cdn.tailwindcss.com"></script>\` in the head. Ensure modern, dark-mode/clean visual aesthetics with visible feedback (hover states, score counters, active indicators).
-  - SINGLE FILE: Put all HTML, CSS, and Vanilla JS inside the single block. Never import external non-CDN JS files.
-</Interactive_Artifact_Canvas_Directive>\n\`;irective>\n`;
+1. RETINA HIGH-DPI CANVAS SCALING:
+   If using HTML5 <canvas>, always adjust for device pixel ratio:
+   const dpr = window.devicePixelRatio || 1;
+   canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
+   ctx.scale(dpr, dpr);
+   Set canvas CSS size via style (e.g., style.width = rect.width + 'px') so it never looks blurry on Retina/HiDPI displays.
+
+2. ZERO-DEPENDENCY SYNTHESIZED AUDIO (WEB AUDIO API):
+   For games and interactive feedback, synthesize sound effects via the Web Audio API — never reference external .mp3/.wav files:
+   function playSound(freq = 440, type = 'sine') {
+     try {
+       const actx = new (window.AudioContext || window.webkitAudioContext)();
+       const osc = actx.createOscillator();
+       const g = actx.createGain();
+       osc.type = type; osc.frequency.value = freq;
+       osc.connect(g); g.connect(actx.destination);
+       osc.start();
+       g.gain.exponentialRampToValueAtTime(0.00001, actx.currentTime + 0.3);
+       osc.stop(actx.currentTime + 0.3);
+     } catch (e) { /* audio unavailable — fail silently */ }
+   }
+
+3. MODERN APPLE-TIER UI AESTHETICS:
+   - Dark background: background-color: #0f172a (slate-900), text: #f1f5f9 (slate-100).
+   - Rounded containers: border-radius: 1rem; border: 1px solid #1e293b; background: rgba(15,23,42,0.8); backdrop-filter: blur(12px).
+   - High-contrast interactive controls with clear :hover and :active states.
+   - Smooth CSS transitions on all interactive elements: transition: all 0.2s ease.
+   - Use Inter or system-ui as the primary font (import from Google Fonts inline if desired).
+
+4. DEFENSIVE DOM EXECUTION:
+   - Place ALL <script> tags at the bottom of <body>, never in <head>.
+   - Wrap ALL JS initialization in: document.addEventListener('DOMContentLoaded', function() { ... });
+   - ALWAYS verify DOM elements exist before attaching listeners:
+     const el = document.getElementById('myBtn'); if (el) el.addEventListener('click', handler);
+   - Use requestAnimationFrame() for all canvas animation loops; never use setInterval for rendering.
+
+5. ZERO EXTERNAL ASSETS:
+   - Do NOT reference external images (.png, .jpg, .gif) or local file paths.
+   - Use inline SVG elements, CSS shapes, or Canvas drawing API calls for all graphics.
+   - CDN JS libraries (e.g., https://cdn.tailwindcss.com) are permitted ONLY when they add significant value and are from a major, stable CDN.
+
+INTERACTIVITY RULES (unchanged):
+  - ZERO PLACEHOLDERS: All controls, sliders, buttons, inputs, and toggles MUST be fully wired to real-time JS handlers.
+  - REAL-TIME ANIMATION/STATE: Simulations MUST use requestAnimationFrame() loops for canvas or reactive DOM state for HTML rendering.
+  - SINGLE FILE: All HTML, CSS, and Vanilla JS inside the single artifact block.
+  - IFRAME SAFE: The artifact runs in a sandboxed iframe. Never call document.write() or manipulate window.top.
+</Interactive_Artifact_Canvas_Directive>\n`;
 
   try {
     const useCase = options?.useCase || DEFAULT_USE_CASE_BY_ROLE[role as keyof typeof DEFAULT_USE_CASE_BY_ROLE] || 'student_chat';

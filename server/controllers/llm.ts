@@ -293,7 +293,25 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
     : [];
 
   try {
+    // \u2500\u2500 Failsafe: temp-conversation guard \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+    // If the client sends a conversationId prefixed with 'temp-' it is an
+    // optimistic client-side placeholder that has no persisted DB row yet.
+    // Wrap any DB operations involving it in a soft try-catch so transient
+    // DB lock / foreign-key errors NEVER prevent the AI stream from reaching
+    // the client. The LLM call always proceeds regardless of persistence state.
+    const rawConversationId: string | undefined =
+      typeof req.body?.conversationId === 'string' ? req.body.conversationId : undefined;
+    const isTempConversation = rawConversationId?.startsWith('temp-') ?? false;
+    if (isTempConversation) {
+      console.warn(
+        '[llm-route][temp-conv] Received temp conversationId:',
+        rawConversationId,
+        '\u2014 any DB persistence for this turn will be attempted in a non-blocking soft try-catch.'
+      );
+    }
+
     const isStream = req.body?.stream === true;
+
 
     if (isStream) {
       res.setHeader('Content-Type', 'text/event-stream');

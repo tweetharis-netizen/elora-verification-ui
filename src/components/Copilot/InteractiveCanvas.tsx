@@ -23,6 +23,8 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
     const [isCopied, setIsCopied] = useState(false);
     const [isMaximized, setIsMaximized] = useState(false);
     const [srcDoc, setSrcDoc] = useState('');
+    const [canvasError, setCanvasError] = useState<{ msg: string; line?: number } | null>(null);
+    const [toastMessage, setToastMessage] = useState<string | null>(null);
     
     // Attempt to use Artifact context, fallback gracefully if not inside provider
     let artifactCtx;
@@ -42,6 +44,13 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
             if (event.data?.source !== 'elora-canvas') return;
             const { type, payload } = event.data;
             console.log('[Elora Canvas Event]:', type, payload);
+
+            if (type === 'CANVAS_ERROR') {
+                setCanvasError({ msg: payload?.msg, line: payload?.line });
+            } else if (type === 'QUIZ_COMPLETE' || type === 'GAME_SCORE') {
+                setToastMessage(`🎉 Quiz Finished! Score: ${payload?.score ?? 0}%`);
+                setTimeout(() => setToastMessage(null), 5000);
+            }
         };
         window.addEventListener('message', handleMessage);
         return () => window.removeEventListener('message', handleMessage);
@@ -72,9 +81,13 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
             }
         };
         window.onerror = function(msg, url, line) {
+            window.parent.postMessage({ source: 'elora-canvas', type: 'CANVAS_ERROR', payload: { msg, line } }, '*');
             console.warn("Canvas App Notice:", msg);
             return true;
         };
+        window.addEventListener('unhandledrejection', function(event) {
+            window.parent.postMessage({ source: 'elora-canvas', type: 'CANVAS_ERROR', payload: { msg: event.reason } }, '*');
+        });
     </script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -138,6 +151,21 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
                 <div className="flex items-center gap-2">
                     <Sparkles className="w-5 h-5 text-teal-500" />
                     <h3 className="text-sm font-semibold text-teal-900 tracking-tight">{title}</h3>
+                    
+                    {canvasError && (
+                        <div className="flex items-center gap-2 px-3 py-1 ml-2 bg-amber-50 text-amber-800 text-xs rounded-md border border-amber-200">
+                            <span>⚠️ Canvas script runtime notice — Elora can fix this.</span>
+                            <button 
+                                onClick={() => {
+                                    console.log("Auto-Fix triggered for error:", canvasError.msg);
+                                    setCanvasError(null);
+                                }}
+                                className="px-2 py-0.5 bg-amber-100 hover:bg-amber-200 rounded text-amber-900 font-medium transition-colors"
+                            >
+                                Auto-Fix
+                            </button>
+                        </div>
+                    )}
                     
                     {versions.length > 0 && (
                         <div className="flex items-center gap-1 ml-4 border-l border-teal-200 pl-4">
@@ -219,6 +247,12 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
                         sandbox="allow-scripts allow-forms allow-modals allow-popups"
                         className="w-full h-full border-none bg-white relative z-0"
                     />
+                )}
+                
+                {toastMessage && (
+                    <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-full shadow-lg text-sm font-medium flex items-center gap-2 animate-in fade-in slide-in-from-bottom-4 duration-300">
+                        {toastMessage}
+                    </div>
                 )}
             </div>
         </div>

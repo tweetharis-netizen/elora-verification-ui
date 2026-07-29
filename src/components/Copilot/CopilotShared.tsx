@@ -1249,6 +1249,21 @@ export const CopilotMessageBubble = memo(({
                                         .replace(/```(?:artifact|html)[^\n]*/gi, '') // catch unclosed fences mid-stream
                                         .trim();
 
+                                    // Check for un-fenced HTML/JS artifacts (e.g. LLM outputs <script> or <canvas> directly without backticks)
+                                    const hasFencedArtifact = !!extractedArtifactCode;
+                                    const containsRawWebCode = /<script[\s\S]*?>[\s\S]*?<\/script>/i.test(cleanContent) || 
+                                                                (/<canvas[\s\S]*?>/i.test(cleanContent) && /document\.getElementById/i.test(cleanContent));
+
+                                    if (!hasFencedArtifact && containsRawWebCode) {
+                                        // Extract from the first occurrence of <!DOCTYPE, <html, <div, <canvas, or <script
+                                        const codeMatch = cleanContent.match(/(?:<!DOCTYPE html>|<html[\s\S]*?|<div[\s\S]*?|<canvas[\s\S]*?|<script[\s\S]*?)[\s\S]*/i);
+                                        if (codeMatch) {
+                                            extractedArtifactCode = codeMatch[0];
+                                            // Strip the un-fenced HTML/JS completely from the chat bubble
+                                            finalCleanContent = cleanContent.substring(0, codeMatch.index).trim();
+                                        }
+                                    }
+
                                     // Propagate extracted artifact to canvas context
                                     if (artifactCtx && extractedArtifactCode) {
                                         if (isStreaming) {

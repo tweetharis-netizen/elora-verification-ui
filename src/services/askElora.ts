@@ -427,6 +427,15 @@ PIVOT STRATEGY (when a trigger fires):
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 CRITICAL ARTIFACT OUTPUT FORMAT (NON-NEGOTIABLE):
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STRICT CODE FENCING MANDATE:
+- YOU MUST ALWAYS WRAP ALL HTML, CSS, AND JAVASCRIPT INSIDE TRIPLE BACKTICKS WITH THE WORD 'artifact':
+  \`\`\`artifact
+  <!DOCTYPE html>
+  ...
+  \`\`\`
+- NEVER emit raw <script>, <canvas>, <input>, or <html> tags directly in plain text without backticks.
+- NEVER output the standalone word 'artifact' as a text line without triple backticks.
+
 When creating a game, simulation, or any interactive tool:
 - Put ALL HTML, CSS, and JavaScript inside a SINGLE \`\`\`artifact code block.
 - Do NOT use separate \`\`\`html, \`\`\`css, or \`\`\`javascript fences — EVER.

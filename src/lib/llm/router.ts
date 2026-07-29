@@ -438,8 +438,8 @@ export function estimateMessagesTokens(messages: Array<{ role: string; content: 
 /**
  * Sliding Window Context Trimmer:
  * Preserves all System Prompts (instructions, Arcade directives, persona prefix).
- * Safe payload ceiling of 4,500 tokens (leaving ample headroom for provider limits like Groq's 6,000 TPM limit).
- * Progressively drops older user/assistant message turns from context window until estimated total < 4,500.
+ * Safe payload ceiling of 4,000 tokens (leaving ample headroom for provider limits like Groq's 6,000 TPM limit).
+ * Progressively drops older user/assistant message turns from context window until estimated total < 4,000.
  * Enforces strict user-first role alternation (user -> assistant -> user).
  * Always guarantees at least the latest user prompt and immediately preceding assistant response are preserved when possible.
  * Injects auto-summary notice when history truncation occurs.
@@ -447,7 +447,7 @@ export function estimateMessagesTokens(messages: Array<{ role: string; content: 
 export function trimContextMessages(
   messages: LLMMessage[],
   maxHistoryMessages: number = 8,
-  maxEstimatedTokens: number = 4500
+  maxEstimatedTokens: number = 4000
 ): LLMMessage[] {
   const systemMsgs = messages.filter(
     (m) => m.role === 'system' && m.content !== TRIM_NOTICE_CONTENT
@@ -487,6 +487,23 @@ export function trimContextMessages(
     }
   }
 
+  // 4. Truncate system prompt tail if combined systemPrompt + history still exceeds maxEstimatedTokens
+  const formattedSystemMsgs = systemMsgs.map((sys) => ({ ...sys }));
+  while (
+    formattedSystemMsgs.length > 0 &&
+    estimateMessagesTokens([...formattedSystemMsgs, ...alternatedHistory]) > maxEstimatedTokens
+  ) {
+    const mainSys = formattedSystemMsgs[0];
+    const currentTokens = estimateMessagesTokens([...formattedSystemMsgs, ...alternatedHistory]);
+    const excessTokens = currentTokens - maxEstimatedTokens;
+    const charsToRemove = Math.ceil(excessTokens * 3.8) + 100;
+    if (mainSys.content.length > charsToRemove + 500) {
+      mainSys.content = mainSys.content.slice(0, mainSys.content.length - charsToRemove) + '\n\n[System prompt trimmed to maintain safe ceiling]';
+    } else {
+      break;
+    }
+  }
+
   const wasTrimmed = nonSystemMsgs.length > alternatedHistory.length;
 
   if (wasTrimmed) {
@@ -494,10 +511,10 @@ export function trimContextMessages(
       role: 'system',
       content: TRIM_NOTICE_CONTENT,
     };
-    return [...systemMsgs, noticeMsg, ...alternatedHistory];
+    return [...formattedSystemMsgs, noticeMsg, ...alternatedHistory];
   }
 
-  return [...systemMsgs, ...alternatedHistory];
+  return [...formattedSystemMsgs, ...alternatedHistory];
 }
 
 const parseUserProfile = (context: Record<string, unknown> | undefined): UserProfile | undefined => {
@@ -979,7 +996,7 @@ export async function llmRouter({
 
   normalizedContext.ENABLE_WEB_RESEARCH = isWebResearchEnabled();
 
-  const systemPrompt = buildSystemPrompt({
+  let systemPrompt = buildSystemPrompt({
     role,
     useCase,
     userProfile,
@@ -988,6 +1005,11 @@ export async function llmRouter({
     userSettings,
     context: normalizedContext,
   });
+
+  // Cap systemPrompt if it exceeds 12,000 characters (~3,000 tokens) to preserve core system directives
+  if (systemPrompt.length > 12000) {
+    systemPrompt = systemPrompt.slice(0, 11800) + '\n\n[Injected context truncated to preserve token ceiling]';
+  }
 
   const fullMessages: LLMMessage[] = [{ role: 'system', content: systemPrompt }, ...cleanedMessages];
 
@@ -999,7 +1021,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
   }
 
   const getMessagesForProvider = (provider: ProviderName): LLMMessage[] => {
-    return trimContextMessages(fullMessages, 8, 4500);
+    return trimContextMessages(fullMessages, 8, 4000);
   };
 
   let activeProvider = config.provider;
@@ -1020,7 +1042,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
   const defaultModels: Record<ProviderName, string> = {
     gemini: 'gemini-2.5-flash',
     groq: 'llama-3.3-70b-versatile',
-    cerebras: 'llama3.3-70b',
+    cerebras: 'llama-3.3-70b',
     sambanova: 'Meta-Llama-3.3-70B-Instruct',
     openrouter: 'openai/gpt-4.1-mini',
     cohere: 'command-r-plus',

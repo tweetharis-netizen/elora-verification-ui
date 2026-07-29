@@ -532,6 +532,22 @@ INTERACTIVITY RULES:
       resetGame();
     });
     Create a single shared AudioContext at the top of your script (not per-sound) and reuse it.
+
+12. UNIFIED TOUCH & POINTER EVENTS:
+    Always use modern HTML5 Pointer Events (\`pointerdown\`, \`pointermove\`, \`pointerup\`) instead
+    of legacy \`mousedown\`/\`touchstart\` or \`mousemove\`/\`touchmove\` listener pairs.
+    This guarantees games, sliders, and interactive controls work identically across desktop mice,
+    trackpads, touchscreens, and mobile devices without duplicate event handling or missing inputs.
+    Example — replace this:
+      canvas.addEventListener('mousedown', onStart);
+      canvas.addEventListener('touchstart', onStart);
+    With this single unified listener:
+      canvas.addEventListener('pointerdown', onStart);
+      canvas.addEventListener('pointermove', onMove);
+      canvas.addEventListener('pointerup', onEnd);
+      canvas.addEventListener('pointercancel', onEnd);
+    For drag operations, call \`canvas.setPointerCapture(event.pointerId)\` on \`pointerdown\`
+    to ensure \`pointermove\` events continue firing even when the pointer leaves the element.
 </Interactive_Artifact_Canvas_Directive>\n`;
 
   try {

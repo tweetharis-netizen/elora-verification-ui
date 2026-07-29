@@ -422,6 +422,32 @@ const normalizeMessages = (messages: LLMMessage[]): LLMMessage[] => {
     }));
 };
 
+/**
+ * Sliding Window Context Trimmer:
+ * Preserves all System Prompts (instructions, Arcade directives, persona prefix).
+ * Caps chat history (user/assistant turns) to max 8 messages (or ~3,500 estimated tokens max).
+ * Prevents 413 Payload Too Large and Groq 6,000 TPM limit crashes during extended sessions.
+ */
+export function trimContextMessages(
+  messages: LLMMessage[],
+  maxHistoryMessages: number = 8,
+  maxEstimatedTokens: number = 3500
+): LLMMessage[] {
+  const systemMsgs = messages.filter((m) => m.role === 'system');
+  const nonSystemMsgs = messages.filter((m) => m.role !== 'system');
+
+  const estimateTokens = (msgs: LLMMessage[]): number =>
+    msgs.reduce((sum, m) => sum + Math.ceil((m.content || '').length / 4), 0);
+
+  let trimmedHistory = nonSystemMsgs.slice(-maxHistoryMessages);
+
+  while (trimmedHistory.length > 2 && estimateTokens(trimmedHistory) > maxEstimatedTokens) {
+    trimmedHistory.shift();
+  }
+
+  return [...systemMsgs, ...trimmedHistory];
+};
+
 const parseUserProfile = (context: Record<string, unknown> | undefined): UserProfile | undefined => {
   if (!context || !isRecord(context.userProfile)) {
     return undefined;
@@ -921,14 +947,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
   }
 
   const getMessagesForProvider = (provider: ProviderName): LLMMessage[] => {
-    if (provider === 'groq' && ['student_chat', 'teacher_chat', 'parent_chat'].includes(useCase)) {
-      const systemMsgs = fullMessages.filter(m => m.role === 'system');
-      const conversationMsgs = fullMessages.filter(m => m.role !== 'system');
-      if (conversationMsgs.length > 10) {
-        return [...systemMsgs, ...conversationMsgs.slice(-10)];
-      }
-    }
-    return fullMessages;
+    return trimContextMessages(fullMessages, 8, 3500);
   };
 
   let activeProvider = config.provider;
@@ -949,7 +968,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
   const defaultModels: Record<ProviderName, string> = {
     gemini: 'gemini-2.5-flash',
     groq: 'llama-3.3-70b-versatile',
-    cerebras: 'llama-3.3-70b',
+    cerebras: 'llama3.3-70b',
     sambanova: 'Meta-Llama-3.3-70B-Instruct',
     openrouter: 'openai/gpt-4.1-mini',
     cohere: 'command-r-plus',

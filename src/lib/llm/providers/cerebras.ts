@@ -29,9 +29,18 @@ const readOpenAIContent = (payload: any): string => {
   return '';
 };
 
+const normalizeCerebrasModel = (modelInput?: string): string => {
+  if (!modelInput) return 'llama3.3-70b';
+  const clean = modelInput.trim().toLowerCase();
+  if (clean.includes('8b')) return 'llama3.1-8b';
+  if (clean.includes('70b') || clean.includes('llama3.3') || clean.includes('llama-3.3')) return 'llama3.3-70b';
+  return 'llama3.3-70b';
+};
+
 export async function callCerebras(args: ProviderCallArgs): Promise<LLMResponse> {
   const apiKey = readCerebrasKey();
   const isStreaming = !!args.onChunk;
+  const model = normalizeCerebrasModel(args.model);
 
   const response = await fetch(CEREBRAS_URL, {
     method: 'POST',
@@ -40,7 +49,7 @@ export async function callCerebras(args: ProviderCallArgs): Promise<LLMResponse>
       Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: args.model || 'llama3.3-70b',
+      model,
       messages: args.messages.map((message) => ({
         role: message.role,
         content: message.content,

@@ -292,7 +292,7 @@ const callReviewer = async ({
     openrouter: process.env.ELORA_REVIEW_MODEL_OPENROUTER?.trim() || 'openai/gpt-4.1-mini',
     gemini: process.env.ELORA_REVIEW_MODEL_GEMINI?.trim() || 'gemini-2.5-flash',
     mock: 'mock-model',
-    cerebras: process.env.ELORA_REVIEW_MODEL_CEREBRAS?.trim() || 'llama-3.3-70b',
+    cerebras: process.env.ELORA_REVIEW_MODEL_CEREBRAS?.trim() || 'llama3.3-70b',
     sambanova: process.env.ELORA_REVIEW_MODEL_SAMBANOVA?.trim() || 'Meta-Llama-3.3-70B-Instruct',
   };
 

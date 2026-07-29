@@ -47,6 +47,12 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
     const displayCode = versions.find(v => v.id === activeVersionId)?.code || code;
 
     useEffect(() => {
+        if (!isStreaming && !isBuilding) {
+            setIsAssembling(false);
+        }
+    }, [isStreaming, isBuilding]);
+
+    useEffect(() => {
         const handleMessage = (event: MessageEvent) => {
             if (event.data?.source !== 'elora-canvas') return;
             const { type, payload } = event.data;
@@ -88,44 +94,23 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
         // Code is structurally complete — clear skeleton and commit to iframe
         setIsAssembling(false);
 
-        const html = `
-<!DOCTYPE html>
-<html lang="en">
+        const safeSrcDoc = displayCode.includes('<html') 
+            ? displayCode 
+            : `<!DOCTYPE html>
+<html>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Artifact Simulation</title>
-    <script>
-        window.Elora = {
-            sendEvent: (type, payload) => {
-                window.parent.postMessage({ source: 'elora-canvas', type, payload }, '*');
-            }
-        };
-        window.onerror = function(msg, url, line) {
-            window.parent.postMessage({ source: 'elora-canvas', type: 'CANVAS_ERROR', payload: { msg, line } }, '*');
-            console.warn("Canvas App Notice:", msg);
-            return true;
-        };
-        window.addEventListener('unhandledrejection', function(event) {
-            window.parent.postMessage({ source: 'elora-canvas', type: 'CANVAS_ERROR', payload: { msg: event.reason } }, '*');
-        });
-    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        body { font-family: 'Inter', sans-serif; margin: 0; padding: 0; }
+        body { margin: 0; padding: 1rem; background-color: #0f172a; color: #f8fafc; font-family: system-ui, sans-serif; min-height: 100vh; overflow-x: hidden; }
     </style>
 </head>
 <body>
     ${displayCode}
-    <script>
-        lucide.createIcons();
-    </script>
 </body>
 </html>`;
-        setSrcDoc(html);
+        setSrcDoc(safeSrcDoc);
     }, [displayCode, isBuilding, isStreaming]);
 
     if (!isOpen) return null;
@@ -237,8 +222,9 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
                     <div className="w-px h-4 bg-slate-200 mx-1"></div>
                     <button
                         onClick={onClose}
-                        className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                        className="p-1.5 text-slate-400 hover:text-slate-100 hover:bg-slate-800 rounded-lg transition-colors ml-2 flex items-center justify-center"
                         title="Close Canvas"
+                        aria-label="Close Canvas"
                     >
                         <X className="w-5 h-5" />
                     </button>

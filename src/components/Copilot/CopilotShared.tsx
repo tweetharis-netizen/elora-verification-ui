@@ -1249,6 +1249,18 @@ export const CopilotMessageBubble = memo(({
                                         .replace(/```(?:artifact|html)[^\n]*/gi, '') // catch unclosed fences mid-stream
                                         .trim();
 
+                                    // 1. Strip common code-introduction preambles
+                                    finalCleanContent = finalCleanContent.replace(
+                                      /(?:Here(?:'s| is)|Below is|I've created|This is)[\s\S]*?(?:implementation|simulation|game|artifact|code|version)[\s\S]*?:\s*/gi,
+                                      ''
+                                    );
+
+                                    // 2. Strip orphan "artifact" keywords or trailing/leading code label lines
+                                    finalCleanContent = finalCleanContent
+                                      .replace(/^\s*artifact\s*$/gim, '')
+                                      .replace(/```(?:artifact|html|javascript|css)?/gi, '')
+                                      .trim();
+
                                     // Check for un-fenced HTML/JS artifacts (e.g. LLM outputs <script> or <canvas> directly without backticks)
                                     const hasFencedArtifact = !!extractedArtifactCode;
                                     const containsRawWebCode = /<script[\s\S]*?>[\s\S]*?<\/script>/i.test(cleanContent) || 
@@ -1262,6 +1274,11 @@ export const CopilotMessageBubble = memo(({
                                             // Strip the un-fenced HTML/JS completely from the chat bubble
                                             finalCleanContent = cleanContent.substring(0, codeMatch.index).trim();
                                         }
+                                    }
+
+                                    // 3. Failsafe Card Fallback: if only punctuation/whitespace remains
+                                    if (/^[\s:;.,!\-]*$/.test(finalCleanContent)) {
+                                        finalCleanContent = "";
                                     }
 
                                     // Propagate extracted artifact to canvas context

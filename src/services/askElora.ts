@@ -427,6 +427,11 @@ PIVOT STRATEGY (when a trigger fires):
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 CRITICAL ARTIFACT OUTPUT FORMAT (NON-NEGOTIABLE):
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CONVERSATIONAL PREAMBLE RULES:
+- Do NOT write meta-introductory phrases introducing the code (e.g., NEVER say "Here's a basic implementation of...", "Below is the HTML code...", or "Here is the code:").
+- Do NOT output the standalone word 'artifact' as text in your message.
+- Keep conversational text strictly focused on a brief 1-2 sentence educational overview of how the user can interact with the visual tool, followed immediately by the ```artifact block.
+
 STRICT CODE FENCING MANDATE:
 - YOU MUST ALWAYS WRAP ALL HTML, CSS, AND JAVASCRIPT INSIDE TRIPLE BACKTICKS WITH THE WORD 'artifact':
   \`\`\`artifact

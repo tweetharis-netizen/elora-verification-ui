@@ -38,10 +38,10 @@ import { sendCopilotFeedback } from '../../lib/api/eloraCopilotClient';
 import { useAnalytics } from '../../hooks/useAnalytics';
 import { useDemoTelemetry } from '../../contexts/DemoTelemetryContext';
 import { getRoleSidebarTheme, type RoleSidebarTheme, type EloraRole } from '../../lib/roleTheme';
-import type { 
-    CopilotFeedbackReason, 
-    CopilotFeedbackRating, 
-    UseCase, 
+import type {
+    CopilotFeedbackReason,
+    CopilotFeedbackRating,
+    UseCase,
     UserRole,
     CopilotFileAttachment,
     HomeAction
@@ -70,7 +70,7 @@ export function useArtifactState() {
     const [isBuilding, setIsBuilding] = useState(false);
     const [versions, setVersions] = useState<Array<{ id: number, code: string, timestamp: number }>>([]);
     const [activeVersionId, setActiveVersionId] = useState<number>(1);
-    
+
     useEffect(() => {
         if (activeArtifact && !isBuilding) {
             setVersions(prev => {
@@ -238,10 +238,10 @@ export const CopilotPrivacyNote: React.FC<{
     }
 
     return (
-    <div className="w-full flex items-start gap-2 px-4 py-2 rounded-lg bg-slate-50 dark:bg-[var(--elora-surface-alt)] border border-slate-100 dark:border-[var(--elora-border-subtle)] text-[11px] leading-relaxed text-slate-500 dark:text-[var(--elora-text-muted)] transition-colors duration-500">
-        <Sparkles size={12} className="shrink-0 mt-0.5" style={{ color: themeColor }} />
-        <span>{note}</span>
-    </div>
+        <div className="w-full flex items-start gap-2 px-4 py-2 rounded-lg bg-slate-50 dark:bg-[var(--elora-surface-alt)] border border-slate-100 dark:border-[var(--elora-border-subtle)] text-[11px] leading-relaxed text-slate-500 dark:text-[var(--elora-text-muted)] transition-colors duration-500">
+            <Sparkles size={12} className="shrink-0 mt-0.5" style={{ color: themeColor }} />
+            <span>{note}</span>
+        </div>
     );
 });
 
@@ -252,7 +252,7 @@ export const CopilotContextBar: React.FC<{
     if (!sources || sources.length === 0) return null;
     return (
         <div className="flex flex-wrap gap-2 items-center mb-3">
-            {sources.slice(0,6).map((s) => (
+            {sources.slice(0, 6).map((s) => (
                 <div key={s.id} className="text-[12px] px-3 py-1 rounded-full bg-white dark:bg-[var(--elora-surface-main)] border border-slate-100 dark:border-[var(--elora-border-subtle)] shadow-sm dark:shadow-md text-slate-600 dark:text-[var(--elora-text-muted)] transition-colors duration-500">
                     <strong className="mr-1 text-slate-700 dark:text-[var(--elora-text-strong)]">{s.type ? `${s.type}:` : ''}</strong>
                     <span className="truncate max-w-[160px]">{s.label}</span>
@@ -505,7 +505,7 @@ const CitationPopover: React.FC<{ citation: Citation; index: number; children: R
 /** Home Action Card component for parent copilot - displays time-bound home activities */
 export const HomeActionCard: React.FC<{ actions: HomeAction[] }> = React.memo(({ actions }) => {
     if (!actions || actions.length === 0) return null;
-    
+
     return (
         <div className="mt-6 p-4 bg-gradient-to-r from-blue-50 to-cyan-50 border border-blue-200 rounded-lg">
             <div className="flex items-center mb-3">
@@ -628,15 +628,15 @@ export const ThreadSkeleton: React.FC = React.memo(() => (
  * A premium divider with a label used to expand/collapse long history.
  * Used in both the sidebar (Archive) and message threads.
  */
-export const HistoryDivider: React.FC<{ 
-    onClick: () => void; 
-    isExpanded: boolean; 
+export const HistoryDivider: React.FC<{
+    onClick: () => void;
+    isExpanded: boolean;
     label?: string;
     expandLabel?: string;
     collapseLabel?: string;
-}> = React.memo(({ 
-    onClick, 
-    isExpanded, 
+}> = React.memo(({
+    onClick,
+    isExpanded,
     expandLabel = "View Full History",
     collapseLabel = "Collapse History"
 }) => {
@@ -704,26 +704,26 @@ export const getPronoun = (gender: 'male' | 'female' | 'non-binary') => {
 export const buildUnifiedGreeting = (userName?: string): string => {
     const hour = new Date().getHours();
     let greeting = 'hi there';
-    
+
     if (hour >= 5 && hour < 12) greeting = 'good morning';
     else if (hour >= 12 && hour < 17) greeting = 'good afternoon';
     else if (hour >= 17 && hour < 21) greeting = 'good evening';
-    
+
     const prefix = "Oh, ";
-    
+
     if (!userName) return `${prefix}${greeting}`;
-    
+
     const parts = userName.trim().split(/\s+/);
     if (parts.length === 0) return `${prefix}${greeting}`;
-    
+
     const titles = ['Mr.', 'Ms.', 'Mrs.', 'Dr.', 'Prof.', 'Mdm.', 'Mr', 'Ms', 'Mrs', 'Dr'];
-    
+
     // Extract first name (skip titles)
     if (parts.length >= 2 && titles.some(t => parts[0].toLowerCase() === t.toLowerCase())) {
         // Return full name if it has a title
         return `${prefix}${greeting}, ${userName.trim()}`;
     }
-    
+
     // Return just the first name if no title
     return `${prefix}${greeting}, ${parts[0]}`;
 };
@@ -741,7 +741,7 @@ export const CopilotLayoutShell: React.FC<CopilotLayoutShellProps> = React.memo(
             </section>
         </div>
     );
-    });
+});
 
 
 // --- Shared Components ---
@@ -786,251 +786,250 @@ export const CopilotLayout: React.FC<{
     sidebarClassName,
     chatAreaClassName
 }) => {
-        const roleKey = role.toLowerCase() as EloraRole;
-        const sidebarTheme = getRoleSidebarTheme(roleKey);
-        const parentDashboardPath = isDemo ? '/parent/demo' : '/parent/dashboard';
+    const roleKey = role.toLowerCase() as EloraRole;
+    const sidebarTheme = getRoleSidebarTheme(roleKey);
+    const parentDashboardPath = isDemo ? '/parent/demo' : '/parent/dashboard';
     const shouldUseViewportLock = !hidePrimarySidebar && lockToViewportHeight;
-        // NavItem component inside CopilotLayout (mostly for sidebar)
-        const NavItem = ({ icon, label, active = false, onClick, collapsed }: { icon: any, label: string, active?: boolean, onClick?: () => void, collapsed: boolean }) => {
-            const activeClasses = `${sidebarTheme.navActiveBg} ${sidebarTheme.navActiveText}`;
-            const inactiveClasses = `${sidebarTheme.navInactiveText} ${sidebarTheme.navHoverBg} ${sidebarTheme.navHoverText}`;
-            return (
-                <a
-                    onClick={(e) => { e.preventDefault(); onClick?.(); }}
-                    href="#"
-                    className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all group relative ${active ? activeClasses : inactiveClasses} ${collapsed ? 'justify-center focus:outline-none' : ''}`}
-                    title={collapsed ? label : undefined}
-                >
-                    {/* Active Vertical Accent Bar */}
-                    {active && (
-                        <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[2px] h-6 bg-white/85 rounded-r-full shadow-[0_0_8px_rgba(255,255,255,0.35)]" />
-                    )}
-                    
-                    <div className="shrink-0 flex items-center justify-center transition-transform group-hover:scale-110">
-                        {icon}
-                    </div>
-                    {!collapsed && <span className="whitespace-nowrap tracking-tight">{label}</span>}
-                </a>
-            );
-        };
-
+    // NavItem component inside CopilotLayout (mostly for sidebar)
+    const NavItem = ({ icon, label, active = false, onClick, collapsed }: { icon: any, label: string, active?: boolean, onClick?: () => void, collapsed: boolean }) => {
+        const activeClasses = `${sidebarTheme.navActiveBg} ${sidebarTheme.navActiveText}`;
+        const inactiveClasses = `${sidebarTheme.navInactiveText} ${sidebarTheme.navHoverBg} ${sidebarTheme.navHoverText}`;
         return (
-            <div
-                className={`flex flex-col bg-[#FDFBF5] dark:bg-[var(--elora-bg)] font-sans text-slate-900 dark:text-[var(--elora-text-strong)] overflow-hidden transition-colors duration-500 ${hidePrimarySidebar ? 'h-full min-h-0' : shouldUseViewportLock ? 'h-screen min-h-screen' : 'h-[calc(100vh-4rem)] h-[calc(100dvh-4rem)] min-h-0'}`}
-                style={shouldUseViewportLock ? { minHeight: '100dvh' } : undefined}
+            <a
+                onClick={(e) => { e.preventDefault(); onClick?.(); }}
+                href="#"
+                className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all group relative ${active ? activeClasses : inactiveClasses} ${collapsed ? 'justify-center focus:outline-none' : ''}`}
+                title={collapsed ? label : undefined}
             >
-                {isDemo && (
-                    <>
-                        {demoBanner}
-                        {demoRoleSwitcher}
-                    </>
+                {/* Active Vertical Accent Bar */}
+                {active && (
+                    <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[2px] h-6 bg-white/85 rounded-r-full shadow-[0_0_8px_rgba(255,255,255,0.35)]" />
                 )}
 
-                <div className="flex flex-1 overflow-hidden relative min-h-0">
-                    {/* --- Sidebar --- */}
-                    {!hidePrimarySidebar && <aside
-                        className={`relative inset-y-0 left-0 z-40 flex flex-col overflow-visible transition-[width,transform,background-color,color] duration-200 ease-out 
+                <div className="shrink-0 flex items-center justify-center transition-transform group-hover:scale-110">
+                    {icon}
+                </div>
+                {!collapsed && <span className="whitespace-nowrap tracking-tight">{label}</span>}
+            </a>
+        );
+    };
+
+    return (
+        <div
+            className={`flex flex-col bg-[#FDFBF5] dark:bg-[var(--elora-bg)] font-sans text-slate-900 dark:text-[var(--elora-text-strong)] overflow-hidden transition-colors duration-500 ${hidePrimarySidebar ? 'h-full min-h-0' : shouldUseViewportLock ? 'h-screen min-h-screen' : 'h-[calc(100vh-4rem)] h-[calc(100dvh-4rem)] min-h-0'}`}
+            style={shouldUseViewportLock ? { minHeight: '100dvh' } : undefined}
+        >
+            {isDemo && (
+                <>
+                    {demoBanner}
+                    {demoRoleSwitcher}
+                </>
+            )}
+
+            <div className="flex flex-1 overflow-hidden relative min-h-0">
+                {/* --- Sidebar --- */}
+                {!hidePrimarySidebar && <aside
+                    className={`relative inset-y-0 left-0 z-40 flex flex-col overflow-visible transition-[width,transform,background-color,color] duration-200 ease-out 
                         ${isSidebarOpen ? 'w-64' : 'w-20'} 
                         ${sidebarTheme.asideBg} shadow-2xl shadow-slate-900/20
                         md:sticky md:top-0 md:h-screen md:translate-x-0 
                         ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
                         ${sidebarTheme.text}
                     `}
+                >
+                    <div className={`h-16 flex items-center border-b ${sidebarTheme.headerBorder} px-8 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
+                        <Link to="/" className="flex items-center text-white/90 hover:text-white transition-colors overflow-hidden shrink-0">
+                            <EloraLogo className="w-10 h-10 text-current drop-shadow-sm transition-transform hover:scale-105" withWordmark={isSidebarOpen} />
+                        </Link>
+                    </div>
+
+                    <button
+                        onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                        className="absolute right-[-12px] top-1/2 z-20 hidden h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--elora-border-subtle)] bg-[var(--elora-surface-main)] text-[var(--elora-text-muted)] shadow-[0_6px_20px_rgba(15,23,42,0.10)] transition-all duration-200 ease-out hover:scale-105 hover:-translate-y-1/2 hover:border-[var(--elora-border-subtle)] hover:text-[var(--elora-text-strong)] hover:shadow-md md:flex"
+                        title={isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+                        aria-expanded={isSidebarOpen}
+                        aria-label={isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
                     >
-                        <div className={`h-16 flex items-center border-b ${sidebarTheme.headerBorder} px-8 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
-                            <Link to="/" className="flex items-center text-white/90 hover:text-white transition-colors overflow-hidden shrink-0">
-                                <EloraLogo className="w-10 h-10 text-current drop-shadow-sm transition-transform hover:scale-105" withWordmark={isSidebarOpen} />
-                            </Link>
-                        </div>
+                        {isSidebarOpen ? <ChevronLeft size={15} /> : <ChevronRight size={15} />}
+                    </button>
 
-                        <button
-                            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-                            className="absolute right-[-12px] top-1/2 z-20 hidden h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--elora-border-subtle)] bg-[var(--elora-surface-main)] text-[var(--elora-text-muted)] shadow-[0_6px_20px_rgba(15,23,42,0.10)] transition-all duration-200 ease-out hover:scale-105 hover:-translate-y-1/2 hover:border-[var(--elora-border-subtle)] hover:text-[var(--elora-text-strong)] hover:shadow-md md:flex"
-                            title={isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-                            aria-expanded={isSidebarOpen}
-                            aria-label={isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-                        >
-                            {isSidebarOpen ? <ChevronLeft size={15} /> : <ChevronRight size={15} />}
-                        </button>
+                    <nav className="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto no-scrollbar">
+                        <NavItem
+                            icon={<LayoutDashboard size={20} />}
+                            label={role === 'Teacher' ? "Dashboard" : "Overview"}
+                            onClick={() => {
+                                if (isDemo) {
+                                    if (role === 'Teacher') navigate('/teacher/demo');
+                                    else if (role === 'Parent') navigate('/parent/demo');
+                                    else navigate('/student/demo');
+                                } else {
+                                    if (role === 'Teacher') navigate('/teacher/dashboard');
+                                    else if (role === 'Parent') navigate('/parent/dashboard');
+                                    else navigate('/student/dashboard');
+                                }
+                            }}
+                            collapsed={!isSidebarOpen}
+                        />
 
-                        <nav className="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto no-scrollbar">
+                        {role === 'Teacher' && (
                             <NavItem
-                                icon={<LayoutDashboard size={20} />}
-                                label={role === 'Teacher' ? "Dashboard" : "Overview"}
+                                icon={<BookOpen size={20} />}
+                                label="My Classes"
                                 onClick={() => {
                                     if (isDemo) {
-                                        if (role === 'Teacher') navigate('/teacher/demo');
-                                        else if (role === 'Parent') navigate('/parent/demo');
-                                        else navigate('/student/demo');
+                                        navigate('/teacher/demo/classes');
                                     } else {
-                                        if (role === 'Teacher') navigate('/teacher/dashboard');
-                                        else if (role === 'Parent') navigate('/parent/dashboard');
-                                        else navigate('/student/dashboard');
+                                        navigate('/teacher/classes');
                                     }
                                 }}
                                 collapsed={!isSidebarOpen}
                             />
+                        )}
 
-                            {role === 'Teacher' && (
-                                <NavItem
-                                    icon={<BookOpen size={20} />}
-                                    label="My Classes"
-                                    onClick={() => {
-                                        if (isDemo) {
-                                            navigate('/teacher/demo/classes');
-                                        } else {
-                                            navigate('/teacher/classes');
-                                        }
-                                    }}
-                                    collapsed={!isSidebarOpen}
-                                />
-                            )}
+                        {role === 'Teacher' && (
+                            <NavItem
+                                icon={<FileText size={20} />}
+                                label="Assignments"
+                                onClick={() => {
+                                    if (isDemo) {
+                                        navigate('/teacher/demo/assignments');
+                                    } else {
+                                        navigate('/teacher/assignments');
+                                    }
+                                }}
+                                collapsed={!isSidebarOpen}
+                            />
+                        )}
 
-                            {role === 'Teacher' && (
+                        {role === 'Student' && (
+                            <NavItem
+                                icon={<BookOpen size={20} />}
+                                label="My Classes"
+                                onClick={() => {
+                                    if (isDemo) {
+                                        navigate('/student/demo/classes');
+                                    } else {
+                                        navigate('/student/classes');
+                                    }
+                                }}
+                                collapsed={!isSidebarOpen}
+                            />
+                        )}
+
+                        <NavItem
+                            icon={<Sparkles size={20} />}
+                            label="Copilot"
+                            active={true}
+                            onClick={() => { }}
+                            collapsed={!isSidebarOpen}
+                        />
+
+                        {role === 'Teacher' && (
+                            <NavItem
+                                icon={<Gamepad2 size={20} />}
+                                label="Practice & quizzes"
+                                onClick={() => {
+                                    navigate(`${isDemo ? '/teacher/demo' : '/teacher/dashboard'}#practice`);
+                                }}
+                                collapsed={!isSidebarOpen}
+                            />
+                        )}
+
+                        {role === 'Student' && (
+                            <NavItem
+                                icon={<Gamepad2 size={20} />}
+                                label="Practice & Quizzes"
+                                onClick={() => {
+                                    navigate(`${isDemo ? '/student/demo' : '/student/dashboard'}#practice`);
+                                }}
+                                collapsed={!isSidebarOpen}
+                            />
+                        )}
+
+                        {role === 'Student' && (
+                            <>
                                 <NavItem
                                     icon={<FileText size={20} />}
                                     label="Assignments"
-                                    onClick={() => {
-                                        if (isDemo) {
-                                            navigate('/teacher/demo/assignments');
-                                        } else {
-                                            navigate('/teacher/assignments');
-                                        }
-                                    }}
                                     collapsed={!isSidebarOpen}
+                                    onClick={() => navigate(isDemo ? '/student/demo/assignments' : '/student/assignments')}
                                 />
-                            )}
-
-                            {role === 'Student' && (
                                 <NavItem
-                                    icon={<BookOpen size={20} />}
-                                    label="My Classes"
-                                    onClick={() => {
-                                        if (isDemo) {
-                                            navigate('/student/demo/classes');
-                                        } else {
-                                            navigate('/student/classes');
-                                        }
-                                    }}
+                                    icon={<TrendingUp size={20} />}
+                                    label="Reports"
                                     collapsed={!isSidebarOpen}
+                                    onClick={() => navigate(isDemo ? '/student/demo#reports' : '/student/dashboard#reports')}
                                 />
-                            )}
+                            </>
+                        )}
 
+                        {role === 'Teacher' && (
                             <NavItem
-                                icon={<Sparkles size={20} />}
-                                label="Copilot"
-                                active={true}
-                                onClick={() => { }}
+                                icon={<TrendingUp size={20} />}
+                                label="Reports"
                                 collapsed={!isSidebarOpen}
+                                onClick={() => navigate(`${isDemo ? '/teacher/demo' : '/teacher/dashboard'}#reports`)}
                             />
+                        )}
 
-                            {role === 'Teacher' && (
-                                <NavItem
-                                    icon={<Gamepad2 size={20} />}
-                                    label="Practice & quizzes"
-                                    onClick={() => {
-                                        navigate(`${isDemo ? '/teacher/demo' : '/teacher/dashboard'}#practice`);
-                                    }}
-                                    collapsed={!isSidebarOpen}
-                                />
-                            )}
+                        {role === 'Parent' && <NavItem icon={<Users size={20} />} label="Children" collapsed={!isSidebarOpen} onClick={() => navigate(`${parentDashboardPath}#children`)} />}
+                        {role === 'Parent' && <NavItem icon={<BarChart2 size={20} />} label="Progress & Reports" collapsed={!isSidebarOpen} onClick={() => navigate(`${parentDashboardPath}#progress`)} />}
+                        {role === 'Parent' && <NavItem icon={<FileText size={20} />} label="Assignments & Quizzes" collapsed={!isSidebarOpen} onClick={() => navigate(`${parentDashboardPath}#assignments`)} />}
+                        {role === 'Parent' && <NavItem icon={<MessageSquare size={20} />} label="Messages" collapsed={!isSidebarOpen} onClick={() => navigate(`${parentDashboardPath}#messages`)} />}
+                    </nav>
 
-                            {role === 'Student' && (
-                                <NavItem
-                                    icon={<Gamepad2 size={20} />}
-                                    label="Practice & Quizzes"
-                                    onClick={() => {
-                                        navigate(`${isDemo ? '/student/demo' : '/student/dashboard'}#practice`);
-                                    }}
-                                    collapsed={!isSidebarOpen}
-                                />
-                            )}
-
-                            {role === 'Student' && (
-                                <>
-                                    <NavItem 
-                                        icon={<FileText size={20} />} 
-                                        label="Assignments" 
-                                        collapsed={!isSidebarOpen} 
-                                        onClick={() => navigate(isDemo ? '/student/demo/assignments' : '/student/assignments')}
-                                    />
-                                    <NavItem 
-                                        icon={<TrendingUp size={20} />} 
-                                        label="Reports" 
-                                        collapsed={!isSidebarOpen} 
-                                        onClick={() => navigate(isDemo ? '/student/demo#reports' : '/student/dashboard#reports')}
-                                    />
-                                </>
-                            )}
-
-                            {role === 'Teacher' && (
-                                <NavItem 
-                                    icon={<TrendingUp size={20} />} 
-                                    label="Reports" 
-                                    collapsed={!isSidebarOpen} 
-                                    onClick={() => navigate(`${isDemo ? '/teacher/demo' : '/teacher/dashboard'}#reports`)}
-                                />
-                            )}
-
-                            {role === 'Parent' && <NavItem icon={<Users size={20} />} label="Children" collapsed={!isSidebarOpen} onClick={() => navigate(`${parentDashboardPath}#children`)} />}
-                            {role === 'Parent' && <NavItem icon={<BarChart2 size={20} />} label="Progress & Reports" collapsed={!isSidebarOpen} onClick={() => navigate(`${parentDashboardPath}#progress`)} />}
-                            {role === 'Parent' && <NavItem icon={<FileText size={20} />} label="Assignments & Quizzes" collapsed={!isSidebarOpen} onClick={() => navigate(`${parentDashboardPath}#assignments`)} />}
-                            {role === 'Parent' && <NavItem icon={<MessageSquare size={20} />} label="Messages" collapsed={!isSidebarOpen} onClick={() => navigate(`${parentDashboardPath}#messages`)} />}
-                        </nav>
-
-                        <div className={`p-4 border-t ${sidebarTheme.footerBorder} space-y-1.5`}>
-                            <NavItem
-                                icon={<Settings size={20} />}
-                                label="Settings"
-                                active={window.location.pathname.includes('/settings')}
-                                onClick={() => {
-                                    if (isDemo) {
-                                        if (role === 'Teacher') navigate('/teacher/demo/settings');
-                                        else if (role === 'Parent') navigate('/parent/demo/settings');
-                                        else navigate('/student/demo/settings');
-                                    } else {
-                                        if (role === 'Teacher') navigate('/teacher/settings');
-                                        else if (role === 'Parent') navigate('/parent/settings');
-                                        else navigate('/student/settings');
-                                    }
-                                }}
-                                collapsed={!isSidebarOpen}
-                            />
-                            <button
-                                onClick={logout}
-                                className={`flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors ${
-                                    role === 'Parent' ? 'text-slate-600 hover:bg-orange-50 hover:text-orange-600' :
+                    <div className={`p-4 border-t ${sidebarTheme.footerBorder} space-y-1.5`}>
+                        <NavItem
+                            icon={<Settings size={20} />}
+                            label="Settings"
+                            active={window.location.pathname.includes('/settings')}
+                            onClick={() => {
+                                if (isDemo) {
+                                    if (role === 'Teacher') navigate('/teacher/demo/settings');
+                                    else if (role === 'Parent') navigate('/parent/demo/settings');
+                                    else navigate('/student/demo/settings');
+                                } else {
+                                    if (role === 'Teacher') navigate('/teacher/settings');
+                                    else if (role === 'Parent') navigate('/parent/settings');
+                                    else navigate('/student/settings');
+                                }
+                            }}
+                            collapsed={!isSidebarOpen}
+                        />
+                        <button
+                            onClick={logout}
+                            className={`flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors ${role === 'Parent' ? 'text-slate-600 hover:bg-orange-50 hover:text-orange-600' :
                                     role === 'Teacher' ? 'text-slate-600 hover:bg-teal-50 hover:text-teal-600' :
-                                    'text-slate-600 hover:bg-[#F5EEFF] hover:text-[#68507B]'
+                                        'text-slate-600 hover:bg-[#F5EEFF] hover:text-[#68507B]'
                                 } ${!isSidebarOpen ? 'justify-center' : ''}`}
-                                title={!isSidebarOpen ? "Sign out" : undefined}
-                            >
-                                <LogOut size={20} className="shrink-0" />
-                                {isSidebarOpen && <span className="whitespace-nowrap">Sign out</span>}
-                            </button>
-                        </div>
-                    </aside>}
+                            title={!isSidebarOpen ? "Sign out" : undefined}
+                        >
+                            <LogOut size={20} className="shrink-0" />
+                            {isSidebarOpen && <span className="whitespace-nowrap">Sign out</span>}
+                        </button>
+                    </div>
+                </aside>}
 
-                    {/* --- Main Content Area --- */}
-                    <div className="flex-1 flex justify-center bg-[#F8FAFC] dark:bg-[var(--elora-chat-canvas)] min-h-0 relative overflow-hidden transition-colors duration-500">
-                        <div className={`flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden w-full ${contentMaxWidth || ''}`}>
-                            {/* Left Column (Context Sidebar - "Library") */}
-                            {!hideContextSidebar && (
-                                <div className={sidebarClassName || "hidden md:flex w-[300px] sidebar-editorial flex-col shrink-0 overflow-hidden"}>
-                                    {sidebar}
-                                </div>
-                            )}
-
-                            {/* Right Column (Chat Area) */}
-                            <div className={chatAreaClassName || "flex-1 flex flex-col relative min-w-0 min-h-0 overflow-hidden transition-all duration-500"}>
-                                {children}
+                {/* --- Main Content Area --- */}
+                <div className="flex-1 flex justify-center bg-[#F8FAFC] dark:bg-[var(--elora-chat-canvas)] min-h-0 relative overflow-hidden transition-colors duration-500">
+                    <div className={`flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden w-full ${contentMaxWidth || ''}`}>
+                        {/* Left Column (Context Sidebar - "Library") */}
+                        {!hideContextSidebar && (
+                            <div className={sidebarClassName || "hidden md:flex w-[300px] sidebar-editorial flex-col shrink-0 overflow-hidden"}>
+                                {sidebar}
                             </div>
+                        )}
+
+                        {/* Right Column (Chat Area) */}
+                        <div className={chatAreaClassName || "flex-1 flex flex-col relative min-w-0 min-h-0 overflow-hidden transition-all duration-500"}>
+                            {children}
                         </div>
                     </div>
                 </div>
             </div>
-        );
-    });
+        </div>
+    );
+});
 
 /**
  * Mobile Header with Copilot branding
@@ -1165,365 +1164,357 @@ export const CopilotMessageBubble = memo(({
     /** True when this is the last assistant message — triggers fallback suggestion chips */
     isLastAssistantMessage?: boolean;
 }) => {
-        const { submitFeedback } = useAnalytics();
-        const [feedbackGiven, setFeedbackGiven] = useState<'up' | 'down' | null>(null);
-        void showFeedback;
-        const artifactCtx = React.useContext(ArtifactContext);
+    const { submitFeedback } = useAnalytics();
+    const [feedbackGiven, setFeedbackGiven] = useState<'up' | 'down' | null>(null);
+    void showFeedback;
+    const artifactCtx = React.useContext(ArtifactContext);
 
-        const isStreaming = 
-            (message as any).isStreaming === true || 
-            (message.metadata as any)?.isStreaming === true ||
-            (message as any).isGenerating === true ||
-            ((message as any).isComplete === false) ||
-            (isLastAssistantMessage && !message.suggestions && (message as any).isComplete !== true);
+    const isStreaming =
+        (message as any).isStreaming === true ||
+        (message.metadata as any)?.isStreaming === true ||
+        (message as any).isGenerating === true ||
+        ((message as any).isComplete === false) ||
+        (isLastAssistantMessage && !message.suggestions && (message as any).isComplete !== true);
 
-        const typewriter = useTypewriterQueue(3);
+    const typewriter = useTypewriterQueue(3);
 
-        useEffect(() => {
-            if (isStreaming && message.role === 'assistant') {
-                typewriter.enqueue(message.content);
-            } else {
-                typewriter.flush();
-            }
-        }, [message.content, isStreaming, message.role]);
-
-        const displayContent = (isStreaming && message.role === 'assistant') ? typewriter.displayedText : message.content;
-
-        if (message.role === 'system') {
-            const isInterruption = message.content.includes("interrupted") || message.content.includes("interruption");
-            return (
-                <div className="flex justify-center my-4 w-full animate-in fade-in duration-700">
-                    {isInterruption ? (
-                        <div className="text-[13px] font-semibold text-rose-600 bg-rose-50/70 dark:bg-rose-950/20 border border-rose-100 dark:border-rose-900/30 rounded-xl px-5 py-2.5 text-center shadow-sm max-w-md">
-                            ⚠️ {message.content}
-                        </div>
-                    ) : (
-                        <div className="text-[11px] font-bold text-slate-400 flex items-center gap-4 text-center uppercase tracking-[0.2em]">
-                            <span className="h-[1px] w-12 bg-slate-200" />
-                            {message.content}
-                            <span className="h-[1px] w-12 bg-slate-200" />
-                        </div>
-                    )}
-                </div>
-            );
+    useEffect(() => {
+        if (isStreaming && message.role === 'assistant') {
+            typewriter.enqueue(message.content);
+        } else {
+            typewriter.flush();
         }
+    }, [message.content, isStreaming, message.role]);
 
+    const displayContent = (isStreaming && message.role === 'assistant') ? typewriter.displayedText : message.content;
+
+    if (message.role === 'system') {
+        const isInterruption = message.content.includes("interrupted") || message.content.includes("interruption");
         return (
-            <div className={`flex w-full ${message.role === 'user' ? 'justify-end' : 'justify-start'} animate-in fade-in slide-in-from-bottom-2 duration-500`}>
-                <div className={`max-w-[95%] md:max-w-3xl flex flex-col min-w-0 max-w-full ${message.role === 'user' ? 'items-end' : 'items-start'}`}>
-                    {message.role === 'assistant' && message.steps && message.steps.length > 0 && (
-                        <ThinkingStrip steps={message.steps} defaultExpanded={shouldAutoExpandSteps} themeColor={themeColor} headerText={thinkingStripHeader} />
-                    )}
+            <div className="flex justify-center my-4 w-full animate-in fade-in duration-700">
+                {isInterruption ? (
+                    <div className="text-[13px] font-semibold text-rose-600 bg-rose-50/70 dark:bg-rose-950/20 border border-rose-100 dark:border-rose-900/30 rounded-xl px-5 py-2.5 text-center shadow-sm max-w-md">
+                        ⚠️ {message.content}
+                    </div>
+                ) : (
+                    <div className="text-[11px] font-bold text-slate-400 flex items-center gap-4 text-center uppercase tracking-[0.2em]">
+                        <span className="h-[1px] w-12 bg-slate-200" />
+                        {message.content}
+                        <span className="h-[1px] w-12 bg-slate-200" />
+                    </div>
+                )}
+            </div>
+        );
+    }
 
-                    <div
-                        className={`px-6 py-4 text-[15px] md:text-[16px] leading-[1.6] transition-all max-w-full break-words ${message.role === 'user'
-                            ? 'text-white rounded-[24px] rounded-br-[4px] shadow-lg shadow-teal-500/10'
-                            : 'bg-white rounded-[24px] rounded-bl-[4px] border border-slate-100 shadow-sm text-slate-800'
-                            }`}
-                        style={message.role === 'user' ? { backgroundColor: themeColor } : {}}
-                    >
-                        <div className="text-inherit max-w-full overflow-hidden break-words">
-                            {
-                                (() => {
-                                    // Extract both citations and home actions from message content
-                                    const { cleanContent: contentAfterCitations, citations } = extractTrailingCitations(displayContent);
-                                    const { cleanContent } = extractTrailingHomeActions(contentAfterCitations);
+    return (
+        <div className={`flex w-full ${message.role === 'user' ? 'justify-end' : 'justify-start'} animate-in fade-in slide-in-from-bottom-2 duration-500`}>
+            <div className={`max-w-[95%] md:max-w-3xl flex flex-col min-w-0 max-w-full ${message.role === 'user' ? 'items-end' : 'items-start'}`}>
+                {message.role === 'assistant' && message.steps && message.steps.length > 0 && (
+                    <ThinkingStrip steps={message.steps} defaultExpanded={shouldAutoExpandSteps} themeColor={themeColor} headerText={thinkingStripHeader} />
+                )}
 
-                                    // ── HARDENED ARTIFACT EXTRACTOR ──────────────────────────────────────────
-                                    // Single regex instance used for BOTH detection and stripping to avoid
-                                    // the double-regex bug where a second instance won't match the same range.
-                                    const ARTIFACT_FENCE_RE = /```(?:artifact|html)[^\n]*\n?([\s\S]*?)(?:```|$)/gi;
-                                    let extractedArtifactCode = '';
+                <div
+                    className={`px-6 py-4 text-[15px] md:text-[16px] leading-[1.6] transition-all max-w-full break-words ${message.role === 'user'
+                        ? 'text-white rounded-[24px] rounded-br-[4px] shadow-lg shadow-teal-500/10'
+                        : 'bg-white rounded-[24px] rounded-bl-[4px] border border-slate-100 shadow-sm text-slate-800'
+                        }`}
+                    style={message.role === 'user' ? { backgroundColor: themeColor } : {}}
+                >
+                    <div className="text-inherit max-w-full overflow-hidden break-words">
+                        {
+                            (() => {
+                                // Extract both citations and home actions from message content
+                                const { cleanContent: contentAfterCitations, citations } = extractTrailingCitations(displayContent);
+                                const { cleanContent } = extractTrailingHomeActions(contentAfterCitations);
 
-                                    // First pass — extract the primary artifact block
-                                    let firstMatch: RegExpExecArray | null;
-                                    ARTIFACT_FENCE_RE.lastIndex = 0;
-                                    if ((firstMatch = ARTIFACT_FENCE_RE.exec(cleanContent)) !== null) {
-                                        extractedArtifactCode = firstMatch[1].trim();
+                                // ── HARDENED ARTIFACT EXTRACTOR ──────────────────────────────────────────
+                                // Single regex instance used for BOTH detection and stripping to avoid
+                                // the double-regex bug where a second instance won't match the same range.
+                                const ARTIFACT_FENCE_RE = /```(?:artifact|html)[^\n]*\n?([\s\S]*?)(?:```|$)/gi;
+                                let extractedArtifactCode = '';
+
+                                // First pass — extract the primary artifact block
+                                let firstMatch: RegExpExecArray | null;
+                                ARTIFACT_FENCE_RE.lastIndex = 0;
+                                if ((firstMatch = ARTIFACT_FENCE_RE.exec(cleanContent)) !== null) {
+                                    extractedArtifactCode = firstMatch[1].trim();
+                                }
+
+                                // Strip ALL artifact/html fences from the display content
+                                // (primary pass removes the matched block; secondary pass cleans any remnants)
+                                let finalCleanContent = cleanContent
+                                    .replace(/```(?:artifact|html)[^\n]*\n?[\s\S]*?(?:```|$)/gi, '')
+                                    .replace(/```(?:artifact|html)[^\n]*/gi, '') // catch unclosed fences mid-stream
+                                    .trim();
+
+                                // SAFE SINGLE-LINE PREAMBLE CLEANER (only targets line-start intro headers like "Here is a simulation:")
+                                finalCleanContent = finalCleanContent
+                                    .replace(/^(?:Here(?:'s| is)|Below is|I've created|This is)\s+[^:\n]+:\s*$/gim, '')
+                                    .replace(/^\s*artifact\s*$/gim, '')
+                                    .trim();
+
+                                // Check for un-fenced HTML/JS artifacts (e.g. LLM outputs <script> or <canvas> directly without backticks)
+                                const hasFencedArtifact = !!extractedArtifactCode;
+                                const containsRawWebCode = /<script[\s\S]*?>[\s\S]*?<\/script>/i.test(cleanContent) ||
+                                    (/<canvas[\s\S]*?>/i.test(cleanContent) && /document\.getElementById/i.test(cleanContent));
+
+                                if (!hasFencedArtifact && containsRawWebCode) {
+                                    // Extract from the first occurrence of <!DOCTYPE, <html, <div, <canvas, or <script
+                                    const codeMatch = cleanContent.match(/(?:<!DOCTYPE html>|<html[\s\S]*?|<div[\s\S]*?|<canvas[\s\S]*?|<script[\s\S]*?)[\s\S]*/i);
+                                    if (codeMatch) {
+                                        extractedArtifactCode = codeMatch[0];
+                                        // Strip the un-fenced HTML/JS completely from the chat bubble
+                                        finalCleanContent = cleanContent.substring(0, codeMatch.index).trim();
                                     }
+                                }
 
-                                    // Strip ALL artifact/html fences from the display content
-                                    // (primary pass removes the matched block; secondary pass cleans any remnants)
-                                    let finalCleanContent = cleanContent
-                                        .replace(/```(?:artifact|html)[^\n]*\n?[\s\S]*?(?:```|$)/gi, '')
-                                        .replace(/```(?:artifact|html)[^\n]*/gi, '') // catch unclosed fences mid-stream
-                                        .trim();
+                                // 3. Failsafe Card Fallback: if only punctuation/whitespace remains
+                                if (/^[\s:;.,!\-]*$/.test(finalCleanContent)) {
+                                    finalCleanContent = "";
+                                }
 
-                                    // 1. Strip common code-introduction preambles
-                                    finalCleanContent = finalCleanContent.replace(
-                                      /(?:Here(?:'s| is)|Below is|I've created|This is)[\s\S]*?(?:implementation|simulation|game|artifact|code|version)[\s\S]*?:\s*/gi,
-                                      ''
-                                    );
-
-                                    // 2. Strip orphan "artifact" keywords or trailing/leading code label lines
-                                    finalCleanContent = finalCleanContent
-                                      .replace(/^\s*artifact\s*$/gim, '')
-                                      .replace(/```(?:artifact|html|javascript|css)?/gi, '')
-                                      .trim();
-
-                                    // Check for un-fenced HTML/JS artifacts (e.g. LLM outputs <script> or <canvas> directly without backticks)
-                                    const hasFencedArtifact = !!extractedArtifactCode;
-                                    const containsRawWebCode = /<script[\s\S]*?>[\s\S]*?<\/script>/i.test(cleanContent) || 
-                                                                (/<canvas[\s\S]*?>/i.test(cleanContent) && /document\.getElementById/i.test(cleanContent));
-
-                                    if (!hasFencedArtifact && containsRawWebCode) {
-                                        // Extract from the first occurrence of <!DOCTYPE, <html, <div, <canvas, or <script
-                                        const codeMatch = cleanContent.match(/(?:<!DOCTYPE html>|<html[\s\S]*?|<div[\s\S]*?|<canvas[\s\S]*?|<script[\s\S]*?)[\s\S]*/i);
-                                        if (codeMatch) {
-                                            extractedArtifactCode = codeMatch[0];
-                                            // Strip the un-fenced HTML/JS completely from the chat bubble
-                                            finalCleanContent = cleanContent.substring(0, codeMatch.index).trim();
+                                // Propagate extracted artifact to canvas context
+                                if (artifactCtx && extractedArtifactCode) {
+                                    if (isStreaming) {
+                                        if (artifactCtx.activeArtifact !== extractedArtifactCode) {
+                                            artifactCtx.setActiveArtifact(extractedArtifactCode);
+                                        }
+                                        if (!artifactCtx.isBuilding) {
+                                            artifactCtx.setIsBuilding(true);
+                                        }
+                                    } else {
+                                        if (artifactCtx.activeArtifact !== extractedArtifactCode) {
+                                            artifactCtx.setActiveArtifact(extractedArtifactCode);
+                                        }
+                                        if (artifactCtx.isBuilding) {
+                                            artifactCtx.setIsBuilding(false);
                                         }
                                     }
+                                }
 
-                                    // 3. Failsafe Card Fallback: if only punctuation/whitespace remains
-                                    if (/^[\s:;.,!\-]*$/.test(finalCleanContent)) {
-                                        finalCleanContent = "";
-                                    }
+                                const markdownComponents: any = {
+                                    p: ({ children, ...props }: any) => {
+                                        const processed = processJargonTags(processNodesReplaceCitations(React.Children.toArray(children), citations));
+                                        return <p className="mb-4 last:mb-0 leading-relaxed" {...props}>{processed}</p>;
+                                    },
+                                    li: ({ children, ...props }: any) => {
+                                        const processed = processJargonTags(processNodesReplaceCitations(React.Children.toArray(children), citations));
+                                        return <li className="mb-1" {...props}>{processed}</li>;
+                                    },
+                                    ul: ({ children, ...props }: any) => <ul className="list-disc pl-6 mb-4" {...props}>{children}</ul>,
+                                    ol: ({ children, ...props }: any) => <ol className="list-decimal pl-6 mb-4" {...props}>{children}</ol>,
+                                    h1: ({ children, ...props }: any) => <h1 className="text-xl font-bold mb-3 mt-4" {...props}>{children}</h1>,
+                                    h2: ({ children, ...props }: any) => <h2 className="text-lg font-bold mb-3 mt-4" {...props}>{children}</h2>,
+                                    h3: ({ children, ...props }: any) => <h3 className="text-base font-bold mb-2 mt-3" {...props}>{children}</h3>,
+                                    strong: ({ children, ...props }: any) => <strong className="font-bold" {...props}>{children}</strong>,
+                                    a: ({ children, ...props }: any) => <a className="text-teal-600 dark:text-teal-400 hover:underline" {...props}>{children}</a>,
+                                    code: ({ inline, className, children, ...props }: any) => {
+                                        const contentStr = String(children);
 
-                                    // Propagate extracted artifact to canvas context
-                                    if (artifactCtx && extractedArtifactCode) {
-                                        if (isStreaming) {
-                                            if (artifactCtx.activeArtifact !== extractedArtifactCode) {
-                                                artifactCtx.setActiveArtifact(extractedArtifactCode);
+                                        if (className && className.includes('language-simulation')) {
+                                            if (isStreaming) {
+                                                return (
+                                                    <div className="p-4 my-2 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700 animate-pulse flex items-center gap-3">
+                                                        <div className="w-4 h-4 rounded-full bg-teal-500 animate-ping"></div>
+                                                        <span className="text-sm font-medium text-slate-600 dark:text-slate-400">Elora is generating the simulation...</span>
+                                                    </div>
+                                                );
                                             }
-                                            if (!artifactCtx.isBuilding) {
-                                                artifactCtx.setIsBuilding(true);
-                                            }
-                                        } else {
-                                            if (artifactCtx.activeArtifact !== extractedArtifactCode) {
-                                                artifactCtx.setActiveArtifact(extractedArtifactCode);
-                                            }
-                                            if (artifactCtx.isBuilding) {
-                                                artifactCtx.setIsBuilding(false);
-                                            }
+
+                                            return <SimulationSandbox code={contentStr.replace(/\n$/, '')} />;
                                         }
-                                    }
+                                        return inline ? (
+                                            <code className="bg-black/5 dark:bg-white/10 rounded px-1.5 py-0.5 text-[0.9em]" {...props}>{children}</code>
+                                        ) : (
+                                            <pre className="bg-slate-800 text-slate-50 dark:bg-black/50 rounded-xl p-4 overflow-x-auto text-[0.9em] mb-4 shadow-sm max-w-full"><code className={className} {...props}>{children}</code></pre>
+                                        );
+                                    },
+                                };
 
-                                    const markdownComponents: any = {
-                                        p: ({ children, ...props }: any) => {
-                                            const processed = processJargonTags(processNodesReplaceCitations(React.Children.toArray(children), citations));
-                                            return <p className="mb-4 last:mb-0 leading-relaxed" {...props}>{processed}</p>;
-                                        },
-                                        li: ({ children, ...props }: any) => {
-                                            const processed = processJargonTags(processNodesReplaceCitations(React.Children.toArray(children), citations));
-                                            return <li className="mb-1" {...props}>{processed}</li>;
-                                        },
-                                        ul: ({ children, ...props }: any) => <ul className="list-disc pl-6 mb-4" {...props}>{children}</ul>,
-                                        ol: ({ children, ...props }: any) => <ol className="list-decimal pl-6 mb-4" {...props}>{children}</ol>,
-                                        h1: ({ children, ...props }: any) => <h1 className="text-xl font-bold mb-3 mt-4" {...props}>{children}</h1>,
-                                        h2: ({ children, ...props }: any) => <h2 className="text-lg font-bold mb-3 mt-4" {...props}>{children}</h2>,
-                                        h3: ({ children, ...props }: any) => <h3 className="text-base font-bold mb-2 mt-3" {...props}>{children}</h3>,
-                                        strong: ({ children, ...props }: any) => <strong className="font-bold" {...props}>{children}</strong>,
-                                        a: ({ children, ...props }: any) => <a className="text-teal-600 dark:text-teal-400 hover:underline" {...props}>{children}</a>,
-                                        code: ({ inline, className, children, ...props }: any) => {
-                                            const contentStr = String(children);
-
-                                            if (className && className.includes('language-simulation')) {
-                                                if (isStreaming) {
-                                                    return (
-                                                        <div className="p-4 my-2 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700 animate-pulse flex items-center gap-3">
-                                                            <div className="w-4 h-4 rounded-full bg-teal-500 animate-ping"></div>
-                                                            <span className="text-sm font-medium text-slate-600 dark:text-slate-400">Elora is generating the simulation...</span>
-                                                        </div>
-                                                    );
-                                                }
-
-                                                return <SimulationSandbox code={contentStr.replace(/\n$/, '')} />;
-                                            }
-                                            return inline ? (
-                                                <code className="bg-black/5 dark:bg-white/10 rounded px-1.5 py-0.5 text-[0.9em]" {...props}>{children}</code>
-                                            ) : (
-                                                <pre className="bg-slate-800 text-slate-50 dark:bg-black/50 rounded-xl p-4 overflow-x-auto text-[0.9em] mb-4 shadow-sm max-w-full"><code className={className} {...props}>{children}</code></pre>
-                                            );
-                                        },
-                                    };
-
-                                    return (
-                                        <>
-                                            {/* ── EMPTY-STATE CARD ───────────────────────────────────────────────────
+                                return (
+                                    <>
+                                        {/* ── EMPTY-STATE CARD ───────────────────────────────────────────────────
                                                  When the entire LLM response is artifact code (finalCleanContent is
                                                  empty after stripping), render a status card instead of a blank bubble.
                                                  This prevents the chat from showing an empty/invisible message. */}
-                                            {!finalCleanContent && extractedArtifactCode ? (
-                                                <div className="flex items-center gap-2.5 py-0.5 text-teal-600 dark:text-teal-400 text-sm font-medium">
-                                                    <Sparkles size={15} className="shrink-0 animate-pulse" />
-                                                    <span>✦ Interactive Simulation Active in Canvas</span>
-                                                </div>
-                                            ) : (
-                                                <ReactMarkdown
-                                                    remarkPlugins={[remarkGfm]}
-                                                    rehypePlugins={[rehypeRaw]}
-                                                    components={markdownComponents}
-                                                >{finalCleanContent}</ReactMarkdown>
-                                            )}
+                                        {!finalCleanContent && extractedArtifactCode ? (
+                                            <div className="flex items-center gap-2.5 py-0.5 text-teal-600 dark:text-teal-400 text-sm font-medium">
+                                                <Sparkles size={15} className="shrink-0 animate-pulse" />
+                                                <span>✦ Interactive Simulation Active in Canvas</span>
+                                            </div>
+                                        ) : (
+                                            <ReactMarkdown
+                                                remarkPlugins={[remarkGfm]}
+                                                rehypePlugins={[rehypeRaw]}
+                                                components={markdownComponents}
+                                            >{finalCleanContent}</ReactMarkdown>
+                                        )}
 
-                                            {extractedArtifactCode && (
-                                                <div className="my-4 border border-teal-200 bg-teal-50/50 dark:bg-teal-900/20 dark:border-teal-800 rounded-xl p-4 flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm">
-                                                    <div className="flex items-center gap-3">
-                                                        <div className="w-10 h-10 rounded-full bg-teal-100 dark:bg-teal-900/50 flex items-center justify-center shrink-0">
-                                                            <Gamepad2 className="w-5 h-5 text-teal-600 dark:text-teal-400" />
-                                                        </div>
-                                                        <div>
-                                                            <h4 className="font-semibold text-slate-800 dark:text-slate-200 text-sm">🎮 Interactive Simulation / Game</h4>
-                                                            <p className="text-xs text-slate-500 dark:text-slate-400">An interactive artifact has been generated.</p>
-                                                        </div>
+                                        {extractedArtifactCode && (
+                                            <div className="my-4 border border-teal-200 bg-teal-50/50 dark:bg-teal-900/20 dark:border-teal-800 rounded-xl p-4 flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="w-10 h-10 rounded-full bg-teal-100 dark:bg-teal-900/50 flex items-center justify-center shrink-0">
+                                                        <Gamepad2 className="w-5 h-5 text-teal-600 dark:text-teal-400" />
                                                     </div>
-                                                    <button 
-                                                        onClick={() => artifactCtx?.setActiveArtifact(extractedArtifactCode)}
-                                                        className="px-4 py-2 bg-white dark:bg-slate-800 border border-teal-200 dark:border-teal-700 hover:border-teal-400 dark:hover:border-teal-500 text-teal-700 dark:text-teal-400 text-sm font-medium rounded-lg shadow-sm transition-all whitespace-nowrap"
-                                                    >
-                                                        {artifactCtx?.activeArtifact === extractedArtifactCode ? "Active in Canvas" : "Open in Canvas →"}
-                                                    </button>
+                                                    <div>
+                                                        <h4 className="font-semibold text-slate-800 dark:text-slate-200 text-sm">🎮 Interactive Simulation / Game</h4>
+                                                        <p className="text-xs text-slate-500 dark:text-slate-400">An interactive artifact has been generated.</p>
+                                                    </div>
                                                 </div>
-                                            )}
-                                        </>
-                                    );
-                                })()
-                            }
-                        </div>
-
-                        {/* Table skeleton while generating */}
-                        {message.metadata && (message.metadata as any).generating_table === true && (
-                            <div className="mt-3">
-                                <GeneratingTableSkeleton />
-                            </div>
-                        )}
-
-                        {/* Attached Files rendering */}
-                        {message.fileAttachments && message.fileAttachments.length > 0 && (
-                            <div className="mt-4 pt-3 border-t border-current/10 flex flex-wrap gap-2">
-                                {message.fileAttachments.map((file) => (
-                                    <div 
-                                        key={file.id}
-                                        className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-black/5 text-[12px] font-medium"
-                                        style={message.role === 'user' ? { backgroundColor: 'rgba(255,255,255,0.15)' } : {}}
-                                    >
-                                        <FileText size={14} className="opacity-70" />
-                                        <span className="truncate max-w-[120px]">{file.name}</span>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
+                                                <button
+                                                    onClick={() => artifactCtx?.setActiveArtifact(extractedArtifactCode)}
+                                                    className="px-4 py-2 bg-white dark:bg-slate-800 border border-teal-200 dark:border-teal-700 hover:border-teal-400 dark:hover:border-teal-500 text-teal-700 dark:text-teal-400 text-sm font-medium rounded-lg shadow-sm transition-all whitespace-nowrap"
+                                                >
+                                                    {artifactCtx?.activeArtifact === extractedArtifactCode ? "Active in Canvas" : "Open in Canvas →"}
+                                                </button>
+                                            </div>
+                                        )}
+                                    </>
+                                );
+                            })()
+                        }
                     </div>
 
-                    {/* Home Action Card for parent copilot */}
-                    {message.role === 'assistant' && (() => {
-                        const { cleanContent: contentAfterCitations } = extractTrailingCitations(message.content);
-                        const { homeActions } = extractTrailingHomeActions(contentAfterCitations);
-                        return homeActions && homeActions.length > 0 ? (
-                            <div className="mt-2 w-full md:max-w-3xl">
-                                <HomeActionCard actions={homeActions} />
-                            </div>
-                        ) : null;
-                    })()}
-
-                    {/* Follow-up suggestion chips – server-parsed */}
-                    {message.role === 'assistant' && message.suggestions && message.suggestions.length > 0 && onSuggestionClick && (
-                        <CopilotSuggestionsBar
-                            suggestions={message.suggestions}
-                            onSuggestionClick={onSuggestionClick}
-                            themeColor={themeColor}
-                        />
+                    {/* Table skeleton while generating */}
+                    {message.metadata && (message.metadata as any).generating_table === true && (
+                        <div className="mt-3">
+                            <GeneratingTableSkeleton />
+                        </div>
                     )}
 
-                    {/* Fallback suggestion chips – shown on last AI message when no server chips exist */}
-                    {message.role === 'assistant' &&
-                        isLastAssistantMessage &&
-                        (!message.suggestions || message.suggestions.length === 0) &&
-                        message.content.trim().length > 0 &&
-                        onSuggestionClick && (() => {
-                            const FALLBACK: Record<string, string[]> = {
-                                teacher: [
-                                    'Explain this simply',
-                                    'Give me a lesson plan example',
-                                    'How can I differentiate this?',
-                                ],
-                                student: [
-                                    'Explain this simply',
-                                    'Give me an example',
-                                    'Quiz me on this',
-                                ],
-                                parent: [
-                                    'What can I do at home?',
-                                    'Explain this simply',
-                                    'How do I talk to the teacher?',
-                                ],
-                            };
-                            const chips = FALLBACK[copilotRole ?? 'teacher'] ?? FALLBACK['teacher'];
-                            return (
-                                <div className="flex flex-wrap items-center gap-2 mt-3 text-xs animate-in fade-in slide-in-from-bottom-1 duration-400">
-                                    {chips.map((chip) => (
-                                        <button
-                                            key={chip}
-                                            onClick={() => onSuggestionClick(chip)}
-                                            className="px-4 py-2 text-[12px] font-semibold rounded-full border shadow-sm transition-all duration-300 active:scale-95 max-w-full text-left break-words"
-                                            style={{
-                                                backgroundColor: 'transparent',
-                                                color: themeColor,
-                                                borderColor: themeColor + '50',
-                                            }}
-                                            onMouseEnter={(e) => {
-                                                e.currentTarget.style.backgroundColor = themeColor;
-                                                e.currentTarget.style.color = '#ffffff';
-                                                e.currentTarget.style.borderColor = themeColor;
-                                                e.currentTarget.style.boxShadow = `0 4px 14px ${themeColor}50`;
-                                            }}
-                                            onMouseLeave={(e) => {
-                                                e.currentTarget.style.backgroundColor = 'transparent';
-                                                e.currentTarget.style.color = themeColor;
-                                                e.currentTarget.style.borderColor = themeColor + '50';
-                                                e.currentTarget.style.boxShadow = '';
-                                            }}
-                                        >
-                                            {chip}
-                                        </button>
-                                    ))}
+                    {/* Attached Files rendering */}
+                    {message.fileAttachments && message.fileAttachments.length > 0 && (
+                        <div className="mt-4 pt-3 border-t border-current/10 flex flex-wrap gap-2">
+                            {message.fileAttachments.map((file) => (
+                                <div
+                                    key={file.id}
+                                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-black/5 text-[12px] font-medium"
+                                    style={message.role === 'user' ? { backgroundColor: 'rgba(255,255,255,0.15)' } : {}}
+                                >
+                                    <FileText size={14} className="opacity-70" />
+                                    <span className="truncate max-w-[120px]">{file.name}</span>
                                 </div>
-                            );
-                        })()}
-
-                    {/* Inline Feedback UI */}
-                    {message.role === 'assistant' && (
-                        <div className="mt-2 flex items-center gap-2 pl-2 animate-in fade-in duration-500 delay-300">
-                            <button
-                                onClick={() => {
-                                    if (feedbackGiven) return;
-                                    setFeedbackGiven('up');
-                                    submitFeedback(message.id, 'up');
-                                }}
-                                disabled={feedbackGiven !== null}
-                                className={`p-1.5 rounded-md transition-colors ${
-                                    feedbackGiven === 'up' 
-                                        ? 'bg-teal-50 text-teal-600 dark:bg-teal-900/30 dark:text-teal-400' 
-                                        : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300'
-                                } ${feedbackGiven && feedbackGiven !== 'up' ? 'opacity-50 cursor-not-allowed' : ''}`}
-                                title="Good response"
-                            >
-                                <ThumbsUp className="w-4 h-4" />
-                            </button>
-                            <button
-                                onClick={() => {
-                                    if (feedbackGiven) return;
-                                    setFeedbackGiven('down');
-                                    submitFeedback(message.id, 'down');
-                                }}
-                                disabled={feedbackGiven !== null}
-                                className={`p-1.5 rounded-md transition-colors ${
-                                    feedbackGiven === 'down' 
-                                        ? 'bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400' 
-                                        : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300'
-                                } ${feedbackGiven && feedbackGiven !== 'down' ? 'opacity-50 cursor-not-allowed' : ''}`}
-                                title="Bad response"
-                            >
-                                <ThumbsDown className="w-4 h-4" />
-                            </button>
+                            ))}
                         </div>
                     )}
                 </div>
+
+                {/* Home Action Card for parent copilot */}
+                {message.role === 'assistant' && (() => {
+                    const { cleanContent: contentAfterCitations } = extractTrailingCitations(message.content);
+                    const { homeActions } = extractTrailingHomeActions(contentAfterCitations);
+                    return homeActions && homeActions.length > 0 ? (
+                        <div className="mt-2 w-full md:max-w-3xl">
+                            <HomeActionCard actions={homeActions} />
+                        </div>
+                    ) : null;
+                })()}
+
+                {/* Follow-up suggestion chips – server-parsed */}
+                {message.role === 'assistant' && message.suggestions && message.suggestions.length > 0 && onSuggestionClick && (
+                    <CopilotSuggestionsBar
+                        suggestions={message.suggestions}
+                        onSuggestionClick={onSuggestionClick}
+                        themeColor={themeColor}
+                    />
+                )}
+
+                {/* Fallback suggestion chips – shown on last AI message when no server chips exist */}
+                {message.role === 'assistant' &&
+                    isLastAssistantMessage &&
+                    (!message.suggestions || message.suggestions.length === 0) &&
+                    message.content.trim().length > 0 &&
+                    onSuggestionClick && (() => {
+                        const FALLBACK: Record<string, string[]> = {
+                            teacher: [
+                                'Explain this simply',
+                                'Give me a lesson plan example',
+                                'How can I differentiate this?',
+                            ],
+                            student: [
+                                'Explain this simply',
+                                'Give me an example',
+                                'Quiz me on this',
+                            ],
+                            parent: [
+                                'What can I do at home?',
+                                'Explain this simply',
+                                'How do I talk to the teacher?',
+                            ],
+                        };
+                        const chips = FALLBACK[copilotRole ?? 'teacher'] ?? FALLBACK['teacher'];
+                        return (
+                            <div className="flex flex-wrap items-center gap-2 mt-3 text-xs animate-in fade-in slide-in-from-bottom-1 duration-400">
+                                {chips.map((chip) => (
+                                    <button
+                                        key={chip}
+                                        onClick={() => onSuggestionClick(chip)}
+                                        className="px-4 py-2 text-[12px] font-semibold rounded-full border shadow-sm transition-all duration-300 active:scale-95 max-w-full text-left break-words"
+                                        style={{
+                                            backgroundColor: 'transparent',
+                                            color: themeColor,
+                                            borderColor: themeColor + '50',
+                                        }}
+                                        onMouseEnter={(e) => {
+                                            e.currentTarget.style.backgroundColor = themeColor;
+                                            e.currentTarget.style.color = '#ffffff';
+                                            e.currentTarget.style.borderColor = themeColor;
+                                            e.currentTarget.style.boxShadow = `0 4px 14px ${themeColor}50`;
+                                        }}
+                                        onMouseLeave={(e) => {
+                                            e.currentTarget.style.backgroundColor = 'transparent';
+                                            e.currentTarget.style.color = themeColor;
+                                            e.currentTarget.style.borderColor = themeColor + '50';
+                                            e.currentTarget.style.boxShadow = '';
+                                        }}
+                                    >
+                                        {chip}
+                                    </button>
+                                ))}
+                            </div>
+                        );
+                    })()}
+
+                {/* Inline Feedback UI */}
+                {message.role === 'assistant' && (
+                    <div className="mt-2 flex items-center gap-2 pl-2 animate-in fade-in duration-500 delay-300">
+                        <button
+                            onClick={() => {
+                                if (feedbackGiven) return;
+                                setFeedbackGiven('up');
+                                submitFeedback(message.id, 'up');
+                            }}
+                            disabled={feedbackGiven !== null}
+                            className={`p-1.5 rounded-md transition-colors ${feedbackGiven === 'up'
+                                    ? 'bg-teal-50 text-teal-600 dark:bg-teal-900/30 dark:text-teal-400'
+                                    : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300'
+                                } ${feedbackGiven && feedbackGiven !== 'up' ? 'opacity-50 cursor-not-allowed' : ''}`}
+                            title="Good response"
+                        >
+                            <ThumbsUp className="w-4 h-4" />
+                        </button>
+                        <button
+                            onClick={() => {
+                                if (feedbackGiven) return;
+                                setFeedbackGiven('down');
+                                submitFeedback(message.id, 'down');
+                            }}
+                            disabled={feedbackGiven !== null}
+                            className={`p-1.5 rounded-md transition-colors ${feedbackGiven === 'down'
+                                    ? 'bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400'
+                                    : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300'
+                                } ${feedbackGiven && feedbackGiven !== 'down' ? 'opacity-50 cursor-not-allowed' : ''}`}
+                            title="Bad response"
+                        >
+                            <ThumbsDown className="w-4 h-4" />
+                        </button>
+                    </div>
+                )}
             </div>
-        );
-    });
+        </div>
+    );
+});
 
 /**
  * Returns true with ~5% probability (≈1-in-20).
@@ -1560,7 +1551,7 @@ export const CopilotEmptyState: React.FC<{
         const demoTelemetry = useDemoTelemetry();
         const isDemo = !!demoTelemetry;
         const finalTitle = title || `${buildUnifiedGreeting(userName)}!`;
-        
+
         let finalPrompts = prompts;
         if (isDemo) {
             if (role === 'Student') {
@@ -1587,7 +1578,7 @@ export const CopilotEmptyState: React.FC<{
                     <h2 className="text-2xl md:text-4xl font-extrabold text-slate-900 dark:text-[var(--elora-text-strong)] mb-2 md:mb-3 tracking-tight text-center leading-[1.2]">
                         {customGreeting ? customGreeting : finalTitle}
                     </h2>
-                
+
                     <p className="text-slate-500 dark:text-[var(--elora-text-muted)] text-sm md:text-[17px] mb-6 md:mb-9 leading-relaxed font-medium max-w-[520px] text-center opacity-85">
                         {description}
                     </p>
@@ -1615,7 +1606,7 @@ export const CopilotEmptyState: React.FC<{
             </div>
         );
     };
-    
+
 /**
  * Thinking Bubble shown while AI is generating
  */
@@ -1634,49 +1625,49 @@ export const CopilotThinkingBubble: React.FC<{
     themeColor = '#14b8a6',
     assistantName = 'Elora'
 }) => {
-    const [idx, setIdx] = useState(0);
-    useEffect(() => {
-        const t = setInterval(() => setIdx((i) => (i + 1) % THINKING_LABELS.length), 1500);
-        return () => clearInterval(t);
-    }, []);
+        const [idx, setIdx] = useState(0);
+        useEffect(() => {
+            const t = setInterval(() => setIdx((i) => (i + 1) % THINKING_LABELS.length), 1500);
+            return () => clearInterval(t);
+        }, []);
 
-    return (
-        <div className="flex justify-start mb-6 animate-in fade-in slide-in-from-left-2 duration-500">
-            <div className="flex flex-col items-start w-full max-w-xl">
-                <div className="flex items-center gap-2 mb-2 ml-1">
-                    <div className="w-5 h-5 rounded-lg flex items-center justify-center shadow-sm border border-slate-100 bg-white">
-                        <Sparkles size={12} style={{ color: themeColor }} />
-                    </div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em]">{assistantName} IS THINKING</span>
-                </div>
-                <div className="bg-white border border-slate-100 px-5 py-4 rounded-2xl rounded-tl-sm shadow-sm flex flex-col gap-2 w-full">
-                    <div className="flex items-center gap-3">
-                        <div className="flex gap-1.5">
-                            <div className="w-1.5 h-1.5 rounded-full animate-bounce" style={{ backgroundColor: themeColor, animationDelay: '0ms' }} />
-                            <div className="w-1.5 h-1.5 rounded-full animate-bounce" style={{ backgroundColor: themeColor, animationDelay: '150ms' }} />
-                            <div className="w-1.5 h-1.5 rounded-full animate-bounce" style={{ backgroundColor: themeColor, animationDelay: '300ms' }} />
+        return (
+            <div className="flex justify-start mb-6 animate-in fade-in slide-in-from-left-2 duration-500">
+                <div className="flex flex-col items-start w-full max-w-xl">
+                    <div className="flex items-center gap-2 mb-2 ml-1">
+                        <div className="w-5 h-5 rounded-lg flex items-center justify-center shadow-sm border border-slate-100 bg-white">
+                            <Sparkles size={12} style={{ color: themeColor }} />
                         </div>
-                        <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest transition-all duration-300">
-                            {THINKING_LABELS[idx]}
-                        </p>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em]">{assistantName} IS THINKING</span>
                     </div>
-                    <div className="h-1 w-32 bg-slate-50 rounded-full overflow-hidden">
-                        <div
-                            className="h-full w-1/2 rounded-full animate-progress-slide"
-                            style={{ background: `linear-gradient(to right, transparent, ${themeColor}4d, transparent)` }}
-                        />
+                    <div className="bg-white border border-slate-100 px-5 py-4 rounded-2xl rounded-tl-sm shadow-sm flex flex-col gap-2 w-full">
+                        <div className="flex items-center gap-3">
+                            <div className="flex gap-1.5">
+                                <div className="w-1.5 h-1.5 rounded-full animate-bounce" style={{ backgroundColor: themeColor, animationDelay: '0ms' }} />
+                                <div className="w-1.5 h-1.5 rounded-full animate-bounce" style={{ backgroundColor: themeColor, animationDelay: '150ms' }} />
+                                <div className="w-1.5 h-1.5 rounded-full animate-bounce" style={{ backgroundColor: themeColor, animationDelay: '300ms' }} />
+                            </div>
+                            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest transition-all duration-300">
+                                {THINKING_LABELS[idx]}
+                            </p>
+                        </div>
+                        <div className="h-1 w-32 bg-slate-50 rounded-full overflow-hidden">
+                            <div
+                                className="h-full w-1/2 rounded-full animate-progress-slide"
+                                style={{ background: `linear-gradient(to right, transparent, ${themeColor}4d, transparent)` }}
+                            />
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
-    );
-};
+        );
+    };
 
 export const GeneratingTableSkeleton: React.FC = () => {
     return (
         <div className="w-full border rounded-lg p-2 bg-slate-50">
             <div className="h-4 bg-slate-200 rounded w-2/5 mb-2 animate-pulse" />
-            {[0,1,2,3].map((r) => (
+            {[0, 1, 2, 3].map((r) => (
                 <div key={r} className="flex gap-2 mb-2">
                     <div className="w-24 h-4 bg-slate-200 rounded animate-pulse" />
                     <div className="flex-1 h-4 bg-slate-100 rounded animate-pulse" />
@@ -1702,8 +1693,8 @@ export const AuthGateContent: React.FC<{
     onSignupClick?: () => void;
     onSecondaryClick?: () => void;
     secondaryLabel?: string;
-}> = ({ 
-    themeColor = '#14b8a6', 
+}> = ({
+    themeColor = '#14b8a6',
     role,
     title = "Unlock Elora Copilot",
     description = "Elora Copilot uses real-time data to provide personalized assistance and automated planning. Sign up or log in to unlock the full experience.",
@@ -1712,68 +1703,68 @@ export const AuthGateContent: React.FC<{
     onSecondaryClick,
     secondaryLabel = "Explore Dashboard"
 }) => {
-    const navigate = useNavigate();
+        const navigate = useNavigate();
 
-    const handleSignup = () => {
-        if (onSignupClick) {
-            onSignupClick();
-        } else {
-            navigate('/signup');
-        }
-    };
+        const handleSignup = () => {
+            if (onSignupClick) {
+                onSignupClick();
+            } else {
+                navigate('/signup');
+            }
+        };
 
-    const handleLogin = () => {
-        if (onLoginClick) {
-            onLoginClick();
-        } else {
-            navigate('/login');
-        }
-    };
+        const handleLogin = () => {
+            if (onLoginClick) {
+                onLoginClick();
+            } else {
+                navigate('/login');
+            }
+        };
 
-    const handleSecondary = () => {
-        if (onSecondaryClick) {
-            onSecondaryClick();
-        } else {
-            navigate(`/${role.toLowerCase()}/demo`);
-        }
-    };
+        const handleSecondary = () => {
+            if (onSecondaryClick) {
+                onSecondaryClick();
+            } else {
+                navigate(`/${role.toLowerCase()}/demo`);
+            }
+        };
 
-    return (
-        <div className="bg-white border border-[#EAE7DD] rounded-2xl p-8 md:p-12 max-w-md w-full text-center shadow-sm">
-            <div className="mx-auto w-16 h-16 rounded-2xl flex items-center justify-center mb-6 shadow-sm" style={{ backgroundColor: themeColor + '15', color: themeColor }}>
-                <Sparkles className="w-8 h-8" />
+        return (
+            <div className="bg-white border border-[#EAE7DD] rounded-2xl p-8 md:p-12 max-w-md w-full text-center shadow-sm">
+                <div className="mx-auto w-16 h-16 rounded-2xl flex items-center justify-center mb-6 shadow-sm" style={{ backgroundColor: themeColor + '15', color: themeColor }}>
+                    <Sparkles className="w-8 h-8" />
+                </div>
+                <h2 className="text-2xl font-bold text-slate-900 mb-3">
+                    {title}
+                </h2>
+                <p className="text-slate-500 mb-8 leading-relaxed">
+                    {description}
+                </p>
+                <div className="flex flex-col gap-3">
+                    <button
+                        onClick={handleSignup}
+                        className="w-full py-3 px-4 rounded-xl font-medium text-white transition-transform hover:-translate-y-0.5 shadow-sm"
+                        style={{ backgroundColor: themeColor }}
+                    >
+                        Sign up for free
+                    </button>
+                    <button
+                        onClick={handleLogin}
+                        className="w-full py-3 px-4 rounded-xl font-medium transition-colors border"
+                        style={{ color: themeColor, backgroundColor: themeColor + '05', borderColor: themeColor + '20' }}
+                    >
+                        Log in
+                    </button>
+                    <button
+                        onClick={handleSecondary}
+                        className="mt-4 text-sm font-medium text-slate-400 hover:text-slate-600 transition-colors inline-block"
+                    >
+                        {secondaryLabel}
+                    </button>
+                </div>
             </div>
-            <h2 className="text-2xl font-bold text-slate-900 mb-3">
-                {title}
-            </h2>
-            <p className="text-slate-500 mb-8 leading-relaxed">
-                {description}
-            </p>
-            <div className="flex flex-col gap-3">
-                <button
-                    onClick={handleSignup}
-                    className="w-full py-3 px-4 rounded-xl font-medium text-white transition-transform hover:-translate-y-0.5 shadow-sm"
-                    style={{ backgroundColor: themeColor }}
-                >
-                    Sign up for free
-                </button>
-                <button
-                    onClick={handleLogin}
-                    className="w-full py-3 px-4 rounded-xl font-medium transition-colors border"
-                    style={{ color: themeColor, backgroundColor: themeColor + '05', borderColor: themeColor + '20' }}
-                >
-                    Log in
-                </button>
-                <button
-                    onClick={handleSecondary}
-                    className="mt-4 text-sm font-medium text-slate-400 hover:text-slate-600 transition-colors inline-block"
-                >
-                    {secondaryLabel}
-                </button>
-            </div>
-        </div>
-    );
-};
+        );
+    };
 
 /**
  * Authentication Gate for Copilot in demo mode

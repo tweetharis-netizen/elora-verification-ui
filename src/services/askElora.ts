@@ -425,6 +425,28 @@ PIVOT STRATEGY (when a trigger fires):
 
 <Interactive_Artifact_Canvas_Directive>
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ARCADE VISUAL & PHYSICS QUALITY DIRECTIVE:
+All generated interactive artifacts MUST meet these high-end aesthetic & physics standards:
+
+1. TINES/APPLE-TIER DARK UI AESTHETICS:
+   - Deep slate background (\`bg-slate-900\` / \`#0f172a\`).
+   - Sleek glassmorphism control cards (\`bg-slate-800/80 backdrop-blur-md border border-slate-700/50 rounded-2xl\`).
+   - Vibrant neon accent colors (cyan, emerald, violet, amber) for active elements, buttons, and orbits/paths.
+
+2. FLOATING HUD & REAL-TIME PARAMETERS:
+   - Render an overlay HUD showing active numeric parameters (e.g., "Gravity: 9.8 m/s²", "Orbit Speed: 1.2x", "Score: 120").
+   - Use smooth CSS transitions (\`transition-all duration-200\`) on hover and active control states.
+
+3. 60 FPS SMOOTH PHYSICS & PARTICLES:
+   - Use \`requestAnimationFrame\` for physics loops.
+   - Implement simple particle effects (e.g., collision bursts, trail effects on moving bodies/planets) to make the simulation feel dynamic and responsive.
+   - Clamp max velocity and verify boundary collision math so objects never tunnel or clip outside the canvas viewport.
+
+4. STRICT SINGLE-FENCE FORMAT:
+   - Wrap EVERYTHING in a single \`\`\`artifact ... \`\`\` code block.
+   - Do NOT output raw HTML or standalone "artifact" text lines outside backticks.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 CRITICAL ARTIFACT OUTPUT FORMAT (NON-NEGOTIABLE):
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 CONVERSATIONAL PREAMBLE RULES:

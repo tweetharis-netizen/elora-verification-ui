@@ -440,7 +440,8 @@ export function estimateMessagesTokens(messages: Array<{ role: string; content: 
  * Preserves all System Prompts (instructions, Arcade directives, persona prefix).
  * Safe payload ceiling of 4,500 tokens (leaving ample headroom for provider limits like Groq's 6,000 TPM limit).
  * Progressively drops older user/assistant message turns from context window until estimated total < 4,500.
- * Always guarantees at least the latest user prompt and immediately preceding assistant response are preserved.
+ * Enforces strict user-first role alternation (user -> assistant -> user).
+ * Always guarantees at least the latest user prompt and immediately preceding assistant response are preserved when possible.
  * Injects auto-summary notice when history truncation occurs.
  */
 export function trimContextMessages(
@@ -454,25 +455,49 @@ export function trimContextMessages(
   const nonSystemMsgs = messages.filter((m) => m.role !== 'system');
 
   let trimmedHistory = nonSystemMsgs.slice(-maxHistoryMessages);
-  let wasTrimmed = nonSystemMsgs.length > trimmedHistory.length;
 
+  // 1. Drop messages if exceeding token limit (preserving at least 2 messages if possible)
   while (
     trimmedHistory.length > 2 &&
     estimateMessagesTokens([...systemMsgs, ...trimmedHistory]) > maxEstimatedTokens
   ) {
     trimmedHistory.shift();
-    wasTrimmed = true;
   }
+
+  // 2. Ensure trimmed history starts with a 'user' message
+  while (trimmedHistory.length > 0 && trimmedHistory[0].role === 'assistant') {
+    trimmedHistory.shift();
+  }
+
+  // 3. Enforce strict role alternation by merging consecutive messages with identical roles
+  const alternatedHistory: LLMMessage[] = [];
+  for (const msg of trimmedHistory) {
+    if (alternatedHistory.length === 0) {
+      alternatedHistory.push(msg);
+    } else {
+      const prevMsg = alternatedHistory[alternatedHistory.length - 1];
+      if (prevMsg.role === msg.role) {
+        alternatedHistory[alternatedHistory.length - 1] = {
+          ...prevMsg,
+          content: `${prevMsg.content}\n\n${msg.content}`.trim(),
+        };
+      } else {
+        alternatedHistory.push(msg);
+      }
+    }
+  }
+
+  const wasTrimmed = nonSystemMsgs.length > alternatedHistory.length;
 
   if (wasTrimmed) {
     const noticeMsg: LLMMessage = {
       role: 'system',
       content: TRIM_NOTICE_CONTENT,
     };
-    return [...systemMsgs, noticeMsg, ...trimmedHistory];
+    return [...systemMsgs, noticeMsg, ...alternatedHistory];
   }
 
-  return [...systemMsgs, ...trimmedHistory];
+  return [...systemMsgs, ...alternatedHistory];
 }
 
 const parseUserProfile = (context: Record<string, unknown> | undefined): UserProfile | undefined => {

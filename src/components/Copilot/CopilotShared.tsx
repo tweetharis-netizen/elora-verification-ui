@@ -1228,36 +1228,46 @@ export const CopilotMessageBubble = memo(({
                                     // Extract both citations and home actions from message content
                                     const { cleanContent: contentAfterCitations, citations } = extractTrailingCitations(displayContent);
                                     const { cleanContent } = extractTrailingHomeActions(contentAfterCitations);
-                                    
-                                    // Implement Universal Artifact Extractor
-                                    const artifactRegex = /```(?:artifact|html)\n?([\s\S]*?)(?:```|$)/gi;
+
+                                    // ── HARDENED ARTIFACT EXTRACTOR ──────────────────────────────────────────
+                                    // Single regex instance used for BOTH detection and stripping to avoid
+                                    // the double-regex bug where a second instance won't match the same range.
+                                    const ARTIFACT_FENCE_RE = /```(?:artifact|html)[^\n]*\n?([\s\S]*?)(?:```|$)/gi;
                                     let extractedArtifactCode = '';
-                                    let finalCleanContent = cleanContent;
-                                    
-                                    const match = artifactRegex.exec(cleanContent);
-                                    if (match) {
-                                        extractedArtifactCode = match[1].trim();
-                                        finalCleanContent = cleanContent.replace(artifactRegex, '').trim();
-                                        
-                                        if (artifactCtx && extractedArtifactCode) {
-                                            if (isStreaming) {
-                                                if (artifactCtx.activeArtifact !== extractedArtifactCode) {
-                                                    artifactCtx.setActiveArtifact(extractedArtifactCode);
-                                                }
-                                                if (!artifactCtx.isBuilding) {
-                                                    artifactCtx.setIsBuilding(true);
-                                                }
-                                            } else {
-                                                if (artifactCtx.activeArtifact !== extractedArtifactCode) {
-                                                    artifactCtx.setActiveArtifact(extractedArtifactCode);
-                                                }
-                                                if (artifactCtx.isBuilding) {
-                                                    artifactCtx.setIsBuilding(false);
-                                                }
+
+                                    // First pass — extract the primary artifact block
+                                    let firstMatch: RegExpExecArray | null;
+                                    ARTIFACT_FENCE_RE.lastIndex = 0;
+                                    if ((firstMatch = ARTIFACT_FENCE_RE.exec(cleanContent)) !== null) {
+                                        extractedArtifactCode = firstMatch[1].trim();
+                                    }
+
+                                    // Strip ALL artifact/html fences from the display content
+                                    // (primary pass removes the matched block; secondary pass cleans any remnants)
+                                    let finalCleanContent = cleanContent
+                                        .replace(/```(?:artifact|html)[^\n]*\n?[\s\S]*?(?:```|$)/gi, '')
+                                        .replace(/```(?:artifact|html)[^\n]*/gi, '') // catch unclosed fences mid-stream
+                                        .trim();
+
+                                    // Propagate extracted artifact to canvas context
+                                    if (artifactCtx && extractedArtifactCode) {
+                                        if (isStreaming) {
+                                            if (artifactCtx.activeArtifact !== extractedArtifactCode) {
+                                                artifactCtx.setActiveArtifact(extractedArtifactCode);
+                                            }
+                                            if (!artifactCtx.isBuilding) {
+                                                artifactCtx.setIsBuilding(true);
+                                            }
+                                        } else {
+                                            if (artifactCtx.activeArtifact !== extractedArtifactCode) {
+                                                artifactCtx.setActiveArtifact(extractedArtifactCode);
+                                            }
+                                            if (artifactCtx.isBuilding) {
+                                                artifactCtx.setIsBuilding(false);
                                             }
                                         }
                                     }
-                                    
+
                                     const markdownComponents: any = {
                                         p: ({ children, ...props }: any) => {
                                             const processed = processJargonTags(processNodesReplaceCitations(React.Children.toArray(children), citations));
@@ -1299,12 +1309,23 @@ export const CopilotMessageBubble = memo(({
 
                                     return (
                                         <>
-                                            <ReactMarkdown
-                                                remarkPlugins={[remarkGfm]}
-                                                rehypePlugins={[rehypeRaw]}
-                                                components={markdownComponents}
-                                            >{finalCleanContent}</ReactMarkdown>
-                                            
+                                            {/* ── EMPTY-STATE CARD ───────────────────────────────────────────────────
+                                                 When the entire LLM response is artifact code (finalCleanContent is
+                                                 empty after stripping), render a status card instead of a blank bubble.
+                                                 This prevents the chat from showing an empty/invisible message. */}
+                                            {!finalCleanContent && extractedArtifactCode ? (
+                                                <div className="flex items-center gap-2.5 py-0.5 text-teal-600 dark:text-teal-400 text-sm font-medium">
+                                                    <Sparkles size={15} className="shrink-0 animate-pulse" />
+                                                    <span>✦ Interactive Simulation Active in Canvas</span>
+                                                </div>
+                                            ) : (
+                                                <ReactMarkdown
+                                                    remarkPlugins={[remarkGfm]}
+                                                    rehypePlugins={[rehypeRaw]}
+                                                    components={markdownComponents}
+                                                >{finalCleanContent}</ReactMarkdown>
+                                            )}
+
                                             {extractedArtifactCode && (
                                                 <div className="my-4 border border-teal-200 bg-teal-50/50 dark:bg-teal-900/20 dark:border-teal-800 rounded-xl p-4 flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm">
                                                     <div className="flex items-center gap-3">

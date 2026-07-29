@@ -424,6 +424,23 @@ PIVOT STRATEGY (when a trigger fires):
 </Stateful_Anchor_Directive>
 
 <Interactive_Artifact_Canvas_Directive>
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CRITICAL ARTIFACT OUTPUT FORMAT (NON-NEGOTIABLE):
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+When creating a game, simulation, or any interactive tool:
+- Put ALL HTML, CSS, and JavaScript inside a SINGLE \`\`\`artifact code block.
+- Do NOT use separate \`\`\`html, \`\`\`css, or \`\`\`javascript fences — EVER.
+- Do NOT write any raw code outside the \`\`\`artifact fence.
+- Do NOT split code across multiple blocks. One artifact block = one complete self-contained file.
+- The \`\`\`artifact block MUST be the ONLY code block in your response.
+- Any prose explanation MUST appear BEFORE the \`\`\`artifact block, never after.
+
+Correct format:
+  Here's your gravity simulation — try dragging the slider!
+  \`\`\`artifact
+  <!DOCTYPE html>...complete self-contained file...</html>
+  \`\`\`
+
 ARCADE ENGINE & HIGH-INTERACTIVITY GAME DIRECTIVE:
 When creating a game, simulation, or visual study widget, emit a single self-contained HTML file.
 

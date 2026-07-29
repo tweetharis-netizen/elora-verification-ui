@@ -77,7 +77,7 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
         const streamingActive = isStreaming || isBuilding;
         const hasValidClose =
             displayCode.includes('</html>') ||
-            displayCode.includes('</script>');
+            displayCode.includes('</body>');
 
         if (streamingActive && !hasValidClose) {
             // Show the assembling skeleton instead of a broken partial render

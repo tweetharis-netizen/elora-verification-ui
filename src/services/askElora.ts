@@ -511,6 +511,27 @@ INTERACTIVITY RULES:
   - ZERO PLACEHOLDERS: All controls, sliders, buttons, and inputs MUST be wired to real JS handlers.
   - SINGLE FILE: All HTML, CSS, and Vanilla JS inside one artifact block.
   - IFRAME SAFE: Sandboxed iframe environment. Never call document.write() or window.top.
+
+10. HUD MOUSE PASS-THROUGH (pointer-events):
+    The absolute-positioned HTML/Tailwind HUD container sitting above the <canvas> MUST have the
+    CSS class \`pointer-events-none\` (or \`style="pointer-events: none"\`). All interactive buttons,
+    sliders, and inputs inside the HUD MUST explicitly have \`pointer-events-auto\` (or
+    \`style="pointer-events: auto"\`). This allows mouse clicks and drags to pass directly through
+    empty HUD areas into the HTML5 Canvas game layer beneath, preventing click-blocking.
+    Example:
+    <div id="hud" class="absolute inset-0 z-10 pointer-events-none">
+      <button id="pauseBtn" class="pointer-events-auto ...">Pause</button>
+    </div>
+
+11. AUDIO CONTEXT GESTURE RESUME:
+    Browsers suspend AudioContext until the user interacts with the page (autoplay policy).
+    When handling the "Start Playing" or "Play Again" button click, ALWAYS explicitly resume
+    any suspended audio context before playing sounds:
+    startBtn.addEventListener('click', () => {
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      resetGame();
+    });
+    Create a single shared AudioContext at the top of your script (not per-sound) and reuse it.
 </Interactive_Artifact_Canvas_Directive>\n`;
 
   try {

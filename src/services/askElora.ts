@@ -468,6 +468,7 @@ Whenever the user asks for a game, quiz, or interactive simulation, the generate
 3. DUAL MOUSE/TOUCH & KEYBOARD CONTROLS:
    - Support BOTH pointer/touch events (for mouse/mobile) AND arrow/WASD keys.
    - Call \`e.preventDefault()\` on keydown for Arrow keys (\`ArrowUp\`, \`ArrowDown\`, \`Space\`) to prevent iframe scrolling during play.
+   - Call \`e.preventDefault()\` on \`touchstart\` and \`touchmove\` events when interacting with canvas elements to guarantee fluid mobile drag controls.
 
 4. HUD & VISUAL FEEDBACK:
    - Render a floating score / timer / objective card in the top corner.
@@ -640,6 +641,9 @@ INTERACTIVITY RULES:
       canvas.addEventListener('pointercancel', onEnd);
     For drag operations, call \`canvas.setPointerCapture(event.pointerId)\` on \`pointerdown\`
     to ensure \`pointermove\` events continue firing even when the pointer leaves the element.
+
+13. MOBILE TOUCH & PREVENT-DEFAULT DIRECTIVE:
+    Require generated scripts to call \`e.preventDefault()\` on \`touchstart\` and \`touchmove\` events when interacting with canvas elements to guarantee fluid mobile drag controls and prevent mobile touch gestures from scrolling the main browser window.
 </Interactive_Artifact_Canvas_Directive>\n`;
 
   try {

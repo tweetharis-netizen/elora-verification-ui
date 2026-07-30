@@ -73,6 +73,12 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
         if (!isOpen) return;
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
+                // Don't hijack Escape if user is typing inside an input field
+                const activeEl = document.activeElement;
+                if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || (activeEl as HTMLElement).isContentEditable)) return;
+                
+                e.preventDefault();
+                e.stopPropagation();
                 onClose();
             }
         };
@@ -105,14 +111,30 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
         // Code is structurally complete — clear skeleton and commit to iframe
         setIsAssembling(false);
 
+        const runtimeErrorCatcher = `<script>
+    window.onerror = function(msg, url, lineNo, columnNo, error) {
+      document.body.innerHTML = \`
+        <div style="background:#0f172a; color:#f87171; font-family:sans-serif; padding:24px; border-radius:12px; border:1px solid #334155; margin:20px; text-align:center;">
+          <h3 style="margin:0 0 8px 0; font-size:16px; color:#fca5a5;">⚠️ Simulation Runtime Error</h3>
+          <p style="font-size:13px; color:#94a3b8; margin-bottom:16px;">\` + msg + \`</p>
+          <button onclick="window.location.reload()" style="background:#1e293b; color:#e2e8f0; border:1px solid #475569; padding:8px 16px; border-radius:8px; cursor:pointer; font-size:12px;">Reload Simulation</button>
+        </div>
+      \`;
+      return true;
+    };
+  </script>`;
+
         const safeSrcDoc = displayCode.includes('<html') 
-            ? displayCode 
+            ? (displayCode.includes('<head>')
+                ? displayCode.replace('<head>', `<head>\n    ${runtimeErrorCatcher}`)
+                : displayCode.replace('<html>', `<html>\n<head>\n    ${runtimeErrorCatcher}\n</head>`))
             : `<!DOCTYPE html>
 <html>
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script src="https://cdn.tailwindcss.com"></script>
+    ${runtimeErrorCatcher}
     <style>
         body { margin: 0; padding: 1rem; background-color: #0f172a; color: #f8fafc; font-family: system-ui, sans-serif; min-height: 100vh; overflow-x: hidden; }
     </style>
@@ -156,7 +178,10 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
     };
 
     const handleIframeLoad = () => {
-        if (iframeRef.current && iframeRef.current.contentWindow) {
+        const activeEl = document.activeElement;
+        const isUserTyping = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || (activeEl as HTMLElement).isContentEditable);
+        
+        if (!isUserTyping && iframeRef.current && iframeRef.current.contentWindow) {
             iframeRef.current.contentWindow.focus();
         }
     };
@@ -251,7 +276,7 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
             </div>
 
             {/* Iframe content */}
-            <div className="flex-1 w-full bg-slate-50 relative min-h-0">
+            <div className="flex-1 w-full bg-slate-50 relative min-h-0 touch-none select-none">
                 {/* ── ASSEMBLING SKELETON OVERLAY ──────────────────────────────────────
                      Shown while the LLM is streaming and the code is not yet
                      structurally complete. Prevents broken partial JS execution. */}
@@ -298,7 +323,7 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
                         srcDoc={srcDoc}
                         onLoad={handleIframeLoad}
                         sandbox="allow-scripts allow-forms allow-modals allow-popups"
-                        className="w-full h-full border-none bg-white relative z-0"
+                        className="w-full h-full border-none bg-white relative z-0 touch-none select-none"
                     />
                 )}
                 

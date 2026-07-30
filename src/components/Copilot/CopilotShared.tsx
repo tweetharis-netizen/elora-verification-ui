@@ -1166,6 +1166,8 @@ export const CopilotMessageBubble = memo(({
 }) => {
     const { submitFeedback } = useAnalytics();
     const [feedbackGiven, setFeedbackGiven] = useState<'up' | 'down' | null>(null);
+    const extractedArtifactCodeRef = useRef<string | null>(null);
+    const hasAutoOpenedRef = useRef<boolean>(false);
     void showFeedback;
     const artifactCtx = React.useContext(ArtifactContext);
 
@@ -1187,6 +1189,31 @@ export const CopilotMessageBubble = memo(({
     }, [message.content, isStreaming, message.role]);
 
     const displayContent = (isStreaming && message.role === 'assistant') ? typewriter.displayedText : message.content;
+
+    useEffect(() => {
+        if (!artifactCtx) return;
+        const code = extractedArtifactCodeRef.current;
+        if (code) {
+            if (isStreaming) {
+                if (artifactCtx.activeArtifact !== code) {
+                    artifactCtx.setActiveArtifact(code);
+                }
+                if (!artifactCtx.isBuilding) {
+                    artifactCtx.setIsBuilding(true);
+                }
+            } else {
+                if (!hasAutoOpenedRef.current) {
+                    if (artifactCtx.activeArtifact !== code) {
+                        artifactCtx.setActiveArtifact(code);
+                    }
+                    if (artifactCtx.isBuilding) {
+                        artifactCtx.setIsBuilding(false);
+                    }
+                    hasAutoOpenedRef.current = true;
+                }
+            }
+        }
+    });
 
     if (message.role === 'system') {
         const isInterruption = message.content.includes("interrupted") || message.content.includes("interruption");
@@ -1274,24 +1301,9 @@ export const CopilotMessageBubble = memo(({
                                     finalCleanContent = "";
                                 }
 
-                                // Propagate extracted artifact to canvas context
-                                if (artifactCtx && extractedArtifactCode) {
-                                    if (isStreaming) {
-                                        if (artifactCtx.activeArtifact !== extractedArtifactCode) {
-                                            artifactCtx.setActiveArtifact(extractedArtifactCode);
-                                        }
-                                        if (!artifactCtx.isBuilding) {
-                                            artifactCtx.setIsBuilding(true);
-                                        }
-                                    } else {
-                                        if (artifactCtx.activeArtifact !== extractedArtifactCode) {
-                                            artifactCtx.setActiveArtifact(extractedArtifactCode);
-                                        }
-                                        if (artifactCtx.isBuilding) {
-                                            artifactCtx.setIsBuilding(false);
-                                        }
-                                    }
-                                }
+                                // Propagate extracted artifact to canvas context safely
+                                extractedArtifactCodeRef.current = extractedArtifactCode;
+
 
                                 const markdownComponents: any = {
                                     p: ({ children, ...props }: any) => {

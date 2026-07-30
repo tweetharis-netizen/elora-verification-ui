@@ -707,6 +707,12 @@ STRICT RULES FOR GAMIFIED MODE:
 7. CONTROLS: Support BOTH pointer/touch events (pointerdown/pointermove/pointerup) AND keyboard (arrow keys, WASD, spacebar). Always call e.preventDefault() on Arrow/Space keydown.
 8. SINGLE FILE: ALL HTML, CSS, and Vanilla JS inside exactly ONE \`\`\`artifact block. No separate code fences.
 9. Educational content from the learning objective MUST be embedded directly in the game mechanics — not as a pre-game text wall.
+
+CONVERSATIONAL GAME REFINEMENT & TAILORING RULES:
+- If the user requests modifications to an existing game or simulation (e.g., "add a timer", "change theme to space", "make it harder", "add sound effects", "adjust for Sec 3 math"):
+  1. You MUST generate a complete, fully updated HTML5 Canvas \`\`\`artifact block containing the full modified source code.
+  2. DO NOT respond with text-only suggestions or code snippets. Always output the complete executable HTML5 artifact so the Canvas drawer instantly updates live.
+  3. Preserve all existing mechanics (score HUD, touch handlers, completion postMessage bridge) while integrating the requested additions.
 </Gamified_Assignment_Directive>
 `;
     } else if (assignmentMode === 'hybrid') {
@@ -738,6 +744,12 @@ STRICT RULES:
 1. Component 1 artifact block MUST come first, reflection questions MUST come after.
 2. FORBIDDEN: Do NOT produce a separate text-only question set without the artifact. Both components are mandatory.
 3. FORBIDDEN: Do NOT produce a full arcade game — the artifact must be a simulation or interactive explorer, not score-based gameplay.
+
+CONVERSATIONAL GAME REFINEMENT & TAILORING RULES:
+- If the user requests modifications to an existing game or simulation (e.g., "add a timer", "change theme to space", "make it harder", "add sound effects", "adjust for Sec 3 math"):
+  1. You MUST generate a complete, fully updated HTML5 Canvas \`\`\`artifact block containing the full modified source code.
+  2. DO NOT respond with text-only suggestions or code snippets. Always output the complete executable HTML5 artifact so the Canvas drawer instantly updates live.
+  3. Preserve all existing mechanics (score HUD, touch handlers, completion postMessage bridge) while integrating the requested additions.
 </Hybrid_Assignment_Directive>
 `;
     } else if (assignmentMode === 'questions' || assignmentMode === 'standard') {

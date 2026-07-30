@@ -476,6 +476,15 @@ Whenever the user asks for a game, quiz, or interactive simulation, the generate
 5. DEFENSIVE ERROR HANDLING:
    - Wrap the game initialization and loop in a try/catch block so logic errors fail gracefully without blanking out the canvas.
 
+6. AUTOMATIC WINDOW & IFRAME AUTO-FOCUS:
+   - Include window focus listeners on load and click so keyboard game controls (Arrow keys, Spacebar, WASD) work immediately without requiring explicit user clicks inside the iframe:
+     \`\`\`javascript
+     window.addEventListener('load', () => {
+       window.focus();
+       document.body.addEventListener('click', () => window.focus(), false);
+     });
+     \`\`\`
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 CRITICAL ARTIFACT OUTPUT FORMAT (NON-NEGOTIABLE):
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

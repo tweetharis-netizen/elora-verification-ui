@@ -155,6 +155,12 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
         if (onReset) onReset();
     };
 
+    const handleIframeLoad = () => {
+        if (iframeRef.current && iframeRef.current.contentWindow) {
+            iframeRef.current.contentWindow.focus();
+        }
+    };
+
     const toggleMaximize = () => setIsMaximized(!isMaximized);
 
     const containerClasses = isMaximized
@@ -255,7 +261,7 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
                         <div className="w-full max-w-sm px-6 space-y-3 mb-8">
                             <div className="h-3 bg-slate-700/80 rounded-full animate-pulse w-3/4 mx-auto" />
                             <div className="h-3 bg-slate-700/60 rounded-full animate-pulse w-full" />
-                            <div className="h-3 bg-slate-700/60 rounded-full animate-pulse w-5/6" />
+                            <div className="h-3 bg-slate-700/40 rounded-full animate-pulse w-5/6" />
                             <div className="h-16 bg-slate-800/80 rounded-xl animate-pulse w-full mt-2" />
                             <div className="h-3 bg-slate-700/40 rounded-full animate-pulse w-2/3" />
                             <div className="h-3 bg-slate-700/40 rounded-full animate-pulse w-full" />
@@ -290,6 +296,7 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
                         ref={iframeRef}
                         title="Artifact Canvas"
                         srcDoc={srcDoc}
+                        onLoad={handleIframeLoad}
                         sandbox="allow-scripts allow-forms allow-modals allow-popups"
                         className="w-full h-full border-none bg-white relative z-0"
                     />

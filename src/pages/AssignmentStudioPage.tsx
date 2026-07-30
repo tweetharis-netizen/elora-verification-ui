@@ -4,6 +4,7 @@ import { AssignmentCanvas } from '../components/assignments/AssignmentCanvas';
 import { generateAssignmentQuestions, getTopicAwareFallbackQuestions, type GeneratedQuestion } from '../services/assignmentGenerator';
 import { createAssignment } from '../services/dataService';
 import { askElora } from '../services/askElora';
+import { ArtifactContext, useArtifactState } from '../components/Copilot/CopilotShared';
 
 import { useDemoMode } from '../hooks/useDemoMode';
 import { Sparkles, CheckCircle, Loader2 } from 'lucide-react';
@@ -34,6 +35,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     type AssignmentMode = 'hybrid' | 'gamified' | 'questions' | 'standard';
     const initialMode = (stateAssignmentMode || searchParams.get('assignmentMode') || searchParams.get('mode') || 'hybrid') as AssignmentMode;
     const [activeAssignmentMode, setActiveAssignmentMode] = useState<AssignmentMode>(initialMode);
+    const artifactState = useArtifactState();
 
     let resolvedClassName = urlClassName || 'General Class';
     let resolvedSubjectName = 'General Subject';
@@ -86,6 +88,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
 
                     const userPrompt = `${modePrefix}Generate an assignment for class "${safeClassName || 'General'}" targeting objective: "${safeIntent || 'General Practice'}".`;
 
+                    let currentText = '';
                     askElora({
                         message: userPrompt,
                         role: 'teacher',
@@ -98,7 +101,35 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                             assignmentLearningObjective: safeIntent,
                             assignmentRewardXp: rewardXpParam ? parseInt(rewardXpParam, 10) : undefined,
                             assignmentRewardBadge: rewardBadgeParam || undefined
+                        },
+                        onChunk: (chunk) => {
+                            currentText += chunk;
+                            const ARTIFACT_FENCE_RE = /```artifact[^\n]*\n?([\s\S]*?)(?:```|$)/gi;
+                            let extractedArtifactCode = '';
+                            let firstMatch;
+                            ARTIFACT_FENCE_RE.lastIndex = 0;
+                            if ((firstMatch = ARTIFACT_FENCE_RE.exec(currentText)) !== null) {
+                                extractedArtifactCode = firstMatch[1].trim();
+                            }
+                            if (!extractedArtifactCode) {
+                                const HTML_FENCE_RE = /```html[^\n]*\n?([\s\S]*?)(?:```|$)/gi;
+                                let htmlMatch;
+                                HTML_FENCE_RE.lastIndex = 0;
+                                while ((htmlMatch = HTML_FENCE_RE.exec(currentText)) !== null) {
+                                    const htmlContent = htmlMatch[1].trim();
+                                    if (/<!DOCTYPE html>|<canvas/i.test(htmlContent)) {
+                                        extractedArtifactCode = htmlContent;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (extractedArtifactCode) {
+                                artifactState.setActiveArtifact(extractedArtifactCode);
+                                if (!artifactState.isBuilding) artifactState.setIsBuilding(true);
+                            }
                         }
+                    }).then(() => {
+                        artifactState.setIsBuilding(false);
                     }).catch(err => console.error("Initial askElora artifact generation error:", err));
                 }
 
@@ -183,74 +214,76 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     };
 
     return (
-        <div className={`min-h-screen bg-slate-50 ${embeddedInShell ? 'pt-0' : ''}`}>
-            {isGenerating ? (
-                <div className="flex flex-col items-center justify-center h-[calc(100vh-4rem)]">
-                    <div className="flex flex-col items-center gap-4 p-8 rounded-xl border border-slate-200 bg-white shadow-sm animate-pulse">
-                        <Loader2 className="w-6 h-6 animate-spin text-teal-600" />
-                        <p className="text-sm font-medium text-slate-600">Structuring AI-driven assignment...</p>
+        <ArtifactContext.Provider value={artifactState}>
+            <div className={`min-h-screen bg-slate-50 ${embeddedInShell ? 'pt-0' : ''}`}>
+                {isGenerating ? (
+                    <div className="flex flex-col items-center justify-center h-[calc(100vh-4rem)]">
+                        <div className="flex flex-col items-center gap-4 p-8 rounded-xl border border-slate-200 bg-white shadow-sm animate-pulse">
+                            <Loader2 className="w-6 h-6 animate-spin text-teal-600" />
+                            <p className="text-sm font-medium text-slate-600">Structuring AI-driven assignment...</p>
+                        </div>
                     </div>
-                </div>
-            ) : (
-                <AssignmentCanvas
-                    intent={safeIntent}
-                    className={safeClassName}
-                    initialQuestions={questions}
-                    onBack={handleBack}
-                    onPublish={handlePublish}
-                    isPublishing={isPublishing}
-                    assignmentMode={activeAssignmentMode}
-                    assignmentTargetClass={urlClassName || safeClassName}
-                    assignmentObjective={topicParam || safeIntent}
-                    assignmentRewardXp={rewardXpParam ? parseInt(rewardXpParam, 10) : undefined}
-                    assignmentRewardBadge={rewardBadgeParam || undefined}
-                />
-            )}
-            
-            {showPublishModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm">
-                    <div className="bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl p-8 w-full max-w-sm border border-slate-200/60 transform transition-all">
-                        {publishSuccess ? (
-                            <div className="flex flex-col items-center py-6">
-                                <CheckCircle className="w-16 h-16 text-teal-500 mb-4 animate-[bounce_0.5s_ease-out]" />
-                                <h3 className="text-xl font-bold text-slate-800">Successfully Published!</h3>
-                                <p className="text-slate-500 mt-2 text-center text-sm">Your students have been notified.</p>
-                            </div>
-                        ) : (
-                            <div className="flex flex-col">
-                                <h3 className="text-xl font-bold text-slate-800 mb-2">Publish to Classroom</h3>
-                                <p className="text-slate-600 mb-6 text-sm">
-                                    You are about to publish <span className="font-semibold">{publishData?.questions.length}</span> question{publishData?.questions.length !== 1 ? 's' : ''} to <span className="font-semibold text-teal-700">{safeClassName}</span>.
-                                </p>
-                                
-                                <div className="flex gap-3 justify-end mt-2">
-                                    <button 
-                                        onClick={() => setShowPublishModal(false)}
-                                        disabled={isPublishing}
-                                        className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-medium transition-colors disabled:opacity-50"
-                                    >
-                                        Cancel
-                                    </button>
-                                    <button 
-                                        onClick={executePublish}
-                                        disabled={isPublishing}
-                                        className="px-5 py-2 rounded-xl bg-teal-500 hover:bg-teal-600 text-white font-medium shadow-md shadow-teal-500/20 transition-all flex items-center gap-2 disabled:opacity-80"
-                                    >
-                                        {isPublishing ? (
-                                            <>
-                                                <Loader2 className="w-4 h-4 animate-spin" />
-                                                Publishing...
-                                            </>
-                                        ) : (
-                                            'Confirm & Publish'
-                                        )}
-                                    </button>
+                ) : (
+                    <AssignmentCanvas
+                        intent={safeIntent}
+                        className={safeClassName}
+                        initialQuestions={questions}
+                        onBack={handleBack}
+                        onPublish={handlePublish}
+                        isPublishing={isPublishing}
+                        assignmentMode={activeAssignmentMode}
+                        assignmentTargetClass={urlClassName || safeClassName}
+                        assignmentObjective={topicParam || safeIntent}
+                        assignmentRewardXp={rewardXpParam ? parseInt(rewardXpParam, 10) : undefined}
+                        assignmentRewardBadge={rewardBadgeParam || undefined}
+                    />
+                )}
+                
+                {showPublishModal && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm">
+                        <div className="bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl p-8 w-full max-w-sm border border-slate-200/60 transform transition-all">
+                            {publishSuccess ? (
+                                <div className="flex flex-col items-center py-6">
+                                    <CheckCircle className="w-16 h-16 text-teal-500 mb-4 animate-[bounce_0.5s_ease-out]" />
+                                    <h3 className="text-xl font-bold text-slate-800">Successfully Published!</h3>
+                                    <p className="text-slate-500 mt-2 text-center text-sm">Your students have been notified.</p>
                                 </div>
-                            </div>
-                        )}
+                            ) : (
+                                <div className="flex flex-col">
+                                    <h3 className="text-xl font-bold text-slate-800 mb-2">Publish to Classroom</h3>
+                                    <p className="text-slate-600 mb-6 text-sm">
+                                        You are about to publish <span className="font-semibold">{publishData?.questions.length}</span> question{publishData?.questions.length !== 1 ? 's' : ''} to <span className="font-semibold text-teal-700">{safeClassName}</span>.
+                                    </p>
+                                    
+                                    <div className="flex gap-3 justify-end mt-2">
+                                        <button 
+                                            onClick={() => setShowPublishModal(false)}
+                                            disabled={isPublishing}
+                                            className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-medium transition-colors disabled:opacity-50"
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button 
+                                            onClick={executePublish}
+                                            disabled={isPublishing}
+                                            className="px-5 py-2 rounded-xl bg-teal-500 hover:bg-teal-600 text-white font-medium shadow-md shadow-teal-500/20 transition-all flex items-center gap-2 disabled:opacity-80"
+                                        >
+                                            {isPublishing ? (
+                                                <>
+                                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                                    Publishing...
+                                                </>
+                                            ) : (
+                                                'Confirm & Publish'
+                                            )}
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
                     </div>
-                </div>
-            )}
-        </div>
+                )}
+            </div>
+        </ArtifactContext.Provider>
     );
 }

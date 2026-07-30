@@ -1258,7 +1258,7 @@ export const CopilotMessageBubble = memo(({
                                 // ── HARDENED ARTIFACT EXTRACTOR ──────────────────────────────────────────
                                 // Single regex instance used for BOTH detection and stripping to avoid
                                 // the double-regex bug where a second instance won't match the same range.
-                                const ARTIFACT_FENCE_RE = /```(?:artifact|html)[^\n]*\n?([\s\S]*?)(?:```|$)/gi;
+                                const ARTIFACT_FENCE_RE = /```artifact[^\n]*\n?([\s\S]*?)(?:```|$)/gi;
                                 let extractedArtifactCode = '';
 
                                 // First pass — extract the primary artifact block
@@ -1266,6 +1266,20 @@ export const CopilotMessageBubble = memo(({
                                 ARTIFACT_FENCE_RE.lastIndex = 0;
                                 if ((firstMatch = ARTIFACT_FENCE_RE.exec(cleanContent)) !== null) {
                                     extractedArtifactCode = firstMatch[1].trim();
+                                }
+
+                                // Fallback pass - extract from html fences if they contain valid canvas/doctype
+                                if (!extractedArtifactCode) {
+                                    const HTML_FENCE_RE = /```html[^\n]*\n?([\s\S]*?)(?:```|$)/gi;
+                                    let htmlMatch: RegExpExecArray | null;
+                                    HTML_FENCE_RE.lastIndex = 0;
+                                    while ((htmlMatch = HTML_FENCE_RE.exec(cleanContent)) !== null) {
+                                        const htmlContent = htmlMatch[1].trim();
+                                        if (/<!DOCTYPE html>|<canvas/i.test(htmlContent)) {
+                                            extractedArtifactCode = htmlContent;
+                                            break;
+                                        }
+                                    }
                                 }
 
                                 // Strip ALL artifact/html fences from the display content

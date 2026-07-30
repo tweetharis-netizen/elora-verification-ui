@@ -695,6 +695,10 @@ CRITICAL STRUCTURAL MANDATE (NON-NEGOTIABLE):
 2. DO NOT write intro conversational text like "Sure, here is a game" before the block.
 3. If assignmentMode is 'gamified' or 'hybrid', failing to output a \`\`\`artifact block containing a complete HTML5 visual Canvas game is considered a SYSTEM FAILURE.
 
+FORMATTING MANDATE:
+You MUST open your code block with the exact tag: \`\`\`artifact
+DO NOT use \`\`\`html or \`\`\`javascript. Use ONLY \`\`\`artifact at the start of the code block.
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 GAMIFIED ASSIGNMENT GENERATION MODE (MANDATORY)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -729,6 +733,10 @@ CRITICAL STRUCTURAL MANDATE (NON-NEGOTIABLE):
 1. YOUR RESPONSE MUST BEGIN IMMEDIATELY WITH AN EXECUTABLE \`\`\`artifact BLOCK.
 2. DO NOT write intro conversational text like "Sure, here is a game" before the block.
 3. If assignmentMode is 'gamified' or 'hybrid', failing to output a \`\`\`artifact block containing a complete HTML5 visual Canvas game is considered a SYSTEM FAILURE.
+
+FORMATTING MANDATE:
+You MUST open your code block with the exact tag: \`\`\`artifact
+DO NOT use \`\`\`html or \`\`\`javascript. Use ONLY \`\`\`artifact at the start of the code block.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 HYBRID ASSIGNMENT GENERATION MODE (MANDATORY)

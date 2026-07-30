@@ -77,9 +77,17 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
         const fetchQuestions = async () => {
             try {
                 if (activeAssignmentMode === 'gamified' || activeAssignmentMode === 'hybrid') {
-                    const initialPromptText = `Generate an interactive ${activeAssignmentMode} assignment artifact for ${safeClassName} on topic: ${safeIntent}`;
+                    let modePrefix = '';
+                    if (activeAssignmentMode === 'gamified') {
+                        modePrefix = 'CRITICAL REQUIREMENT: You MUST generate a 100% interactive visual HTML5 Canvas game/simulation inside a ```artifact code block. Do NOT return text forms. ';
+                    } else if (activeAssignmentMode === 'hybrid') {
+                        modePrefix = 'CRITICAL REQUIREMENT: You MUST start your response with an executable HTML5 Canvas visual simulation game inside a ```artifact code block, followed by 3-4 reflection questions below it. ';
+                    }
+
+                    const userPrompt = `${modePrefix}Generate an assignment for class "${safeClassName || 'General'}" targeting objective: "${safeIntent || 'General Practice'}".`;
+
                     askElora({
-                        message: initialPromptText,
+                        message: userPrompt,
                         role: 'teacher',
                         useCase: 'artifact_canvas',
                         contextMeta: {

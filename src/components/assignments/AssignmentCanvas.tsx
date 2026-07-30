@@ -7,6 +7,8 @@ import { callEloraCopilot } from '../../lib/api/eloraCopilotClient';
 import * as dataService from '../../services/dataService';
 import { useAuth } from '../../auth/AuthContext';
 import { LibraryMCQ } from '../ui/LibraryMCQ';
+import { useArtifact } from '../Copilot/CopilotShared';
+import { InteractiveCanvas } from '../Copilot/InteractiveCanvas';
 
 interface AssignmentCanvasProps {
     intent: string;
@@ -47,6 +49,7 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     const [isTyping, setIsTyping] = useState(false);
     const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
+    const artifactCtx = useArtifact();
 
     const { currentUser } = useAuth();
     const role = currentUser?.role || 'teacher';
@@ -307,21 +310,30 @@ User request: "${userMsg}"`;
         <div className="flex h-[calc(100vh-4rem)] bg-slate-50 overflow-hidden font-sans">
             {/* Left: Canvas */}
             <div className="flex-1 flex flex-col relative">
-                {/* Header */}
-                <div className="h-16 border-b border-teal-500 bg-white/50 backdrop-blur-md px-6 flex items-center justify-between sticky top-0 z-10 shrink-0">
+                {/* Hero Header */}
+                <div className="h-16 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-6 flex items-center justify-between sticky top-0 z-10 shrink-0 shadow-sm">
                     <div className="flex items-center gap-4">
-                        <button onClick={onBack} className="p-2 -ml-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-colors">
+                        <button onClick={onBack} className="p-2 -ml-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                             <ArrowLeft size={18} />
                         </button>
                         <div className="flex flex-col">
                             <input 
                                 value={title}
                                 onChange={(e) => setTitle(e.target.value)}
-                                className="text-lg font-bold text-slate-800 bg-transparent border-none focus:outline-none focus:ring-0 p-0 hover:bg-slate-50 rounded transition-colors"
+                                className="text-lg font-bold text-slate-800 dark:text-slate-100 bg-transparent border-none focus:outline-none focus:ring-0 p-0 hover:bg-slate-50 dark:hover:bg-slate-800 rounded transition-colors"
                             />
-                            <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
-                                <span className="bg-teal-50 text-teal-700 px-2 py-0.5 rounded uppercase tracking-wider text-[9px] font-bold border border-teal-100">{className}</span>
-                                <span>Draft</span>
+                            <div className="flex items-center gap-3 mt-0.5">
+                                <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                                    <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
+                                        {assignmentMode === 'gamified' ? '🎮 Gamified Arcade' : assignmentMode === 'hybrid' ? '🔀 Visual Hybrid' : '📝 Standard Quiz'}
+                                    </span>
+                                </div>
+                                <span className="bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400 px-2 py-0.5 rounded uppercase tracking-wider text-[9px] font-bold border border-teal-100 dark:border-teal-800">{className}</span>
+                                {assignmentRewardXp && (
+                                    <span className="text-[10px] font-bold text-amber-600 dark:text-amber-500 tracking-wider">
+                                        +{assignmentRewardXp} XP
+                                    </span>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -338,8 +350,43 @@ User request: "${userMsg}"`;
                 </div>
 
                 {/* Canvas Body */}
-                <div className="flex-1 overflow-y-auto p-8 relative">
+                <div className="flex-1 overflow-y-auto p-8 relative bg-slate-50 dark:bg-slate-950">
                     <div className="max-w-3xl mx-auto space-y-6 pb-20">
+                        {/* Interactive Game Card */}
+                        {(assignmentMode === 'gamified' || assignmentMode === 'hybrid') && artifactCtx?.activeArtifact && (
+                            <div className="bg-slate-900 rounded-2xl shadow-xl border border-slate-800 overflow-hidden flex flex-col relative">
+                                <div className="absolute top-4 right-4 flex items-center gap-2 bg-emerald-500/20 text-emerald-400 text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-full border border-emerald-500/30 backdrop-blur-md z-10">
+                                    <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                                    Score Bridge Active
+                                </div>
+                                <div className="h-[400px] relative">
+                                    <InteractiveCanvas
+                                        code={artifactCtx.activeArtifact}
+                                        isOpen={true}
+                                        isBuilding={artifactCtx.isBuilding}
+                                        onClose={() => {}}
+                                        title="🎮 Play Test Game"
+                                    />
+                                </div>
+                            </div>
+                        )}
+                        
+                        {/* Shimmer Skeleton Loader */}
+                        {questions.length === 0 && (
+                            <div className="animate-pulse space-y-6">
+                                {[1, 2, 3].map(i => (
+                                    <div key={i} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8">
+                                        <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-1/4 mb-4" />
+                                        <div className="h-6 bg-slate-200 dark:bg-slate-800 rounded w-3/4 mb-6" />
+                                        <div className="space-y-3">
+                                            <div className="h-12 bg-slate-100 dark:bg-slate-800/50 rounded-xl w-full" />
+                                            <div className="h-12 bg-slate-100 dark:bg-slate-800/50 rounded-xl w-full" />
+                                            <div className="h-12 bg-slate-100 dark:bg-slate-800/50 rounded-xl w-full" />
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
                         {(() => {
                             const activeIndex = Math.min(currentQuestionIndex, questions.length - 1);
                             const q = questions[activeIndex];
@@ -362,7 +409,11 @@ User request: "${userMsg}"`;
                                      <div className="flex-1 space-y-5">
                                          <div className="flex flex-col gap-2 mb-2">
                                              <div className="flex items-center justify-between">
-                                                 <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Question {i + 1} of {questions.length}</span>
+                                                 <div className="flex items-center gap-3">
+                                                     <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Question {i + 1} of {questions.length}</span>
+                                                     <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-500 tracking-wider">Level 1</span>
+                                                     <span className="px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 text-[10px] font-bold text-amber-600 tracking-wider">+10 XP</span>
+                                                 </div>
                                                  <div className="flex items-center gap-4">
                                                      <span className="text-xs font-bold text-slate-400">{Math.round(((i + 1) / questions.length) * 100)}%</span>
                                                      <button 

@@ -105,34 +105,47 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                             },
                             onChunk: (chunk) => {
                                 currentText += chunk;
-                                const ARTIFACT_FENCE_RE = /```artifact[^\n]*\n?([\s\S]*?)(?:```|$)/gi;
+                                const ARTIFACT_FENCE_RE = /```(?:artifact|html)[^\n]*\n?([\s\S]*?)(?:```|$)/gi;
                                 let extractedArtifactCode = '';
                                 let firstMatch;
                                 ARTIFACT_FENCE_RE.lastIndex = 0;
-                                if ((firstMatch = ARTIFACT_FENCE_RE.exec(currentText)) !== null) {
-                                    extractedArtifactCode = firstMatch[1].trim();
-                                }
-                                if (!extractedArtifactCode) {
-                                    const HTML_FENCE_RE = /```html[^\n]*\n?([\s\S]*?)(?:```|$)/gi;
-                                    let htmlMatch;
-                                    HTML_FENCE_RE.lastIndex = 0;
-                                    while ((htmlMatch = HTML_FENCE_RE.exec(currentText)) !== null) {
-                                        const htmlContent = htmlMatch[1].trim();
-                                        if (/<!DOCTYPE html>|<canvas/i.test(htmlContent)) {
-                                            extractedArtifactCode = htmlContent;
-                                            break;
-                                        }
+                                while ((firstMatch = ARTIFACT_FENCE_RE.exec(currentText)) !== null) {
+                                    const content = firstMatch[1].trim();
+                                    if (firstMatch[0].toLowerCase().includes('```artifact') || /<!DOCTYPE html>|<canvas/i.test(content)) {
+                                        extractedArtifactCode = content;
+                                        break;
                                     }
                                 }
+
                                 if (extractedArtifactCode) {
                                     artifactState.setActiveArtifact(extractedArtifactCode);
                                     if (!artifactState.isBuilding) artifactState.setIsBuilding(true);
+                                }
+
+                                // Parse structured JSON questions (arrays)
+                                const JSON_FENCE_RE = /```(?:json)?\s*([\s\S]*?)(?:```|$)/gi;
+                                let jsonMatch;
+                                JSON_FENCE_RE.lastIndex = 0;
+                                while ((jsonMatch = JSON_FENCE_RE.exec(currentText)) !== null) {
+                                    const rawJson = jsonMatch[1].trim();
+                                    try {
+                                        if (rawJson.startsWith('[') && rawJson.endsWith(']')) {
+                                            const parsed = JSON.parse(rawJson);
+                                            if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].questionText) {
+                                                if (isMounted) {
+                                                    setQuestions(parsed);
+                                                }
+                                            }
+                                        }
+                                    } catch (e) {
+                                        // Ignore parse errors on incomplete stream chunks
+                                    }
                                 }
                             }
                         });
                     } catch (err) {
                         console.error("Initial askElora artifact generation error:", err);
-                        toast.error("⚠️ Failed to generate assignment artifact. Please check API provider connection or try again.");
+                        toast.error("⚠️ Failed to generate assignment. Please check API provider connection or try again.");
                     } finally {
                         artifactState.setIsBuilding(false);
                         if (isMounted) {

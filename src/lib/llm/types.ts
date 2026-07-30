@@ -68,7 +68,7 @@ export type UseCase =
   | 'interactive_canvas'
   | 'rag_query';
 
-export type ProviderName = 'openrouter' | 'groq' | 'gemini' | 'cohere' | 'mock' | 'cerebras' | 'sambanova';
+export type ProviderName = 'openrouter' | 'groq' | 'gemini' | 'cohere' | 'mock' | 'cerebras' | 'sambanova' | 'nvidia';
 
 export type ReferenceMentionType = 'question' | 'assignment' | 'resource' | 'studentWork' | 'unknown';
 

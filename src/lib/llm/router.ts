@@ -10,6 +10,7 @@ import { callGroq } from './providers/groq.js';
 import { callOpenRouter } from './providers/openrouter.js';
 import { callCerebras } from './providers/cerebras.js';
 import { callSambaNova } from './providers/sambanova.js';
+import { callNvidia } from './providers/nvidia.js';
 import { reviewStudentCopilotReply } from './studentReview.js';
 import type { StudentCopilotReviewContext } from './studentReview.js';
 import { getStudentMemory } from '../../server/memory/studentMemoryStore.js';
@@ -49,6 +50,7 @@ const PROVIDER_CALLS: Record<ProviderName, (args: ProviderCallArgs) => Promise<L
   mock: callMock,
   cerebras: callCerebras,
   sambanova: callSambaNova,
+  nvidia: callNvidia,
 };
 
 const FALLBACK_CONFIG: Partial<Record<UseCase, UseCaseConfig>> = {
@@ -1036,6 +1038,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
     if (p === 'sambanova') return !!(process.env.SAMBANOVA_API_KEY || process.env.ELORA_SAMBANOVA_API_KEY || process.env.ELORA_LLM_API_KEY);
     if (p === 'openrouter') return !!(process.env.OPENROUTER_API_KEY || process.env.ELORA_OPENROUTER_API_KEY || process.env.ELORA_LLM_API_KEY || process.env.ELORA_LLM_OPENROUTER_API_KEY || process.env.OPENAI_API_KEY);
     if (p === 'cohere') return !!(process.env.COHERE_API_KEY || process.env.ELORA_COHERE_API_KEY || process.env.ELORA_LLM_API_KEY);
+    if (p === 'nvidia') return !!(process.env.NVIDIA_API_KEY);
     return false;
   };
 
@@ -1047,6 +1050,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
     openrouter: 'openai/gpt-4.1-mini',
     cohere: 'command-r-plus',
     mock: 'mock',
+    nvidia: 'meta/llama-3.3-70b-instruct',
   };
 
   const isStandardChat = ['teacher_chat', 'student_chat', 'parent_chat'].includes(useCase);
@@ -1062,12 +1066,12 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
     ? Math.max(config.maxTokens ?? CANVAS_MIN_TOKENS, CANVAS_MIN_TOKENS)
     : config.maxTokens;
 
-  let providerExecutionOrder: ProviderName[] = ['gemini', 'groq', 'cerebras', 'sambanova', 'openrouter', 'cohere'];
+  let providerExecutionOrder: ProviderName[] = ['nvidia', 'gemini', 'groq', 'cerebras', 'sambanova', 'openrouter', 'cohere'];
 
   if (isStandardChat) {
-    providerExecutionOrder = ['groq', 'cerebras', 'sambanova', 'openrouter', 'gemini'];
+    providerExecutionOrder = ['nvidia', 'groq', 'cerebras', 'sambanova', 'openrouter', 'gemini'];
   } else if (isInteractiveCanvas) {
-    providerExecutionOrder = ['gemini', 'cerebras', 'sambanova', 'groq', 'openrouter'];
+    providerExecutionOrder = ['gemini', 'nvidia', 'cerebras', 'sambanova', 'groq', 'openrouter'];
   }
 
   let availableProviders = providerExecutionOrder.filter(hasKey);

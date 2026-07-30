@@ -70,6 +70,8 @@ export type UseCase =
 
 export type ProviderName = 'openrouter' | 'groq' | 'gemini' | 'cohere' | 'mock' | 'cerebras' | 'sambanova' | 'nvidia';
 
+export type AssignmentMode = 'hybrid' | 'gamified' | 'questions' | 'standard';
+
 export type ReferenceMentionType = 'question' | 'assignment' | 'resource' | 'studentWork' | 'unknown';
 
 export interface ReferenceMention {

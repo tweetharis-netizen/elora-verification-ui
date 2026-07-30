@@ -38,6 +38,7 @@ import {
     ArrowLeft,
 } from 'lucide-react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
+import type { AssignmentMode } from '../lib/llm/types';
 import { useAuth } from '../auth/AuthContext';
 import { generateAssignmentQuestions, GeneratedQuestion } from '../services/assignmentGenerator';
 import * as dataService from '../services/dataService';
@@ -555,6 +556,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     
     // New Gamification Wizard State
     const [createStep, setCreateStep] = useState(1);
+    const [assignmentMode, setAssignmentMode] = useState<AssignmentMode>('hybrid');
     const [rewardXp, setRewardXp] = useState(100);
     const [rewardBadge, setRewardBadge] = useState('Scholar');
     const [createDueDate, setCreateDueDate] = useState('');
@@ -563,6 +565,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         setIsCreateModalOpen(false);
         setCreateObjective('');
         setCreateStep(1);
+        setAssignmentMode('hybrid');
         setRewardXp(100);
         setRewardBadge('Scholar');
         setCreateDueDate('');
@@ -3099,28 +3102,52 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 actionName={gateActionName}
             />
 
-            {/* ✨ Premium Pre-Creation Gateway ✨ */}
+            {/* ✨ Premium Multi-Step Assignment Creation Wizard Gateway ✨ */}
             {isCreateModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4"
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4"
                      onClick={(e) => { if (e.target === e.currentTarget) closeCreateModal(); }}>
-                    <div className="bg-white/95 backdrop-blur-md shadow-2xl rounded-2xl max-w-lg w-full border border-teal-100 flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
-                        <div className="p-6 border-b border-teal-100/50 flex items-center justify-between">
-                            <h2 className="text-xl font-semibold text-teal-900">
-                                {createStep === 1 ? 'Create New Assignment' : createStep === 2 ? 'Set Gamification Rewards' : 'Schedule (Due Date & Time)'}
-                            </h2>
-                            <button onClick={closeCreateModal} className="text-slate-400 hover:text-slate-600">
-                                <X size={20} />
-                            </button>
+                    <div className="bg-white/95 dark:bg-[var(--elora-surface-main)] backdrop-blur-md shadow-2xl rounded-2xl max-w-lg w-full border border-teal-100 dark:border-teal-900/30 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                        {/* Header */}
+                        <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex flex-col gap-3">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <div className="text-[11px] font-bold uppercase tracking-wider text-teal-600 dark:text-teal-400 mb-0.5">
+                                        Step {createStep} of 4 &middot; {createStep === 1 ? 'Objective' : createStep === 2 ? 'Mode Selection' : createStep === 3 ? 'Rewards & Schedule' : 'Final Review'}
+                                    </div>
+                                    <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+                                        {createStep === 1 ? 'Create New Assignment' : createStep === 2 ? 'Choose Assignment Mode' : createStep === 3 ? 'Set Rewards & Schedule' : 'Review & Generate'}
+                                    </h2>
+                                </div>
+                                <button onClick={closeCreateModal} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                                    <X size={20} />
+                                </button>
+                            </div>
+                            {/* Step Progress Bar */}
+                            <div className="grid grid-cols-4 gap-1.5 pt-1">
+                                {[1, 2, 3, 4].map((stepNum) => (
+                                    <div 
+                                        key={stepNum}
+                                        className={`h-1.5 rounded-full transition-all duration-300 ${
+                                            stepNum <= createStep 
+                                                ? 'bg-teal-500 shadow-sm shadow-teal-500/30' 
+                                                : 'bg-slate-100 dark:bg-slate-800'
+                                        }`} 
+                                    />
+                                ))}
+                            </div>
                         </div>
-                        <div className="p-6 space-y-5">
-                            {createStep === 1 ? (
+
+                        {/* Step Body */}
+                        <div className="p-6 space-y-5 flex-1 overflow-y-auto">
+                            {/* STEP 1: CORE OBJECTIVE */}
+                            {createStep === 1 && (
                                 <>
                                     <div>
-                                        <label className="block text-sm font-medium text-slate-700 mb-1.5">Target Class</label>
+                                        <label className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Target Class</label>
                                         <select 
                                             value={createTargetClass} 
                                             onChange={e => setCreateTargetClass(e.target.value)}
-                                            className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-shadow"
+                                            className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-shadow text-sm"
                                         >
                                             {myClasses.length === 0 ? (
                                                 <option disabled value="">No classes yet</option>
@@ -3135,21 +3162,73 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                         </select>
                                     </div>
                                     <div>
-                                        <label className="block text-sm font-medium text-slate-700 mb-1.5">Learning Objective</label>
+                                        <label className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Learning Objective</label>
                                         <textarea 
                                             value={createObjective}
                                             onChange={e => setCreateObjective(e.target.value)}
                                             placeholder="E.g., Assess the students' understanding of the water cycle..."
-                                            className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-slate-800 min-h-[100px] resize-y focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-shadow placeholder:text-slate-400"
+                                            className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-slate-800 dark:text-slate-100 min-h-[110px] resize-y focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-shadow placeholder:text-slate-400 text-sm"
                                         />
                                     </div>
                                 </>
-                            ) : createStep === 2 ? (
+                            )}
+
+                            {/* STEP 2: ASSIGNMENT MODE SELECTOR */}
+                            {createStep === 2 && (
+                                <div className="space-y-4">
+                                    <div>
+                                        <label className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">Pedagogical Delivery Mode</label>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">Select how students will interact with and complete this assignment.</p>
+                                        
+                                        {/* 3-Way Segmented Control / Pill Selector */}
+                                        <div className="grid grid-cols-3 gap-2 p-1.5 bg-slate-100 dark:bg-slate-900/80 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-inner">
+                                            {[
+                                                { id: 'hybrid', label: '🔀 Hybrid' },
+                                                { id: 'gamified', label: '🎮 Gamified' },
+                                                { id: 'questions', label: '📝 Questions' },
+                                            ].map((modeItem) => {
+                                                const isActive = assignmentMode === modeItem.id;
+                                                return (
+                                                    <button
+                                                        key={modeItem.id}
+                                                        type="button"
+                                                        onClick={() => setAssignmentMode(modeItem.id as AssignmentMode)}
+                                                        className={`py-2.5 px-3 rounded-xl text-xs font-bold transition-all duration-200 flex items-center justify-center gap-1.5 ${
+                                                            isActive
+                                                                ? 'bg-teal-600 text-white shadow-md shadow-teal-600/20 scale-[1.02]'
+                                                                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-slate-800/50'
+                                                        }`}
+                                                    >
+                                                        {modeItem.label}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+
+                                    {/* Mode Description Card */}
+                                    <div className="p-4 rounded-xl border border-teal-100 dark:border-teal-900/40 bg-teal-50/50 dark:bg-teal-950/20 text-xs text-slate-700 dark:text-slate-300 space-y-1.5 animate-in fade-in duration-300">
+                                        <div className="font-bold text-teal-900 dark:text-teal-400 flex items-center gap-1.5">
+                                            <span>
+                                                {assignmentMode === 'hybrid' ? '🔀 Socratic Hybrid Mode' : assignmentMode === 'gamified' ? '🎮 HTML5 Arcade Game Mode' : '📝 Standard Questions Mode'}
+                                            </span>
+                                        </div>
+                                        <p className="leading-relaxed">
+                                            {assignmentMode === 'hybrid' && 'Combines interactive step-by-step Socratic guidance with structured assessment checkpoints for deep conceptual mastery.'}
+                                            {assignmentMode === 'gamified' && 'Generates an interactive HTML5 Arcade Canvas simulation / mini-game with real-time scoring, streaks, and visual rewards.'}
+                                            {assignmentMode === 'questions' && 'Generates a clean, structured question set with clear rubrics, worked solutions, and detailed answer keys.'}
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* STEP 3: REWARDS & ADD-ONS */}
+                            {createStep === 3 && (
                                 <>
                                     <div>
                                         <div className="flex justify-between items-center mb-1.5">
-                                            <label className="block text-sm font-medium text-slate-700">XP Reward</label>
-                                            <span className="text-teal-600 font-bold bg-teal-50 px-2 py-0.5 rounded-full text-xs">+{rewardXp} XP</span>
+                                            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-200">XP Reward</label>
+                                            <span className="text-teal-600 dark:text-teal-400 font-bold bg-teal-50 dark:bg-teal-950/40 px-2.5 py-0.5 rounded-full text-xs border border-teal-100 dark:border-teal-900/30">+{rewardXp} XP</span>
                                         </div>
                                         <input
                                             type="range"
@@ -3158,84 +3237,141 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                             step="50"
                                             value={rewardXp}
                                             onChange={e => setRewardXp(Number(e.target.value))}
-                                            className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-teal-600"
+                                            className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-teal-600"
                                         />
-                                        <div className="flex justify-between text-xs text-slate-400 mt-2">
-                                            <span>50</span>
-                                            <span>500</span>
+                                        <div className="flex justify-between text-xs text-slate-400 mt-2 font-medium">
+                                            <span>50 XP</span>
+                                            <span>500 XP</span>
                                         </div>
                                     </div>
                                     <div>
-                                        <label className="block text-sm font-medium text-slate-700 mb-2">Completion Badge</label>
+                                        <label className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">Completion Badge</label>
                                         <div className="grid grid-cols-3 gap-3">
                                             {[{id: 'Scholar', icon: '🧠'}, {id: 'Explorer', icon: '🌍'}, {id: 'Master', icon: '⚡️'}].map(badge => (
                                                 <button
                                                     key={badge.id}
+                                                    type="button"
                                                     onClick={() => setRewardBadge(badge.id)}
-                                                    className={`p-3 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all ${rewardBadge === badge.id ? 'border-teal-500 bg-teal-50 text-teal-700 shadow-sm' : 'border-slate-200 bg-white text-slate-600 hover:border-teal-200 hover:bg-slate-50'}`}
+                                                    className={`p-3 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all ${rewardBadge === badge.id ? 'border-teal-500 bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 shadow-sm font-semibold' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:border-teal-200 hover:bg-slate-50'}`}
                                                 >
                                                     <span className="text-2xl">{badge.icon}</span>
-                                                    <span className="text-xs font-semibold">{badge.id}</span>
+                                                    <span className="text-xs">{badge.id}</span>
                                                 </button>
                                             ))}
                                         </div>
                                     </div>
+                                    <div>
+                                        <label className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Due Date & Time (Optional)</label>
+                                        <input 
+                                            type="datetime-local" 
+                                            value={createDueDate || ''} 
+                                            onChange={(e) => setCreateDueDate(e.target.value)} 
+                                            className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-all shadow-sm text-sm" 
+                                        />
+                                    </div>
                                 </>
-                            ) : (
+                            )}
+
+                            {/* STEP 4: FINAL REVIEW */}
+                            {createStep === 4 && (
                                 <div className="space-y-4">
-                                    <h3 className="text-lg font-bold text-gray-900">Schedule</h3>
-                                    <p className="text-sm text-gray-500 mb-4">Set a precise due date and time for this assignment.</p>
-                                    <label className="block text-sm font-semibold text-gray-700 mb-2">Due Date & Time</label>
-                                    <input 
-                                        type="datetime-local" 
-                                        value={createDueDate || ''} 
-                                        onChange={(e) => setCreateDueDate(e.target.value)} 
-                                        className="w-full bg-white border border-gray-200 rounded-lg px-4 py-2 text-gray-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all shadow-sm" 
-                                    />
+                                    <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 space-y-3">
+                                        <div className="flex justify-between items-start border-b border-slate-200/60 dark:border-slate-800 pb-2.5">
+                                            <div>
+                                                <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Target Class</span>
+                                                <div className="font-semibold text-slate-900 dark:text-slate-100 text-sm">{createTargetClass || myClasses[0]?.name || 'Overview'}</div>
+                                            </div>
+                                            <div className="text-right">
+                                                <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Mode</span>
+                                                <div className="font-semibold text-teal-600 dark:text-teal-400 text-sm">
+                                                    {assignmentMode === 'hybrid' ? '🔀 Hybrid' : assignmentMode === 'gamified' ? '🎮 Gamified' : '📝 Questions'}
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Learning Objective</span>
+                                            <p className="text-xs text-slate-700 dark:text-slate-300 mt-0.5 line-clamp-3 leading-relaxed">{createObjective}</p>
+                                        </div>
+                                        <div className="flex justify-between items-center pt-2 border-t border-slate-200/60 dark:border-slate-800 text-xs">
+                                            <span className="text-slate-500 dark:text-slate-400">Rewards: <strong className="text-slate-700 dark:text-slate-200">+{rewardXp} XP ({rewardBadge})</strong></span>
+                                            <span className="text-slate-500 dark:text-slate-400">{createDueDate ? `Due: ${createDueDate.replace('T', ' ')}` : 'No due date'}</span>
+                                        </div>
+                                    </div>
                                 </div>
                             )}
                         </div>
-                        <div className="px-6 py-4 bg-slate-50/50 border-t border-slate-100 flex justify-end gap-3">
-                            {createStep === 1 ? (
+
+                        {/* Footer Navigation Buttons */}
+                        <div className="px-6 py-4 bg-slate-50/80 dark:bg-slate-900/80 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                            {createStep === 1 && (
                                 <>
                                     <button 
+                                        type="button"
                                         onClick={closeCreateModal}
-                                        className="px-4 py-2 rounded-xl text-slate-600 font-medium hover:bg-slate-100 transition-colors"
+                                        className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-sm"
                                     >
                                         Cancel
                                     </button>
                                     <button 
+                                        type="button"
                                         onClick={() => setCreateStep(2)}
                                         disabled={!createObjective.trim()}
-                                        className="px-5 py-2 rounded-xl bg-slate-900 text-white font-medium hover:bg-slate-800 shadow-sm transition-all disabled:opacity-50 flex items-center gap-2"
+                                        className="px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 font-semibold hover:bg-slate-800 dark:hover:bg-white shadow-sm transition-all disabled:opacity-50 flex items-center gap-2 text-sm"
+                                    >
+                                        Next: Choose Assignment Mode <ArrowRight size={16} />
+                                    </button>
+                                </>
+                            )}
+
+                            {createStep === 2 && (
+                                <>
+                                    <button 
+                                        type="button"
+                                        onClick={() => setCreateStep(1)}
+                                        className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center gap-2 text-sm"
+                                    >
+                                        <ArrowLeft size={16} /> Back
+                                    </button>
+                                    <button 
+                                        type="button"
+                                        onClick={() => setCreateStep(3)}
+                                        className="px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 font-semibold hover:bg-slate-800 dark:hover:bg-white shadow-sm transition-all flex items-center gap-2 text-sm"
                                     >
                                         Next: Set Rewards <ArrowRight size={16} />
                                     </button>
                                 </>
-                            ) : createStep === 2 ? (
+                            )}
+
+                            {createStep === 3 && (
                                 <>
                                     <button 
-                                        onClick={() => setCreateStep(1)}
-                                        className="px-4 py-2 rounded-xl text-slate-600 font-medium hover:bg-slate-100 transition-colors flex items-center gap-2 mr-auto"
+                                        type="button"
+                                        onClick={() => setCreateStep(2)}
+                                        className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center gap-2 text-sm"
                                     >
                                         <ArrowLeft size={16} /> Back
                                     </button>
                                     <button 
-                                        onClick={() => setCreateStep(3)}
-                                        className="px-5 py-2 rounded-xl bg-slate-900 text-white font-medium hover:bg-slate-800 shadow-sm transition-all flex items-center gap-2"
+                                        type="button"
+                                        onClick={() => setCreateStep(4)}
+                                        className="px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 font-semibold hover:bg-slate-800 dark:hover:bg-white shadow-sm transition-all flex items-center gap-2 text-sm"
                                     >
-                                        Next: Schedule <ArrowRight size={16} />
+                                        Next: Review <ArrowRight size={16} />
                                     </button>
                                 </>
-                            ) : (
+                            )}
+
+                            {createStep === 4 && (
                                 <>
                                     <button 
-                                        onClick={() => setCreateStep(2)}
-                                        className="px-4 py-2 rounded-xl text-slate-600 font-medium hover:bg-slate-100 transition-colors flex items-center gap-2 mr-auto"
+                                        type="button"
+                                        onClick={() => setCreateStep(3)}
+                                        className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center gap-2 text-sm"
                                     >
                                         <ArrowLeft size={16} /> Back
                                     </button>
                                     <button 
+                                        type="button"
                                         onClick={() => {
                                             const matchedClass = myClasses.find(c => c.name === createTargetClass);
                                             const targetClassId = matchedClass ? matchedClass.id : (selectedClassroom ? selectedClassroom.id : (myClasses[0]?.id || ''));
@@ -3250,18 +3386,21 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                             }
                                             params.append('class', targetClassName);
                                             params.append('topic', createObjective);
+                                            params.append('mode', assignmentMode);
+                                            params.append('assignmentMode', assignmentMode);
                                             params.append('reward_xp', rewardXp.toString());
                                             params.append('reward_badge', rewardBadge);
                                             if (createDueDate) {
                                                 params.append('dueDate', createDueDate);
                                                 params.append('due_date', createDueDate);
                                             }
+                                            closeCreateModal();
                                             navigate(`/teacher/assignments/studio?${params.toString()}`);
                                         }}
-                                        className="px-5 py-2 rounded-xl bg-teal-600 text-white font-medium hover:bg-teal-700 shadow-sm transition-all flex items-center gap-2"
+                                        className="px-5 py-2.5 rounded-xl bg-teal-600 text-white font-bold hover:bg-teal-700 shadow-md shadow-teal-600/20 transition-all flex items-center gap-2 text-sm"
                                     >
                                         <Sparkles size={16} />
-                                        Launch AI Studio
+                                        Generate Assignment <ArrowRight size={16} />
                                     </button>
                                 </>
                             )}

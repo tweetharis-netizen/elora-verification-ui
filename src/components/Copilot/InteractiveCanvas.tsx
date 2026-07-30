@@ -12,6 +12,7 @@ export type InteractiveCanvasProps = {
     isStreaming?: boolean;
     onClose: () => void;
     onReset?: () => void;
+    onAssignmentComplete?: (data: any) => void;
     title?: string;
 };
 
@@ -22,6 +23,7 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
     isStreaming = false,
     onClose,
     onReset,
+    onAssignmentComplete,
     title = 'Interactive Learning Canvas',
 }) => {
     const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -68,6 +70,19 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
         window.addEventListener('message', handleMessage);
         return () => window.removeEventListener('message', handleMessage);
     }, []);
+
+    useEffect(() => {
+      const handleGameMessage = (event: MessageEvent) => {
+        if (event.data?.type === 'ELORA_ASSIGNMENT_COMPLETE') {
+          console.log('[Elora Telemetry] Assignment Completed:', event.data);
+          if (onAssignmentComplete) {
+            onAssignmentComplete(event.data);
+          }
+        }
+      };
+      window.addEventListener('message', handleGameMessage);
+      return () => window.removeEventListener('message', handleGameMessage);
+    }, [onAssignmentComplete]);
 
     useEffect(() => {
         if (!isOpen) return;

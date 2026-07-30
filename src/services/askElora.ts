@@ -437,9 +437,11 @@ STRICT GAME & VISUAL SIMULATION RULES (NO BORING FORMS):
    - A text box with a submit button IS NOT A GAME.
 
 2. MANDATORY VISUAL CANVAS & ARCADE ENGINE:
-   - All games (math, physics, logic, quizzes) MUST be built on HTML5 \`<canvas>\` or rich interactive SVG with real-time visual elements.
-   - Visual Objects: Render visual objects for counting/addition (e.g., animated glowing stars, bouncing apples, floating number bubbles, or interactive blocks).
-   - Interactive Choice Targets: Provide visual click/drag targets (e.g., colorful glowing choice buttons, drag-and-drop visual slots, or interactive target pads).
+   - All games (math, physics, logic, quizzes, etc.) MUST be built on HTML5 \`<canvas>\` or rich interactive SVG with real-time visual elements.
+   - MULTI-DISCIPLINARY ADAPTERS:
+     * Math & Science: Interactive visual simulations, bouncing visual blocks, trajectory angle sliders, or vector collision targets.
+     * Languages & Literature: Drag-and-drop vocabulary/grammar sorting cards, interactive syntax puzzle blocks, or contextual fill-in-the-blank target pads.
+     * History & Humanities: Chronological event timeline ordering cards, interactive decision-tree branching nodes, or map-based visual landmark matching.
    - Dynamic Visual HUD: Include a sleek top score panel, combo streak multiplier, visual health/star progress bar, and animated particle confetti bursts on correct answers.
    - Sleek Dark Theme: Use deep slate \`#0f172a\` backgrounds, glassmorphism card overlays, clean modern typography, and vibrant accent colors (\`#10b981\` emerald, \`#6366f1\` indigo, \`#ec4899\` pink).
 

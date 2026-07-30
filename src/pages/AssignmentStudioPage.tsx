@@ -13,10 +13,11 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     const navigate = useNavigate();
     const isDemo = useDemoMode();
 
-    const { intent, generatedQuestions, className } = (location.state || {}) as {
+    const { intent, generatedQuestions, className, assignmentMode: stateAssignmentMode } = (location.state || {}) as {
         intent?: string;
         generatedQuestions?: GeneratedQuestion[];
         className?: string;
+        assignmentMode?: 'hybrid' | 'gamified' | 'questions' | 'standard';
     };
 
     const [searchParams] = useSearchParams();
@@ -28,6 +29,10 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     const studentIdParam = searchParams.get('studentId') || searchParams.get('student');
     const rewardXpParam = searchParams.get('reward_xp');
     const rewardBadgeParam = searchParams.get('reward_badge');
+    
+    type AssignmentMode = 'hybrid' | 'gamified' | 'questions' | 'standard';
+    const initialMode = (stateAssignmentMode || searchParams.get('assignmentMode') || searchParams.get('mode') || 'hybrid') as AssignmentMode;
+    const [activeAssignmentMode, setActiveAssignmentMode] = useState<AssignmentMode>(initialMode);
 
     let resolvedClassName = urlClassName || 'General Class';
     let resolvedSubjectName = 'General Subject';
@@ -166,7 +171,12 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     initialQuestions={questions}
                     onBack={handleBack}
                     onPublish={handlePublish}
-                    isPublishing={isPublishing} // We can pass false here since the modal handles its own loading state, or let it stay. Let's pass false so the button doesn't spin since it just opens a modal now.
+                    isPublishing={isPublishing}
+                    assignmentMode={activeAssignmentMode}
+                    assignmentTargetClass={urlClassName || safeClassName}
+                    assignmentObjective={topicParam || safeIntent}
+                    assignmentRewardXp={rewardXpParam ? parseInt(rewardXpParam, 10) : undefined}
+                    assignmentRewardBadge={rewardBadgeParam || undefined}
                 />
             )}
             

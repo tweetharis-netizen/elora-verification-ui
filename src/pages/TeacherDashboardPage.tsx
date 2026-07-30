@@ -3377,6 +3377,15 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                             const targetClassId = matchedClass ? matchedClass.id : (selectedClassroom ? selectedClassroom.id : (myClasses[0]?.id || ''));
                                             const targetClassName = createTargetClass || (matchedClass ? matchedClass.name : '');
 
+                                            const assignmentContextMeta = {
+                                                assignmentMode,
+                                                targetClass: targetClassName,
+                                                learningObjective: createObjective,
+                                                rewardXp,
+                                                rewardBadge,
+                                                dueDate: createDueDate,
+                                            };
+
                                             const params = new URLSearchParams();
                                             if (targetClassId) {
                                                 params.append('classId', targetClassId);
@@ -3395,7 +3404,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                 params.append('due_date', createDueDate);
                                             }
                                             closeCreateModal();
-                                            navigate(`/teacher/assignments/studio?${params.toString()}`);
+                                            navigate(`/teacher/assignments/studio?${params.toString()}`, { state: { assignmentContextMeta } });
                                         }}
                                         className="px-5 py-2.5 rounded-xl bg-teal-600 text-white font-bold hover:bg-teal-700 shadow-md shadow-teal-600/20 transition-all flex items-center gap-2 text-sm"
                                     >

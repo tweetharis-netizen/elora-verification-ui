@@ -15,6 +15,12 @@ interface AssignmentCanvasProps {
     onBack: () => void;
     onPublish: (questions: GeneratedQuestion[], title: string, description: string) => void;
     isPublishing?: boolean;
+    // Assignment wizard context — used to inject mode-specific directives
+    assignmentMode?: 'hybrid' | 'gamified' | 'questions' | 'standard';
+    assignmentTargetClass?: string;
+    assignmentObjective?: string;
+    assignmentRewardXp?: number;
+    assignmentRewardBadge?: string;
 }
 
 export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
@@ -23,7 +29,12 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     initialQuestions,
     onBack,
     onPublish,
-    isPublishing = false
+    isPublishing = false,
+    assignmentMode,
+    assignmentTargetClass,
+    assignmentObjective,
+    assignmentRewardXp,
+    assignmentRewardBadge,
 }) => {
     const [title, setTitle] = useState(intent || 'Untitled Assignment');
     const [description, setDescription] = useState('');
@@ -102,11 +113,28 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
         setMessages(prev => [...prev, { role: 'user', content: userMsg }]);
         setIsTyping(true);
 
+        // Build mode-specific directive prefix for the system prompt
+        const modeContext = [
+            assignmentTargetClass ? `Target Class: "${assignmentTargetClass}"` : (className ? `Target Class: "${className}"` : ''),
+            (assignmentObjective || intent) ? `Learning Objective: "${assignmentObjective || intent}"` : '',
+            assignmentRewardXp ? `XP Reward: ${assignmentRewardXp} XP` : '',
+            assignmentRewardBadge ? `Completion Badge: ${assignmentRewardBadge}` : '',
+        ].filter(Boolean).join('\n');
+
+        let modeDirective = '';
+        if (assignmentMode === 'gamified') {
+            modeDirective = `\n<Gamified_Assignment_Directive>\nGAMIFIED MODE: ${modeContext}\nGenerate a 100% visual HTML5 Canvas arcade game teaching the learning objective. FORBIDDEN: plain text input forms. REQUIRED: START/PLAYING/GAMEOVER states, score HUD, particle FX, dark slate theme (#0f172a). Wrap everything in a single \`\`\`artifact block.\n</Gamified_Assignment_Directive>\n`;
+        } else if (assignmentMode === 'hybrid') {
+            modeDirective = `\n<Hybrid_Assignment_Directive>\nHYBRID MODE: ${modeContext}\nGenerate BOTH: (1) an interactive HTML5 simulation in a \`\`\`artifact block, then (2) 3-4 reflection questions referencing what the student experienced in the simulation. Clearly label section "## 📝 Reflection Questions".\n</Hybrid_Assignment_Directive>\n`;
+        } else if (assignmentMode === 'questions' || assignmentMode === 'standard') {
+            modeDirective = `\n<Standard_Assignment_Directive>\nSTANDARD QUESTIONS MODE: ${modeContext}\nGenerate a structured Markdown assessment ONLY. Output: Part A (Multiple Choice), Part B (Short Answer), Part C (Conceptual Analysis), Grading Rubric, Step-by-Step Answer Key. FORBIDDEN: Do NOT generate a \`\`\`artifact block or any HTML/JS code.\n</Standard_Assignment_Directive>\n`;
+        }
+
         try {
             let systemPrompt = '';
             if (activeQuestionId) {
                 const targetQ = questions.find(q => q.id === activeQuestionId);
-                systemPrompt = `You are a Socratic Teaching Assistant. You must return a strict JSON object with this exact schema:
+                systemPrompt = modeDirective + `You are a Socratic Teaching Assistant. You must return a strict JSON object with this exact schema:
 {
   "reply": "Conversational text asking for clarification or confirming the change.",
   "suggestedOptions": ["Option 1", "Option 2"],
@@ -141,7 +169,7 @@ ${JSON.stringify(targetQ, null, 2)}
 User request: "${userMsg}"`;
                 setIsMutatingQuestionId(activeQuestionId);
             } else {
-                systemPrompt = `You are a Socratic Teaching Assistant. You must return a strict JSON object with this exact schema:
+                systemPrompt = modeDirective + `You are a Socratic Teaching Assistant. You must return a strict JSON object with this exact schema:
 {
   "reply": "Conversational text asking for clarification or confirming the change.",
   "suggestedOptions": ["Option 1", "Option 2"],

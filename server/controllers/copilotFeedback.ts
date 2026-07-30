@@ -121,7 +121,7 @@ export const submitCopilotFeedbackHandler = async (req: AuthRequest, res: Respon
 };
 
 export const postCopilotMessageHandler = async (req: AuthRequest, res: Response): Promise<void> => {
-  const apiKey = process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY;
+  const apiKey = process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY || process.env.NVIDIA_API_KEY;
   if (!apiKey) {
     console.warn("[MemoryVault] Skipping: API key missing on server.");
     res.status(200).json({
@@ -222,7 +222,7 @@ export const postCopilotMessageHandler = async (req: AuthRequest, res: Response)
 };
 
 export const postCopilotRetrieveHandler = async (req: AuthRequest, res: Response): Promise<void> => {
-  const apiKey = process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY;
+  const apiKey = process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY || process.env.NVIDIA_API_KEY;
   if (!apiKey || !process.env.OPENAI_API_KEY) {
     console.warn("[MemoryVault] Skipping: API Key is missing on server.");
     res.status(200).json({

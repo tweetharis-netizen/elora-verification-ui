@@ -16,6 +16,7 @@ const checkLocalKeys = (): boolean => {
       process.env.GROQ_API_KEY || 
       process.env.OPENROUTER_API_KEY || 
       process.env.OPENAI_API_KEY ||
+      process.env.NVIDIA_API_KEY ||
       process.env.API_KEY
     )) ||
     ((import.meta as any).env && (
@@ -23,6 +24,7 @@ const checkLocalKeys = (): boolean => {
       (import.meta as any).env.VITE_GROQ_API_KEY ||
       (import.meta as any).env.VITE_OPENROUTER_API_KEY ||
       (import.meta as any).env.VITE_OPENAI_API_KEY ||
+      (import.meta as any).env.VITE_NVIDIA_API_KEY ||
       (import.meta as any).env.VITE_API_KEY
     ))
   );

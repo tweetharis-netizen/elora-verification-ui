@@ -89,48 +89,56 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     const userPrompt = `${modePrefix}Generate an assignment for class "${safeClassName || 'General'}" targeting objective: "${safeIntent || 'General Practice'}".`;
 
                     let currentText = '';
-                    askElora({
-                        message: userPrompt,
-                        role: 'teacher',
-                        useCase: 'artifact_canvas',
-                        contextMeta: {
-                            assignmentMode: activeAssignmentMode,
-                            selectedClassName: safeClassName,
-                            selectedSubject: safeSubjectName,
-                            assignmentTargetClass: safeClassName,
-                            assignmentLearningObjective: safeIntent,
-                            assignmentRewardXp: rewardXpParam ? parseInt(rewardXpParam, 10) : undefined,
-                            assignmentRewardBadge: rewardBadgeParam || undefined
-                        },
-                        onChunk: (chunk) => {
-                            currentText += chunk;
-                            const ARTIFACT_FENCE_RE = /```artifact[^\n]*\n?([\s\S]*?)(?:```|$)/gi;
-                            let extractedArtifactCode = '';
-                            let firstMatch;
-                            ARTIFACT_FENCE_RE.lastIndex = 0;
-                            if ((firstMatch = ARTIFACT_FENCE_RE.exec(currentText)) !== null) {
-                                extractedArtifactCode = firstMatch[1].trim();
-                            }
-                            if (!extractedArtifactCode) {
-                                const HTML_FENCE_RE = /```html[^\n]*\n?([\s\S]*?)(?:```|$)/gi;
-                                let htmlMatch;
-                                HTML_FENCE_RE.lastIndex = 0;
-                                while ((htmlMatch = HTML_FENCE_RE.exec(currentText)) !== null) {
-                                    const htmlContent = htmlMatch[1].trim();
-                                    if (/<!DOCTYPE html>|<canvas/i.test(htmlContent)) {
-                                        extractedArtifactCode = htmlContent;
-                                        break;
+                    try {
+                        await askElora({
+                            message: userPrompt,
+                            role: 'teacher',
+                            useCase: 'artifact_canvas',
+                            contextMeta: {
+                                assignmentMode: activeAssignmentMode,
+                                selectedClassName: safeClassName,
+                                selectedSubject: safeSubjectName,
+                                assignmentTargetClass: safeClassName,
+                                assignmentLearningObjective: safeIntent,
+                                assignmentRewardXp: rewardXpParam ? parseInt(rewardXpParam, 10) : undefined,
+                                assignmentRewardBadge: rewardBadgeParam || undefined
+                            },
+                            onChunk: (chunk) => {
+                                currentText += chunk;
+                                const ARTIFACT_FENCE_RE = /```artifact[^\n]*\n?([\s\S]*?)(?:```|$)/gi;
+                                let extractedArtifactCode = '';
+                                let firstMatch;
+                                ARTIFACT_FENCE_RE.lastIndex = 0;
+                                if ((firstMatch = ARTIFACT_FENCE_RE.exec(currentText)) !== null) {
+                                    extractedArtifactCode = firstMatch[1].trim();
+                                }
+                                if (!extractedArtifactCode) {
+                                    const HTML_FENCE_RE = /```html[^\n]*\n?([\s\S]*?)(?:```|$)/gi;
+                                    let htmlMatch;
+                                    HTML_FENCE_RE.lastIndex = 0;
+                                    while ((htmlMatch = HTML_FENCE_RE.exec(currentText)) !== null) {
+                                        const htmlContent = htmlMatch[1].trim();
+                                        if (/<!DOCTYPE html>|<canvas/i.test(htmlContent)) {
+                                            extractedArtifactCode = htmlContent;
+                                            break;
+                                        }
                                     }
                                 }
+                                if (extractedArtifactCode) {
+                                    artifactState.setActiveArtifact(extractedArtifactCode);
+                                    if (!artifactState.isBuilding) artifactState.setIsBuilding(true);
+                                }
                             }
-                            if (extractedArtifactCode) {
-                                artifactState.setActiveArtifact(extractedArtifactCode);
-                                if (!artifactState.isBuilding) artifactState.setIsBuilding(true);
-                            }
-                        }
-                    }).then(() => {
+                        });
+                    } catch (err) {
+                        console.error("Initial askElora artifact generation error:", err);
+                        toast.error("⚠️ Failed to generate assignment artifact. Please check API provider connection or try again.");
+                    } finally {
                         artifactState.setIsBuilding(false);
-                    }).catch(err => console.error("Initial askElora artifact generation error:", err));
+                        if (isMounted) {
+                            setIsGenerating(false);
+                        }
+                    }
                 }
 
                 if (!generatedQuestions || generatedQuestions.length === 0) {

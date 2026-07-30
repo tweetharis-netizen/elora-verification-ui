@@ -20,6 +20,7 @@ export const getLlmStatusHandler = async (_req: Request, res: Response): Promise
   if (env.GEMINI_API_KEY || env.ELORA_GEMINI_API_KEY || env.ELORA_LLM_GEMINI_API_KEY) availableProviders.push('gemini');
   if (env.OPENROUTER_API_KEY || env.ELORA_OPENROUTER_API_KEY || env.ELORA_LLM_OPENROUTER_API_KEY || env.OPENAI_API_KEY) availableProviders.push('openrouter');
   if (env.COHERE_API_KEY || env.ELORA_COHERE_API_KEY) availableProviders.push('cohere');
+  if (env.NVIDIA_API_KEY || env.ELORA_NVIDIA_API_KEY || env.ELORA_LLM_NVIDIA_API_KEY) availableProviders.push('nvidia');
 
   const hasKeys = availableProviders.length > 0 || !!env.ELORA_LLM_API_KEY || !!env.API_KEY;
 

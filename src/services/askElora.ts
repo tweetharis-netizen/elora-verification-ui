@@ -330,6 +330,8 @@ export async function askElora(
     return "🛡️ Security Protocol Engaged. Let's stay focused on your curriculum.";
   }
 
+  const isArtifactTask = options?.useCase === 'artifact_canvas' || !!options?.contextMeta?.assignmentMode;
+
   let userId = 'anonymous';
   try {
     const headers = getAuthHeaders();
@@ -339,8 +341,8 @@ export async function askElora(
   }
 
   let relevantMemories: { content: string, metadata?: Record<string, any> }[] = [];
-  // Bypass vector retrieval for parents and for demo sessions — no prior context should leak
-  if (role !== 'parent' && !options?.contextMeta?.isDemo) {
+  // Bypass vector retrieval for parents, demo sessions, and artifact canvas tasks
+  if (role !== 'parent' && !options?.contextMeta?.isDemo && !isArtifactTask) {
     try {
       relevantMemories = await retrieveRelevantMemory(userId, safeText);
     } catch (error) {
@@ -386,7 +388,7 @@ export async function askElora(
     systemPrompt = `The current local time is ${currentTime}.\n\n[DEMO MODE LOCK] You are Elora in a fresh, public demo session. You have NO prior context, NO classes, NO user history, and NO mock data. You MUST NOT mention any specific names (e.g., "Alex", "Jordan", "Priya") or invent user-specific information under any circumstances. Act as a pure, helpful AI assistant starting from a completely blank slate. Be warm, intelligent, and impressive — but derive everything from what the user says in this conversation only.`;
   }
 
-  const cognitiveState = analyzeCognitiveState(safeText, history);
+  const cognitiveState = isArtifactTask ? 'NEUTRAL' : analyzeCognitiveState(safeText, history);
   if (cognitiveState === 'DEPRESSED/SAD') {
     systemPrompt += " SYSTEM OVERRIDE: The user is expressing sadness or low self-worth. You MUST pause all academic instruction immediately. Respond with deep, warm empathy. Validate their feelings. Ask a gentle, non-academic question to check in on their well-being before suggesting any work.";
 

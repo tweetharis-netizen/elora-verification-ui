@@ -117,6 +117,13 @@ const FALLBACK_CONFIG: Partial<Record<UseCase, UseCaseConfig>> = {
     temperature: 0.5,
     topP: 0.85,
   },
+  artifact_canvas: {
+    provider: 'groq',
+    model: 'llama-3.3-70b-versatile',
+    maxTokens: 8192,
+    temperature: 0.7,
+    topP: 0.9,
+  },
 };
 
 const CRITICAL_RUNTIME_FALLBACK_USE_CASES = new Set<UseCase>([

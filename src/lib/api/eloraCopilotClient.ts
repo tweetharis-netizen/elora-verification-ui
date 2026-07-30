@@ -1,4 +1,5 @@
 import { getAuthHeaders, API_BASE } from '../../services/dataService';
+import { DEFAULT_LLM_TIMEOUT_MS, ARTIFACT_CANVAS_TIMEOUT_MS } from '../llm/config.js';
 import type {
   CopilotFeedbackPayload,
   CopilotFeedbackRating,
@@ -54,8 +55,10 @@ export async function callEloraCopilot(params: {
     : messages;
 
   let response: Response;
+  const isArtifactTask = params.useCase === 'artifact_canvas' || params.useCase === 'interactive_canvas' || params.useCase === 'generate_artifact';
+  const timeoutMs = isArtifactTask ? ARTIFACT_CANVAS_TIMEOUT_MS : DEFAULT_LLM_TIMEOUT_MS;
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 60000);
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   
   if (signal) {
     if (signal.aborted) {

@@ -123,8 +123,8 @@ export const USE_CASE_CONFIG: Record<UseCase, UseCaseConfig> = {
     topP: 0.9,
   },
   artifact_canvas: {
-    provider: 'gemini',
-    model: 'gemini-2.5-flash',
+    provider: 'nvidia',
+    model: 'meta/llama-3.3-70b-instruct',
     maxTokens: 8192,
     temperature: 0.7,
     topP: 0.9,
@@ -137,6 +137,9 @@ export const USE_CASE_CONFIG: Record<UseCase, UseCaseConfig> = {
     topP: 0.1,
   },
 };
+
+export const DEFAULT_LLM_TIMEOUT_MS = 45000;
+export const ARTIFACT_CANVAS_TIMEOUT_MS = 90000;
 
 export const DEFAULT_USE_CASE_BY_ROLE: Record<UserRole, UseCase> = {
   teacher: 'teacher_chat',

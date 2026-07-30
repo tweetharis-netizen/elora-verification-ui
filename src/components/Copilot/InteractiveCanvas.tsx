@@ -264,7 +264,11 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
                     <div className="w-px h-4 bg-slate-200 mx-1"></div>
                     <div className="flex items-center space-x-1.5 flex-shrink-0 ml-auto pl-2">
                       <button
-                        onClick={onClose}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (onClose) onClose();
+                        }}
                         className="p-1.5 text-slate-300 hover:text-white bg-slate-800/80 hover:bg-slate-700 border border-slate-700/60 rounded-lg transition-all flex items-center justify-center shadow-sm active:scale-95"
                         title="Close Canvas (Esc)"
                         aria-label="Close Canvas"

@@ -929,7 +929,10 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                                         code={activeArtifact} 
                                         isOpen={!!activeArtifact} 
                                         isBuilding={isBuilding}
-                                        onClose={() => setActiveArtifact(null)} 
+                                        onClose={() => {
+                                            setActiveArtifact(null);
+                                            setIsBuilding(false);
+                                        }}
                                     />
                                 </div>
                             )}

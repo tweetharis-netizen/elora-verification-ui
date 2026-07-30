@@ -1146,7 +1146,10 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                         code={activeArtifact} 
                                         isOpen={!!activeArtifact} 
                                         isBuilding={isBuilding}
-                                        onClose={() => setActiveArtifact(null)} 
+                                        onClose={() => {
+                                            setActiveArtifact(null);
+                                            setIsBuilding(false);
+                                        }}
                                     />
                                 </div>
                             )}

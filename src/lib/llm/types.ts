@@ -66,6 +66,7 @@ export type UseCase =
   | 'content_generation'
   | 'generate_artifact'
   | 'interactive_canvas'
+  | 'artifact_canvas'
   | 'rag_query';
 
 export type ProviderName = 'openrouter' | 'groq' | 'gemini' | 'cohere' | 'mock' | 'cerebras' | 'sambanova' | 'nvidia';

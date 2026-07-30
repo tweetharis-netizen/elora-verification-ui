@@ -145,6 +145,7 @@ const USE_CASE_SUGGESTIONS: Record<UseCase, string[]> = {
   ],
   generate_artifact: [],
   interactive_canvas: [],
+  artifact_canvas: [],
 };
 
 const extractLastUserMessage = (messages: LLMMessage[]): string => {

@@ -688,6 +688,11 @@ INTERACTIVITY RULES:
     if (assignmentMode === 'gamified') {
       systemPrompt += `
 <Gamified_Assignment_Directive>
+CRITICAL STRUCTURAL MANDATE (NON-NEGOTIABLE):
+1. YOUR RESPONSE MUST BEGIN IMMEDIATELY WITH AN EXECUTABLE \`\`\`artifact BLOCK.
+2. DO NOT write intro conversational text like "Sure, here is a game" before the block.
+3. If assignmentMode is 'gamified' or 'hybrid', failing to output a \`\`\`artifact block containing a complete HTML5 visual Canvas game is considered a SYSTEM FAILURE.
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 GAMIFIED ASSIGNMENT GENERATION MODE (MANDATORY)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -718,6 +723,11 @@ CONVERSATIONAL GAME REFINEMENT & TAILORING RULES:
     } else if (assignmentMode === 'hybrid') {
       systemPrompt += `
 <Hybrid_Assignment_Directive>
+CRITICAL STRUCTURAL MANDATE (NON-NEGOTIABLE):
+1. YOUR RESPONSE MUST BEGIN IMMEDIATELY WITH AN EXECUTABLE \`\`\`artifact BLOCK.
+2. DO NOT write intro conversational text like "Sure, here is a game" before the block.
+3. If assignmentMode is 'gamified' or 'hybrid', failing to output a \`\`\`artifact block containing a complete HTML5 visual Canvas game is considered a SYSTEM FAILURE.
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 HYBRID ASSIGNMENT GENERATION MODE (MANDATORY)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -797,7 +807,10 @@ STRICT RULES:
   }
 
   try {
-    const useCase = options?.useCase || DEFAULT_USE_CASE_BY_ROLE[role as keyof typeof DEFAULT_USE_CASE_BY_ROLE] || 'student_chat';
+    let useCase = options?.useCase || DEFAULT_USE_CASE_BY_ROLE[role as keyof typeof DEFAULT_USE_CASE_BY_ROLE] || 'student_chat';
+    if (options?.contextMeta?.assignmentMode === 'gamified' || options?.contextMeta?.assignmentMode === 'hybrid') {
+      useCase = 'artifact_canvas';
+    }
     
     const formattedHistory: LLMMessage[] = history.map(msg => ({
       role: (msg.role === 'system' || msg.role === 'assistant' || msg.role === 'function') ? msg.role : 'user',

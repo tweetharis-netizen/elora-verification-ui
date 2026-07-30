@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AssignmentCanvas } from '../components/assignments/AssignmentCanvas';
 import { generateAssignmentQuestions, getTopicAwareFallbackQuestions, type GeneratedQuestion } from '../services/assignmentGenerator';
 import { createAssignment } from '../services/dataService';
+import { askElora } from '../services/askElora';
 
 import { useDemoMode } from '../hooks/useDemoMode';
 import { Sparkles, CheckCircle, Loader2 } from 'lucide-react';
@@ -71,32 +72,50 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     const [publishData, setPublishData] = useState<{questions: GeneratedQuestion[], title: string, description: string} | null>(null);
 
     useEffect(() => {
-        if (!generatedQuestions || generatedQuestions.length === 0) {
-            let isMounted = true;
-            
-            const fetchQuestions = async () => {
-                try {
+        let isMounted = true;
+        
+        const fetchQuestions = async () => {
+            try {
+                if (activeAssignmentMode === 'gamified' || activeAssignmentMode === 'hybrid') {
+                    const initialPromptText = `Generate an interactive ${activeAssignmentMode} assignment artifact for ${safeClassName} on topic: ${safeIntent}`;
+                    askElora({
+                        message: initialPromptText,
+                        role: 'teacher',
+                        useCase: 'artifact_canvas',
+                        contextMeta: {
+                            assignmentMode: activeAssignmentMode,
+                            selectedClassName: safeClassName,
+                            selectedSubject: safeSubjectName,
+                            assignmentTargetClass: safeClassName,
+                            assignmentLearningObjective: safeIntent,
+                            assignmentRewardXp: rewardXpParam ? parseInt(rewardXpParam, 10) : undefined,
+                            assignmentRewardBadge: rewardBadgeParam || undefined
+                        }
+                    }).catch(err => console.error("Initial askElora artifact generation error:", err));
+                }
+
+                if (!generatedQuestions || generatedQuestions.length === 0) {
                     const res = await generateAssignmentQuestions(safeIntent, safeClassName, classDescParam || safeSubjectName);
                     if (isMounted) {
                         setQuestions(res);
                     }
-                } catch (err) {
-                    console.error("Failed to generate assignment:", err);
-                    if (isMounted) {
-                        setQuestions(getTopicAwareFallbackQuestions(safeIntent, 4));
-                    }
-                } finally {
-                    if (isMounted) {
-                        setIsGenerating(false);
-                    }
                 }
-            };
+            } catch (err) {
+                console.error("Failed to generate assignment:", err);
+                if (isMounted && (!generatedQuestions || generatedQuestions.length === 0)) {
+                    setQuestions(getTopicAwareFallbackQuestions(safeIntent, 4));
+                }
+            } finally {
+                if (isMounted) {
+                    setIsGenerating(false);
+                }
+            }
+        };
 
-            fetchQuestions();
+        fetchQuestions();
 
-            return () => { isMounted = false; };
-        }
-    }, [generatedQuestions, safeIntent]);
+        return () => { isMounted = false; };
+    }, [generatedQuestions, safeIntent, activeAssignmentMode, safeClassName, safeSubjectName, classDescParam, rewardXpParam, rewardBadgeParam]);
 
     const handleBack = () => {
         navigate(isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');

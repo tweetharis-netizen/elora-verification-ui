@@ -86,6 +86,12 @@ export interface AskEloraOptions {
     childAssignments?: any[];
     childClasses?: any[];
     mentionedAssignment?: MentionedAssignment | null;
+    assignmentMode?: 'hybrid' | 'gamified' | 'questions' | 'standard' | null;
+    assignmentTargetClass?: string | null;
+    assignmentLearningObjective?: string | null;
+    assignmentRewardXp?: number | null;
+    assignmentRewardBadge?: string | null;
+    assignmentDueDate?: string | null;
   };
   isFirstMessage?: boolean;
   recentUserPrompts?: string[];
@@ -657,7 +663,124 @@ INTERACTIVITY RULES:
 
 13. MOBILE TOUCH & PREVENT-DEFAULT DIRECTIVE:
     Require generated scripts to call \`e.preventDefault()\` on \`touchstart\` and \`touchmove\` events when interacting with canvas elements to guarantee fluid mobile drag controls and prevent mobile touch gestures from scrolling the main browser window.
-</Interactive_Artifact_Canvas_Directive>\n`;
+</Interactive_Artifact_Canvas_Directive>
+`;
+
+  // ── ASSIGNMENT MODE DIRECTIVE (teacher content_generation only) ────────────
+  // Injected ONLY when an assignmentMode is set from the wizard. Governs what
+  // the LLM generates — overrides default teacher behaviour for that session.
+  if (role === 'teacher' && options?.contextMeta?.assignmentMode) {
+    const assignmentMode = options.contextMeta.assignmentMode;
+    const assignmentClass = options.contextMeta.assignmentTargetClass || options.contextMeta.selectedClassName || 'the class';
+    const assignmentObjective = options.contextMeta.assignmentLearningObjective || '';
+    const rewardXp = options.contextMeta.assignmentRewardXp;
+    const rewardBadge = options.contextMeta.assignmentRewardBadge;
+
+    const assignmentContext = [
+      assignmentClass ? `Target Class: "${assignmentClass}"` : '',
+      assignmentObjective ? `Learning Objective: "${assignmentObjective}"` : '',
+      rewardXp ? `XP Reward: ${rewardXp} XP` : '',
+      rewardBadge ? `Completion Badge: ${rewardBadge}` : '',
+    ].filter(Boolean).join('\n');
+
+    if (assignmentMode === 'gamified') {
+      systemPrompt += `
+<Gamified_Assignment_Directive>
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+GAMIFIED ASSIGNMENT GENERATION MODE (MANDATORY)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+ASSIGNMENT CONTEXT:
+${assignmentContext}
+
+YOU MUST generate a 100% visual, interactive HTML5 Canvas arcade game or simulation that teaches the learning objective above.
+
+STRICT RULES FOR GAMIFIED MODE:
+1. MANDATORY ARTIFACT: Output MUST contain a single complete \`\`\`artifact block with a full, self-contained HTML5 game.
+2. FORBIDDEN: NEVER generate plain HTML text forms (<input type="text">, <input type="number">, raw submit buttons). A text box is NOT a game.
+3. REQUIRED GAME STATES: Implement explicit states — START (title + instructions overlay), PLAYING (active game loop + HUD), GAMEOVER (final score + RESTART overlay).
+4. REQUIRED HUD: Live score counter, streak multiplier, timer or lives. Render as absolutely-positioned HTML/CSS overlay (pointer-events-none on container, pointer-events-auto on buttons).
+5. REQUIRED VISUAL FX: Particle explosion bursts on correct answers/hits. Glowing trail effects on moving entities.
+6. MANDATORY THEME: Dark slate background (#0f172a), glassmorphism panels (rgba(15,23,42,0.8), backdrop-filter: blur(12px)), vibrant neon accents (emerald #10b981, indigo #6366f1, pink #ec4899).
+7. CONTROLS: Support BOTH pointer/touch events (pointerdown/pointermove/pointerup) AND keyboard (arrow keys, WASD, spacebar). Always call e.preventDefault() on Arrow/Space keydown.
+8. SINGLE FILE: ALL HTML, CSS, and Vanilla JS inside exactly ONE \`\`\`artifact block. No separate code fences.
+9. Educational content from the learning objective MUST be embedded directly in the game mechanics — not as a pre-game text wall.
+</Gamified_Assignment_Directive>
+`;
+    } else if (assignmentMode === 'hybrid') {
+      systemPrompt += `
+<Hybrid_Assignment_Directive>
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+HYBRID ASSIGNMENT GENERATION MODE (MANDATORY)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+ASSIGNMENT CONTEXT:
+${assignmentContext}
+
+YOU MUST generate BOTH components in a single response, in this exact order:
+
+COMPONENT 1 — INTERACTIVE VISUAL SIMULATION (\`\`\`artifact block):
+- Generate a complete, self-contained HTML5 Canvas simulation or interactive widget that visually demonstrates the core concept in the learning objective.
+- The simulation MUST be interactive (sliders, clickable elements, real-time parameter changes) and clearly labelled.
+- Apply ALL rules from the <Interactive_Artifact_Canvas_Directive> above.
+- Keep it educational but approachable — NOT a full arcade game, but a guided interactive exploration.
+
+COMPONENT 2 — CONCEPTUAL REFLECTION QUESTIONS (Markdown, BELOW the artifact):
+- After the artifact block, write exactly 3–4 numbered reflection questions in plain Markdown.
+- Each question MUST directly reference a mechanic, parameter, or visual element the student experienced in Component 1.
+- Question types: mix of short-answer conceptual analysis and one prediction/hypothetical.
+- Include a brief rubric note (2–3 sentences) for each question.
+- Clearly label this section: "## 📝 Reflection Questions"
+
+STRICT RULES:
+1. Component 1 artifact block MUST come first, reflection questions MUST come after.
+2. FORBIDDEN: Do NOT produce a separate text-only question set without the artifact. Both components are mandatory.
+3. FORBIDDEN: Do NOT produce a full arcade game — the artifact must be a simulation or interactive explorer, not score-based gameplay.
+</Hybrid_Assignment_Directive>
+`;
+    } else if (assignmentMode === 'questions' || assignmentMode === 'standard') {
+      systemPrompt += `
+<Standard_Assignment_Directive>
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STANDARD QUESTIONS ASSIGNMENT GENERATION MODE (MANDATORY)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+ASSIGNMENT CONTEXT:
+${assignmentContext}
+
+YOU MUST generate a structured, academic-quality Markdown assessment set. Output ONLY clean Markdown — NO \`\`\`artifact blocks.
+
+REQUIRED STRUCTURE (in this exact order):
+
+## 📋 Assignment: [Descriptive Title]
+**Target Class:** [class name] | **Learning Objective:** [objective summary]
+
+---
+
+### Part A — Multiple Choice (4–5 questions)
+Each question: 4 plausible options (A–D), one clearly correct. Include a brief explanation of why the correct answer is right.
+
+### Part B — Short Answer (3–4 questions)
+Open-ended questions requiring 2–4 sentence responses. Each question must test conceptual understanding, not rote recall.
+
+### Part C — Conceptual Analysis (1–2 questions)
+Higher-order thinking questions requiring students to apply, evaluate, or synthesise the concept. Minimum 150-word responses expected.
+
+### 📊 Grading Rubric
+A clear rubric table for Part B and Part C with columns: Criteria | Excellent (4) | Satisfactory (2–3) | Needs Improvement (0–1).
+
+### ✅ Step-by-Step Answer Key
+Full model answers for ALL questions. For multiple choice, explain why each distractor is wrong.
+
+STRICT RULES:
+1. FORBIDDEN: Do NOT generate a \`\`\`artifact block for Standard/Questions mode. This is a Markdown-only output.
+2. FORBIDDEN: Do NOT generate an HTML5 game or simulation.
+3. All content MUST be factually accurate, age-appropriate for the Target Class, and directly aligned to the learning objective.
+4. Academic tone throughout. No conversational filler.
+</Standard_Assignment_Directive>
+`;
+    }
+  }
 
   try {
     const useCase = options?.useCase || DEFAULT_USE_CASE_BY_ROLE[role as keyof typeof DEFAULT_USE_CASE_BY_ROLE] || 'student_chat';

@@ -132,8 +132,12 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                                         if (rawJson.startsWith('[') && rawJson.endsWith(']')) {
                                             const parsed = JSON.parse(rawJson);
                                             if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].questionText) {
+                                                const stableQuestions = parsed.map((q: any, idx: number) => ({
+                                                    ...q,
+                                                    id: q.id || `q-stream-${idx}-${q.questionText?.slice(0, 10) || ''}`
+                                                }));
                                                 if (isMounted) {
-                                                    setQuestions(parsed);
+                                                    setQuestions(stableQuestions);
                                                 }
                                             }
                                         }

@@ -341,7 +341,7 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
                         title="Artifact Canvas"
                         srcDoc={srcDoc}
                         onLoad={handleIframeLoad}
-                        sandbox="allow-scripts allow-forms allow-modals allow-popups"
+                        sandbox="allow-scripts allow-same-origin allow-modals allow-popups allow-forms"
                         className="w-full h-full border-none bg-white relative z-0 touch-none select-none"
                     />
                 )}

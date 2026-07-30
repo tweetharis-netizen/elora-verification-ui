@@ -309,7 +309,7 @@ User request: "${userMsg}"`;
     return (
         <div className="flex h-[calc(100vh-4rem)] bg-slate-50 overflow-hidden font-sans">
             {/* Left: Canvas */}
-            <div className="flex-1 flex flex-col relative">
+            <div className="flex-1 flex flex-col relative min-w-0">
                 {/* Hero Header */}
                 <div className="h-16 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-6 flex items-center justify-between sticky top-0 z-10 shrink-0 shadow-sm">
                     <div className="flex items-center gap-4">
@@ -354,12 +354,12 @@ User request: "${userMsg}"`;
                     <div className="max-w-3xl mx-auto space-y-6 pb-20">
                         {/* Interactive Game Card */}
                         {(assignmentMode === 'gamified' || assignmentMode === 'hybrid') && artifactCtx?.activeArtifact && (
-                            <div className="bg-slate-900 rounded-2xl shadow-xl border border-slate-800 overflow-hidden flex flex-col relative">
+                            <div className="w-full max-w-full overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 aspect-video min-h-[380px] max-h-[600px] flex flex-col relative">
                                 <div className="absolute top-4 right-4 flex items-center gap-2 bg-emerald-500/20 text-emerald-400 text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-full border border-emerald-500/30 backdrop-blur-md z-10">
                                     <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                                     Score Bridge Active
                                 </div>
-                                <div className="h-[400px] relative">
+                                <div className="flex-1 relative w-full h-full min-h-0">
                                     <InteractiveCanvas
                                         code={artifactCtx.activeArtifact}
                                         isOpen={true}

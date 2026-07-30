@@ -10,6 +10,37 @@ import { useDemoMode } from '../hooks/useDemoMode';
 import { Sparkles, CheckCircle, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
+const parseQuestionsFromMarkdown = (text: string): GeneratedQuestion[] => {
+    const questions: GeneratedQuestion[] = [];
+    const qRegex = /(?:^|\n)(?:\d+\.|Q\d+:|Question \d+:)\s*([^\n]+)([\s\S]*?)(?=(?:\n(?:\d+\.|Q\d+:|Question \d+:))|$)/gi;
+    let match;
+    let index = 0;
+    while ((match = qRegex.exec(text)) !== null) {
+        const questionText = match[1].trim();
+        const body = match[2];
+        const options: string[] = [];
+        
+        const optRegex = /(?:^|\n)\s*(?:[A-D][\.\)]|[a-d][\.\)]|-)\s*([^\n]+)/g;
+        let optMatch;
+        while ((optMatch = optRegex.exec(body)) !== null) {
+             const optText = optMatch[1].trim();
+             if (optText) options.push(optText);
+        }
+        
+        if (options.length > 0) {
+            questions.push({
+                id: `fallback-${Date.now()}-${index++}`,
+                questionText,
+                type: 'multiple_choice',
+                options: options.slice(0, 4),
+                correctOptionIndex: 0,
+                points: 10
+            } as any);
+        }
+    }
+    return questions;
+};
+
 export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInShell?: boolean }) {
     const location = useLocation();
     const navigate = useNavigate();
@@ -153,6 +184,13 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     } finally {
                         artifactState.setIsBuilding(false);
                         if (isMounted) {
+                            setQuestions((prev) => {
+                                if (prev.length === 0) {
+                                    const fallback = parseQuestionsFromMarkdown(currentText);
+                                    if (fallback.length > 0) return fallback;
+                                }
+                                return prev;
+                            });
                             setIsGenerating(false);
                         }
                     }
@@ -241,28 +279,20 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     return (
         <ArtifactContext.Provider value={artifactState}>
             <div className={`min-h-screen bg-slate-50 ${embeddedInShell ? 'pt-0' : ''}`}>
-                {isGenerating ? (
-                    <div className="flex flex-col items-center justify-center h-[calc(100vh-4rem)]">
-                        <div className="flex flex-col items-center gap-4 p-8 rounded-xl border border-slate-200 bg-white shadow-sm animate-pulse">
-                            <Loader2 className="w-6 h-6 animate-spin text-teal-600" />
-                            <p className="text-sm font-medium text-slate-600">Structuring AI-driven assignment...</p>
-                        </div>
-                    </div>
-                ) : (
-                    <AssignmentCanvas
-                        intent={safeIntent}
-                        className={safeClassName}
-                        initialQuestions={questions}
-                        onBack={handleBack}
-                        onPublish={handlePublish}
-                        isPublishing={isPublishing}
-                        assignmentMode={activeAssignmentMode}
-                        assignmentTargetClass={urlClassName || safeClassName}
-                        assignmentObjective={topicParam || safeIntent}
-                        assignmentRewardXp={rewardXpParam ? parseInt(rewardXpParam, 10) : undefined}
-                        assignmentRewardBadge={rewardBadgeParam || undefined}
-                    />
-                )}
+                <AssignmentCanvas
+                    intent={safeIntent}
+                    className={safeClassName}
+                    initialQuestions={questions}
+                    onBack={handleBack}
+                    onPublish={handlePublish}
+                    isPublishing={isPublishing}
+                    isGenerating={isGenerating}
+                    assignmentMode={activeAssignmentMode}
+                    assignmentTargetClass={urlClassName || safeClassName}
+                    assignmentObjective={topicParam || safeIntent}
+                    assignmentRewardXp={rewardXpParam ? parseInt(rewardXpParam, 10) : undefined}
+                    assignmentRewardBadge={rewardBadgeParam || undefined}
+                />
                 
                 {showPublishModal && (
                     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm">

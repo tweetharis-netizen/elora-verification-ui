@@ -17,6 +17,7 @@ interface AssignmentCanvasProps {
     onBack: () => void;
     onPublish: (questions: GeneratedQuestion[], title: string, description: string) => void;
     isPublishing?: boolean;
+    isGenerating?: boolean;
     // Assignment wizard context — used to inject mode-specific directives
     assignmentMode?: 'hybrid' | 'gamified' | 'questions' | 'standard';
     assignmentTargetClass?: string;
@@ -32,6 +33,7 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     onBack,
     onPublish,
     isPublishing = false,
+    isGenerating = false,
     assignmentMode,
     assignmentTargetClass,
     assignmentObjective,
@@ -372,7 +374,7 @@ User request: "${userMsg}"`;
                         )}
                         
                         {/* Shimmer Skeleton Loader */}
-                        {questions.length === 0 && (
+                        {isGenerating && questions.length === 0 && !artifactCtx?.activeArtifact && (
                             <div className="animate-pulse space-y-6">
                                 {[1, 2, 3].map(i => (
                                     <div key={i} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8">
@@ -387,6 +389,41 @@ User request: "${userMsg}"`;
                                 ))}
                             </div>
                         )}
+                        
+                        {/* Clean Canvas Stage Fallback */}
+                        {!isGenerating && questions.length === 0 && !artifactCtx?.activeArtifact && (
+                            <div className="flex flex-col items-center justify-center p-12 bg-white border border-slate-200 rounded-2xl text-center shadow-sm">
+                                <h3 className="text-xl font-bold text-slate-800 mb-2">No Questions Rendered Yet</h3>
+                                <p className="text-sm text-slate-500 mb-6 max-w-md mx-auto">Copilot generated a conversational note. Click below to add your first question or prompt Copilot to generate structured questions.</p>
+                                <div className="flex justify-center gap-4">
+                                    <button 
+                                        onClick={() => {
+                                            const newId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).substr(2, 9);
+                                            setQuestions([{
+                                                id: newId,
+                                                type: 'multiple_choice',
+                                                questionText: '',
+                                                rubricCriteria: '',
+                                                options: ['', '', '', ''],
+                                                correctOptionIndex: 0
+                                            } as any]);
+                                            setCurrentQuestionIndex(0);
+                                            setEditingQuestionId(newId);
+                                        }}
+                                        className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-medium hover:bg-slate-50 transition-colors"
+                                    >
+                                        + Add Question Manually
+                                    </button>
+                                    <button 
+                                        onClick={() => window.location.reload()}
+                                        className="px-5 py-2.5 rounded-xl bg-teal-50 text-teal-700 font-medium hover:bg-teal-100 transition-colors"
+                                    >
+                                        ⚡ Retry Auto-Generation
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                        
                         {(() => {
                             const activeIndex = Math.min(currentQuestionIndex, questions.length - 1);
                             const q = questions[activeIndex];

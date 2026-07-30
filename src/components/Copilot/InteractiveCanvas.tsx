@@ -70,6 +70,17 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
     }, []);
 
     useEffect(() => {
+        if (!isOpen) return;
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                onClose();
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [isOpen, onClose]);
+
+    useEffect(() => {
         if (!displayCode) {
             setSrcDoc('');
             setIsAssembling(false);
@@ -153,13 +164,13 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
     return (
         <div className={containerClasses}>
             {/* Toolbar */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between px-4 py-3 bg-gradient-to-r from-teal-50 to-white border-b border-teal-100 shrink-0 gap-2 sm:gap-0">
-                <div className="flex items-center gap-2">
-                    <Sparkles className="w-5 h-5 text-teal-500" />
-                    <h3 className="text-sm font-semibold text-teal-900 tracking-tight">{title}</h3>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between px-4 py-3 bg-gradient-to-r from-teal-50 to-white border-b border-teal-100 shrink-0 gap-2 sm:gap-0 min-w-0">
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <Sparkles className="w-5 h-5 text-teal-500 flex-shrink-0" />
+                    <h3 className="text-sm font-semibold text-teal-900 tracking-tight truncate min-w-0 flex-1" title={title}>{title}</h3>
                     
                     {canvasError && (
-                        <div className="flex items-center gap-2 px-3 py-1 ml-2 bg-amber-50 text-amber-800 text-xs rounded-md border border-amber-200">
+                        <div className="flex items-center gap-2 px-3 py-1 ml-2 bg-amber-50 text-amber-800 text-xs rounded-md border border-amber-200 flex-shrink-0">
                             <span>⚠️ Canvas script runtime notice — Elora can fix this.</span>
                             <button 
                                 onClick={() => {
@@ -174,7 +185,7 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
                     )}
                     
                     {versions.length > 0 && (
-                        <div className="flex items-center gap-1 ml-4 border-l border-teal-200 pl-4">
+                        <div className="flex items-center gap-1 ml-4 border-l border-teal-200 pl-4 flex-shrink-0">
                             {versions.map((v, index) => {
                                 const isLatest = index === versions.length - 1;
                                 return (
@@ -190,7 +201,7 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
                         </div>
                     )}
                 </div>
-                <div className="flex items-center gap-2 self-end sm:self-auto">
+                <div className="flex items-center gap-2 self-end sm:self-auto flex-shrink-0">
                     <button
                         onClick={handleCopy}
                         className="p-1.5 text-slate-500 hover:text-teal-600 hover:bg-teal-50 rounded-lg transition-colors"
@@ -220,14 +231,16 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
                         {isMaximized ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
                     </button>
                     <div className="w-px h-4 bg-slate-200 mx-1"></div>
-                    <button
+                    <div className="flex items-center space-x-1.5 flex-shrink-0 ml-auto pl-2">
+                      <button
                         onClick={onClose}
-                        className="p-1.5 text-slate-400 hover:text-slate-100 hover:bg-slate-800 rounded-lg transition-colors ml-2 flex items-center justify-center"
-                        title="Close Canvas"
+                        className="p-1.5 text-slate-300 hover:text-white bg-slate-800/80 hover:bg-slate-700 border border-slate-700/60 rounded-lg transition-all flex items-center justify-center shadow-sm active:scale-95"
+                        title="Close Canvas (Esc)"
                         aria-label="Close Canvas"
-                    >
-                        <X className="w-5 h-5" />
-                    </button>
+                      >
+                        <X className="w-4 h-4 stroke-[2.5]"/>
+                      </button>
+                    </div>
                 </div>
             </div>
 

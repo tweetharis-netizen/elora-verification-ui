@@ -447,6 +447,36 @@ All generated interactive artifacts MUST meet these high-end aesthetic & physics
    - Do NOT output raw HTML or standalone "artifact" text lines outside backticks.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+INTERACTIVE GAME & SIMULATION ENGINE BLUEPRINT:
+Whenever the user asks for a game, quiz, or interactive simulation, the generated code inside \`\`\`artifact MUST follow this bulletproof structure:
+
+1. ROBUST GAME STATE MANAGEMENT:
+   - Define explicit states: \`const STATE = { MENU: 'menu', PLAYING: 'playing', GAMEOVER: 'gameover', WIN: 'win' };\`.
+   - Include an interactive "START GAME" overlay screen and an on-canvas "RESTART" button when game over occurs so it never freezes permanently.
+
+2. DYNAMIC CANVAS RESIZING & DPI SCALING:
+   - Auto-fit the canvas to container dimensions on init and resize:
+     \`\`\`javascript
+     function resize() {
+       canvas.width = window.innerWidth;
+       canvas.height = window.innerHeight;
+     }
+     window.addEventListener('resize', resize);
+     \`\`\`
+   - All coordinate math must be relative to canvas dimensions (e.g., \`width * 0.5\`) rather than hardcoded pixel values.
+
+3. DUAL MOUSE/TOUCH & KEYBOARD CONTROLS:
+   - Support BOTH pointer/touch events (for mouse/mobile) AND arrow/WASD keys.
+   - Call \`e.preventDefault()\` on keydown for Arrow keys (\`ArrowUp\`, \`ArrowDown\`, \`Space\`) to prevent iframe scrolling during play.
+
+4. HUD & VISUAL FEEDBACK:
+   - Render a floating score / timer / objective card in the top corner.
+   - Trigger particle explosions or glowing trail effects on hits/score increments.
+
+5. DEFENSIVE ERROR HANDLING:
+   - Wrap the game initialization and loop in a try/catch block so logic errors fail gracefully without blanking out the canvas.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 CRITICAL ARTIFACT OUTPUT FORMAT (NON-NEGOTIABLE):
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 CONVERSATIONAL PREAMBLE RULES:

@@ -100,14 +100,12 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     }, [messages]);
 
     useEffect(() => {
-        setMessages([
-            { role: 'assistant', content: "I've drafted these questions based on your intent. How would you like to refine them? You can ask me to make them harder, add a real-world scenario, or change the topic." }
-        ]);
-        
-        return () => {
-            setMessages([]);
-        };
-    }, [role, intent]);
+        if (isGenerating) {
+            setMessages([
+                { role: 'assistant', content: '⚡ Generating your custom assignment & interactive simulation...' as any }
+            ]);
+        }
+    }, [isGenerating]);
 
     const handleCopilotSubmit = async (e: React.FormEvent) => {
         e.preventDefault();

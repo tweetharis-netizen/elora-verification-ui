@@ -692,10 +692,9 @@ INTERACTIVITY RULES:
     if (assignmentMode === 'gamified') {
       systemPrompt += `
 <Gamified_Assignment_Directive>
-CRITICAL STRUCTURAL MANDATE (NON-NEGOTIABLE):
-1. YOUR RESPONSE MUST BEGIN IMMEDIATELY WITH AN EXECUTABLE \`\`\`artifact BLOCK.
-2. DO NOT write intro conversational text like "Sure, here is a game" before the block.
-3. If assignmentMode is 'gamified' or 'hybrid', failing to output a \`\`\`artifact block containing a complete HTML5 visual Canvas game is considered a SYSTEM FAILURE.
+CRITICAL OUTPUT MANDATE (NON-NEGOTIABLE):
+1. MUST output a complete executable HTML5 Canvas game inside a \`\`\`artifact ... \`\`\` block.
+2. Keep any conversational response to 1-2 brief sentences.
 
 FORMATTING MANDATE:
 You MUST open your code block with the exact tag: \`\`\`artifact
@@ -731,10 +730,11 @@ CONVERSATIONAL GAME REFINEMENT & TAILORING RULES:
     } else if (assignmentMode === 'hybrid') {
       systemPrompt += `
 <Hybrid_Assignment_Directive>
-CRITICAL STRUCTURAL MANDATE (NON-NEGOTIABLE):
-1. YOUR RESPONSE MUST BEGIN IMMEDIATELY WITH AN EXECUTABLE \`\`\`artifact BLOCK.
-2. DO NOT write intro conversational text like "Sure, here is a game" before the block.
-3. If assignmentMode is 'gamified' or 'hybrid', failing to output a \`\`\`artifact block containing a complete HTML5 visual Canvas game is considered a SYSTEM FAILURE.
+CRITICAL OUTPUT MANDATE (NON-NEGOTIABLE):
+1. MUST output a complete executable HTML5 Canvas game inside a \`\`\`artifact ... \`\`\` block.
+2. MUST output 3-4 structured questions as a valid JSON array inside a \`\`\`json ... \`\`\` block with format:
+   [{"id": "q1", "questionText": "...", "type": "multiple_choice", "options": ["A", "B", "C", "D"], "correctAnswer": "A", "points": 10}]
+3. Keep any conversational response to 1-2 brief sentences.
 
 FORMATTING MANDATE:
 You MUST open your code block with the exact tag: \`\`\`artifact
@@ -777,6 +777,10 @@ CONVERSATIONAL GAME REFINEMENT & TAILORING RULES:
     } else if (assignmentMode === 'questions' || assignmentMode === 'standard') {
       systemPrompt += `
 <Standard_Assignment_Directive>
+CRITICAL OUTPUT MANDATE (NON-NEGOTIABLE):
+1. MUST output 3-4 structured questions as a valid JSON array inside a \`\`\`json ... \`\`\` block.
+2. Keep any conversational response to 1-2 brief sentences.
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 STANDARD QUESTIONS ASSIGNMENT GENERATION MODE (MANDATORY)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -784,9 +788,9 @@ STANDARD QUESTIONS ASSIGNMENT GENERATION MODE (MANDATORY)
 ASSIGNMENT CONTEXT:
 ${assignmentContext}
 
-YOU MUST generate a structured, academic-quality Markdown assessment set. Output ONLY clean Markdown — NO \`\`\`artifact blocks.
+YOU MUST generate a structured JSON array of questions. Output ONLY clean JSON inside a \`\`\`json block — NO \`\`\`artifact blocks and NO markdown.
 
-REQUIRED STRUCTURE (in this exact order):
+REQUIRED STRUCTURE:
 
 ## 📋 Assignment: [Descriptive Title]
 **Target Class:** [class name] | **Learning Objective:** [objective summary]

@@ -5,6 +5,7 @@ import { generateAssignmentQuestions, getTopicAwareFallbackQuestions, type Gener
 import { createAssignment } from '../services/dataService';
 import { askElora } from '../services/askElora';
 import { ArtifactContext, useArtifactState } from '../components/Copilot/CopilotShared';
+import { parseStudioStreamChunk } from '../lib/llm/studioStreamParser';
 
 import { useDemoMode } from '../hooks/useDemoMode';
 import { Sparkles, CheckCircle, Loader2 } from 'lucide-react';
@@ -142,67 +143,26 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                             onChunk: (chunk) => {
                                 currentText += chunk;
                                 
-                                // 1. Extract Artifact / HTML anywhere in response
-                                const artifactMatch = currentText.match(/```(?:artifact|html)\s*([\s\S]*?)(?:```|$)/i);
-                                if (artifactMatch && artifactMatch[1]) {
-                                    const code = artifactMatch[1].trim();
-                                    if (code.includes('<html') || code.includes('<canvas') || code.includes('<!DOCTYPE')) {
-                                        artifactState.setActiveArtifact(code);
-                                        if (!artifactState.isBuilding) artifactState.setIsBuilding(true);
-                                    }
+                                const { artifactCode, questions: parsedQuestions } = parseStudioStreamChunk(currentText);
+
+                                if (artifactCode) {
+                                    artifactState.setActiveArtifact(artifactCode);
+                                    if (!artifactState.isBuilding) artifactState.setIsBuilding(true);
                                 }
 
-                                // 2. Extract JSON or Raw JSON array
-                                const JSON_FENCE_RE = /```(?:json)?\s*([\s\S]*?)(?:```|$)/gi;
-                                let jsonMatch;
-                                let extractedJsonStr = '';
-                                JSON_FENCE_RE.lastIndex = 0;
-                                while ((jsonMatch = JSON_FENCE_RE.exec(currentText)) !== null) {
-                                    extractedJsonStr = jsonMatch[1].trim();
+                                if (parsedQuestions.length > 0 && isMounted) {
+                                    setQuestions(parsedQuestions as any);
                                 }
-                                
-                                // Fallback: try to find a raw JSON array if no code block was matched
-                                if (!extractedJsonStr) {
-                                    const firstBracket = currentText.indexOf('[');
-                                    const lastBracket = currentText.lastIndexOf(']');
-                                    if (firstBracket !== -1 && lastBracket > firstBracket) {
-                                        extractedJsonStr = currentText.substring(firstBracket, lastBracket + 1).trim();
-                                    }
-                                }
-
-                                if (extractedJsonStr) {
-                                    try {
-                                        if (extractedJsonStr.startsWith('[') && extractedJsonStr.endsWith(']')) {
-                                            const parsed = JSON.parse(extractedJsonStr);
-                                            if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].questionText) {
-                                                const stableQuestions = parsed.map((q: any, idx: number) => ({
-                                                    ...q,
-                                                    id: q.id || `q-stream-${idx}-${q.questionText?.slice(0, 10) || ''}`
-                                                }));
-                                                if (isMounted) {
-                                                    setQuestions(stableQuestions);
-                                                }
-                                            }
-                                        }
-                                    } catch (e) {
-                                        // Ignore parse errors on incomplete stream chunks
-                                    }
-                                }
-
-                                // 3. Strip code blocks from conversational text
-                                const cleanChatText = currentText
-                                    .replace(/```(?:artifact|html|json)[\s\S]*?(?:```|$)/gi, '')
-                                    .trim();
                             }
                         });
 
                         // Final extraction check on stream completion
-                        const finalArtifactMatch = currentText.match(/```(?:artifact|html)\s*([\s\S]*?)(?:```|$)/i);
-                        if (finalArtifactMatch && finalArtifactMatch[1]) {
-                            const code = finalArtifactMatch[1].trim();
-                            if (code.includes('<html') || code.includes('<canvas') || code.includes('<!DOCTYPE')) {
-                                artifactState.setActiveArtifact(code);
-                            }
+                        const { artifactCode, questions: finalQuestions } = parseStudioStreamChunk(currentText);
+                        if (artifactCode) {
+                            artifactState.setActiveArtifact(artifactCode);
+                        }
+                        if (finalQuestions.length > 0 && isMounted) {
+                            setQuestions(finalQuestions as any);
                         }
                     } catch (err) {
                         console.error("Initial askElora artifact generation error:", err);

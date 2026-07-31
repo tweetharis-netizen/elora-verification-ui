@@ -106,19 +106,21 @@ export async function callNvidia(args: ProviderCallArgs): Promise<LLMResponse> {
 
         let newlineIndex;
         while ((newlineIndex = buffer.indexOf('\n')) >= 0) {
-          const line = buffer.slice(0, newlineIndex).trim();
+          const line = buffer.slice(0, newlineIndex);
           buffer = buffer.slice(newlineIndex + 1);
-          if (line.startsWith('data: ') && line !== 'data: [DONE]') {
-            try {
-              const data = JSON.parse(line.slice(6));
-              const delta = data?.choices?.[0]?.delta?.content;
-              if (delta && typeof delta === 'string') {
-                accumulatedContent += delta;
-                args.onChunk?.(delta);
-              }
-            } catch (e) {
-              // Ignore partial or invalid JSON chunks
+          const trimmed = line.trim();
+          if (!trimmed || !trimmed.startsWith('data: ')) continue;
+          if (trimmed === 'data: [DONE]') break;
+
+          try {
+            const data = JSON.parse(trimmed.slice(6));
+            const delta = data?.choices?.[0]?.delta?.content || data?.choices?.[0]?.text || '';
+            if (delta && typeof delta === 'string') {
+              accumulatedContent += delta;
+              args.onChunk?.(delta);
             }
+          } catch (_e) {
+            // Ignore non-JSON SSE lines safely
           }
         }
         if (done) break;
@@ -127,8 +129,8 @@ export async function callNvidia(args: ProviderCallArgs): Promise<LLMResponse> {
       reader.releaseLock();
     }
 
-    if (!accumulatedContent) {
-      throw new Error('[nvidia] Empty streaming response content');
+    if (!accumulatedContent.trim()) {
+      throw new Error('[nvidia] Empty streaming response content: Provider returned 0 tokens');
     }
 
     return {

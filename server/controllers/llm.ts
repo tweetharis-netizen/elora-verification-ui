@@ -345,9 +345,17 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
     const lastUserText = [...sanitizedMessages].reverse().find((m) => m.role === 'user')?.content ?? '';
     let route = 'escalate_llm';
     try {
-      route = await semanticRouter.determineRoute(lastUserText);
-    } catch (err) {
-      console.error('[semantic-router] unexpected error, falling back to cloud LLM', err);
+      const routePromise = semanticRouter.determineRoute(lastUserText);
+      let timeoutId: any;
+      const timeoutPromise = new Promise<string>((_, reject) => {
+        timeoutId = setTimeout(() => reject(new Error('LLM request timed out')), 4000);
+      });
+      route = await Promise.race([routePromise, timeoutPromise]).finally(() => {
+        if (timeoutId) clearTimeout(timeoutId);
+      });
+    } catch (routerErr) {
+      console.warn('[semantic-router] Timed out or failed, using local regex routing fallback');
+      route = 'escalate_llm';
     }
 
     if (route !== 'escalate_llm') {

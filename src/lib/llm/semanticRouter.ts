@@ -1,6 +1,17 @@
 import { callModel } from '../../../server/llm/eloraLlmClient.js';
 import { matchFaqCache } from './faqCache.js';
 import { sanitizeAndParseJson } from './jsonSanitizer.js';
+import {
+  isGreeting,
+  isCapabilityQuery,
+  isGenericHelp,
+  isStudyPlanning,
+  isQuizGeneration,
+  isReviewMyAttempt,
+  isLessonPlanning,
+  isReportExplanation,
+  shouldPrioritizeClarification,
+} from './router.js';
 
 export interface SemanticIntent {
   intent: string;
@@ -52,13 +63,13 @@ IMPORTANT: Return raw JSON only, no markdown blocks.`;
 
 export async function classifyIntent(userMessage: string): Promise<SemanticIntent> {
   if (!userMessage || userMessage.trim().length === 0) {
-    return buildFallbackIntent();
+    return buildFallbackIntent(userMessage);
   }
 
   // 0ms FAQ cache — intercept common platform/pedagogical queries before LLM call
   const faqHit = matchFaqCache(userMessage);
   if (faqHit) {
-    const cached = buildFallbackIntent();
+    const cached = buildFallbackIntent(userMessage);
     cached.intent = faqHit.intent;
     cached.confidence = 1.0;
     cached.isCached = true;
@@ -69,14 +80,14 @@ export async function classifyIntent(userMessage: string): Promise<SemanticInten
   // Fast-path bypass for very obvious simple greetings to save tokens
   const lower = userMessage.trim().toLowerCase();
   if (['hi', 'hello', 'hey', 'yo', 'hi there'].includes(lower)) {
-    const fallback = buildFallbackIntent();
+    const fallback = buildFallbackIntent(userMessage);
     fallback.isGreeting = true;
     fallback.intent = 'greeting';
     return fallback;
   }
 
   try {
-    const rawResult = await callModel({
+    const callPromise = callModel({
       agentName: 'semantic-router',
       complexity: 'fast',
       temperature: 0.1,
@@ -86,6 +97,17 @@ export async function classifyIntent(userMessage: string): Promise<SemanticInten
         { role: 'system', content: SYSTEM_PROMPT },
         { role: 'user', content: userMessage }
       ]
+    });
+
+    let timeoutId: any;
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timeoutId = setTimeout(() => {
+        reject(new Error('LLM request timed out'));
+      }, 4000);
+    });
+
+    const rawResult = await Promise.race([callPromise, timeoutPromise]).finally(() => {
+      if (timeoutId) clearTimeout(timeoutId);
     });
 
     const parsed = sanitizeAndParseJson<Record<string, any>>(rawResult, {});
@@ -103,24 +125,60 @@ export async function classifyIntent(userMessage: string): Promise<SemanticInten
       shouldPrioritizeClarification: Boolean(parsed.shouldPrioritizeClarification),
       confidence: Number(parsed.confidence ?? 1.0)
     };
-  } catch (err) {
-    console.error('[semantic-router] Classification failed, falling back to heuristic:', err);
-    return buildFallbackIntent();
+  } catch (routerErr) {
+    console.warn('[semantic-router] Timed out or failed, using local regex routing fallback');
+    return buildFallbackIntent(userMessage);
   }
 }
 
-function buildFallbackIntent(): SemanticIntent {
+function buildFallbackIntent(userMessage?: string): SemanticIntent {
+  if (!userMessage || userMessage.trim().length === 0) {
+    return {
+      intent: 'general_task',
+      isGreeting: false,
+      isCapabilityQuery: false,
+      isGenericHelp: false,
+      isStudyPlanning: false,
+      isQuizGeneration: false,
+      isReviewMyAttempt: false,
+      isLessonPlanning: false,
+      isReportExplanation: false,
+      shouldPrioritizeClarification: false,
+      confidence: 0.0
+    };
+  }
+
+  const greeting = isGreeting(userMessage);
+  const capQuery = isCapabilityQuery(userMessage);
+  const genHelp = isGenericHelp(userMessage);
+  const studyPlan = isStudyPlanning(userMessage);
+  const quizGen = isQuizGeneration(userMessage);
+  const reviewAttempt = isReviewMyAttempt(userMessage);
+  const lessonPlan = isLessonPlanning(userMessage);
+  const reportExp = isReportExplanation(userMessage);
+  const prioClarify = shouldPrioritizeClarification(userMessage);
+
+  let intent = 'general_task';
+  if (greeting) intent = 'greeting';
+  else if (capQuery) intent = 'capability_query';
+  else if (genHelp) intent = 'generic_help';
+  else if (studyPlan) intent = 'study_planning';
+  else if (quizGen) intent = 'quiz_generation';
+  else if (reviewAttempt) intent = 'review_attempt';
+  else if (lessonPlan) intent = 'lesson_planning';
+  else if (reportExp) intent = 'report_explanation';
+
   return {
-    intent: 'general_task',
-    isGreeting: false,
-    isCapabilityQuery: false,
-    isGenericHelp: false,
-    isStudyPlanning: false,
-    isQuizGeneration: false,
-    isReviewMyAttempt: false,
-    isLessonPlanning: false,
-    isReportExplanation: false,
-    shouldPrioritizeClarification: false,
-    confidence: 0.0
+    intent,
+    isGreeting: greeting,
+    isCapabilityQuery: capQuery,
+    isGenericHelp: genHelp,
+    isStudyPlanning: studyPlan,
+    isQuizGeneration: quizGen,
+    isReviewMyAttempt: reviewAttempt,
+    isLessonPlanning: lessonPlan,
+    isReportExplanation: reportExp,
+    shouldPrioritizeClarification: prioClarify,
+    confidence: 0.5
   };
 }

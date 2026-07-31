@@ -142,22 +142,14 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                             onChunk: (chunk) => {
                                 currentText += chunk;
                                 
-                                // 1. Extract Artifact / HTML
-                                const ARTIFACT_FENCE_RE = /```(?:artifact|html)[^\n]*\n?([\s\S]*?)(?:```|$)/gi;
-                                let extractedArtifactCode = '';
-                                let firstMatch;
-                                ARTIFACT_FENCE_RE.lastIndex = 0;
-                                while ((firstMatch = ARTIFACT_FENCE_RE.exec(currentText)) !== null) {
-                                    const content = firstMatch[1].trim();
-                                    if (firstMatch[0].toLowerCase().includes('```artifact') || firstMatch[0].toLowerCase().includes('```html') || /<!DOCTYPE html>|<canvas/i.test(content)) {
-                                        extractedArtifactCode = content;
-                                        break;
+                                // 1. Extract Artifact / HTML anywhere in response
+                                const artifactMatch = currentText.match(/```(?:artifact|html)\s*([\s\S]*?)(?:```|$)/i);
+                                if (artifactMatch && artifactMatch[1]) {
+                                    const code = artifactMatch[1].trim();
+                                    if (code.includes('<html') || code.includes('<canvas') || code.includes('<!DOCTYPE')) {
+                                        artifactState.setActiveArtifact(code);
+                                        if (!artifactState.isBuilding) artifactState.setIsBuilding(true);
                                     }
-                                }
-
-                                if (extractedArtifactCode) {
-                                    artifactState.setActiveArtifact(extractedArtifactCode);
-                                    if (!artifactState.isBuilding) artifactState.setIsBuilding(true);
                                 }
 
                                 // 2. Extract JSON or Raw JSON array
@@ -197,13 +189,21 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                                     }
                                 }
 
-                                // 3. Strip code blocks from conversational text (if it were to be rendered)
-                                // This satisfies the requirement: "Strip out the code blocks before rendering the assistant message in the Copilot chat thread"
+                                // 3. Strip code blocks from conversational text
                                 const cleanChatText = currentText
                                     .replace(/```(?:artifact|html|json)[\s\S]*?(?:```|$)/gi, '')
                                     .trim();
                             }
                         });
+
+                        // Final extraction check on stream completion
+                        const finalArtifactMatch = currentText.match(/```(?:artifact|html)\s*([\s\S]*?)(?:```|$)/i);
+                        if (finalArtifactMatch && finalArtifactMatch[1]) {
+                            const code = finalArtifactMatch[1].trim();
+                            if (code.includes('<html') || code.includes('<canvas') || code.includes('<!DOCTYPE')) {
+                                artifactState.setActiveArtifact(code);
+                            }
+                        }
                     } catch (err) {
                         console.error("Initial askElora artifact generation error:", err);
                         toast.error("⚠️ Failed to generate assignment. Please check API provider connection or try again.");

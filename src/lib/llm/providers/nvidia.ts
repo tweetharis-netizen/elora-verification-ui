@@ -11,10 +11,18 @@ const readNvidiaKey = (): string => {
 };
 
 const getNvidiaUrl = (): string => {
-  const base = (process.env.NVIDIA_BASE_URL || NVIDIA_DEFAULT_BASE_URL);
-  return base.endsWith('/chat/completions') 
-    ? base 
-    : `${base.replace(/\/+$/, '')}/chat/completions`;
+  let baseUrl = process.env.NVIDIA_BASE_URL || NVIDIA_DEFAULT_BASE_URL;
+
+  // Strip markdown link brackets if accidentally passed (e.g., [url](url))
+  if (baseUrl.includes('[')) {
+    const match = baseUrl.match(/\((https?:\/\/[^)]+)\)/) || baseUrl.match(/https?:\/\/[^\s\]]+/);
+    if (match) baseUrl = match[1] || match[0];
+  }
+
+  // Strip trailing /chat/completions if already present
+  baseUrl = baseUrl.replace(/\/chat\/completions\/?$/, '').replace(/\/+$/, '');
+
+  return `${baseUrl}/chat/completions`;
 };
 
 const readOpenAIContent = (payload: any): string => {

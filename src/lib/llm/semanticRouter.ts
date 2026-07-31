@@ -61,7 +61,7 @@ Definitions:
 
 IMPORTANT: Return raw JSON only, no markdown blocks.`;
 
-export async function classifyIntent(userMessage: string): Promise<SemanticIntent> {
+export async function classifyIntent(userMessage: string, useCase?: string): Promise<SemanticIntent> {
   if (!userMessage || userMessage.trim().length === 0) {
     return buildFallbackIntent(userMessage);
   }
@@ -77,13 +77,9 @@ export async function classifyIntent(userMessage: string): Promise<SemanticInten
     return cached;
   }
 
-  // Fast-path bypass for very obvious simple greetings to save tokens
-  const lower = userMessage.trim().toLowerCase();
-  if (['hi', 'hello', 'hey', 'yo', 'hi there'].includes(lower)) {
-    const fallback = buildFallbackIntent(userMessage);
-    fallback.isGreeting = true;
-    fallback.intent = 'greeting';
-    return fallback;
+  // Fast-path bypass for explicit use-cases or simple greetings to save tokens and eliminate pre-flight LLM calls / rate-limits / delays
+  if (useCase || ['hi', 'hello', 'hey', 'yo', 'hi there'].includes(userMessage.trim().toLowerCase())) {
+    return buildFallbackIntent(userMessage);
   }
 
   try {

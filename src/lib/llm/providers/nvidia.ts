@@ -73,6 +73,13 @@ export async function callNvidia(args: ProviderCallArgs): Promise<LLMResponse> {
 
   if (!response.ok) {
     const errorPayload = await response.text().catch(() => `HTTP ${response.status}`);
+    console.error(`[nvidia] Raw response status on failure: ${response.status} (${response.statusText})`, {
+      status: response.status,
+      statusText: response.statusText,
+      url,
+      model: args.model,
+      errorPayload,
+    });
     if (response.status === 401 || response.status === 403) {
       throw new Error(`[nvidia] Authentication failed (${response.status}): ${errorPayload}`);
     }

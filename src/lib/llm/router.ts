@@ -951,7 +951,7 @@ export async function llmRouter({
     const lastUser = cleanedMessages.slice().reverse().find((m) => m.role === 'user');
     const lastText = typeof lastUser?.content === 'string' ? lastUser.content : undefined;
     
-    const intentClass = lastText ? await classifyIntent(lastText) : undefined;
+    const intentClass = lastText ? await classifyIntent(lastText, useCase) : undefined;
 
     // Stash intentClass for FAQ cache short-circuit check below
     normalizedContext._intentClass = intentClass;
@@ -1229,6 +1229,10 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
     let fallbackSuccess = false;
 
     for (const fallback of fallbackChain) {
+      if (firstTokenReceived) {
+        console.warn('[llm-router] Stream started mid-generation on previous attempt; no further fallbacks attempted.');
+        break;
+      }
       try {
         console.warn(`[llm-router] Trying fallback provider: ${fallback.provider}`);
         const fallbackCaller = PROVIDER_CALLS[fallback.provider];
@@ -1263,6 +1267,10 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
         });
 
         lastError = normalizedFallbackError;
+        if (firstTokenReceived) {
+          console.warn('[llm-router] Fallback provider failed mid-stream after tokens delivered; stopping fallback loop.');
+          break;
+        }
       }
     }
 

@@ -257,7 +257,7 @@ const buildDegradedModeContent = ({
 };
 
 export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Promise<void> => {
-  const rawUseCase = req.params.useCase;
+  const rawUseCase = req.body?.useCase || req.params.useCase;
   if (rawUseCase === 'embed') {
     res.status(200).json({ success: true, embedding: [], disabled: true });
     return;
@@ -293,9 +293,10 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
   const normalizedMentions = Array.isArray(normalizedContext?.referenceMentions)
     ? normalizedContext.referenceMentions
     : [];
+  let streamStarted = false;
 
   try {
-    // \u2500\u2500 Failsafe: temp-conversation guard \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+    // ── Failsafe: temp-conversation guard ──────────────────────────────────
     // If the client sends a conversationId prefixed with 'temp-' it is an
     // optimistic client-side placeholder that has no persisted DB row yet.
     // Wrap any DB operations involving it in a soft try-catch so transient
@@ -308,12 +309,11 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       console.warn(
         '[llm-route][temp-conv] Received temp conversationId:',
         rawConversationId,
-        '\u2014 any DB persistence for this turn will be attempted in a non-blocking soft try-catch.'
+        '— any DB persistence for this turn will be attempted in a non-blocking soft try-catch.'
       );
     }
 
     const isStream = req.body?.stream === true;
-
 
     if (isStream) {
       res.setHeader('Content-Type', 'text/event-stream');
@@ -430,6 +430,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       context: normalizedContext,
       temperature: typeof temperature === 'number' ? temperature : undefined,
       onChunk: isStream ? (chunk: string) => {
+        streamStarted = true;
         res.write(`data: ${JSON.stringify({ chunk })}\n\n`);
       } : undefined,
     });
@@ -491,8 +492,13 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
           res.setHeader('Cache-Control', 'no-cache');
           res.setHeader('Connection', 'keep-alive');
         }
-        res.write(`data: ${JSON.stringify({ chunk: fallbackContent })}\n\n`);
-        res.write(`data: ${JSON.stringify({ final: true, cognitive_telemetry: {} })}\n\n`);
+        if (streamStarted) {
+          console.warn('[llm-route] Stream failed mid-generation after tokens sent; emitting error frame');
+          res.write(`data: ${JSON.stringify({ error: 'Stream interrupted mid-generation' })}\n\n`);
+        } else {
+          res.write(`data: ${JSON.stringify({ chunk: fallbackContent })}\n\n`);
+          res.write(`data: ${JSON.stringify({ final: true, cognitive_telemetry: {} })}\n\n`);
+        }
         res.write('data: [DONE]\n\n');
         res.end();
         return;

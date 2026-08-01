@@ -1275,7 +1275,7 @@ export const CopilotMessageBubble = memo(({
                                     HTML_FENCE_RE.lastIndex = 0;
                                     while ((htmlMatch = HTML_FENCE_RE.exec(cleanContent)) !== null) {
                                         const htmlContent = htmlMatch[1].trim();
-                                        if (/<!DOCTYPE html>|<canvas/i.test(htmlContent)) {
+                                        if (/<!DOCTYPE html>|<canvas|<html/i.test(htmlContent)) {
                                             extractedArtifactCode = htmlContent;
                                             break;
                                         }

@@ -57,16 +57,17 @@ export async function callEloraCopilot(params: {
 
   let response: Response;
   const isArtifactTask = params.useCase === 'artifact_canvas' || params.useCase === 'interactive_canvas' || params.useCase === 'generate_artifact';
-  // const timeoutMs = isArtifactTask ? ARTIFACT_CANVAS_TIMEOUT_MS : DEFAULT_LLM_TIMEOUT_MS;
-  // const controller = new AbortController();
-  // const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const timeoutMs = isArtifactTask ? ARTIFACT_CANVAS_TIMEOUT_MS : DEFAULT_LLM_TIMEOUT_MS;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   
-  // if (signal) {
-  //   if (signal.aborted) {
-  //     throw new DOMException('Aborted', 'AbortError');
-  //   }
-  //   signal.addEventListener('abort', () => controller.abort(), { once: true });
-  // }
+  if (signal) {
+    if (signal.aborted) {
+      clearTimeout(timeoutId);
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    signal.addEventListener('abort', () => controller.abort(), { once: true });
+  }
 
   try {
     response = await fetch(`${API_BASE}/llm/${params.useCase}`, {
@@ -75,18 +76,17 @@ export async function callEloraCopilot(params: {
         ...authHeaders,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ ...restParams, messages: payloadMessages, stream: true })
-      // signal: controller.signal // STRIPPED
+      body: JSON.stringify({ ...restParams, messages: payloadMessages, stream: true }),
+      signal: controller.signal,
     });
   } catch (networkError: any) {
     const isAbort = networkError?.name === 'AbortError' || networkError?.name === 'CanceledError' || networkError?.message === 'Aborted' || networkError?.message?.includes('AbortError') || signal?.aborted;
     if (isAbort) {
-      console.warn('[eloraCopilotClient] Ignored forced AbortError in network fetch');
-      return '';
+      throw new DOMException('Aborted', 'AbortError');
     }
     throw new Error("I'm having trouble connecting to the network. Please try again.");
   } finally {
-    // clearTimeout(timeoutId);
+    clearTimeout(timeoutId);
   }
 
   if (!response.ok) {
@@ -114,6 +114,7 @@ export async function callEloraCopilot(params: {
     const decoder = new TextDecoder('utf-8');
     let accumulatedText = '';
     let buffer = '';
+
     try {
       while (true) {
         let done: boolean = false;
@@ -132,10 +133,7 @@ export async function callEloraCopilot(params: {
           value = result.value;
         } catch (err: any) {
           const isErrAbort = err?.name === 'AbortError' || err?.name === 'CanceledError' || err?.message === 'Aborted' || err?.message?.includes('AbortError') || signal?.aborted;
-          if (isErrAbort) {
-            console.warn('[eloraCopilotClient] Ignored forced AbortError in chunk read');
-            break; // fail silently
-          }
+          if (isErrAbort) throw new DOMException('Aborted', 'AbortError');
           if (err?.message === 'CHUNK_TIMEOUT') {
             reader.cancel();
             throw new Error('Elora took too long to respond. The connection timed out. Please try again.');
@@ -143,16 +141,14 @@ export async function callEloraCopilot(params: {
           throw new Error('Sorry, I hit a snag. Please try again.');
         }
 
-        // Decode the incoming byte chunk and add to buffer.
-        // On stream end, flush the TextDecoder's internal state.
         if (done) {
           buffer += decoder.decode();
         } else if (value) {
           buffer += decoder.decode(value, { stream: true });
         }
 
-        // Split into complete SSE lines. Pop the last element back into the
-        // buffer — it might be an incomplete line cut off by a TCP boundary.
+        // Split on single newlines so a JSON payload split across two TCP
+        // chunks is carried forward in `buffer` instead of being silently dropped.
         const lines = buffer.split('\n');
         if (!done) {
           buffer = lines.pop() ?? '';
@@ -162,51 +158,53 @@ export async function callEloraCopilot(params: {
 
         for (const line of lines) {
           const trimmed = line.trim();
-          if (!trimmed || trimmed === 'data: [DONE]') continue;
-
-          let delta = '';
-          if (trimmed.startsWith('data: ')) {
-            const payload = trimmed.substring(6);
-            try {
-              const parsed = JSON.parse(payload);
-              delta = parsed.chunk || parsed.text || parsed.content || parsed.delta || '';
-              
-              if (parsed.final && parsed.cognitive_telemetry && params.onTelemetry) {
-                params.onTelemetry(parsed.cognitive_telemetry);
-              }
-            } catch (e) {
-              // If JSON parse fails, assume the backend sent raw text during failover
-              delta = payload;
-            }
-          } else {
-            // Not starting with data: ? It's raw TCP text chunking.
-            delta = trimmed;
+          // Only process SSE data lines — skip status/event/comment lines
+          // (e.g. "event: VERIFYING_SOURCES") which are not text content.
+          if (!trimmed.startsWith('data: ')) continue;
+          const dataStr = trimmed.slice(6).trim();
+          
+          if (dataStr === '[DONE]') {
+            return accumulatedText;
           }
 
-          // Filter out stray literal markers
-          if (delta === '[DONE]') continue;
+          let cleanText = dataStr.replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();
 
-          accumulatedText += delta;
+          try {
+            const parsed = JSON.parse(cleanText);
+            const textChunk = parsed.primaryResponse || parsed.chunk || parsed.content || parsed.text || '';
+            
+            if (textChunk && typeof textChunk === 'string') {
+              accumulatedText += textChunk;
+              if (params.onChunk) {
+                params.onChunk(accumulatedText);
+              }
+            }
 
-          if (params.onChunk) {
-            params.onChunk(accumulatedText);
+            if (parsed.final && parsed.cognitive_telemetry && params.onTelemetry) {
+              params.onTelemetry(parsed.cognitive_telemetry);
+            }
+          } catch (e) {
+            // FALLBACK: If JSON fails to parse (e.g. mid-stream or broken format),
+            // do NOT blank the UI. Output the raw text as the primary response.
+            if (cleanText && cleanText !== '[DONE]') {
+              accumulatedText += cleanText;
+              if (params.onChunk) {
+                params.onChunk(accumulatedText);
+              }
+            }
           }
         }
 
         if (done) break;
       }
-
-      // Fire the final complete string to the UI exactly once.
+      
       if (params.onComplete) {
         params.onComplete(accumulatedText);
       }
       return accumulatedText;
     } catch (streamErr: any) {
       const isStreamAbort = streamErr?.name === 'AbortError' || streamErr?.name === 'CanceledError' || streamErr?.message === 'Aborted' || streamErr?.message?.includes('AbortError') || signal?.aborted;
-      if (isStreamAbort) {
-        console.warn('[eloraCopilotClient] Ignored forced AbortError in stream catch');
-        return accumulatedText;
-      }
+      if (isStreamAbort) throw new DOMException('Aborted', 'AbortError');
       if (accumulatedText.trim().length > 0) {
         const errorMsg = "\n\n[Connection interrupted. Please try again.]";
         accumulatedText += errorMsg;
@@ -222,7 +220,7 @@ export async function callEloraCopilot(params: {
     } finally {
       // Always release the reader lock so the underlying stream can be GC'd
       // and won't block future reads on the same Response body.
-      reader.releaseLock();
+      try { reader.releaseLock(); } catch (_) { /* already released */ }
     }
   }
 
@@ -232,23 +230,26 @@ export async function callEloraCopilot(params: {
   }
 
   const normalizedContent = typeof data?.content === 'string' ? data.content.trim() : '';
-  const legacyText = typeof data?.text === 'string' ? data.text.trim() : '';
-  const finalText = normalizedContent || legacyText;
-
-  if (finalText) {
+  if (normalizedContent) {
     if (params.onComplete) {
-      params.onComplete(finalText);
+      params.onComplete(normalizedContent);
     }
-    return finalText;
+    return normalizedContent;
+  }
+
+  // Backward compatibility: older deployments returned { text }.
+  const legacyText = typeof data?.text === 'string' ? data.text.trim() : '';
+  if (legacyText) {
+    if (params.onComplete) {
+      params.onComplete(legacyText);
+    }
+    return legacyText;
   }
 
   if (!normalizedContent && !legacyText) {
     throw new Error('Elora Copilot returned an empty response.');
   }
 
-  if (params.onComplete) {
-    params.onComplete(normalizedContent);
-  }
   return normalizedContent;
 }
 

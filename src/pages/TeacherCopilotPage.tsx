@@ -416,9 +416,9 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             setThreads([]);
             setIsThreadsLoading(true);
             try {
-                let conversations = await dataService.listTeacherConversations({
-                    classId: selectedClassId ?? undefined,
-                });
+                // Fetch ALL conversations globally — no classId filter.
+                // The classId selector controls LLM context only, not thread visibility.
+                let conversations = await dataService.listTeacherConversations();
                 if (cancelled) return;
 
                 // Auto-Cleanup: filter out completely empty threads matching 'New Chat' 
@@ -483,7 +483,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             setMessages([]);
             setThreads([]);
         };
-    }, [isDemo, selectedClassId, classList.length]);
+    }, [isDemo, classList.length]);
 
     // ── Auto-scroll & ResizeObserver tracking ─────────────────────────────────
     const handleMessagesScroll = () => {

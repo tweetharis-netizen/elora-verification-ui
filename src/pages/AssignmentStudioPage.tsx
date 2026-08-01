@@ -126,8 +126,23 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     const userPrompt = `${modePrefix}Generate an assignment for class "${safeClassName || 'General'}" targeting objective: "${safeIntent || 'General Practice'}".`;
 
                     let currentText = '';
+
+                    const handleStreamUpdate = (fullText: string) => {
+                        currentText = fullText;
+                        const { artifactCode, questions: parsedQuestions } = parseStudioStreamChunk(fullText);
+
+                        if (artifactCode) {
+                            artifactState.setActiveArtifact(artifactCode);
+                            if (!artifactState.isBuilding) artifactState.setIsBuilding(true);
+                        }
+
+                        if (parsedQuestions && parsedQuestions.length > 0 && isMounted) {
+                            setQuestions(parsedQuestions as any);
+                        }
+                    };
+
                     try {
-                        await askElora({
+                        const finalResult = await askElora({
                             message: userPrompt,
                             role: 'teacher',
                             useCase: 'artifact_canvas',
@@ -140,30 +155,14 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                                 assignmentRewardXp: rewardXpParam ? parseInt(rewardXpParam, 10) : undefined,
                                 assignmentRewardBadge: rewardBadgeParam || undefined
                             },
-                            onChunk: (chunk) => {
-                                currentText += chunk;
-                                
-                                const { artifactCode, questions: parsedQuestions } = parseStudioStreamChunk(currentText);
-
-                                if (artifactCode) {
-                                    artifactState.setActiveArtifact(artifactCode);
-                                    if (!artifactState.isBuilding) artifactState.setIsBuilding(true);
-                                }
-
-                                if (parsedQuestions.length > 0 && isMounted) {
-                                    setQuestions(parsedQuestions as any);
-                                }
+                            onChunk: (accumulated) => handleStreamUpdate(accumulated),
+                            onComplete: (finalText) => {
+                                if (isMounted) setIsGenerating(false);
+                                handleStreamUpdate(finalText);
                             }
                         });
 
-                        // Final extraction check on stream completion
-                        const { artifactCode, questions: finalQuestions } = parseStudioStreamChunk(currentText);
-                        if (artifactCode) {
-                            artifactState.setActiveArtifact(artifactCode);
-                        }
-                        if (finalQuestions.length > 0 && isMounted) {
-                            setQuestions(finalQuestions as any);
-                        }
+                        handleStreamUpdate(currentText || finalResult || '');
                     } catch (err) {
                         console.error("Initial askElora artifact generation error:", err);
                         toast.error("⚠️ Failed to generate assignment. Please check API provider connection or try again.");

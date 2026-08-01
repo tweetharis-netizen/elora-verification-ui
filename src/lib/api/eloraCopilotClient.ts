@@ -16,6 +16,7 @@ export async function callEloraCopilot(params: {
   userId?: string;
   context?: Record<string, any>;
   onChunk?: (text: string) => void;
+  onComplete?: (text: string) => void;
   onTelemetry?: (telemetry: any) => void;
   signal?: AbortSignal;
   temperature?: number;
@@ -160,6 +161,9 @@ export async function callEloraCopilot(params: {
           const dataStr = trimmed.slice(6).trim();
           
           if (dataStr === '[DONE]') {
+            if (params.onComplete) {
+              params.onComplete(accumulatedText);
+            }
             return accumulatedText;
           }
 
@@ -194,6 +198,9 @@ export async function callEloraCopilot(params: {
         if (done) break;
       }
       
+      if (params.onComplete) {
+        params.onComplete(accumulatedText);
+      }
       return accumulatedText;
     } catch (streamErr: any) {
       const isStreamAbort = streamErr?.name === 'AbortError' || streamErr?.name === 'CanceledError' || streamErr?.message === 'Aborted' || streamErr?.message?.includes('AbortError') || signal?.aborted;
@@ -202,7 +209,10 @@ export async function callEloraCopilot(params: {
         const errorMsg = "\n\n[Connection interrupted. Please try again.]";
         accumulatedText += errorMsg;
         if (params.onChunk) {
-          params.onChunk(errorMsg);
+          params.onChunk(accumulatedText);
+        }
+        if (params.onComplete) {
+          params.onComplete(accumulatedText);
         }
         return accumulatedText;
       }
@@ -216,20 +226,23 @@ export async function callEloraCopilot(params: {
   }
 
   const normalizedContent = typeof data?.content === 'string' ? data.content.trim() : '';
-  if (normalizedContent) {
-    return normalizedContent;
-  }
-
-  // Backward compatibility: older deployments returned { text }.
   const legacyText = typeof data?.text === 'string' ? data.text.trim() : '';
-  if (legacyText) {
-    return legacyText;
+  const finalText = normalizedContent || legacyText;
+
+  if (finalText) {
+    if (params.onComplete) {
+      params.onComplete(finalText);
+    }
+    return finalText;
   }
 
   if (!normalizedContent && !legacyText) {
     throw new Error('Elora Copilot returned an empty response.');
   }
 
+  if (params.onComplete) {
+    params.onComplete(normalizedContent);
+  }
   return normalizedContent;
 }
 

@@ -111,6 +111,7 @@ export interface AskEloraOptions {
   isEphemeral?: boolean;
   history?: any[];
   onChunk?: (text: string) => void;
+  onComplete?: (text: string) => void;
   onTelemetry?: (telemetry: any) => void;
   signal?: AbortSignal;
 }
@@ -305,7 +306,8 @@ export async function askElora(
   roleParam?: string,
   attachedDocParam?: string | null,
   historyParam: Array<any> = [],
-  onChunk?: (text: string) => void
+  onChunk?: (text: string) => void,
+  onComplete?: (text: string) => void
 ): Promise<string> {
   // Backwards compatibility parsing
   let text = "";
@@ -856,6 +858,7 @@ STRICT RULES:
           }
         },
         onChunk: options?.onChunk || onChunk,
+        onComplete: options?.onComplete || onComplete,
         onTelemetry: options?.onTelemetry,
         signal: options?.signal
       });

@@ -696,6 +696,8 @@ INTERACTIVITY RULES:
 CRITICAL OUTPUT MANDATE (NON-NEGOTIABLE):
 1. MUST output a complete executable HTML5 Canvas game inside a \`\`\`artifact ... \`\`\` block.
 2. Keep any conversational response to 1-2 brief sentences.
+FLUID RESPONSIVENESS: You MUST NOT hardcode absolute pixel dimensions for the \`<canvas>\`. You MUST use \`ResizeObserver\` or \`window.addEventListener('resize')\` to dynamically scale the canvas and its internal rendering logic to 100% of the parent container's width/height.
+DEPENDENCY INJECTION: Do not invent complex physics or math engines from scratch. You are explicitly authorized to use modern CDN script tags (e.g., \`matter.js\` for physics, \`chart.js\` for graphs, \`gsap\` for animation) in the \`<head>\` to ensure mathematical stability and premium visuals.
 
 FORMATTING MANDATE:
 You MUST open your code block with the exact tag: \`\`\`artifact
@@ -734,6 +736,8 @@ CONVERSATIONAL GAME REFINEMENT & TAILORING RULES:
 CRITICAL OUTPUT MANDATE (NON-NEGOTIABLE):
 CRITICAL: You must generate a highly interactive HTML5 Canvas simulation inside a \`\`\`artifact code block.
 UI MANDATE: You MUST include <script src="https://cdn.tailwindcss.com"></script> in the head and use modern Tailwind classes (rounded corners, shadows, gradients) for a premium UI.
+FLUID RESPONSIVENESS: You MUST NOT hardcode absolute pixel dimensions for the \`<canvas>\`. You MUST use \`ResizeObserver\` or \`window.addEventListener('resize')\` to dynamically scale the canvas and its internal rendering logic to 100% of the parent container's width/height.
+DEPENDENCY INJECTION: Do not invent complex physics or math engines from scratch. You are explicitly authorized to use modern CDN script tags (e.g., \`matter.js\` for physics, \`chart.js\` for graphs, \`gsap\` for animation) in the \`<head>\` to ensure mathematical stability and premium visuals.
 
 CRITICAL OUTPUT FORMAT MANDATE:
 You are a strict code and data generator. You MUST NOT output ANY conversational text, greetings, preamble, or explanations. 

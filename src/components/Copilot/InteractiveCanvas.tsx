@@ -13,6 +13,7 @@ export type InteractiveCanvasProps = {
     onClose: () => void;
     onReset?: () => void;
     onAssignmentComplete?: (data: any) => void;
+    onArtifactError?: (errorPayload: { msg: string, line: any, stack: string }) => void;
     title?: string;
 };
 
@@ -24,6 +25,7 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
     onClose,
     onReset,
     onAssignmentComplete,
+    onArtifactError,
     title = 'Interactive Learning Canvas',
 }) => {
     const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -62,6 +64,8 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
 
             if (type === 'CANVAS_ERROR') {
                 setCanvasError({ msg: payload?.msg, line: payload?.line });
+            } else if (type === 'ELORA_ARTIFACT_ERROR') {
+                if (onArtifactError) onArtifactError(payload);
             } else if (type === 'QUIZ_COMPLETE' || type === 'GAME_SCORE') {
                 setToastMessage(`🎉 Quiz Finished! Score: ${payload?.score ?? 0}%`);
                 setTimeout(() => setToastMessage(null), 5000);
@@ -127,17 +131,21 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
         setIsAssembling(false);
 
         const runtimeErrorCatcher = `<script>
-    window.onerror = function(msg, url, lineNo, columnNo, error) {
-      document.body.innerHTML = \`
-        <div style="background:#0f172a; color:#f87171; font-family:sans-serif; padding:24px; border-radius:12px; border:1px solid #334155; margin:20px; text-align:center;">
-          <h3 style="margin:0 0 8px 0; font-size:16px; color:#fca5a5;">⚠️ Simulation Runtime Error</h3>
-          <p style="font-size:13px; color:#94a3b8; margin-bottom:16px;">\` + msg + \`</p>
-          <button onclick="window.location.reload()" style="background:#1e293b; color:#e2e8f0; border:1px solid #475569; padding:8px 16px; border-radius:8px; cursor:pointer; font-size:12px;">Reload Simulation</button>
-        </div>
-      \`;
-      return true;
-    };
-  </script>`;
+       window.onerror = function(msg, url, line, col, error) {
+         window.parent.postMessage({ 
+           type: 'ELORA_ARTIFACT_ERROR', 
+           payload: { msg: msg, line: line, stack: error ? error.stack : '' } 
+         }, '*');
+         document.body.innerHTML = '<div class="flex h-screen w-full items-center justify-center bg-gray-900 text-white"><div class="flex flex-col items-center gap-4"><div class="h-8 w-8 animate-spin rounded-full border-4 border-emerald-500 border-t-transparent"></div><p class="text-lg font-medium">AI is self-healing syntax error...</p></div></div>';
+         return true; 
+       };
+       window.addEventListener("unhandledrejection", function(event) {
+         window.parent.postMessage({ 
+           type: 'ELORA_ARTIFACT_ERROR', 
+           payload: { msg: event.reason, line: 'Promise', stack: '' } 
+         }, '*');
+       });
+     </script>`;
 
         const safeSrcDoc = displayCode.includes('<html') 
             ? (displayCode.includes('<head>')

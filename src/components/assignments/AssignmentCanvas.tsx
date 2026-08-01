@@ -24,6 +24,7 @@ interface AssignmentCanvasProps {
     assignmentObjective?: string;
     assignmentRewardXp?: number;
     assignmentRewardBadge?: string;
+    onArtifactError?: (errorPayload: { msg: string, line: any, stack: string }) => void;
 }
 
 export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
@@ -39,6 +40,7 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     assignmentObjective,
     assignmentRewardXp,
     assignmentRewardBadge,
+    onArtifactError,
 }) => {
     const [title, setTitle] = useState(intent || 'Untitled Assignment');
     const [description, setDescription] = useState('');
@@ -368,6 +370,7 @@ User request: "${userMsg}"`;
                                         isBuilding={artifactCtx.isBuilding}
                                         onClose={() => {}}
                                         title="🎮 Play Test Game"
+                                        onArtifactError={onArtifactError}
                                     />
                                 </div>
                             </div>

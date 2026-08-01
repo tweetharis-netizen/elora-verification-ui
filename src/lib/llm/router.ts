@@ -1061,7 +1061,11 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
   };
 
   const isStandardChat = ['teacher_chat', 'student_chat', 'parent_chat'].includes(useCase);
-  const isInteractiveCanvas = ['generate_artifact', 'interactive_canvas', 'content_generation'].includes(useCase);
+  const isInteractiveCanvas = ['generate_artifact', 'interactive_canvas', 'content_generation', 'artifact_canvas'].includes(useCase);
+
+  if (isStandardChat) {
+    defaultModels.groq = 'llama3-8b-8192'; // Force Expressway low-latency model
+  }
 
   // ── CANVAS MAX-TOKEN FLOOR GUARD ─────────────────────────────────────────────
   // Guarantee a minimum of 4096 output tokens for canvas / artifact generation
@@ -1071,12 +1075,12 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
   const CANVAS_MIN_TOKENS = 4096;
   const effectiveMaxTokens = isInteractiveCanvas
     ? Math.max(config.maxTokens ?? CANVAS_MIN_TOKENS, CANVAS_MIN_TOKENS)
-    : config.maxTokens;
+    : (isStandardChat ? 1024 : config.maxTokens);
 
   let providerExecutionOrder: ProviderName[] = ['nvidia', 'gemini', 'groq', 'cerebras', 'sambanova', 'openrouter', 'cohere'];
 
   if (isStandardChat) {
-    providerExecutionOrder = ['nvidia', 'groq', 'cerebras', 'sambanova', 'openrouter', 'gemini'];
+    providerExecutionOrder = ['groq', 'nvidia', 'cerebras', 'sambanova', 'openrouter', 'gemini'];
   } else if (isInteractiveCanvas) {
     providerExecutionOrder = ['gemini', 'nvidia', 'cerebras', 'sambanova', 'groq', 'openrouter'];
   }
@@ -1191,7 +1195,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
         // a fallback never uses a lower token budget than the primary.
         maxTokens: isInteractiveCanvas
           ? Math.max(config.maxTokens ?? CANVAS_MIN_TOKENS, CANVAS_MIN_TOKENS)
-          : config.maxTokens,
+          : (isStandardChat ? 1024 : config.maxTokens),
         temperature: config.temperature,
         topP: config.topP,
       }));

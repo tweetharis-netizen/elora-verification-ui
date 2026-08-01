@@ -319,6 +319,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       res.setHeader('Content-Type', 'text/event-stream');
       res.setHeader('Cache-Control', 'no-cache');
       res.setHeader('Connection', 'keep-alive');
+      res.flushHeaders();
     }
 
     // ── Stage: PII sanitization ────────────────────────────────────────────
@@ -441,6 +442,9 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       onChunk: isStream ? (chunk: string) => {
         streamStarted = true;
         res.write(`data: ${JSON.stringify({ chunk, text: chunk })}\n\n`);
+        if (typeof (res as any).flush === 'function') {
+          (res as any).flush();
+        }
       } : undefined,
     });
 

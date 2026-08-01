@@ -40,11 +40,43 @@ export function extractArtifact(text: string): string | null {
       code.includes('window.onload') ||
       code.includes('getContext')
     ) {
-      return code;
+      return injectErrorBoundary(code);
     }
   }
 
   return null;
+}
+
+function injectErrorBoundary(htmlCode: string): string {
+  if (htmlCode.includes('__elora_error_boundary__')) return htmlCode;
+
+  const errorScript = `
+<script id="__elora_error_boundary__">
+  window.onerror = function(msg, url, lineNo, columnNo, error) {
+    document.body.innerHTML = \`
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;background:#0f172a;color:#f1f5f9;font-family:system-ui,sans-serif;text-align:center;padding:2rem;">
+        <div style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.2);padding:1.5rem;border-radius:1rem;max-width:400px;width:100%;">
+          <svg style="width:32px;height:32px;color:#ef4444;margin:0 auto 1rem;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+          </svg>
+          <h3 style="font-size:1.125rem;font-weight:600;margin-bottom:0.5rem;color:#f87171;">AI Simulation compiling error...</h3>
+          <p style="font-size:0.875rem;color:#94a3b8;margin-bottom:1rem;">Requesting tweak. The simulation encountered a runtime logic error.</p>
+          <div style="font-size:0.75rem;color:#64748b;background:#1e293b;padding:0.5rem;border-radius:0.5rem;overflow-x:auto;text-align:left;">\${msg}</div>
+        </div>
+      </div>
+    \`;
+    return false;
+  };
+</script>
+`;
+
+  if (htmlCode.match(/<head>/i)) {
+      return htmlCode.replace(/(<head>)/i, `$1\n${errorScript}`);
+  } else if (htmlCode.match(/<html>/i)) {
+      return htmlCode.replace(/(<html>)/i, `$1\n${errorScript}`);
+  } else {
+      return errorScript + htmlCode;
+  }
 }
 
 /**
@@ -98,11 +130,22 @@ export function extractQuestions(text: string): ParsedQuestion[] {
 export function sanitizeCopilotText(text: string): string {
   if (!text) return '';
 
-  const clean = text
+  let processText = text;
+  
+  // Isolate preamble by stripping out any text that appears after the primary code/json blocks
+  const firstBlockMatch = text.match(/```(?:artifact|html|json)/i) || text.match(/\[\s*\{/);
+  if (firstBlockMatch && firstBlockMatch.index !== undefined) {
+      processText = text.substring(0, firstBlockMatch.index);
+  }
+
+  let clean = processText
     .replace(/```(?:artifact|html)[\s\S]*?(?:```|$)/gi, '')
     .replace(/```json[\s\S]*?(?:```|$)/gi, '')
     .replace(/\[\s*\{[\s\S]*\}\s*\]/g, '')
     .trim();
+
+  // Strip trailing partial markdown block syntax that might be actively streaming in
+  clean = clean.replace(/(?:^|\n)`{1,3}[a-z]*$/i, '').trim();
 
   if (!clean) {
     return '⚡ Here is your generated assignment and interactive simulation!';

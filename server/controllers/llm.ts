@@ -425,13 +425,19 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       ...sanitizedMessages,
     ];
 
+    let finalTemperature = typeof temperature === 'number' ? temperature : undefined;
+    
+    if (rawUseCase === 'artifact_canvas' || rawUseCase === 'generate_artifact' || rawUseCase === 'interactive_canvas') {
+      finalTemperature = typeof temperature === 'number' ? temperature : 0.25;
+    }
+
     const result = await llmRouter({
       role,
       useCase: rawUseCase as UseCase,
       messages: messagesWithPersona,
       userId: resolvedUserId,
       context: normalizedContext,
-      temperature: typeof temperature === 'number' ? temperature : undefined,
+      temperature: finalTemperature,
       onChunk: isStream ? (chunk: string) => {
         streamStarted = true;
         res.write(`data: ${JSON.stringify({ chunk, text: chunk })}\n\n`);

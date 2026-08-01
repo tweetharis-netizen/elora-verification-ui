@@ -113,7 +113,6 @@ export async function callEloraCopilot(params: {
     const decoder = new TextDecoder('utf-8');
     let accumulatedText = '';
     let buffer = '';
-
     try {
       while (true) {
         let done: boolean = false;
@@ -140,14 +139,16 @@ export async function callEloraCopilot(params: {
           throw new Error('Sorry, I hit a snag. Please try again.');
         }
 
+        // Decode the incoming byte chunk and add to buffer.
+        // On stream end, flush the TextDecoder's internal state.
         if (done) {
           buffer += decoder.decode();
         } else if (value) {
           buffer += decoder.decode(value, { stream: true });
         }
 
-        // Split on single newlines so a JSON payload split across two TCP
-        // chunks is carried forward in `buffer` instead of being silently dropped.
+        // Split into complete SSE lines. Pop the last element back into the
+        // buffer — it might be an incomplete line cut off by a TCP boundary.
         const lines = buffer.split('\n');
         if (!done) {
           buffer = lines.pop() ?? '';
@@ -157,22 +158,20 @@ export async function callEloraCopilot(params: {
 
         for (const line of lines) {
           const trimmed = line.trim();
-          if (!trimmed.startsWith('data: ')) continue;
+          if (!trimmed || !trimmed.startsWith('data: ')) continue;
           const dataStr = trimmed.slice(6).trim();
-          
-          if (dataStr === '[DONE]') {
-            if (params.onComplete) {
-              params.onComplete(accumulatedText);
-            }
-            return accumulatedText;
-          }
+
+          // Skip the stream-termination sentinel — fire onComplete only once
+          // after the loop exits cleanly, not here mid-stream.
+          if (dataStr === '[DONE]') continue;
 
           let cleanText = dataStr.replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();
 
           try {
             const parsed = JSON.parse(cleanText);
-            const textChunk = parsed.primaryResponse || parsed.chunk || parsed.content || parsed.text || '';
-            
+            // Extract the chunk delta from common server payload formats.
+            const textChunk = parsed.primaryResponse || parsed.chunk || parsed.text || parsed.content || parsed.delta || '';
+
             if (textChunk && typeof textChunk === 'string') {
               accumulatedText += textChunk;
               if (params.onChunk) {
@@ -184,20 +183,14 @@ export async function callEloraCopilot(params: {
               params.onTelemetry(parsed.cognitive_telemetry);
             }
           } catch (e) {
-            // FALLBACK: If JSON fails to parse (e.g. mid-stream or broken format),
-            // do NOT blank the UI. Output the raw text as the primary response.
-            if (cleanText && cleanText !== '[DONE]') {
-              accumulatedText += cleanText;
-              if (params.onChunk) {
-                params.onChunk(accumulatedText);
-              }
-            }
+            // Silently ignore partial/malformed JSON lines during streaming
           }
         }
 
         if (done) break;
       }
-      
+
+      // Fire the final complete string to the UI exactly once.
       if (params.onComplete) {
         params.onComplete(accumulatedText);
       }
@@ -217,6 +210,10 @@ export async function callEloraCopilot(params: {
         return accumulatedText;
       }
       throw streamErr;
+    } finally {
+      // Always release the reader lock so the underlying stream can be GC'd
+      // and won't block future reads on the same Response body.
+      reader.releaseLock();
     }
   }
 

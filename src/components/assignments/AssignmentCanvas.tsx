@@ -352,8 +352,10 @@ User request: "${userMsg}"`;
                 {/* Canvas Body */}
                 <div className="flex-1 overflow-y-auto p-8 relative bg-slate-50 dark:bg-slate-950">
                     <div className="max-w-3xl mx-auto space-y-6 pb-20">
-                        {/* Interactive Game Card */}
-                        {(assignmentMode === 'gamified' || assignmentMode === 'hybrid') && artifactCtx?.activeArtifact && (
+                        {/* Interactive Game Card — mounts immediately as stream chunks arrive.
+                            Rendered whenever activeArtifact contains non-whitespace code.
+                            NOT gated on isGenerating so the iframe updates progressively. */}
+                        {Boolean(artifactCtx?.activeArtifact && artifactCtx.activeArtifact.trim().length > 0) && (
                             <div className="w-full max-w-full overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 aspect-video min-h-[380px] max-h-[600px] flex flex-col relative">
                                 <div className="absolute top-4 right-4 flex items-center gap-2 bg-emerald-500/20 text-emerald-400 text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-full border border-emerald-500/30 backdrop-blur-md z-10">
                                     <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />

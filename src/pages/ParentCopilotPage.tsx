@@ -481,7 +481,6 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                 conversationId: null,
                 fileAttachments: attachedFiles,
                 history: messages,
-                signal: abortControllerRef.current.signal,
                 onChunk: (chunkText: string) => {
                     if (!isMountedRef.current) return;
                     if (isFirstChunk) {

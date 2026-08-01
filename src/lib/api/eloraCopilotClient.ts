@@ -18,7 +18,6 @@ export async function callEloraCopilot(params: {
   onChunk?: (text: string) => void;
   onComplete?: (text: string) => void;
   onTelemetry?: (telemetry: any) => void;
-  signal?: AbortSignal;
   temperature?: number;
 }): Promise<string> {
   let authHeaders: Record<string, string> = {};
@@ -48,7 +47,7 @@ export async function callEloraCopilot(params: {
     }
   }
 
-  const { onChunk, onTelemetry, messages, signal, ...restParams } = params;
+  const { onChunk, onTelemetry, messages, ...restParams } = params;
 
   const MAX_HISTORY = 10;
   const payloadMessages = messages.length > MAX_HISTORY 
@@ -58,16 +57,6 @@ export async function callEloraCopilot(params: {
   let response: Response;
   const isArtifactTask = params.useCase === 'artifact_canvas' || params.useCase === 'interactive_canvas' || params.useCase === 'generate_artifact';
   const timeoutMs = isArtifactTask ? ARTIFACT_CANVAS_TIMEOUT_MS : DEFAULT_LLM_TIMEOUT_MS;
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-  
-  if (signal) {
-    if (signal.aborted) {
-      clearTimeout(timeoutId);
-      throw new DOMException('Aborted', 'AbortError');
-    }
-    signal.addEventListener('abort', () => controller.abort(), { once: true });
-  }
 
   try {
     response = await fetch(`${API_BASE}/llm/${params.useCase}`, {
@@ -77,16 +66,13 @@ export async function callEloraCopilot(params: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ ...restParams, messages: payloadMessages, stream: true }),
-      signal: controller.signal,
     });
   } catch (networkError: any) {
-    const isAbort = networkError?.name === 'AbortError' || networkError?.name === 'CanceledError' || networkError?.message === 'Aborted' || networkError?.message?.includes('AbortError') || signal?.aborted;
+    const isAbort = networkError?.name === 'AbortError' || networkError?.name === 'CanceledError' || networkError?.message === 'Aborted' || networkError?.message?.includes('AbortError');
     if (isAbort) {
       throw new DOMException('Aborted', 'AbortError');
     }
     throw new Error("I'm having trouble connecting to the network. Please try again.");
-  } finally {
-    clearTimeout(timeoutId);
   }
 
   if (!response.ok) {
@@ -132,7 +118,7 @@ export async function callEloraCopilot(params: {
           done = result.done;
           value = result.value;
         } catch (err: any) {
-          const isErrAbort = err?.name === 'AbortError' || err?.name === 'CanceledError' || err?.message === 'Aborted' || err?.message?.includes('AbortError') || signal?.aborted;
+          const isErrAbort = err?.name === 'AbortError' || err?.name === 'CanceledError' || err?.message === 'Aborted' || err?.message?.includes('AbortError');
           if (isErrAbort) throw new DOMException('Aborted', 'AbortError');
           if (err?.message === 'CHUNK_TIMEOUT') {
             reader.cancel();
@@ -203,7 +189,7 @@ export async function callEloraCopilot(params: {
       }
       return accumulatedText;
     } catch (streamErr: any) {
-      const isStreamAbort = streamErr?.name === 'AbortError' || streamErr?.name === 'CanceledError' || streamErr?.message === 'Aborted' || streamErr?.message?.includes('AbortError') || signal?.aborted;
+      const isStreamAbort = streamErr?.name === 'AbortError' || streamErr?.name === 'CanceledError' || streamErr?.message === 'Aborted' || streamErr?.message?.includes('AbortError');
       if (isStreamAbort) throw new DOMException('Aborted', 'AbortError');
       if (accumulatedText.trim().length > 0) {
         const errorMsg = "\n\n[Connection interrupted. Please try again.]";
@@ -311,4 +297,18 @@ export async function checkServerLlmStatus(): Promise<{ hasKeys: boolean; status
     result = await fetchStatus();
   }
   return result;
+}
+
+export async function apiDeleteThread(threadId: string): Promise<void> {
+  const authHeaders = getAuthHeaders();
+  const response = await fetch(`${API_BASE}/teacher/copilot/${threadId}`, {
+    method: 'DELETE',
+    headers: {
+      ...authHeaders,
+      'Content-Type': 'application/json',
+    }
+  });
+  if (!response.ok) {
+    throw new Error('Failed to delete thread');
+  }
 }

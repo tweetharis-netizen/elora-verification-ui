@@ -823,7 +823,6 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 lastSelectedStudentId: null,
                 conversationId: ensuredConversationId ?? null,
                 history: messages,
-                signal: abortControllerRef.current.signal,
                 onChunk: (chunkText: string) => {
                     if (!isMountedRef.current) return;
                     if (isFirstChunk) {

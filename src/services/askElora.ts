@@ -113,7 +113,6 @@ export interface AskEloraOptions {
   onChunk?: (text: string) => void;
   onComplete?: (text: string) => void;
   onTelemetry?: (telemetry: any) => void;
-  signal?: AbortSignal;
 }
 
 const truncate = (value: string, max: number): string => {
@@ -859,8 +858,7 @@ STRICT RULES:
         },
         onChunk: options?.onChunk || onChunk,
         onComplete: options?.onComplete || onComplete,
-        onTelemetry: options?.onTelemetry,
-        signal: options?.signal
+        onTelemetry: options?.onTelemetry
       });
       return response || "";
     } finally {
@@ -883,9 +881,8 @@ STRICT RULES:
       }
     }
   } catch (err: any) {
-    const isAbort = err?.name === 'AbortError' || err?.name === 'CanceledError' || err?.message === 'Aborted' || err?.message?.includes('AbortError') || options?.signal?.aborted || err?.message?.includes('aborted');
+    const isAbort = err?.name === 'AbortError' || err?.name === 'CanceledError' || err?.message === 'Aborted' || err?.message?.includes('AbortError') || err?.message?.includes('aborted');
     if (isAbort) {
-      console.warn('[askElora] Ignored forced AbortError');
       return ""; // Fail silently so it doesn't crash the UI state
     }
     console.error('LLM API Error:', err);

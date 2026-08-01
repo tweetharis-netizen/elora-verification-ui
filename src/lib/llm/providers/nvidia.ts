@@ -72,24 +72,9 @@ export async function callNvidia(args: ProviderCallArgs): Promise<LLMResponse> {
   }
 
   if (!response.ok) {
-    const errorPayload = await response.text().catch(() => `HTTP ${response.status}`);
-    console.error(`[nvidia] Raw response status on failure: ${response.status} (${response.statusText})`, {
-      status: response.status,
-      statusText: response.statusText,
-      url,
-      model: args.model,
-      errorPayload,
-    });
-    if (response.status === 401 || response.status === 403) {
-      throw new Error(`[nvidia] Authentication failed (${response.status}): ${errorPayload}`);
-    }
-    if (response.status === 429) {
-      throw new Error(`[nvidia] Rate limit exceeded (429): ${errorPayload}`);
-    }
-    if (response.status >= 500) {
-      throw new Error(`[nvidia] Server error (${response.status}): ${errorPayload}`);
-    }
-    throw new Error(`[nvidia] Request failed (${response.status}): ${errorPayload}`);
+    const errorBody = await response.text().catch(() => `HTTP ${response.status}`);
+    console.error(`[NVIDIA NIM Error] HTTP ${response.status}: ${errorBody}`);
+    throw new Error(`[nvidia] HTTP ${response.status}: ${errorBody}`);
   }
 
   if (isStreaming && response.body) {

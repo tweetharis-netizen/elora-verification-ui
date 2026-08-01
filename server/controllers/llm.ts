@@ -339,23 +339,26 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
     }
 
     // ── Stage: Local Semantic Router ─────────────────────────────────────────
-    // Classify the latest sanitized user message against known FAQ/nav routes.
-    // If a high-confidence local match is found, return the baked answer
-    // immediately without hitting the cloud LLM.
-    const lastUserText = [...sanitizedMessages].reverse().find((m) => m.role === 'user')?.content ?? '';
+    // If useCase is explicitly passed in the request body or path (e.g. artifact_canvas, teacher_chat, assignment_studio),
+    // DIRECTLY skip pre-flight classification/routing to eliminate rate-limit errors and delays.
+    const hasExplicitUseCase = Boolean(rawUseCase && typeof rawUseCase === 'string' && rawUseCase.length > 0);
     let route = 'escalate_llm';
-    try {
-      const routePromise = semanticRouter.determineRoute(lastUserText);
-      let timeoutId: any;
-      const timeoutPromise = new Promise<string>((_, reject) => {
-        timeoutId = setTimeout(() => reject(new Error('LLM request timed out')), 4000);
-      });
-      route = await Promise.race([routePromise, timeoutPromise]).finally(() => {
-        if (timeoutId) clearTimeout(timeoutId);
-      });
-    } catch (routerErr) {
-      console.warn('[semantic-router] Timed out or failed, using local regex routing fallback');
-      route = 'escalate_llm';
+
+    if (!hasExplicitUseCase) {
+      const lastUserText = [...sanitizedMessages].reverse().find((m) => m.role === 'user')?.content ?? '';
+      try {
+        const routePromise = semanticRouter.determineRoute(lastUserText);
+        let timeoutId: any;
+        const timeoutPromise = new Promise<string>((_, reject) => {
+          timeoutId = setTimeout(() => reject(new Error('LLM request timed out')), 4000);
+        });
+        route = await Promise.race([routePromise, timeoutPromise]).finally(() => {
+          if (timeoutId) clearTimeout(timeoutId);
+        });
+      } catch (routerErr) {
+        console.warn('[semantic-router] Timed out or failed, using local regex routing fallback');
+        route = 'escalate_llm';
+      }
     }
 
     if (route !== 'escalate_llm') {
@@ -364,7 +367,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
 
       if (isStream) {
         // Emit the local answer as a single chunk then close the SSE stream.
-        res.write(`data: ${JSON.stringify({ chunk: localAnswer })}\n\n`);
+        res.write(`data: ${JSON.stringify({ chunk: localAnswer, text: localAnswer })}\n\n`);
         res.write(`data: ${JSON.stringify({ final: true, reviewUsed: false, reviewOutcome: undefined, reviewRemarks: undefined, cognitive_telemetry: {} })}\n\n`);
         res.write('data: [DONE]\n\n');
         res.end();
@@ -431,7 +434,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       temperature: typeof temperature === 'number' ? temperature : undefined,
       onChunk: isStream ? (chunk: string) => {
         streamStarted = true;
-        res.write(`data: ${JSON.stringify({ chunk })}\n\n`);
+        res.write(`data: ${JSON.stringify({ chunk, text: chunk })}\n\n`);
       } : undefined,
     });
 
@@ -496,7 +499,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
           console.warn('[llm-route] Stream failed mid-generation after tokens sent; emitting error frame');
           res.write(`data: ${JSON.stringify({ error: 'Stream interrupted mid-generation' })}\n\n`);
         } else {
-          res.write(`data: ${JSON.stringify({ chunk: fallbackContent })}\n\n`);
+          res.write(`data: ${JSON.stringify({ chunk: fallbackContent, text: fallbackContent })}\n\n`);
           res.write(`data: ${JSON.stringify({ final: true, cognitive_telemetry: {} })}\n\n`);
         }
         res.write('data: [DONE]\n\n');

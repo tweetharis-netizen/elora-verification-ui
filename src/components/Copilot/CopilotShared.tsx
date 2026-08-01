@@ -34,6 +34,7 @@ import { Link } from 'react-router-dom';
 import { EloraLogo } from '../EloraLogo';
 import { CopilotFeedbackRow } from './CopilotFeedbackRow';
 import { SimulationSandbox } from './SimulationSandbox';
+import { InteractiveCanvas } from './InteractiveCanvas';
 import { sendCopilotFeedback } from '../../lib/api/eloraCopilotClient';
 import { useAnalytics } from '../../hooks/useAnalytics';
 import { useDemoTelemetry } from '../../contexts/DemoTelemetryContext';
@@ -1337,18 +1338,23 @@ export const CopilotMessageBubble = memo(({
                                     a: ({ children, ...props }: any) => <a className="text-teal-600 dark:text-teal-400 hover:underline" {...props}>{children}</a>,
                                     code: ({ inline, className, children, ...props }: any) => {
                                         const contentStr = String(children);
+                                        const isArtifact = className && (className.includes('language-simulation') || className.includes('language-artifact'));
 
-                                        if (className && className.includes('language-simulation')) {
+                                        if (isArtifact) {
                                             if (isStreaming) {
                                                 return (
                                                     <div className="p-4 my-2 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700 animate-pulse flex items-center gap-3">
                                                         <div className="w-4 h-4 rounded-full bg-teal-500 animate-ping"></div>
-                                                        <span className="text-sm font-medium text-slate-600 dark:text-slate-400">Elora is generating the simulation...</span>
+                                                        <span className="text-sm font-medium text-slate-600 dark:text-slate-400">Elora is generating the interactive canvas...</span>
                                                     </div>
                                                 );
                                             }
 
-                                            return <SimulationSandbox code={contentStr.replace(/\n$/, '')} />;
+                                            return (
+                                                <div className="my-4 w-full aspect-video rounded-xl overflow-hidden shadow-lg border border-slate-200 dark:border-slate-700 relative z-0">
+                                                    <InteractiveCanvas code={contentStr.replace(/\n$/, '')} isOpen={true} onClose={() => {}} />
+                                                </div>
+                                            );
                                         }
                                         return inline ? (
                                             <code className="bg-black/5 dark:bg-white/10 rounded px-1.5 py-0.5 text-[0.9em]" {...props}>{children}</code>

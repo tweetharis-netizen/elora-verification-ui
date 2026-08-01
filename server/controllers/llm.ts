@@ -426,15 +426,29 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       ...sanitizedMessages,
     ];
 
+    let finalUseCase = rawUseCase as UseCase;
+    
+    // ── STEP 1: DYNAMIC INTENT ROUTING ──────────────────────────────────────
+    const latestUserMsg = sanitizedMessages.filter(m => m.role === 'user').pop()?.content || '';
+    const hasGameIntent = /(game|simulation|interactive|canvas)/i.test(latestUserMsg);
+    
+    if (hasGameIntent && ['teacher_chat', 'student_chat', 'parent_chat'].includes(finalUseCase)) {
+      finalUseCase = 'artifact_canvas';
+      messagesWithPersona.push({ 
+        role: 'system', 
+        content: `[Hybrid_Assignment_Directive]: Respond strictly with an HTML artifact containing a tailwind-styled fluid canvas game or simulation. You must format your response wrapped inside an \`\`\`artifact ... \`\`\` block.`
+      });
+    }
+
     let finalTemperature = typeof temperature === 'number' ? temperature : undefined;
     
-    if (rawUseCase === 'artifact_canvas' || rawUseCase === 'generate_artifact' || rawUseCase === 'interactive_canvas') {
+    if (finalUseCase === 'artifact_canvas' || finalUseCase === 'generate_artifact' || finalUseCase === 'interactive_canvas') {
       finalTemperature = typeof temperature === 'number' ? temperature : 0.25;
     }
 
     const result = await llmRouter({
       role,
-      useCase: rawUseCase as UseCase,
+      useCase: finalUseCase,
       messages: messagesWithPersona,
       userId: resolvedUserId,
       context: normalizedContext,

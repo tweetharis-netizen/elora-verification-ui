@@ -58,6 +58,8 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
 
     useEffect(() => {
         const handleMessage = (event: MessageEvent) => {
+            // Because the iframe lacks allow-same-origin, origin will be "null".
+            // We verify the source field in the payload instead.
             if (event.data?.source !== 'elora-canvas') return;
             const { type, payload } = event.data;
             console.log('[Elora Canvas Event]:', type, payload);
@@ -133,6 +135,7 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
         const runtimeErrorCatcher = `<script>
        window.onerror = function(msg, url, line, col, error) {
          window.parent.postMessage({ 
+           source: 'elora-canvas',
            type: 'ELORA_ARTIFACT_ERROR', 
            payload: { msg: msg, line: line, stack: error ? error.stack : '' } 
          }, '*');
@@ -141,6 +144,7 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
        };
        window.addEventListener("unhandledrejection", function(event) {
          window.parent.postMessage({ 
+           source: 'elora-canvas',
            type: 'ELORA_ARTIFACT_ERROR', 
            payload: { msg: event.reason, line: 'Promise', stack: '' } 
          }, '*');
@@ -345,11 +349,12 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
                 
                 {srcDoc && (
                     <iframe
+                        key={`${activeVersionId}-${displayCode?.length || 0}`}
                         ref={iframeRef}
                         title="Artifact Canvas"
                         srcDoc={srcDoc}
                         onLoad={handleIframeLoad}
-                        sandbox="allow-scripts allow-same-origin allow-modals allow-popups allow-forms"
+                        sandbox="allow-scripts allow-modals allow-popups allow-forms allow-pointer-lock"
                         className="w-full h-full border-none bg-white relative z-0 touch-none select-none"
                     />
                 )}

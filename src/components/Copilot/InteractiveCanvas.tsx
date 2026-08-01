@@ -1,6 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { Copy, RotateCcw, Maximize2, X, Sparkles, Check, Minimize2, Download } from 'lucide-react';
 import { useArtifact } from './CopilotShared';
+import { injectLoopProtectors } from '../../lib/llm/studioStreamParser';
 
 export type InteractiveCanvasProps = {
     code: string | null;
@@ -149,6 +150,27 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
            payload: { msg: event.reason, line: 'Promise', stack: '' } 
          }, '*');
        });
+
+       setTimeout(() => {
+         try {
+           const canvas = document.querySelector('canvas');
+           if (canvas) {
+             const ctx = canvas.getContext('2d');
+             if (ctx) {
+               const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+               let isBlank = true;
+               for (let i = 3; i < pixels.length; i += 4) {
+                 if (pixels[i] !== 0) { isBlank = false; break; }
+               }
+               if (isBlank) {
+                 throw new Error("Canvas rendered completely blank. Ensure your draw() functions are executing and objects are visible on screen.");
+               }
+             }
+           }
+         } catch (err: any) {
+           window.onerror(err.message, '', 0, 0, err);
+         }
+       }, 2500);
      </script>`;
 
         const safeSrcDoc = displayCode.includes('<html') 
@@ -170,7 +192,7 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
     ${displayCode}
 </body>
 </html>`;
-        setSrcDoc(safeSrcDoc);
+        setSrcDoc(injectLoopProtectors(safeSrcDoc));
     }, [displayCode, isBuilding, isStreaming]);
 
     if (!isOpen) return null;

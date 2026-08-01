@@ -168,3 +168,22 @@ export function parseStudioStreamChunk(fullStreamText: string): StreamParseResul
     cleanChatText,
   };
 }
+
+export const injectLoopProtectors = (htmlCode: string): string => {
+  // 1. Inject the loop tracker registry at the top of the <script> tags
+  let protectedCode = htmlCode.replace(
+    /<script>/g,
+    `<script>\nwindow.__loopRegistry = {};\nwindow.__checkLoop = function(id) { if(!window.__loopRegistry[id]) window.__loopRegistry[id] = Date.now(); if(Date.now() - window.__loopRegistry[id] > 2000) { throw new Error("Infinite loop detected in AI code."); } };\n`
+  );
+
+  // 2. Safely inject the check into \`while\` and \`for\` loops. 
+  let loopId = 0;
+  protectedCode = protectedCode.replace(
+    /(while\s*\([^)]*\)\s*\{|for\s*\([^)]*\)\s*\{)/g,
+    (match) => {
+      loopId++;
+      return `${match}\n window.__checkLoop(${loopId});\n`;
+    }
+  );
+  return protectedCode;
+};

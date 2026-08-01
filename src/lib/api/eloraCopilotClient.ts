@@ -158,32 +158,34 @@ export async function callEloraCopilot(params: {
 
         for (const line of lines) {
           const trimmed = line.trim();
-          if (!trimmed || !trimmed.startsWith('data: ')) continue;
-          const dataStr = trimmed.slice(6).trim();
+          if (!trimmed || trimmed === 'data: [DONE]') continue;
 
-          // Skip the stream-termination sentinel — fire onComplete only once
-          // after the loop exits cleanly, not here mid-stream.
-          if (dataStr === '[DONE]') continue;
-
-          let cleanText = dataStr.replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();
-
-          try {
-            const parsed = JSON.parse(cleanText);
-            // Extract the chunk delta from common server payload formats.
-            const textChunk = parsed.primaryResponse || parsed.chunk || parsed.text || parsed.content || parsed.delta || '';
-
-            if (textChunk && typeof textChunk === 'string') {
-              accumulatedText += textChunk;
-              if (params.onChunk) {
-                params.onChunk(accumulatedText);
+          let delta = '';
+          if (trimmed.startsWith('data: ')) {
+            const payload = trimmed.substring(6);
+            try {
+              const parsed = JSON.parse(payload);
+              delta = parsed.chunk || parsed.text || parsed.content || parsed.delta || '';
+              
+              if (parsed.final && parsed.cognitive_telemetry && params.onTelemetry) {
+                params.onTelemetry(parsed.cognitive_telemetry);
               }
+            } catch (e) {
+              // If JSON parse fails, assume the backend sent raw text during failover
+              delta = payload;
             }
+          } else {
+            // Not starting with data: ? It's raw TCP text chunking.
+            delta = trimmed;
+          }
 
-            if (parsed.final && parsed.cognitive_telemetry && params.onTelemetry) {
-              params.onTelemetry(parsed.cognitive_telemetry);
-            }
-          } catch (e) {
-            // Silently ignore partial/malformed JSON lines during streaming
+          // Filter out stray literal markers
+          if (delta === '[DONE]') continue;
+
+          accumulatedText += delta;
+
+          if (params.onChunk) {
+            params.onChunk(accumulatedText);
           }
         }
 

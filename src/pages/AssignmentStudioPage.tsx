@@ -131,7 +131,9 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                         currentText = fullText;
                         const { artifactCode, questions: parsedQuestions } = parseStudioStreamChunk(fullText);
 
-                        if (artifactCode) {
+                        console.log('[UI Sync] Received Text Length:', fullText.length, '| Artifact Found:', !!artifactCode);
+
+                        if (artifactCode !== undefined && artifactCode !== null) {
                             artifactState.setActiveArtifact(artifactCode);
                             if (!artifactState.isBuilding) artifactState.setIsBuilding(true);
                         }

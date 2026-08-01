@@ -882,13 +882,14 @@ STRICT RULES:
         }
       }
     }
-  } catch (error: any) {
-    const isAbort = error?.name === 'AbortError' || error?.name === 'CanceledError' || error?.message === 'Aborted' || error?.message?.includes('AbortError') || options?.signal?.aborted;
+  } catch (err: any) {
+    const isAbort = err?.name === 'AbortError' || err?.name === 'CanceledError' || err?.message === 'Aborted' || err?.message?.includes('AbortError') || options?.signal?.aborted || err?.message?.includes('aborted');
     if (isAbort) {
-      throw new DOMException('Aborted', 'AbortError');
+      console.warn('[askElora] Ignored forced AbortError');
+      return ""; // Fail silently so it doesn't crash the UI state
     }
-    console.error('LLM API Error:', error);
-    return "I'm here to help. What's on your mind regarding your current work?";
+    console.error('LLM API Error:', err);
+    throw err;
   }
 }
 

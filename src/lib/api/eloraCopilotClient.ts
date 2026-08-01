@@ -57,16 +57,16 @@ export async function callEloraCopilot(params: {
 
   let response: Response;
   const isArtifactTask = params.useCase === 'artifact_canvas' || params.useCase === 'interactive_canvas' || params.useCase === 'generate_artifact';
-  const timeoutMs = isArtifactTask ? ARTIFACT_CANVAS_TIMEOUT_MS : DEFAULT_LLM_TIMEOUT_MS;
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  // const timeoutMs = isArtifactTask ? ARTIFACT_CANVAS_TIMEOUT_MS : DEFAULT_LLM_TIMEOUT_MS;
+  // const controller = new AbortController();
+  // const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   
-  if (signal) {
-    if (signal.aborted) {
-      throw new DOMException('Aborted', 'AbortError');
-    }
-    signal.addEventListener('abort', () => controller.abort(), { once: true });
-  }
+  // if (signal) {
+  //   if (signal.aborted) {
+  //     throw new DOMException('Aborted', 'AbortError');
+  //   }
+  //   signal.addEventListener('abort', () => controller.abort(), { once: true });
+  // }
 
   try {
     response = await fetch(`${API_BASE}/llm/${params.useCase}`, {
@@ -75,17 +75,18 @@ export async function callEloraCopilot(params: {
         ...authHeaders,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ ...restParams, messages: payloadMessages, stream: true }),
-      signal: controller.signal
+      body: JSON.stringify({ ...restParams, messages: payloadMessages, stream: true })
+      // signal: controller.signal // STRIPPED
     });
   } catch (networkError: any) {
     const isAbort = networkError?.name === 'AbortError' || networkError?.name === 'CanceledError' || networkError?.message === 'Aborted' || networkError?.message?.includes('AbortError') || signal?.aborted;
     if (isAbort) {
-      throw new DOMException('Aborted', 'AbortError');
+      console.warn('[eloraCopilotClient] Ignored forced AbortError in network fetch');
+      return '';
     }
     throw new Error("I'm having trouble connecting to the network. Please try again.");
   } finally {
-    clearTimeout(timeoutId);
+    // clearTimeout(timeoutId);
   }
 
   if (!response.ok) {
@@ -131,7 +132,10 @@ export async function callEloraCopilot(params: {
           value = result.value;
         } catch (err: any) {
           const isErrAbort = err?.name === 'AbortError' || err?.name === 'CanceledError' || err?.message === 'Aborted' || err?.message?.includes('AbortError') || signal?.aborted;
-          if (isErrAbort) throw new DOMException('Aborted', 'AbortError');
+          if (isErrAbort) {
+            console.warn('[eloraCopilotClient] Ignored forced AbortError in chunk read');
+            break; // fail silently
+          }
           if (err?.message === 'CHUNK_TIMEOUT') {
             reader.cancel();
             throw new Error('Elora took too long to respond. The connection timed out. Please try again.');
@@ -199,7 +203,10 @@ export async function callEloraCopilot(params: {
       return accumulatedText;
     } catch (streamErr: any) {
       const isStreamAbort = streamErr?.name === 'AbortError' || streamErr?.name === 'CanceledError' || streamErr?.message === 'Aborted' || streamErr?.message?.includes('AbortError') || signal?.aborted;
-      if (isStreamAbort) throw new DOMException('Aborted', 'AbortError');
+      if (isStreamAbort) {
+        console.warn('[eloraCopilotClient] Ignored forced AbortError in stream catch');
+        return accumulatedText;
+      }
       if (accumulatedText.trim().length > 0) {
         const errorMsg = "\n\n[Connection interrupted. Please try again.]";
         accumulatedText += errorMsg;

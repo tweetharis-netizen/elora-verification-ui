@@ -732,6 +732,8 @@ CONVERSATIONAL GAME REFINEMENT & TAILORING RULES:
       systemPrompt += `
 <Hybrid_Assignment_Directive>
 CRITICAL OUTPUT MANDATE (NON-NEGOTIABLE):
+CRITICAL: You must generate a highly interactive HTML5 Canvas simulation inside a \`\`\`artifact code block.
+UI MANDATE: You MUST include <script src="https://cdn.tailwindcss.com"></script> in the head and use modern Tailwind classes (rounded corners, shadows, gradients) for a premium UI.
 1. MUST output a complete executable HTML5 Canvas game inside a \`\`\`artifact ... \`\`\` block.
 2. MUST output 3-4 structured questions as a valid JSON array inside a \`\`\`json ... \`\`\` block with format:
    [{"id": "q1", "questionText": "...", "type": "multiple_choice", "options": ["A", "B", "C", "D"], "correctAnswer": "A", "points": 10}]
@@ -756,12 +758,8 @@ COMPONENT 1 — INTERACTIVE VISUAL SIMULATION (\`\`\`artifact block):
 - Apply ALL rules from the <Interactive_Artifact_Canvas_Directive> above.
 - Keep it educational but approachable — NOT a full arcade game, but a guided interactive exploration.
 
-COMPONENT 2 — CONCEPTUAL REFLECTION QUESTIONS (Markdown, BELOW the artifact):
-- After the artifact block, write exactly 3–4 numbered reflection questions in plain Markdown.
-- Each question MUST directly reference a mechanic, parameter, or visual element the student experienced in Component 1.
-- Question types: mix of short-answer conceptual analysis and one prediction/hypothetical.
-- Include a brief rubric note (2–3 sentences) for each question.
-- Clearly label this section: "## 📝 Reflection Questions"
+COMPONENT 2 — CONCEPTUAL REFLECTION QUESTIONS:
+- After the artifact block, output a JSON array of 3-4 reflection questions.
 
 STRICT RULES:
 1. Component 1 artifact block MUST come first, reflection questions MUST come after.

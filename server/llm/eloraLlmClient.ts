@@ -278,18 +278,40 @@ const withTimeout = async (request: (signal: AbortSignal) => Promise<Response>):
   }
 };
 
-const sliceMessagesForGroq = (
+const trimMessagesForProvider = (
   provider: string,
   msgs: Array<{ role: EloraMessageRole; content: string }>
 ): Array<{ role: EloraMessageRole; content: string }> => {
-  if (provider === 'groq') {
-    const sysMsgs = msgs.filter((m) => m.role === 'system');
-    const convMsgs = msgs.filter((m) => m.role !== 'system');
-    if (convMsgs.length > 10) {
-      return [...sysMsgs, ...convMsgs.slice(-10)];
+  const MAX_TOKENS = 6000;
+  const CHAR_PER_TOKEN = 4;
+  const MAX_CHARS = MAX_TOKENS * CHAR_PER_TOKEN;
+
+  const sysMsgs = msgs.filter((m) => m.role === 'system');
+  const convMsgs = msgs.filter((m) => m.role !== 'system');
+
+  let currentChars = sysMsgs.reduce((acc, m) => acc + m.content.length, 0);
+  let trimmedConvMsgs: Array<{ role: EloraMessageRole; content: string }> = [];
+
+  for (let i = convMsgs.length - 1; i >= 0; i--) {
+    const m = convMsgs[i];
+    if (currentChars + m.content.length > MAX_CHARS) {
+      if (trimmedConvMsgs.length === 0) {
+        const allowedChars = Math.max(0, MAX_CHARS - currentChars);
+        if (allowedChars > 0) {
+          trimmedConvMsgs.unshift({ role: m.role, content: m.content.substring(0, allowedChars) });
+        }
+      }
+      break;
     }
+    trimmedConvMsgs.unshift(m);
+    currentChars += m.content.length;
   }
-  return msgs;
+
+  if (provider === 'groq' && trimmedConvMsgs.length > 10) {
+    trimmedConvMsgs = trimmedConvMsgs.slice(-10);
+  }
+
+  return [...sysMsgs, ...trimmedConvMsgs];
 };
 
 const callOpenAiCompatible = async ({
@@ -319,7 +341,7 @@ const callOpenAiCompatible = async ({
       },
       body: JSON.stringify({
         model,
-        messages: sliceMessagesForGroq(provider, messages),
+        messages: trimMessagesForProvider(provider, messages),
         temperature,
         max_tokens: maxTokens,
       }),
@@ -358,13 +380,14 @@ const callGemini = async ({
   const baseUrl = resolveGeminiBaseUrl();
   const endpoint = `${baseUrl.replace(/\/$/, '')}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-  const systemText = messages
+  const trimmedMessages = trimMessagesForProvider('gemini', messages);
+  const systemText = trimmedMessages
     .filter((message) => message.role === 'system')
     .map((message) => message.content.trim())
     .filter(Boolean)
     .join('\n\n');
 
-  const userTurns = messages
+  const userTurns = trimmedMessages
     .filter((message) => message.role !== 'system')
     .map((message) => ({
       role: message.role === 'assistant' ? 'model' : 'user',
@@ -814,13 +837,14 @@ export async function* streamModelResponse(
         const baseUrl = resolveGeminiBaseUrl();
         const endpoint = `${baseUrl.replace(/\/$/, '')}/${model}:streamGenerateContent?key=${encodeURIComponent(apiKey)}`;
 
-        const systemText = messages
+        const trimmedMessages = trimMessagesForProvider('gemini', messages);
+        const systemText = trimmedMessages
           .filter((message) => message.role === 'system')
           .map((message) => message.content.trim())
           .filter(Boolean)
           .join('\n\n');
 
-        const userTurns = messages
+        const userTurns = trimmedMessages
           .filter((message) => message.role !== 'system')
           .map((message) => ({
             role: message.role === 'assistant' ? 'model' : 'user',
@@ -912,7 +936,7 @@ export async function* streamModelResponse(
           },
           body: JSON.stringify({
             model,
-            messages: sliceMessagesForGroq(provider, messages),
+            messages: trimMessagesForProvider(provider, messages),
             temperature,
             max_tokens: maxTokens,
             stream: true,

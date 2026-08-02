@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, X } from 'lucide-react';
-import { supabase } from '../../../supabase';
+import { supabase } from '../../../lib/supabase';
 
 interface AlertMessage {
     id: string;

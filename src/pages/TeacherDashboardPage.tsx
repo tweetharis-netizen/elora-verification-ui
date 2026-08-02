@@ -58,6 +58,7 @@ import { AssignmentRowBase } from '../components/assignments/AssignmentRowBase';
 import { AssignmentFilterBar, StatusFilterOption, TypeFilterOption } from '../components/assignments/AssignmentFilterBar';
 import { SubmissionReviewModal } from '../components/assignments/SubmissionReviewModal';
 import { TeacherMetricsCards } from '../components/dashboard/teacher/TeacherMetricsCards';
+import { SSEAlertBanner } from '../components/dashboard/teacher/SSEAlertBanner';
 import { UpcomingAssignmentsTable } from '../components/dashboard/teacher/UpcomingAssignmentsTable';
 import { StudentPerformanceTable } from '../components/dashboard/teacher/StudentPerformanceTable';
 import { StatusBadge } from '../components/ui/StatusBadge';
@@ -453,11 +454,6 @@ const NeedsAttentionCard = ({
         </section>
     );
 };
-
-import TeacherClassContext from './teacher/TeacherClassContext';
-import { AssignmentMode } from '../../types';
-import { SSEAlertBanner } from '../../components/dashboard/teacher/SSEAlertBanner';
-
 // ── Types for real data mapped to dashboard display ───────────────────────────
 
 interface DisplayAssignment {

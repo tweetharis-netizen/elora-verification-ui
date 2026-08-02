@@ -163,6 +163,17 @@ const extractLastUserMessage = (messages: LLMMessage[]): string => {
   return '';
 };
 
+const determineOptimalModel = (prompt: string, history: LLMMessage[]): { provider: any; model: string } => {
+  const isComplexVerb = /\b(analyze|generate|code|summarize|read|fetch)\b/i.test(prompt);
+  const isLong = prompt.length > 300;
+  const isDeepContext = history.length > 6;
+
+  if (isComplexVerb || isLong || isDeepContext) {
+    return { provider: 'gemini', model: 'gemini-2.5-pro' };
+  }
+  return { provider: 'gemini', model: 'gemini-2.5-flash' };
+};
+
 const isLikelyVaguePrompt = ({
   useCase,
   userMessage,
@@ -448,6 +459,9 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
     
     // ── STEP 1: DYNAMIC INTENT ROUTING ──────────────────────────────────────
     const latestUserMsg = sanitizedMessages.filter(m => m.role === 'user').pop()?.content || '';
+    
+    const optimalModelConfig = determineOptimalModel(latestUserMsg, sanitizedMessages);
+    
     const hasGameIntent = /(game|simulation|interactive|canvas)/i.test(latestUserMsg);
     
     if (hasGameIntent && ['teacher_chat', 'student_chat', 'parent_chat'].includes(finalUseCase)) {
@@ -483,6 +497,8 @@ Call this function whenever the user completes a task, updates their score, or f
       context: normalizedContext,
       temperature: finalTemperature,
       tools: combinedTools,
+      provider: optimalModelConfig.provider,
+      model: optimalModelConfig.model,
       onChunk: isStream ? (chunk: string) => {
         streamStarted = true;
         res.write(`data: ${JSON.stringify({ chunk, text: chunk })}\n\n`);

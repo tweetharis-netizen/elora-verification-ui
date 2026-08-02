@@ -922,6 +922,8 @@ export async function llmRouter({
   tools?: any[];
   onChunk?: (chunk: string) => void;
   temperature?: number;
+  model?: string;
+  provider?: ProviderName;
 }): Promise<LLMResponse> {
   const config = USE_CASE_CONFIG[useCase];
   if (!config) {
@@ -1033,8 +1035,8 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
     return trimContextMessages(fullMessages, 8, 2500);
   };
 
-  let activeProvider = config.provider;
-  let activeModel = config.model;
+  let activeProvider = arguments[0].provider || config.provider;
+  let activeModel = arguments[0].model || config.model;
 
   // Dynamic provider selection if primary lacks API key in process.env
   const hasKey = (p: ProviderName): boolean => {

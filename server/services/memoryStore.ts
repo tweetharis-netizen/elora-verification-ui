@@ -9,7 +9,6 @@ export async function getKnowledgeGraph(userId?: string): Promise<string> {
       .select(`
         id,
         name,
-        type,
         knowledge_observations (
           observation,
           created_at
@@ -31,7 +30,7 @@ export async function getKnowledgeGraph(userId?: string): Promise<string> {
     let markdown = '';
     for (const entity of entities) {
       if (!entity.knowledge_observations || entity.knowledge_observations.length === 0) continue;
-      markdown += `**${entity.name}** (${entity.type}):\n`;
+      markdown += `**${entity.name}** (${(entity as any).type || 'concept'}):\n`;
       for (const obs of entity.knowledge_observations) {
         markdown += `- ${obs.observation}\n`;
       }
@@ -57,7 +56,7 @@ export async function addEntityObservation(
     const { data: entityData, error: upsertError } = await supabase
       .from('knowledge_entities')
       .upsert(
-        { user_id: targetUserId, name: entityName, type: entityType },
+        { user_id: targetUserId, name: entityName },
         { onConflict: 'user_id, name' }
       )
       .select('id')

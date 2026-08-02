@@ -1067,7 +1067,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
   const isInteractiveCanvas = ['generate_artifact', 'interactive_canvas', 'content_generation', 'artifact_canvas'].includes(useCase);
 
   if (isStandardChat) {
-    defaultModels.groq = 'llama3-8b-8192'; // Force Expressway low-latency model
+    defaultModels.groq = 'llama-3.1-8b-instant'; // Force Expressway low-latency model
   }
 
   // ── CANVAS MAX-TOKEN FLOOR GUARD ─────────────────────────────────────────────

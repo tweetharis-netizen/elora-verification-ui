@@ -320,6 +320,10 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       res.setHeader('Cache-Control', 'no-cache');
       res.setHeader('Connection', 'keep-alive');
       res.flushHeaders();
+
+      // Fire a silent heartbeat to satisfy any network proxies
+      res.write(`data: ${JSON.stringify({ text: "" })}\n\n`);
+      if (typeof (res as any).flush === 'function') (res as any).flush();
     }
 
     // ── Stage: PII sanitization ────────────────────────────────────────────

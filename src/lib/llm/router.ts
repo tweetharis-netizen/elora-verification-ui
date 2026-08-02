@@ -1040,7 +1040,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
   const hasKey = (p: ProviderName): boolean => {
     if (typeof process === 'undefined' || !process.env) return true;
     if (p === 'gemini') return !!(process.env.GEMINI_API_KEY || process.env.ELORA_GEMINI_API_KEY || process.env.ELORA_LLM_API_KEY || process.env.ELORA_LLM_GEMINI_API_KEY);
-    if (p === 'groq') return !!(process.env.GROQ_API_KEY || process.env.ELORA_GROQ_API_KEY || process.env.ELORA_LLM_API_KEY || process.env.ELORA_LLM_GROQ_API_KEY);
+    if (p === 'groq') return !isGroqInCooldown() && !!(process.env.GROQ_API_KEY || process.env.ELORA_GROQ_API_KEY || process.env.ELORA_LLM_API_KEY || process.env.ELORA_LLM_GROQ_API_KEY);
     if (p === 'cerebras') return !!(process.env.CEREBRAS_API_KEY || process.env.ELORA_CEREBRAS_API_KEY || process.env.ELORA_LLM_API_KEY);
     if (p === 'sambanova') return !!(process.env.SAMBANOVA_API_KEY || process.env.ELORA_SAMBANOVA_API_KEY || process.env.ELORA_LLM_API_KEY);
     if (p === 'openrouter') return !!(process.env.OPENROUTER_API_KEY || process.env.ELORA_OPENROUTER_API_KEY || process.env.ELORA_LLM_API_KEY || process.env.ELORA_LLM_OPENROUTER_API_KEY || process.env.OPENAI_API_KEY);

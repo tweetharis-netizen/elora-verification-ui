@@ -106,25 +106,13 @@ export async function callEloraCopilot(params: {
         let done: boolean = false;
         let value: Uint8Array | undefined;
         try {
-          // 45-second per-chunk deadline prevents the stream from hanging
-          // indefinitely if the LLM generator stalls mid-response.
-          const CHUNK_TIMEOUT_MS = 45_000;
-          const result = await Promise.race([
-            reader.read(),
-            new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error('CHUNK_TIMEOUT')), CHUNK_TIMEOUT_MS)
-            ),
-          ]) as ReadableStreamReadResult<Uint8Array>;
+          const result = await reader.read();
           done = result.done;
           value = result.value;
         } catch (err: any) {
           const isErrAbort = err?.name === 'AbortError' || err?.name === 'CanceledError' || err?.message === 'Aborted' || err?.message?.includes('AbortError');
           if (isErrAbort) throw new DOMException('Aborted', 'AbortError');
-          if (err?.message === 'CHUNK_TIMEOUT') {
-            reader.cancel();
-            throw new Error('Elora took too long to respond. The connection timed out. Please try again.');
-          }
-          throw new Error('Sorry, I hit a snag. Please try again.');
+          throw err;
         }
 
         if (done) {

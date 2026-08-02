@@ -454,6 +454,10 @@ const NeedsAttentionCard = ({
     );
 };
 
+import TeacherClassContext from './teacher/TeacherClassContext';
+import { AssignmentMode } from '../../types';
+import { SSEAlertBanner } from '../../components/dashboard/teacher/SSEAlertBanner';
+
 // ── Types for real data mapped to dashboard display ───────────────────────────
 
 interface DisplayAssignment {
@@ -3462,6 +3466,8 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                     </div>
                 </div>
             )}
+            
+            <SSEAlertBanner />
         </div>
     );
 }

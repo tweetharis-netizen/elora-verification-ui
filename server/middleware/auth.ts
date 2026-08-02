@@ -9,7 +9,11 @@ export interface AuthRequest extends Request {
 
 export const requireAuth = async (req: AuthRequest, res: Response, next: NextFunction) => {
     try {
-        const authHeader = req.headers.authorization;
+        let authHeader = req.headers.authorization;
+        const queryToken = req.query.token;
+        if (!authHeader && queryToken && typeof queryToken === 'string') {
+            authHeader = `Bearer ${queryToken}`;
+        }
         
         // SCENARIO A: The Demo (Missing Token)
         if (!authHeader || !authHeader.startsWith('Bearer ')) {

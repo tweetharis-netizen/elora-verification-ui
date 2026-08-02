@@ -1,70 +1,53 @@
-import { Router } from 'express';
-import { requireAuth, requireRole } from '../middleware/auth.js';
-import { generateDailySynthesis } from '../services/synthesisService.js';
-import { db } from '../database.js';
+import { Router, Request, Response } from 'express';
+import { requireAuth } from '../middleware/auth.js';
+import { generateDailySynthesis } from '../services/dailySynthesis.js';
+import { supabase } from '../supabase.js';
 
 const router = Router();
 
-// POST /api/synthesis/trigger
-router.post('/trigger', requireAuth, async (req: any, res: any) => {
+// POST /api/synthesis/generate
+router.post('/generate', requireAuth, async (req: Request, res: Response): Promise<void> => {
     try {
-        const studentId = req.body.studentId || req.user?.id;
+        const studentId = req.body.studentId || (req as any).user?.id;
         if (!studentId) {
-            return res.status(400).json({ error: 'studentId is required' });
+            res.status(400).json({ error: 'studentId is required' });
+            return;
         }
-        const results = await generateDailySynthesis(studentId);
-        res.json({ success: true, count: results.length, data: results });
+
+        const summary = await generateDailySynthesis(studentId);
+        res.json({ success: true, summary });
     } catch (error: any) {
-        console.error('Error triggering synthesis:', error);
-        res.status(500).json({ error: error.message || 'Failed to trigger synthesis' });
+        console.error('Error generating synthesis:', error);
+        res.status(500).json({ error: error.message || 'Failed to generate synthesis' });
     }
 });
 
-// GET /api/synthesis/latest
-router.get('/latest', requireAuth, async (req: any, res: any) => {
+// GET /api/synthesis/:studentId
+router.get('/:studentId', requireAuth, async (req: Request, res: Response): Promise<void> => {
     try {
-        let studentId = req.user!.id;
-        
-        if (req.user!.role === 'parent' && req.query.studentId) {
-            const link = await db.get(`SELECT 1 FROM parent_links WHERE parent_id = ? AND student_id = ?`, req.user!.id, req.query.studentId);
-            // Allow if link exists, or if demo parent viewing demo student (student_id starts with student_)
-            if (!link && !req.query.studentId.toString().startsWith('student_')) {
-                return res.status(403).json({ error: 'Unauthorized to view this student' });
-            }
-            studentId = req.query.studentId;
-        } else if (req.user!.role !== 'student') {
-            return res.status(403).json({ error: 'Requires student role or parent with studentId' });
+        const { studentId } = req.params;
+        const requestingUser = (req as any).user;
+
+        if (requestingUser.role === 'student' && requestingUser.id !== studentId) {
+            res.status(403).json({ error: 'Unauthorized to view this student synthesis' });
+            return;
         }
 
-        const rows = await db.all(
-                    `SELECT ds.*, c.name as class_name 
-             FROM daily_synthesis ds
-             LEFT JOIN classes c ON c.id = ds.class_id
-             WHERE ds.student_id = ?
-             AND ds.created_at = (
-                 SELECT MAX(created_at) 
-                 FROM daily_synthesis 
-                 WHERE student_id = ds.student_id AND class_id = ds.class_id
-             )
-             ORDER BY ds.created_at DESC`,
-                    studentId
-                ) as any[];
+        const { data, error } = await supabase
+            .from('daily_synthesis')
+            .select('*')
+            .eq('student_id', studentId)
+            .order('created_at', { ascending: false })
+            .limit(1);
 
-        // Map to format database response for UI (parse citations_json)
-        const formatted = rows.map(r => ({
-            id: r.id,
-            studentId: r.student_id,
-            classId: r.class_id,
-            className: r.class_name || 'General',
-            summaryContent: r.summary_content,
-            citations: JSON.parse(r.citations_json || '[]'),
-            createdAt: r.created_at
-        }));
+        if (error) {
+            throw error;
+        }
 
-        res.json(formatted);
+        res.json(data && data.length > 0 ? data[0] : null);
     } catch (error: any) {
-        console.error('Error fetching latest synthesis:', error);
-        res.status(500).json({ error: error.message || 'Failed to fetch latest synthesis' });
+        console.error('Error fetching synthesis:', error);
+        res.status(500).json({ error: error.message || 'Failed to fetch synthesis' });
     }
 });
 

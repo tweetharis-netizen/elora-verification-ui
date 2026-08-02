@@ -121,7 +121,7 @@ export const submitCopilotFeedbackHandler = async (req: AuthRequest, res: Respon
 };
 
 export const postCopilotMessageHandler = async (req: AuthRequest, res: Response): Promise<void> => {
-  const apiKey = process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY || process.env.NVIDIA_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || process.env.OPENAI_API_KEY || process.env.API_KEY;
   if (!apiKey) {
     console.warn("[MemoryVault] Skipping: API key missing on server.");
     res.status(200).json({
@@ -145,7 +145,7 @@ export const postCopilotMessageHandler = async (req: AuthRequest, res: Response)
       openAiRes = await fetch('https://api.openai.com/v1/embeddings', {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`,
+          'Authorization': `Bearer ${apiKey}`,
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
@@ -222,8 +222,8 @@ export const postCopilotMessageHandler = async (req: AuthRequest, res: Response)
 };
 
 export const postCopilotRetrieveHandler = async (req: AuthRequest, res: Response): Promise<void> => {
-  const apiKey = process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY || process.env.NVIDIA_API_KEY;
-  if (!apiKey || !process.env.OPENAI_API_KEY) {
+  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || process.env.OPENAI_API_KEY || process.env.API_KEY;
+  if (!apiKey) {
     console.warn("[MemoryVault] Skipping: API Key is missing on server.");
     res.status(200).json({
       success: false,
@@ -246,7 +246,7 @@ export const postCopilotRetrieveHandler = async (req: AuthRequest, res: Response
       openAiRes = await fetch('https://api.openai.com/v1/embeddings', {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`,
+          'Authorization': `Bearer ${apiKey}`,
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({

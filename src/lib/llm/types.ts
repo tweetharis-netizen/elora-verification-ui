@@ -69,7 +69,7 @@ export type UseCase =
   | 'artifact_canvas'
   | 'rag_query';
 
-export type ProviderName = 'openrouter' | 'groq' | 'gemini' | 'cohere' | 'mock' | 'cerebras' | 'sambanova' | 'nvidia' | 'deepseek';
+export type ProviderName = 'openrouter' | 'groq' | 'gemini' | 'cohere' | 'mock' | 'cerebras' | 'sambanova' | 'nvidia' | 'deepseek' | 'zai';
 
 export type AssignmentMode = 'hybrid' | 'gamified' | 'questions' | 'standard';
 

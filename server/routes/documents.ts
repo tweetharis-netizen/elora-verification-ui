@@ -19,7 +19,7 @@ router.post('/upload', upload.single('file'), async (req, res) => {
     // Insert into class_knowledge
     try {
       const insertStmt = db.prepare(
-        'INSERT INTO class_knowledge (id, class_id, file_name, extracted_text) VALUES (?, ?, ?, ?)'
+        'INSERT INTO class_knowledge (id, class_id, filename, extracted_text) VALUES (?, ?, ?, ?)'
       );
       insertStmt.run(uuidv4(), req.body.classId || 'general', req.file.originalname, text);
     } catch (saveErr) {

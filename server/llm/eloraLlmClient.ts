@@ -88,7 +88,7 @@ const AGENT_DEFAULTS: Record<EloraAgentName, AgentModelDefaults> = {
   },
 };
 
-const normalizeProvider = (): string => (process.env.ELORA_LLM_PROVIDER || '').trim().toLowerCase();
+const normalizeProvider = (): string => (process.env.ELORA_LLM_PROVIDER || 'gemini').trim().toLowerCase();
 
 const toRealProvider = (value: string): RealEloraLlmProvider | undefined => {
   if (value === 'openai') return 'openai';
@@ -280,7 +280,7 @@ const withTimeout = async (request: (signal: AbortSignal) => Promise<Response>):
 
 export function truncateConversationHistory(
   messages: Array<{ role: EloraMessageRole; content: string }>,
-  maxMessages = 10
+  maxMessages = 5
 ): Array<{ role: EloraMessageRole; content: string }> {
   const MAX_TOKENS = 5000; // Stay under Groq's 6000 TPM limit
   const CHAR_PER_TOKEN = 4;
@@ -316,7 +316,7 @@ const trimMessagesForProvider = (
   provider: string,
   msgs: Array<{ role: EloraMessageRole; content: string }>
 ): Array<{ role: EloraMessageRole; content: string }> => {
-  return truncateConversationHistory(msgs, provider === 'groq' ? 10 : 20);
+  return truncateConversationHistory(msgs, 5);
 };
 
 const callOpenAiCompatible = async ({
@@ -560,7 +560,7 @@ export async function callModel(options: EloraLlmCallOptions): Promise<string> {
   let lastError: unknown;
   const startTime = Date.now();
 
-  options.messages = truncateConversationHistory(options.messages, 10);
+  options.messages = truncateConversationHistory(options.messages, 5);
 
   // Estimate input tokens (very rough approximation: 4 chars = 1 token)
   const inputChars = options.messages.reduce((acc, m) => acc + m.content.length, 0);
@@ -776,7 +776,7 @@ export async function* streamModelResponse(
   }
 
   messages.push({ role: 'user' as const, content: prompt });
-  const optimizedMessages = truncateConversationHistory(messages, 10);
+  const optimizedMessages = truncateConversationHistory(messages, 5);
 
   if (rawProvider === 'mock') {
     const mockOutput = callMock({ agentName });

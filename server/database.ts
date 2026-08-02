@@ -214,7 +214,7 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
           CREATE TABLE IF NOT EXISTS assignment_attachments (
             assignment_id TEXT NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
             attachment_id TEXT NOT NULL,
-            file_name TEXT NOT NULL,
+            filename TEXT NOT NULL,
             mime_type TEXT,
             size_bytes INTEGER,
             storage_path TEXT,
@@ -381,7 +381,7 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
             title TEXT NOT NULL,
             content TEXT NOT NULL,
             topic TEXT NOT NULL,
-            file_name TEXT,
+            filename TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
           );
         `;
@@ -413,7 +413,7 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
           CREATE TABLE IF NOT EXISTS document_embeddings (
             id TEXT PRIMARY KEY,
             class_id TEXT,
-            file_name TEXT,
+            filename TEXT,
             chunk_text TEXT,
             embedding TEXT
           );
@@ -423,7 +423,7 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
           CREATE TABLE IF NOT EXISTS class_knowledge (
             id TEXT PRIMARY KEY,
             class_id TEXT NOT NULL,
-            file_name TEXT NOT NULL,
+            filename TEXT NOT NULL,
             extracted_text TEXT NOT NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
           );

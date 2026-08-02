@@ -3,7 +3,7 @@ import { supabase } from '../supabase.js';
 export interface SearchResult {
   id: string;
   class_id?: string;
-  file_name?: string;
+  filename?: string;
   chunk_text?: string;
   embedding?: string;
   [key: string]: any;

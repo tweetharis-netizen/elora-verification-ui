@@ -1265,7 +1265,7 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
       try {
         const materials = await fetch_lesson_materials(authUser.id, classId, topic);
         if (materials.length > 0) {
-          toolResultText = materials.map(m => `Material Title: ${m.title}\nTopic: ${m.topic}\nContent: ${m.content}${m.file_name ? `\nFile: ${m.file_name}` : ''}`).join('\n---\n');
+          toolResultText = materials.map(m => `Material Title: ${m.title}\nTopic: ${m.topic}\nContent: ${m.content}${m.filename ? `\nFile: ${m.filename}` : ''}`).join('\n---\n');
         } else {
           toolResultText = 'No lesson materials found matching the query.';
         }

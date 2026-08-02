@@ -654,7 +654,7 @@ export interface Material {
     title: string;
     content: string;
     topic: string;
-    file_name?: string;
+    filename?: string;
     createdAt: string;
 }
 
@@ -684,7 +684,7 @@ export const materials: Material[] = [
         title: 'Algebra Factorisation Notes',
         content: 'To factorise quadratic expressions of the form ax^2 + bx + c, find two numbers that multiply to ac and add to b. E.g. x^2 + 5x + 6 = (x+2)(x+3).',
         topic: 'Algebra',
-        file_name: 'factorisation_notes.pdf',
+        filename: 'factorisation_notes.pdf',
         createdAt: new Date(Date.now() - 86400000).toISOString()
     },
     {
@@ -693,7 +693,7 @@ export const materials: Material[] = [
         title: 'Quadratic Formula Guide',
         content: 'Use the quadratic formula x = (-b +- sqrt(b^2 - 4ac)) / 2a to solve any quadratic equation.',
         topic: 'Algebra',
-        file_name: 'quadratic_formula.pdf',
+        filename: 'quadratic_formula.pdf',
         createdAt: new Date(Date.now() - 172800000).toISOString()
     }
 ];

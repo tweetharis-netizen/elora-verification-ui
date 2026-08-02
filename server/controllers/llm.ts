@@ -416,7 +416,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
 
     let documentContext = "";
     try {
-      const docs = db.prepare('SELECT filename, extracted_text FROM class_knowledge WHERE class_id = ?').all(classId || 'general') as Array<{ filename: string, extracted_text: string }>;
+      const docs = db.prepare('SELECT file_name as filename, extracted_text FROM class_knowledge WHERE class_id = ?').all(classId || 'general') as Array<{ filename: string, extracted_text: string }>;
       if (docs && docs.length > 0) {
         if (role === 'student') {
           documentContext = "\n\n<KNOWLEDGE_BASE>\nThe following syllabus and course materials have been provided by the teacher for this class. Rely strictly on these documents to answer the student's questions regarding class rules, schedules, and materials:\n" +

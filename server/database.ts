@@ -4,15 +4,15 @@ export const DEMO_USER_IDS = new Set(['teacher_1', 'student_1', 'parent_1']);
 
 let sql: any;
 try {
-    if (!process.env.SUPABASE_URL) {
-        console.warn("[WARN] Missing SUPABASE_URL environment variable. Database operations will be unavailable.");
-    } else {
-        sql = postgres(process.env.SUPABASE_URL, {
-            ssl: 'require',
-            max: 10,
-            idle_timeout: 20
-        });
+    const connectionString = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL;
+    if (!connectionString) {
+        throw new Error('FATAL: DATABASE_URL environment variable is missing or not set.');
     }
+    sql = postgres(connectionString, {
+        ssl: 'require',
+        max: 10,
+        idle_timeout: 20
+    });
 } catch (error) {
     console.warn("[WARN] Failed to initialize Supabase connection:", error);
 }

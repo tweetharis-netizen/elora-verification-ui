@@ -2,6 +2,7 @@ import { callGemini } from './providers/gemini.js';
 import { callGroq } from './providers/groq.js';
 import { callOpenRouter } from './providers/openrouter.js';
 import { callNvidia } from './providers/nvidia.js';
+import { callDeepSeek } from './providers/deepseek.js';
 import { sanitizeAndParseJson } from './jsonSanitizer.js';
 import type { LLMMessage, ProviderName, UseCase, UserRole } from './types.js';
 
@@ -296,6 +297,7 @@ const callReviewer = async ({
     cerebras: process.env.ELORA_REVIEW_MODEL_CEREBRAS?.trim() || 'llama3.3-70b',
     sambanova: process.env.ELORA_REVIEW_MODEL_SAMBANOVA?.trim() || 'Meta-Llama-3.3-70B-Instruct',
     nvidia: process.env.ELORA_REVIEW_MODEL_NVIDIA?.trim() || 'meta/llama-3.3-70b-instruct',
+    deepseek: process.env.ELORA_REVIEW_MODEL_DEEPSEEK?.trim() || 'deepseek-chat',
   };
 
   const messages = buildReviewMessages({ candidateReply, context });
@@ -310,7 +312,9 @@ const callReviewer = async ({
         ? await callOpenRouter({ model, messages, temperature, maxTokens })
         : provider === 'nvidia'
           ? await callNvidia({ model, messages, temperature, maxTokens })
-          : await callGemini({ model, messages, temperature, maxTokens });
+          : provider === 'deepseek'
+            ? await callDeepSeek({ model, messages, temperature, maxTokens })
+            : await callGemini({ model, messages, temperature, maxTokens });
 
   const verdict = parseVerdict(response.content);
   if (!verdict) {

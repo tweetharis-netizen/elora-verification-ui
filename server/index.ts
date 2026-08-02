@@ -55,6 +55,7 @@ import questRoutes from './routes/quest.routes.js';
 import documentRoutes from './routes/document.routes.js';
 import submissionsRouter from './routes/submissions.js';
 import githubRoutes from './routes/github.routes.js';
+import gradingRoutes from './routes/grading.routes.js';
 import { semanticRouter } from './services/semanticRouter.js';
 
 const app = express();
@@ -163,6 +164,7 @@ import pdfExtractRoutes from './routes/documents.js';
 app.use('/api/documents', pdfExtractRoutes);
 app.use('/api/submissions', submissionsRouter);
 app.use('/api/github', githubRoutes);
+app.use('/api/grading', gradingRoutes);
 
 // Default API route to verify API is running
 app.get('/api', (req, res) => {

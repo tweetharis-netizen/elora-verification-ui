@@ -195,7 +195,7 @@ const DEFAULT_SUGGESTIONS_BY_USE_CASE: Partial<Record<UseCase, string[]>> = {
 
 const TEMP_UNAVAILABLE_MESSAGE = 'Elora Copilot is temporarily unavailable. Please try again shortly.';
 
-type ProviderErrorCategory = 'auth' | 'rate_limit' | 'server' | 'network' | 'invalid_response' | 'unknown';
+type ProviderErrorCategory = 'auth' | 'rate_limit' | 'server' | 'network' | 'invalid_response' | 'model_unavailable' | 'unknown';
 
 export interface NormalizedProviderError {
   useCase: UseCase;
@@ -381,6 +381,8 @@ const normalizeProviderError = ({
     category = 'rate_limit';
   } else if ((statusCode !== undefined && statusCode >= 500) || /timeout|timed out|econnreset|fetch failed|network|service unavailable|bad gateway/.test(lower)) {
     category = 'server';
+  } else if (statusCode === 404 || statusCode === 400 || /model not found|decommissioned|unsupported model|does not exist/.test(lower)) {
+    category = 'model_unavailable';
   } else if (/empty response content|invalid response|malformed/.test(lower)) {
     category = 'invalid_response';
   }
@@ -407,8 +409,8 @@ const shouldTryFallback = ({
   useCase: UseCase;
   error: NormalizedProviderError;
 }): boolean => {
-  // Rate limits and quota exhaustion should trigger an immediate failover
-  if (error.category === 'rate_limit') {
+  // Rate limits, quota exhaustion, and decommissioned models should trigger an immediate failover
+  if (error.category === 'rate_limit' || error.category === 'model_unavailable') {
     return true;
   }
 
@@ -1055,7 +1057,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
   const defaultModels: Record<ProviderName, string> = {
     gemini: 'gemini-2.5-flash',
     groq: 'llama-3.3-70b-versatile',
-    cerebras: 'llama-3.3-70b',
+    cerebras: 'llama3.1-8b',
     sambanova: 'Meta-Llama-3.3-70B-Instruct',
     openrouter: 'openai/gpt-4.1-mini',
     cohere: 'command-r-plus',

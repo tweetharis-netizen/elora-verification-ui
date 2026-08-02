@@ -57,6 +57,7 @@ import submissionsRouter from './routes/submissions.js';
 import githubRoutes from './routes/github.routes.js';
 import gradingRoutes from './routes/grading.routes.js';
 import alertRoutes from './routes/alert.routes.js';
+import dashboardRoutes from './routes/dashboard.routes.js';
 import { semanticRouter } from './services/semanticRouter.js';
 
 const app = express();
@@ -167,6 +168,7 @@ app.use('/api/submissions', submissionsRouter);
 app.use('/api/github', githubRoutes);
 app.use('/api/grading', gradingRoutes);
 app.use('/api/alerts', alertRoutes);
+app.use('/api/dashboard', dashboardRoutes);
 
 // Default API route to verify API is running
 app.get('/api', (req, res) => {

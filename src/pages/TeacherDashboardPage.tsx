@@ -538,12 +538,31 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     }, [fallbackName]);
     const displayName = teacherName;
     const [stats, setStats] = useState<dataService.TeacherStat[]>([]);
+    const [liveMetrics, setLiveMetrics] = useState<any>(null);
     const [myClasses, setMyClasses] = useState<dataService.TeacherClass[]>([]);
     const { data: rosterTeacherClasses, refetch: refetchTeacherClasses } = useTeacherClasses();
     const [upcomingAssignments, setUpcomingAssignments] = useState<DisplayAssignment[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [serviceNotice, setServiceNotice] = useState<string | null>(null);
+
+    useEffect(() => {
+        const fetchMetrics = async () => {
+            try {
+                const { data } = await supabase.auth.getSession();
+                const res = await fetch('/api/dashboard/teacher-metrics', {
+                    headers: { 'Authorization': `Bearer ${data.session?.access_token}` }
+                });
+                if (res.ok) {
+                    const metrics = await res.json();
+                    setLiveMetrics(metrics);
+                }
+            } catch (err) {
+                console.error('Failed to fetch live metrics', err);
+            }
+        };
+        fetchMetrics();
+    }, []);
 
     // ── Assignment Creation State ──
     const [assignments, setAssignments] = useState([
@@ -1275,10 +1294,13 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     const findStat = (label: string) =>
         stats.find((s) => s.label.toLowerCase().includes(label.toLowerCase()));
 
-    const classesTodayStat = findStat('class') ?? findStat('today');
-    const studentsStat = findStat('student');
-    const gradingStat = findStat('grading') ?? findStat('pending');
-    const avgScoreStat = findStat('score') ?? findStat('average');
+    const overrideStat = (stat: any, val: any, suffix: string = '') => 
+        stat ? { ...stat, value: val !== undefined ? `${val}${suffix}` : stat.value } : stat;
+
+    const classesTodayStat = overrideStat(findStat('class') ?? findStat('today'), liveMetrics?.classesToday);
+    const studentsStat = overrideStat(findStat('student'), liveMetrics?.activeStudents);
+    const gradingStat = overrideStat(findStat('grading') ?? findStat('pending'), liveMetrics?.pendingGrading);
+    const avgScoreStat = overrideStat(findStat('score') ?? findStat('average'), liveMetrics?.averageScore, '%');
 
     // ── Derive Class Health ──
     const classHealth = React.useMemo(() => {
@@ -1290,39 +1312,48 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         // Filter insights for this class using string match
         const classInsights = insights.filter(i => i.className === mainClass.name);
 
-        // Students needing support
-        const supportNames: string[] = Array.from(
-            new Set<string>(
-                classInsights
-                    .map((i) => i.studentName)
-                    .filter((name): name is string => typeof name === 'string' && name.trim().length > 0)
-            )
-        );
-        const studentsNeedingSupport = supportNames.length;
-        const supportInitials = supportNames
-            .slice(0, 2)
-            .map((name) =>
-                name
-                    .split(' ')
-                    .map((part) => part[0])
-                    .join('')
-                    .slice(0, 2)
-                    .toUpperCase()
-            );
-
-        // Top struggle topic
-        const topics = classInsights.filter(i => i.topicTag).map(i => i.topicTag as string);
+        let studentsNeedingSupport = 0;
+        let supportInitials: string[] = [];
         let topStruggleTopic: string | null = null;
-        const focusInsight = userInsights.find(i => i.key === 'dashboard_focus');
-        
-        if (focusInsight) {
-            topStruggleTopic = focusInsight.value;
-        } else if (topics.length > 0) {
-            const counts = topics.reduce((acc, topic) => {
-                acc[topic] = (acc[topic] || 0) + 1;
-                return acc;
-            }, {} as Record<string, number>);
-            topStruggleTopic = Object.entries(counts).sort((a, b) => (b[1] as number) - (a[1] as number))[0][0];
+
+        if (liveMetrics) {
+            studentsNeedingSupport = liveMetrics.studentsNeedingSupport || 0;
+            supportInitials = liveMetrics.supportInitials || [];
+            topStruggleTopic = liveMetrics.topStruggleTopic || null;
+        } else {
+            // Students needing support
+            const supportNames: string[] = Array.from(
+                new Set<string>(
+                    classInsights
+                        .map((i) => i.studentName)
+                        .filter((name): name is string => typeof name === 'string' && name.trim().length > 0)
+                )
+            );
+            studentsNeedingSupport = supportNames.length;
+            supportInitials = supportNames
+                .slice(0, 2)
+                .map((name) =>
+                    name
+                        .split(' ')
+                        .map((part) => part[0])
+                        .join('')
+                        .slice(0, 2)
+                        .toUpperCase()
+                );
+
+            // Top struggle topic
+            const topics = classInsights.filter(i => i.topicTag).map(i => i.topicTag as string);
+            const focusInsight = userInsights.find(i => i.key === 'dashboard_focus');
+            
+            if (focusInsight) {
+                topStruggleTopic = focusInsight.value;
+            } else if (topics.length > 0) {
+                const counts = topics.reduce((acc, topic) => {
+                    acc[topic] = (acc[topic] || 0) + 1;
+                    return acc;
+                }, {} as Record<string, number>);
+                topStruggleTopic = Object.entries(counts).sort((a, b) => (b[1] as number) - (a[1] as number))[0][0];
+            }
         }
 
         // Status

@@ -59,7 +59,7 @@ export async function callEloraCopilot(params: {
   let timedOut = false;
   const timeoutId = setTimeout(() => {
     timedOut = true;
-    controller.abort();
+    controller.abort(new Error("Timeout"));
   }, FAILSAFE_TIMEOUT_MS);
 
   try {
@@ -74,23 +74,21 @@ export async function callEloraCopilot(params: {
         body: JSON.stringify({ ...restParams, messages: payloadMessages, stream: true }),
         signal: controller.signal,
       });
+      clearTimeout(timeoutId); // CLEAR IT THE MILLISECOND HEADERS ARRIVE
     } catch (networkError: any) {
+      clearTimeout(timeoutId);
       if (timedOut) {
-        throw new Error("Network disconnected. Please try your prompt again.");
+        return "Network disconnected. Please try your prompt again.";
       }
-      const isAbort = networkError?.name === 'AbortError' || networkError?.name === 'CanceledError' || networkError?.message === 'Aborted' || networkError?.message?.includes('AbortError');
-      if (isAbort) {
-        throw new DOMException('Aborted', 'AbortError');
-      }
-      throw new Error("I'm having trouble connecting to the network. Please try again.");
+      return "I'm having trouble connecting to the network. Please try again.";
     }
 
     if (!response.ok) {
       if (response.status === 429) {
-        throw new Error("Elora is processing too many requests right now. Please take a quick breath and try again in a minute.");
+        return "Elora is processing too many requests right now. Please take a quick breath and try again in a minute.";
       }
       if (response.status === 502 || response.status === 503 || response.status === 504) {
-        throw new Error("The logic engine is waking up from sleep. Please try your request again in a few seconds.");
+        return "The logic engine is waking up from sleep. Please try your request again in a few seconds.";
       }
       // In demo/unauthenticated mode, a 401 or 403 means the backend requires auth.
       // Return a graceful demo fallback instead of throwing — prevents the infinite "..." hang.
@@ -101,8 +99,7 @@ export async function callEloraCopilot(params: {
         }
       }
       const data = await response.json().catch(() => ({}));
-      const message = typeof data?.error === 'string' ? data.error : "I'm having trouble connecting to the network. Please try again.";
-      throw new Error(message);
+      return typeof data?.error === 'string' ? data.error : "I'm having trouble connecting to the network. Please try again.";
     }
 
     if (response.body && response.headers.get('content-type')?.includes('text/event-stream')) {
@@ -120,12 +117,18 @@ export async function callEloraCopilot(params: {
             done = result.done;
             value = result.value;
           } catch (err: any) {
-            if (timedOut) {
-              throw new Error("Network disconnected. Please try your prompt again.");
+            if (accumulatedText.trim().length > 0) {
+              const errorMsg = "\n\n[Connection interrupted. Please try again.]";
+              accumulatedText += errorMsg;
+              if (params.onChunk) {
+                params.onChunk(accumulatedText);
+              }
+              if (params.onComplete) {
+                params.onComplete(accumulatedText);
+              }
+              return accumulatedText;
             }
-            const isErrAbort = err?.name === 'AbortError' || err?.name === 'CanceledError' || err?.message === 'Aborted' || err?.message?.includes('AbortError');
-            if (isErrAbort) throw new DOMException('Aborted', 'AbortError');
-            throw err;
+            return "I'm having trouble connecting to the network. Please try again.";
           }
 
           if (done) {
@@ -151,6 +154,9 @@ export async function callEloraCopilot(params: {
             const dataStr = trimmed.slice(6).trim();
             
             if (dataStr === '[DONE]') {
+              if (params.onComplete) {
+                params.onComplete(accumulatedText);
+              }
               return accumulatedText;
             }
 
@@ -190,11 +196,6 @@ export async function callEloraCopilot(params: {
         }
         return accumulatedText;
       } catch (streamErr: any) {
-        if (timedOut || streamErr?.message === "Network disconnected. Please try your prompt again.") {
-          throw new Error("Network disconnected. Please try your prompt again.");
-        }
-        const isStreamAbort = streamErr?.name === 'AbortError' || streamErr?.name === 'CanceledError' || streamErr?.message === 'Aborted' || streamErr?.message?.includes('AbortError');
-        if (isStreamAbort) throw new DOMException('Aborted', 'AbortError');
         if (accumulatedText.trim().length > 0) {
           const errorMsg = "\n\n[Connection interrupted. Please try again.]";
           accumulatedText += errorMsg;
@@ -206,7 +207,7 @@ export async function callEloraCopilot(params: {
           }
           return accumulatedText;
         }
-        throw streamErr;
+        return "I'm having trouble connecting to the network. Please try again.";
       } finally {
         // Always release the reader lock so the underlying stream can be GC'd
         // and won't block future reads on the same Response body.
@@ -236,13 +237,10 @@ export async function callEloraCopilot(params: {
       return legacyText;
     }
 
-    if (!normalizedContent && !legacyText) {
-      throw new Error('Elora Copilot returned an empty response.');
-    }
-
-    return normalizedContent;
-  } finally {
+    return "I'm having trouble connecting to the network. Please try again.";
+  } catch (globalErr: any) {
     clearTimeout(timeoutId);
+    return "I'm having trouble connecting to the network. Please try again.";
   }
 }
 

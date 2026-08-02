@@ -269,7 +269,6 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         isMountedRef.current = true;
         return () => {
             isMountedRef.current = false;
-            if (abortControllerRef.current) abortControllerRef.current.abort();
             if (rafRef.current !== null) {
                 cancelAnimationFrame(rafRef.current);
                 rafRef.current = null;

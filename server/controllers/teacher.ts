@@ -208,14 +208,14 @@ export const getInsightsNeedsAttention = async (req: AuthRequest, res: Response)
 
         // 2. LOW SCORES
         const lowScoreAssignments = await db.all(`
-            SELECT a.id, a.title, c.name as className, AVG(aa.score) as avgScore
+            SELECT a.id, a.title, c.name as className, AVG(aa.score) as score
             FROM assignments a
             JOIN classes c ON a.class_id = c.id
             JOIN assignment_attempts aa ON a.id = aa.assignment_id
             WHERE a.teacher_id = ? 
               AND aa.status = 'submitted'
             GROUP BY a.id
-            HAVING avgScore < ?
+            HAVING score < ?
         `, teacherId, LOW_SCORES_THRESHOLD);
 
         lowScoreAssignments.forEach(asgn => {
@@ -225,7 +225,7 @@ export const getInsightsNeedsAttention = async (req: AuthRequest, res: Response)
                 className: asgn.className,
                 assignmentId: asgn.id,
                 assignmentTitle: asgn.title,
-                detail: `Class average for "${asgn.title}" is ${Math.round(asgn.avgScore)}% — below the ${LOW_SCORES_THRESHOLD}% threshold.`,
+                detail: `Class average for "${asgn.title}" is ${Math.round(asgn.score)}% — below the ${LOW_SCORES_THRESHOLD}% threshold.`,
             });
         });
 

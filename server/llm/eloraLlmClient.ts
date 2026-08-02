@@ -992,8 +992,7 @@ export async function* streamModelResponse(
     } catch (error) {
       if (ttftTimeout) clearTimeout(ttftTimeout);
       if (firstChunkReceived) {
-        console.warn(`[elora-llm-client] Provider ${provider} failed mid-stream after provider lock; no fallback attempted.`);
-        throw error;
+        console.warn(`[elora-llm-client] Provider ${provider} failed mid-stream. Falling back to next provider to maintain connection context.`);
       }
       lastError = error;
       const errorMessage = error instanceof Error ? error.message : String(error);

@@ -322,7 +322,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       res.flushHeaders();
 
       // Fire a silent heartbeat to satisfy any network proxies
-      res.write(`data: ${JSON.stringify({ text: "" })}\n\n`);
+      res.write(': heartbeat\n\n');
       if (typeof (res as any).flush === 'function') (res as any).flush();
     }
 

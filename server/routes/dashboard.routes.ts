@@ -27,7 +27,9 @@ router.get('/teacher-metrics', requireAuth, requireRole('teacher'), async (req: 
                 activeStudents: 0,
                 averageScore: 0,
                 topStruggleTopic: null,
-                supportInitials: []
+                supportInitials: [],
+                hasActivity: false,
+                statusMessage: 'No classes found - Create your first class to get started.'
             });
             return;
         }
@@ -78,14 +80,24 @@ router.get('/teacher-metrics', requireAuth, requireRole('teacher'), async (req: 
             averageScore = Math.round(sum / gradedData.length);
         }
 
+        const hasActivity = activeStudents > 0 && ((gradedData?.length || 0) > 0 || pendingGrading > 0);
+        let statusMessage = 'Active';
+        if (activeStudents === 0) {
+            statusMessage = 'No students enrolled yet - Invite students to your class.';
+        } else if (!hasActivity) {
+            statusMessage = 'No submissions yet - Get started by posting an assignment.';
+        }
+
         res.json({
             studentsNeedingSupport,
             pendingGrading,
             classesToday: classesData?.length || 0,
             activeStudents,
             averageScore,
-            topStruggleTopic: 'Fractions', // Hardcoded fallback for now, as topic aggregation needs NLP or structured tags
-            supportInitials
+            topStruggleTopic: hasActivity ? 'Fractions' : null, // Hardcoded fallback for now
+            supportInitials,
+            hasActivity,
+            statusMessage
         });
 
     } catch (error: any) {

@@ -1294,13 +1294,18 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     const findStat = (label: string) =>
         stats.find((s) => s.label.toLowerCase().includes(label.toLowerCase()));
 
-    const overrideStat = (stat: any, val: any, suffix: string = '') => 
-        stat ? { ...stat, value: val !== undefined ? `${val}${suffix}` : stat.value } : stat;
+    const overrideStat = (stat: any, val: any, suffix: string = '', emptyText?: string) => {
+        if (!stat) return stat;
+        if (liveMetrics && liveMetrics.hasActivity === false) {
+            return { ...stat, value: '-', trendValue: emptyText || 'Not enough activity yet' };
+        }
+        return { ...stat, value: val !== undefined && val !== null ? `${val}${suffix}` : stat.value };
+    };
 
-    const classesTodayStat = overrideStat(findStat('class') ?? findStat('today'), liveMetrics?.classesToday);
-    const studentsStat = overrideStat(findStat('student'), liveMetrics?.activeStudents);
-    const gradingStat = overrideStat(findStat('grading') ?? findStat('pending'), liveMetrics?.pendingGrading);
-    const avgScoreStat = overrideStat(findStat('score') ?? findStat('average'), liveMetrics?.averageScore, '%');
+    const classesTodayStat = overrideStat(findStat('class') ?? findStat('today'), liveMetrics?.classesToday, '', 'Add a class');
+    const studentsStat = overrideStat(findStat('student'), liveMetrics?.activeStudents, '', 'Invite students');
+    const gradingStat = overrideStat(findStat('grading') ?? findStat('pending'), liveMetrics?.pendingGrading, '', 'Get started');
+    const avgScoreStat = overrideStat(findStat('score') ?? findStat('average'), liveMetrics?.averageScore, '%', 'Not enough activity yet');
 
     // ── Derive Class Health ──
     const classHealth = React.useMemo(() => {
@@ -1374,8 +1379,10 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
             studentsNeedingSupport,
             topStruggleTopic,
             supportInitials,
+            hasActivity: liveMetrics ? liveMetrics.hasActivity : true,
+            statusMessage: liveMetrics ? liveMetrics.statusMessage : null,
         };
-    }, [myClasses, insights, userInsights]);
+    }, [myClasses, insights, userInsights, liveMetrics]);
 
     const selectedClassroom = React.useMemo(
         () => myClasses.find((cls) => cls.id === selectedClassroomId) ?? myClasses[0] ?? null,

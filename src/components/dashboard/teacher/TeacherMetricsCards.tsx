@@ -43,7 +43,7 @@ export function TeacherMetricsCards({
                                         <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Students needing support</p>
                                         <div className="mt-2 flex items-center gap-2">
                                             <span className="text-[40px] leading-none font-semibold text-teal-700 tabular-nums truncate">
-                                                {classHealth.studentsNeedingSupport}
+                                                {classHealth.hasActivity === false ? '-' : classHealth.studentsNeedingSupport}
                                             </span>
                                             <div className="flex -space-x-2">
                                                 {(classHealth.supportInitials ?? []).map((initials: string) => (
@@ -61,9 +61,11 @@ export function TeacherMetricsCards({
                                         </div>
                                     </div>
                                 </div>
-                                {classHealth.studentsNeedingSupport === 0 && (
+                                {classHealth.hasActivity === false ? (
+                                    <p className="mt-3 text-sm text-slate-600">Not enough activity yet — Get started!</p>
+                                ) : classHealth.studentsNeedingSupport === 0 ? (
                                     <p className="mt-3 text-sm text-slate-600">All tracked students are currently on track.</p>
-                                )}
+                                ) : null}
                             </div>
                             {classHealth.studentsNeedingSupport > 0 && (
                                 <button
@@ -86,9 +88,11 @@ export function TeacherMetricsCards({
                         <DashboardCard variant="canonical" className="sm:col-span-2" bodyClassName="p-3.5">
                             <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Top struggle topic</p>
                             <p className="mt-2 text-base font-semibold text-slate-900 truncate">
-                                {classHealth.topStruggleTopic ?? 'No major topic risk'}
+                                {classHealth.hasActivity === false ? 'Get started' : (classHealth.topStruggleTopic ?? 'No major topic risk')}
                             </p>
-                            <p className="mt-1 text-xs text-slate-500">14 of 32 students scoring below 50%</p>
+                            <p className="mt-1 text-xs text-slate-500">
+                                {classHealth.hasActivity === false ? 'Not enough activity yet' : '14 of 32 students scoring below 50%'}
+                            </p>
                         </DashboardCard>
                     </div>
 

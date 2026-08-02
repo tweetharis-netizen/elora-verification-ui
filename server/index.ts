@@ -1,8 +1,9 @@
-process.on('uncaughtException', (err) => {
-  console.error('[SERVER BOOT ERROR] Uncaught Exception:', err);
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('[FATAL] Unhandled Rejection at:', promise, 'reason:', reason);
 });
-process.on('unhandledRejection', (reason) => {
-  console.error('[SERVER BOOT ERROR] Unhandled Rejection:', reason);
+
+process.on('uncaughtException', (error) => {
+  console.error('[FATAL] Uncaught Exception thrown:', error);
 });
 
 import express from 'express';

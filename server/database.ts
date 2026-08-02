@@ -2,16 +2,20 @@ import postgres from 'postgres';
 
 export const DEMO_USER_IDS = new Set(['teacher_1', 'student_1', 'parent_1']);
 
-if (!process.env.SUPABASE_URL) {
-    console.error("Missing SUPABASE_URL environment variable.");
-    process.exit(1);
+let sql: any;
+try {
+    if (!process.env.SUPABASE_URL) {
+        console.warn("[WARN] Missing SUPABASE_URL environment variable. Database operations will be unavailable.");
+    } else {
+        sql = postgres(process.env.SUPABASE_URL, {
+            ssl: 'require',
+            max: 10,
+            idle_timeout: 20
+        });
+    }
+} catch (error) {
+    console.warn("[WARN] Failed to initialize Supabase connection:", error);
 }
-
-const sql = postgres(process.env.SUPABASE_URL, {
-    ssl: 'require',
-    max: 10,
-    idle_timeout: 20
-});
 
 function polyfillResult(res: any) {
   if (Array.isArray(res)) return res;
@@ -35,17 +39,21 @@ export const sqliteDb = {
         const mappedQuery = mapParams(query);
         return {
             get: (...params: any[]): any => {
+                if (!sql) return Promise.reject(new Error("Database not initialized (missing SUPABASE_URL)"));
                 return sql.unsafe(mappedQuery, params as any).then((res: any) => res[0]);
             },
             all: (...params: any[]): any => {
+                if (!sql) return Promise.reject(new Error("Database not initialized (missing SUPABASE_URL)"));
                 return sql.unsafe(mappedQuery, params as any).then((res: any) => polyfillResult(res));
             },
             run: (...params: any[]): any => {
+                if (!sql) return Promise.reject(new Error("Database not initialized (missing SUPABASE_URL)"));
                 return sql.unsafe(mappedQuery, params as any).then((result: any) => ({ changes: result.count || 0, lastInsertRowid: null }));
             }
         };
     },
     exec: (...params: any[]): any => {
+        if (!sql) return Promise.reject(new Error("Database not initialized (missing SUPABASE_URL)"));
         const query = params[0];
         const translated = translateSql(query);
         return sql.unsafe(translated);
@@ -70,6 +78,10 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
 
 // Initialize Database Schema (async IIFE since we need to await)
 (async () => {
+    if (!sql) {
+        console.warn("[WARN] Skipping database schema initialization: Supabase connection not available.");
+        return;
+    }
     try {
         await sql`
           CREATE TABLE IF NOT EXISTS users (

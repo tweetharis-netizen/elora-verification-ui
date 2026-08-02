@@ -1082,17 +1082,17 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
     ? Math.max(config.maxTokens ?? CANVAS_MIN_TOKENS, CANVAS_MIN_TOKENS)
     : (isStandardChat ? 1024 : config.maxTokens);
 
-  let providerExecutionOrder: ProviderName[] = ['nvidia', 'gemini', 'groq', 'cerebras', 'sambanova', 'openrouter', 'cohere'];
+  let providerExecutionOrder: ProviderName[] = ['nvidia', 'groq', 'cerebras', 'sambanova', 'cohere', 'openrouter', 'gemini'];
 
   if (isStandardChat) {
     providerExecutionOrder = ['groq', 'nvidia', 'cerebras', 'sambanova', 'openrouter', 'gemini'];
   } else if (isInteractiveCanvas) {
-    providerExecutionOrder = ['gemini', 'nvidia', 'cerebras', 'sambanova', 'groq', 'openrouter'];
+    providerExecutionOrder = ['nvidia', 'cerebras', 'sambanova', 'groq', 'openrouter', 'gemini'];
   }
 
   let availableProviders = providerExecutionOrder.filter(hasKey);
 
-  if (isStandardChat || isInteractiveCanvas || !hasKey(activeProvider)) {
+  if (isStandardChat || !hasKey(activeProvider)) {
     if (availableProviders.length > 0) {
       activeProvider = availableProviders[0];
       activeModel = defaultModels[activeProvider];
@@ -1193,7 +1193,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
 
     const activeIndex = availableProviders.indexOf(activeProvider);
     if (activeIndex >= 0) {
-      const remainingProviders = availableProviders.slice(activeIndex + 1);
+      const remainingProviders = availableProviders.filter((p) => p !== activeProvider);
       fallbackChain = remainingProviders.map((p) => ({
         provider: p,
         model: defaultModels[p],
@@ -1227,11 +1227,10 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
       });
     }
 
-    console.warn('[llm-router] primary provider failed, attempting fallback chain', {
+    console.warn(`[llm-router] Provider '${activeProvider}' failed with error: ${normalizedPrimaryError.message}. Falling back to next provider.`, {
       useCase,
       primaryProvider: activeProvider,
       fallbackChain: fallbackChain.map((f) => f.provider),
-      error: normalizedPrimaryError.message,
       category: normalizedPrimaryError.category,
     });
 
@@ -1271,7 +1270,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
           phase: 'fallback',
         });
 
-        console.error(`[llm-router] fallback provider ${fallback.provider} failed: ${normalizedFallbackError.message}`, {
+        console.warn(`[llm-router] Provider '${fallback.provider}' failed with error: ${normalizedFallbackError.message}. Falling back to next provider.`, {
           useCase,
           primaryError: normalizedPrimaryError,
           fallbackError: normalizedFallbackError,
@@ -1286,6 +1285,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
     }
 
     if (!fallbackSuccess) {
+      console.error(`[llm-router] FATAL: All fallback providers exhausted for useCase '${useCase}'. Chain failed.`);
       recordAiTelemetry({
         useCase,
         providerUsed: lastError.provider,

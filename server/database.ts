@@ -2,76 +2,16 @@ import postgres from 'postgres';
 
 export const DEMO_USER_IDS = new Set(['teacher_1', 'student_1', 'parent_1']);
 
-import Database from 'better-sqlite3';
-
-const isPostgres = !!process.env.POSTGRES_URL;
-
-let sql: any;
-let localDb: any;
-
-if (isPostgres) {
-    sql = postgres(process.env.POSTGRES_URL, {
-        ssl: 'require',
-        max: 10,
-        idle_timeout: 20
-    });
-} else {
-    console.log("Using local SQLite database: ./database.sqlite");
-    localDb = new Database('./database.sqlite');
-    localDb.pragma('foreign_keys = OFF');
-    localDb.pragma('journal_mode = WAL');
-    
-    try {
-        // Patch cognitive_memory schema
-        localDb.prepare(`ALTER TABLE cognitive_memory ADD COLUMN metadata TEXT DEFAULT '{}'`).run();
-        console.log('✅ DB Schema patched: Added metadata column to cognitive_memory');
-    } catch (e) {}
-
-    try {
-        // Patch messages schemas
-        localDb.prepare(`ALTER TABLE teacher_conversation_messages ADD COLUMN metadata TEXT DEFAULT '{}'`).run();
-        console.log('✅ DB Schema patched: Added metadata column to teacher_conversation_messages');
-    } catch (e) {}
-
-    try {
-        localDb.prepare(`ALTER TABLE student_conversation_messages ADD COLUMN metadata TEXT DEFAULT '{}'`).run();
-        console.log('✅ DB Schema patched: Added metadata column to student_conversation_messages');
-    } catch (e) {}
-
-    try {
-        localDb.prepare(`ALTER TABLE parent_conversation_messages ADD COLUMN metadata TEXT DEFAULT '{}'`).run();
-        console.log('✅ DB Schema patched: Added metadata column to parent_conversation_messages');
-    } catch (e) {}
-
-    // Provide a sql template tag for the initialization script
-    sql = function(strings: any, ...values: any[]) {
-        let queryText = strings.join('?');
-        // Translate Postgres specific syntax to SQLite syntax
-        queryText = queryText.replace(/SERIAL PRIMARY KEY/gi, 'INTEGER PRIMARY KEY AUTOINCREMENT');
-        
-        const stmt = localDb.prepare(queryText);
-        let result;
-        if (queryText.trim().toUpperCase().startsWith('SELECT')) {
-            result = stmt.all(...values);
-        } else {
-            result = stmt.run(...values);
-            (result as any).count = result.changes;
-        }
-        return Promise.resolve(result);
-    };
-    sql.unsafe = async (query: string, params: any[] = []) => {
-        let queryText = query.replace(/SERIAL PRIMARY KEY/gi, 'INTEGER PRIMARY KEY AUTOINCREMENT');
-        const stmt = localDb.prepare(queryText);
-        let result;
-        if (queryText.trim().toUpperCase().startsWith('SELECT')) {
-            result = stmt.all(...params);
-        } else {
-            result = stmt.run(...params);
-            (result as any).count = result.changes;
-        }
-        return result;
-    };
+if (!process.env.SUPABASE_URL) {
+    console.error("Missing SUPABASE_URL environment variable.");
+    process.exit(1);
 }
+
+const sql = postgres(process.env.SUPABASE_URL, {
+    ssl: 'require',
+    max: 10,
+    idle_timeout: 20
+});
 
 function polyfillResult(res: any) {
   if (Array.isArray(res)) return res;
@@ -79,14 +19,12 @@ function polyfillResult(res: any) {
 }
 
 export const translateSql = (query: string): string => {
-    if (!isPostgres) return query; // Keep SQLite native syntax (e.g. datetime('now'))
     return query
         .replace(/datetime\('now'\)/gi, 'CURRENT_TIMESTAMP')
         .replace(/datetime\('now',\s*'(-?\d+)\s+days'\)/gi, "(CURRENT_TIMESTAMP + INTERVAL '$1 days')");
 };
 
 const mapParams = (query: string) => {
-    if (!isPostgres) return query;
     const translated = translateSql(query);
     let i = 1;
     return translated.replace(/\?/g, () => `$${i++}`);
@@ -97,46 +35,25 @@ export const sqliteDb = {
         const mappedQuery = mapParams(query);
         return {
             get: (...params: any[]): any => {
-                if (isPostgres) {
-                    return sql.unsafe(mappedQuery, params as any).then((res: any) => res[0]);
-                } else {
-                    return localDb.prepare(mappedQuery).get(...params);
-                }
+                return sql.unsafe(mappedQuery, params as any).then((res: any) => res[0]);
             },
             all: (...params: any[]): any => {
-                if (isPostgres) {
-                    return sql.unsafe(mappedQuery, params as any).then((res: any) => polyfillResult(res));
-                } else {
-                    return localDb.prepare(mappedQuery).all(...params);
-                }
+                return sql.unsafe(mappedQuery, params as any).then((res: any) => polyfillResult(res));
             },
             run: (...params: any[]): any => {
-                if (isPostgres) {
-                    return sql.unsafe(mappedQuery, params as any).then((result: any) => ({ changes: result.count || 0, lastInsertRowid: null }));
-                } else {
-                    const result = localDb.prepare(mappedQuery).run(...params);
-                    return { changes: result.changes || 0, lastInsertRowid: result.lastInsertRowid };
-                }
+                return sql.unsafe(mappedQuery, params as any).then((result: any) => ({ changes: result.count || 0, lastInsertRowid: null }));
             }
         };
     },
     exec: (...params: any[]): any => {
         const query = params[0];
-        if (isPostgres) {
-            const translated = translateSql(query);
-            return sql.unsafe(translated);
-        } else {
-            return localDb.exec(query);
-        }
+        const translated = translateSql(query);
+        return sql.unsafe(translated);
     },
     transaction: (fn: any) => {
-        if (isPostgres) {
-            return async (...args: any[]) => {
-                return await fn(...args);
-            };
-        } else {
-            return localDb.transaction(fn);
-        }
+        return async (...args: any[]) => {
+            return await fn(...args);
+        };
     }
 };
 
@@ -517,8 +434,8 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
         }
         
         // Seed dummy parent records for assignments prototype
-        await sql`INSERT OR IGNORE INTO users (id, name, email, role, is_verified) VALUES ('demo-teacher-id', 'Demo Teacher', 'demo-teacher@demo.com', 'teacher', true)`;
-        await sql`INSERT OR IGNORE INTO classes (id, name, subject, teacher_id, join_code, access_code) VALUES ('General Class', 'General Class', 'General', 'demo-teacher-id', 'DEMO-JOIN-CODE', 'DEMO-ACCESS-CODE')`;
+        await sql`INSERT INTO users (id, name, email, role, is_verified) VALUES ('demo-teacher-id', 'Demo Teacher', 'demo-teacher@demo.com', 'teacher', true) ON CONFLICT (id) DO NOTHING`;
+        await sql`INSERT INTO classes (id, name, subject, teacher_id, join_code, access_code) VALUES ('General Class', 'General Class', 'General', 'demo-teacher-id', 'DEMO-JOIN-CODE', 'DEMO-ACCESS-CODE') ON CONFLICT (id) DO NOTHING`;
 
         
         try {
@@ -529,90 +446,90 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
         }
 
         try {
-            sqliteDb.exec("ALTER TABLE assignments ADD COLUMN google_coursework_id TEXT");
+            await sql.unsafe("ALTER TABLE assignments ADD COLUMN google_coursework_id TEXT");
             console.log("Migrated: added google_coursework_id column to assignments table");
         } catch (e) {
             // column exists
         }
 
         try {
-            sqliteDb.exec("ALTER TABLE submissions ADD COLUMN google_submission_id TEXT");
+            await sql.unsafe("ALTER TABLE submissions ADD COLUMN google_submission_id TEXT");
             console.log("Migrated: added google_submission_id column to submissions table");
         } catch (e) {
             // column exists
         }
 
         try {
-            sqliteDb.exec("ALTER TABLE submissions ADD COLUMN content TEXT");
+            await sql.unsafe("ALTER TABLE submissions ADD COLUMN content TEXT");
             console.log("Migrated: added content column to submissions table");
         } catch (e) {
             // column exists
         }
 
         try {
-            sqliteDb.exec("ALTER TABLE submissions ADD COLUMN score INTEGER");
+            await sql.unsafe("ALTER TABLE submissions ADD COLUMN score INTEGER");
             console.log("Migrated: added score column to submissions table");
         } catch (e) {
             // column exists
         }
 
         try {
-            sqliteDb.exec("ALTER TABLE submissions ADD COLUMN feedback TEXT");
+            await sql.unsafe("ALTER TABLE submissions ADD COLUMN feedback TEXT");
             console.log("Migrated: added feedback column to submissions table");
         } catch (e) {
             // column exists
         }
 
         try {
-            sqliteDb.exec("ALTER TABLE submissions ADD COLUMN ai_check_count INTEGER DEFAULT 0");
+            await sql.unsafe("ALTER TABLE submissions ADD COLUMN ai_check_count INTEGER DEFAULT 0");
             console.log("Migrated: added ai_check_count column to submissions table");
         } catch (e) {
             // column exists
         }
 
         try {
-            sqliteDb.exec("ALTER TABLE users ADD COLUMN total_xp INTEGER DEFAULT 0");
+            await sql.unsafe("ALTER TABLE users ADD COLUMN total_xp INTEGER DEFAULT 0");
             console.log("Migrated: added total_xp column to users table");
         } catch (e) {
             // column exists
         }
 
         try {
-            sqliteDb.exec("ALTER TABLE users ADD COLUMN current_rank TEXT DEFAULT 'Novice'");
+            await sql.unsafe("ALTER TABLE users ADD COLUMN current_rank TEXT DEFAULT 'Novice'");
             console.log("Migrated: added current_rank column to users table");
         } catch (e) {
             // column exists
         }
 
         try {
-            sqliteDb.exec("ALTER TABLE assignments ADD COLUMN reward_xp INTEGER DEFAULT 100");
+            await sql.unsafe("ALTER TABLE assignments ADD COLUMN reward_xp INTEGER DEFAULT 100");
             console.log("Migrated: added reward_xp column to assignments table");
         } catch (e) {
             // column exists
         }
 
         try {
-            sqliteDb.exec("ALTER TABLE assignments ADD COLUMN reward_badge TEXT DEFAULT 'Scholar'");
+            await sql.unsafe("ALTER TABLE assignments ADD COLUMN reward_badge TEXT DEFAULT 'Scholar'");
             console.log("Migrated: added reward_badge column to assignments table");
         } catch (e) {
             // column exists
         }
 
         try {
-            sqliteDb.exec("ALTER TABLE users ADD COLUMN google_refresh_token TEXT");
+            await sql.unsafe("ALTER TABLE users ADD COLUMN google_refresh_token TEXT");
             console.log("Migrated: added google_refresh_token column to users table");
         } catch (e) {
             // column exists
         }
 
         try {
-            sqliteDb.exec("ALTER TABLE users ADD COLUMN google_access_token TEXT");
+            await sql.unsafe("ALTER TABLE users ADD COLUMN google_access_token TEXT");
             console.log("Migrated: added google_access_token column to users table");
         } catch (e) {
             // column exists
         }
 
-        db.exec(`
+        await sql.unsafe(`
           CREATE TABLE IF NOT EXISTS ai_training_feedback (
             id TEXT PRIMARY KEY,
             teacher_id TEXT NOT NULL,
@@ -625,7 +542,7 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
         console.log("Migrated: added ai_training_feedback table");
 
         try {
-          db.exec(`
+          await sql.unsafe(`
             CREATE TABLE IF NOT EXISTS enrollments (
               student_id TEXT NOT NULL,
               class_id TEXT NOT NULL,

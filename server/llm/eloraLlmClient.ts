@@ -278,40 +278,45 @@ const withTimeout = async (request: (signal: AbortSignal) => Promise<Response>):
   }
 };
 
+export function truncateConversationHistory(
+  messages: Array<{ role: EloraMessageRole; content: string }>,
+  maxMessages = 10
+): Array<{ role: EloraMessageRole; content: string }> {
+  const MAX_TOKENS = 5000; // Stay under Groq's 6000 TPM limit
+  const CHAR_PER_TOKEN = 4;
+  const MAX_CHARS = MAX_TOKENS * CHAR_PER_TOKEN;
+
+  const sysMsgs = messages.filter((m) => m.role === 'system');
+  const convMsgs = messages.filter((m) => m.role !== 'system');
+
+  if (convMsgs.length === 0) return messages;
+
+  let recentMsgs = convMsgs.slice(-maxMessages);
+  let currentChars = sysMsgs.reduce((acc, m) => acc + (m.content?.length || 0), 0);
+
+  while (recentMsgs.length > 1) {
+    const otherChars = recentMsgs.reduce((acc, m) => acc + (m.content?.length || 0), 0);
+    if (currentChars + otherChars <= MAX_CHARS) {
+      break;
+    }
+    recentMsgs.shift();
+  }
+
+  if (recentMsgs.length === 1) {
+    const allowedChars = Math.max(0, MAX_CHARS - currentChars);
+    if (recentMsgs[0].content.length > allowedChars && allowedChars > 0) {
+      recentMsgs[0] = { ...recentMsgs[0], content: recentMsgs[0].content.substring(0, allowedChars) };
+    }
+  }
+
+  return [...sysMsgs, ...recentMsgs];
+}
+
 const trimMessagesForProvider = (
   provider: string,
   msgs: Array<{ role: EloraMessageRole; content: string }>
 ): Array<{ role: EloraMessageRole; content: string }> => {
-  const MAX_TOKENS = 6000;
-  const CHAR_PER_TOKEN = 4;
-  const MAX_CHARS = MAX_TOKENS * CHAR_PER_TOKEN;
-
-  const sysMsgs = msgs.filter((m) => m.role === 'system');
-  const convMsgs = msgs.filter((m) => m.role !== 'system');
-
-  let currentChars = sysMsgs.reduce((acc, m) => acc + m.content.length, 0);
-  let trimmedConvMsgs: Array<{ role: EloraMessageRole; content: string }> = [];
-
-  for (let i = convMsgs.length - 1; i >= 0; i--) {
-    const m = convMsgs[i];
-    if (currentChars + m.content.length > MAX_CHARS) {
-      if (trimmedConvMsgs.length === 0) {
-        const allowedChars = Math.max(0, MAX_CHARS - currentChars);
-        if (allowedChars > 0) {
-          trimmedConvMsgs.unshift({ role: m.role, content: m.content.substring(0, allowedChars) });
-        }
-      }
-      break;
-    }
-    trimmedConvMsgs.unshift(m);
-    currentChars += m.content.length;
-  }
-
-  if (provider === 'groq' && trimmedConvMsgs.length > 10) {
-    trimmedConvMsgs = trimmedConvMsgs.slice(-10);
-  }
-
-  return [...sysMsgs, ...trimmedConvMsgs];
+  return truncateConversationHistory(msgs, provider === 'groq' ? 10 : 20);
 };
 
 const callOpenAiCompatible = async ({
@@ -555,6 +560,8 @@ export async function callModel(options: EloraLlmCallOptions): Promise<string> {
   let lastError: unknown;
   const startTime = Date.now();
 
+  options.messages = truncateConversationHistory(options.messages, 10);
+
   // Estimate input tokens (very rough approximation: 4 chars = 1 token)
   const inputChars = options.messages.reduce((acc, m) => acc + m.content.length, 0);
   const estimatedInputTokens = Math.ceil(inputChars / 4);
@@ -769,6 +776,7 @@ export async function* streamModelResponse(
   }
 
   messages.push({ role: 'user' as const, content: prompt });
+  const optimizedMessages = truncateConversationHistory(messages, 10);
 
   if (rawProvider === 'mock') {
     const mockOutput = callMock({ agentName });
@@ -837,7 +845,7 @@ export async function* streamModelResponse(
         const baseUrl = resolveGeminiBaseUrl();
         const endpoint = `${baseUrl.replace(/\/$/, '')}/${model}:streamGenerateContent?key=${encodeURIComponent(apiKey)}`;
 
-        const trimmedMessages = trimMessagesForProvider('gemini', messages);
+        const trimmedMessages = trimMessagesForProvider('gemini', optimizedMessages);
         const systemText = trimmedMessages
           .filter((message) => message.role === 'system')
           .map((message) => message.content.trim())
@@ -936,7 +944,7 @@ export async function* streamModelResponse(
           },
           body: JSON.stringify({
             model,
-            messages: trimMessagesForProvider(provider, messages),
+            messages: trimMessagesForProvider(provider, optimizedMessages),
             temperature,
             max_tokens: maxTokens,
             stream: true,

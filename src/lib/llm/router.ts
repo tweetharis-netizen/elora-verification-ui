@@ -924,6 +924,7 @@ export async function llmRouter({
   temperature?: number;
   model?: string;
   provider?: ProviderName;
+  thinkingBudget?: number;
 }): Promise<LLMResponse> {
   const config = USE_CASE_CONFIG[useCase];
   if (!config) {
@@ -1138,6 +1139,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
         topP: config.topP,
         tools,
         onChunk: wrappedOnChunk,
+        thinkingBudget: arguments[0].thinkingBudget,
       });
 
     if (onChunk && activeProvider === 'groq') {
@@ -1250,6 +1252,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
           topP: fallback.topP || config.topP,
           tools,
           onChunk: wrappedOnChunk,
+          thinkingBudget: arguments[0].thinkingBudget,
         });
 
         activeProvider = fallback.provider;

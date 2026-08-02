@@ -108,6 +108,7 @@ export interface ProviderCallArgs {
   maxTokens?: number;
   temperature?: number;
   topP?: number;
+  thinkingBudget?: number;
   tools?: any[];
   onChunk?: (chunk: string) => void;
 }

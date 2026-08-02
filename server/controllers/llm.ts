@@ -163,7 +163,7 @@ const extractLastUserMessage = (messages: LLMMessage[]): string => {
   return '';
 };
 
-const determineOptimalModel = (prompt: string, history: LLMMessage[]): { provider: any; model: string } => {
+const determineOptimalModel = (prompt: string, history: LLMMessage[]): { provider: any; model: string; thinkingBudget?: number } => {
   const isComplexVerb = /\b(analyze|generate|code|summarize|read|fetch)\b/i.test(prompt);
   const isLong = prompt.length > 300;
   const isDeepContext = history.length > 6;
@@ -171,7 +171,7 @@ const determineOptimalModel = (prompt: string, history: LLMMessage[]): { provide
   if (isComplexVerb || isLong || isDeepContext) {
     return { provider: 'gemini', model: 'gemini-2.5-pro' };
   }
-  return { provider: 'gemini', model: 'gemini-2.5-flash' };
+  return { provider: 'gemini', model: 'gemini-2.5-flash', thinkingBudget: 0 };
 };
 
 const isLikelyVaguePrompt = ({
@@ -499,6 +499,7 @@ Call this function whenever the user completes a task, updates their score, or f
       tools: combinedTools,
       provider: optimalModelConfig.provider,
       model: optimalModelConfig.model,
+      thinkingBudget: optimalModelConfig.thinkingBudget,
       onChunk: isStream ? (chunk: string) => {
         streamStarted = true;
         res.write(`data: ${JSON.stringify({ chunk, text: chunk })}\n\n`);

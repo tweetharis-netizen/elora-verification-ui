@@ -53,6 +53,7 @@ import calendarRoutes from './routes/calendar.routes.js';
 import questRoutes from './routes/quest.routes.js';
 import documentRoutes from './routes/document.routes.js';
 import submissionsRouter from './routes/submissions.js';
+import githubRoutes from './routes/github.routes.js';
 import { semanticRouter } from './services/semanticRouter.js';
 
 const app = express();
@@ -160,6 +161,7 @@ app.use('/api/documents', documentRoutes);
 import pdfExtractRoutes from './routes/documents.js';
 app.use('/api/documents', pdfExtractRoutes);
 app.use('/api/submissions', submissionsRouter);
+app.use('/api/github', githubRoutes);
 
 // Default API route to verify API is running
 app.get('/api', (req, res) => {

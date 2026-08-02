@@ -59,6 +59,14 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     const role = currentUser?.role || 'teacher';
 
     const [feedbackGiven, setFeedbackGiven] = useState<number | null>(null);
+    const [telemetryBadge, setTelemetryBadge] = useState<string | null>(null);
+
+    const handleTelemetrySync = (data: { score: number; maxScore: number; isComplete: boolean; customEventName?: string }) => {
+        console.log('[Assignment Telemetry Synced]:', data);
+        const label = data.customEventName ? `🎯 Assessment Data Synced: ${data.customEventName}` : '🎯 Assessment Data Synced';
+        setTelemetryBadge(`${label} (${data.score}/${data.maxScore})`);
+        setTimeout(() => setTelemetryBadge(null), 4000);
+    };
 
     const submitFeedback = async (score: number) => {
         setFeedbackGiven(score);
@@ -363,6 +371,11 @@ User request: "${userMsg}"`;
                                     <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                                     Score Bridge Active
                                 </div>
+                                {telemetryBadge && (
+                                    <div className="absolute top-4 left-4 flex items-center gap-2 bg-indigo-600/90 text-white text-xs font-semibold px-3.5 py-1.5 rounded-full border border-indigo-400/30 shadow-lg backdrop-blur-md z-20 animate-bounce">
+                                        {telemetryBadge}
+                                    </div>
+                                )}
                                 <div className="flex-1 relative w-full h-full min-h-0">
                                     <InteractiveCanvas
                                         code={artifactCtx.activeArtifact}
@@ -371,6 +384,8 @@ User request: "${userMsg}"`;
                                         onClose={() => {}}
                                         title="🎮 Play Test Game"
                                         onArtifactError={onArtifactError}
+                                        isTracked={true}
+                                        onTelemetrySync={handleTelemetrySync}
                                     />
                                 </div>
                             </div>

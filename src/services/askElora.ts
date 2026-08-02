@@ -670,6 +670,15 @@ INTERACTIVITY RULES:
 
 13. MOBILE TOUCH & PREVENT-DEFAULT DIRECTIVE:
     Require generated scripts to call \`e.preventDefault()\` on \`touchstart\` and \`touchmove\` events when interacting with canvas elements to guarantee fluid mobile drag controls and prevent mobile touch gestures from scrolling the main browser window.
+
+14. TELEMETRY & SCORING:
+    Your simulation MUST track the user's progress. You MUST inject this exact function to report data back to the platform:
+    \`\`\`javascript
+    function emitEloraTelemetry(score, maxScore, isComplete, customEventName) {
+      window.parent.postMessage({ type: 'ELORA_TELEMETRY', payload: { score, maxScore, isComplete, customEventName } }, '*');
+    }
+    \`\`\`
+    Call this function whenever the user completes a task, updates their score, or finishes the simulation.
 </Interactive_Artifact_Canvas_Directive>
 `;
 

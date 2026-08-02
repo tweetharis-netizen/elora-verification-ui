@@ -11,24 +11,29 @@ export type InteractiveCanvasProps = {
      *  withhold iframe injection until a valid closing tag is detected so that
      *  broken partial JavaScript never executes inside the sandbox. */
     isStreaming?: boolean;
+    isTracked?: boolean;
     onClose: () => void;
     onReset?: () => void;
     onAssignmentComplete?: (data: any) => void;
     onArtifactError?: (errorPayload: { msg: string, line: any, stack: string }) => void;
+    onTelemetrySync?: (data: { score: number, maxScore: number, isComplete: boolean, customEventName?: string }) => void;
     title?: string;
 };
 
-export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
-    code,
-    isOpen,
-    isBuilding = false,
-    isStreaming = false,
-    onClose,
-    onReset,
-    onAssignmentComplete,
-    onArtifactError,
-    title = 'Interactive Learning Canvas',
-}) => {
+export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = (props) => {
+    const {
+        code,
+        isOpen,
+        isBuilding = false,
+        isStreaming = false,
+        isTracked = false,
+        onClose,
+        onReset,
+        onAssignmentComplete,
+        onArtifactError,
+        onTelemetrySync,
+        title = 'Interactive Learning Canvas',
+    } = props;
     const iframeRef = useRef<HTMLIFrameElement>(null);
     const [isCopied, setIsCopied] = useState(false);
     const [isMaximized, setIsMaximized] = useState(false);
@@ -59,6 +64,20 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
 
     useEffect(() => {
         const handleMessage = (event: MessageEvent) => {
+            if (event.data?.type === 'ELORA_TELEMETRY') {
+                // STRICT ISOLATION: Ignore telemetry if this is a Copilot sandbox
+                if (!props.isTracked && !isTracked) return; 
+                
+                const payload = event.data.payload;
+                console.log('[Assignment Telemetry Synced]:', payload);
+                
+                if (props.onTelemetrySync) {
+                    props.onTelemetrySync(payload);
+                } else if (onTelemetrySync) {
+                    onTelemetrySync(payload);
+                }
+            }
+
             // Because the iframe lacks allow-same-origin, origin will be "null".
             // We verify the source field in the payload instead.
             if (event.data?.source !== 'elora-canvas') return;
@@ -76,7 +95,7 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
         };
         window.addEventListener('message', handleMessage);
         return () => window.removeEventListener('message', handleMessage);
-    }, []);
+    }, [props.isTracked, isTracked, props.onTelemetrySync, onTelemetrySync, onArtifactError]);
 
     useEffect(() => {
       const handleGameMessage = (event: MessageEvent) => {

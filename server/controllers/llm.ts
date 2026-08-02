@@ -436,7 +436,15 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       finalUseCase = 'artifact_canvas';
       messagesWithPersona.push({ 
         role: 'system', 
-        content: `[Hybrid_Assignment_Directive]: Respond strictly with an HTML artifact containing a tailwind-styled fluid canvas game or simulation. You must format your response wrapped inside an \`\`\`artifact ... \`\`\` block.`
+        content: `[Hybrid_Assignment_Directive]: Respond strictly with an HTML artifact containing a tailwind-styled fluid canvas game or simulation. You must format your response wrapped inside an \`\`\`artifact ... \`\`\` block.
+
+TELEMETRY & SCORING: Your simulation MUST track the user's progress. You MUST inject this exact function to report data back to the platform:
+\`\`\`javascript
+function emitEloraTelemetry(score, maxScore, isComplete, customEventName) {
+  window.parent.postMessage({ type: 'ELORA_TELEMETRY', payload: { score, maxScore, isComplete, customEventName } }, '*');
+}
+\`\`\`
+Call this function whenever the user completes a task, updates their score, or finishes the simulation.`
       });
     }
 

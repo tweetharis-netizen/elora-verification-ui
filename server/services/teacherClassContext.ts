@@ -141,7 +141,7 @@ export const fetchTeacherClassContext = async (
             queryParams.push(selectedClassId);
         }
 
-        classQuery += ` GROUP BY c.id`;
+        classQuery += ` GROUP BY c.id, c.name, c.subject`;
 
         const classRows = await db.all(classQuery, ...queryParams) as any[];
         

@@ -289,11 +289,11 @@ export const getChildSummary = async (req: AuthRequest, res: Response) => {
 
   // Subject Scores
   const subjectScoresRaw = await sqliteDb.prepare(`
-      SELECT c.name, AVG(gs.score) as score
+      SELECT c.id, c.name, AVG(gs.score) as score
       FROM game_sessions gs
       JOIN classes c ON c.id = gs.class_id
       WHERE gs.student_id = ?
-      GROUP BY c.name
+      GROUP BY c.id, c.name
   `).all(childId) as any[];
 
   const summaryStats = [

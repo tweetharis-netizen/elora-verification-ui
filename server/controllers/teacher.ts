@@ -214,8 +214,8 @@ export const getInsightsNeedsAttention = async (req: AuthRequest, res: Response)
             JOIN assignment_attempts aa ON a.id = aa.assignment_id
             WHERE a.teacher_id = ? 
               AND aa.status = 'submitted'
-            GROUP BY a.id
-            HAVING score < ?
+            GROUP BY a.id, a.title, c.name
+            HAVING AVG(aa.score) < ?
         `, teacherId, LOW_SCORES_THRESHOLD);
 
         lowScoreAssignments.forEach(asgn => {

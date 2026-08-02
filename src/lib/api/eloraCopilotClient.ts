@@ -57,10 +57,17 @@ export async function callEloraCopilot(params: {
   const FAILSAFE_TIMEOUT_MS = 90000;
   const controller = new AbortController();
   let timedOut = false;
-  const timeoutId = setTimeout(() => {
-    timedOut = true;
-    controller.abort(new Error("Timeout"));
-  }, FAILSAFE_TIMEOUT_MS);
+  let inactivityTimeoutId: any;
+
+  const resetInactivityTimeout = () => {
+    if (inactivityTimeoutId) clearTimeout(inactivityTimeoutId);
+    inactivityTimeoutId = setTimeout(() => {
+      timedOut = true;
+      controller.abort(new Error("Timeout"));
+    }, FAILSAFE_TIMEOUT_MS);
+  };
+
+  resetInactivityTimeout();
 
   try {
     let response: Response;
@@ -74,11 +81,10 @@ export async function callEloraCopilot(params: {
         body: JSON.stringify({ ...restParams, messages: payloadMessages, stream: true }),
         signal: controller.signal,
       });
-      clearTimeout(timeoutId); // CLEAR IT THE MILLISECOND HEADERS ARRIVE
     } catch (networkError: any) {
-      clearTimeout(timeoutId);
-      if (timedOut) {
-        return "Network disconnected. Please try your prompt again.";
+      if (inactivityTimeoutId) clearTimeout(inactivityTimeoutId);
+      if (timedOut || networkError?.name === 'AbortError') {
+        return "Network connection stalled. Please try your prompt again.";
       }
       return "I'm having trouble connecting to the network. Please try again.";
     }
@@ -116,6 +122,7 @@ export async function callEloraCopilot(params: {
             const result = await reader.read();
             done = result.done;
             value = result.value;
+            resetInactivityTimeout();
           } catch (err: any) {
             if (accumulatedText.trim().length > 0) {
               const errorMsg = "\n\n[Connection interrupted. Please try again.]";
@@ -209,6 +216,7 @@ export async function callEloraCopilot(params: {
         }
         return "I'm having trouble connecting to the network. Please try again.";
       } finally {
+        if (inactivityTimeoutId) clearTimeout(inactivityTimeoutId);
         // Always release the reader lock so the underlying stream can be GC'd
         // and won't block future reads on the same Response body.
         try { reader.releaseLock(); } catch (_) { /* already released */ }
@@ -239,7 +247,7 @@ export async function callEloraCopilot(params: {
 
     return "I'm having trouble connecting to the network. Please try again.";
   } catch (globalErr: any) {
-    clearTimeout(timeoutId);
+    if (inactivityTimeoutId) clearTimeout(inactivityTimeoutId);
     return "I'm having trouble connecting to the network. Please try again.";
   }
 }

@@ -9,6 +9,8 @@ import { compileSystemPrompt } from '../services/promptEngine.js';
 import { privacyFirewall } from '../services/securityFirewall.js';
 import { semanticRouter } from '../services/semanticRouter.js';
 import { getAiTelemetryStats } from '../llm/telemetry.js';
+import { getKnowledgeGraph } from '../services/memoryStore.js';
+import { memoryTools, handleMemoryToolCall } from '../lib/mcpMemoryBridge.js';
 
 const USER_ROLES: UserRole[] = ['teacher', 'student', 'parent'];
 
@@ -425,8 +427,19 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
         ? normalizedContext.subjectContext
         : undefined,
     }) + stateAwareness + documentContext;
+    
+    let knowledgeContext = "";
+    try {
+      const summary = await getKnowledgeGraph(resolvedUserId);
+      if (summary) {
+        knowledgeContext = `\n[PERSISTENT KNOWLEDGE GRAPH]:\n${summary}`;
+      }
+    } catch (e) {
+      console.warn('[llm-route] Failed to fetch knowledge graph:', e);
+    }
+
     const messagesWithPersona: LLMMessage[] = [
-      { role: 'system', content: personaPrefix },
+      { role: 'system', content: personaPrefix + knowledgeContext },
       ...sanitizedMessages,
     ];
 
@@ -465,6 +478,7 @@ Call this function whenever the user completes a task, updates their score, or f
       userId: resolvedUserId,
       context: normalizedContext,
       temperature: finalTemperature,
+      tools: memoryTools,
       onChunk: isStream ? (chunk: string) => {
         streamStarted = true;
         res.write(`data: ${JSON.stringify({ chunk, text: chunk })}\n\n`);
@@ -474,6 +488,17 @@ Call this function whenever the user completes a task, updates their score, or f
       } : undefined,
     });
 
+    if (result.toolCalls && result.toolCalls.length > 0) {
+      Promise.all(result.toolCalls.map(async (tc: any) => {
+        const name = tc.functionCall?.name || tc.function?.name;
+        const rawArgs = tc.functionCall?.arguments || tc.function?.arguments || {};
+        const argsStr = typeof rawArgs === 'string' ? rawArgs : JSON.stringify(rawArgs);
+        if (name) {
+          await handleMemoryToolCall(name, argsStr, resolvedUserId);
+        }
+      })).catch(e => console.error('[llm-route] Error in async tool execution:', e));
+    }
+
     console.info('[copilot-mentions]', JSON.stringify({
       role,
       source: 'copilot',
@@ -482,7 +507,7 @@ Call this function whenever the user completes a task, updates their score, or f
     }));
 
     if (isStream) {
-      const tools_used = result.toolCalls ? result.toolCalls.map((tc: any) => tc.functionCall?.name).filter(Boolean) : [];
+      const tools_used = result.toolCalls ? result.toolCalls.map((tc: any) => tc.functionCall?.name || tc.function?.name).filter(Boolean) : [];
       res.write(`data: ${JSON.stringify({ 
         final: true, 
         reviewUsed: result.reviewUsed ?? false, 
@@ -498,7 +523,7 @@ Call this function whenever the user completes a task, updates their score, or f
       return;
     }
 
-    const tools_used = result.toolCalls ? result.toolCalls.map((tc: any) => tc.functionCall?.name).filter(Boolean) : [];
+    const tools_used = result.toolCalls ? result.toolCalls.map((tc: any) => tc.functionCall?.name || tc.function?.name).filter(Boolean) : [];
     res.status(200).json({
       content: result.content,
       reviewUsed: result.reviewUsed ?? false,

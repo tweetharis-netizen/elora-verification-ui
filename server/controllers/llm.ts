@@ -11,6 +11,7 @@ import { semanticRouter } from '../services/semanticRouter.js';
 import { getAiTelemetryStats } from '../llm/telemetry.js';
 import { getKnowledgeGraph } from '../services/memoryStore.js';
 import { memoryTools, handleMemoryToolCall } from '../lib/mcpMemoryBridge.js';
+import { initWorkspaceClient, handleWorkspaceToolCall } from '../lib/mcpWorkspaceBridge.js';
 
 const USER_ROLES: UserRole[] = ['teacher', 'student', 'parent'];
 
@@ -471,6 +472,9 @@ Call this function whenever the user completes a task, updates their score, or f
       finalTemperature = typeof temperature === 'number' ? temperature : 0.25;
     }
 
+    const { tools: workspaceTools } = await initWorkspaceClient();
+    const combinedTools = [...memoryTools, ...workspaceTools];
+
     const result = await llmRouter({
       role,
       useCase: finalUseCase,
@@ -478,7 +482,7 @@ Call this function whenever the user completes a task, updates their score, or f
       userId: resolvedUserId,
       context: normalizedContext,
       temperature: finalTemperature,
-      tools: memoryTools,
+      tools: combinedTools,
       onChunk: isStream ? (chunk: string) => {
         streamStarted = true;
         res.write(`data: ${JSON.stringify({ chunk, text: chunk })}\n\n`);
@@ -494,7 +498,11 @@ Call this function whenever the user completes a task, updates their score, or f
         const rawArgs = tc.functionCall?.arguments || tc.function?.arguments || {};
         const argsStr = typeof rawArgs === 'string' ? rawArgs : JSON.stringify(rawArgs);
         if (name) {
-          await handleMemoryToolCall(name, argsStr, resolvedUserId);
+          if (workspaceTools.some(t => t.function.name === name)) {
+            await handleWorkspaceToolCall(name, argsStr);
+          } else {
+            await handleMemoryToolCall(name, argsStr, resolvedUserId);
+          }
         }
       })).catch(e => console.error('[llm-route] Error in async tool execution:', e));
     }

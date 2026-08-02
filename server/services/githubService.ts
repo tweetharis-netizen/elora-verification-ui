@@ -1,5 +1,12 @@
 const GITHUB_API_BASE = 'https://api.github.com';
 
+interface CacheEntry {
+  data: any;
+  timestamp: number;
+}
+const fileCache = new Map<string, CacheEntry>();
+const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+
 const getAuthHeaders = (customHeader?: Record<string, string>) => {
   const token = process.env.GITHUB_TOKEN || process.env.GITHUB_PAT;
   if (!token) {
@@ -25,6 +32,12 @@ export async function fetchRepositoryFile(owner: string, repo: string, path: str
     url += `?ref=${encodeURIComponent(ref)}`;
   }
 
+  const cacheKey = url;
+  const cached = fileCache.get(cacheKey);
+  if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+    return cached.data;
+  }
+
   const response = await fetch(url, {
     headers: getAuthHeaders()
   });
@@ -37,17 +50,33 @@ export async function fetchRepositoryFile(owner: string, repo: string, path: str
     throw new Error(`GitHub API error (${response.status}): ${errorBody}`);
   }
 
-  const data = await response.json();
+  let data = await response.json();
   
   if (Array.isArray(data)) {
     throw new Error('Requested path is a directory, not a file.');
   }
   
-  if (data.type === 'file' && data.content) {
-    const content = Buffer.from(data.content, data.encoding === 'base64' ? 'base64' : 'utf-8').toString('utf-8');
-    return { ...data, decodedContent: content };
+  if (data.type === 'file') {
+    if (!data.content && data.download_url) {
+      const rawRes = await fetch(data.download_url, { headers: getAuthHeaders() });
+      if (!rawRes.ok) {
+        throw new Error(`Failed to download large file: ${rawRes.status}`);
+      }
+      const rawContent = await rawRes.text();
+      data = { ...data, decodedContent: rawContent };
+    } else if (data.content) {
+      let content = data.content;
+      if (data.encoding === 'base64') {
+        const cleanContent = data.content.replace(/\n/g, '');
+        content = Buffer.from(cleanContent, 'base64').toString('utf-8');
+      } else {
+        content = Buffer.from(data.content, 'utf-8').toString('utf-8');
+      }
+      data = { ...data, decodedContent: content };
+    }
   }
 
+  fileCache.set(cacheKey, { data, timestamp: Date.now() });
   return data;
 }
 

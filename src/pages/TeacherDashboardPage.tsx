@@ -1045,8 +1045,11 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
             if (localStorage.getItem('elora_auth_bypass') === 'true') {
                 setTeacherName(currentUser?.preferredName || currentUser?.name || 'Teacher');
                 setStats([
-                    { id: '1', label: 'Student Engagement', value: '85%', trend: 'up', trendValue: '+2% this week', icon: 'trending-up', status: 'neutral' },
-                    { id: '2', label: 'Average Score', value: '78%', trend: 'down', trendValue: '-1% this week', icon: 'bar-chart', status: 'warning' }
+                    { id: '1', label: 'Student Engagement', value: '-', trend: 'neutral', trendValue: 'Awaiting live data', icon: 'activity', status: 'neutral' },
+                    { id: '2', label: 'Average Score', value: '-', trend: 'neutral', trendValue: 'Awaiting live data', icon: 'bar-chart', status: 'neutral' },
+                    { id: '3', label: 'Classes Today', value: '-', trend: 'neutral', trendValue: 'Awaiting live data', icon: 'book', status: 'neutral' },
+                    { id: '4', label: 'Active Students', value: '-', trend: 'neutral', trendValue: 'Awaiting live data', icon: 'users', status: 'neutral' },
+                    { id: '5', label: 'Pending Grading', value: '-', trend: 'neutral', trendValue: 'Awaiting live data', icon: 'clock', status: 'neutral' }
                 ] as any[]);
                 // setMyClasses([{ id: 'mock-class-1', name: 'Period 1: Algebra', studentsCount: 28, subject: 'Math', grade: '9th' } as any]);
                 setUpcomingAssignments([]);
@@ -1078,10 +1081,11 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 ]);
 
                 setStats([
-                    { id: '1', label: 'Average Score', value: `${analyticsData.averageScore}%`, trend: 'up', trendValue: '+2% this week', icon: 'trending-up', status: 'neutral' },
-                    { id: '2', label: 'Pending Grading', value: String(analyticsData.pendingGrading), trend: 'down', trendValue: '-1 this week', icon: 'clock', status: 'warning' },
-                    { id: '3', label: 'Classes Today', value: '3', trend: 'neutral', trendValue: 'Same as last week', icon: 'book', status: 'neutral' },
-                    { id: '4', label: 'Active Students', value: '112', trend: 'up', trendValue: '+5 this week', icon: 'users', status: 'neutral' }
+                    { id: '1', label: 'Average Score', value: '-', trend: 'neutral', trendValue: 'Awaiting live data', icon: 'trending-up', status: 'neutral' },
+                    { id: '2', label: 'Pending Grading', value: '-', trend: 'neutral', trendValue: 'Awaiting live data', icon: 'clock', status: 'neutral' },
+                    { id: '3', label: 'Classes Today', value: '-', trend: 'neutral', trendValue: 'Awaiting live data', icon: 'book', status: 'neutral' },
+                    { id: '4', label: 'Active Students', value: '-', trend: 'neutral', trendValue: 'Awaiting live data', icon: 'users', status: 'neutral' },
+                    { id: '5', label: 'Student Engagement', value: '-', trend: 'neutral', trendValue: 'Awaiting live data', icon: 'activity', status: 'neutral' }
                 ] as any[]);
                 
                 // setMyClasses(realClasses || []);
@@ -1296,10 +1300,13 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
     const overrideStat = (stat: any, val: any, suffix: string = '', emptyText?: string) => {
         if (!stat) return stat;
-        if (liveMetrics && liveMetrics.hasActivity === false) {
+        if (!liveMetrics) {
+            return { ...stat, value: '-', trendValue: 'Loading metrics...' };
+        }
+        if (liveMetrics.hasActivity === false) {
             return { ...stat, value: '-', trendValue: emptyText || 'Not enough activity yet' };
         }
-        return { ...stat, value: val !== undefined && val !== null ? `${val}${suffix}` : stat.value };
+        return { ...stat, value: val !== undefined && val !== null ? `${val}${suffix}` : stat.value, trendValue: 'Live sync active' };
     };
 
     const classesTodayStat = overrideStat(findStat('class') ?? findStat('today'), liveMetrics?.classesToday, '', 'Add a class');

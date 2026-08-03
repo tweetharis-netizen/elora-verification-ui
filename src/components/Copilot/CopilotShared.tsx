@@ -1336,6 +1336,13 @@ export const CopilotMessageBubble = memo(({
                                     h3: ({ children, ...props }: any) => <h3 className="text-base font-bold mb-2 mt-3" {...props}>{children}</h3>,
                                     strong: ({ children, ...props }: any) => <strong className="font-bold" {...props}>{children}</strong>,
                                     a: ({ children, ...props }: any) => <a className="text-teal-600 dark:text-teal-400 hover:underline" {...props}>{children}</a>,
+                                    table: ({ children, ...props }: any) => <div className="overflow-x-auto mb-4 border border-slate-200 dark:border-slate-700 rounded-lg shadow-sm"><table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700" {...props}>{children}</table></div>,
+                                    thead: ({ children, ...props }: any) => <thead className="bg-slate-50 dark:bg-slate-800" {...props}>{children}</thead>,
+                                    tbody: ({ children, ...props }: any) => <tbody className="divide-y divide-slate-200 dark:divide-slate-700 bg-white dark:bg-[var(--elora-surface-main)]" {...props}>{children}</tbody>,
+                                    tr: ({ children, ...props }: any) => <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors" {...props}>{children}</tr>,
+                                    th: ({ children, ...props }: any) => <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider" {...props}>{children}</th>,
+                                    td: ({ children, ...props }: any) => <td className="px-4 py-3 text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap" {...props}>{children}</td>,
+                                    blockquote: ({ children, ...props }: any) => <blockquote className="border-l-4 border-teal-500 bg-teal-50 dark:bg-teal-950/30 pl-4 py-2 mb-4 italic text-slate-700 dark:text-slate-300 rounded-r-lg" {...props}>{children}</blockquote>,
                                     code: ({ inline, className, children, ...props }: any) => {
                                         const contentStr = String(children);
                                         const isArtifact = className && (className.includes('language-simulation') || className.includes('language-artifact'));

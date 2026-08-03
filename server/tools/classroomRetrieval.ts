@@ -49,7 +49,7 @@ export async function fetch_recent_classroom_posts(studentId: string, classId: s
     }
     return posts;
   } else {
-    let sql = `SELECT id, class_id, title, COALESCE(content, '') AS content, COALESCE(author, 'Teacher') AS author, created_at FROM classroom_posts WHERE class_id = ?`;
+    let sql = `SELECT id, COALESCE(class_id, '') AS class_id, title, COALESCE(content, '') AS content, COALESCE(author, 'Teacher') AS author, created_at FROM classroom_posts WHERE class_id = ?`;
     const params: any[] = [targetClassId];
     if (query) {
       sql += ` AND (title LIKE ? OR content LIKE ?)`;
@@ -77,7 +77,7 @@ export async function fetch_lesson_materials(studentId: string, classId: string,
     }
     return mats;
   } else {
-    let sql = `SELECT id, class_id, title, content, topic, COALESCE(file_name, filename, 'Untitled') AS filename, COALESCE(filename, file_name, 'Untitled') AS file_name, created_at FROM materials WHERE class_id = ?`;
+    let sql = `SELECT id, COALESCE(class_id, '') AS class_id, title, COALESCE(content, '') AS content, topic, COALESCE(filename, file_name, 'Untitled') AS filename, created_at FROM materials WHERE class_id = ?`;
     const params: any[] = [targetClassId];
     if (topic) {
       sql += ` AND (topic LIKE ? OR title LIKE ? OR content LIKE ?)`;

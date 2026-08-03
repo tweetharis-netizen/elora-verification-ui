@@ -778,7 +778,7 @@ async function executeCallModel(options: EloraLlmCallOptions): Promise<string> {
   return callMock({ agentName: options.agentName });
 }
 
-export async function* streamModelResponse(
+async function* _streamModelResponseInner(
   prompt: string,
   options: Partial<EloraLlmCallOptions> & { systemInstruction?: string } = {}
 ): AsyncGenerator<string, void, unknown> {
@@ -1058,6 +1058,32 @@ export async function* streamModelResponse(
   for (const chunk of chunks) {
     await new Promise((resolve) => setTimeout(resolve, 30));
     yield chunk;
+  }
+}
+
+export async function* streamModelResponse(
+  prompt: string,
+  options: Partial<EloraLlmCallOptions> & { systemInstruction?: string } = {}
+): AsyncGenerator<string, void, unknown> {
+  const innerStream = _streamModelResponseInner(prompt, options);
+  const iterator = innerStream[Symbol.asyncIterator]();
+  let nextPromise: Promise<IteratorResult<string>> | null = null;
+  while (true) {
+    if (!nextPromise) {
+      nextPromise = iterator.next();
+    }
+    const timeoutPromise = new Promise<{ timeout: true }>(resolve => setTimeout(() => resolve({ timeout: true }), 15000));
+    const result = await Promise.race([nextPromise, timeoutPromise]);
+    
+    if ('timeout' in result) {
+      yield '\n:ping\n\n';
+      continue;
+    }
+    
+    nextPromise = null;
+    const { value, done } = result;
+    if (done) break;
+    yield value;
   }
 }
 

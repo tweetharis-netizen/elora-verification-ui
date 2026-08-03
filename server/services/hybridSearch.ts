@@ -33,7 +33,12 @@ export async function performHybridSearch(
     const { data: hybridData, error: hybridError } = await supabase.rpc('hybrid_search', rpcParams);
 
     if (!hybridError && hybridData && Array.isArray(hybridData)) {
-      return hybridData as SearchResult[];
+      return (hybridData as any[]).map(row => ({
+        ...row,
+        extracted_text: row.extracted_text ?? row.content ?? '',
+        filename: row.filename ?? row.file_name ?? 'Untitled',
+        class_id: row.class_id ?? ''
+      })) as SearchResult[];
     }
 
     console.warn('[hybridSearch] Hybrid search failed or missing, falling back to standard semantic vector search.', hybridError);
@@ -58,7 +63,13 @@ export async function performHybridSearch(
       return [];
     }
 
-    return (semanticData as SearchResult[]) || [];
+    const fallbackData = (semanticData as any[]) || [];
+    return fallbackData.map(row => ({
+      ...row,
+      extracted_text: row.extracted_text ?? row.content ?? '',
+      filename: row.filename ?? row.file_name ?? 'Untitled',
+      class_id: row.class_id ?? ''
+    })) as SearchResult[];
   } catch (err) {
     console.error('[hybridSearch] Exception during fallback semantic search.', err);
     return [];

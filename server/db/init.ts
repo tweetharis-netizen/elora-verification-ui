@@ -44,7 +44,7 @@ export const initDb = async () => {
         `);
 
         try {
-            await db.exec(`ALTER TABLE submissions ADD COLUMN class_id TEXT;`);
+            await db.exec(`ALTER TABLE submissions ADD COLUMN IF NOT EXISTS class_id TEXT;`);
         } catch (e) {
             // Column already exists
         }

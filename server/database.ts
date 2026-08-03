@@ -480,91 +480,91 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
 
         
         try {
-            await sql`ALTER TABLE assignments ADD COLUMN questions TEXT DEFAULT '[]'`;
+            await sql`ALTER TABLE assignments ADD COLUMN IF NOT EXISTS questions TEXT DEFAULT '[]'`;
             console.log("Migrated: added questions column to assignments table");
         } catch (e) {
             // column exists
         }
 
         try {
-            await sql.unsafe("ALTER TABLE assignments ADD COLUMN google_coursework_id TEXT");
+            await sql.unsafe("ALTER TABLE assignments ADD COLUMN IF NOT EXISTS google_coursework_id TEXT");
             console.log("Migrated: added google_coursework_id column to assignments table");
         } catch (e) {
             // column exists
         }
 
         try {
-            await sql.unsafe("ALTER TABLE submissions ADD COLUMN google_submission_id TEXT");
+            await sql.unsafe("ALTER TABLE submissions ADD COLUMN IF NOT EXISTS google_submission_id TEXT");
             console.log("Migrated: added google_submission_id column to submissions table");
         } catch (e) {
             // column exists
         }
 
         try {
-            await sql.unsafe("ALTER TABLE submissions ADD COLUMN content TEXT");
+            await sql.unsafe("ALTER TABLE submissions ADD COLUMN IF NOT EXISTS content TEXT");
             console.log("Migrated: added content column to submissions table");
         } catch (e) {
             // column exists
         }
 
         try {
-            await sql.unsafe("ALTER TABLE submissions ADD COLUMN score INTEGER");
+            await sql.unsafe("ALTER TABLE submissions ADD COLUMN IF NOT EXISTS score INTEGER");
             console.log("Migrated: added score column to submissions table");
         } catch (e) {
             // column exists
         }
 
         try {
-            await sql.unsafe("ALTER TABLE submissions ADD COLUMN feedback TEXT");
+            await sql.unsafe("ALTER TABLE submissions ADD COLUMN IF NOT EXISTS feedback TEXT");
             console.log("Migrated: added feedback column to submissions table");
         } catch (e) {
             // column exists
         }
 
         try {
-            await sql.unsafe("ALTER TABLE submissions ADD COLUMN ai_check_count INTEGER DEFAULT 0");
+            await sql.unsafe("ALTER TABLE submissions ADD COLUMN IF NOT EXISTS ai_check_count INTEGER DEFAULT 0");
             console.log("Migrated: added ai_check_count column to submissions table");
         } catch (e) {
             // column exists
         }
 
         try {
-            await sql.unsafe("ALTER TABLE users ADD COLUMN total_xp INTEGER DEFAULT 0");
+            await sql.unsafe("ALTER TABLE users ADD COLUMN IF NOT EXISTS total_xp INTEGER DEFAULT 0");
             console.log("Migrated: added total_xp column to users table");
         } catch (e) {
             // column exists
         }
 
         try {
-            await sql.unsafe("ALTER TABLE users ADD COLUMN current_rank TEXT DEFAULT 'Novice'");
+            await sql.unsafe("ALTER TABLE users ADD COLUMN IF NOT EXISTS current_rank TEXT DEFAULT 'Novice'");
             console.log("Migrated: added current_rank column to users table");
         } catch (e) {
             // column exists
         }
 
         try {
-            await sql.unsafe("ALTER TABLE assignments ADD COLUMN reward_xp INTEGER DEFAULT 100");
+            await sql.unsafe("ALTER TABLE assignments ADD COLUMN IF NOT EXISTS reward_xp INTEGER DEFAULT 100");
             console.log("Migrated: added reward_xp column to assignments table");
         } catch (e) {
             // column exists
         }
 
         try {
-            await sql.unsafe("ALTER TABLE assignments ADD COLUMN reward_badge TEXT DEFAULT 'Scholar'");
+            await sql.unsafe("ALTER TABLE assignments ADD COLUMN IF NOT EXISTS reward_badge TEXT DEFAULT 'Scholar'");
             console.log("Migrated: added reward_badge column to assignments table");
         } catch (e) {
             // column exists
         }
 
         try {
-            await sql.unsafe("ALTER TABLE users ADD COLUMN google_refresh_token TEXT");
+            await sql.unsafe("ALTER TABLE users ADD COLUMN IF NOT EXISTS google_refresh_token TEXT");
             console.log("Migrated: added google_refresh_token column to users table");
         } catch (e) {
             // column exists
         }
 
         try {
-            await sql.unsafe("ALTER TABLE users ADD COLUMN google_access_token TEXT");
+            await sql.unsafe("ALTER TABLE users ADD COLUMN IF NOT EXISTS google_access_token TEXT");
             console.log("Migrated: added google_access_token column to users table");
         } catch (e) {
             // column exists

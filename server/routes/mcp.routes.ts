@@ -106,7 +106,10 @@ const handleMcpRpcRequest = async (req: Request, res: Response): Promise<void> =
   }
 
   try {
-    const result = await processMcpMethod(method, params, (req as any).user?.id);
+    const result = await Promise.race([
+      processMcpMethod(method, params, (req as any).user?.id),
+      new Promise<any>((_, reject) => setTimeout(() => reject({ code: -32000, message: "MCP Request Timeout" }), 8000))
+    ]);
     res.status(200).json(formatJsonRpcResponse(requestId, result));
   } catch (err: any) {
     if (err && typeof err.code === 'number') {

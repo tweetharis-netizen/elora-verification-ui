@@ -351,7 +351,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
 
   const insertAttachment = sqliteDb.prepare(`
     INSERT OR IGNORE INTO assignment_attachments
-      (assignment_id, attachment_id, filename, mime_type, size_bytes, storage_path, uploaded_at)
+      (assignment_id, attachment_id, file_name, mime_type, size_bytes, storage_path, uploaded_at)
     VALUES (?, ?, ?, ?, ?, NULL, NULL)
   `);
 
@@ -588,11 +588,11 @@ export const uploadAssignmentAttachment = async (req: AuthRequest, res: Response
     try {
       await sqliteDb.prepare(`
         INSERT INTO assignment_attachments
-          (assignment_id, attachment_id, filename, mime_type, size_bytes, storage_path, uploaded_at)
+          (assignment_id, attachment_id, file_name, mime_type, size_bytes, storage_path, uploaded_at)
         VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
         ON CONFLICT(assignment_id, attachment_id)
         DO UPDATE SET
-          filename = excluded.filename,
+          file_name = excluded.file_name,
           mime_type = excluded.mime_type,
           size_bytes = excluded.size_bytes,
           storage_path = excluded.storage_path,

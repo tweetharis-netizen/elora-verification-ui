@@ -694,7 +694,7 @@ async function executeCallModel(options: EloraLlmCallOptions): Promise<string> {
   }
 
   const preferredProvider: RealEloraLlmProvider = (rawProvider ? toRealProvider(rawProvider) : undefined) || 'gemini';
-  const candidates: RealEloraLlmProvider[] = [preferredProvider, 'gemini', 'openrouter', 'groq', 'openai'];
+  const candidates: RealEloraLlmProvider[] = [preferredProvider, 'gemini', 'openrouter', 'openai', 'groq'];
   let providerOrder: RealEloraLlmProvider[] = Array.from(new Set<RealEloraLlmProvider>(candidates)).filter(
     (p): p is RealEloraLlmProvider => !!resolveApiKey(p),
   );
@@ -806,7 +806,7 @@ export async function* streamModelResponse(
   }
 
   const preferredProvider: RealEloraLlmProvider = (rawProvider ? toRealProvider(rawProvider) : undefined) || 'gemini';
-  const candidates: RealEloraLlmProvider[] = [preferredProvider, 'gemini', 'groq', 'openrouter', 'openai'];
+  const candidates: RealEloraLlmProvider[] = [preferredProvider, 'gemini', 'openrouter', 'openai', 'groq'];
   let providerOrder: RealEloraLlmProvider[] = Array.from(new Set<RealEloraLlmProvider>(candidates)).filter(
     (p): p is RealEloraLlmProvider => !!resolveApiKey(p),
   );

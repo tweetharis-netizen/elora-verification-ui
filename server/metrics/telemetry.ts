@@ -40,5 +40,14 @@ export const EloraTelemetry = {
   },
   trackGovernanceExport(data: { sessionId: string; requesterId: string }) {
     void appendLog('GOVERNANCE_EXPORT', data);
+  },
+  trackRouterFallback(data: { originalProvider: string; fallbackProvider: string; reason: string; durationMs?: number }) {
+    void appendLog('ROUTER_FALLBACK', data);
+  },
+  trackCircuitBreaker(data: { route: string; timeoutMs: number; status: 'tripped' | 'recovered' }) {
+    void appendLog('CIRCUIT_BREAKER', data);
+  },
+  trackLatency(data: { provider: string; operation: string; durationMs: number; status: 'success' | 'error' }) {
+    void appendLog('PROVIDER_LATENCY', data);
   }
 };

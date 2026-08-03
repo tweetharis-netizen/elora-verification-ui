@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { memoryTools, handleMemoryToolCall } from '../lib/mcpMemoryBridge.js';
 import { initWorkspaceClient, handleWorkspaceToolCall } from '../lib/mcpWorkspaceBridge.js';
+import { EloraTelemetry } from '../metrics/telemetry.js';
 
 const router = Router();
 
@@ -112,6 +113,9 @@ const handleMcpRpcRequest = async (req: Request, res: Response): Promise<void> =
     ]);
     res.status(200).json(formatJsonRpcResponse(requestId, result));
   } catch (err: any) {
+    if (err && err.code === -32000) {
+      EloraTelemetry.trackCircuitBreaker({ route: req.path, timeoutMs: 8000, status: 'tripped' });
+    }
     if (err && typeof err.code === 'number') {
       res.status(400).json(formatJsonRpcError(requestId, err.code, err.message, err.data));
     } else {

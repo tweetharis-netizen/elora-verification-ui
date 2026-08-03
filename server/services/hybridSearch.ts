@@ -1,4 +1,5 @@
 import { supabase } from '../supabase.js';
+import { hybridSearchCache, getCacheKey } from './cacheService.js';
 
 export interface SearchResult {
   id: string;
@@ -16,6 +17,12 @@ export async function performHybridSearch(
   matchCount = 10,
   classId?: string
 ): Promise<SearchResult[]> {
+  const cacheKey = getCacheKey(queryText, classId);
+  const cachedData = hybridSearchCache.get(cacheKey);
+  if (cachedData) {
+    return cachedData as SearchResult[];
+  }
+
   const rpcParams: Record<string, any> = {
     query_text: queryText,
     query_embedding: queryEmbedding,
@@ -33,12 +40,14 @@ export async function performHybridSearch(
     const { data: hybridData, error: hybridError } = await supabase.rpc('hybrid_search', rpcParams);
 
     if (!hybridError && hybridData && Array.isArray(hybridData)) {
-      return (hybridData as any[]).map(row => ({
+      const formattedData = (hybridData as any[]).map(row => ({
         ...row,
         extracted_text: row.extracted_text ?? row.content ?? '',
         filename: row.filename ?? row.file_name ?? 'Untitled',
         class_id: row.class_id ?? ''
       })) as SearchResult[];
+      hybridSearchCache.set(cacheKey, formattedData);
+      return formattedData;
     }
 
     console.warn('[hybridSearch] Hybrid search failed or missing, falling back to standard semantic vector search.', hybridError);
@@ -64,12 +73,14 @@ export async function performHybridSearch(
     }
 
     const fallbackData = (semanticData as any[]) || [];
-    return fallbackData.map(row => ({
+    const formattedData = fallbackData.map(row => ({
       ...row,
       extracted_text: row.extracted_text ?? row.content ?? '',
       filename: row.filename ?? row.file_name ?? 'Untitled',
       class_id: row.class_id ?? ''
     })) as SearchResult[];
+    hybridSearchCache.set(cacheKey, formattedData);
+    return formattedData;
   } catch (err) {
     console.error('[hybridSearch] Exception during fallback semantic search.', err);
     return [];

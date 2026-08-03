@@ -300,18 +300,39 @@ export function truncateConversationHistory(
   messages: Array<{ role: EloraMessageRole; content: string }>,
   maxMessages = 5
 ): Array<{ role: EloraMessageRole; content: string }> {
-  const MAX_TOKENS = 5000; // Stay under Groq's 6000 TPM limit
+  const MAX_TOKENS = 4000; // Strict boundary to optimize TTFT
   const CHAR_PER_TOKEN = 4;
   const MAX_CHARS = MAX_TOKENS * CHAR_PER_TOKEN;
 
-  const sysMsgs = messages.filter((m) => m.role === 'system');
+  let sysMsgs = messages.filter((m) => m.role === 'system').map(m => {
+    // Dynamic Context Pruning: Filter retrieved RAG chunks by a strict similarity threshold
+    // Assuming RAG chunks might be injected with metadata like [Similarity: 0.65] or similar
+    let content = m.content;
+    const similarityRegex = /\[Similarity:\s*(0\.[0-9]+)\]\s*(.*?)(?=\[Similarity:|$)/gis;
+    if (content.includes('[Similarity:')) {
+      const chunks = Array.from(content.matchAll(similarityRegex));
+      if (chunks.length > 0) {
+        const threshold = 0.75; // Strict similarity threshold
+        const highQualityChunks = chunks
+          .filter(match => parseFloat(match[1]) >= threshold)
+          .map(match => match[0]);
+        
+        // Reconstruct content, keeping non-RAG parts intact
+        const prefix = content.split('[Similarity:')[0];
+        content = prefix + highQualityChunks.join('\n');
+      }
+    }
+    return { ...m, content };
+  });
+
   const convMsgs = messages.filter((m) => m.role !== 'system');
 
-  if (convMsgs.length === 0) return messages;
+  if (convMsgs.length === 0) return sysMsgs;
 
-  let recentMsgs = convMsgs.slice(-Math.min(maxMessages, 5));
+  let recentMsgs = convMsgs.slice(-Math.min(maxMessages, 10)); // Ensure we don't grab too many
   let currentChars = sysMsgs.reduce((acc, m) => acc + (m.content?.length || 0), 0);
 
+  // Drop older messages completely if they exceed the token boundaries
   while (recentMsgs.length > 1) {
     const otherChars = recentMsgs.reduce((acc, m) => acc + (m.content?.length || 0), 0);
     if (currentChars + otherChars <= MAX_CHARS) {
@@ -320,6 +341,7 @@ export function truncateConversationHistory(
     recentMsgs.shift();
   }
 
+  // If even a single message is too long, strictly trim it
   if (recentMsgs.length === 1) {
     const allowedChars = Math.max(0, MAX_CHARS - currentChars);
     if (recentMsgs[0].content.length > allowedChars && allowedChars > 0) {
@@ -742,27 +764,51 @@ async function executeCallModel(options: EloraLlmCallOptions): Promise<string> {
 
   let lastError: unknown = null;
   for (const provider of providerOrder) {
+    const providerStartTime = Date.now();
     try {
       const apiKey = resolveApiKey(provider);
       const model = resolveModelForProvider(provider, options.agentName, options.complexity);
       if (!model || !apiKey) continue;
 
+      let result: string;
       if (provider === 'gemini') {
-        return await callGemini({ model, apiKey, messages, temperature, maxTokens });
+        result = await callGemini({ model, apiKey, messages, temperature, maxTokens });
+      } else {
+        result = await callOpenAiCompatible({
+          provider: provider as 'openai' | 'openrouter' | 'groq' | 'cerebras',
+          model,
+          apiKey,
+          messages,
+          temperature,
+          maxTokens,
+        });
       }
 
-      return await callOpenAiCompatible({
-        provider: provider as 'openai' | 'openrouter' | 'groq' | 'cerebras',
-        model,
-        apiKey,
-        messages,
-        temperature,
-        maxTokens,
+      EloraTelemetry.trackLatency({
+        provider,
+        operation: 'callModel',
+        durationMs: Date.now() - providerStartTime,
+        status: 'success'
       });
+      return result;
     } catch (error) {
       lastError = error;
       const errorMessage = error instanceof Error ? error.message : String(error);
       
+      EloraTelemetry.trackLatency({
+        provider,
+        operation: 'callModel',
+        durationMs: Date.now() - providerStartTime,
+        status: 'error'
+      });
+
+      const nextProvider = providerOrder[providerOrder.indexOf(provider) + 1] || 'mock';
+      EloraTelemetry.trackRouterFallback({
+        originalProvider: provider,
+        fallbackProvider: nextProvider,
+        reason: errorMessage
+      });
+
       if (provider === 'groq' && (errorMessage.includes('429') || errorMessage.includes('rate_limit') || errorMessage.includes('503'))) {
         activateGroqCooldown();
       }
@@ -1039,6 +1085,13 @@ async function* _streamModelResponseInner(
       lastError = error;
       const errorMessage = error instanceof Error ? error.message : String(error);
       
+      const nextProvider = providerOrder[providerOrder.indexOf(provider) + 1] || 'mock';
+      EloraTelemetry.trackRouterFallback({
+        originalProvider: provider,
+        fallbackProvider: nextProvider,
+        reason: errorMessage
+      });
+
       if (provider === 'groq' && (errorMessage.includes('429') || errorMessage.includes('rate_limit') || errorMessage.includes('503'))) {
         activateGroqCooldown();
       }

@@ -440,6 +440,8 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
           await sql`ALTER TABLE document_embeddings ADD COLUMN IF NOT EXISTS filename TEXT;`;
           await sql`ALTER TABLE class_knowledge ADD COLUMN IF NOT EXISTS file_name TEXT;`;
           await sql`ALTER TABLE class_knowledge ADD COLUMN IF NOT EXISTS filename TEXT;`;
+          await sql`ALTER TABLE class_knowledge ADD COLUMN IF NOT EXISTS extracted_text TEXT;`;
+          await sql`ALTER TABLE class_knowledge ADD COLUMN IF NOT EXISTS content TEXT;`;
           await sql`ALTER TABLE assignment_attachments ADD COLUMN IF NOT EXISTS file_name TEXT;`;
           await sql`ALTER TABLE assignment_attachments ADD COLUMN IF NOT EXISTS filename TEXT;`;
         } catch (colErr) {

@@ -337,6 +337,11 @@ const trimMessagesForProvider = (
   return truncateConversationHistory(msgs, 5);
 };
 
+const estimateTokenCount = (messages: Array<{ role: EloraMessageRole; content: string }>): number => {
+  const totalChars = messages.reduce((acc, m) => acc + (m.content?.length || 0), 0);
+  return Math.ceil(totalChars / 4);
+};
+
 const callOpenAiCompatible = async ({
   provider,
   model,
@@ -719,6 +724,12 @@ async function executeCallModel(options: EloraLlmCallOptions): Promise<string> {
   );
 
   if (isGroqInCooldown()) {
+    providerOrder = providerOrder.filter(p => p !== 'groq');
+  }
+
+  const estimatedTokens = estimateTokenCount(messages);
+  if (estimatedTokens > 5000) {
+    console.info(`[elora-llm-client] Pre-flight token check: ${estimatedTokens} estimated tokens exceeds 5000 token threshold. Bypassing Groq to eliminate 413 TPM latency.`);
     providerOrder = providerOrder.filter(p => p !== 'groq');
   }
 

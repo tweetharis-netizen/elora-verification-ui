@@ -1246,6 +1246,15 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
     let fallbackSuccess = false;
 
     for (const fallback of fallbackChain) {
+      if (fallback.provider === 'groq') {
+        const payloadLength = getMessagesForProvider(fallback.provider).reduce((acc, m) => acc + (m.content?.length || 0), 0);
+        const estimatedTokens = Math.ceil(payloadLength / 4);
+        if (estimatedTokens > 5000) {
+          console.warn(`[llm-router] Dynamically filtering Groq from fallback chain (estimatedTokens: ${estimatedTokens} > 5000).`);
+          continue;
+        }
+      }
+
       if (firstTokenReceived) {
         console.warn('[llm-router] Stream started mid-generation on previous attempt; no further fallbacks attempted.');
         break;

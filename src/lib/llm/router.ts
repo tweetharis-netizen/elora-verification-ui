@@ -1090,12 +1090,12 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
     ? Math.max(config.maxTokens ?? CANVAS_MIN_TOKENS, CANVAS_MIN_TOKENS)
     : (isStandardChat ? 1024 : config.maxTokens);
 
-  let providerExecutionOrder: ProviderName[] = ['nvidia', 'groq', 'cerebras', 'sambanova', 'cohere', 'deepseek', 'zai', 'openrouter', 'gemini'];
+  let providerExecutionOrder: ProviderName[] = ['cerebras', 'gemini', 'nvidia', 'groq', 'sambanova', 'cohere', 'deepseek', 'zai', 'openrouter'];
 
   if (isStandardChat) {
-    providerExecutionOrder = ['groq', 'nvidia', 'cerebras', 'sambanova', 'deepseek', 'zai', 'openrouter', 'gemini'];
+    providerExecutionOrder = ['cerebras', 'gemini', 'groq', 'nvidia', 'sambanova', 'deepseek', 'zai', 'openrouter'];
   } else if (isInteractiveCanvas) {
-    providerExecutionOrder = ['nvidia', 'cerebras', 'sambanova', 'groq', 'deepseek', 'zai', 'openrouter', 'gemini'];
+    providerExecutionOrder = ['cerebras', 'gemini', 'nvidia', 'sambanova', 'groq', 'deepseek', 'zai', 'openrouter'];
   }
 
   let availableProviders = providerExecutionOrder.filter(hasKey);

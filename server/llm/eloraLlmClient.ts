@@ -32,7 +32,7 @@ export type EloraLlmCallOptions = {
   classId?: string;
 };
 
-type EloraLlmProvider = 'openai' | 'openrouter' | 'gemini' | 'groq' | 'mock';
+type EloraLlmProvider = 'openai' | 'openrouter' | 'gemini' | 'groq' | 'cerebras' | 'mock';
 type RealEloraLlmProvider = Exclude<EloraLlmProvider, 'mock'>;
 
 type AgentModelDefaults = {
@@ -88,12 +88,13 @@ const AGENT_DEFAULTS: Record<EloraAgentName, AgentModelDefaults> = {
   },
 };
 
-const normalizeProvider = (): string => (process.env.ELORA_LLM_PROVIDER || 'gemini').trim().toLowerCase();
+const normalizeProvider = (): string => (process.env.ELORA_LLM_PROVIDER || 'cerebras').trim().toLowerCase();
 
 const toRealProvider = (value: string): RealEloraLlmProvider | undefined => {
+  if (value === 'cerebras') return 'cerebras';
+  if (value === 'gemini') return 'gemini';
   if (value === 'openai') return 'openai';
   if (value === 'openrouter') return 'openrouter';
-  if (value === 'gemini') return 'gemini';
   if (value === 'groq') return 'groq';
   return undefined;
 };
@@ -150,6 +151,13 @@ const resolveModelForProvider = (
 ): string => {
   const configuredModel = resolveModel({ agentName, complexity });
 
+  if (provider === 'cerebras') {
+    if (configuredModel && (configuredModel.toLowerCase().includes('llama') || configuredModel.toLowerCase().includes('cerebras'))) {
+      return configuredModel;
+    }
+    return process.env.ELORA_CEREBRAS_MODEL?.trim() || 'llama3.1-8b';
+  }
+
   if (provider === 'gemini') {
     if (configuredModel && configuredModel.toLowerCase().includes('gemini')) {
       return configuredModel;
@@ -194,6 +202,15 @@ const resolveApiKey = (provider: RealEloraLlmProvider): string => {
   const common = process.env.ELORA_LLM_API_KEY?.trim();
   if (common) return common;
 
+  if (provider === 'cerebras') {
+    return (
+      process.env.CEREBRAS_API_KEY?.trim() ||
+      process.env.ELORA_CEREBRAS_API_KEY?.trim() ||
+      process.env.ELORA_LLM_CEREBRAS_API_KEY?.trim() ||
+      ''
+    );
+  }
+
   if (provider === 'openai') {
     return (
       process.env.OPENAI_API_KEY?.trim() ||
@@ -229,10 +246,11 @@ const resolveApiKey = (provider: RealEloraLlmProvider): string => {
   );
 };
 
-const resolveOpenAiCompatibleBaseUrl = (provider: 'openai' | 'openrouter' | 'groq'): string => {
+const resolveOpenAiCompatibleBaseUrl = (provider: 'openai' | 'openrouter' | 'groq' | 'cerebras'): string => {
   const customBaseUrl = process.env.ELORA_LLM_BASE_URL?.trim();
   if (customBaseUrl) return customBaseUrl;
 
+  if (provider === 'cerebras') return 'https://api.cerebras.ai/v1';
   if (provider === 'openrouter') return 'https://openrouter.ai/api/v1';
   if (provider === 'groq') return 'https://api.groq.com/openai/v1';
   return 'https://api.openai.com/v1';
@@ -327,7 +345,7 @@ const callOpenAiCompatible = async ({
   temperature,
   maxTokens,
 }: {
-  provider: 'openai' | 'openrouter' | 'groq';
+  provider: 'openai' | 'openrouter' | 'groq' | 'cerebras';
   model: string;
   apiKey: string;
   messages: Array<{ role: EloraMessageRole; content: string }>;
@@ -683,18 +701,19 @@ async function executeCallModel(options: EloraLlmCallOptions): Promise<string> {
     return callMock({ agentName: options.agentName });
   }
 
+  const hasCerebras = !!resolveApiKey('cerebras');
   const hasGemini = !!resolveApiKey('gemini');
   const hasGroq = !!resolveApiKey('groq');
   const hasOpenRouter = !!resolveApiKey('openrouter');
   const hasOpenAi = !!resolveApiKey('openai');
 
-  if (!hasGemini && !hasGroq && !hasOpenRouter && !hasOpenAi) {
+  if (!hasCerebras && !hasGemini && !hasGroq && !hasOpenRouter && !hasOpenAi) {
     console.warn('[MOCK MODE] All AI API keys are missing. Returning offline data.');
     return callMock({ agentName: options.agentName });
   }
 
-  const preferredProvider: RealEloraLlmProvider = (rawProvider ? toRealProvider(rawProvider) : undefined) || 'gemini';
-  const candidates: RealEloraLlmProvider[] = [preferredProvider, 'gemini', 'openrouter', 'openai', 'groq'];
+  const preferredProvider: RealEloraLlmProvider = (rawProvider ? toRealProvider(rawProvider) : undefined) || 'cerebras';
+  const candidates: RealEloraLlmProvider[] = [preferredProvider, 'cerebras', 'gemini', 'openrouter', 'openai', 'groq'];
   let providerOrder: RealEloraLlmProvider[] = Array.from(new Set<RealEloraLlmProvider>(candidates)).filter(
     (p): p is RealEloraLlmProvider => !!resolveApiKey(p),
   );
@@ -720,7 +739,7 @@ async function executeCallModel(options: EloraLlmCallOptions): Promise<string> {
       }
 
       return await callOpenAiCompatible({
-        provider: provider as 'openai' | 'openrouter' | 'groq',
+        provider: provider as 'openai' | 'openrouter' | 'groq' | 'cerebras',
         model,
         apiKey,
         messages,

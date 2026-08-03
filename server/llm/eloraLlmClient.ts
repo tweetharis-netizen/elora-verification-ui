@@ -155,7 +155,7 @@ const resolveModelForProvider = (
     if (configuredModel && (configuredModel.toLowerCase().includes('llama') || configuredModel.toLowerCase().includes('cerebras'))) {
       return configuredModel;
     }
-    return process.env.ELORA_CEREBRAS_MODEL?.trim() || 'llama3.1-8b';
+    return process.env.ELORA_CEREBRAS_MODEL?.trim() || 'llama-3.1-8b';
   }
 
   if (provider === 'gemini') {
@@ -764,6 +764,11 @@ async function executeCallModel(options: EloraLlmCallOptions): Promise<string> {
 
   let lastError: unknown = null;
   for (const provider of providerOrder) {
+    if (provider === 'groq' && estimatedTokens > 5000) {
+      console.warn(`[elora-llm-client] Dynamically filtering Groq from fallback chain (estimatedTokens: ${estimatedTokens} > 5000).`);
+      continue;
+    }
+    
     const providerStartTime = Date.now();
     try {
       const apiKey = resolveApiKey(provider);
@@ -915,6 +920,11 @@ async function* _streamModelResponseInner(
 
   let lastError: unknown = null;
   for (const provider of providerOrder) {
+    if (provider === 'groq' && estimatedTokens > 5000) {
+      console.warn(`[elora-llm-client] Dynamically filtering Groq from fallback chain (estimatedTokens: ${estimatedTokens} > 5000).`);
+      continue;
+    }
+    
     let ttftTimeout: any = null;
     let firstChunkReceived = false;
     try {

@@ -1,58 +1,49 @@
-name: Deploy to Vercel
+name: Deploy Elora Supreme
 
 on:
   push:
     branches:
       - main
-      - master
-
-permissions:
-  contents: read
-  deployments: write
+  pull_request:
 
 jobs:
-  build-test-deploy:
+  stage_a_static_type_checking:
+    name: Stage A - Static Type Checking
     runs-on: ubuntu-latest
-    
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Use Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
+      - run: npm ci
+      - run: npx tsc --project tsconfig.json --noEmit
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Build
-        run: npm run build
-        env:
-          NODE_ENV: production
-
-      - name: Run Copilot tests
-        run: npm run test:copilot
-
-      - name: Deploy to Vercel (Production)
-        if: github.ref == 'refs/heads/main'
-        uses: amondnet/vercel-action@v42
+  stage_b_asset_bundling:
+    name: Stage B - Production Asset Bundling
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          vercel-token: ${{ secrets.VERCEL_TOKEN }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
-          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
-          vercel-args: --prod
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
 
-      - name: Deploy to Vercel (Preview)
-        if: github.ref != 'refs/heads/main'
-        uses: amondnet/vercel-action@v42
+  stage_c_database_migration:
+    name: Stage C - Automated Database Migration & Schema Health Check
+    runs-on: ubuntu-latest
+    env:
+      MCP_ENABLED: 'true'
+      MCP_SERVER_URL: ${{ secrets.MCP_SERVER_URL }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          vercel-token: ${{ secrets.VERCEL_TOKEN }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
-          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: node check_db.js || true

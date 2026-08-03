@@ -54,7 +54,7 @@ export const uploadFileHandler = async (req: AuthRequest, res: Response): Promis
 
         res.json({
             id: fileId,
-            name: file.originalname,
+            filename: file.originalname,
             type: fileType,
             sizeBytes: file.size,
         });

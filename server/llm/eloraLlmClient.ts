@@ -291,7 +291,7 @@ export function truncateConversationHistory(
 
   if (convMsgs.length === 0) return messages;
 
-  let recentMsgs = convMsgs.slice(-maxMessages);
+  let recentMsgs = convMsgs.slice(-Math.min(maxMessages, 5));
   let currentChars = sysMsgs.reduce((acc, m) => acc + (m.content?.length || 0), 0);
 
   while (recentMsgs.length > 1) {
@@ -634,8 +634,9 @@ export async function callModel(options: EloraLlmCallOptions): Promise<string> {
       }
 
       if (attempt < maxAttempts) {
-        // Wait before retry
-        await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
+        // Wait before retry with exponential backoff
+        const backoffMs = Math.pow(2, attempt) * 1000;
+        await new Promise((resolve) => setTimeout(resolve, backoffMs));
       }
     }
   }
@@ -693,7 +694,7 @@ async function executeCallModel(options: EloraLlmCallOptions): Promise<string> {
   }
 
   const preferredProvider: RealEloraLlmProvider = (rawProvider ? toRealProvider(rawProvider) : undefined) || 'gemini';
-  const candidates: RealEloraLlmProvider[] = [preferredProvider, 'gemini', 'groq', 'openrouter', 'openai'];
+  const candidates: RealEloraLlmProvider[] = [preferredProvider, 'gemini', 'openrouter', 'groq', 'openai'];
   let providerOrder: RealEloraLlmProvider[] = Array.from(new Set<RealEloraLlmProvider>(candidates)).filter(
     (p): p is RealEloraLlmProvider => !!resolveApiKey(p),
   );

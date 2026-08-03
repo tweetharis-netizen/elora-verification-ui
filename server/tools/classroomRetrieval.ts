@@ -49,7 +49,7 @@ export async function fetch_recent_classroom_posts(studentId: string, classId: s
     }
     return posts;
   } else {
-    let sql = `SELECT * FROM classroom_posts WHERE class_id = ?`;
+    let sql = `SELECT id, class_id, title, COALESCE(content, '') AS content, COALESCE(author, 'Teacher') AS author, created_at FROM classroom_posts WHERE class_id = ?`;
     const params: any[] = [targetClassId];
     if (query) {
       sql += ` AND (title LIKE ? OR content LIKE ?)`;

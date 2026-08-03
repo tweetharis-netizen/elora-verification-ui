@@ -50,7 +50,7 @@ export class EloraLlmClientError extends Error {
   }
 }
 
-const REQUEST_TIMEOUT_MS = 18000;
+const REQUEST_TIMEOUT_MS = 8000;
 export const TTFT_TIMEOUT_MS = 2000;
 
 const AGENT_DEFAULTS: Record<EloraAgentName, AgentModelDefaults> = {
@@ -718,18 +718,20 @@ async function executeCallModel(options: EloraLlmCallOptions): Promise<string> {
   }
 
   const preferredProvider: RealEloraLlmProvider = (rawProvider ? toRealProvider(rawProvider) : undefined) || 'cerebras';
-  const candidates: RealEloraLlmProvider[] = [preferredProvider, 'cerebras', 'gemini', 'openrouter', 'openai', 'groq'];
-  let providerOrder: RealEloraLlmProvider[] = Array.from(new Set<RealEloraLlmProvider>(candidates)).filter(
-    (p): p is RealEloraLlmProvider => !!resolveApiKey(p),
-  );
+  const estimatedTokens = estimateTokenCount(messages);
 
-  if (isGroqInCooldown()) {
-    providerOrder = providerOrder.filter(p => p !== 'groq');
+  let candidates: RealEloraLlmProvider[];
+  if (estimatedTokens <= 5000) {
+    candidates = ['groq', preferredProvider, 'cerebras', 'gemini', 'openrouter', 'openai'];
+  } else {
+    console.info(`[elora-llm-client] Pre-flight token check: ${estimatedTokens} estimated tokens exceeds 5000 token threshold. Bypassing Groq to eliminate 413 TPM latency.`);
+    candidates = [preferredProvider, 'cerebras', 'gemini', 'openrouter', 'openai'];
   }
 
-  const estimatedTokens = estimateTokenCount(messages);
+  let providerOrder: RealEloraLlmProvider[] = Array.from(new Set<RealEloraLlmProvider>(candidates)).filter(
+    (p): p is RealEloraLlmProvider => !!resolveApiKey(p) && (p !== 'groq' || !isGroqInCooldown()),
+  );
   if (estimatedTokens > 5000) {
-    console.info(`[elora-llm-client] Pre-flight token check: ${estimatedTokens} estimated tokens exceeds 5000 token threshold. Bypassing Groq to eliminate 413 TPM latency.`);
     providerOrder = providerOrder.filter(p => p !== 'groq');
   }
 
@@ -836,12 +838,21 @@ export async function* streamModelResponse(
   }
 
   const preferredProvider: RealEloraLlmProvider = (rawProvider ? toRealProvider(rawProvider) : undefined) || 'gemini';
-  const candidates: RealEloraLlmProvider[] = [preferredProvider, 'gemini', 'openrouter', 'openai', 'groq'];
-  let providerOrder: RealEloraLlmProvider[] = Array.from(new Set<RealEloraLlmProvider>(candidates)).filter(
-    (p): p is RealEloraLlmProvider => !!resolveApiKey(p),
-  );
+  const totalChars = optimizedMessages.reduce((acc, m) => acc + (m.content?.length || 0), 0);
+  const estimatedTokens = Math.ceil(totalChars / 4);
 
-  if (isGroqInCooldown()) {
+  let candidates: RealEloraLlmProvider[];
+  if (estimatedTokens <= 5000) {
+    candidates = ['groq', preferredProvider, 'gemini', 'openrouter', 'openai', 'cerebras'];
+  } else {
+    console.info(`[elora-llm-client] Pre-flight token check (stream): ${estimatedTokens} estimated tokens exceeds 5000 token threshold. Bypassing Groq to eliminate 413 TPM latency.`);
+    candidates = [preferredProvider, 'gemini', 'openrouter', 'openai', 'cerebras'];
+  }
+
+  let providerOrder: RealEloraLlmProvider[] = Array.from(new Set<RealEloraLlmProvider>(candidates)).filter(
+    (p): p is RealEloraLlmProvider => !!resolveApiKey(p) && (p !== 'groq' || !isGroqInCooldown()),
+  );
+  if (estimatedTokens > 5000) {
     providerOrder = providerOrder.filter(p => p !== 'groq');
   }
 

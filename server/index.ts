@@ -39,6 +39,7 @@ import notificationsRoutes from './routes/notifications.routes.js';
 import userRoutes from './routes/user.routes.js';
 
 import eloraRoutes from './routes/elora.routes.js';
+import mcpRoutes from './routes/mcp.routes.js';
 import geminiRoutes from './routes/geminiRoutes.js';
 import remediationRoutes from './routes/remediation.routes.js';
 import authRoutes from './routes/auth.routes.js';
@@ -116,7 +117,7 @@ app.use(cors({
         callback(new Error(`CORS blocked: ${origin}`));
     },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Mcp-Method', 'mcp-method', 'x-mcp-method', 'X-Mcp-Method'],
     credentials: true,
 }));
 
@@ -142,6 +143,7 @@ app.use('/api/student', studentsRoutes);
 app.use('/api/parent', parentsRoutes);
 app.use('/api/ai', aiRateLimiter, aiRoutes);
 app.use('/api/llm', aiRateLimiter, llmRoutes);
+app.use('/api/mcp', mcpRoutes);
 app.use('/api/copilot', copilotFeedbackRoutes);
 app.use('/api/internal/copilot', copilotInsightsRoutes);
 app.use('/api/ml/feedback', mlFeedbackRoutes);

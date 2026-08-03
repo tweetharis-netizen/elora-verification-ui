@@ -25,7 +25,7 @@ export async function generateDailySynthesis(studentId: string): Promise<any[]> 
                 ) as any[];
 
         const postsList = await db.all(
-                    `SELECT id, title, content, author, created_at FROM classroom_posts WHERE class_id = ? ORDER BY created_at DESC LIMIT 5`,
+                    `SELECT id, title, COALESCE(content, '') AS content, COALESCE(author, 'Teacher') AS author, created_at FROM classroom_posts WHERE class_id = ? ORDER BY created_at DESC LIMIT 5`,
                     classId
                 ) as any[];
 

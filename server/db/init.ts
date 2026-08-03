@@ -30,6 +30,7 @@ export const initDb = async () => {
             CREATE TABLE IF NOT EXISTS submissions (
                 id TEXT PRIMARY KEY,
                 assignment_id TEXT NOT NULL,
+                class_id TEXT,
                 student_id TEXT NOT NULL,
                 content TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'draft',
@@ -41,6 +42,12 @@ export const initDb = async () => {
                 FOREIGN KEY (assignment_id) REFERENCES assignments(id)
             );
         `);
+
+        try {
+            await db.exec(`ALTER TABLE submissions ADD COLUMN class_id TEXT;`);
+        } catch (e) {
+            // Column already exists
+        }
 
         // Create evaluations table
         await db.exec(`

@@ -13,20 +13,26 @@ export interface SearchResult {
 export async function performHybridSearch(
   queryText: string,
   queryEmbedding: number[],
-  matchCount = 10
+  matchCount = 10,
+  classId?: string
 ): Promise<SearchResult[]> {
-  try {
-    // Attempt the new Hybrid Search (pgvector + full-text RRF)
-    const { data: hybridData, error: hybridError } = await supabase.rpc('hybrid_search', {
-      query_text: queryText,
-      query_embedding: queryEmbedding,
-      match_count: matchCount,
-      full_text_weight: 1.0,
-      semantic_weight: 1.0,
-      rrf_k: 60
-    });
+  const rpcParams: Record<string, any> = {
+    query_text: queryText,
+    query_embedding: queryEmbedding,
+    match_count: matchCount,
+    full_text_weight: 1.0,
+    semantic_weight: 1.0,
+    rrf_k: 60,
+  };
+  if (classId) {
+    rpcParams.filter_class_id = classId;
+  }
 
-    if (!hybridError && hybridData) {
+  try {
+    // Attempt the Hybrid Search (pgvector + full-text RRF)
+    const { data: hybridData, error: hybridError } = await supabase.rpc('hybrid_search', rpcParams);
+
+    if (!hybridError && hybridData && Array.isArray(hybridData)) {
       return hybridData as SearchResult[];
     }
 
@@ -37,17 +43,22 @@ export async function performHybridSearch(
 
   // Fallback: Standard Semantic Vector Search
   try {
-    const { data: semanticData, error: semanticError } = await supabase.rpc('match_documents', {
+    const semanticParams: Record<string, any> = {
       query_embedding: queryEmbedding,
-      match_count: matchCount
-    });
+      match_count: matchCount,
+    };
+    if (classId) {
+      semanticParams.filter_class_id = classId;
+    }
+
+    const { data: semanticData, error: semanticError } = await supabase.rpc('match_documents', semanticParams);
 
     if (semanticError) {
       console.error('[hybridSearch] Fallback semantic search also failed:', semanticError);
       return [];
     }
 
-    return semanticData as SearchResult[] || [];
+    return (semanticData as SearchResult[]) || [];
   } catch (err) {
     console.error('[hybridSearch] Exception during fallback semantic search.', err);
     return [];

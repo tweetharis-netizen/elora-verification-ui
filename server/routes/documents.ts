@@ -16,12 +16,12 @@ router.post('/upload', upload.single('file'), async (req, res) => {
     const pdf = await getDocumentProxy(buffer);
     const { text } = await extractText(pdf, { mergePages: true });
     
-    // Insert into class_knowledge
     try {
+      const targetClassId = req.body.classId || req.body.class_id || 'general';
       const insertStmt = db.prepare(
         'INSERT INTO class_knowledge (id, class_id, file_name, extracted_text) VALUES (?, ?, ?, ?)'
       );
-      insertStmt.run(uuidv4(), req.body.classId || 'general', req.file.originalname, text);
+      insertStmt.run(uuidv4(), targetClassId, req.file.originalname, text);
     } catch (saveErr) {
       console.error('Failed to save to class_knowledge:', saveErr);
     }

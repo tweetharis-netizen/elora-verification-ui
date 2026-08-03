@@ -432,23 +432,33 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
           );
         `;
 
-        // Defensive column migrations for dual-column compatibility
+        // Defensive column migrations for dual-column and class_id compatibility
         try {
+          await sql`ALTER TABLE materials ADD COLUMN IF NOT EXISTS class_id TEXT;`;
           await sql`ALTER TABLE materials ADD COLUMN IF NOT EXISTS file_name TEXT;`;
           await sql`ALTER TABLE materials ADD COLUMN IF NOT EXISTS filename TEXT;`;
+          await sql`ALTER TABLE document_embeddings ADD COLUMN IF NOT EXISTS class_id TEXT;`;
           await sql`ALTER TABLE document_embeddings ADD COLUMN IF NOT EXISTS file_name TEXT;`;
           await sql`ALTER TABLE document_embeddings ADD COLUMN IF NOT EXISTS filename TEXT;`;
+          await sql`ALTER TABLE class_knowledge ADD COLUMN IF NOT EXISTS class_id TEXT;`;
           await sql`ALTER TABLE class_knowledge ADD COLUMN IF NOT EXISTS file_name TEXT;`;
           await sql`ALTER TABLE class_knowledge ADD COLUMN IF NOT EXISTS filename TEXT;`;
           await sql`ALTER TABLE class_knowledge ADD COLUMN IF NOT EXISTS extracted_text TEXT;`;
           await sql`ALTER TABLE class_knowledge ADD COLUMN IF NOT EXISTS content TEXT;`;
+          await sql`ALTER TABLE submissions ADD COLUMN IF NOT EXISTS class_id TEXT;`;
+          await sql`ALTER TABLE assignment_attachments ADD COLUMN IF NOT EXISTS class_id TEXT;`;
           await sql`ALTER TABLE assignment_attachments ADD COLUMN IF NOT EXISTS file_name TEXT;`;
           await sql`ALTER TABLE assignment_attachments ADD COLUMN IF NOT EXISTS filename TEXT;`;
+          await sql`ALTER TABLE daily_synthesis ADD COLUMN IF NOT EXISTS class_id TEXT;`;
+          await sql`ALTER TABLE assessment_submissions ADD COLUMN IF NOT EXISTS class_id TEXT;`;
+          await sql`ALTER TABLE classroom_posts ADD COLUMN IF NOT EXISTS class_id TEXT;`;
+          await sql`ALTER TABLE assignments ADD COLUMN IF NOT EXISTS class_id TEXT;`;
+          await sql`ALTER TABLE game_sessions ADD COLUMN IF NOT EXISTS class_id TEXT;`;
         } catch (colErr) {
           // Ignore if SQLite/Postgres dialect already contains columns or handles differently
         }
 
-        console.log('✅ DB Schema verified: document_embeddings & class_knowledge tables ready with defensive file columns.');
+        console.log('✅ DB Schema verified: document_embeddings & class_knowledge tables ready with defensive file and class_id columns.');
         
         // Ensure access codes are sanitized
         const badRows = await sql`SELECT id FROM classes WHERE access_code IS NULL OR trim(access_code) = ''`;

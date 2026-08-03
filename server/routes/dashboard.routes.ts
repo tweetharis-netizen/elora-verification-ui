@@ -50,32 +50,49 @@ router.get('/teacher-metrics', requireAuth, requireRole('teacher'), async (req: 
         const supportInitials = Array.from(uniqueStudentAlerts).slice(0, 3).map(id => 'ST');
 
         // 3. Query pending grading (submissions with status 'pending')
-        const { data: pendingData, error: pendingError } = await supabase
-            .from('submissions')
-            .select('id')
-            .in('class_id', classIds)
-            .eq('status', 'pending');
+        let pendingData: any[] = [];
+        try {
+            const res = await supabase
+                .from('submissions')
+                .select('id')
+                .in('class_id', classIds)
+                .eq('status', 'pending');
+            if (!res.error && res.data) pendingData = res.data;
+        } catch (e) {
+            console.warn('[dashboard] Failed to query pending submissions by class_id:', e);
+        }
             
-        const pendingGrading = pendingData?.length || 0;
+        const pendingGrading = pendingData.length;
 
         // 4. Query total active students
-        const { data: studentsData, error: studentsError } = await supabase
-            .from('enrollments')
-            .select('student_id')
-            .in('class_id', classIds);
+        let studentsData: any[] = [];
+        try {
+            const res = await supabase
+                .from('enrollments')
+                .select('student_id')
+                .in('class_id', classIds);
+            if (!res.error && res.data) studentsData = res.data;
+        } catch (e) {
+            console.warn('[dashboard] Failed to query enrollments by class_id:', e);
+        }
             
-        const activeStudents = new Set(studentsData?.map(s => s.student_id)).size;
+        const activeStudents = new Set(studentsData.map(s => s.student_id)).size;
 
         // 5. Calculate average score and top struggle topic
-        // We'll average all graded submissions
-        const { data: gradedData, error: gradedError } = await supabase
-            .from('submissions')
-            .select('score')
-            .in('class_id', classIds)
-            .not('score', 'is', null);
+        let gradedData: any[] = [];
+        try {
+            const res = await supabase
+                .from('submissions')
+                .select('score')
+                .in('class_id', classIds)
+                .not('score', 'is', null);
+            if (!res.error && res.data) gradedData = res.data;
+        } catch (e) {
+            console.warn('[dashboard] Failed to query graded submissions by class_id:', e);
+        }
 
         let averageScore = 0;
-        if (gradedData && gradedData.length > 0) {
+        if (gradedData.length > 0) {
             const sum = gradedData.reduce((acc, curr) => acc + (curr.score || 0), 0);
             averageScore = Math.round(sum / gradedData.length);
         }

@@ -382,6 +382,7 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
             content TEXT NOT NULL,
             topic TEXT NOT NULL,
             file_name TEXT,
+            filename TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
           );
         `;
@@ -414,6 +415,7 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
             id TEXT PRIMARY KEY,
             class_id TEXT,
             file_name TEXT,
+            filename TEXT,
             chunk_text TEXT,
             embedding TEXT
           );
@@ -423,13 +425,28 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
           CREATE TABLE IF NOT EXISTS class_knowledge (
             id TEXT PRIMARY KEY,
             class_id TEXT NOT NULL,
-            file_name TEXT NOT NULL,
+            file_name TEXT,
+            filename TEXT,
             extracted_text TEXT NOT NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
           );
         `;
 
-        console.log('✅ DB Schema verified: document_embeddings & class_knowledge tables ready.');
+        // Defensive column migrations for dual-column compatibility
+        try {
+          await sql`ALTER TABLE materials ADD COLUMN IF NOT EXISTS file_name TEXT;`;
+          await sql`ALTER TABLE materials ADD COLUMN IF NOT EXISTS filename TEXT;`;
+          await sql`ALTER TABLE document_embeddings ADD COLUMN IF NOT EXISTS file_name TEXT;`;
+          await sql`ALTER TABLE document_embeddings ADD COLUMN IF NOT EXISTS filename TEXT;`;
+          await sql`ALTER TABLE class_knowledge ADD COLUMN IF NOT EXISTS file_name TEXT;`;
+          await sql`ALTER TABLE class_knowledge ADD COLUMN IF NOT EXISTS filename TEXT;`;
+          await sql`ALTER TABLE assignment_attachments ADD COLUMN IF NOT EXISTS file_name TEXT;`;
+          await sql`ALTER TABLE assignment_attachments ADD COLUMN IF NOT EXISTS filename TEXT;`;
+        } catch (colErr) {
+          // Ignore if SQLite/Postgres dialect already contains columns or handles differently
+        }
+
+        console.log('✅ DB Schema verified: document_embeddings & class_knowledge tables ready with defensive file columns.');
         
         // Ensure access codes are sanitized
         const badRows = await sql`SELECT id FROM classes WHERE access_code IS NULL OR trim(access_code) = ''`;

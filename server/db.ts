@@ -655,6 +655,7 @@ export interface Material {
     content: string;
     topic: string;
     file_name?: string;
+    filename?: string;
     createdAt: string;
 }
 

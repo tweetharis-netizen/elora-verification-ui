@@ -77,7 +77,7 @@ export async function fetch_lesson_materials(studentId: string, classId: string,
     }
     return mats;
   } else {
-    let sql = `SELECT * FROM materials WHERE class_id = ?`;
+    let sql = `SELECT id, class_id, title, content, topic, COALESCE(file_name, filename, 'Untitled') AS filename, COALESCE(filename, file_name, 'Untitled') AS file_name, created_at FROM materials WHERE class_id = ?`;
     const params: any[] = [targetClassId];
     if (topic) {
       sql += ` AND (topic LIKE ? OR title LIKE ? OR content LIKE ?)`;

@@ -20,7 +20,7 @@ export async function generateDailySynthesis(studentId: string): Promise<any[]> 
 
         // 2. Fetch materials and posts
         const materialsList = await db.all(
-                    `SELECT id, title, content, topic, created_at FROM materials WHERE class_id = ? ORDER BY created_at DESC LIMIT 5`,
+                    `SELECT id, title, content, topic, COALESCE(file_name, filename, 'Untitled') AS filename, COALESCE(filename, file_name, 'Untitled') AS file_name, created_at FROM materials WHERE class_id = ? ORDER BY created_at DESC LIMIT 5`,
                     classId
                 ) as any[];
 

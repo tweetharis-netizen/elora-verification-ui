@@ -416,15 +416,15 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
 
     let documentContext = "";
     try {
-      const docs = db.prepare('SELECT file_name, extracted_text FROM class_knowledge WHERE class_id = ?').all(classId || 'general') as Array<{ file_name: string, extracted_text: string }>;
+      const docs = db.prepare("SELECT COALESCE(file_name, filename, 'Untitled') AS filename, COALESCE(filename, file_name, 'Untitled') AS file_name, extracted_text FROM class_knowledge WHERE class_id = ?").all(classId || 'general') as Array<{ file_name?: string, filename?: string, extracted_text: string }>;
       if (docs && docs.length > 0) {
         if (role === 'student') {
           documentContext = "\n\n<KNOWLEDGE_BASE>\nThe following syllabus and course materials have been provided by the teacher for this class. Rely strictly on these documents to answer the student's questions regarding class rules, schedules, and materials:\n" +
-            docs.map(d => `--- DOCUMENT: ${d.file_name} ---\n${d.extracted_text.slice(0, 15000)}`).join('\n\n') +
+            docs.map(d => `--- DOCUMENT: ${d.file_name || d.filename || 'Untitled'} ---\n${d.extracted_text.slice(0, 15000)}`).join('\n\n') +
             "\n</KNOWLEDGE_BASE>";
         } else {
           documentContext = "\n\n<KNOWLEDGE_BASE>\nThe following uploaded syllabus/documents are available for this class:\n" +
-            docs.map(d => `--- DOCUMENT: ${d.file_name} ---\n${d.extracted_text.slice(0, 15000)}`).join('\n\n') +
+            docs.map(d => `--- DOCUMENT: ${d.file_name || d.filename || 'Untitled'} ---\n${d.extracted_text.slice(0, 15000)}`).join('\n\n') +
             "\n</KNOWLEDGE_BASE>";
         }
       }

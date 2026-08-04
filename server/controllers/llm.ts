@@ -436,13 +436,21 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       console.warn('[llm-route] Knowledge base context injection skipped:', err);
     }
 
+    // ── Context Hierarchy: Priority Weighting for Active Screen Context ─────
+    let systemContextPriorityBlock = "";
+    const activeUserMsgObj = sanitizedMessages.filter(m => m.role === 'user').pop();
+    const systemContextMatch = activeUserMsgObj?.content.match(/^\[System Context: (.*?)\]/i);
+    if (systemContextMatch) {
+      systemContextPriorityBlock = `\n\n[IMMEDIATE ACTIVE SCREEN CONTEXT (HIGHEST PRIORITY)]: The user is currently looking at "${systemContextMatch[1]}". You MUST prioritize this active view context above older global chat history turns when formulating your response.`;
+    }
+
     const personaPrefix = compileSystemPrompt({
       role: role as 'teacher' | 'student' | 'admin' | 'parent',
       userDisplayName: req.user?.name ?? 'User',
       subjectContext: typeof normalizedContext?.subjectContext === 'string'
         ? normalizedContext.subjectContext
         : undefined,
-    }) + stateAwareness + documentContext;
+    }) + stateAwareness + documentContext + systemContextPriorityBlock;
     
     let knowledgeContext = "";
     try {
@@ -454,9 +462,23 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       console.warn('[llm-route] Failed to fetch knowledge graph:', e);
     }
 
+    // ── Token Sliding Window: Prune oldest history first while preserving screen context & active prompt
+    let prunedMessages = [...sanitizedMessages];
+    const MAX_HISTORY_PAYLOAD_CHARS = 12000;
+    let totalPayloadChars = prunedMessages.reduce((sum, m) => sum + m.content.length, 0);
+
+    if (totalPayloadChars > MAX_HISTORY_PAYLOAD_CHARS && prunedMessages.length > 2) {
+      const activeUserTurn = prunedMessages.pop()!;
+      while (prunedMessages.length > 1 && totalPayloadChars > MAX_HISTORY_PAYLOAD_CHARS) {
+        const dropped = prunedMessages.shift();
+        if (dropped) totalPayloadChars -= dropped.content.length;
+      }
+      prunedMessages.push(activeUserTurn);
+    }
+
     const messagesWithPersona: LLMMessage[] = [
       { role: 'system', content: personaPrefix + knowledgeContext },
-      ...sanitizedMessages,
+      ...prunedMessages,
     ];
 
     let finalUseCase = rawUseCase as UseCase;

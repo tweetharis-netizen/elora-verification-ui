@@ -1,5 +1,6 @@
 import { getAuthHeaders, API_BASE } from '../../services/dataService';
 import { DEFAULT_LLM_TIMEOUT_MS, ARTIFACT_CANVAS_TIMEOUT_MS } from '../llm/config.js';
+import { getActiveContextString } from '../../hooks/useActiveContext';
 import type {
   CopilotFeedbackPayload,
   CopilotFeedbackRating,
@@ -8,6 +9,11 @@ import type {
   UseCase,
   UserRole,
 } from '../llm/types';
+
+export function stripSystemContext(text: string): string {
+  if (!text) return '';
+  return text.replace(/^\[System Context:[\s\S]*?\]\s*\n*/i, '');
+}
 
 export async function callEloraCopilot(params: {
   role: UserRole;
@@ -49,10 +55,27 @@ export async function callEloraCopilot(params: {
 
   const { onChunk, onTelemetry, messages, ...restParams } = params;
 
+  // Intercept payload: prepends silent system context tag to active user message
+  let activeContext = params.context?.activeContext;
+  if (!activeContext && typeof window !== 'undefined') {
+    activeContext = getActiveContextString();
+  }
+
+  const formattedMessages = messages.map((msg, index) => {
+    if (index === messages.length - 1 && msg.role === 'user' && !msg.content.startsWith('[System Context:')) {
+      const contextPrefix = activeContext ? `[System Context: User is currently on ${activeContext}]\n\n` : '';
+      return {
+        ...msg,
+        content: `${contextPrefix}${msg.content}`
+      };
+    }
+    return msg;
+  });
+
   const MAX_HISTORY = 10;
-  const payloadMessages = messages.length > MAX_HISTORY 
-    ? [messages[0], ...messages.slice(-(MAX_HISTORY - 1))] 
-    : messages;
+  const payloadMessages = formattedMessages.length > MAX_HISTORY 
+    ? [formattedMessages[0], ...formattedMessages.slice(-(MAX_HISTORY - 1))] 
+    : formattedMessages;
 
   const FAILSAFE_TIMEOUT_MS = 90000;
   const controller = new AbortController();

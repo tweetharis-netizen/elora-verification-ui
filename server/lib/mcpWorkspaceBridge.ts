@@ -7,13 +7,17 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 let workspaceClient: Client | null = null;
 let workspaceTools: any[] = [];
 
+let initPromise: Promise<void> | null = null;
+
 export async function initWorkspaceClient() {
   if (workspaceClient) {
     return { client: workspaceClient, tools: workspaceTools };
   }
 
-  try {
-    const tmpDir = os.tmpdir();
+  if (!initPromise) {
+    initPromise = (async () => {
+      try {
+        const tmpDir = os.tmpdir();
     
     // Create gcp-oauth.keys.json
     const oauthKeysPath = path.join(tmpDir, 'gcp-oauth.keys.json');
@@ -69,11 +73,15 @@ export async function initWorkspaceClient() {
       },
     }));
 
-    return { client: workspaceClient, tools: workspaceTools };
-  } catch (err) {
-    console.error('[mcpWorkspaceBridge] Error initializing Google Workspace MCP client', err);
-    return { client: null, tools: [] };
+      } catch (err) {
+        console.error('[mcpWorkspaceBridge] Error initializing Google Workspace MCP client', err);
+        workspaceClient = null;
+        workspaceTools = [];
+      }
+    })();
   }
+
+  return { client: workspaceClient, tools: workspaceTools };
 }
 
 export async function handleWorkspaceToolCall(functionName: string, argsStr: string): Promise<string> {

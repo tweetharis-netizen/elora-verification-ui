@@ -190,6 +190,10 @@ export async function callEloraCopilot(params: {
             const dataStr = trimmed.slice(6).trim();
             
             if (dataStr === '[DONE]') {
+              if (buffer.trim().length > 0 && !buffer.startsWith('data: ')) {
+                accumulatedText += buffer;
+                buffer = '';
+              }
               flushChunk(accumulatedText, true);
               if (params.onComplete) {
                 params.onComplete(accumulatedText);
@@ -222,6 +226,11 @@ export async function callEloraCopilot(params: {
           }
 
           if (done) break;
+        }
+        
+        if (buffer.trim().length > 0) {
+          accumulatedText += buffer.replace(/^data:\s*/, '').replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();
+          buffer = '';
         }
         
         flushChunk(accumulatedText, true);

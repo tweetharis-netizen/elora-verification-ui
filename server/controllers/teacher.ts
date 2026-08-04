@@ -2,6 +2,7 @@ import { Response, Request } from 'express';
 import { randomUUID } from 'crypto';
 import { db as mockDb } from '../db.js';
 import { db, DEMO_USER_IDS } from '../database.js';
+import { supabase } from '../supabase.js';
 import { AuthRequest } from '../middleware/auth.js';
 
 export const getTeacherStats = async (req: AuthRequest, res: Response) => {
@@ -569,10 +570,36 @@ export const listTeacherCopilotMessages = async (req: AuthRequest, res: Response
             return res.json([]);
         }
 
-        const rows = await db.all(
-                    `SELECT * FROM teacher_conversation_messages WHERE conversation_id = ? ORDER BY created_at ASC`,
-                    conversation.id
-                ) as TeacherConversationMessageRow[];
+        let rows: TeacherConversationMessageRow[] = [];
+        
+        try {
+            const { data, error } = await supabase.from('messages')
+                .select('*')
+                .eq('conversation_id', conversation.id)
+                .order('created_at', { ascending: true });
+                
+            if (error) throw error;
+            
+            if (data && data.length > 0) {
+                rows = data.map(m => ({
+                    id: m.id,
+                    conversation_id: m.conversation_id,
+                    role: m.role,
+                    content: m.content,
+                    intent: m.intent,
+                    source: m.source,
+                    metadata_json: m.metadata ? (typeof m.metadata === 'string' ? m.metadata : JSON.stringify(m.metadata)) : null,
+                    created_at: m.created_at
+                }));
+            } else {
+                throw new Error("No data from Supabase, falling back to SQLite");
+            }
+        } catch (err) {
+            rows = await db.all(
+                `SELECT * FROM teacher_conversation_messages WHERE conversation_id = ? ORDER BY created_at ASC`,
+                conversation.id
+            ) as TeacherConversationMessageRow[];
+        }
 
         res.json(rows.map(toMessageDto));
     } catch (error) {
@@ -612,6 +639,19 @@ export const appendTeacherCopilotMessage = async (req: AuthRequest, res: Respons
                 now,
                 now
             );
+
+            try {
+                const { error } = await supabase.from('conversations').upsert({
+                    id: targetConvId,
+                    teacher_id: teacherId,
+                    title: initialTitle,
+                    created_at: now,
+                    updated_at: now
+                });
+                if (error) console.warn('[Supabase Sync Error] conversations:', error.message);
+            } catch (err) {
+                // Ignore sync errors to prevent failing the main request
+            }
         }
 
         const id = createId('tcm');
@@ -636,6 +676,22 @@ export const appendTeacherCopilotMessage = async (req: AuthRequest, res: Respons
             now,
             targetConvId
         );
+
+        try {
+            const { error } = await supabase.from('messages').insert({
+                id,
+                conversation_id: targetConvId,
+                role,
+                content: typeof content === 'string' ? content : String(content),
+                intent: intent ?? null,
+                source: source ?? null,
+                metadata: metadataJson ? JSON.parse(metadataJson) : null,
+                created_at: now
+            });
+            if (error) console.warn('[Supabase Sync Error] messages:', error.message);
+        } catch (err) {
+            // Ignore sync errors
+        }
 
         const created = await db.get(`SELECT * FROM teacher_conversation_messages WHERE id = ?`, id) as TeacherConversationMessageRow;
         res.status(201).json(toMessageDto(created));

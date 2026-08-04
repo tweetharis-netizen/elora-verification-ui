@@ -1,4 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
+import { supabase } from '../supabase';
 
 export interface CachedTurn {
   id: string;
@@ -31,9 +32,17 @@ export function getCacheKey(
   return `${userId || 'global'}:${activeContext || 'global'}:${classId || 'global'}:${queryText.toLowerCase().trim()}`;
 }
 
-// In-memory semantic vector cache store
-const cacheStore: CachedTurn[] = [];
-const MAX_CACHE_SIZE = 250;
+// Context normalization helper
+export function normalizeContextType(rawContext: string): string {
+  if (!rawContext) return 'GLOBAL_DASHBOARD';
+  const lower = rawContext.toLowerCase();
+  if (lower.includes('assignment') || lower.includes('quiz') || lower.includes('lab')) return 'ASSIGNMENT_VIEW';
+  if (lower.includes('class') || lower.includes('gradebook')) return 'CLASS_VIEW';
+  if (lower.includes('copilot') || lower.includes('workspace')) return 'COPILOT_STUDIO';
+  if (lower.includes('dashboard') || lower.includes('global')) return 'GLOBAL_DASHBOARD';
+  return 'GLOBAL_DASHBOARD';
+}
+
 const COSINE_SIMILARITY_THRESHOLD = 0.95;
 
 /**
@@ -129,30 +138,30 @@ export async function checkSemanticCache(
     return { hit: false };
   }
 
-  for (const item of cacheStore) {
-    // 1. Strict Multi-Tenant Isolation: userId MUST match exactly
-    if (item.userId !== userId) {
-      continue;
+  const normalizedContext = normalizeContextType(activeContext);
+
+  try {
+    const { data, error } = await supabase.rpc('match_semantic_cache', {
+      query_embedding: queryVector,
+      match_threshold: COSINE_SIMILARITY_THRESHOLD,
+      match_user_id: userId,
+      match_context_type: normalizedContext
+    });
+
+    if (error) {
+      console.warn('[SemanticCache] Supabase RPC error (falling back to cache miss):', error);
+      return { hit: false };
     }
 
-    // 2. Prevent Context Blindness: activeContext MUST match exactly
-    if (item.activeContext !== activeContext) {
-      continue;
-    }
-
-    // 3. Match useCase
-    if (item.useCase !== useCase) {
-      continue;
-    }
-
-    // 4. Semantic Similarity Check
-    const similarity = cosineSimilarity(queryVector, item.vector);
-    if (similarity >= COSINE_SIMILARITY_THRESHOLD) {
+    if (data && data.length > 0) {
+      const match = data[0];
       console.info(
-        `[SemanticCache] HIT (similarity: ${similarity.toFixed(4)}) for userId "${userId}" on context "${activeContext}": "${cleanPrompt.slice(0, 40)}..."`
+        `[SemanticCache] HIT (similarity: ${match.similarity?.toFixed(4)}) for userId "${userId}" on context "${normalizedContext}": "${cleanPrompt.slice(0, 40)}..."`
       );
-      return { hit: true, response: item.response };
+      return { hit: true, response: match.response_text };
     }
+  } catch (error) {
+    console.warn('[SemanticCache] Network/RPC error (falling back to cache miss):', error);
   }
 
   return { hit: false };
@@ -175,6 +184,7 @@ export async function setSemanticCache(
 
   const userId = userIdArg || 'global';
   const activeContext = activeContextArg || 'global';
+  const normalizedContext = normalizeContextType(activeContext);
 
   const vector = await computeEmbedding(cleanPrompt);
   if (!vector) {
@@ -182,25 +192,25 @@ export async function setSemanticCache(
     return;
   }
 
-  // Maintain sliding window cache size
-  if (cacheStore.length >= MAX_CACHE_SIZE) {
-    cacheStore.shift();
+  try {
+    const { error } = await supabase.from('semantic_cache').insert({
+      user_id: userId,
+      context_type: normalizedContext,
+      prompt_text: cleanPrompt,
+      prompt_embedding: vector,
+      response_text: responseText,
+    });
+
+    if (error) {
+      console.warn('[SemanticCache] Supabase insert error:', error);
+      return;
+    }
+
+    console.info(
+      `[SemanticCache] Cached entry to Supabase for userId "${userId}" on context "${normalizedContext}" [useCase: "${useCase}"]: "${cleanPrompt.slice(0, 40)}..."`
+    );
+  } catch (err) {
+    console.warn('[SemanticCache] Network/insert error:', err);
   }
-
-  cacheStore.push({
-    id: `cache_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-    useCase,
-    userId,
-    activeContext,
-    prompt: cleanPrompt,
-    cleanPrompt,
-    vector,
-    response: responseText,
-    timestamp: Date.now(),
-  });
-
-  console.info(
-    `[SemanticCache] Cached entry (size: ${cacheStore.length}) for userId "${userId}" on context "${activeContext}" [useCase: "${useCase}"]: "${cleanPrompt.slice(0, 40)}..."`
-  );
 }
 

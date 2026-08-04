@@ -47,9 +47,9 @@ export async function callGroq(args: ProviderCallArgs): Promise<LLMResponse> {
         role: message.role,
         content: message.content,
       })),
-      temperature: args.temperature,
+      temperature: args.temperature ?? 0.6,
       top_p: args.topP,
-      max_tokens: args.maxTokens,
+      max_tokens: Math.min(args.maxTokens ?? 1024, 1024),
       stream: isStreaming,
     }),
   });
@@ -69,9 +69,9 @@ export async function callGroq(args: ProviderCallArgs): Promise<LLMResponse> {
             role: message.role,
             content: message.content,
           })),
-          temperature: args.temperature,
+          temperature: args.temperature ?? 0.6,
           top_p: args.topP,
-          max_tokens: args.maxTokens,
+          max_tokens: Math.min(args.maxTokens ?? 1024, 1024),
           stream: isStreaming,
         }),
       });

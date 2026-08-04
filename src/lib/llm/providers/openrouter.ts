@@ -46,9 +46,9 @@ export async function callOpenRouter(args: ProviderCallArgs): Promise<LLMRespons
         role: message.role,
         content: message.content,
       })),
-      temperature: args.temperature,
+      temperature: args.temperature ?? 0.6,
       top_p: args.topP,
-      max_tokens: args.maxTokens,
+      max_tokens: Math.max(args.maxTokens ?? 4096, 4096),
     }),
   });
 

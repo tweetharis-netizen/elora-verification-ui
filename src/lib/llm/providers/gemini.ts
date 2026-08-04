@@ -127,9 +127,9 @@ export async function callGemini(args: ProviderCallArgs): Promise<LLMResponse> {
         }
       },
       generationConfig: {
-        temperature: args.temperature,
+        temperature: args.temperature ?? 0.6,
         topP: args.topP,
-        maxOutputTokens: args.maxTokens,
+        maxOutputTokens: Math.max(args.maxTokens ?? 4096, 4096),
         ...(args.thinkingBudget !== undefined && { 
           thinkingConfig: {
             thinkingBudget: args.thinkingBudget

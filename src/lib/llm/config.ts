@@ -28,14 +28,14 @@ export const USE_CASE_CONFIG: Record<UseCase, UseCaseConfig> = {
     provider: 'groq',
     model: 'llama-3.3-70b-versatile',
     maxTokens: 4096,
-    temperature: 0.5,
+    temperature: 0.6,
     topP: 0.85,
   },
   teacher_planning: {
     provider: 'gemini',
     model: 'gemini-2.5-flash',
     maxTokens: 4096,
-    temperature: 0.7,
+    temperature: 0.6,
     topP: 0.9,
   },
   teacher_unit_planner: {
@@ -56,7 +56,7 @@ export const USE_CASE_CONFIG: Record<UseCase, UseCaseConfig> = {
     provider: 'gemini',
     model: 'gemini-2.5-flash',
     maxTokens: 4096,
-    temperature: 0.7,
+    temperature: 0.6,
     topP: 0.9,
   },
   student_chat: {
@@ -84,14 +84,14 @@ export const USE_CASE_CONFIG: Record<UseCase, UseCaseConfig> = {
     provider: 'groq',
     model: 'llama-3.3-70b-versatile',
     maxTokens: 4096,
-    temperature: 0.5,
+    temperature: 0.6,
     topP: 0.85,
   },
   parent_support_mode: {
     provider: 'groq',
     model: 'llama-3.3-70b-versatile',
     maxTokens: 4096,
-    temperature: 0.5,
+    temperature: 0.6,
     topP: 0.85,
   },
   grading_feedback: {

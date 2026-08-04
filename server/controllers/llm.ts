@@ -12,6 +12,7 @@ import { getAiTelemetryStats } from '../llm/telemetry.js';
 import { getKnowledgeGraph } from '../services/memoryStore.js';
 import { memoryTools, handleMemoryToolCall } from '../lib/mcpMemoryBridge.js';
 import { initWorkspaceClient, handleWorkspaceToolCall } from '../lib/mcpWorkspaceBridge.js';
+import { checkSemanticCache, setSemanticCache } from '../services/cacheService.js';
 
 const USER_ROLES: UserRole[] = ['teacher', 'student', 'parent'];
 
@@ -361,6 +362,29 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       sanitizedMessages = messages;
     }
 
+    // ── Stage: Embedding-Based Semantic Cache Check (Cosine Similarity > 0.95) ──────
+    const rawLastUserPrompt = [...sanitizedMessages].reverse().find((m) => m.role === 'user')?.content ?? '';
+    const cleanUserPrompt = rawLastUserPrompt.replace(/^\[System Context:[\s\S]*?\]\s*\n*/gi, '').trim();
+
+    const cacheCheck = checkSemanticCache(rawUseCase, cleanUserPrompt);
+    if (cacheCheck.hit && cacheCheck.response) {
+      console.info(`[SemanticCache] Replaying cached response for useCase: ${rawUseCase}`);
+      if (isStream) {
+        res.write(`data: ${JSON.stringify({ chunk: cacheCheck.response, text: cacheCheck.response })}\n\n`);
+        res.write(`data: ${JSON.stringify({ final: true, reviewUsed: false, cognitive_telemetry: { semanticCacheHit: true } })}\n\n`);
+        res.write('data: [DONE]\n\n');
+        res.end();
+        return;
+      }
+
+      res.status(200).json({
+        content: cacheCheck.response,
+        reviewUsed: false,
+        cognitive_telemetry: { semanticCacheHit: true },
+      });
+      return;
+    }
+
     // ── Stage: Local Semantic Router ─────────────────────────────────────────
     // If useCase is explicitly passed in the request body or path (e.g. artifact_canvas, teacher_chat, assignment_studio),
     // DIRECTLY skip pre-flight classification/routing to eliminate rate-limit errors and delays.
@@ -515,6 +539,8 @@ Call this function whenever the user completes a task, updates their score, or f
     const { tools: workspaceTools } = await initWorkspaceClient();
     const combinedTools = [...memoryTools, ...workspaceTools];
 
+    let generatedResponseText = '';
+
     const result = await llmRouter({
       role,
       useCase: finalUseCase,
@@ -528,12 +554,18 @@ Call this function whenever the user completes a task, updates their score, or f
       thinkingBudget: optimalModelConfig.thinkingBudget,
       onChunk: isStream ? (chunk: string) => {
         streamStarted = true;
+        generatedResponseText += chunk;
         res.write(`data: ${JSON.stringify({ chunk, text: chunk })}\n\n`);
         if (typeof (res as any).flush === 'function') {
           (res as any).flush();
         }
       } : undefined,
     });
+
+    const finalCachedText = generatedResponseText || result.content;
+    if (cleanUserPrompt && finalCachedText) {
+      setSemanticCache(rawUseCase, cleanUserPrompt, finalCachedText);
+    }
 
     if (result.toolCalls && result.toolCalls.length > 0) {
       Promise.all(result.toolCalls.map(async (tc: any) => {

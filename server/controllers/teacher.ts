@@ -682,6 +682,8 @@ export const appendTeacherCopilotMessage = async (req: AuthRequest, res: Respons
 
         const id = createId('tcm');
         const metadataJson = metadata ? JSON.stringify(metadata) : null;
+        const rawContentStr = typeof content === 'string' ? content : String(content ?? '');
+        const cleanDbContent = rawContentStr.replace(/^\[System Context:[\s\S]*?\]\s*\n*/gi, '').trim();
 
         await db.run(
             `INSERT INTO teacher_conversation_messages (id, conversation_id, role, content, intent, source, metadata_json, created_at)
@@ -689,7 +691,7 @@ export const appendTeacherCopilotMessage = async (req: AuthRequest, res: Respons
             id,
             targetConvId,
             role,
-            typeof content === 'string' ? content : String(content),
+            cleanDbContent,
             intent ?? null,
             source ?? null,
             metadataJson,
@@ -708,7 +710,7 @@ export const appendTeacherCopilotMessage = async (req: AuthRequest, res: Respons
                 id,
                 conversation_id: targetConvId,
                 role,
-                content: typeof content === 'string' ? content : String(content),
+                content: cleanDbContent,
                 intent: intent ?? null,
                 source: source ?? null,
                 metadata: metadataJson ? JSON.parse(metadataJson) : null,

@@ -114,6 +114,37 @@ export async function callEloraCopilot(params: {
       let accumulatedText = '';
       let buffer = '';
 
+      let lastRenderTime = 0;
+      let pendingAnimationFrame: any = null;
+      
+      const flushChunk = (text: string, force = false) => {
+        if (!params.onChunk) return;
+        if (force) {
+          if (pendingAnimationFrame !== null) {
+            typeof cancelAnimationFrame !== 'undefined' 
+              ? cancelAnimationFrame(pendingAnimationFrame) 
+              : clearTimeout(pendingAnimationFrame);
+            pendingAnimationFrame = null;
+          }
+          lastRenderTime = Date.now();
+          params.onChunk(text);
+          return;
+        }
+        
+        const now = Date.now();
+        if (now - lastRenderTime > 50) {
+          lastRenderTime = now;
+          params.onChunk(text);
+        } else if (pendingAnimationFrame === null) {
+          const scheduleFn = typeof requestAnimationFrame !== 'undefined' ? requestAnimationFrame : (cb: any) => setTimeout(cb, 50);
+          pendingAnimationFrame = scheduleFn(() => {
+            lastRenderTime = Date.now();
+            pendingAnimationFrame = null;
+            params.onChunk!(text);
+          });
+        }
+      };
+
       try {
         while (true) {
           let done: boolean = false;
@@ -127,9 +158,7 @@ export async function callEloraCopilot(params: {
             if (accumulatedText.trim().length > 0) {
               const errorMsg = "\n\n[Connection interrupted. Please try again.]";
               accumulatedText += errorMsg;
-              if (params.onChunk) {
-                params.onChunk(accumulatedText);
-              }
+              flushChunk(accumulatedText, true);
               if (params.onComplete) {
                 params.onComplete(accumulatedText);
               }
@@ -161,6 +190,7 @@ export async function callEloraCopilot(params: {
             const dataStr = trimmed.slice(6).trim();
             
             if (dataStr === '[DONE]') {
+              flushChunk(accumulatedText, true);
               if (params.onComplete) {
                 params.onComplete(accumulatedText);
               }
@@ -175,9 +205,7 @@ export async function callEloraCopilot(params: {
               
               if (textChunk && typeof textChunk === 'string') {
                 accumulatedText += textChunk;
-                if (params.onChunk) {
-                  params.onChunk(accumulatedText);
-                }
+                flushChunk(accumulatedText);
               }
 
               if (parsed.final && parsed.cognitive_telemetry && params.onTelemetry) {
@@ -188,9 +216,7 @@ export async function callEloraCopilot(params: {
               // do NOT blank the UI. Output the raw text as the primary response.
               if (cleanText && cleanText !== '[DONE]') {
                 accumulatedText += cleanText;
-                if (params.onChunk) {
-                  params.onChunk(accumulatedText);
-                }
+                flushChunk(accumulatedText);
               }
             }
           }
@@ -198,6 +224,7 @@ export async function callEloraCopilot(params: {
           if (done) break;
         }
         
+        flushChunk(accumulatedText, true);
         if (params.onComplete) {
           params.onComplete(accumulatedText);
         }
@@ -206,9 +233,7 @@ export async function callEloraCopilot(params: {
         if (accumulatedText.trim().length > 0) {
           const errorMsg = "\n\n[Connection interrupted. Please try again.]";
           accumulatedText += errorMsg;
-          if (params.onChunk) {
-            params.onChunk(accumulatedText);
-          }
+          flushChunk(accumulatedText, true);
           if (params.onComplete) {
             params.onComplete(accumulatedText);
           }

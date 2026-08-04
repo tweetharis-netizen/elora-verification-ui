@@ -337,6 +337,10 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
 
       // Fire a silent heartbeat to satisfy any network proxies
       res.write(': heartbeat\n\n');
+      
+      // Stream immediate visual status event to improve TTFT perception
+      res.write(`data: ${JSON.stringify({ type: "status", message: "Analyzing..." })}\n\n`);
+
       if (typeof (res as any).flush === 'function') (res as any).flush();
     }
 

@@ -298,7 +298,7 @@ const withTimeout = async (request: (signal: AbortSignal) => Promise<Response>):
 
 export function truncateConversationHistory(
   messages: Array<{ role: EloraMessageRole; content: string }>,
-  maxMessages = 5
+  maxMessages = 7
 ): Array<{ role: EloraMessageRole; content: string }> {
   const MAX_TOKENS = 4000; // Strict boundary to optimize TTFT
   const CHAR_PER_TOKEN = 4;
@@ -329,7 +329,12 @@ export function truncateConversationHistory(
 
   if (convMsgs.length === 0) return sysMsgs;
 
-  let recentMsgs = convMsgs.slice(-Math.min(maxMessages, 10)); // Ensure we don't grab too many
+  let recentMsgs = convMsgs.slice(-Math.min(maxMessages, 10)).map(m => {
+    let content = m.content;
+    // Strip stale metadata and oversized base64 strings from historical turns
+    content = content.replace(/data:[^;]+;base64,[a-zA-Z0-9+/]+={0,2}/g, '[BASE64_DATA_REDACTED]');
+    return { ...m, content };
+  }); // Ensure we don't grab too many
   let currentChars = sysMsgs.reduce((acc, m) => acc + (m.content?.length || 0), 0);
 
   // Drop older messages completely if they exceed the token boundaries
@@ -356,7 +361,7 @@ const trimMessagesForProvider = (
   provider: string,
   msgs: Array<{ role: EloraMessageRole; content: string }>
 ): Array<{ role: EloraMessageRole; content: string }> => {
-  return truncateConversationHistory(msgs, 5);
+  return truncateConversationHistory(msgs, 7);
 };
 
 const estimateTokenCount = (messages: Array<{ role: EloraMessageRole; content: string }>): number => {
@@ -605,7 +610,7 @@ export async function callModel(options: EloraLlmCallOptions): Promise<string> {
   let lastError: unknown;
   const startTime = Date.now();
 
-  options.messages = truncateConversationHistory(options.messages, 5);
+  options.messages = truncateConversationHistory(options.messages, 7);
 
   // Estimate input tokens (very rough approximation: 4 chars = 1 token)
   const inputChars = options.messages.reduce((acc, m) => acc + m.content.length, 0);

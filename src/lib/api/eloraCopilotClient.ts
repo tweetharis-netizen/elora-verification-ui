@@ -145,6 +145,24 @@ export async function callEloraCopilot(params: {
         }
       };
 
+      let hasFlushedFinal = false;
+
+      const flushFinalBuffer = () => {
+        if (hasFlushedFinal) return accumulatedText;
+        hasFlushedFinal = true;
+
+        if (buffer.trim().length > 0) {
+          accumulatedText += buffer.replace(/^data:\s*/, '').replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();
+          buffer = '';
+        }
+
+        flushChunk(accumulatedText, true);
+        if (params.onComplete) {
+          params.onComplete(accumulatedText);
+        }
+        return accumulatedText;
+      };
+
       try {
         while (true) {
           let done: boolean = false;
@@ -158,11 +176,7 @@ export async function callEloraCopilot(params: {
             if (accumulatedText.trim().length > 0) {
               const errorMsg = "\n\n[Connection interrupted. Please try again.]";
               accumulatedText += errorMsg;
-              flushChunk(accumulatedText, true);
-              if (params.onComplete) {
-                params.onComplete(accumulatedText);
-              }
-              return accumulatedText;
+              return flushFinalBuffer();
             }
             return "I'm having trouble connecting to the network. Please try again.";
           }
@@ -190,15 +204,7 @@ export async function callEloraCopilot(params: {
             const dataStr = trimmed.slice(6).trim();
             
             if (dataStr === '[DONE]') {
-              if (buffer.trim().length > 0 && !buffer.startsWith('data: ')) {
-                accumulatedText += buffer;
-                buffer = '';
-              }
-              flushChunk(accumulatedText, true);
-              if (params.onComplete) {
-                params.onComplete(accumulatedText);
-              }
-              return accumulatedText;
+              return flushFinalBuffer();
             }
 
             let cleanText = dataStr.replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();
@@ -228,25 +234,12 @@ export async function callEloraCopilot(params: {
           if (done) break;
         }
         
-        if (buffer.trim().length > 0) {
-          accumulatedText += buffer.replace(/^data:\s*/, '').replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();
-          buffer = '';
-        }
-        
-        flushChunk(accumulatedText, true);
-        if (params.onComplete) {
-          params.onComplete(accumulatedText);
-        }
-        return accumulatedText;
+        return flushFinalBuffer();
       } catch (streamErr: any) {
         if (accumulatedText.trim().length > 0) {
           const errorMsg = "\n\n[Connection interrupted. Please try again.]";
           accumulatedText += errorMsg;
-          flushChunk(accumulatedText, true);
-          if (params.onComplete) {
-            params.onComplete(accumulatedText);
-          }
-          return accumulatedText;
+          return flushFinalBuffer();
         }
         return "I'm having trouble connecting to the network. Please try again.";
       } finally {

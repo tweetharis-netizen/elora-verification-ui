@@ -391,6 +391,31 @@ export const listTeacherCopilotConversations = async (req: AuthRequest, res: Res
     const studentId = (req.query.studentId as string | undefined) ?? undefined;
 
     try {
+        try {
+            let query = supabase.from('conversations').select('*').eq('teacher_id', teacherId);
+            if (classId) query = query.eq('class_id', classId);
+            if (studentId) query = query.eq('student_id', studentId);
+            const { data, error } = await query.order('updated_at', { ascending: false });
+
+            if (error) throw error;
+            if (data && data.length > 0) {
+                const supabaseRows: TeacherConversationRow[] = data.map(c => ({
+                    id: c.id,
+                    teacher_id: c.teacher_id,
+                    class_id: c.class_id ?? null,
+                    student_id: c.student_id ?? null,
+                    title: c.title,
+                    is_pinned: c.is_pinned ? 1 : 0,
+                    created_at: c.created_at,
+                    updated_at: c.updated_at,
+                    last_message_at: c.last_message_at ?? null
+                }));
+                return res.json(supabaseRows.map(toConversationDto));
+            }
+        } catch (supabaseErr: any) {
+            console.warn('[Supabase Fallback] Warning: Conversations lookup failed, using local store:', supabaseErr?.message || supabaseErr);
+        }
+
         let sql = `SELECT * FROM teacher_conversations WHERE teacher_id = ?`;
         const params: any[] = [teacherId];
 
@@ -594,7 +619,8 @@ export const listTeacherCopilotMessages = async (req: AuthRequest, res: Response
             } else {
                 throw new Error("No data from Supabase, falling back to SQLite");
             }
-        } catch (err) {
+        } catch (err: any) {
+            console.warn('[Supabase Fallback] Warning: Messages lookup failed, using local store:', err?.message || err);
             rows = await db.all(
                 `SELECT * FROM teacher_conversation_messages WHERE conversation_id = ? ORDER BY created_at ASC`,
                 conversation.id

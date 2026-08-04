@@ -29,6 +29,15 @@ const formatJsonRpcError = (id: string | number | null, code: number, message: s
 });
 
 async function processMcpMethod(method: string, params: any, defaultUserId?: string) {
+  const { isInitialized } = await initWorkspaceClient();
+
+  if (!isInitialized) {
+    return {
+      status: 'initializing',
+      message: 'Workspace tools are initializing in the background. Please retry your request momentarily.',
+    };
+  }
+
   if (method === 'initialize') {
     return {
       protocolVersion: '2024-11-05',

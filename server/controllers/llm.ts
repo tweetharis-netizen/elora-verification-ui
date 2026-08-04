@@ -366,7 +366,14 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
     const rawLastUserPrompt = [...sanitizedMessages].reverse().find((m) => m.role === 'user')?.content ?? '';
     const cleanUserPrompt = rawLastUserPrompt.replace(/^\[System Context:[\s\S]*?\]\s*\n*/gi, '').trim();
 
-    const cacheCheck = checkSemanticCache(rawUseCase, cleanUserPrompt);
+    // Extract activeContext if embedded in prompt tag or passed in req.body.context
+    const contextMatch = rawLastUserPrompt.match(/^\[System Context:\s*(?:User is currently on\s*)?([\s\S]*?)\]/i);
+    const extractedContext = contextMatch ? contextMatch[1].trim() : undefined;
+    const activeContext = (typeof req.body?.context?.activeContext === 'string' && req.body.context.activeContext.trim().length > 0)
+      ? req.body.context.activeContext.trim()
+      : (extractedContext || 'global');
+
+    const cacheCheck = await checkSemanticCache(rawUseCase, cleanUserPrompt, resolvedUserId, activeContext);
     if (cacheCheck.hit && cacheCheck.response) {
       console.info(`[SemanticCache] Replaying cached response for useCase: ${rawUseCase}`);
       if (isStream) {
@@ -564,7 +571,7 @@ Call this function whenever the user completes a task, updates their score, or f
 
     const finalCachedText = generatedResponseText || result.content;
     if (cleanUserPrompt && finalCachedText) {
-      setSemanticCache(rawUseCase, cleanUserPrompt, finalCachedText);
+      await setSemanticCache(rawUseCase, cleanUserPrompt, finalCachedText, resolvedUserId, activeContext);
     }
 
     if (result.toolCalls && result.toolCalls.length > 0) {

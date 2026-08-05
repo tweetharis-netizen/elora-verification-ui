@@ -25,6 +25,8 @@ export const CopilotInputBar: React.FC<{
     containerClassName?: string;
     tier?: 'pulse' | 'prism';
     onTierChange?: (tier: 'pulse' | 'prism') => void;
+    /** Called when the user clicks Stop while the AI is streaming. */
+    onStop?: () => void;
 }> = React.memo(({ 
     initialValue = '',
     onSend,
@@ -41,6 +43,7 @@ export const CopilotInputBar: React.FC<{
     containerClassName,
     tier = 'pulse',
     onTierChange,
+    onStop,
 }) => {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -681,35 +684,48 @@ export const CopilotInputBar: React.FC<{
                         <Paperclip size={20} strokeWidth={2} />
                     </button>
 
-                    <button
-                        onClick={() => {
-                            if (isDemoLocked) {
-                                setShowAuthGate(true);
-                                return;
-                            }
-                            if ((value.trim() || files.length > 0 || attachedDoc) && !isThinking && !isUploading) {
-                                demoTelemetry?.incrementDemoMessageCount();
-                                const finalPayload = attachedFile ? `[Attached File: ${attachedFile.name}]\n${attachedFile.content}\n\n${value}` : value;
-                                onSend(finalPayload, taggedAssignment);
-                                setValue('');
-                                setTaggedAssignment(null);
-                                setAttachedDoc(null);
-                                setAttachedFile(null);
-                                setLocalError(null);
-                                if (textareaRef.current) textareaRef.current.style.height = '56px';
-                            }
-                        }}
-                        disabled={(!value.trim() && files.length === 0 && !attachedDoc) || isThinking || isUploading}
-                        aria-label="Send message"
-                        className={`w-10 h-10 flex items-center justify-center rounded-xl transition-all duration-300 shadow-sm ${
-                            (value.trim() || files.length > 0 || attachedDoc) && !isThinking && !isUploading
-                                ? `text-white shadow-lg active:scale-90`
-                                : 'bg-slate-50 text-slate-300'
-                        }`}
-                        style={(value.trim() || files.length > 0 || attachedDoc) && !isThinking && !isUploading ? { backgroundColor: themeColor } : {}}
-                    >
-                        <ArrowRight size={20} strokeWidth={2.5} />
-                    </button>
+                    {isThinking ? (
+                        <button
+                            type="button"
+                            onClick={() => onStop?.()}
+                            className="w-10 h-10 flex items-center justify-center rounded-xl bg-slate-900 hover:bg-slate-700 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 transition-all duration-200 shadow-sm active:scale-90 shrink-0"
+                            title="Stop generating"
+                            aria-label="Stop generating"
+                        >
+                            {/* Square stop icon */}
+                            <div className="w-3.5 h-3.5 bg-current rounded-[3px]" />
+                        </button>
+                    ) : (
+                        <button
+                            onClick={() => {
+                                if (isDemoLocked) {
+                                    setShowAuthGate(true);
+                                    return;
+                                }
+                                if ((value.trim() || files.length > 0 || attachedDoc) && !isThinking && !isUploading) {
+                                    demoTelemetry?.incrementDemoMessageCount();
+                                    const finalPayload = attachedFile ? `[Attached File: ${attachedFile.name}]\n${attachedFile.content}\n\n${value}` : value;
+                                    onSend(finalPayload, taggedAssignment);
+                                    setValue('');
+                                    setTaggedAssignment(null);
+                                    setAttachedDoc(null);
+                                    setAttachedFile(null);
+                                    setLocalError(null);
+                                    if (textareaRef.current) textareaRef.current.style.height = '56px';
+                                }
+                            }}
+                            disabled={(!value.trim() && files.length === 0 && !attachedDoc) || isThinking || isUploading}
+                            aria-label="Send message"
+                            className={`w-10 h-10 flex items-center justify-center rounded-xl transition-all duration-300 shadow-sm ${
+                                (value.trim() || files.length > 0 || attachedDoc) && !isThinking && !isUploading
+                                    ? `text-white shadow-lg active:scale-90`
+                                    : 'bg-slate-50 text-slate-300'
+                            }`}
+                            style={(value.trim() || files.length > 0 || attachedDoc) && !isThinking && !isUploading ? { backgroundColor: themeColor } : {}}
+                        >
+                            <ArrowRight size={20} strokeWidth={2.5} />
+                        </button>
+                    )}
                 </div>
 
                 <input 

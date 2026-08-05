@@ -1145,22 +1145,6 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                 <div className="shrink-0 border-t border-slate-200/80 dark:border-[var(--elora-border-subtle)] bg-white dark:bg-[var(--elora-surface-main)] px-6 py-4 z-10 transition-colors duration-500">
                                     <div className="max-w-3xl mx-auto space-y-4">
 
-                                        {/* Stop Generating button – shown only while the AI is streaming */}
-                                        {isThinking && (
-                                            <div className="flex justify-center">
-                                                <button
-                                                    onClick={() => {
-                                                        abortControllerRef.current?.abort();
-                                                        setIsThinking(false);
-                                                    }}
-                                                    className="flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-full border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:border-rose-400 hover:text-rose-600 dark:hover:text-rose-400 shadow-sm transition-all duration-200 active:scale-95"
-                                                >
-                                                    <span className="w-2 h-2 rounded-sm bg-slate-400 dark:bg-slate-500 inline-block" />
-                                                    Stop generating
-                                                </button>
-                                            </div>
-                                        )}
-
                                         <div className="flex-1">
                                             {isDemo && messages.filter(m => m.role === 'user').length >= 3 ? (
                                                 <div className="bg-white/95 backdrop-blur-md border border-slate-200 rounded-2xl p-6 text-center shadow-xl">
@@ -1198,6 +1182,10 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                                     onTierChange={setTier}
                                                     showPrivacyNote={false}
                                                     containerClassName="rounded-[32px]"
+                                                    onStop={() => {
+                                                        abortControllerRef.current?.abort();
+                                                        setIsThinking(false);
+                                                    }}
                                                 />
                                             )}
                                         </div>

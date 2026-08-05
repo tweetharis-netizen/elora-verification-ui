@@ -392,7 +392,7 @@ export const listTeacherCopilotConversations = async (req: AuthRequest, res: Res
 
     try {
         try {
-            let query = supabase.from('conversations').select('*').eq('teacher_id', teacherId);
+            let query = supabase.from('conversations').select('*').or(`teacher_id.eq.${teacherId},user_id.eq.${teacherId}`);
             if (classId) query = query.eq('class_id', classId);
             if (studentId) query = query.eq('student_id', studentId);
             const { data, error } = await query.order('updated_at', { ascending: false });
@@ -400,15 +400,14 @@ export const listTeacherCopilotConversations = async (req: AuthRequest, res: Res
             if (error) throw error;
             if (data && data.length > 0) {
                 const supabaseRows: TeacherConversationRow[] = data.map(c => ({
-                    id: c.id,
-                    teacher_id: c.teacher_id,
-                    class_id: c.class_id ?? null,
-                    student_id: c.student_id ?? null,
-                    title: c.title,
-                    is_pinned: c.is_pinned ? 1 : 0,
-                    created_at: c.created_at,
-                    updated_at: c.updated_at,
-                    last_message_at: c.last_message_at ?? null
+                    id: String(c.id),
+                    teacher_id: String(c.teacher_id || c.user_id || teacherId),
+                    class_id: c.class_id ? String(c.class_id) : null,
+                    student_id: c.student_id ? String(c.student_id) : null,
+                    title: c.title || 'New Conversation',
+                    created_at: c.created_at || new Date().toISOString(),
+                    updated_at: c.updated_at || new Date().toISOString(),
+                    last_message_at: c.last_message_at ? String(c.last_message_at) : null
                 }));
                 return res.json(supabaseRows.map(toConversationDto));
             }
@@ -600,21 +599,21 @@ export const listTeacherCopilotMessages = async (req: AuthRequest, res: Response
         try {
             const { data, error } = await supabase.from('messages')
                 .select('*')
-                .eq('conversation_id', conversation.id)
+                .eq('conversation_id', String(conversation.id))
                 .order('created_at', { ascending: true });
                 
             if (error) throw error;
             
             if (data && data.length > 0) {
                 rows = data.map(m => ({
-                    id: m.id,
-                    conversation_id: m.conversation_id,
-                    role: m.role,
-                    content: m.content,
-                    intent: m.intent,
-                    source: m.source,
+                    id: String(m.id),
+                    conversation_id: String(m.conversation_id),
+                    role: (['user', 'assistant', 'system'].includes(m.role) ? m.role : 'assistant') as CopilotRole,
+                    content: m.content || '',
+                    intent: m.intent ? String(m.intent) : null,
+                    source: m.source ? String(m.source) : null,
                     metadata_json: m.metadata ? (typeof m.metadata === 'string' ? m.metadata : JSON.stringify(m.metadata)) : null,
-                    created_at: m.created_at
+                    created_at: m.created_at || new Date().toISOString()
                 }));
             } else {
                 throw new Error("No data from Supabase, falling back to SQLite");

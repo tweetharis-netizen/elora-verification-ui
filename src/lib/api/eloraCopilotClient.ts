@@ -73,10 +73,13 @@ export async function callEloraCopilot(params: {
     return msg;
   });
 
-  const MAX_HISTORY = 10;
-  const payloadMessages = formattedMessages.length > MAX_HISTORY 
-    ? [formattedMessages[0], ...formattedMessages.slice(-(MAX_HISTORY - 1))] 
-    : formattedMessages;
+  // Sliding Context Window: Keep system prompt (if present) plus the most recent 12 messages (6 user turns, 6 AI turns)
+  const MAX_CONTEXT_MESSAGES = 12;
+  const hasSystemPrompt = formattedMessages[0]?.role === 'system';
+  const systemMessage = hasSystemPrompt ? [formattedMessages[0]] : [];
+  const conversationMessages = hasSystemPrompt ? formattedMessages.slice(1) : formattedMessages;
+  const prunedMessages = conversationMessages.slice(-MAX_CONTEXT_MESSAGES);
+  const payloadMessages = [...systemMessage, ...prunedMessages];
 
   const FAILSAFE_TIMEOUT_MS = 90000;
   const controller = new AbortController();

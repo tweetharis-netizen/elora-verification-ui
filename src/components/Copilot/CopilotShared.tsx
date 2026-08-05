@@ -5,6 +5,8 @@ import remarkMath from 'remark-math';
 import rehypeRaw from 'rehype-raw';
 import rehypeKatex from 'rehype-katex';
 import 'katex/dist/katex.min.css';
+import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import { vscDarkPlus } from 'react-syntax-highlighter/dist/cjs/styles/prism';
 import { useNavigate } from 'react-router-dom';
 import {
     Sparkles,
@@ -1368,10 +1370,20 @@ export const CopilotMessageBubble = memo(({
                                                 </div>
                                             );
                                         }
-                                        return inline ? (
+                                        const match = /language-(\w+)/.exec(className || '');
+                                        return !inline && match ? (
+                                            <SyntaxHighlighter
+                                                {...props}
+                                                style={vscDarkPlus}
+                                                language={match[1]}
+                                                PreTag="div"
+                                            >
+                                                {String(children).replace(/\n$/, '')}
+                                            </SyntaxHighlighter>
+                                        ) : inline ? (
                                             <code className="bg-black/5 dark:bg-white/10 rounded px-1.5 py-0.5 text-[0.9em]" {...props}>{children}</code>
                                         ) : (
-                                            <pre className="bg-slate-800 text-slate-50 dark:bg-black/50 rounded-xl p-4 overflow-x-auto text-[0.9em] mb-4 shadow-sm max-w-full"><code className={className} {...props}>{children}</code></pre>
+                                            <code className={className} {...props}>{children}</code>
                                         );
                                     },
                                 };

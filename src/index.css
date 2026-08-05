@@ -2498,6 +2498,12 @@ body {
 [data-theme="dark"] .bg-white\/40 { background-color: rgba(24, 24, 27, 0.5) !important; border-color: rgba(255, 255, 255, 0.05) !important; }
 [data-theme="dark"] .bg-white\/50 { background-color: rgba(24, 24, 27, 0.6) !important; border-color: rgba(255, 255, 255, 0.05) !important; }
 [data-theme="dark"] .bg-white\/60 { background-color: rgba(24, 24, 27, 0.7) !important; border-color: rgba(255, 255, 255, 0.05) !important; }
+
+/* Override KaTeX default error styling for smooth streaming */
+.katex-error {
+  color: inherit !important;
+  font-family: inherit !important;
+}
 [data-theme="dark"] .bg-white\/70 { background-color: rgba(24, 24, 27, 0.8) !important; border-color: rgba(255, 255, 255, 0.05) !important; }
 [data-theme="dark"] .bg-white\/80 { background-color: rgba(24, 24, 27, 0.9) !important; border-color: rgba(255, 255, 255, 0.05) !important; }
 [data-theme="dark"] .bg-white\/90 { background-color: rgba(24, 24, 27, 0.95) !important; border-color: rgba(255, 255, 255, 0.05) !important; }

@@ -5,6 +5,8 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import 'katex/dist/katex.min.css';
+import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import { vscDarkPlus } from 'react-syntax-highlighter/dist/cjs/styles/prism';
 import { StudentCopilotVisualIdea, useVisualIdeas } from './StudentCopilotVisualIdea';
 import { CopilotFeedbackRow } from '../Copilot/CopilotFeedbackRow';
 import { CopilotMessageBubble, CopilotSuggestionsBar, handleFeedback, Message } from '../Copilot/CopilotShared';
@@ -93,7 +95,29 @@ export const StudentCopilotMessageRenderer: React.FC<StudentCopilotMessageRender
           
           {/* Math-enhanced content */}
           <div className="prose prose-sm md:prose-base dark:prose-invert max-w-none leading-relaxed prose-p:leading-relaxed">
-            <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
+            <ReactMarkdown 
+              remarkPlugins={[remarkGfm, remarkMath]} 
+              rehypePlugins={[rehypeKatex]}
+              components={{
+                code({node, inline, className, children, ...props}: any) {
+                  const match = /language-(\w+)/.exec(className || '');
+                  return !inline && match ? (
+                    <SyntaxHighlighter
+                      {...props}
+                      style={vscDarkPlus}
+                      language={match[1]}
+                      PreTag="div"
+                    >
+                      {String(children).replace(/\n$/, '')}
+                    </SyntaxHighlighter>
+                  ) : (
+                    <code {...props} className={className}>
+                      {children}
+                    </code>
+                  );
+                }
+              }}
+            >
               {finalContent}
             </ReactMarkdown>
           </div>

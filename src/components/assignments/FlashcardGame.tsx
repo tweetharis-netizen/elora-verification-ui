@@ -59,19 +59,24 @@ export default function FlashcardGame({
     setIsSubmitting(true);
     try {
       if (assignmentId) {
-        // Log the completion in Supabase (adjust table/schema if using a student_submissions table)
+        // Grab current authenticated student
+        const { data: { user } } = await supabase.auth.getUser();
+
         const { error } = await supabase.from('student_submissions').insert({
           assignment_id: assignmentId,
+          student_id: user?.id, // Satisfies RLS and relational foreign keys
           status: 'completed',
           completed_at: new Date().toISOString()
         });
-        if (error) console.error('Submission log warning:', error);
+        
+        if (error) throw error;
       }
-
+      
       setIsCompleted(true);
       if (onComplete) onComplete();
     } catch (error) {
       console.error('Failed to complete assignment:', error);
+      alert('Could not save progress. Please check your connection.');
     } finally {
       setIsSubmitting(false);
     }

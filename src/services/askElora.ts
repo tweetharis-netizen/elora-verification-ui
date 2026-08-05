@@ -906,9 +906,9 @@ STRICT RULES:
       }
     }
   } catch (err: any) {
-    const isAbort = err?.name === 'AbortError' || err?.name === 'CanceledError' || err?.message === 'Aborted' || err?.message?.includes('AbortError') || err?.message?.includes('aborted');
-    if (isAbort) {
-      return ""; // Fail silently so it doesn't crash the UI state
+    if (err?.name === 'AbortError' || err?.name === 'CanceledError' || err?.message === 'Aborted' || err?.message?.includes('AbortError') || err?.message?.includes('aborted') || options?.signal?.aborted) {
+      console.log('[Copilot] Stream manually aborted by user.');
+      return "";
     }
     console.error('LLM API Error:', err);
     throw err;

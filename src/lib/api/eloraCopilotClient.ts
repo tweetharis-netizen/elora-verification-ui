@@ -117,7 +117,13 @@ export async function callEloraCopilot(params: {
       });
     } catch (networkError: any) {
       if (inactivityTimeoutId) clearTimeout(inactivityTimeoutId);
-      if (timedOut || networkError?.name === 'AbortError') {
+      if (networkError?.name === 'AbortError' || params.signal?.aborted) {
+        if (!timedOut) {
+          console.log('[Copilot] Stream manually aborted by user.');
+          return "";
+        }
+      }
+      if (timedOut) {
         return "Network connection stalled. Please try your prompt again.";
       }
       return "I'm having trouble connecting to the network. Please try again.";
@@ -207,6 +213,10 @@ export async function callEloraCopilot(params: {
             value = result.value;
             resetInactivityTimeout();
           } catch (err: any) {
+            if (err?.name === 'AbortError' || params.signal?.aborted) {
+              console.log('[Copilot] Stream manually aborted by user.');
+              return flushFinalBuffer();
+            }
             if (accumulatedText.trim().length > 0) {
               const errorMsg = "\n\n[Connection interrupted. Please try again.]";
               accumulatedText += errorMsg;
@@ -270,6 +280,10 @@ export async function callEloraCopilot(params: {
         
         return flushFinalBuffer();
       } catch (streamErr: any) {
+        if (streamErr?.name === 'AbortError' || params.signal?.aborted) {
+          console.log('[Copilot] Stream manually aborted by user.');
+          return flushFinalBuffer();
+        }
         if (accumulatedText.trim().length > 0) {
           const errorMsg = "\n\n[Connection interrupted. Please try again.]";
           accumulatedText += errorMsg;
@@ -309,6 +323,10 @@ export async function callEloraCopilot(params: {
     return "I'm having trouble connecting to the network. Please try again.";
   } catch (globalErr: any) {
     if (inactivityTimeoutId) clearTimeout(inactivityTimeoutId);
+    if (globalErr?.name === 'AbortError' || params.signal?.aborted) {
+      console.log('[Copilot] Stream manually aborted by user.');
+      return "";
+    }
     return "I'm having trouble connecting to the network. Please try again.";
   }
 }

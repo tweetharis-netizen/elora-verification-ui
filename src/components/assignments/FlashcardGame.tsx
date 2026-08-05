@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 
 interface Flashcard {
@@ -16,6 +16,30 @@ export default function FlashcardGame({ payload }: { payload: string }) {
   const [isFlipped, setIsFlipped] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [isPublished, setIsPublished] = useState(false);
+  const [classes, setClasses] = useState<{id: string, name: string}[]>([]);
+  const [selectedClassId, setSelectedClassId] = useState<string>('');
+  const [isLoadingClasses, setIsLoadingClasses] = useState(false);
+
+  // Fetch classes when component mounts
+  useEffect(() => {
+    const fetchClasses = async () => {
+      setIsLoadingClasses(true);
+      try {
+        // Adjust table name 'classes' if yours is named differently (e.g., 'classrooms')
+        const { data, error } = await supabase.from('classes').select('id, name');
+        if (error) throw error;
+        if (data) {
+          setClasses(data);
+          if (data.length > 0) setSelectedClassId(data[0].id);
+        }
+      } catch (error) {
+        console.error('Failed to fetch classes:', error);
+      } finally {
+        setIsLoadingClasses(false);
+      }
+    };
+    fetchClasses();
+  }, []);
 
   // SSE Stream Guard: Handle partial JSON gracefully while the AI is typing
   let data: FlashcardData | null = null;
@@ -55,7 +79,7 @@ export default function FlashcardGame({ payload }: { payload: string }) {
         title: data?.title || 'Interactive Flashcards',
         assignment_type: 'flashcards',
         assignment_data: data,
-        // Note: Ensure your RLS policies allow this insert, or pass a specific class_id if your schema requires it.
+        class_id: selectedClassId
       });
 
       if (error) throw error;
@@ -157,25 +181,49 @@ export default function FlashcardGame({ payload }: { payload: string }) {
       </div>
 
       {/* Publish Bridge (Only visible if the game hasn't been published yet) */}
-      <div className="w-full mt-4 pt-4 border-t border-slate-200 dark:border-slate-700 flex justify-center">
+      <div className="w-full mt-4 pt-4 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-3">
+        {/* Sleek Inline Dropdown */}
+        <div className="w-full sm:w-auto flex-1">
+          <select
+            value={selectedClassId}
+            onChange={(e) => setSelectedClassId(e.target.value)}
+            disabled={isLoadingClasses || isPublishing || isPublished}
+            className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-sm rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 appearance-none shadow-sm cursor-pointer"
+          >
+            {isLoadingClasses ? (
+              <option value="">Loading classes...</option>
+            ) : classes.length === 0 ? (
+              <option value="">No classes found</option>
+            ) : (
+              classes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))
+            )}
+          </select>
+        </div>
+
+        {/* Existing Publish Button (Restyled to fit flex container) */}
         <button 
           onClick={handlePublish}
-          disabled={isPublishing || isPublished}
-          className={`px-6 py-2 rounded-md font-medium text-sm transition-all shadow-sm flex items-center gap-2 ${
+          disabled={isPublishing || isPublished || !selectedClassId}
+          className={`w-full sm:w-auto px-6 py-2 rounded-md font-medium text-sm transition-all shadow-sm flex items-center justify-center gap-2 whitespace-nowrap ${
             isPublished 
               ? 'bg-green-500 text-white cursor-default'
-              : 'bg-indigo-600 hover:bg-indigo-700 text-white active:scale-95'
+              : 'bg-indigo-600 hover:bg-indigo-700 text-white active:scale-95 disabled:bg-slate-400 disabled:cursor-not-allowed'
           }`}
         >
           {isPublishing ? (
             <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
           ) : isPublished ? (
-            '✓ Published to Class'
+            '✓ Published'
           ) : (
-            '🚀 Publish as Assignment'
+            '🚀 Publish to Class'
           )}
         </button>
       </div>
     </div>
   );
 }
+

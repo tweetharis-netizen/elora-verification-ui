@@ -70,6 +70,9 @@ export async function computeEmbedding(text: string): Promise<number[] | null> {
     const response = await ai.models.embedContent({
       model: 'gemini-embedding-001',
       contents: text.trim(),
+      config: {
+        outputDimensionality: 1536,
+      },
     });
 
     const resAny = response as any;

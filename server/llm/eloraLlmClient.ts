@@ -88,7 +88,7 @@ const AGENT_DEFAULTS: Record<EloraAgentName, AgentModelDefaults> = {
   },
 };
 
-const normalizeProvider = (): string => (process.env.ELORA_LLM_PROVIDER || 'cerebras').trim().toLowerCase();
+const normalizeProvider = (): string => (process.env.ELORA_LLM_PROVIDER || 'gemini').trim().toLowerCase();
 
 const toRealProvider = (value: string): RealEloraLlmProvider | undefined => {
   if (value === 'cerebras') return 'cerebras';
@@ -155,7 +155,7 @@ const resolveModelForProvider = (
     if (configuredModel && (configuredModel.toLowerCase().includes('llama') || configuredModel.toLowerCase().includes('cerebras'))) {
       return configuredModel;
     }
-    return process.env.ELORA_CEREBRAS_MODEL?.trim() || 'llama-3.1-8b';
+    return process.env.ELORA_CEREBRAS_MODEL?.trim() || 'llama3.1-70b';
   }
 
   if (provider === 'gemini') {
@@ -744,15 +744,15 @@ async function executeCallModel(options: EloraLlmCallOptions): Promise<string> {
     return callMock({ agentName: options.agentName });
   }
 
-  const preferredProvider: RealEloraLlmProvider = (rawProvider ? toRealProvider(rawProvider) : undefined) || 'cerebras';
+  const preferredProvider: RealEloraLlmProvider = (rawProvider ? toRealProvider(rawProvider) : undefined) || 'gemini';
   const estimatedTokens = estimateTokenCount(messages);
 
   let candidates: RealEloraLlmProvider[];
   if (estimatedTokens <= 5000) {
-    candidates = ['groq', preferredProvider, 'cerebras', 'gemini', 'openrouter', 'openai'];
+    candidates = ['gemini', 'groq', preferredProvider, 'cerebras', 'openrouter', 'openai'];
   } else {
     console.info(`[elora-llm-client] Pre-flight token check: ${estimatedTokens} estimated tokens exceeds 5000 token threshold. Bypassing Groq to eliminate 413 TPM latency.`);
-    candidates = [preferredProvider, 'cerebras', 'gemini', 'openrouter', 'openai'];
+    candidates = ['gemini', preferredProvider, 'cerebras', 'openrouter', 'openai'];
   }
 
   let providerOrder: RealEloraLlmProvider[] = Array.from(new Set<RealEloraLlmProvider>(candidates)).filter(

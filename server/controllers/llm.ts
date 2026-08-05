@@ -373,23 +373,40 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       ? req.body.context.activeContext.trim()
       : (extractedContext || 'global');
 
-    const cacheCheck = await checkSemanticCache(rawUseCase, cleanUserPrompt, resolvedUserId, activeContext);
-    if (cacheCheck.hit && cacheCheck.response) {
-      console.info(`[SemanticCache] Replaying cached response for useCase: ${rawUseCase}`);
-      if (isStream) {
-        res.write(`data: ${JSON.stringify({ chunk: cacheCheck.response, text: cacheCheck.response })}\n\n`);
-        res.write(`data: ${JSON.stringify({ final: true, reviewUsed: false, cognitive_telemetry: { semanticCacheHit: true } })}\n\n`);
-        res.write('data: [DONE]\n\n');
-        res.end();
+    const lowerPrompt = cleanUserPrompt.toLowerCase();
+    const isAssignmentOrMutationRequest =
+      rawUseCase === 'artifact_canvas' ||
+      rawUseCase === 'generate_artifact' ||
+      rawUseCase === 'interactive_canvas' ||
+      rawUseCase === 'teacher_wizard_copilot' ||
+      rawUseCase === 'content_generation' ||
+      (rawUseCase === 'teacher_chat' && (lowerPrompt.includes('assignment') || lowerPrompt.includes('rubric') || lowerPrompt.includes('create') || lowerPrompt.includes('generate'))) ||
+      lowerPrompt.includes('assignment') ||
+      lowerPrompt.includes('create assignment') ||
+      lowerPrompt.includes('generate assignment') ||
+      lowerPrompt.includes('artifact');
+
+    if (!isAssignmentOrMutationRequest) {
+      const cacheCheck = await checkSemanticCache(rawUseCase, cleanUserPrompt, resolvedUserId, activeContext);
+      if (cacheCheck.hit && cacheCheck.response) {
+        console.info(`[SemanticCache] Replaying cached response for useCase: ${rawUseCase}`);
+        if (isStream) {
+          res.write(`data: ${JSON.stringify({ chunk: cacheCheck.response, text: cacheCheck.response })}\n\n`);
+          res.write(`data: ${JSON.stringify({ final: true, reviewUsed: false, cognitive_telemetry: { semanticCacheHit: true } })}\n\n`);
+          res.write('data: [DONE]\n\n');
+          res.end();
+          return;
+        }
+
+        res.status(200).json({
+          content: cacheCheck.response,
+          reviewUsed: false,
+          cognitive_telemetry: { semanticCacheHit: true },
+        });
         return;
       }
-
-      res.status(200).json({
-        content: cacheCheck.response,
-        reviewUsed: false,
-        cognitive_telemetry: { semanticCacheHit: true },
-      });
-      return;
+    } else {
+      console.info(`[SemanticCache] BYPASSED for assignment/mutation request (useCase: ${rawUseCase})`);
     }
 
     // ── Stage: Local Semantic Router ─────────────────────────────────────────
@@ -570,7 +587,7 @@ Call this function whenever the user completes a task, updates their score, or f
     });
 
     const finalCachedText = generatedResponseText || result.content;
-    if (cleanUserPrompt && finalCachedText) {
+    if (cleanUserPrompt && finalCachedText && !isAssignmentOrMutationRequest) {
       await setSemanticCache(rawUseCase, cleanUserPrompt, finalCachedText, resolvedUserId, activeContext);
     }
 

@@ -30,10 +30,15 @@ const readOpenAIContent = (payload: any): string => {
 };
 
 const normalizeCerebrasModel = (modelInput?: string): string => {
-  if (!modelInput) return 'llama-3.1-8b';
-  const clean = modelInput.trim().toLowerCase();
-  if (clean.includes('8b')) return 'llama-3.1-8b';
-  return 'llama-3.1-8b';
+  if (!modelInput) return 'llama3.1-70b';
+  const clean = modelInput.trim();
+  const lower = clean.toLowerCase();
+  if (lower === 'llama-3.1-8b' || lower === 'llama3.1-8b') return 'llama3.1-8b';
+  if (lower === 'llama-3.1-70b' || lower === 'llama3.1-70b') return 'llama3.1-70b';
+  if (lower.includes('3.3') || lower.includes('llama-3.3')) return 'llama-3.3-70b';
+  if (lower.includes('70b')) return 'llama3.1-70b';
+  if (lower.includes('8b')) return 'llama3.1-8b';
+  return clean || 'llama3.1-70b';
 };
 
 export async function callCerebras(args: ProviderCallArgs): Promise<LLMResponse> {

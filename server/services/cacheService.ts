@@ -135,6 +135,22 @@ export async function checkSemanticCache(
     return { hit: false };
   }
 
+  // Bypass semantic cache for assignment mutations, generation, or artifact canvas requests
+  const promptLower = cleanPrompt.toLowerCase();
+  const isAssignmentOrMutation =
+    useCase === 'artifact_canvas' ||
+    useCase === 'generate_artifact' ||
+    useCase === 'interactive_canvas' ||
+    useCase === 'teacher_wizard_copilot' ||
+    useCase === 'content_generation' ||
+    (useCase === 'teacher_chat' && promptLower.includes('assignment')) ||
+    promptLower.includes('assignment');
+
+  if (isAssignmentOrMutation) {
+    console.info(`[SemanticCache] Bypassing cache for assignment/canvas mutation (useCase: "${useCase}")`);
+    return { hit: false };
+  }
+
   // Generate true semantic embedding vector using gemini-embedding-001
   const queryVector = await computeEmbedding(cleanPrompt);
   if (!queryVector) {
@@ -182,6 +198,21 @@ export async function setSemanticCache(
   activeContextArg?: string
 ): Promise<void> {
   if (!cleanPrompt || !responseText || cleanPrompt.length < 4 || responseText.length < 8) {
+    return;
+  }
+
+  const promptLower = cleanPrompt.toLowerCase();
+  const isAssignmentOrMutation =
+    useCase === 'artifact_canvas' ||
+    useCase === 'generate_artifact' ||
+    useCase === 'interactive_canvas' ||
+    useCase === 'teacher_wizard_copilot' ||
+    useCase === 'content_generation' ||
+    (useCase === 'teacher_chat' && promptLower.includes('assignment')) ||
+    promptLower.includes('assignment');
+
+  if (isAssignmentOrMutation) {
+    console.info(`[SemanticCache] Skipping set cache for assignment/canvas mutation (useCase: "${useCase}")`);
     return;
   }
 

@@ -80,6 +80,8 @@ export interface Database {
           prompt_content: string | null
           due_date: string | null
           created_at: string
+          assignment_type: string | null
+          assignment_data: Json | null
         }
         Insert: {
           id?: string
@@ -88,6 +90,8 @@ export interface Database {
           prompt_content?: string | null
           due_date?: string | null
           created_at?: string
+          assignment_type?: string | null
+          assignment_data?: Json | null
         }
         Update: {
           id?: string
@@ -96,6 +100,8 @@ export interface Database {
           prompt_content?: string | null
           due_date?: string | null
           created_at?: string
+          assignment_type?: string | null
+          assignment_data?: Json | null
         }
       }
       telemetry_logs: {

@@ -6,6 +6,7 @@ import rehypeRaw from 'rehype-raw';
 import rehypeKatex from 'rehype-katex';
 import 'katex/dist/katex.min.css';
 import CodeBlock from './CodeBlock';
+import FlashcardGame from '../assignments/FlashcardGame';
 import { useNavigate } from 'react-router-dom';
 import {
     Sparkles,
@@ -1370,6 +1371,13 @@ export const CopilotMessageBubble = memo(({
                                             );
                                         }
                                         const match = /language-(\w+)/.exec(className || '');
+
+                                        // 1. Intercept Flashcard JSON
+                                        if (!inline && match && match[1] === 'assignment-flashcards') {
+                                            return <FlashcardGame payload={String(children)} />;
+                                        }
+
+                                        // 2. Fall through to CodeBlock for standard syntax highlighting
                                         return !inline && match ? (
                                             <CodeBlock language={match[1]}>
                                                 {String(children).replace(/\n$/, '')}

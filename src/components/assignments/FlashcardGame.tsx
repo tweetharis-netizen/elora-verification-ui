@@ -1,0 +1,163 @@
+import React, { useState } from 'react';
+
+interface Flashcard {
+  front: string;
+  back: string;
+}
+
+interface FlashcardData {
+  title: string;
+  cards: Flashcard[];
+}
+
+export default function FlashcardGame({ payload }: { payload: string }) {
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isFlipped, setIsFlipped] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
+  const [isPublished, setIsPublished] = useState(false);
+
+  // SSE Stream Guard: Handle partial JSON gracefully while the AI is typing
+  let data: FlashcardData | null = null;
+  try {
+    data = JSON.parse(payload);
+  } catch (e) {
+    // Returns a sleek pulsing skeleton while streaming
+    return (
+      <div className="w-full max-w-md mx-auto my-6 h-64 flex flex-col items-center justify-center bg-slate-100 dark:bg-slate-800/50 rounded-xl animate-pulse border-2 border-dashed border-slate-300 dark:border-slate-700">
+        <div className="w-8 h-8 border-4 border-teal-500 border-t-transparent rounded-full animate-spin mb-3"></div>
+        <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Generating flashcards...</p>
+      </div>
+    );
+  }
+
+  if (!data || !Array.isArray(data.cards) || data.cards.length === 0) return null;
+
+  const cards = data.cards;
+  const total = cards.length;
+
+  const handleNext = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setIsFlipped(false);
+    setTimeout(() => setCurrentIndex((prev) => (prev + 1) % total), 150);
+  };
+
+  const handlePrev = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setIsFlipped(false);
+    setTimeout(() => setCurrentIndex((prev) => (prev - 1 + total) % total), 150);
+  };
+
+  const handlePublish = async () => {
+    setIsPublishing(true);
+    try {
+      // TODO for backend wiring: 
+      // await supabase.from('assignments').insert({ 
+      //   title: data.title, 
+      //   assignment_type: 'flashcards', 
+      //   assignment_data: data 
+      // });
+
+      // Simulate network delay for the UI test
+      await new Promise(resolve => setTimeout(resolve, 800));
+      setIsPublished(true);
+    } catch (error) {
+      console.error("Failed to publish", error);
+    } finally {
+      setIsPublishing(false);
+    }
+  };
+
+  return (
+    <div className="w-full max-w-md mx-auto my-6 flex flex-col items-center select-none font-sans">
+      <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-1">{data.title}</h3>
+      <p className="text-xs text-slate-400 dark:text-slate-500 mb-4">Click the card to reveal the answer</p>
+
+      {/* 3D Scene Container */}
+      <div
+        className="relative w-full h-64 cursor-pointer [perspective:1000px]"
+        onClick={() => setIsFlipped((f) => !f)}
+        role="button"
+        aria-label={isFlipped ? 'Click to show question' : 'Click to reveal answer'}
+      >
+        {/* Card Wrapper with 3D Preserve */}
+        <div
+          className={`w-full h-full transition-transform duration-500 [transform-style:preserve-3d] ${
+            isFlipped ? '[transform:rotateY(180deg)]' : ''
+          }`}
+        >
+          {/* Front of Card */}
+          <div className="absolute inset-0 w-full h-full bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 rounded-xl shadow-md flex flex-col items-center justify-center p-6 [backface-visibility:hidden]">
+            <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-3">Question</span>
+            <p className="text-xl font-medium text-center text-slate-700 dark:text-slate-200 leading-relaxed">
+              {cards[currentIndex].front}
+            </p>
+          </div>
+
+          {/* Back of Card */}
+          <div className="absolute inset-0 w-full h-full bg-teal-50 dark:bg-teal-900/30 border-2 border-teal-500 rounded-xl shadow-md flex flex-col items-center justify-center p-6 [backface-visibility:hidden] [transform:rotateY(180deg)]">
+            <span className="text-[10px] font-semibold uppercase tracking-widest text-teal-500 dark:text-teal-400 mb-3">Answer</span>
+            <p className="text-xl font-medium text-center text-teal-800 dark:text-teal-100 leading-relaxed">
+              {cards[currentIndex].back}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Progress dots */}
+      <div className="flex items-center gap-1.5 mt-4">
+        {cards.map((_, i) => (
+          <button
+            key={i}
+            onClick={() => { setIsFlipped(false); setTimeout(() => setCurrentIndex(i), 150); }}
+            className={`w-2 h-2 rounded-full transition-all duration-200 ${
+              i === currentIndex
+                ? 'bg-teal-500 scale-125'
+                : 'bg-slate-300 dark:bg-slate-600 hover:bg-slate-400 dark:hover:bg-slate-500'
+            }`}
+            aria-label={`Go to card ${i + 1}`}
+          />
+        ))}
+      </div>
+
+      {/* Controls */}
+      <div className="flex items-center justify-between w-full mt-4 px-4">
+        <button
+          onClick={handlePrev}
+          className="px-4 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors text-sm font-medium text-slate-700 dark:text-slate-300"
+        >
+          ← Previous
+        </button>
+        <span className="text-sm font-medium text-slate-500 dark:text-slate-400">
+          {currentIndex + 1} / {total}
+        </span>
+        <button
+          onClick={handleNext}
+          className="px-4 py-2 rounded-lg bg-teal-500 hover:bg-teal-600 text-white transition-colors text-sm font-medium shadow-sm"
+        >
+          Next →
+        </button>
+      </div>
+
+      {/* Publish Bridge (Only visible if the game hasn't been published yet) */}
+      <div className="w-full mt-4 pt-4 border-t border-slate-200 dark:border-slate-700 flex justify-center">
+        <button 
+          onClick={handlePublish}
+          disabled={isPublishing || isPublished}
+          className={`px-6 py-2 rounded-md font-medium text-sm transition-all shadow-sm flex items-center gap-2 ${
+            isPublished 
+              ? 'bg-green-500 text-white cursor-default'
+              : 'bg-indigo-600 hover:bg-indigo-700 text-white active:scale-95'
+          }`}
+        >
+          {isPublishing ? (
+            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+          ) : isPublished ? (
+            '✓ Published to Class'
+          ) : (
+            '🚀 Publish as Assignment'
+          )}
+        </button>
+      </div>
+    </div>
+  );
+}

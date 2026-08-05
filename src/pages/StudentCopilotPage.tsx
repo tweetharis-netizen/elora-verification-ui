@@ -890,15 +890,23 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             }
             if (!isMountedRef.current) return;
 
-            const { cleanContent, suggestions, metadata } = parseSuggestionsFromResponse(response);
+            let { cleanContent, suggestions, metadata } = parseSuggestionsFromResponse(response);
+
+            const isAborted = abortControllerRef.current?.signal.aborted;
+            if (isAborted) {
+                const baseText = (cleanContent || pendingChunkText).trim();
+                if (!baseText.endsWith('*🛑 Generation stopped.*')) {
+                    cleanContent = baseText ? `${baseText}\n\n*🛑 Generation stopped.*` : '*🛑 Generation stopped.*';
+                }
+            }
 
             const eloraMsg: Message = {
                 id: streamingMessageId,
                 role: 'assistant',
                 content: cleanContent,
-                suggestions,
+                suggestions: isAborted ? [] : suggestions,
                 useCase: resolvedUseCase,
-                showFeedback: shouldShowFeedback(messages),
+                showFeedback: isAborted ? false : shouldShowFeedback(messages),
                 metadata,
                 conversationId: conversationIdForMessage ?? undefined,
                 source: 'copilot_page',
@@ -927,7 +935,21 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             );
             setAttachedFiles([]);
         } catch (error: unknown) {
-            if ((error as any)?.name === 'AbortError' || (error as any)?.name === 'CanceledError' || (error as any)?.message === 'Aborted' || (error as any)?.message?.includes('AbortError')) return;
+            if ((error as any)?.name === 'AbortError' || (error as any)?.name === 'CanceledError' || (error as any)?.message === 'Aborted' || (error as any)?.message?.includes('AbortError') || abortControllerRef.current?.signal.aborted) {
+                setMessages((prev) =>
+                    prev.map((m) => {
+                        if (m.id === streamingMessageId) {
+                            const baseText = m.content.trim();
+                            const finalContent = baseText.endsWith('*🛑 Generation stopped.*')
+                                ? baseText
+                                : baseText ? `${baseText}\n\n*🛑 Generation stopped.*` : '*🛑 Generation stopped.*';
+                            return { ...m, content: finalContent };
+                        }
+                        return m;
+                    })
+                );
+                return;
+            }
             console.error('API call failed:', error);
             if (!isMountedRef.current) return;
             if (error instanceof dataService.RedirectError) {

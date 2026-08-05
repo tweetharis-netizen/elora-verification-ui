@@ -1,7 +1,10 @@
 import React, { useState, useEffect, useRef, memo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
 import rehypeRaw from 'rehype-raw';
+import rehypeKatex from 'rehype-katex';
+import 'katex/dist/katex.min.css';
 import { useNavigate } from 'react-router-dom';
 import {
     Sparkles,
@@ -1385,10 +1388,10 @@ export const CopilotMessageBubble = memo(({
                                                 <span>✦ Interactive Simulation Active in Canvas</span>
                                             </div>
                                         ) : (
-                                            <div className="prose prose-sm md:prose-base dark:prose-invert max-w-none leading-relaxed">
+                                            <div className="prose prose-sm md:prose-base dark:prose-invert max-w-none leading-relaxed prose-p:leading-relaxed">
                                                 <ReactMarkdown
-                                                    remarkPlugins={[remarkGfm]}
-                                                    rehypePlugins={[rehypeRaw]}
+                                                    remarkPlugins={[remarkGfm, remarkMath]}
+                                                    rehypePlugins={[rehypeRaw, rehypeKatex]}
                                                     components={markdownComponents}
                                                 >{finalCleanContent}</ReactMarkdown>
                                             </div>

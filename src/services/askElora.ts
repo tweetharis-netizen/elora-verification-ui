@@ -113,6 +113,8 @@ export interface AskEloraOptions {
   onChunk?: (text: string) => void;
   onComplete?: (text: string) => void;
   onTelemetry?: (telemetry: any) => void;
+  /** Optional AbortSignal to cancel the streaming request mid-flight. */
+  signal?: AbortSignal;
 }
 
 const truncate = (value: string, max: number): string => {
@@ -880,7 +882,8 @@ STRICT RULES:
         },
         onChunk: options?.onChunk || onChunk,
         onComplete: options?.onComplete || onComplete,
-        onTelemetry: options?.onTelemetry
+        onTelemetry: options?.onTelemetry,
+        signal: options?.signal,
       });
       return response || "";
     } finally {

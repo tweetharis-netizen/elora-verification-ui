@@ -25,6 +25,7 @@ export async function callEloraCopilot(params: {
   onComplete?: (text: string) => void;
   onTelemetry?: (telemetry: any) => void;
   temperature?: number;
+  signal?: AbortSignal;
 }): Promise<string> {
   let authHeaders: Record<string, string> = {};
   try {
@@ -81,6 +82,16 @@ export async function callEloraCopilot(params: {
   const controller = new AbortController();
   let timedOut = false;
   let inactivityTimeoutId: any;
+
+  // If an external signal is provided (e.g. user clicked "Stop Generating"),
+  // forward its abort to our internal controller.
+  if (params.signal) {
+    if (params.signal.aborted) {
+      controller.abort();
+    } else {
+      params.signal.addEventListener('abort', () => controller.abort(), { once: true });
+    }
+  }
 
   const resetInactivityTimeout = () => {
     if (inactivityTimeoutId) clearTimeout(inactivityTimeoutId);

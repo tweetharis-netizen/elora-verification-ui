@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { supabase } from '@/lib/supabase';
 
 interface Flashcard {
   front: string;
@@ -50,22 +51,39 @@ export default function FlashcardGame({ payload }: { payload: string }) {
   const handlePublish = async () => {
     setIsPublishing(true);
     try {
-      // TODO for backend wiring: 
-      // await supabase.from('assignments').insert({ 
-      //   title: data.title, 
-      //   assignment_type: 'flashcards', 
-      //   assignment_data: data 
-      // });
+      const { error } = await supabase.from('assignments').insert({
+        title: data?.title || 'Interactive Flashcards',
+        assignment_type: 'flashcards',
+        assignment_data: data,
+        // Note: Ensure your RLS policies allow this insert, or pass a specific class_id if your schema requires it.
+      });
 
-      // Simulate network delay for the UI test
-      await new Promise(resolve => setTimeout(resolve, 800));
+      if (error) throw error;
+      
       setIsPublished(true);
     } catch (error) {
-      console.error("Failed to publish", error);
+      console.error("Failed to publish assignment", error);
+      alert("Failed to publish. Please check console for details.");
     } finally {
       setIsPublishing(false);
     }
   };
+
+  // If the game has been successfully published, collapse the UI to prevent chat clutter
+  if (isPublished) {
+    return (
+      <div className="w-full max-w-md mx-auto my-4 p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-xl flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center text-white font-bold shadow-sm">✓</div>
+          <div>
+            <p className="text-sm font-bold text-green-900 dark:text-green-100">Assignment Published</p>
+            <p className="text-xs text-green-700 dark:text-green-300">{data.title}</p>
+          </div>
+        </div>
+        <span className="text-xs font-medium px-2 py-1 bg-green-100 dark:bg-green-800 text-green-800 dark:text-green-100 rounded-md">Flashcards</span>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-md mx-auto my-6 flex flex-col items-center select-none font-sans">

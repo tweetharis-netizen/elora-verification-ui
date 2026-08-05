@@ -11,7 +11,19 @@ interface FlashcardData {
   cards: Flashcard[];
 }
 
-export default function FlashcardGame({ payload }: { payload: string }) {
+interface FlashcardGameProps {
+  payload: string;
+  role?: 'teacher' | 'student';
+  assignmentId?: string;
+  onComplete?: () => void;
+}
+
+export default function FlashcardGame({
+  payload,
+  role = 'teacher',
+  assignmentId,
+  onComplete
+}: FlashcardGameProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
@@ -19,6 +31,8 @@ export default function FlashcardGame({ payload }: { payload: string }) {
   const [classes, setClasses] = useState<{id: string, name: string}[]>([]);
   const [selectedClassId, setSelectedClassId] = useState<string>('');
   const [isLoadingClasses, setIsLoadingClasses] = useState(false);
+  const [isCompleted, setIsCompleted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Fetch classes when component mounts
   useEffect(() => {
@@ -40,6 +54,28 @@ export default function FlashcardGame({ payload }: { payload: string }) {
     };
     fetchClasses();
   }, []);
+
+  const handleStudentComplete = async () => {
+    setIsSubmitting(true);
+    try {
+      if (assignmentId) {
+        // Log the completion in Supabase (adjust table/schema if using a student_submissions table)
+        const { error } = await supabase.from('student_submissions').insert({
+          assignment_id: assignmentId,
+          status: 'completed',
+          completed_at: new Date().toISOString()
+        });
+        if (error) console.error('Submission log warning:', error);
+      }
+
+      setIsCompleted(true);
+      if (onComplete) onComplete();
+    } catch (error) {
+      console.error('Failed to complete assignment:', error);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   // SSE Stream Guard: Handle partial JSON gracefully while the AI is typing
   let data: FlashcardData | null = null;
@@ -180,50 +216,78 @@ export default function FlashcardGame({ payload }: { payload: string }) {
         </button>
       </div>
 
-      {/* Publish Bridge (Only visible if the game hasn't been published yet) */}
-      <div className="w-full mt-4 pt-4 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-3">
-        {/* Sleek Inline Dropdown */}
-        <div className="w-full sm:w-auto flex-1">
-          <select
-            value={selectedClassId}
-            onChange={(e) => setSelectedClassId(e.target.value)}
-            disabled={isLoadingClasses || isPublishing || isPublished}
-            className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-sm rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 appearance-none shadow-sm cursor-pointer"
-          >
-            {isLoadingClasses ? (
-              <option value="">Loading classes...</option>
-            ) : classes.length === 0 ? (
-              <option value="">No classes found</option>
-            ) : (
-              classes.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))
-            )}
-          </select>
-        </div>
+      {/* FOOTER BRIDGE: If role is student, show completion trigger. If teacher, show publish bridge. */}
+      {role === 'student' ? (
+        <div className="w-full mt-4 pt-4 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between">
+          <span className="text-xs font-medium text-slate-500">
+            {currentIndex + 1} of {data.cards.length} cards reviewed
+          </span>
 
-        {/* Existing Publish Button (Restyled to fit flex container) */}
-        <button 
-          onClick={handlePublish}
-          disabled={isPublishing || isPublished || !selectedClassId}
-          className={`w-full sm:w-auto px-6 py-2 rounded-md font-medium text-sm transition-all shadow-sm flex items-center justify-center gap-2 whitespace-nowrap ${
-            isPublished 
-              ? 'bg-green-500 text-white cursor-default'
-              : 'bg-indigo-600 hover:bg-indigo-700 text-white active:scale-95 disabled:bg-slate-400 disabled:cursor-not-allowed'
-          }`}
-        >
-          {isPublishing ? (
-            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-          ) : isPublished ? (
-            '✓ Published'
+          {isCompleted ? (
+            <div className="px-4 py-2 bg-green-500 text-white text-sm font-medium rounded-md shadow-sm flex items-center gap-2">
+              <span>✓ Completed</span>
+            </div>
           ) : (
-            '🚀 Publish to Class'
+            <button
+              onClick={handleStudentComplete}
+              disabled={isSubmitting}
+              className="px-5 py-2 bg-teal-500 hover:bg-teal-600 text-white text-sm font-medium rounded-md shadow-sm transition-all active:scale-95 flex items-center gap-2"
+            >
+              {isSubmitting ? (
+                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+              ) : (
+                '✅ Mark as Complete'
+              )}
+            </button>
           )}
-        </button>
-      </div>
+        </div>
+      ) : (
+        /* Existing Teacher Publish Bridge */
+        <div className="w-full mt-4 pt-4 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-3">
+          {/* Sleek Inline Dropdown */}
+          <div className="w-full sm:w-auto flex-1">
+            <select
+              value={selectedClassId}
+              onChange={(e) => setSelectedClassId(e.target.value)}
+              disabled={isLoadingClasses || isPublishing || isPublished}
+              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-sm rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 appearance-none shadow-sm cursor-pointer"
+            >
+              {isLoadingClasses ? (
+                <option value="">Loading classes...</option>
+              ) : classes.length === 0 ? (
+                <option value="">No classes found</option>
+              ) : (
+                classes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
+
+          {/* Existing Publish Button (Restyled to fit flex container) */}
+          <button 
+            onClick={handlePublish}
+            disabled={isPublishing || isPublished || !selectedClassId}
+            className={`w-full sm:w-auto px-6 py-2 rounded-md font-medium text-sm transition-all shadow-sm flex items-center justify-center gap-2 whitespace-nowrap ${
+              isPublished 
+                ? 'bg-green-500 text-white cursor-default'
+                : 'bg-indigo-600 hover:bg-indigo-700 text-white active:scale-95 disabled:bg-slate-400 disabled:cursor-not-allowed'
+            }`}
+          >
+            {isPublishing ? (
+              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+            ) : isPublished ? (
+              '✓ Published'
+            ) : (
+              '🚀 Publish to Class'
+            )}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
+
 

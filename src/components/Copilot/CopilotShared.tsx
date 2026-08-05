@@ -1250,7 +1250,9 @@ export const CopilotMessageBubble = memo(({
                     style={message.role === 'user' ? { backgroundColor: themeColor } : {}}
                 >
                     <div className="text-inherit max-w-full overflow-hidden break-words">
-                        {
+                        {message.role === 'user' ? (
+                            <div className="whitespace-pre-wrap">{displayContent}</div>
+                        ) : (
                             (() => {
                                 // Extract both citations and home actions from message content
                                 const { cleanContent: contentAfterCitations, citations } = extractTrailingCitations(displayContent);
@@ -1383,11 +1385,13 @@ export const CopilotMessageBubble = memo(({
                                                 <span>✦ Interactive Simulation Active in Canvas</span>
                                             </div>
                                         ) : (
-                                            <ReactMarkdown
-                                                remarkPlugins={[remarkGfm]}
-                                                rehypePlugins={[rehypeRaw]}
-                                                components={markdownComponents}
-                                            >{finalCleanContent}</ReactMarkdown>
+                                            <div className="prose prose-sm md:prose-base dark:prose-invert max-w-none leading-relaxed">
+                                                <ReactMarkdown
+                                                    remarkPlugins={[remarkGfm]}
+                                                    rehypePlugins={[rehypeRaw]}
+                                                    components={markdownComponents}
+                                                >{finalCleanContent}</ReactMarkdown>
+                                            </div>
                                         )}
 
                                         {extractedArtifactCode && (
@@ -1412,7 +1416,7 @@ export const CopilotMessageBubble = memo(({
                                     </>
                                 );
                             })()
-                        }
+                        )}
                     </div>
 
                     {/* Table skeleton while generating */}

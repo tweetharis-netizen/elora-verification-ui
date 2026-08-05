@@ -1,6 +1,7 @@
 import React from 'react';
 import { FileText } from 'lucide-react';
-import { StudentCopilotMathRenderer } from './StudentCopilotMathRenderer';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { StudentCopilotVisualIdea, useVisualIdeas } from './StudentCopilotVisualIdea';
 import { CopilotFeedbackRow } from '../Copilot/CopilotFeedbackRow';
 import { CopilotMessageBubble, CopilotSuggestionsBar, handleFeedback, Message } from '../Copilot/CopilotShared';
@@ -88,7 +89,11 @@ export const StudentCopilotMessageRenderer: React.FC<StudentCopilotMessageRender
           )}
           
           {/* Math-enhanced content */}
-          <StudentCopilotMathRenderer content={finalContent} />
+          <div className="prose prose-sm md:prose-base dark:prose-invert max-w-none leading-relaxed">
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>
+              {finalContent}
+            </ReactMarkdown>
+          </div>
 
           {/* Attached Files rendering */}
           {message.fileAttachments && message.fileAttachments.length > 0 && (

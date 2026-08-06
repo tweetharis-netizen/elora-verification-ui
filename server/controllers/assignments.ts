@@ -6,6 +6,8 @@ import { AuthRequest } from '../middleware/auth.js';
 import { sqliteDb, executeTransaction } from '../database.js';
 import { isDemoContext } from '../middleware/context.js';
 import { createGoogleCoursework } from './googleClassroom.js';
+import { handleIncorrectSubmission } from '../services/errorCardService.js';
+
 
 export const getAssignments = async (req: AuthRequest, res: Response) => {
   const teacherId = req.user!.id;
@@ -116,6 +118,7 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
         let totalScore = 0;
         let maxScore = questions.length * 100; // Assume each question is 100 pts max
         const evaluatedAnswers: any[] = [];
+        const wrongItems: any[] = [];
         const submissionId = `sub_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
 
         for (let i = 0; i < answers.length; i++) {
@@ -149,6 +152,29 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                 }
             }
 
+            if (!isCorrect) {
+                const wrongItem = {
+                    id: question.id || `q_${i}`,
+                    questionText: question.text || question.prompt || question.title || 'Question',
+                    studentAnswer: String(answer.value || answer.answerText || answer.userAnswer || ''),
+                    correctAnswer: question.correctAnswer || (question.options && question.correctOptionIndex !== undefined ? question.options[question.correctOptionIndex] : undefined) || 'N/A',
+                    explanation: aiFeedback || question.explanation || 'Concept review recommended.',
+                };
+                wrongItems.push(wrongItem);
+
+                // Fire background FSRS error-card generation asynchronously without blocking response
+                handleIncorrectSubmission({
+                    userId: studentId,
+                    questionId: wrongItem.id,
+                    questionText: wrongItem.questionText,
+                    studentAnswer: wrongItem.studentAnswer,
+                    correctAnswer: wrongItem.correctAnswer,
+                    explanation: wrongItem.explanation,
+                    subject: assignment?.subject || 'General',
+                    topicTag: assignment?.topicTag || question.topicTag || 'Core Concept',
+                }).catch(err => console.warn('[ErrorCardService] Non-blocking background card generation failed:', err));
+            }
+
             evaluatedAnswers.push({
                 id: `ans_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`,
                 submissionId,
@@ -175,7 +201,7 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                 status: 'graded' as const
             };
             db.submissions.push(newSubmission);
-            return res.status(201).json({ success: true, submission: newSubmission, answers: evaluatedAnswers });
+            return res.status(201).json({ success: true, submission: newSubmission, answers: evaluatedAnswers, wrongItems, score: finalScore });
         }
 
         // Real SQLite path
@@ -200,7 +226,8 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
             `).run(finalScore, assignmentId, studentId);
         });
 
-        res.status(201).json({ success: true, submissionId, score: finalScore, answers: evaluatedAnswers });
+        res.status(201).json({ success: true, submissionId, score: finalScore, answers: evaluatedAnswers, wrongItems });
+
     } catch (error: any) {
         console.error('[DB] Error submitting assignment:', error);
         res.status(500).json({ success: false, error: 'Internal server error processing submission' });
@@ -1092,6 +1119,32 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
     }
     const newTotalXp = user ? ((user as any).total_xp || (user as any).totalXp || 0) : 0;
 
+    const wrongItems: any[] = [];
+    if (Array.isArray(req.body.results)) {
+      for (const r of req.body.results) {
+        if (!r.isCorrect) {
+          const wrongItem = {
+            id: String(r.questionId ?? wrongItems.length),
+            questionText: r.questionText || r.prompt || 'Question',
+            studentAnswer: String(r.studentAnswer || r.answerText || ''),
+            correctAnswer: r.correctAnswer || 'N/A',
+            explanation: r.explanation || 'Concept breakdown available.',
+          };
+          wrongItems.push(wrongItem);
+          handleIncorrectSubmission({
+            userId: studentId,
+            questionId: wrongItem.id,
+            questionText: wrongItem.questionText,
+            studentAnswer: wrongItem.studentAnswer,
+            correctAnswer: wrongItem.correctAnswer,
+            explanation: wrongItem.explanation,
+            subject: (assignment as any)?.subject || 'General',
+            topicTag: r.topicTag || (assignment as any)?.topicTag || 'Core Concept',
+          }).catch(err => console.warn('[ErrorCardService] Non-blocking background card generation failed:', err));
+        }
+      }
+    }
+
     return res.json({
       success: true,
       attemptId,
@@ -1099,7 +1152,8 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
       score,
       awarded_xp: isFirstTimeSubmitting ? xpToAward : 0,
       new_total_xp: newTotalXp,
-      badge: (assignment as any)?.reward_badge || (assignment as any)?.rewardBadge
+      badge: (assignment as any)?.reward_badge || (assignment as any)?.rewardBadge,
+      wrongItems,
     });
   }
 
@@ -1112,11 +1166,37 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
     return res.status(404).json({ error: 'Attempt not found' });
   }
 
-  const assignment = await sqliteDb.prepare('SELECT reward_xp, reward_badge FROM assignments WHERE id = ?').get(attempt.assignment_id) as any;
+  const assignment = await sqliteDb.prepare('SELECT reward_xp, reward_badge, subject FROM assignments WHERE id = ?').get(attempt.assignment_id) as any;
   const rewardXp = assignment?.reward_xp || 100;
   const scorePercent = Math.max(0, Math.min(100, Number(score || 0)));
   const xpToAward = Math.round(rewardXp * (scorePercent / 100));
   const isFirstTimeSubmitting = attempt.status !== 'submitted';
+
+  const wrongItems: any[] = [];
+  if (Array.isArray(req.body.results)) {
+    for (const r of req.body.results) {
+      if (!r.isCorrect) {
+        const wrongItem = {
+          id: String(r.questionId ?? wrongItems.length),
+          questionText: r.questionText || r.prompt || 'Question',
+          studentAnswer: String(r.studentAnswer || r.answerText || ''),
+          correctAnswer: r.correctAnswer || 'N/A',
+          explanation: r.explanation || 'Concept breakdown available.',
+        };
+        wrongItems.push(wrongItem);
+        handleIncorrectSubmission({
+          userId: studentId,
+          questionId: wrongItem.id,
+          questionText: wrongItem.questionText,
+          studentAnswer: wrongItem.studentAnswer,
+          correctAnswer: wrongItem.correctAnswer,
+          explanation: wrongItem.explanation,
+          subject: assignment?.subject || 'General',
+          topicTag: r.topicTag || 'Core Concept',
+        }).catch(err => console.warn('[ErrorCardService] Non-blocking background card generation failed:', err));
+      }
+    }
+  }
 
   const requestId = (req as any).requestId;
   try {
@@ -1185,8 +1265,10 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
     score,
     awarded_xp: isFirstTimeSubmitting ? xpToAward : 0,
     new_total_xp: updatedUser?.total_xp || 0,
-    badge: assignment?.reward_badge
+    badge: assignment?.reward_badge,
+    wrongItems,
   });
+
 };
 
 export const getAttemptsByAssignment = async (req: AuthRequest, res: Response) => {

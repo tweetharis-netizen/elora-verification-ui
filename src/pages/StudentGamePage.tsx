@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams, useParams } from 'react-router-dom';
 import { getGamePackById, GamePack, createStudentGameSession, submitAssignmentAttempt, QuestionResult } from '../services/dataService';
 import { DeepFocusAssignmentView } from '../components/assignments/DeepFocusAssignmentView';
+import { ErrorRemediationModal } from '../components/assignments/ErrorRemediationModal';
+import toast from 'react-hot-toast';
 import { Trophy, Flame, Star, ArrowRight, RotateCcw } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 
@@ -41,6 +43,10 @@ export default function StudentGamePage() {
     const [openEndedAnswer, setOpenEndedAnswer] = useState<string>('');
     const [showXpToast, setShowXpToast] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    const [wrongItems, setWrongItems] = useState<any[]>([]);
+    const [isModalOpen, setIsModalOpen] = useState(false);
+
 
     useEffect(() => {
         const fetchGame = async () => {
@@ -203,6 +209,21 @@ export default function StudentGamePage() {
         if (willEnd) {
             setIsFinished(true);
 
+            const wrongList = updatedResults
+                .filter(r => !r.isCorrect)
+                .map((r, idx) => ({
+                    id: String(questions[r.questionId]?.id || r.questionId || idx),
+                    questionText: questions[r.questionId]?.prompt || `Question ${r.questionId + 1}`,
+                    studentAnswer: String(r.studentAnswer || ''),
+                    correctAnswer: questions[r.questionId]?.correctAnswer || (questions[r.questionId]?.options ? questions[r.questionId]?.options[questions[r.questionId]?.correctOptionIndex ?? 0] : 'N/A'),
+                    explanation: r.explanation || questions[r.questionId]?.explanation || 'Concept breakdown available.'
+                }));
+
+            if (wrongList.length > 0) {
+                setWrongItems(wrongList);
+                setIsModalOpen(true);
+            }
+
             // Calculate final state
             const totalQuestions = questions.length;
             const finalScore = isCorrect ? score + 1 : score;
@@ -232,9 +253,14 @@ export default function StudentGamePage() {
                     try {
                         const response = await submitAssignmentAttempt(attemptId, {
                             gameSessionId: session.id,
-                            score: scorePercent
+                            score: scorePercent,
+                            results: updatedResults
                         });
                         if (response) {
+                            if (response.wrongItems && response.wrongItems.length > 0) {
+                                setWrongItems(response.wrongItems);
+                                setIsModalOpen(true);
+                            }
                             if (response.awarded_xp !== undefined) {
                                 setAwardedXp(response.awarded_xp);
                             } else {
@@ -328,39 +354,50 @@ export default function StudentGamePage() {
     }));
 
     return (
-        <DeepFocusAssignmentView
-            isLoading={loading}
-            questions={questions}
-            gameTitle={title || assignmentData?.title || selectedPack?.title || 'Assignment'}
-            topicLabel={gamePack?.topic || ''}
-            description={description || assignmentData?.description || selectedPack?.description}
-            xp={gamePack?.rewardXp ?? 100}
-            totalQuestions={questions.length}
-            currentQuestionIndex={currentQuestionIndex}
-            score={score}
-            maxScore={questions.length}
-            livesLeft={livesLeft}
-            question={question ? {
-                text: question.prompt || 'No question text',
-                choices: question.options || [],
-                selectedIndex: selectedOptionIndex,
-                correctIndex: question.correctIndex || 0,
-                correctOptionIndex: question.correctOptionIndex,
-                correctAnswer: question.correctAnswer,
-                explanation: question.explanation || 'No explanation available.',
-                reasoning: question.reasoning,
-                hint: question.hint
-            } : undefined}
-            status={status}
-            onSelectChoice={handleOptionSelect}
-            textValue={openEndedAnswer}
-            onTextChange={handleTextAnswerChange}
-            onCheckAnswer={handleCheckAnswer}
-            onNextQuestion={handleNext}
-            onQuit={handleQuit}
-            results={detailedResults}
-            onReplayVariant={triggerSynthesisGeneration}
-            isSubmitting={isSubmitting}
-        />
+        <>
+            <DeepFocusAssignmentView
+                isLoading={loading}
+                questions={questions}
+                gameTitle={title || assignmentData?.title || selectedPack?.title || 'Assignment'}
+                topicLabel={gamePack?.topic || ''}
+                description={description || assignmentData?.description || selectedPack?.description}
+                xp={gamePack?.rewardXp ?? 100}
+                totalQuestions={questions.length}
+                currentQuestionIndex={currentQuestionIndex}
+                score={score}
+                maxScore={questions.length}
+                livesLeft={livesLeft}
+                question={question ? {
+                    text: question.prompt || 'No question text',
+                    choices: question.options || [],
+                    selectedIndex: selectedOptionIndex,
+                    correctIndex: question.correctIndex || 0,
+                    correctOptionIndex: question.correctOptionIndex,
+                    correctAnswer: question.correctAnswer,
+                    explanation: question.explanation || 'No explanation available.',
+                    reasoning: question.reasoning,
+                    hint: question.hint
+                } : undefined}
+                status={status}
+                onSelectChoice={handleOptionSelect}
+                textValue={openEndedAnswer}
+                onTextChange={handleTextAnswerChange}
+                onCheckAnswer={handleCheckAnswer}
+                onNextQuestion={handleNext}
+                onQuit={handleQuit}
+                results={detailedResults}
+                onReplayVariant={triggerSynthesisGeneration}
+                isSubmitting={isSubmitting}
+            />
+            <ErrorRemediationModal
+                isOpen={isModalOpen}
+                wrongItems={wrongItems}
+                onClose={() => setIsModalOpen(false)}
+                onAddToFsrs={(item) => {
+                    toast.success('Added misconception to your FSRS review queue!');
+                }}
+            />
+        </>
     );
+
 }

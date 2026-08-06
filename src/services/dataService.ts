@@ -632,8 +632,9 @@ export const joinStudentClass = async (accessCode: string): Promise<any> => {
 export const submitAssignmentAttempt = async (attemptId: string, payload: {
     gameSessionId?: string;
     score?: number;
+    results?: any[];
 }): Promise<any> => {
-    const response = await fetch(`${API_BASE}/assignments/attempt/${attemptId}/submit`, {
+    const response = await fetch(`${API_BASE}/assignments/attempt/${encodeURIComponent(attemptId)}/submit`, {
         method: 'POST',
         headers: authHeaders(),
         body: JSON.stringify(payload),
@@ -641,6 +642,17 @@ export const submitAssignmentAttempt = async (attemptId: string, payload: {
     if (!response.ok) throw new Error('Failed to submit assignment attempt');
     return response.json();
 };
+
+export const submitAssignment = async (assignmentId: string, answers: any[]): Promise<any> => {
+    const response = await fetch(`${API_BASE}/assignments/${encodeURIComponent(assignmentId)}/submit`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ answers }),
+    });
+    if (!response.ok) throw new Error('Failed to submit assignment');
+    return response.json();
+};
+
 
 export const getStudentGameSessions = async (): Promise<GameSession[]> => {
     try {

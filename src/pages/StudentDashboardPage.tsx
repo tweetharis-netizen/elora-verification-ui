@@ -91,6 +91,8 @@ import { RankBadge } from '../components/student/RankBadge';
 import { ScheduleTracker } from '../components/dashboard/ScheduleTracker';
 import { FocusRunway } from '../components/quests/FocusRunway';
 import { PrismCanvas } from '../components/workspace/PrismCanvas';
+import { SelfReferentialMasteryCard } from '../components/dashboard/SelfReferentialMasteryCard';
+
 
 
 
@@ -1745,7 +1747,8 @@ export default function StudentDashboardPage({
                                                 </div>
                                             </section>
 
-
+                                            {/* SELF-REFERENTIAL MASTERY RADAR (Anxiety-Free Growth) */}
+                                            <SelfReferentialMasteryCard className="mt-10" />
                                         </div>
 
                                         {/* RIGHT SIDEBAR COLUMN */}

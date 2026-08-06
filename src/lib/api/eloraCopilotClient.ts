@@ -54,6 +54,10 @@ export async function callEloraCopilot(params: {
     }
   }
 
+  if (params.userId && !authHeaders['x-user-id']) {
+    authHeaders['x-user-id'] = params.userId;
+  }
+
   const { onChunk, onTelemetry, messages, ...restParams } = params;
 
   // Intercept payload: prepends silent system context tag to active user message

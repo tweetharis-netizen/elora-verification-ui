@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ChevronRight, ArrowRight, LogOut, Sparkles, Send, Loader2, X } from 'lucide-react';
+import { getAuthHeaders } from '../../services/dataService';
 import { askElora } from '../../services/askElora';
 import { ThreadContext } from '../Copilot/CopilotShared';
 import { useToast } from '../ui/Toast';
@@ -126,9 +127,11 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
   const handleTurnIn = async () => {
       setIsSubmitting(true);
       try {
+          let headers: Record<string, string> = { 'Content-Type': 'application/json' };
+          try { headers = { ...getAuthHeaders(), 'Content-Type': 'application/json' }; } catch (e) {}
           const res = await fetch(`/api/submissions/${submissionId}/submit`, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers,
           });
           
           const data = await res.json();
@@ -155,9 +158,11 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
       console.log("Current assignmentId:", submissionId);
       setLoading(true);
       try {
+          let headers: Record<string, string> = { 'Content-Type': 'application/json' };
+          try { headers = { ...getAuthHeaders(), 'Content-Type': 'application/json' }; } catch (e) {}
           const res = await fetch(`/api/submissions/${submissionId}/ai-check`, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers,
           });
           
           if (res.status === 404) {

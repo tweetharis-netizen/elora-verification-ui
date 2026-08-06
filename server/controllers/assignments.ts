@@ -298,7 +298,10 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   const classIdToSave = class_id || classId || targetClassId || req.body.classroomId || req.body.class_id || req.body.classId || null;
   const resolvedClassId = classIdToSave || 'General Class';
   const resolvedSubject = subject || subjectName;
-  const finalTeacherId = teacher_id || bodyTeacherId || (req.user && req.user.id) || 'demo-teacher-id';
+  const finalTeacherId = teacher_id || bodyTeacherId || (req.user && req.user.id);
+  if (!finalTeacherId) {
+    return res.status(401).json({ error: 'Authentication required. Missing teacher ID.' });
+  }
   const finalTitle = title || 'Untitled Assignment';
   const finalDueDate = dueDate || new Date(Date.now() + 86400000).toISOString();
   const finalStatus = reqStatus || 'draft';

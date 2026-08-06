@@ -132,7 +132,10 @@ router.post('/', async (req, res) => {
         const id = randomUUID();
         const classIdToSave = class_id || classId || targetClassId || classroomId || req.body.class_id || req.body.classId || null;
         const finalClassId = classIdToSave || 'General Class';
-        const finalTeacherId = teacher_id || teacherId || 'demo-teacher-id';
+        const finalTeacherId = teacher_id || teacherId || (req as any).user?.id;
+        if (!finalTeacherId) {
+            return res.status(401).json({ error: 'Authentication required. Missing teacher ID.' });
+        }
         const finalTitle = title || 'Untitled Assignment';
         const finalDueDate = dueDate || new Date(Date.now() + 86400000).toISOString();
         

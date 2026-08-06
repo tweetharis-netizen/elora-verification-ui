@@ -52,7 +52,7 @@ function authHeaders(): Record<string, string> {
     if (!_currentUser) {
         // Fallback to localStorage if currentUser is not set in memory yet (hydrates startup race)
         try {
-            const rawUser = localStorage.getItem('elora_current_user');
+            const rawUser = localStorage.getItem('elora_current_user') || localStorage.getItem('user') || localStorage.getItem('currentUser');
             if (rawUser) {
                 _currentUser = JSON.parse(rawUser) as CurrentUser;
             } else if (localStorage.getItem('elora_auth_bypass') === 'true') {
@@ -80,12 +80,24 @@ function authHeaders(): Record<string, string> {
 
     // Fallback to token in localStorage if _accessToken is not resolved yet
     if (!_accessToken) {
-        _accessToken = localStorage.getItem('token') || localStorage.getItem('supabase.auth.token');
+        _accessToken = localStorage.getItem('token') || localStorage.getItem('auth_token') || localStorage.getItem('supabase.auth.token');
+        if (!_accessToken && typeof localStorage !== 'undefined') {
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key && (key.startsWith('sb-') || key.includes('auth-token'))) {
+                    try {
+                        const val = JSON.parse(localStorage.getItem(key) || '{}');
+                        _accessToken = val?.access_token || val?.currentSession?.access_token;
+                        if (_accessToken) break;
+                    } catch (e) {}
+                }
+            }
+        }
     }
 
     const headers: Record<string, string> = {
         'x-user-id': _currentUser.id,
-        'x-user-role': _currentUser.role,
+        'x-user-role': _currentUser.role || 'teacher',
         'Content-Type': 'application/json',
     };
     if (_accessToken) {

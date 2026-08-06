@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X, CheckCircle2, AlertTriangle, XCircle, Loader2 } from 'lucide-react';
-import { getSubmissionDetail } from '../../services/dataService';
+import { getSubmissionDetail, getAuthHeaders } from '../../services/dataService';
 
 interface SubmissionReviewModalProps {
     isOpen: boolean;
@@ -74,9 +74,12 @@ export function SubmissionReviewModal({ isOpen, onClose, assignmentId, studentId
                 throw new Error("Please enter a valid score between 0 and 100.");
             }
 
+            let headers: Record<string, string> = { 'Content-Type': 'application/json' };
+            try { headers = { ...getAuthHeaders(), 'Content-Type': 'application/json' }; } catch (e) {}
+
             const res = await fetch(`/api/submissions/${submissionId}/grade`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers,
                 body: JSON.stringify({
                     score: numScore,
                     feedback: feedbackInput,

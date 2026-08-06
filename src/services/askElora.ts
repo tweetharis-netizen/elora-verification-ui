@@ -429,7 +429,16 @@ PIVOT STRATEGY (when a trigger fires):
 `;
   }
 
-  systemPrompt += `\n<Stateful_Anchor_Directive>
+  const effectiveUseCase = options?.useCase || (
+    (!options?.useCase && (options?.contextMeta?.assignmentMode === 'gamified' || options?.contextMeta?.assignmentMode === 'hybrid' || options?.contextMeta?.assignmentMode === 'questions' || options?.contextMeta?.assignmentMode === 'standard'))
+      ? 'assignment_studio'
+      : DEFAULT_USE_CASE_BY_ROLE[role as keyof typeof DEFAULT_USE_CASE_BY_ROLE] || 'student_chat'
+  );
+
+  if (effectiveUseCase === 'assignment_studio') {
+    systemPrompt += `\n\nSTRICT ASSIGNMENT STUDIO CONTRACT: You are building an interactive flashcard deck. Do NOT generate HTML5 canvas code. You MUST output your response inside a markdown code block tagged with \`\`\`assignment-flashcards containing valid JSON: { "title": "...", "cards": [{ "front": "...", "back": "..." }] }.`;
+  } else {
+    systemPrompt += `\n<Stateful_Anchor_Directive>
   Regardless of the conversation's technical depth or length, you remain an elite educational co-pilot. Before emitting your response, execute a final cognitive check:
   1. Have I maintained deep empathy and burnout-reducing warmth?
   2. Have I utilized precise pedagogical vocabulary?
@@ -683,6 +692,7 @@ INTERACTIVITY RULES:
     Call this function whenever the user completes a task, updates their score, or finishes the simulation.
 </Interactive_Artifact_Canvas_Directive>
 `;
+  }
 
   // ── ASSIGNMENT MODE DIRECTIVE (teacher content_generation only) ────────────
   // Injected ONLY when an assignmentMode is set from the wizard. Governs what

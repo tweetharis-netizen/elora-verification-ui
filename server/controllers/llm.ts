@@ -541,10 +541,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       finalUseCase = 'assignment_studio';
       messagesWithPersona.push({
         role: 'system',
-        content: `[STRICT ASSIGNMENT STUDIO PROTOCOL]: You are generating a structured assignment for the Assignment Studio.
-You MUST NOT reply with conversational notes like "Generating your custom assignment...".
-You MUST output the structured JSON assignment payload immediately using the correct code fence (such as \`\`\`assignment-flashcards, \`\`\`assignment-questions, \`\`\`assignment-hybrid, or \`\`\`json) so the UI renders it instantly without hanging.
-Do NOT output an HTML artifact (\`\`\`artifact or \`\`\`html) unless explicitly requested. The block MUST be valid JSON in structured assignment format.`
+        content: `STRICT ASSIGNMENT STUDIO CONTRACT: You are building an interactive flashcard deck. Do NOT generate HTML5 canvas code. You MUST output your response inside a markdown code block tagged with \`\`\`assignment-flashcards containing valid JSON: { "title": "...", "cards": [{ "front": "...", "back": "..." }] }.`
       });
     }
     

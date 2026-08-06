@@ -749,10 +749,10 @@ async function executeCallModel(options: EloraLlmCallOptions): Promise<string> {
 
   let candidates: RealEloraLlmProvider[];
   if (estimatedTokens <= 5000) {
-    candidates = ['gemini', 'groq', preferredProvider, 'cerebras', 'openrouter', 'openai'];
+    candidates = ['gemini', 'groq', preferredProvider, 'openrouter', 'openai', 'cerebras'];
   } else {
     console.info(`[elora-llm-client] Pre-flight token check: ${estimatedTokens} estimated tokens exceeds 5000 token threshold. Bypassing Groq to eliminate 413 TPM latency.`);
-    candidates = ['gemini', preferredProvider, 'cerebras', 'openrouter', 'openai'];
+    candidates = ['gemini', preferredProvider, 'openrouter', 'openai', 'cerebras'];
   }
 
   let providerOrder: RealEloraLlmProvider[] = Array.from(new Set<RealEloraLlmProvider>(candidates)).filter(
@@ -899,10 +899,10 @@ async function* _streamModelResponseInner(
 
   let candidates: RealEloraLlmProvider[];
   if (estimatedTokens <= 5000) {
-    candidates = ['groq', preferredProvider, 'gemini', 'openrouter', 'openai', 'cerebras'];
+    candidates = ['gemini', 'groq', preferredProvider, 'openrouter', 'openai', 'cerebras'];
   } else {
     console.info(`[elora-llm-client] Pre-flight token check (stream): ${estimatedTokens} estimated tokens exceeds 5000 token threshold. Bypassing Groq to eliminate 413 TPM latency.`);
-    candidates = [preferredProvider, 'gemini', 'openrouter', 'openai', 'cerebras'];
+    candidates = ['gemini', preferredProvider, 'openrouter', 'openai', 'cerebras'];
   }
 
   let providerOrder: RealEloraLlmProvider[] = Array.from(new Set<RealEloraLlmProvider>(candidates)).filter(

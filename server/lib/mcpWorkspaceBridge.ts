@@ -13,6 +13,8 @@ export function isWorkspaceInitialized(): boolean {
   return isInitialized;
 }
 
+const MCP_INIT_TIMEOUT_MS = 5000;
+
 export async function initWorkspaceClient() {
   if (isInitialized && workspaceClient) {
     return { client: workspaceClient, tools: workspaceTools, isInitialized: true };
@@ -54,7 +56,7 @@ export async function initWorkspaceClient() {
           },
         });
 
-        workspaceClient = new Client(
+        const clientInstance = new Client(
           {
             name: 'elora-google-workspace',
             version: '1.0.0',
@@ -64,11 +66,20 @@ export async function initWorkspaceClient() {
           }
         );
 
-        await workspaceClient.connect(transport);
+        const connectTask = (async () => {
+          await clientInstance.connect(transport);
+          const toolsResponse = await clientInstance.listTools();
+          return { client: clientInstance, tools: toolsResponse.tools };
+        })();
 
-        // Fetch tools
-        const toolsResponse = await workspaceClient.listTools();
-        workspaceTools = toolsResponse.tools.map((tool) => ({
+        const timeoutTask = new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('MCP Google Workspace init timed out')), MCP_INIT_TIMEOUT_MS)
+        );
+
+        const res = await Promise.race([connectTask, timeoutTask]);
+
+        workspaceClient = res.client;
+        workspaceTools = res.tools.map((tool) => ({
           type: 'function',
           function: {
             name: tool.name,
@@ -77,13 +88,21 @@ export async function initWorkspaceClient() {
           },
         }));
         isInitialized = true;
-      } catch (err) {
-        console.error('[mcpWorkspaceBridge] Error initializing Google Workspace MCP client', err);
+      } catch (err: any) {
+        console.warn('[mcpWorkspaceBridge] Non-blocking MCP init bypassed:', err?.message || String(err));
         workspaceClient = null;
         workspaceTools = [];
         isInitialized = false;
+      } finally {
+        initializationPromise = null;
       }
     })();
+  }
+
+  try {
+    await initializationPromise;
+  } catch (e) {
+    // Fail silently in background
   }
 
   return { client: workspaceClient, tools: workspaceTools, isInitialized };

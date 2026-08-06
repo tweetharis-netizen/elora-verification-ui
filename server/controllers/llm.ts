@@ -165,12 +165,9 @@ const extractLastUserMessage = (messages: LLMMessage[]): string => {
 };
 
 const determineOptimalModel = (prompt: string, history: LLMMessage[]): { provider: any; model: string; thinkingBudget?: number } => {
-  const isComplexVerb = /\b(analyze|generate|code|summarize|read|fetch)\b/i.test(prompt);
-  const isLong = prompt.length > 300;
-  const isDeepContext = history.length > 6;
-
-  if (isComplexVerb || isLong || isDeepContext) {
-    return { provider: 'gemini', model: 'gemini-2.5-pro' };
+  const envModel = process.env.ELORA_GEMINI_MODEL || process.env.GEMINI_MODEL;
+  if (envModel) {
+    return { provider: 'gemini', model: envModel.trim() };
   }
   return { provider: 'gemini', model: 'gemini-2.5-flash', thinkingBudget: 0 };
 };
@@ -560,7 +557,13 @@ Call this function whenever the user completes a task, updates their score, or f
       finalTemperature = typeof temperature === 'number' ? temperature : 0.25;
     }
 
-    const { tools: workspaceTools } = await initWorkspaceClient();
+    let workspaceTools: any[] = [];
+    try {
+      const wsRes = await initWorkspaceClient();
+      workspaceTools = wsRes.tools || [];
+    } catch (wsErr) {
+      console.warn('[llm-controller] Non-blocking MCP workspace init skipped:', wsErr);
+    }
     const combinedTools = [...memoryTools, ...workspaceTools];
 
     let generatedResponseText = '';

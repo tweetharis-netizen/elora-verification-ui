@@ -155,7 +155,7 @@ const resolveModelForProvider = (
     if (configuredModel && (configuredModel.toLowerCase().includes('llama') || configuredModel.toLowerCase().includes('cerebras'))) {
       return configuredModel;
     }
-    return process.env.ELORA_CEREBRAS_MODEL?.trim() || 'llama3.1-70b';
+    return process.env.ELORA_CEREBRAS_MODEL?.trim() || process.env.CEREBRAS_MODEL?.trim() || 'llama-3.3-70b';
   }
 
   if (provider === 'gemini') {

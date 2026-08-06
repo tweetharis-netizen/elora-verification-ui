@@ -1063,7 +1063,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
   const defaultModels: Record<ProviderName, string> = {
     gemini: 'gemini-2.5-flash',
     groq: 'llama-3.3-70b-versatile',
-    cerebras: 'llama3.1-8b',
+    cerebras: 'llama-3.3-70b',
     sambanova: 'Meta-Llama-3.3-70B-Instruct',
     openrouter: 'openai/gpt-4.1-mini',
     cohere: 'command-r-plus',
@@ -1090,12 +1090,12 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
     ? Math.max(config.maxTokens ?? CANVAS_MIN_TOKENS, CANVAS_MIN_TOKENS)
     : (isStandardChat ? 1024 : config.maxTokens);
 
-  let providerExecutionOrder: ProviderName[] = ['cerebras', 'gemini', 'nvidia', 'groq', 'sambanova', 'cohere', 'deepseek', 'zai', 'openrouter'];
+  let providerExecutionOrder: ProviderName[] = ['gemini', 'groq', 'cerebras', 'nvidia', 'sambanova', 'cohere', 'deepseek', 'zai', 'openrouter'];
 
   if (isStandardChat) {
-    providerExecutionOrder = ['cerebras', 'gemini', 'groq', 'nvidia', 'sambanova', 'deepseek', 'zai', 'openrouter'];
+    providerExecutionOrder = ['gemini', 'groq', 'cerebras', 'nvidia', 'sambanova', 'deepseek', 'zai', 'openrouter'];
   } else if (isInteractiveCanvas) {
-    providerExecutionOrder = ['cerebras', 'gemini', 'nvidia', 'sambanova', 'groq', 'deepseek', 'zai', 'openrouter'];
+    providerExecutionOrder = ['gemini', 'cerebras', 'nvidia', 'sambanova', 'groq', 'deepseek', 'zai', 'openrouter'];
   }
 
   let availableProviders = providerExecutionOrder.filter(hasKey);

@@ -2,9 +2,6 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
     ChevronDown,
-    BookOpen,
-    Check,
-    BookMarked,
 } from 'lucide-react';
 import { useAssignmentContext } from '../contexts/AssignmentContext';
 import type { MentionedAssignment } from '../lib/llm/types';
@@ -17,8 +14,6 @@ import { DemoBanner } from '../components/DemoBanner';
 import { askElora } from '../services/askElora';
 import { uploadCopilotFile } from '../services/fileUploadService';
 import { ActionProposalModal } from '../components/StudentCopilot/ActionProposalModal';
-import { QuickNotesDrawer, getQuickNotes } from '../components/Copilot/QuickNotesDrawer';
-import { MinimalistNotebook, getNotebookNotes } from '../components/Copilot/MinimalistNotebook';
 import {
     demoStudentData,
     demoStudentStreak,
@@ -344,24 +339,6 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const threadCreationLock = useRef<Promise<string> | null>(null);
     const isMountedRef = useRef(true);
     const [showScrollButton, setShowScrollButton] = useState(false);
-    const [isNotesDrawerOpen, setIsNotesDrawerOpen] = useState(false);
-    const [isNotebookOpen, setIsNotebookOpen] = useState(false);
-    const [notebookNotesCount, setNotebookNotesCount] = useState<number>(() => getNotebookNotes().length);
-
-    useEffect(() => {
-        const syncNotesCount = () => {
-            setNotebookNotesCount(getNotebookNotes().length);
-        };
-        syncNotesCount();
-        window.addEventListener('storage', syncNotesCount);
-        window.addEventListener('elora_student_notebook_updated', syncNotesCount);
-        window.addEventListener('elora_quick_notes_updated', syncNotesCount);
-        return () => {
-            window.removeEventListener('storage', syncNotesCount);
-            window.removeEventListener('elora_student_notebook_updated', syncNotesCount);
-            window.removeEventListener('elora_quick_notes_updated', syncNotesCount);
-        };
-    }, []);
 
     useEffect(() => {
         isMountedRef.current = true;
@@ -1119,27 +1096,6 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                             </span>
                                         )}
                                     </div>
-                                    <div className="flex items-center gap-2">
-                                        <button
-                                            onClick={() => setIsNotebookOpen((prev) => !prev)}
-                                            className={`flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all duration-200 active:scale-95 group ${
-                                                isNotebookOpen
-                                                    ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-600/20'
-                                                    : 'border-indigo-200 dark:border-indigo-800/80 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 shadow-xs'
-                                            }`}
-                                            title="Toggle Study Notes"
-                                        >
-                                            <BookOpen className="w-4 h-4 text-indigo-400 group-hover:scale-110 transition-transform" />
-                                            <span className="hidden sm:inline">Study Notes</span>
-                                            {notebookNotesCount > 0 && (
-                                                <span className={`px-1.5 py-0.2 text-[10px] font-mono font-bold rounded-full ${
-                                                    isNotebookOpen ? 'bg-white text-indigo-700' : 'bg-indigo-600 text-white'
-                                                }`}>
-                                                    {notebookNotesCount}
-                                                </span>
-                                            )}
-                                        </button>
-                                    </div>
                                 </div>
 
                                 <div
@@ -1305,23 +1261,10 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                 </div>
                             )}
 
-                            {isNotebookOpen && (
-                                <div className="w-full lg:w-[360px] xl:w-[400px] h-full min-h-0 animate-in slide-in-from-right-4 duration-300 shrink-0">
-                                    <MinimalistNotebook
-                                        isOpen={isNotebookOpen}
-                                        onClose={() => setIsNotebookOpen(false)}
-                                        className="h-full w-full"
-                                    />
-                                </div>
-                            )}
                         </div>
                     </ArtifactContext.Provider>
                 </CopilotLayoutShell>
             )}
-            <QuickNotesDrawer
-                isOpen={isNotesDrawerOpen}
-                onClose={() => setIsNotesDrawerOpen(false)}
-            />
             <ActionProposalModal
                 isOpen={showActionProposal}
                 weakTopic={weakTopic}

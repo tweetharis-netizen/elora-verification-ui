@@ -34,8 +34,6 @@ import {
     History,
     ThumbsUp,
     ThumbsDown,
-    BookMarked,
-    Pin
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { EloraLogo } from '../EloraLogo';
@@ -45,8 +43,6 @@ import { InteractiveCanvas } from './InteractiveCanvas';
 import { sendCopilotFeedback } from '../../lib/api/eloraCopilotClient';
 import { useAnalytics } from '../../hooks/useAnalytics';
 import { useDemoTelemetry } from '../../contexts/DemoTelemetryContext';
-import { addQuickNote } from './QuickNotesDrawer';
-import { addNotebookNote } from './MinimalistNotebook';
 import { getRoleSidebarTheme, type RoleSidebarTheme, type EloraRole } from '../../lib/roleTheme';
 import type {
     CopilotFeedbackReason,
@@ -1162,7 +1158,6 @@ export const CopilotMessageBubble = memo(({
     onSuggestionClick,
     feedbackSource,
     isLastAssistantMessage = false,
-    onSaveToNotes,
 }: {
     message: Message,
     themeColor?: string,
@@ -1174,11 +1169,9 @@ export const CopilotMessageBubble = memo(({
     feedbackSource?: string;
     /** True when this is the last assistant message — triggers fallback suggestion chips */
     isLastAssistantMessage?: boolean;
-    onSaveToNotes?: (content: string) => void;
 }) => {
     const { submitFeedback } = useAnalytics();
     const [feedbackGiven, setFeedbackGiven] = useState<'up' | 'down' | null>(null);
-    const [isSavedToNotes, setIsSavedToNotes] = useState(false);
     const extractedArtifactCodeRef = useRef<string | null>(null);
     const hasAutoOpenedRef = useRef<boolean>(false);
     void showFeedback;
@@ -1578,40 +1571,6 @@ export const CopilotMessageBubble = memo(({
                                 <ThumbsDown className="w-4 h-4" />
                             </button>
                         </div>
-
-                        {/* Pin to Notebook button for Student Copilot */}
-                        {copilotRole === 'student' && displayContent.trim().length > 0 && (
-                            <button
-                                onClick={() => {
-                                    if (onSaveToNotes) {
-                                        onSaveToNotes(displayContent);
-                                    } else {
-                                        addNotebookNote(displayContent, 'ai_pin');
-                                        addQuickNote(displayContent, 'ai_pin');
-                                    }
-                                    setIsSavedToNotes(true);
-                                    setTimeout(() => setIsSavedToNotes(false), 3000);
-                                }}
-                                className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg border transition-all duration-200 active:scale-95 ${
-                                    isSavedToNotes
-                                        ? 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-300 shadow-sm'
-                                        : 'border-slate-200/80 dark:border-slate-700/80 text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300 hover:border-indigo-300 dark:hover:border-indigo-700 bg-white/60 dark:bg-slate-800/40 hover:shadow-sm'
-                                }`}
-                                title="Pin takeaway directly to Study Notebook"
-                            >
-                                {isSavedToNotes ? (
-                                    <>
-                                        <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                                        <span className="font-semibold">Pinned to Notebook</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <Pin className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 group-hover:text-indigo-500" />
-                                        <span>Pin to Notebook</span>
-                                    </>
-                                )}
-                            </button>
-                        )}
                     </div>
                 )}
             </div>

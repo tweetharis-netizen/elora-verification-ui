@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Toaster } from 'react-hot-toast';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { BarChart, Bar, Cell } from 'recharts';
 import {
   CheckCircle2, Clock, Users, BookOpen, MessageSquare, BarChart3, Shield,
@@ -48,39 +48,6 @@ import { NotFoundPage } from './pages/NotFoundPage';
 
 // ─── Homepage components ──────────────────────────────────────────────────────
 
-const ComingSoonBar = () => {
-  const messages = [
-    "School-verified controls – coming soon",
-    "Deeper analytics for teachers – coming soon",
-    "AI lesson generation – coming soon"
-  ];
-  const [index, setIndex] = useState(0);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setIndex((prev) => (prev + 1) % messages.length);
-    }, 4000);
-    return () => clearInterval(timer);
-  }, []);
-
-  return (
-    <div className="inline-flex items-center px-4 py-1.5 rounded-full border border-white/20 bg-white/5 text-xs font-medium text-white/90 mb-8 overflow-hidden relative h-8 w-80 shadow-sm">
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={index}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -10 }}
-          transition={{ duration: 0.3, ease: "easeOut" }}
-          className="absolute left-4 right-4 flex items-center"
-        >
-          <Sparkles className="w-3.5 h-3.5 mr-2 text-[#DDB76A] shrink-0" />
-          <span className="truncate">{messages[index]}</span>
-        </motion.div>
-      </AnimatePresence>
-    </div>
-  );
-};
 
 export const Header = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -145,7 +112,6 @@ const Hero = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, ease: "easeOut" }}
         >
-          <ComingSoonBar />
           <h1 className="text-5xl md:text-7xl font-sans font-medium tracking-tight leading-[1.05] mb-6">
             The intelligent <br />
             <span className="font-serif italic text-elora-100">platform</span> for education

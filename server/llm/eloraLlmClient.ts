@@ -1166,3 +1166,16 @@ export function safeParseJson<T = any>(raw: string): T {
     return JSON.parse(cleaned);
   }
 }
+
+export async function callLlmRouter(options: {
+  messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
+  useCase?: string;
+  userId?: string;
+}): Promise<{ content: string }> {
+  const content = await callModel({
+    agentName: 'assignment-quality',
+    messages: options.messages,
+  });
+  return { content };
+}
+

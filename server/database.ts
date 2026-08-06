@@ -432,6 +432,26 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
           );
         `;
 
+        await sql`
+          CREATE TABLE IF NOT EXISTS flashcards (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            front TEXT NOT NULL,
+            back TEXT NOT NULL,
+            subject TEXT DEFAULT 'General',
+            topic_tag TEXT DEFAULT 'Core Concept',
+            is_error_derived BOOLEAN DEFAULT true,
+            source_question_id TEXT,
+            stability REAL DEFAULT 1.0,
+            difficulty REAL DEFAULT 5.0,
+            reps INTEGER DEFAULT 0,
+            lapses INTEGER DEFAULT 0,
+            due_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+          );
+        `;
+
+
         // Defensive column migrations for dual-column and class_id compatibility
         try {
           await sql`ALTER TABLE materials ADD COLUMN IF NOT EXISTS class_id TEXT;`;

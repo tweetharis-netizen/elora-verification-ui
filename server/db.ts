@@ -744,3 +744,12 @@ export const db = {
     remediationBundles: [] as RemediationBundle[],
     calendarEvents: [] as CalendarEvent[],
 };
+
+import { db as databaseDb } from './database.js';
+
+export const pool = {
+  query: async (queryText: string, params?: any[]) => {
+    return databaseDb.all(queryText, ...(params || []));
+  }
+};
+

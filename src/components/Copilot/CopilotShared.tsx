@@ -33,7 +33,8 @@ import {
     TrendingUp,
     History,
     ThumbsUp,
-    ThumbsDown
+    ThumbsDown,
+    BookMarked
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { EloraLogo } from '../EloraLogo';
@@ -43,6 +44,7 @@ import { InteractiveCanvas } from './InteractiveCanvas';
 import { sendCopilotFeedback } from '../../lib/api/eloraCopilotClient';
 import { useAnalytics } from '../../hooks/useAnalytics';
 import { useDemoTelemetry } from '../../contexts/DemoTelemetryContext';
+import { addQuickNote } from './QuickNotesDrawer';
 import { getRoleSidebarTheme, type RoleSidebarTheme, type EloraRole } from '../../lib/roleTheme';
 import type {
     CopilotFeedbackReason,
@@ -1158,6 +1160,7 @@ export const CopilotMessageBubble = memo(({
     onSuggestionClick,
     feedbackSource,
     isLastAssistantMessage = false,
+    onSaveToNotes,
 }: {
     message: Message,
     themeColor?: string,
@@ -1169,9 +1172,11 @@ export const CopilotMessageBubble = memo(({
     feedbackSource?: string;
     /** True when this is the last assistant message — triggers fallback suggestion chips */
     isLastAssistantMessage?: boolean;
+    onSaveToNotes?: (content: string) => void;
 }) => {
     const { submitFeedback } = useAnalytics();
     const [feedbackGiven, setFeedbackGiven] = useState<'up' | 'down' | null>(null);
+    const [isSavedToNotes, setIsSavedToNotes] = useState(false);
     const extractedArtifactCodeRef = useRef<string | null>(null);
     const hasAutoOpenedRef = useRef<boolean>(false);
     void showFeedback;
@@ -1536,39 +1541,74 @@ export const CopilotMessageBubble = memo(({
                         );
                     })()}
 
-                {/* Inline Feedback UI */}
+                {/* Inline Feedback & Actions UI */}
                 {message.role === 'assistant' && (
-                    <div className="mt-2 flex items-center gap-2 pl-2 animate-in fade-in duration-500 delay-300">
-                        <button
-                            onClick={() => {
-                                if (feedbackGiven) return;
-                                setFeedbackGiven('up');
-                                submitFeedback(message.id, 'up');
-                            }}
-                            disabled={feedbackGiven !== null}
-                            className={`p-1.5 rounded-md transition-colors ${feedbackGiven === 'up'
-                                    ? 'bg-teal-50 text-teal-600 dark:bg-teal-900/30 dark:text-teal-400'
-                                    : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300'
-                                } ${feedbackGiven && feedbackGiven !== 'up' ? 'opacity-50 cursor-not-allowed' : ''}`}
-                            title="Good response"
-                        >
-                            <ThumbsUp className="w-4 h-4" />
-                        </button>
-                        <button
-                            onClick={() => {
-                                if (feedbackGiven) return;
-                                setFeedbackGiven('down');
-                                submitFeedback(message.id, 'down');
-                            }}
-                            disabled={feedbackGiven !== null}
-                            className={`p-1.5 rounded-md transition-colors ${feedbackGiven === 'down'
-                                    ? 'bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400'
-                                    : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300'
-                                } ${feedbackGiven && feedbackGiven !== 'down' ? 'opacity-50 cursor-not-allowed' : ''}`}
-                            title="Bad response"
-                        >
-                            <ThumbsDown className="w-4 h-4" />
-                        </button>
+                    <div className="mt-2 flex items-center justify-between w-full pl-2 pr-1 animate-in fade-in duration-500 delay-300">
+                        <div className="flex items-center gap-2">
+                            <button
+                                onClick={() => {
+                                    if (feedbackGiven) return;
+                                    setFeedbackGiven('up');
+                                    submitFeedback(message.id, 'up');
+                                }}
+                                disabled={feedbackGiven !== null}
+                                className={`p-1.5 rounded-md transition-colors ${feedbackGiven === 'up'
+                                        ? 'bg-teal-50 text-teal-600 dark:bg-teal-900/30 dark:text-teal-400'
+                                        : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300'
+                                    } ${feedbackGiven && feedbackGiven !== 'up' ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                title="Good response"
+                            >
+                                <ThumbsUp className="w-4 h-4" />
+                            </button>
+                            <button
+                                onClick={() => {
+                                    if (feedbackGiven) return;
+                                    setFeedbackGiven('down');
+                                    submitFeedback(message.id, 'down');
+                                }}
+                                disabled={feedbackGiven !== null}
+                                className={`p-1.5 rounded-md transition-colors ${feedbackGiven === 'down'
+                                        ? 'bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400'
+                                        : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300'
+                                    } ${feedbackGiven && feedbackGiven !== 'down' ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                title="Bad response"
+                            >
+                                <ThumbsDown className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        {/* Save to Notes button for Student Copilot */}
+                        {copilotRole === 'student' && displayContent.trim().length > 0 && (
+                            <button
+                                onClick={() => {
+                                    if (onSaveToNotes) {
+                                        onSaveToNotes(displayContent);
+                                    } else {
+                                        addQuickNote(displayContent, 'ai_pin');
+                                    }
+                                    setIsSavedToNotes(true);
+                                    setTimeout(() => setIsSavedToNotes(false), 3000);
+                                }}
+                                className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg border transition-all duration-200 active:scale-95 ${
+                                    isSavedToNotes
+                                        ? 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-300 shadow-sm'
+                                        : 'border-slate-200/80 dark:border-slate-700/80 text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300 hover:border-indigo-300 dark:hover:border-indigo-700 bg-white/60 dark:bg-slate-800/40 hover:shadow-sm'
+                                }`}
+                                title="Bookmark this explanation to Quick Notes"
+                            >
+                                {isSavedToNotes ? (
+                                    <>
+                                        <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                                        <span className="font-semibold">Saved to Notes</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <BookMarked className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 group-hover:text-indigo-500" />
+                                        <span>Save to Notes</span>
+                                    </>
+                                )}
+                            </button>
+                        )}
                     </div>
                 )}
             </div>

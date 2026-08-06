@@ -4,6 +4,7 @@ import {
     ChevronDown,
     BookOpen,
     Check,
+    BookMarked,
 } from 'lucide-react';
 import { useAssignmentContext } from '../contexts/AssignmentContext';
 import type { MentionedAssignment } from '../lib/llm/types';
@@ -16,6 +17,7 @@ import { DemoBanner } from '../components/DemoBanner';
 import { askElora } from '../services/askElora';
 import { uploadCopilotFile } from '../services/fileUploadService';
 import { ActionProposalModal } from '../components/StudentCopilot/ActionProposalModal';
+import { QuickNotesDrawer, getQuickNotes } from '../components/Copilot/QuickNotesDrawer';
 import {
     demoStudentData,
     demoStudentStreak,
@@ -341,6 +343,20 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const threadCreationLock = useRef<Promise<string> | null>(null);
     const isMountedRef = useRef(true);
     const [showScrollButton, setShowScrollButton] = useState(false);
+    const [isNotesDrawerOpen, setIsNotesDrawerOpen] = useState(false);
+    const [quickNotesCount, setQuickNotesCount] = useState<number>(() => getQuickNotes().length);
+
+    useEffect(() => {
+        const syncNotesCount = () => {
+            setQuickNotesCount(getQuickNotes().length);
+        };
+        window.addEventListener('storage', syncNotesCount);
+        window.addEventListener('elora_quick_notes_updated', syncNotesCount);
+        return () => {
+            window.removeEventListener('storage', syncNotesCount);
+            window.removeEventListener('elora_quick_notes_updated', syncNotesCount);
+        };
+    }, []);
 
     useEffect(() => {
         isMountedRef.current = true;
@@ -1085,6 +1101,36 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     <ArtifactContext.Provider value={artifactState}>
                         <div className={`flex flex-col lg:flex-row w-full h-[calc(100vh-4rem)] h-[calc(100dvh-4rem)] min-h-0 overflow-hidden bg-gray-50/50 dark:bg-[var(--elora-chat-canvas)] relative transition-colors duration-500 ${activeArtifact ? 'p-3 md:p-5 gap-4' : ''}`}>
                             <div className={`flex flex-col min-h-0 min-w-0 transition-all duration-300 ${activeArtifact ? 'flex-1 lg:w-1/2 xl:w-7/12 border border-slate-200/80 rounded-2xl overflow-hidden shadow-sm bg-white' : 'flex-1 w-full'}`}>
+                                {/* Header / Toolbar Bar */}
+                                <div className="shrink-0 h-14 px-4 md:px-6 border-b border-slate-200/80 dark:border-[var(--elora-border-subtle)] bg-white/90 dark:bg-[var(--elora-surface-main)]/90 backdrop-blur-md flex items-center justify-between z-20 shadow-xs">
+                                    <div className="flex items-center gap-2.5">
+                                        <div className="w-2.5 h-2.5 rounded-full bg-[#68507B] animate-pulse" />
+                                        <span className="font-semibold text-sm text-slate-800 dark:text-slate-200 tracking-tight">
+                                            Student Copilot
+                                        </span>
+                                        {selectedSubjectId !== 'all' && (
+                                            <span className="text-xs font-medium text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 px-2.5 py-0.5 rounded-full border border-purple-200 dark:border-purple-800">
+                                                {selectedSubjectName}
+                                            </span>
+                                        )}
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            onClick={() => setIsNotesDrawerOpen((prev) => !prev)}
+                                            className="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-xl border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 shadow-xs transition-all duration-200 active:scale-95 group"
+                                            title="Open Quick Notes Drawer"
+                                        >
+                                            <BookMarked className="w-4 h-4 text-indigo-600 dark:text-indigo-400 group-hover:scale-110 transition-transform" />
+                                            <span className="hidden sm:inline">Quick Notes</span>
+                                            {quickNotesCount > 0 && (
+                                                <span className="px-1.5 py-0.2 text-[10px] font-bold rounded-full bg-indigo-600 text-white shadow-xs">
+                                                    {quickNotesCount}
+                                                </span>
+                                            )}
+                                        </button>
+                                    </div>
+                                </div>
+
                                 <div
                                     ref={messagesAreaRef}
                                     onScroll={handleMessagesScroll}
@@ -1251,6 +1297,10 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     </ArtifactContext.Provider>
                 </CopilotLayoutShell>
             )}
+            <QuickNotesDrawer
+                isOpen={isNotesDrawerOpen}
+                onClose={() => setIsNotesDrawerOpen(false)}
+            />
             <ActionProposalModal
                 isOpen={showActionProposal}
                 weakTopic={weakTopic}

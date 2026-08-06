@@ -103,7 +103,9 @@ export interface AdaptiveCopilotResponse {
 
 // ── API call ──────────────────────────────────────────────────────────────────
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api';
+// Relative path works on every domain: Vite proxy handles local dev,
+// production frontend and backend share the same origin.
+const API_BASE = '/api';
 
 /**
  * Calls the adaptive wizard copilot endpoint.

@@ -224,9 +224,11 @@ const requestJson = async <T>(url: string, init: RequestInit): Promise<T> => {
 
 // ── Config ────────────────────────────────────────────────────────────────────
 
-// In production (Vercel), /api/* is handled by the serverless function on the
-// same domain. In local dev, Vite's proxy forwards /api/* to localhost:4000.
-export const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) || '/api';
+// Relative `/api` path works dynamically across ALL domains (e-lora.dev,
+// www.e-lora.dev, elora-shbe.onrender.com, localhost, etc.) without any
+// hardcoded origin. Vite's proxy forwards requests to localhost:4000 in local
+// dev; in production the frontend and backend share the same origin.
+export const API_BASE = '/api';
 
 // ── Shared interfaces ─────────────────────────────────────────────────────────
 

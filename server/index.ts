@@ -101,18 +101,27 @@ app.use(helmet({
 }));
 
 // ── CORS ─────────────────────────────────────────────────────────────────────
-// Locked to known origins. Bots hitting the API from random domains are blocked.
+// Accepts requests from all known production domains and common local dev ports.
+// Add new origins here (or set FRONTEND_URL at deploy time) — no code changes needed.
 const allowedOrigins = [
-    process.env.FRONTEND_URL,
-    'https://elora-verification-ui.vercel.app',
+    // Production domains
+    'https://e-lora.dev',
+    'https://www.e-lora.dev',
     'https://elora-shbe.onrender.com',
+    'https://elora-verification-ui.vercel.app',
+    // Dynamic origin from environment (e.g. preview / staging URLs)
+    process.env.FRONTEND_URL,
+    // Local development
     'http://localhost:3000',
+    'http://localhost:4000',
     'http://localhost:5173',
-    'http://127.0.0.1:3000'
-].filter(Boolean); // Remove undefined if process.env.FRONTEND_URL is not set
+    'http://127.0.0.1:3000',
+    'http://127.0.0.1:5173',
+].filter(Boolean) as string[]; // Remove undefined entries
 
 app.use(cors({
     origin: (origin, callback) => {
+        // Allow server-to-server requests (no Origin header) and listed origins.
         if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
         callback(new Error(`CORS blocked: ${origin}`));
     },

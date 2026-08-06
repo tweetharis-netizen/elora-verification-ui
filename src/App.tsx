@@ -27,6 +27,8 @@ import StudentShellLayout from './components/layout/StudentShellLayout';
 import ParentShellLayout from './components/layout/ParentShellLayout';
 import TeacherShellLayout from './components/layout/TeacherShellLayout';
 import OurStoryPage from './pages/OurStoryPage';
+import TermsPage from './pages/TermsPage';
+import PrivacyPage from './pages/PrivacyPage';
 import VerifyPage from './pages/VerifyPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import { API_BASE } from './services/dataService';
@@ -788,8 +790,8 @@ export const Footer = () => {
           <span className="font-bold text-lg tracking-tight">Elora</span>
         </div>
         <div className="flex items-center gap-6">
-          <a href="#" className="hover:text-white transition-colors">Privacy Policy</a>
-          <a href="#" className="hover:text-white transition-colors">Terms of Service</a>
+          <Link to="/privacy" className="hover:text-white transition-colors">Privacy Policy</Link>
+          <Link to="/terms" className="hover:text-white transition-colors">Terms of Service</Link>
           <p>© 2026 Elora. All rights reserved.</p>
         </div>
       </div>
@@ -851,6 +853,8 @@ export default function App() {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/verify" element={<VerifyPage />} />
           <Route path="/our-story" element={<OurStoryPage />} />
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
                     <Route
             path="/demo/*"
             element={

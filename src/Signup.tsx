@@ -181,7 +181,14 @@ export default function Signup() {
             </button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-gray-500">
+          <p className="mt-4 text-center text-xs text-gray-400">
+            By registering, you agree to Elora&apos;s{' '}
+            <Link to="/terms" className="underline hover:text-gray-600 transition-colors">Terms of Service</Link>{' '}
+            and{' '}
+            <Link to="/privacy" className="underline hover:text-gray-600 transition-colors">Privacy Policy</Link>.
+          </p>
+
+          <p className="mt-4 text-center text-sm text-gray-500">
             Already have an account?{' '}
             <Link to="/login" className="font-medium text-elora-200 hover:text-elora-300 transition-colors">Sign in here</Link>
           </p>

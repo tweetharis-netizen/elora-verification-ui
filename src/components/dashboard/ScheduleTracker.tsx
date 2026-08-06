@@ -35,10 +35,24 @@ export const ScheduleTracker: React.FC<ScheduleTrackerProps> = ({ userId, classN
                 const data = await response.json();
                 
                 if (mounted) {
-                    setEvents(Array.isArray(data) ? data : []);
+                    const parsedEvents = Array.isArray(data) ? data : [];
+                    if (parsedEvents.length > 0) {
+                        try { localStorage.setItem('elora_calendar_events', JSON.stringify(parsedEvents)); } catch {}
+                    }
+                    setEvents(parsedEvents);
                 }
             } catch (err) {
-                console.error('Failed to load schedule:', err);
+                console.warn('[ScheduleTracker] Soft network error loading schedule, checking local cache:', err);
+                try {
+                    const cached = localStorage.getItem('elora_calendar_events');
+                    if (cached && mounted) {
+                        const parsed = JSON.parse(cached);
+                        if (Array.isArray(parsed) && parsed.length > 0) {
+                            setEvents(parsed);
+                            return;
+                        }
+                    }
+                } catch { /* ignore cache parse error */ }
                 if (mounted) setEvents([]);
             } finally {
                 if (mounted) setIsLoading(false);

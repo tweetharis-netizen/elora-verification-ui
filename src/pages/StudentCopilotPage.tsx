@@ -362,15 +362,22 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     // Derived logic from Student Dashboard
     const primaryFocusTopic = recentPerformance?.weakTopics?.[0] ?? null;
 
+    // Defensive array guarantees
+    const safeAssignments = Array.isArray(assignments) ? assignments : [];
+    const safeStudentClasses = Array.isArray(studentClasses) ? studentClasses : [];
+    const safeLocalStorageClasses = Array.isArray(localStorageClasses) ? localStorageClasses : [];
+    const safeDemoStudentClasses = Array.isArray(demoStudentClasses) ? demoStudentClasses : [];
+    const safeMessages = Array.isArray(messages) ? messages : [];
+
     // Derived subjects list for selector. For real users, include class roster names
     // so context switching still works even before assignment data is populated.
-    const assignmentSubjects = assignments
-        .map((a) => a.className)
+    const assignmentSubjects = safeAssignments
+        .map((a) => a?.className)
         .filter((subject): subject is string => typeof subject === 'string' && subject.trim().length > 0);
     const rosterSubjects = isDemo
-        ? demoStudentClasses.map((cls) => cls.name)
-        : studentClasses
-            .map((cls) => cls.name)
+        ? safeDemoStudentClasses.map((cls) => cls?.name).filter((name): name is string => typeof name === 'string' && name.trim().length > 0)
+        : safeStudentClasses
+            .map((cls) => cls?.name)
             .filter((subject): subject is string => typeof subject === 'string' && subject.trim().length > 0);
     const subjects = Array.from(new Set([...assignmentSubjects, ...rosterSubjects]));
     const selectedSubjectName = selectedSubjectId === 'all' ? 'All subjects' : selectedSubjectId;
@@ -403,18 +410,20 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             }
             try {
                 const msgs = await dataService.getStudentConversationMessages(nextId);
-                setMessages(msgs.map((p) => toUiMessage(p, nextId, nextTitle)));
+                setMessages(Array.isArray(msgs) ? msgs.map((p) => toUiMessage(p, nextId, nextTitle)) : []);
             } catch { setMessages([]); }
         },
     });
 
+    const safeThreads = Array.isArray(threads) ? threads : [];
+
     // Filtered data based on context
     const filteredAssignments = selectedSubjectId === 'all'
-        ? assignments
-        : assignments.filter(a => a.className === selectedSubjectId);
+        ? safeAssignments
+        : safeAssignments.filter(a => a && a.className === selectedSubjectId);
 
-    const filteredPending = filteredAssignments.filter(a => ['not_started', 'danger', 'warning', 'info'].includes(a.status || ''));
-    const hasStudentContextData = assignments.length > 0 || subjects.length > 0;
+    const filteredPending = filteredAssignments.filter(a => a && ['not_started', 'danger', 'warning', 'info'].includes(a.status || ''));
+    const hasStudentContextData = safeAssignments.length > 0 || subjects.length > 0;
 
     const activeThemeColor = isEphemeral ? '#171717' : '#68507B';
 

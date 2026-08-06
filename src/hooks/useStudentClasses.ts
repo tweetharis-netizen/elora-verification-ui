@@ -41,6 +41,23 @@ export function useStudentClasses(): StudentClassesResult {
         setData([]);
         setError('Not authenticated');
       } else {
+        console.warn('[useStudentClasses] Failed to fetch classes, checking local cache:', err);
+        try {
+          const cached = localStorage.getItem('elora_classes');
+          if (cached) {
+            const parsed = JSON.parse(cached);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              setData(parsed.map((c: any) => ({
+                id: c.id,
+                name: c.name,
+                subject: c.subject || 'General',
+                teacherName: c.teacherName || 'Teacher'
+              })));
+              setError(null);
+              return;
+            }
+          }
+        } catch { /* ignore cache parse error */ }
         const normalized = dataService.toEloraServiceError(err);
         setData([]);
         setError(dataService.getFriendlyServiceErrorMessage(normalized));

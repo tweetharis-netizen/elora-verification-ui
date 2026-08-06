@@ -239,8 +239,8 @@ export const SelfReferentialMasteryCard: React.FC<SelfReferentialMasteryCardProp
                         transition={{ duration: 0.2 }}
                         className="space-y-4"
                     >
-                        <div className="h-[280px] w-full pt-2">
-                            <ResponsiveContainer width="100%" height="100%">
+                        <div className="w-full pt-2" style={{ width: '100%', height: '280px', minHeight: '280px' }}>
+                            <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                                 <RadarChart cx="50%" cy="50%" outerRadius="75%" data={chartData}>
                                     <PolarGrid stroke="#e2e8f0" strokeDasharray="3 3" />
                                     <PolarAngleAxis

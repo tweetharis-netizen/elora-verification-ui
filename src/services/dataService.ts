@@ -538,23 +538,76 @@ export interface TeacherReviewWorkItem {
 }
 
 export const getStudentAssignments = async (): Promise<StudentDashboardData> => {
-    return requestJson<StudentDashboardData>(`${API_BASE}/assignments/student`, {
-        headers: authHeaders(),
-    });
+    try {
+        const data = await requestJson<StudentDashboardData>(`${API_BASE}/assignments/student`, {
+            headers: authHeaders(),
+        });
+        if (data?.assignments && Array.isArray(data.assignments) && data.assignments.length > 0) {
+            try { localStorage.setItem('elora_assignments', JSON.stringify(data.assignments)); } catch {}
+        }
+        return data;
+    } catch (err) {
+        if (err instanceof RedirectError) throw err;
+        console.warn('[dataService] Soft error in getStudentAssignments, checking local cache:', err);
+        try {
+            const cached = localStorage.getItem('elora_assignments');
+            if (cached) {
+                const parsed = JSON.parse(cached);
+                if (Array.isArray(parsed)) {
+                    return { assignments: parsed, recentPerformance: { scores: [], weakTopics: [] } };
+                }
+            }
+        } catch { /* ignore cache parse error */ }
+        return { assignments: [], recentPerformance: { scores: [], weakTopics: [] } };
+    }
 };
 
 export const getStudentClasses = async (): Promise<StudentClass[]> => {
-    const response = await fetch(`${API_BASE}/student/classes`, {
-        headers: authHeaders(),
-    });
-    if (!response.ok) throw new Error('Failed to fetch student classes');
-    return response.json();
+    try {
+        const response = await fetch(`${API_BASE}/student/classes`, {
+            headers: authHeaders(),
+        });
+        if (!response.ok) throw new Error('Failed to fetch student classes');
+        const data = await response.json();
+        if (Array.isArray(data) && data.length > 0) {
+            try { localStorage.setItem('elora_classes', JSON.stringify(data)); } catch {}
+        }
+        return Array.isArray(data) ? data : [];
+    } catch (err) {
+        if (err instanceof RedirectError) throw err;
+        console.warn('[dataService] Soft error in getStudentClasses, checking local cache:', err);
+        try {
+            const cached = localStorage.getItem('elora_classes');
+            if (cached) {
+                const parsed = JSON.parse(cached);
+                if (Array.isArray(parsed)) return parsed;
+            }
+        } catch { /* ignore cache parse error */ }
+        return [];
+    }
 };
 
 export const getStudentClassesV2 = async (): Promise<StudentClass[]> => {
-    return requestJson<StudentClass[]>(`${API_BASE}/student/classes`, {
-        headers: authHeaders(),
-    });
+    try {
+        const data = await requestJson<StudentClass[]>(`${API_BASE}/student/classes`, {
+            headers: authHeaders(),
+        });
+        if (Array.isArray(data) && data.length > 0) {
+            try { localStorage.setItem('elora_classes', JSON.stringify(data)); } catch {}
+        }
+        return Array.isArray(data) ? data : [];
+    } catch (err) {
+        if (err instanceof RedirectError) throw err;
+        console.warn('[dataService] Soft error in getStudentClassesV2, checking local cache:', err);
+        try {
+            const cached = localStorage.getItem('elora_classes');
+            if (cached) {
+                const parsed = JSON.parse(cached);
+                if (Array.isArray(parsed)) return parsed;
+            }
+        } catch { /* ignore cache parse error */ }
+        return [];
+    }
 };
 
 export const joinStudentClass = async (accessCode: string): Promise<any> => {
@@ -590,9 +643,16 @@ export const submitAssignmentAttempt = async (attemptId: string, payload: {
 };
 
 export const getStudentGameSessions = async (): Promise<GameSession[]> => {
-    return requestJson<GameSession[]>(`${API_BASE}/student/game-sessions`, {
-        headers: authHeaders(),
-    });
+    try {
+        const data = await requestJson<GameSession[]>(`${API_BASE}/student/game-sessions`, {
+            headers: authHeaders(),
+        });
+        return Array.isArray(data) ? data : [];
+    } catch (err) {
+        if (err instanceof RedirectError) throw err;
+        console.warn('[dataService] Soft error in getStudentGameSessions:', err);
+        return [];
+    }
 };
 
 export const createStudentGameSession = async (payload: {
@@ -615,17 +675,30 @@ export const createStudentGameSession = async (payload: {
 };
 
 export const getStudentStreak = async (): Promise<StudentStreak> => {
-    return requestJson<StudentStreak>(`${API_BASE}/student/me/streak`, {
-        headers: authHeaders(),
-    });
+    try {
+        return await requestJson<StudentStreak>(`${API_BASE}/student/me/streak`, {
+            headers: authHeaders(),
+        });
+    } catch (err) {
+        if (err instanceof RedirectError) throw err;
+        console.warn('[dataService] Soft error in getStudentStreak:', err);
+        return { streakWeeks: 0, weeklyScores: [], scoreThisWeek: null, scorePriorWeek: null, trend: 'flat' };
+    }
 };
 
 export const getStudentNudges = async (): Promise<ParentNudge[]> => {
-    const response = await fetch(`${API_BASE}/student/nudges`, {
-        headers: authHeaders(),
-    });
-    if (!response.ok) throw new Error('Failed to fetch nudges');
-    return response.json();
+    try {
+        const response = await fetch(`${API_BASE}/student/nudges`, {
+            headers: authHeaders(),
+        });
+        if (!response.ok) throw new Error('Failed to fetch nudges');
+        const data = await response.json();
+        return Array.isArray(data) ? data : [];
+    } catch (err) {
+        if (err instanceof RedirectError) throw err;
+        console.warn('[dataService] Soft error in getStudentNudges:', err);
+        return [];
+    }
 };
 
 export const markNudgeAsRead = async (nudgeId: string): Promise<ParentNudge> => {
@@ -1851,13 +1924,30 @@ export const deleteAssignment = async (id: string): Promise<any> => {
 };
 
 export const getAssignments = async (role: string, targetId?: string): Promise<any[]> => {
-    const query = targetId ? `?targetId=${targetId}&role=${role}` : `?role=${role}`;
-    const res = await fetch(`${API_BASE}/assignments${query}`, {
-        headers: authHeaders()
-    });
-    if (!res.ok) throw new Error('Failed to fetch assignments');
-    const json = await res.json();
-    return json.data || [];
+    try {
+        const query = targetId ? `?targetId=${targetId}&role=${role}` : `?role=${role}`;
+        const res = await fetch(`${API_BASE}/assignments${query}`, {
+            headers: authHeaders()
+        });
+        if (!res.ok) throw new Error('Failed to fetch assignments');
+        const json = await res.json();
+        const data = json.data || [];
+        if (Array.isArray(data) && data.length > 0) {
+            try { localStorage.setItem('elora_assignments', JSON.stringify(data)); } catch {}
+        }
+        return data;
+    } catch (err) {
+        if (err instanceof RedirectError) throw err;
+        console.warn('[dataService] Soft error in getAssignments, checking local cache:', err);
+        try {
+            const cached = localStorage.getItem('elora_assignments');
+            if (cached) {
+                const parsed = JSON.parse(cached);
+                if (Array.isArray(parsed)) return parsed;
+            }
+        } catch { /* ignore cache parse error */ }
+        return [];
+    }
 };
 
 /**

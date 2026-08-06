@@ -1701,8 +1701,8 @@ export default function StudentDashboardPage({
                                                     </div>
                                                 </div>
 
-                                                <div className="h-[200px] w-full">
-                                                    <ResponsiveContainer width="100%" height="100%">
+                                                <div className="w-full" style={{ width: '100%', height: '200px', minHeight: '200px' }}>
+                                                    <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                                                         <BarChart data={(recentPerformance?.scores || []).map(s => ({
                                                             date: new Date(s.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
                                                             score: s.score

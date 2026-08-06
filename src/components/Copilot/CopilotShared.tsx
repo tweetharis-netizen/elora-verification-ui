@@ -34,7 +34,8 @@ import {
     History,
     ThumbsUp,
     ThumbsDown,
-    BookMarked
+    BookMarked,
+    Pin
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { EloraLogo } from '../EloraLogo';
@@ -45,6 +46,7 @@ import { sendCopilotFeedback } from '../../lib/api/eloraCopilotClient';
 import { useAnalytics } from '../../hooks/useAnalytics';
 import { useDemoTelemetry } from '../../contexts/DemoTelemetryContext';
 import { addQuickNote } from './QuickNotesDrawer';
+import { addNotebookNote } from './MinimalistNotebook';
 import { getRoleSidebarTheme, type RoleSidebarTheme, type EloraRole } from '../../lib/roleTheme';
 import type {
     CopilotFeedbackReason,
@@ -1577,13 +1579,14 @@ export const CopilotMessageBubble = memo(({
                             </button>
                         </div>
 
-                        {/* Save to Notes button for Student Copilot */}
+                        {/* Pin to Notebook button for Student Copilot */}
                         {copilotRole === 'student' && displayContent.trim().length > 0 && (
                             <button
                                 onClick={() => {
                                     if (onSaveToNotes) {
                                         onSaveToNotes(displayContent);
                                     } else {
+                                        addNotebookNote(displayContent, 'ai_pin');
                                         addQuickNote(displayContent, 'ai_pin');
                                     }
                                     setIsSavedToNotes(true);
@@ -1594,17 +1597,17 @@ export const CopilotMessageBubble = memo(({
                                         ? 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-300 shadow-sm'
                                         : 'border-slate-200/80 dark:border-slate-700/80 text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300 hover:border-indigo-300 dark:hover:border-indigo-700 bg-white/60 dark:bg-slate-800/40 hover:shadow-sm'
                                 }`}
-                                title="Bookmark this explanation to Quick Notes"
+                                title="Pin takeaway directly to Study Notebook"
                             >
                                 {isSavedToNotes ? (
                                     <>
                                         <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                                        <span className="font-semibold">Saved to Notes</span>
+                                        <span className="font-semibold">Pinned to Notebook</span>
                                     </>
                                 ) : (
                                     <>
-                                        <BookMarked className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 group-hover:text-indigo-500" />
-                                        <span>Save to Notes</span>
+                                        <Pin className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 group-hover:text-indigo-500" />
+                                        <span>Pin to Notebook</span>
                                     </>
                                 )}
                             </button>

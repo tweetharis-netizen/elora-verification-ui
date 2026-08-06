@@ -1,5 +1,6 @@
 import { pool } from '../db';
 import { callLlmRouter } from '../llm/eloraLlmClient';
+import { ensureValidUuid } from '../utils/uuid.js';
 
 interface IncorrectSubmissionPayload {
   userId: string;
@@ -14,6 +15,9 @@ interface IncorrectSubmissionPayload {
 
 export async function handleIncorrectSubmission(submission: IncorrectSubmissionPayload) {
   try {
+    const validUserId = ensureValidUuid(submission.userId);
+    const validQuestionId = ensureValidUuid(submission.questionId);
+
     const prompt = `You are an expert SEAB-aligned tutor. A student made an error on an assignment question.
 Question: ${submission.questionText}
 Student's Wrong Answer: ${submission.studentAnswer}
@@ -31,7 +35,7 @@ You MUST output valid JSON ONLY in this exact structure:
     const llmResponse = await callLlmRouter({
       messages: [{ role: 'user', content: prompt }],
       useCase: 'assignment_studio',
-      userId: submission.userId,
+      userId: validUserId,
     });
 
     const parsed = JSON.parse(llmResponse.content.replace(/```json|```/g, '').trim());
@@ -43,15 +47,15 @@ You MUST output valid JSON ONLY in this exact structure:
     `;
 
     await pool.query(query, [
-      submission.userId,
+      validUserId,
       parsed.front,
       parsed.back,
       submission.subject || 'General',
       submission.topicTag || 'Core Concept',
-      submission.questionId,
+      validQuestionId,
     ]);
 
-    console.log(`[ErrorCardService] Successfully created error-derived FSRS card for user ${submission.userId}`);
+    console.log(`[ErrorCardService] Successfully created error-derived FSRS card for user ${validUserId}`);
   } catch (error) {
     console.warn('[ErrorCardService] Non-blocking background card generation failed:', error);
   }

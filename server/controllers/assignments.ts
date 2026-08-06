@@ -7,6 +7,7 @@ import { sqliteDb, executeTransaction } from '../database.js';
 import { isDemoContext } from '../middleware/context.js';
 import { createGoogleCoursework } from './googleClassroom.js';
 import { handleIncorrectSubmission } from '../services/errorCardService.js';
+import { ensureValidUuid } from '../utils/uuid.js';
 
 
 export const getAssignments = async (req: AuthRequest, res: Response) => {
@@ -90,9 +91,11 @@ import crypto from 'crypto';
 
 export const submitAssignment = async (req: AuthRequest, res: Response) => {
     try {
-        const studentId = req.user!.id;
-        const assignmentId = req.params.id;
-        const { answers } = req.body;
+        const rawStudentId = req.user!.id;
+        const studentId = ensureValidUuid(rawStudentId);
+        const rawAssignmentId = req.params.id;
+        const assignmentId = ensureValidUuid(rawAssignmentId);
+        const answers = Array.isArray(req.body.answers) ? req.body.answers : (Array.isArray(req.body.results) ? req.body.results : []);
 
         if (!Array.isArray(answers)) {
             return res.status(400).json({ error: 'answers array is required' });
@@ -101,9 +104,9 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
         // Fetch assignment and its questions
         let assignment;
         if (isDemoContext(req)) {
-            assignment = db.assignments.find(a => a.id === assignmentId);
+            assignment = db.assignments.find(a => a.id === rawAssignmentId || a.id === assignmentId);
         } else {
-            assignment = await sqliteDb.prepare(`SELECT * FROM assignments WHERE id = ?`).get(assignmentId) as any;
+            assignment = await sqliteDb.prepare(`SELECT * FROM assignments WHERE id = ?`).get(rawAssignmentId) as any;
         }
 
         if (!assignment) {
@@ -134,13 +137,13 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
             let aiFeedback = '';
 
             if (question.type === 'multiple_choice' || question.type === 'mcq') {
-                isCorrect = answer.value === question.correctOptionIndex || answer.value === question.options?.[question.correctOptionIndex];
+                isCorrect = answer.value === question.correctOptionIndex || answer.value === question.options?.[question.correctOptionIndex] || answer.isCorrect;
                 score = isCorrect ? 100 : 0;
                 totalScore += score;
             } else if (question.type === 'open_ended' || question.type === 'open-ended') {
                 const rubric = question.rubric || question.rubricCriteria || 'No rubric provided.';
                 try {
-                    const aiResult = await evaluateSubmission(rubric, answer.value, false);
+                    const aiResult = await evaluateSubmission(rubric, answer.value || answer.studentAnswer, false);
                     score = aiResult.score !== null ? aiResult.score : 0;
                     aiFeedback = aiResult.ai_feedback;
                     isCorrect = score >= 50;
@@ -150,13 +153,17 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                     score = 0;
                     aiFeedback = 'Grading failed due to an internal error.';
                 }
+            } else {
+                isCorrect = Boolean(answer.isCorrect);
+                score = isCorrect ? 100 : 0;
+                totalScore += score;
             }
 
             if (!isCorrect) {
                 const wrongItem = {
-                    id: question.id || `q_${i}`,
+                    id: String(question.id || `q_${i}`),
                     questionText: question.text || question.prompt || question.title || 'Question',
-                    studentAnswer: String(answer.value || answer.answerText || answer.userAnswer || ''),
+                    studentAnswer: String(answer.value || answer.answerText || answer.userAnswer || answer.studentAnswer || ''),
                     correctAnswer: question.correctAnswer || (question.options && question.correctOptionIndex !== undefined ? question.options[question.correctOptionIndex] : undefined) || 'N/A',
                     explanation: aiFeedback || question.explanation || 'Concept review recommended.',
                 };
@@ -165,7 +172,7 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                 // Fire background FSRS error-card generation asynchronously without blocking response
                 handleIncorrectSubmission({
                     userId: studentId,
-                    questionId: wrongItem.id,
+                    questionId: ensureValidUuid(wrongItem.id),
                     questionText: wrongItem.questionText,
                     studentAnswer: wrongItem.studentAnswer,
                     correctAnswer: wrongItem.correctAnswer,
@@ -180,7 +187,7 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                 submissionId,
                 questionId: question.id || `q_${i}`,
                 type: question.type || 'multiple_choice',
-                answerText: String(answer.value),
+                answerText: String(answer.value || answer.studentAnswer || ''),
                 isCorrect,
                 score,
                 aiFeedback,
@@ -201,7 +208,14 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                 status: 'graded' as const
             };
             db.submissions.push(newSubmission);
-            return res.status(201).json({ success: true, submission: newSubmission, answers: evaluatedAnswers, wrongItems, score: finalScore });
+            return res.status(201).json({
+                success: true,
+                submission: newSubmission,
+                score: finalScore,
+                totalQuestions: questions.length,
+                answers: evaluatedAnswers,
+                wrongItems
+            });
         }
 
         // Real SQLite path
@@ -226,7 +240,14 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
             `).run(finalScore, assignmentId, studentId);
         });
 
-        res.status(201).json({ success: true, submissionId, score: finalScore, answers: evaluatedAnswers, wrongItems });
+        res.status(201).json({
+            success: true,
+            submissionId,
+            score: finalScore,
+            totalQuestions: questions.length,
+            answers: evaluatedAnswers,
+            wrongItems
+        });
 
     } catch (error: any) {
         console.error('[DB] Error submitting assignment:', error);
@@ -1089,12 +1110,13 @@ export const getAssignmentResults = (req: AuthRequest, res: Response) => {
 };
 
 export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) => {
-  const studentId = req.user!.id;
+  const rawStudentId = req.user!.id;
+  const studentId = ensureValidUuid(rawStudentId);
   const { attemptId } = req.params;
   const { gameSessionId, score } = req.body;
 
   if (isDemoContext(req)) {
-    const attempt = db.assignmentAttempts.find(aa => aa.id === attemptId && aa.studentId === studentId);
+    const attempt = db.assignmentAttempts.find(aa => aa.id === attemptId && aa.studentId === rawStudentId);
     if (!attempt) {
         res.status(404).json({ error: 'Assignment attempt not found' });
         return;
@@ -1112,7 +1134,7 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
         attempt.bestAttemptId = gameSessionId;
     }
 
-    const user = db.users.find(u => u.id === studentId);
+    const user = db.users.find(u => u.id === rawStudentId);
     if (user && isFirstTimeSubmitting) {
         (user as any).total_xp = ((user as any).total_xp || (user as any).totalXp || 0) + xpToAward;
         (user as any).totalXp = (user as any).total_xp;
@@ -1120,28 +1142,28 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
     const newTotalXp = user ? ((user as any).total_xp || (user as any).totalXp || 0) : 0;
 
     const wrongItems: any[] = [];
-    if (Array.isArray(req.body.results)) {
-      for (const r of req.body.results) {
-        if (!r.isCorrect) {
-          const wrongItem = {
-            id: String(r.questionId ?? wrongItems.length),
-            questionText: r.questionText || r.prompt || 'Question',
-            studentAnswer: String(r.studentAnswer || r.answerText || ''),
-            correctAnswer: r.correctAnswer || 'N/A',
-            explanation: r.explanation || 'Concept breakdown available.',
-          };
-          wrongItems.push(wrongItem);
-          handleIncorrectSubmission({
-            userId: studentId,
-            questionId: wrongItem.id,
-            questionText: wrongItem.questionText,
-            studentAnswer: wrongItem.studentAnswer,
-            correctAnswer: wrongItem.correctAnswer,
-            explanation: wrongItem.explanation,
-            subject: (assignment as any)?.subject || 'General',
-            topicTag: r.topicTag || (assignment as any)?.topicTag || 'Core Concept',
-          }).catch(err => console.warn('[ErrorCardService] Non-blocking background card generation failed:', err));
-        }
+    const resultsList = Array.isArray(req.body.results) ? req.body.results : (Array.isArray(req.body.answers) ? req.body.answers : []);
+    for (const r of resultsList) {
+      const isItemCorrect = r.isCorrect ?? (r.score && r.score >= 50);
+      if (!isItemCorrect) {
+        const wrongItem = {
+          id: String(r.questionId ?? r.id ?? wrongItems.length),
+          questionText: r.questionText || r.prompt || r.text || 'Question',
+          studentAnswer: String(r.studentAnswer || r.answerText || r.value || ''),
+          correctAnswer: r.correctAnswer || 'N/A',
+          explanation: r.explanation || 'Concept breakdown available.',
+        };
+        wrongItems.push(wrongItem);
+        handleIncorrectSubmission({
+          userId: studentId,
+          questionId: ensureValidUuid(wrongItem.id),
+          questionText: wrongItem.questionText,
+          studentAnswer: wrongItem.studentAnswer,
+          correctAnswer: wrongItem.correctAnswer,
+          explanation: wrongItem.explanation,
+          subject: (assignment as any)?.subject || 'General',
+          topicTag: r.topicTag || (assignment as any)?.topicTag || 'Core Concept',
+        }).catch(err => console.warn('[ErrorCardService] Non-blocking background card generation failed:', err));
       }
     }
 
@@ -1150,6 +1172,7 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
       attemptId,
       status: 'submitted',
       score,
+      totalQuestions: resultsList.length || 1,
       awarded_xp: isFirstTimeSubmitting ? xpToAward : 0,
       new_total_xp: newTotalXp,
       badge: (assignment as any)?.reward_badge || (assignment as any)?.rewardBadge,
@@ -1160,7 +1183,7 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
   // Real path
   const attempt = await sqliteDb.prepare(
       `SELECT * FROM assignment_attempts WHERE id = ? AND student_id = ?`
-    ).get(attemptId, studentId) as any;
+    ).get(attemptId, rawStudentId) as any;
 
   if (!attempt) {
     return res.status(404).json({ error: 'Attempt not found' });
@@ -1173,28 +1196,28 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
   const isFirstTimeSubmitting = attempt.status !== 'submitted';
 
   const wrongItems: any[] = [];
-  if (Array.isArray(req.body.results)) {
-    for (const r of req.body.results) {
-      if (!r.isCorrect) {
-        const wrongItem = {
-          id: String(r.questionId ?? wrongItems.length),
-          questionText: r.questionText || r.prompt || 'Question',
-          studentAnswer: String(r.studentAnswer || r.answerText || ''),
-          correctAnswer: r.correctAnswer || 'N/A',
-          explanation: r.explanation || 'Concept breakdown available.',
-        };
-        wrongItems.push(wrongItem);
-        handleIncorrectSubmission({
-          userId: studentId,
-          questionId: wrongItem.id,
-          questionText: wrongItem.questionText,
-          studentAnswer: wrongItem.studentAnswer,
-          correctAnswer: wrongItem.correctAnswer,
-          explanation: wrongItem.explanation,
-          subject: assignment?.subject || 'General',
-          topicTag: r.topicTag || 'Core Concept',
-        }).catch(err => console.warn('[ErrorCardService] Non-blocking background card generation failed:', err));
-      }
+  const resultsList = Array.isArray(req.body.results) ? req.body.results : (Array.isArray(req.body.answers) ? req.body.answers : []);
+  for (const r of resultsList) {
+    const isItemCorrect = r.isCorrect ?? (r.score && r.score >= 50);
+    if (!isItemCorrect) {
+      const wrongItem = {
+        id: String(r.questionId ?? r.id ?? wrongItems.length),
+        questionText: r.questionText || r.prompt || r.text || 'Question',
+        studentAnswer: String(r.studentAnswer || r.answerText || r.value || ''),
+        correctAnswer: r.correctAnswer || 'N/A',
+        explanation: r.explanation || 'Concept breakdown available.',
+      };
+      wrongItems.push(wrongItem);
+      handleIncorrectSubmission({
+        userId: studentId,
+        questionId: ensureValidUuid(wrongItem.id),
+        questionText: wrongItem.questionText,
+        studentAnswer: wrongItem.studentAnswer,
+        correctAnswer: wrongItem.correctAnswer,
+        explanation: wrongItem.explanation,
+        subject: assignment?.subject || 'General',
+        topicTag: r.topicTag || 'Core Concept',
+      }).catch(err => console.warn('[ErrorCardService] Non-blocking background card generation failed:', err));
     }
   }
 
@@ -1212,7 +1235,7 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
       `).run(gameSessionId || null, score || null, attemptId);
 
       if (isFirstTimeSubmitting) {
-        sqliteDb.prepare(`UPDATE users SET total_xp = total_xp + ? WHERE id = ?`).run(xpToAward, studentId);
+        sqliteDb.prepare(`UPDATE users SET total_xp = total_xp + ? WHERE id = ?`).run(xpToAward, rawStudentId);
       }
 
       // Link game session to assignment and class for real users
@@ -1256,13 +1279,14 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
     return res.status(500).json({ error: 'Failed to submit assignment attempt' });
   }
 
-  const updatedUser = await sqliteDb.prepare('SELECT total_xp FROM users WHERE id = ?').get(studentId) as any;
+  const updatedUser = await sqliteDb.prepare('SELECT total_xp FROM users WHERE id = ?').get(rawStudentId) as any;
 
   res.json({
     success: true,
     attemptId,
     status: 'submitted',
     score,
+    totalQuestions: resultsList.length || 1,
     awarded_xp: isFirstTimeSubmitting ? xpToAward : 0,
     new_total_xp: updatedUser?.total_xp || 0,
     badge: assignment?.reward_badge,

@@ -212,7 +212,8 @@ router.post('/:id/submit', async (req, res) => {
             awarded_xp: isFirstTimeGrading ? xpToAward : 0,
             new_total_xp: updatedUser?.total_xp || 0,
             badge: assignment?.reward_badge,
-            status: 'graded'
+            status: 'graded',
+            wrongItems: Array.isArray(req.body.wrongItems) ? req.body.wrongItems : (Array.isArray(req.body.results) ? req.body.results.filter((r: any) => !r.isCorrect) : []),
         });
     } catch (error: any) {
         console.error('Error submitting and grading assignment:', error);

@@ -643,11 +643,12 @@ export const submitAssignmentAttempt = async (attemptId: string, payload: {
     return response.json();
 };
 
-export const submitAssignment = async (assignmentId: string, answers: any[]): Promise<any> => {
+export const submitAssignment = async (assignmentId: string, payload: any[] | { answers?: any[]; results?: any[]; score?: number }): Promise<any> => {
+    const body = Array.isArray(payload) ? { answers: payload } : payload;
     const response = await fetch(`${API_BASE}/assignments/${encodeURIComponent(assignmentId)}/submit`, {
         method: 'POST',
         headers: authHeaders(),
-        body: JSON.stringify({ answers }),
+        body: JSON.stringify(body),
     });
     if (!response.ok) throw new Error('Failed to submit assignment');
     return response.json();

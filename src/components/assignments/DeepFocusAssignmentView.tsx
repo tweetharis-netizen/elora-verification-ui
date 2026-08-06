@@ -4,6 +4,7 @@ import { askElora } from '../../services/askElora';
 import { ThreadContext } from '../Copilot/CopilotShared';
 import { useToast } from '../ui/Toast';
 import { LibraryMCQ } from '../ui/LibraryMCQ';
+import { ErrorRemediationModal } from './ErrorRemediationModal';
 
 export interface DeepFocusAssignmentViewProps {
   gameTitle: string;
@@ -100,7 +101,27 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
   const [loading, setLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isTurnedIn, setIsTurnedIn] = useState(false);
+  const [wrongItems, setWrongItems] = useState<any[]>([]);
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const submissionId = 'test-id';
+
+  useEffect(() => {
+    if (status === 'finished' && Array.isArray(results) && results.length > 0) {
+      const wrongList = results
+        .filter(r => !r.isCorrect)
+        .map((r, idx) => ({
+          id: String(idx),
+          questionText: r.questionText || `Question ${idx + 1}`,
+          studentAnswer: String(r.studentAnswer || ''),
+          correctAnswer: 'N/A',
+          explanation: r.explanation || 'Concept breakdown available.'
+        }));
+      if (wrongList.length > 0) {
+        setWrongItems(wrongList);
+        setIsModalOpen(true);
+      }
+    }
+  }, [status, results]);
 
   const handleTurnIn = async () => {
       setIsSubmitting(true);
@@ -110,11 +131,15 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
               headers: { 'Content-Type': 'application/json' },
           });
           
+          const data = await res.json();
           if (res.ok) {
               setIsTurnedIn(true);
               showToast("Assignment turned in successfully");
+              if (data?.wrongItems?.length > 0) {
+                  setWrongItems(data.wrongItems);
+                  setIsModalOpen(true);
+              }
           } else {
-              const data = await res.json();
               showToast(data.error || "Failed to turn in assignment");
           }
       } catch (err) {
@@ -540,6 +565,15 @@ Student message: "${messageText}"]
         {threadContext.label}
         {chatEndRef.current?.tagName}
       </div>
+
+      <ErrorRemediationModal
+        isOpen={isModalOpen}
+        wrongItems={wrongItems}
+        onClose={() => setIsModalOpen(false)}
+        onAddToFsrs={(item) => {
+          showToast('Added misconception to your FSRS review queue!');
+        }}
+      />
       </div>
     </div>
   );

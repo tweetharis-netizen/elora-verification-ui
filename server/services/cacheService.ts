@@ -138,6 +138,7 @@ export async function checkSemanticCache(
   // Bypass semantic cache for assignment mutations, generation, or artifact canvas requests
   const promptLower = cleanPrompt.toLowerCase();
   const isAssignmentOrMutation =
+    useCase === 'assignment_studio' ||
     useCase === 'artifact_canvas' ||
     useCase === 'generate_artifact' ||
     useCase === 'interactive_canvas' ||
@@ -203,6 +204,7 @@ export async function setSemanticCache(
 
   const promptLower = cleanPrompt.toLowerCase();
   const isAssignmentOrMutation =
+    useCase === 'assignment_studio' ||
     useCase === 'artifact_canvas' ||
     useCase === 'generate_artifact' ||
     useCase === 'interactive_canvas' ||

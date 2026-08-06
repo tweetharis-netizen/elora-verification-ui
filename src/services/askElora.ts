@@ -335,7 +335,7 @@ export async function askElora(
     return "🛡️ Security Protocol Engaged. Let's stay focused on your curriculum.";
   }
 
-  const isArtifactTask = options?.useCase === 'artifact_canvas' || !!options?.contextMeta?.assignmentMode;
+  const isArtifactTask = options?.useCase === 'artifact_canvas' || options?.useCase === 'assignment_studio' || !!options?.contextMeta?.assignmentMode;
 
   let userId = 'anonymous';
   try {
@@ -849,8 +849,8 @@ STRICT RULES:
 
   try {
     let useCase = options?.useCase || DEFAULT_USE_CASE_BY_ROLE[role as keyof typeof DEFAULT_USE_CASE_BY_ROLE] || 'student_chat';
-    if (options?.contextMeta?.assignmentMode === 'gamified' || options?.contextMeta?.assignmentMode === 'hybrid') {
-      useCase = 'artifact_canvas';
+    if (!options?.useCase && (options?.contextMeta?.assignmentMode === 'gamified' || options?.contextMeta?.assignmentMode === 'hybrid' || options?.contextMeta?.assignmentMode === 'questions' || options?.contextMeta?.assignmentMode === 'standard')) {
+      useCase = 'assignment_studio';
     }
     
     const formattedHistory: LLMMessage[] = history.map(msg => ({

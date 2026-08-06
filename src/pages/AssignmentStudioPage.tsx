@@ -142,7 +142,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
         askElora({
             message: userPrompt,
             role: 'teacher',
-            useCase: activeAssignmentMode === 'hybrid' || activeAssignmentMode === 'gamified' ? 'artifact_canvas' : 'teacher_chat',
+            useCase: 'assignment_studio',
             contextMeta: {
                 assignmentMode: activeAssignmentMode,
                 selectedClassName: safeClassName,
@@ -201,7 +201,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
             askElora({
                 message: userPrompt,
                 role: 'teacher',
-                useCase: activeAssignmentMode === 'hybrid' || activeAssignmentMode === 'gamified' ? 'artifact_canvas' : 'teacher_chat',
+                useCase: 'assignment_studio',
                 contextMeta: {
                     assignmentMode: activeAssignmentMode,
                     selectedClassName: safeClassName,

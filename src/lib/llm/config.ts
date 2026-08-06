@@ -17,6 +17,7 @@ export const USE_CASE_VALUES: UseCase[] = [
   'interactive_canvas',
   'artifact_canvas',
   'rag_query',
+  'assignment_studio',
 ];
 
 export const isUseCase = (value: unknown): value is UseCase => {
@@ -135,6 +136,13 @@ export const USE_CASE_CONFIG: Record<UseCase, UseCaseConfig> = {
     maxTokens: 4096,
     temperature: 0.0,
     topP: 0.1,
+  },
+  assignment_studio: {
+    provider: 'gemini',
+    model: 'gemini-2.5-flash',
+    maxTokens: 8192,
+    temperature: 0.2,
+    topP: 0.9,
   },
 };
 

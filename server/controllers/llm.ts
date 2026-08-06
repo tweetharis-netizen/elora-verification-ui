@@ -151,6 +151,7 @@ const USE_CASE_SUGGESTIONS: Record<UseCase, string[]> = {
   generate_artifact: [],
   interactive_canvas: [],
   artifact_canvas: [],
+  assignment_studio: [],
 };
 
 const extractLastUserMessage = (messages: LLMMessage[]): string => {
@@ -372,6 +373,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
 
     const lowerPrompt = cleanUserPrompt.toLowerCase();
     const isAssignmentOrMutationRequest =
+      rawUseCase === 'assignment_studio' ||
       rawUseCase === 'artifact_canvas' ||
       rawUseCase === 'generate_artifact' ||
       rawUseCase === 'interactive_canvas' ||
@@ -527,6 +529,24 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
     ];
 
     let finalUseCase = rawUseCase as UseCase;
+    const referrer = (req.headers.referer || req.headers.referrer || '') as string;
+    const isStudioRequest =
+      rawUseCase === 'assignment_studio' ||
+      req.params?.useCase === 'assignment_studio' ||
+      req.path?.includes('assignment_studio') ||
+      referrer.includes('/assignments/studio') ||
+      referrer.includes('assignment_studio');
+
+    if (isStudioRequest || finalUseCase === 'assignment_studio') {
+      finalUseCase = 'assignment_studio';
+      messagesWithPersona.push({
+        role: 'system',
+        content: `[STRICT ASSIGNMENT STUDIO PROTOCOL]: You are generating a structured assignment for the Assignment Studio.
+You MUST NOT reply with conversational notes like "Generating your custom assignment...".
+You MUST output the structured JSON assignment payload immediately using the correct code fence (such as \`\`\`assignment-flashcards, \`\`\`assignment-questions, \`\`\`assignment-hybrid, or \`\`\`json) so the UI renders it instantly without hanging.
+Do NOT output an HTML artifact (\`\`\`artifact or \`\`\`html) unless explicitly requested. The block MUST be valid JSON in structured assignment format.`
+      });
+    }
     
     // ── STEP 1: DYNAMIC INTENT ROUTING ──────────────────────────────────────
     const latestUserMsg = sanitizedMessages.filter(m => m.role === 'user').pop()?.content || '';

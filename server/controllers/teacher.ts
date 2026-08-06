@@ -532,8 +532,9 @@ export const createTeacherCopilotConversation = async (req: AuthRequest, res: Re
             if (validatedDemoClass) {
                 // Demo classes live in memory. Mirror validated rows into SQLite to satisfy FK constraints.
                 await db.run(
-                                    `INSERT OR IGNORE INTO classes (id, name, subject, teacher_id, join_code, schedule_time)
-                     VALUES (?, ?, ?, ?, ?, ?)`,
+                                    `INSERT INTO classes (id, name, subject, teacher_id, join_code, schedule_time)
+                     VALUES (?, ?, ?, ?, ?, ?)
+                     ON CONFLICT (id) DO NOTHING`,
                                     String(validatedDemoClass.id),
                                     validatedDemoClass.name,
                                     validatedDemoClass.subject ?? 'General',
@@ -545,8 +546,9 @@ export const createTeacherCopilotConversation = async (req: AuthRequest, res: Re
 
             if (validatedDemoStudent) {
                 await db.run(
-                                    `INSERT OR IGNORE INTO users (id, name, email, role)
-                     VALUES (?, ?, ?, 'student')`,
+                                    `INSERT INTO users (id, name, email, role)
+                     VALUES (?, ?, ?, 'student')
+                     ON CONFLICT (id) DO NOTHING`,
                                     String(validatedDemoStudent.id),
                                     validatedDemoStudent.name,
                                     validatedDemoStudent.email
@@ -657,7 +659,7 @@ export const appendTeacherCopilotMessage = async (req: AuthRequest, res: Respons
             const initialTitle = userCustomTitle || 'New Conversation';
 
             await db.run(
-                `INSERT OR IGNORE INTO teacher_conversations (id, teacher_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`,
+                `INSERT INTO teacher_conversations (id, teacher_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
                 targetConvId,
                 teacherId,
                 initialTitle,

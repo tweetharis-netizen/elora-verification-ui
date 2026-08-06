@@ -383,8 +383,9 @@ export const createStudentCopilotConversation = async (req: AuthRequest, res: Re
                 const demoTeacherId = demoClass?.teacherId;
                 if (demoClass && demoTeacherId) {
                     await db.run(
-                                            `INSERT OR IGNORE INTO classes (id, name, subject, teacher_id, join_code, schedule_time)
-                         VALUES (?, ?, ?, ?, ?, ?)`,
+                                            `INSERT INTO classes (id, name, subject, teacher_id, join_code, schedule_time)
+                         VALUES (?, ?, ?, ?, ?, ?)
+                         ON CONFLICT (id) DO NOTHING`,
                                             String(demoClass.id),
                                             demoClass.name,
                                             demoClass.subject ?? 'General',
@@ -487,7 +488,7 @@ export const appendStudentCopilotMessage = async (req: AuthRequest, res: Respons
             const initialTitle = userCustomTitle || 'New Conversation';
 
             await db.run(
-                `INSERT OR IGNORE INTO student_conversations (id, student_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`,
+                `INSERT INTO student_conversations (id, student_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
                 targetConvId,
                 studentId,
                 initialTitle,

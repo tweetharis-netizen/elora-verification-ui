@@ -14,8 +14,8 @@ router.get('/', async (req, res) => {
         if (userRole === 'student') {
             // STEP 2: Self-Healing Stream Engine for Students
             try {
-                db.prepare("INSERT OR IGNORE INTO users (id, name, email, role) VALUES (?, 'Demo Student', 'student@elora.com', 'student')").run(effectiveUserId);
-                db.prepare("INSERT OR IGNORE INTO enrollments (student_id, class_id) SELECT ?, id FROM classes").run(effectiveUserId);
+                db.prepare("INSERT INTO users (id, name, email, role) VALUES (?, 'Demo Student', 'student@elora.com', 'student') ON CONFLICT (id) DO NOTHING").run(effectiveUserId);
+                db.prepare("INSERT INTO enrollments (student_id, class_id) SELECT ?, id FROM classes ON CONFLICT DO NOTHING").run(effectiveUserId);
             } catch (e) {
                 console.warn("[Self-Healing DB] Warning on student enrollment:", e);
             }
@@ -145,14 +145,16 @@ router.post('/', async (req, res) => {
         // Self-healing: Ensure teacher and class exist for foreign key constraints
         try {
             db.prepare(`
-                INSERT OR IGNORE INTO users (id, name, email, role) 
+                INSERT INTO users (id, name, email, role) 
                 VALUES (?, 'Elora Teacher', ?, 'teacher')
+                ON CONFLICT (id) DO NOTHING
             `).run(finalTeacherId, `teacher_${finalTeacherId}@elora.com`);
 
             if (finalClassId) {
                 db.prepare(`
-                    INSERT OR IGNORE INTO classes (id, teacher_id, name, join_code) 
+                    INSERT INTO classes (id, teacher_id, name, join_code) 
                     VALUES (?, ?, 'Target Class', ?)
+                    ON CONFLICT (id) DO NOTHING
                 `).run(finalClassId, finalTeacherId, `JC_${finalClassId}`);
             }
         } catch (e) {

@@ -143,8 +143,9 @@ export const handleCallback = async (req: Request, res: Response): Promise<void>
 
         // Prepare once, execute inside an atomic transaction.
         const insertClass = db.prepare(
-            `INSERT OR IGNORE INTO classes (id, name, subject, teacher_id, join_code)
-             VALUES (?, ?, ?, ?, ?)`
+            `INSERT INTO classes (id, name, subject, teacher_id, join_code)
+             VALUES (?, ?, ?, ?, ?)
+             ON CONFLICT (id) DO NOTHING`
         );
 
         const insertFn = db.transaction(() => {

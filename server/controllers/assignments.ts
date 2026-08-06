@@ -401,30 +401,34 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   `);
 
   const insertAttachment = sqliteDb.prepare(`
-    INSERT OR IGNORE INTO assignment_attachments
+    INSERT INTO assignment_attachments
       (assignment_id, attachment_id, file_name, mime_type, size_bytes, storage_path, uploaded_at)
     VALUES (?, ?, ?, ?, ?, NULL, NULL)
+    ON CONFLICT DO NOTHING
   `);
 
   const insertAttempt = sqliteDb.prepare(`
-    INSERT OR IGNORE INTO assignment_attempts 
+    INSERT INTO assignment_attempts 
       (id, assignment_id, student_id, status, updated_at)
-    VALUES (?, ?, ?, 'not_started', datetime('now'))
+    VALUES (?, ?, ?, 'not_started', NOW())
+    ON CONFLICT DO NOTHING
   `);
 
   const requestId = (req as any).requestId;
   try {
     // 1. Ensure the teacher exists to satisfy the users FK constraint
     sqliteDb.prepare(`
-      INSERT OR IGNORE INTO users (id, name, email, role) 
+      INSERT INTO users (id, name, email, role) 
       VALUES (?, 'Elora Teacher', ?, 'teacher')
+      ON CONFLICT (id) DO NOTHING
     `).run(finalTeacherId, `teacher_${finalTeacherId}@elora.com`);
 
     // 2. Ensure the class exists to satisfy the classes FK constraint
     if (resolvedClassId) {
       sqliteDb.prepare(`
-        INSERT OR IGNORE INTO classes (id, teacher_id, name, join_code) 
+        INSERT INTO classes (id, teacher_id, name, join_code) 
         VALUES (?, ?, 'Target Class', ?)
+        ON CONFLICT (id) DO NOTHING
       `).run(resolvedClassId, finalTeacherId, `JC_${resolvedClassId}`);
     }
 
@@ -722,9 +726,10 @@ export const publishAssignment = async (req: AuthRequest, res: Response) => {
       ).all(assignment.class_id) as { student_id: string }[];
 
       const insertAttempt = sqliteDb.prepare(`
-        INSERT OR IGNORE INTO assignment_attempts
+        INSERT INTO assignment_attempts
           (id, assignment_id, student_id, status, updated_at)
-        VALUES (?, ?, ?, 'not_started', datetime('now'))
+        VALUES (?, ?, ?, 'not_started', NOW())
+        ON CONFLICT DO NOTHING
       `);
 
       for (let index = 0; index < enrolled.length; index++) {

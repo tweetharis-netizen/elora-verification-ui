@@ -573,7 +573,7 @@ export const appendParentCopilotMessage = async (req: AuthRequest, res: Response
             const initialTitle = userCustomTitle || 'Parent Copilot Chat';
 
             await sqliteDb.prepare(
-                `INSERT OR IGNORE INTO parent_conversations (id, parent_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`
+                `INSERT INTO parent_conversations (id, parent_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`
             ).run(targetConvId, parentId, initialTitle, now, now);
         }
 

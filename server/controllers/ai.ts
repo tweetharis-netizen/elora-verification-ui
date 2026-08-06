@@ -941,9 +941,9 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
         );
       } else if (!isDemoContext) {
         const { supabase } = await import('../supabase.js');
-        let query = supabase.from('messages').select('*').eq('userId', authUser.id).order('createdAt', { ascending: true });
+        let query = supabase.from('messages').select('*').eq('user_id', authUser.id).order('created_at', { ascending: true });
         if (conversationId) {
-          query = query.eq('conversationId', conversationId);
+          query = query.eq('conversation_id', conversationId);
         }
         const { data, error } = await query;
         if (!error && data) {
@@ -1529,11 +1529,11 @@ Return the results ONLY as a valid JSON object with keys like "friction_node", "
                }
             } else if (supabase) {
                // First try to check if it exists to avoid guessing unique constraints for upsert
-               const { data: existing } = await supabase.from('user_insights').select('id').eq('userId', authUser.id).eq('key', key).single();
+               const { data: existing } = await supabase.from('user_insights').select('id').eq('user_id', authUser.id).eq('key', key).single();
                if (existing && existing.id) {
-                 await supabase.from('user_insights').update({ value: valStr, updatedAt: new Date().toISOString() }).eq('id', existing.id);
+                 await supabase.from('user_insights').update({ value: valStr, updated_at: new Date().toISOString() }).eq('id', existing.id);
                } else {
-                 await supabase.from('user_insights').insert({ id: randomUUID(), userId: authUser.id, key, value: valStr, updatedAt: new Date().toISOString() });
+                 await supabase.from('user_insights').insert({ id: randomUUID(), user_id: authUser.id, key, value: valStr, updated_at: new Date().toISOString() });
                }
             }
           }

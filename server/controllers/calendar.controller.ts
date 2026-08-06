@@ -34,9 +34,20 @@ export const createCalendarEvent = async (
         if (SupabaseClient) {
             // Note: Ensuring calendar_events table exists in Supabase.
             // If it doesn't, this will fail gracefully due to the try-catch wrapper.
+            // Map TS camelCase interface to snake_case DB columns
+            const dbEvent = {
+                id: event.id,
+                user_id: event.userId,
+                title: event.title,
+                date: event.date,
+                event_type: event.eventType,
+                created_at: event.createdAt,
+                ...(event.is_pinned !== undefined && { is_pinned: event.is_pinned }),
+                ...(event.alarm_config !== undefined && { alarm_config: event.alarm_config }),
+            };
             const { data, error } = await SupabaseClient
                 .from('calendar_events')
-                .insert([event])
+                .insert([dbEvent])
                 .select()
                 .single();
             if (error) {
@@ -80,7 +91,7 @@ export const getCalendarEvents = async (req: Request, res: Response) => {
             const { data, error } = await SupabaseClient
                 .from('calendar_events')
                 .select('*')
-                .eq('userId', userId)
+                .eq('user_id', userId)
                 .order('date', { ascending: true });
                 
             if (error) {
@@ -128,7 +139,7 @@ export const updateCalendarEvent = async (
                 .from('calendar_events')
                 .update(updates)
                 .eq('id', eventId)
-                .eq('userId', userId)
+                .eq('user_id', userId)
                 .select()
                 .single();
 
@@ -175,7 +186,7 @@ export const deleteCalendarEvent = async (
                 .from('calendar_events')
                 .delete()
                 .eq('id', eventId)
-                .eq('userId', userId);
+                .eq('user_id', userId);
 
             if (error) {
                 if (error.code === '42P01') {

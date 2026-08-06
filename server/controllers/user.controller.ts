@@ -29,7 +29,7 @@ export const getUserInsightsHandler = async (req: Request, res: Response): Promi
         const { data, error } = await supabase
             .from('user_insights')
             .select('*')
-            .eq('userId', user.id);
+            .eq('user_id', user.id);
 
         if (error) {
             // Check if table doesn't exist, ignore gracefully

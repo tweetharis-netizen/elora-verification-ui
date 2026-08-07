@@ -128,12 +128,9 @@ export const ActionProposalModal: React.FC<ActionProposalModalProps> = ({
                 <div className="pt-4 border-t border-slate-200">
                     <button
                         onClick={() => {
-                            // User can dismiss and continue freeform if they really want to
-                            // But there's no explicit close button - they must pick an action
-                            // This is intentionally missing to encourage making a choice
                             onDismiss();
                         }}
-                        className="w-full text-sm text-slate-500 hover:text-slate-600 transition-colors py-2"
+                        className="w-full text-sm font-medium text-slate-500 hover:text-slate-800 transition-colors py-2.5 cursor-pointer rounded-lg hover:bg-slate-50 active:bg-slate-100"
                     >
                         Or continue without picking
                     </button>

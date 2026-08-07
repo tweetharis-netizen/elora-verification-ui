@@ -330,6 +330,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const [isThreadsLoading, setIsThreadsLoading] = useState(false);
     const [consecutiveFreeformCount, setConsecutiveFreeformCount] = useState(0);
     const [showActionProposal, setShowActionProposal] = useState(false);
+    const [pendingMessage, setPendingMessage] = useState<{ text: string; taggedAssignment?: any } | null>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const messagesAreaRef = useRef<HTMLDivElement>(null);
     const isNearBottomRef = useRef(true);
@@ -688,7 +689,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         setShowScrollButton(false);
     };
 
-    const handleSend = async (text: string, taggedAssignment?: any) => {
+    const handleSend = async (text: string, taggedAssignment?: any, bypassProposal?: boolean) => {
         if (isThinking) {
             return;
         }
@@ -699,17 +700,22 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         const query = normalizedMessage.trim();
         if (!query || showAuthGate) return;
 
-        // Guardrail: track consecutive freeform messages
-        const isFreeform = isFreeformMessage(text, activeCopilotUseCase);
-        let updatedFreeformCount = isFreeform ? consecutiveFreeformCount + 1 : 0;
-        setConsecutiveFreeformCount(updatedFreeformCount);
+        if (bypassProposal) {
+            setConsecutiveFreeformCount(0);
+        } else {
+            // Guardrail: track consecutive freeform messages
+            const isFreeform = isFreeformMessage(text, activeCopilotUseCase);
+            let updatedFreeformCount = isFreeform ? consecutiveFreeformCount + 1 : 0;
+            setConsecutiveFreeformCount(updatedFreeformCount);
 
-        // If we've hit 2 consecutive freeform messages, show action proposal
-        if (updatedFreeformCount >= 2) {
-            setShowActionProposal(true);
-            // Reset input but don't send the message yet
-            setScaffoldingPrompt('');
-            return;
+            // If we've hit 2 consecutive freeform messages, show action proposal
+            if (updatedFreeformCount >= 2) {
+                setPendingMessage({ text, taggedAssignment });
+                setShowActionProposal(true);
+                // Reset input but save pending message
+                setScaffoldingPrompt('');
+                return;
+            }
         }
 
         if (resolvedUseCase !== activeCopilotUseCase) {
@@ -1015,22 +1021,35 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const handleSelectTask = () => {
         setShowActionProposal(false);
         setConsecutiveFreeformCount(0);
+        setPendingMessage(null);
         if (filteredPending[0]) {
-            handleSend(`Help me with this task: ${filteredPending[0].title}`);
+            handleSend(`Help me with this task: ${filteredPending[0].title}`, undefined, true);
         }
     };
 
     const handleSelectSprint = () => {
         setShowActionProposal(false);
         setConsecutiveFreeformCount(0);
-        handleSend('Let\'s do a 10-minute focused drill. Quiz me on what I\'ve been working on.');
+        setPendingMessage(null);
+        handleSend('Let\'s do a 10-minute focused drill. Quiz me on what I\'ve been working on.', undefined, true);
     };
 
     const handleSelectTopic = () => {
         setShowActionProposal(false);
         setConsecutiveFreeformCount(0);
+        setPendingMessage(null);
         if (weakTopic) {
-            handleSend(`Help me master ${weakTopic} with targeted practice.`);
+            handleSend(`Help me master ${weakTopic} with targeted practice.`, undefined, true);
+        }
+    };
+
+    const handleDismissProposal = () => {
+        setShowActionProposal(false);
+        setConsecutiveFreeformCount(0);
+        if (pendingMessage) {
+            const msgToSend = pendingMessage;
+            setPendingMessage(null);
+            handleSend(msgToSend.text, msgToSend.taggedAssignment, true);
         }
     };
 
@@ -1280,7 +1299,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 onSelectTask={handleSelectTask}
                 onSelectSprint={handleSelectSprint}
                 onSelectTopic={handleSelectTopic}
-                onDismiss={() => setShowActionProposal(false)}
+                onDismiss={handleDismissProposal}
                 themeColor={activeThemeColor}
             />
         </CopilotLayout>

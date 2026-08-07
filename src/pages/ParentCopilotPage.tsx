@@ -838,9 +838,9 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                                     <div className="space-y-4">
 
                                         {messages.map((msg) => {
-                                            if (msg.role === 'assistant' && (!msg.content || msg.content.trim() === '') && !isThinking) {
-                                                return null;
-                                            }
+                                             if (msg.role === 'assistant' && (!msg.content || msg.content.trim() === '')) {
+                                                 return null;
+                                             }
                                             const lastAsstIdx = messages.map(m => m.role).lastIndexOf('assistant');
                                             const isLastAsst = msg.role === 'assistant' && messages.indexOf(msg) === lastAsstIdx;
                                             return (

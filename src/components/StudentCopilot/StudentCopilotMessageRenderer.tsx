@@ -35,6 +35,10 @@ export const StudentCopilotMessageRenderer: React.FC<StudentCopilotMessageRender
   onSuggestionClick,
   feedbackSource,
 }) => {
+  if (message.role === 'assistant' && (!message.content || message.content.trim() === '')) {
+    return null;
+  }
+
   // For non-assistant messages, render normally
   if (message.role !== 'assistant') {
     return (

@@ -1170,6 +1170,9 @@ export const CopilotMessageBubble = memo(({
     /** True when this is the last assistant message — triggers fallback suggestion chips */
     isLastAssistantMessage?: boolean;
 }) => {
+    if (message.role === 'assistant' && (!message.content || message.content.trim() === '')) {
+        return null;
+    }
     const { submitFeedback } = useAnalytics();
     const [feedbackGiven, setFeedbackGiven] = useState<'up' | 'down' | null>(null);
     const extractedArtifactCodeRef = useRef<string | null>(null);

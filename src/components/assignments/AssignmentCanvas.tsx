@@ -707,8 +707,10 @@ User request: "${userMsg}"`;
                 </div>
 
                 <div className="flex-1 overflow-y-auto p-5 space-y-6">
-                    {messages.map((m, i) => (
-                        <div key={i} className={`flex gap-3 ${m.role === 'user' ? 'flex-row-reverse justify-start' : 'flex-row justify-start'}`}>
+                    {messages.map((m, i) => {
+                        if (m.role === 'assistant' && (!m.content || m.content.trim() === '')) return null;
+                        return (
+                            <div key={i} className={`flex gap-3 ${m.role === 'user' ? 'flex-row-reverse justify-start' : 'flex-row justify-start'}`}>
                             {m.role === 'assistant' && (
                                 <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-1 shadow-sm p-1 ${theme.aiBubbleIconBg}`}>
                                     <Sparkles className={`w-5 h-5 ${theme.icons}`} />
@@ -738,7 +740,7 @@ User request: "${userMsg}"`;
                             )}
                             </div>
                         </div>
-                    ))}
+                    ); })}
                     {isTyping && (
                         <div className="flex justify-start">
                             <div className={`border rounded-2xl rounded-bl-sm p-4 flex gap-1 items-center ${theme.aiBubble}`}>

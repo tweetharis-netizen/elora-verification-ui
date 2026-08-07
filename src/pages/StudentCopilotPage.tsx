@@ -1175,7 +1175,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                                     </div>
                                                 )}
                                                 {messages.map((msg) => {
-                                                    if (msg.role === 'assistant' && (!msg.content || msg.content.trim() === '') && !isThinking) {
+                                                    if (msg.role === 'assistant' && (!msg.content || msg.content.trim() === '')) {
                                                         return null;
                                                     }
                                                     const lastAsstIdx = messages.map(m => m.role).lastIndexOf('assistant');

@@ -4,14 +4,14 @@ import path from 'node:path';
 import { db, Submission, Assignment, AssignmentAttempt } from '../db.js';
 import { AuthRequest } from '../middleware/auth.js';
 import { sqliteDb, executeTransaction } from '../database.js';
-import { isDemoContext } from '../middleware/context.js';
+import { isDemoContext, normalizeUserId } from '../middleware/context.js';
 import { createGoogleCoursework } from './googleClassroom.js';
 import { handleIncorrectSubmission } from '../services/errorCardService.js';
 import { ensureValidUuid } from '../utils/uuid.js';
 
 
 export const getAssignments = async (req: AuthRequest, res: Response) => {
-  const teacherId = req.user!.id;
+  const teacherId = normalizeUserId(req.user!.id);
 
   if (isDemoContext(req)) {
     // existing in-memory logic unchanged
@@ -298,7 +298,8 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   const classIdToSave = class_id || classId || targetClassId || req.body.classroomId || req.body.class_id || req.body.classId || null;
   const resolvedClassId = classIdToSave || 'General Class';
   const resolvedSubject = subject || subjectName;
-  const finalTeacherId = teacher_id || bodyTeacherId || (req.user && req.user.id);
+  const rawTeacherId = teacher_id || bodyTeacherId || (req.user && req.user.id);
+  const finalTeacherId = normalizeUserId(rawTeacherId);
   if (!finalTeacherId) {
     return res.status(401).json({ error: 'Authentication required. Missing teacher ID.' });
   }

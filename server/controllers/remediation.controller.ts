@@ -1,28 +1,16 @@
 import { Request, Response } from 'express';
 import { randomUUID } from 'crypto';
 import { db } from '../db.js';
-import { isValidUuid } from '../middleware/context.js';
-
-// If Supabase is needed, it would be imported here.
-// e.g., import { supabase } from '../supabase.js'; 
-// Assuming a structure for now that relies on a helper or direct import.
-// Let's create a generic check.
-
-// Determine if we're in a demo context. For safety, wrap in try/catch.
-const isDemoContext = (req: Request): boolean => {
-    // Rely on headers or environment, but typically if user is a demo user.
-    const userId = (req as any).user?.id || req.headers['x-user-id'] as string;
-    return userId === 'founder-bypass' || userId?.startsWith('teacher_') || userId?.startsWith('student_') || process.env.NODE_ENV !== 'production';
-    // This logic matches how we generally use isDemoContext. We'll adjust if needed.
-};
+import { isValidUuid, normalizeUserId, isDemoContext } from '../middleware/context.js';
 
 // We will use a try/catch wrapper for Supabase logic when not in demo.
 export const fetchRemediationBundles = async (req: Request, res: Response) => {
     try {
-        const userId = (req as any).user?.id || req.headers['x-user-id'] as string;
+        const rawUserId = (req as any).user?.id || req.headers['x-user-id'] as string;
+        const userId = normalizeUserId(rawUserId);
         const role = (req as any).user?.role || req.headers['x-user-role'] as string;
 
-        if (isDemoContext(req) || userId === 'founder-bypass' || !isValidUuid(userId)) {
+        if (isDemoContext(req) || !isValidUuid(userId)) {
             let bundles = db.remediationBundles;
             if (role === 'teacher') {
                 bundles = bundles.filter(b => b.teacher_id === userId);

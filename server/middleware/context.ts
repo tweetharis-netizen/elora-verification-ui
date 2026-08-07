@@ -1,5 +1,15 @@
 import { Request, Response, NextFunction } from 'express';
 
+export const FOUNDER_BYPASS_UUID = '00000000-0000-0000-0000-000000000000';
+
+/**
+ * Normalizes user IDs. Maps 'founder-bypass' or empty IDs to a valid default UUID.
+ */
+export const normalizeUserId = (id?: string | null): string => {
+    if (!id || id === 'founder-bypass') return FOUNDER_BYPASS_UUID;
+    return id;
+};
+
 /**
  * Determines if the given request belongs to a demo context
  * based on the user ID prefix or environment configuration.
@@ -8,15 +18,15 @@ import { Request, Response, NextFunction } from 'express';
  * 'teacher_', 'student_', or 'parent_'
  */
 export const isDemoContext = (req: Request | string): boolean => {
-    const userId = typeof req === 'string' ? req : (
+    const rawUserId = typeof req === 'string' ? req : (
         (req as any).user?.id || req.headers['x-user-id'] as string
     );
+    const userId = normalizeUserId(rawUserId);
     
     if (!userId) return false;
     
-    // Explicit demo user prefixes or bypass ID
-    if (userId === 'founder-bypass' ||
-        userId.startsWith('teacher_') || 
+    // Explicit demo user prefixes
+    if (userId.startsWith('teacher_') || 
         userId.startsWith('student_') || 
         userId.startsWith('parent_')) {
         return true;

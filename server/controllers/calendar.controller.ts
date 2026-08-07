@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { randomUUID } from 'crypto';
 import { db, CalendarEvent } from '../db.js';
-import { isDemoContext, isValidUuid } from '../middleware/context.js';
+import { isDemoContext, isValidUuid, normalizeUserId } from '../middleware/context.js';
 
 export const createCalendarEvent = async (
     userId: string,
@@ -11,16 +11,17 @@ export const createCalendarEvent = async (
     isDemo: boolean
 ): Promise<CalendarEvent | null> => {
     try {
+        const effectiveUserId = normalizeUserId(userId);
         const event: CalendarEvent = {
             id: randomUUID(),
-            userId,
+            userId: effectiveUserId,
             title,
             date,
             eventType,
             createdAt: new Date().toISOString()
         };
 
-        if (isDemo || userId === 'founder-bypass' || !isValidUuid(userId)) {
+        if (isDemo || !isValidUuid(effectiveUserId)) {
             db.calendarEvents.push(event);
             return event;
         }
@@ -69,12 +70,13 @@ export const createCalendarEvent = async (
 
 export const getCalendarEvents = async (req: Request, res: Response) => {
     try {
-        const userId = (req as any).user?.id || req.headers['x-user-id'] as string;
+        const rawUserId = (req as any).user?.id || req.headers['x-user-id'] as string;
+        const userId = normalizeUserId(rawUserId);
         if (!userId) {
             return res.status(401).json({ error: 'Unauthorized' });
         }
 
-        if (isDemoContext(req) || userId === 'founder-bypass' || !isValidUuid(userId)) {
+        if (isDemoContext(req) || !isValidUuid(userId)) {
             const events = db.calendarEvents.filter(e => e.userId === userId);
             // Sort closest upcoming first
             events.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
@@ -119,8 +121,9 @@ export const updateCalendarEvent = async (
     isDemo: boolean
 ): Promise<CalendarEvent | null> => {
     try {
-        if (isDemo || userId === 'founder-bypass' || !isValidUuid(userId)) {
-            const eventIndex = db.calendarEvents.findIndex(e => e.id === eventId && e.userId === userId);
+        const effectiveUserId = normalizeUserId(userId);
+        if (isDemo || !isValidUuid(effectiveUserId)) {
+            const eventIndex = db.calendarEvents.findIndex(e => e.id === eventId && e.userId === effectiveUserId);
             if (eventIndex > -1) {
                 db.calendarEvents[eventIndex] = { ...db.calendarEvents[eventIndex], ...updates };
                 return db.calendarEvents[eventIndex];
@@ -139,7 +142,7 @@ export const updateCalendarEvent = async (
                 .from('calendar_events')
                 .update(updates)
                 .eq('id', eventId)
-                .eq('user_id', userId)
+                .eq('user_id', effectiveUserId)
                 .select()
                 .single();
 
@@ -166,8 +169,9 @@ export const deleteCalendarEvent = async (
     isDemo: boolean
 ): Promise<boolean> => {
     try {
-        if (isDemo || userId === 'founder-bypass' || !isValidUuid(userId)) {
-            const eventIndex = db.calendarEvents.findIndex(e => e.id === eventId && e.userId === userId);
+        const effectiveUserId = normalizeUserId(userId);
+        if (isDemo || !isValidUuid(effectiveUserId)) {
+            const eventIndex = db.calendarEvents.findIndex(e => e.id === eventId && e.userId === effectiveUserId);
             if (eventIndex > -1) {
                 db.calendarEvents.splice(eventIndex, 1);
                 return true;
@@ -186,7 +190,7 @@ export const deleteCalendarEvent = async (
                 .from('calendar_events')
                 .delete()
                 .eq('id', eventId)
-                .eq('user_id', userId);
+                .eq('user_id', effectiveUserId);
 
             if (error) {
                 if (error.code === '42P01') {

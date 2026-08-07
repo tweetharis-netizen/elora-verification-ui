@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { db, UserRole, User } from '../db.js';
 import { supabase } from '../supabase.js';
+import { normalizeUserId } from './context.js';
 
 export interface AuthRequest extends Request {
     user?: User;
@@ -42,14 +43,15 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
 
         // 2. Parse authenticated user identity from x-user-id header if supplied by client session
         if (headerUserId && headerUserId.trim().length > 0) {
-            const isDemo = headerUserId.startsWith('teacher_') || 
-                           headerUserId.startsWith('student_') || 
-                           headerUserId.startsWith('parent_') || 
-                           headerUserId.includes('demo');
+            const normalizedId = normalizeUserId(headerUserId);
+            const isDemo = normalizedId.startsWith('teacher_') || 
+                           normalizedId.startsWith('student_') || 
+                           normalizedId.startsWith('parent_') || 
+                           normalizedId.includes('demo');
             req.user = {
-                id: headerUserId,
+                id: normalizedId,
                 name: isDemo ? 'Demo User' : 'Authenticated User',
-                email: isDemo ? 'demo@elora.local' : `${headerUserId}@elora.app`,
+                email: isDemo ? 'demo@elora.local' : `${normalizedId}@elora.app`,
                 role: headerUserRole,
                 isDemo,
                 createdAt: new Date().toISOString(),

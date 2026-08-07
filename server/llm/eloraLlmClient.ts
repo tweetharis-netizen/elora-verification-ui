@@ -18,7 +18,8 @@ export type EloraAgentName =
   | 'semantic-router'
   | 'daily-synthesis'
   | 'teacher-intervention'
-  | 'prism-quest-generator';
+  | 'prism-quest-generator'
+  | 'feynman-evaluator';
 
 export type EloraLlmCallOptions = {
   agentName: EloraAgentName;
@@ -84,6 +85,10 @@ const AGENT_DEFAULTS: Record<EloraAgentName, AgentModelDefaults> = {
   },
   'prism-quest-generator': {
     temperature: 0.6,
+    maxTokens: 4096,
+  },
+  'feynman-evaluator': {
+    temperature: 0.5,
     maxTokens: 4096,
   },
 };
@@ -598,6 +603,20 @@ const callMock = ({ agentName }: { agentName: EloraAgentName }): string => {
           distractors: ["3", "5", "6"],
           factoid: "2 + 2 is an essential building block of arithmetic."
         }
+      ]
+    });
+  }
+
+  if (agentName === 'feynman-evaluator') {
+    return JSON.stringify({
+      feedback: "Great effort explaining this concept! You correctly identified the core idea, but there are a couple of areas where your explanation could be more precise. Specifically, you might want to revisit how the concept connects to its underlying principles. Keep practising — you're on the right track!",
+      gaps: [
+        "Connection between the concept and its foundational principles",
+        "Precision in terminology when describing the mechanism"
+      ],
+      flashcards: [
+        { front: "What is the foundational principle behind this concept?", back: "The concept is built on the principle of... (review your class materials for the precise definition)." },
+        { front: "Explain the mechanism in your own words.", back: "The mechanism works by... (focus on cause and effect)." }
       ]
     });
   }

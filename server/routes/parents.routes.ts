@@ -10,6 +10,7 @@ import {
     listParentCopilotMessages,
     appendParentCopilotMessage,
     updateParentCopilotConversationTitle,
+    generateDinnerTableBriefing,
 } from '../controllers/parents.js';
 
 const router = Router();
@@ -19,6 +20,7 @@ router.get('/children', requireAuth, requireRole('parent'), getChildren);
 router.get('/children/:id/summary', requireAuth, requireRole('parent'), getChildSummary);
 router.get('/children/:id/classes', requireAuth, requireRole('parent'), getChildClasses);
 router.post('/nudges', requireAuth, requireRole('parent'), sendNudge);
+router.post('/dinner-briefing', requireAuth, requireRole('parent'), generateDinnerTableBriefing);
 router.get('/copilot/conversations', requireAuth, requireRole('parent'), listParentCopilotConversations);
 router.post('/copilot/conversations', requireAuth, requireRole('parent'), createParentCopilotConversation);
 router.patch('/copilot/conversations/:id', requireAuth, requireRole('parent'), updateParentCopilotConversationTitle);

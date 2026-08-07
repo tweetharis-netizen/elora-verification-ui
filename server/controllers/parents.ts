@@ -620,3 +620,142 @@ export const updateParentCopilotConversationTitle = async (req: AuthRequest, res
     // Parent threads are local-only — always succeed without DB write
     return res.json({ success: true, localOnly: true });
 };
+
+// ── Dinner Table Briefing Generator ───────────────────────────────────────────
+
+export const generateDinnerTableBriefing = async (req: AuthRequest, res: Response) => {
+    try {
+        const parentId = req.user!.id;
+        const { childId } = req.body as { childId?: string };
+
+        if (!childId || typeof childId !== 'string') {
+            return res.status(400).json({ error: 'childId is required' });
+        }
+
+        const isDemo = DEMO_USER_IDS.has(parentId);
+
+        // Gather child's recent academic context
+        let childContext = '';
+
+        if (isDemo) {
+            const child = db.users.find(u => u.id === childId);
+            const childName = child?.name || 'Your child';
+
+            const childClasses = db.classes
+                .filter(c => c.studentIds?.includes(childId))
+                .map(c => c.name);
+
+            const attempts = db.assignmentAttempts
+                ?.filter((a: any) => a.studentId === childId && a.status === 'submitted')
+                ?.slice(-5) || [];
+
+            childContext = [
+                `Child: ${childName}`,
+                `Classes: ${childClasses.join(', ') || 'Not enrolled in any classes'}`,
+                `Recent assignment scores: ${attempts.map((a: any) => `${a.score ?? 'N/A'}%`).join(', ') || 'No recent submissions'}`,
+            ].join('\n');
+        } else {
+            // Verify parent-child relationship
+            const link = await sqliteDb.prepare(
+                `SELECT 1 FROM parent_children WHERE parent_id = ? AND child_id = ?`
+            ).get(parentId, childId);
+
+            if (!link) {
+                return res.status(403).json({ error: 'Not authorized to view this child' });
+            }
+
+            const child = await sqliteDb.prepare(`SELECT name FROM users WHERE id = ?`).get(childId) as { name: string } | undefined;
+            const childName = child?.name || 'Your child';
+
+            const classes = await sqliteDb.prepare(
+                `SELECT c.name, c.subject FROM enrollments e JOIN classes c ON c.id = e.class_id WHERE e.student_id = ? AND e.status = 'active'`
+            ).all(childId) as Array<{ name: string; subject: string }>;
+
+            const recentScores = await sqliteDb.prepare(
+                `SELECT topic, score, total_questions FROM assessment_submissions WHERE student_id = ? ORDER BY created_at DESC LIMIT 5`
+            ).all(childId) as Array<{ topic: string; score: number; total_questions: number }>;
+
+            const recentAttempts = await sqliteDb.prepare(
+                `SELECT a.title, aa.score FROM assignment_attempts aa JOIN assignments a ON a.id = aa.assignment_id WHERE aa.student_id = ? AND aa.status = 'submitted' ORDER BY aa.updated_at DESC LIMIT 5`
+            ).all(childId) as Array<{ title: string; score: number }>;
+
+            childContext = [
+                `Child: ${childName}`,
+                `Classes: ${classes.map(c => `${c.name} (${c.subject})`).join(', ') || 'None'}`,
+                `Recent quiz scores: ${recentScores.map(s => `${s.topic}: ${s.score}/${s.total_questions}`).join('; ') || 'No data'}`,
+                `Recent assignment scores: ${recentAttempts.map(a => `"${a.title}": ${a.score}%`).join('; ') || 'No data'}`,
+            ].join('\n');
+        }
+
+        // Call LLM to generate the briefing
+        const { callModel } = await import('../llm/eloraLlmClient.js');
+
+        const systemPrompt = [
+            'You are a warm, supportive education assistant helping parents engage with their child\'s learning.',
+            'Based on the academic data provided, create a "Dinner Table Briefing" — a set of natural, encouraging conversation starters',
+            'that help parents talk about school in a positive, non-pressuring way.',
+            '',
+            'IMPORTANT: Return ONLY a valid JSON object with exactly these keys:',
+            '  "briefing" (string) — a warm 2-3 sentence summary of how the child is doing, written for a parent',
+            '  "highlights" (array of strings) — 2-3 positive things to celebrate or acknowledge',
+            '  "conversationStarters" (array of strings) — 3-4 natural dinner-table questions the parent can ask',
+            '',
+            'Language must be warm, non-technical, encouraging, and never shame or pressure the child.',
+            'Translate percentages and scores into plain language (e.g., "doing really well" vs "scored 85%").',
+        ].join('\n');
+
+        const userPrompt = `Child's academic data:\n${childContext}\n\nGenerate a Dinner Table Briefing now.`;
+
+        let rawOutput: string;
+        try {
+            rawOutput = await callModel({
+                agentName: 'teacher-intervention',
+                messages: [
+                    { role: 'system', content: systemPrompt },
+                    { role: 'user', content: userPrompt },
+                ],
+                temperature: 0.7,
+                maxTokens: 4096,
+                complexity: 'fast',
+            });
+        } catch (llmError) {
+            console.error('[parent/dinner-briefing] LLM call failed:', llmError);
+            rawOutput = JSON.stringify({
+                briefing: "Your child has been working steadily this week. There are some great moments to celebrate and a few areas where a little encouragement could go a long way!",
+                highlights: [
+                    "They've been consistently turning in their work",
+                    "Showing effort across multiple subjects",
+                ],
+                conversationStarters: [
+                    "What was the most interesting thing you learned at school today?",
+                    "Is there anything from class this week that surprised you?",
+                    "What's something you feel proud of from this week?",
+                    "Is there anything you'd like help with before next week?",
+                ],
+            });
+        }
+
+        // Parse response
+        let parsed: any;
+        try {
+            const cleaned = rawOutput.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+            parsed = JSON.parse(cleaned);
+        } catch {
+            parsed = {
+                briefing: rawOutput,
+                highlights: ['Consistent effort this week'],
+                conversationStarters: ['What did you learn at school today?'],
+            };
+        }
+
+        res.json({
+            briefing: parsed.briefing || rawOutput,
+            highlights: Array.isArray(parsed.highlights) ? parsed.highlights : ['Consistent effort this week'],
+            conversationStarters: Array.isArray(parsed.conversationStarters) ? parsed.conversationStarters : ['What did you learn at school today?'],
+        });
+    } catch (error: any) {
+        console.error('[parent/dinner-briefing] Unexpected error:', error);
+        res.status(500).json({ error: error.message || 'Failed to generate dinner table briefing' });
+    }
+};
+

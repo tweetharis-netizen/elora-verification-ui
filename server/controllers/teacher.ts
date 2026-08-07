@@ -858,3 +858,131 @@ export const createTeacherHint = async (req: AuthRequest, res: Response) => {
         res.status(500).json({ error: 'Internal server error' });
     }
 };
+
+// ── Intervention Action Plan Generator ────────────────────────────────────────
+
+export const generateInterventionPlan = async (req: AuthRequest, res: Response) => {
+    try {
+        const teacherId = req.user!.id;
+        const { studentId, classId } = req.body as { studentId?: string; classId?: string };
+
+        if (!studentId || typeof studentId !== 'string') {
+            return res.status(400).json({ error: 'studentId is required' });
+        }
+
+        const isDemo = DEMO_USER_IDS.has(teacherId);
+
+        // Gather struggle metrics
+        let struggleContext = '';
+
+        if (isDemo) {
+            // Use in-memory demo data
+            const student = mockDb.users.find(u => u.id === studentId);
+            const studentName = student?.name || 'Student';
+            const sessions = mockDb.gameSessions
+                ?.filter((s: any) => s.studentId === studentId)
+                ?.sort((a: any, b: any) => new Date(b.playedAt).getTime() - new Date(a.playedAt).getTime())
+                ?.slice(0, 5) || [];
+
+            const attempts = mockDb.assignmentAttempts
+                ?.filter((a: any) => a.studentId === studentId && a.status === 'submitted')
+                ?.sort((a: any, b: any) => (b.score || 0) - (a.score || 0))
+                ?.slice(0, 5) || [];
+
+            struggleContext = [
+                `Student: ${studentName}`,
+                `Recent game session scores: ${sessions.map((s: any) => s.score).join(', ') || 'No data'}`,
+                `Recent assignment scores: ${attempts.map((a: any) => `${a.score ?? 'N/A'}%`).join(', ') || 'No data'}`,
+            ].join('\n');
+        } else {
+            // Pull from Postgres
+            const lowAttempts = await db.all(
+                `SELECT a.title, aa.score FROM assignment_attempts aa
+                 JOIN assignments a ON a.id = aa.assignment_id
+                 WHERE aa.student_id = ? AND aa.status = 'submitted' AND aa.score < 60
+                 ORDER BY aa.updated_at DESC LIMIT 5`,
+                studentId
+            ) as Array<{ title: string; score: number }>;
+
+            const lowAssessments = await db.all(
+                `SELECT topic, score, total_questions FROM assessment_submissions
+                 WHERE student_id = ? AND score < CAST(total_questions * 0.6 AS INTEGER)
+                 ORDER BY created_at DESC LIMIT 5`,
+                studentId
+            ) as Array<{ topic: string; score: number; total_questions: number }>;
+
+            const recentSessions = await db.all(
+                `SELECT topic_tags, score FROM game_sessions
+                 WHERE student_id = ? ORDER BY created_at DESC LIMIT 5`,
+                studentId
+            ) as Array<{ topic_tags: string | null; score: number }>;
+
+            struggleContext = [
+                `Low assignment scores: ${lowAttempts.map(a => `"${a.title}" (${a.score}%)`).join('; ') || 'None'}`,
+                `Low assessment scores: ${lowAssessments.map(a => `${a.topic} (${a.score}/${a.total_questions})`).join('; ') || 'None'}`,
+                `Recent game scores: ${recentSessions.map(s => `${s.score} pts ${s.topic_tags ? `(${s.topic_tags})` : ''}`).join('; ') || 'None'}`,
+            ].join('\n');
+        }
+
+        // Call LLM to generate intervention plan
+        const { callModel } = await import('../llm/eloraLlmClient.js');
+
+        const systemPrompt = [
+            'You are an expert educational coach for teachers.',
+            'Based on the student struggle data provided, generate a focused 20-minute intervention lesson plan.',
+            'The plan should be practical, actionable, and teacher-friendly.',
+            '',
+            'IMPORTANT: Return ONLY a valid JSON object with exactly these keys:',
+            '  "plan" (string) — a detailed 20-minute lesson outline with timing (e.g., 0-5 min: ..., 5-12 min: ...)',
+            '  "targetTopics" (array of strings) — 2-4 specific topics/skills to target',
+            '  "estimatedMinutes" (number) — always 20',
+            '',
+            'Keep language professional but warm. Focus on concrete activities, not theory.',
+        ].join('\n');
+
+        const userPrompt = `Student struggle data:\n${struggleContext}\n\nGenerate a 20-minute intervention plan now.`;
+
+        let rawOutput: string;
+        try {
+            rawOutput = await callModel({
+                agentName: 'teacher-intervention',
+                messages: [
+                    { role: 'system', content: systemPrompt },
+                    { role: 'user', content: userPrompt },
+                ],
+                temperature: 0.7,
+                maxTokens: 4096,
+                complexity: 'fast',
+            });
+        } catch (llmError) {
+            console.error('[teacher/intervention-plan] LLM call failed:', llmError);
+            rawOutput = JSON.stringify({
+                plan: "0-5 min: Quick diagnostic — ask the student to explain one key concept from their recent work to identify specific gaps.\n5-12 min: Guided practice — work through 2-3 targeted problems together, modelling the thinking process step by step.\n12-18 min: Independent practice — student attempts a similar problem independently while you observe.\n18-20 min: Reflection — student summarises what they learned and identifies one thing to practise tonight.",
+                targetTopics: ["Core concept review", "Problem-solving strategies"],
+                estimatedMinutes: 20,
+            });
+        }
+
+        // Parse response
+        let parsed: any;
+        try {
+            const cleaned = rawOutput.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+            parsed = JSON.parse(cleaned);
+        } catch {
+            parsed = {
+                plan: rawOutput,
+                targetTopics: ['Review flagged areas'],
+                estimatedMinutes: 20,
+            };
+        }
+
+        res.json({
+            plan: parsed.plan || rawOutput,
+            targetTopics: Array.isArray(parsed.targetTopics) ? parsed.targetTopics : ['Review flagged areas'],
+            estimatedMinutes: 20,
+        });
+    } catch (error: any) {
+        console.error('[teacher/intervention-plan] Unexpected error:', error);
+        res.status(500).json({ error: error.message || 'Failed to generate intervention plan' });
+    }
+};

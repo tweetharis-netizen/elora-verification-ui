@@ -76,13 +76,17 @@ app.use(helmet({
 // ── CORS ─────────────────────────────────────────────────────────────────────
 // Locked to known origins. Bots hitting the API from random domains are blocked.
 const allowedOrigins = [
-    process.env.FRONTEND_URL,
-    'https://elora-verification-ui.vercel.app',
+    'https://e-lora.dev',
+    'https://www.e-lora.dev',
     'https://elora-shbe.onrender.com',
+    'https://elora-verification-ui.vercel.app',
+    process.env.FRONTEND_URL,
     'http://localhost:3000',
+    'http://localhost:4000',
     'http://localhost:5173',
-    'http://127.0.0.1:3000'
-].filter(Boolean); // Remove undefined if process.env.FRONTEND_URL is not set
+    'http://127.0.0.1:3000',
+    'http://127.0.0.1:5173',
+].filter(Boolean) as string[]; // Remove undefined if process.env.FRONTEND_URL is not set
 
 app.use(cors({
     origin: (origin, callback) => {

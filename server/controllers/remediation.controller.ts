@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { randomUUID } from 'crypto';
 import { db } from '../db.js';
+import { isValidUuid } from '../middleware/context.js';
 
 // If Supabase is needed, it would be imported here.
 // e.g., import { supabase } from '../supabase.js'; 
@@ -11,7 +12,7 @@ import { db } from '../db.js';
 const isDemoContext = (req: Request): boolean => {
     // Rely on headers or environment, but typically if user is a demo user.
     const userId = (req as any).user?.id || req.headers['x-user-id'] as string;
-    return userId?.startsWith('teacher_') || userId?.startsWith('student_') || process.env.NODE_ENV !== 'production';
+    return userId === 'founder-bypass' || userId?.startsWith('teacher_') || userId?.startsWith('student_') || process.env.NODE_ENV !== 'production';
     // This logic matches how we generally use isDemoContext. We'll adjust if needed.
 };
 
@@ -21,7 +22,7 @@ export const fetchRemediationBundles = async (req: Request, res: Response) => {
         const userId = (req as any).user?.id || req.headers['x-user-id'] as string;
         const role = (req as any).user?.role || req.headers['x-user-role'] as string;
 
-        if (isDemoContext(req)) {
+        if (isDemoContext(req) || userId === 'founder-bypass' || !isValidUuid(userId)) {
             let bundles = db.remediationBundles;
             if (role === 'teacher') {
                 bundles = bundles.filter(b => b.teacher_id === userId);
@@ -46,7 +47,7 @@ export const fetchRemediationBundles = async (req: Request, res: Response) => {
             console.warn("Supabase client not found. Falling back to local db.");
         }
 
-        if (SupabaseClient) {
+        if (SupabaseClient && isValidUuid(userId)) {
             let query = SupabaseClient.from('remediation_bundles').select('*');
             if (role === 'teacher') {
                 query = query.eq('teacher_id', userId);

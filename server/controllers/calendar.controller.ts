@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { randomUUID } from 'crypto';
 import { db, CalendarEvent } from '../db.js';
-import { isDemoContext } from '../middleware/context.js';
+import { isDemoContext, isValidUuid } from '../middleware/context.js';
 
 export const createCalendarEvent = async (
     userId: string,
@@ -20,7 +20,7 @@ export const createCalendarEvent = async (
             createdAt: new Date().toISOString()
         };
 
-        if (isDemo) {
+        if (isDemo || userId === 'founder-bypass' || !isValidUuid(userId)) {
             db.calendarEvents.push(event);
             return event;
         }
@@ -74,7 +74,7 @@ export const getCalendarEvents = async (req: Request, res: Response) => {
             return res.status(401).json({ error: 'Unauthorized' });
         }
 
-        if (isDemoContext(req)) {
+        if (isDemoContext(req) || userId === 'founder-bypass' || !isValidUuid(userId)) {
             const events = db.calendarEvents.filter(e => e.userId === userId);
             // Sort closest upcoming first
             events.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
@@ -119,7 +119,7 @@ export const updateCalendarEvent = async (
     isDemo: boolean
 ): Promise<CalendarEvent | null> => {
     try {
-        if (isDemo) {
+        if (isDemo || userId === 'founder-bypass' || !isValidUuid(userId)) {
             const eventIndex = db.calendarEvents.findIndex(e => e.id === eventId && e.userId === userId);
             if (eventIndex > -1) {
                 db.calendarEvents[eventIndex] = { ...db.calendarEvents[eventIndex], ...updates };
@@ -166,7 +166,7 @@ export const deleteCalendarEvent = async (
     isDemo: boolean
 ): Promise<boolean> => {
     try {
-        if (isDemo) {
+        if (isDemo || userId === 'founder-bypass' || !isValidUuid(userId)) {
             const eventIndex = db.calendarEvents.findIndex(e => e.id === eventId && e.userId === userId);
             if (eventIndex > -1) {
                 db.calendarEvents.splice(eventIndex, 1);

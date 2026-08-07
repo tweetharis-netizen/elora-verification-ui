@@ -1,4 +1,5 @@
 import { Response } from 'express';
+import { randomUUID } from 'crypto';
 import { db, Classroom, Enrollment, users } from '../db.js';
 import { sqliteDb, DEMO_USER_IDS, executeTransaction } from '../database.js';
 import { AuthRequest } from '../middleware/auth.js';
@@ -248,7 +249,7 @@ export const joinClass = async (req: AuthRequest, res: Response) => {
             const alreadyEnrolled = await sqliteDb.prepare(`SELECT * FROM enrollments WHERE class_id = ? AND student_id = ?`).get(tc.id, studentId);
             
             if (!alreadyEnrolled) {
-                enrollmentId = `enroll_${Date.now()}`;
+                enrollmentId = randomUUID();
                 await sqliteDb.prepare(`
                 INSERT INTO enrollments (id, class_id, student_id, status, joined_at, enrolled_at)
                 VALUES (?, ?, ?, 'active', datetime('now'), datetime('now'))

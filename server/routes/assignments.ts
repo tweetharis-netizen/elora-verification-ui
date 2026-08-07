@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { randomUUID } from 'crypto';
 import { db } from '../database.js';
+import { isValidUuid } from '../middleware/context.js';
 
 const router = Router();
 
@@ -13,11 +14,13 @@ router.get('/', async (req, res) => {
 
         if (userRole === 'student') {
             // STEP 2: Self-Healing Stream Engine for Students
-            try {
-                db.prepare("INSERT INTO users (id, name, email, role) VALUES (?, 'Demo Student', 'student@elora.com', 'student') ON CONFLICT (id) DO NOTHING").run(effectiveUserId);
-                db.prepare("INSERT INTO enrollments (student_id, class_id) SELECT ?, id FROM classes ON CONFLICT DO NOTHING").run(effectiveUserId);
-            } catch (e) {
-                console.warn("[Self-Healing DB] Warning on student enrollment:", e);
+            if (isValidUuid(effectiveUserId)) {
+                try {
+                    db.prepare("INSERT INTO users (id, name, email, role) VALUES (?, 'Demo Student', 'student@elora.com', 'student') ON CONFLICT (id) DO NOTHING").run(effectiveUserId);
+                    db.prepare("INSERT INTO enrollments (student_id, class_id) SELECT ?, id FROM classes ON CONFLICT DO NOTHING").run(effectiveUserId);
+                } catch (e) {
+                    console.warn("[Self-Healing DB] Warning on student enrollment:", e);
+                }
             }
 
             let query = `

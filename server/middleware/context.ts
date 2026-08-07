@@ -14,8 +14,9 @@ export const isDemoContext = (req: Request | string): boolean => {
     
     if (!userId) return false;
     
-    // Explicit demo user prefixes
-    if (userId.startsWith('teacher_') || 
+    // Explicit demo user prefixes or bypass ID
+    if (userId === 'founder-bypass' ||
+        userId.startsWith('teacher_') || 
         userId.startsWith('student_') || 
         userId.startsWith('parent_')) {
         return true;
@@ -28,6 +29,14 @@ export const isDemoContext = (req: Request | string): boolean => {
     }
     
     return false;
+};
+
+/**
+ * Validates whether a string is a standard 36-character UUID v4 format.
+ */
+export const isValidUuid = (id?: string | null): boolean => {
+    if (!id || typeof id !== 'string') return false;
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 };
 
 /**

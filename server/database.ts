@@ -604,17 +604,20 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
 
         try {
           await sql.unsafe(`
-            CREATE TABLE IF NOT EXISTS enrollments (
-              student_id TEXT NOT NULL,
-              class_id TEXT NOT NULL,
-              joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-              PRIMARY KEY (student_id, class_id),
-              FOREIGN KEY (student_id) REFERENCES users (id),
-              FOREIGN KEY (class_id) REFERENCES classes (id)
+            CREATE TABLE IF NOT EXISTS user_notes (
+              id TEXT PRIMARY KEY,
+              user_id TEXT NOT NULL,
+              title TEXT NOT NULL DEFAULT '',
+              content TEXT NOT NULL DEFAULT '',
+              role TEXT DEFAULT 'teacher',
+              created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+              updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
           `);
+          await sql.unsafe(`CREATE INDEX IF NOT EXISTS idx_user_notes_user_id ON user_notes(user_id)`);
+          console.log("Migrated: added user_notes table and index");
         } catch (e) {
-          console.error("Enrollments table error:", e);
+          console.error("user_notes table migration error:", e);
         }
 
         console.log("Database initialized successfully!");

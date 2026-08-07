@@ -32,6 +32,7 @@ import eloraRoutes from '../server/routes/elora.routes.js';
 import geminiRoutes from '../server/routes/geminiRoutes.js';
 import authRoutes from '../server/routes/auth.routes.js';
 import waitlistRoutes from '../server/routes/waitlist.routes.js';
+import notesRoutes from '../server/routes/notes.routes.js';
 import { seedTeacherDemoNotifications, seedStudentDemoNotifications, seedParentDemoNotifications } from '../server/demo/seedNotifications.js';
 
 const app = express();
@@ -133,6 +134,7 @@ app.use('/api/parent', parentsRoutes);
 app.use('/api/copilot', copilotFeedbackRoutes);
 app.use('/api/internal/copilot', copilotInsightsRoutes);
 app.use('/api/elora', eloraRoutes);
+app.use('/api/notes', notesRoutes);
 app.use('/api', geminiRoutes);
 
 

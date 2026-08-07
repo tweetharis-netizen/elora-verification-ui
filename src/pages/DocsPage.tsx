@@ -3,6 +3,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useLocation } from 'react-router-dom';
 import { useEloraTheme } from '@/theme/ThemeProvider';
 import {
+  fetchUserNotes,
+  saveUserNote,
+  deleteUserNote as apiDeleteUserNote,
+  UserNote,
+} from '@/services/dataService';
+import {
   FilePlus,
   NotebookPen,
   Search,
@@ -21,6 +27,7 @@ interface Doc {
   title: string;
   content: string;
   updatedAt: number; // unix ms
+  role?: string;
 }
 
 // ─── Role accent colours (mirrors colors.ts) ──────────────────────────────────
@@ -43,9 +50,7 @@ const ROLE_LABEL: Record<EloraRole, string> = {
   parent: 'Family Notes',
 };
 
-// ─── Storage helpers ──────────────────────────────────────────────────────────
-
-// ─── Storage helpers ──────────────────────────────────────────────────────────
+// ─── Helpers ──────────────────────────────────────────────────────────
 
 function uid(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -82,13 +87,43 @@ export default function DocsPage() {
   const sectionLabel = ROLE_LABEL[inferredRole];
 
   // ── State ─────────────────────────────────────────────────────────────────
-  const [docDrafts, setDocDrafts] = useState([
-    { id: '1', title: 'Bio-Plastics Research Draft', content: 'Initial notes on nanocellulose...', updatedAt: Date.now() },
-    { id: '2', title: 'Physics Lab Report', content: '', updatedAt: Date.now() }
+  const [docDrafts, setDocDrafts] = useState<Doc[]>([
+    { id: '1', title: 'Bio-Plastics Research Draft', content: 'Initial notes on nanocellulose...', updatedAt: Date.now(), role: inferredRole },
+    { id: '2', title: 'Physics Lab Report', content: '', updatedAt: Date.now(), role: inferredRole }
   ]);
   const [activeDocId, setActiveDocId] = useState('1');
   const [search, setSearch] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const saveDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Load notes directly from central PostgreSQL API
+  useEffect(() => {
+    let isMounted = true;
+    fetchUserNotes()
+      .then((notes) => {
+        if (!isMounted) return;
+        if (notes && notes.length > 0) {
+          const formatted: Doc[] = notes.map((n) => ({
+            id: n.id,
+            title: n.title || '',
+            content: n.content || '',
+            updatedAt: typeof n.updatedAt === 'number' ? n.updatedAt : new Date(n.updatedAt).getTime() || Date.now(),
+            role: n.role || inferredRole,
+          }));
+          setDocDrafts(formatted);
+          if (!formatted.some((d) => d.id === activeDocId)) {
+            setActiveDocId(formatted[0].id);
+          }
+        }
+      })
+      .catch((err) => {
+        console.warn('[DocsPage] Failed to fetch notes from backend:', err);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [inferredRole]);
 
   // ── Derived ───────────────────────────────────────────────────────────────
   const filtered = docDrafts.filter((d) => {
@@ -100,33 +135,67 @@ export default function DocsPage() {
 
   // ── Actions ───────────────────────────────────────────────────────────────
   const updateActiveDoc = (updates: Partial<{title: string, content: string}>) => {
-    setDocDrafts(drafts => drafts.map(d => d.id === activeDocId ? { ...d, ...updates, updatedAt: Date.now() } : d));
+    const now = Date.now();
+    setDocDrafts(drafts => drafts.map(d => d.id === activeDocId ? { ...d, ...updates, updatedAt: now } : d));
+
+    // Debounce save to PostgreSQL API
+    if (saveDebounceRef.current) clearTimeout(saveDebounceRef.current);
+    setIsSaving(true);
+    saveDebounceRef.current = setTimeout(async () => {
+      const currentDoc = docDrafts.find((d) => d.id === activeDocId);
+      if (!currentDoc) return;
+      const updatedDoc = { ...currentDoc, ...updates };
+      try {
+        await saveUserNote({
+          id: updatedDoc.id,
+          title: updatedDoc.title,
+          content: updatedDoc.content,
+          role: inferredRole,
+        });
+      } catch (e) {
+        console.error('[DocsPage] Error saving note to backend:', e);
+      } finally {
+        setIsSaving(false);
+      }
+    }, 400);
   };
 
   const createDoc = useCallback(() => {
-    const newDoc = {
+    const newDoc: Doc = {
       id: uid(),
       title: '',
       content: '',
       updatedAt: Date.now(),
+      role: inferredRole,
     };
     setDocDrafts((prev) => [newDoc, ...prev]);
     setActiveDocId(newDoc.id);
+
+    // Save immediately to backend PostgreSQL
+    saveUserNote({
+      id: newDoc.id,
+      title: '',
+      content: '',
+      role: inferredRole,
+    }).catch((e) => console.error('[DocsPage] Error creating note in backend:', e));
+
     setTimeout(() => {
       const titleEl = document.getElementById('doc-title-input') as HTMLInputElement | null;
       titleEl?.focus();
     }, 50);
-  }, []);
+  }, [inferredRole]);
 
   const deleteDoc = useCallback(
     (id: string) => {
       setDocDrafts((prev) => {
         const next = prev.filter((d) => d.id !== id);
         if (activeDocId === id) {
-          setActiveDocId(next[0]?.id ?? '1');
+          setActiveDocId(next[0]?.id ?? '');
         }
         return next;
       });
+
+      apiDeleteUserNote(id).catch((e) => console.error('[DocsPage] Error deleting note from backend:', e));
     },
     [activeDocId]
   );
@@ -258,7 +327,7 @@ export default function DocsPage() {
         {/* Saved Indicator */}
         <div className="absolute top-6 right-8 z-10 flex items-center justify-end">
           <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full">
-            <CheckCircle2 className="w-3.5 h-3.5"/> Saved to Drafts
+            <CheckCircle2 className="w-3.5 h-3.5"/> {isSaving ? 'Saving to Database...' : 'Synced to Database'}
           </div>
         </div>
         {activeDoc ? (

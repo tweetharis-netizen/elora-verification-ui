@@ -224,11 +224,8 @@ const requestJson = async <T>(url: string, init: RequestInit): Promise<T> => {
 
 // ── Config ────────────────────────────────────────────────────────────────────
 
-// Relative `/api` path works dynamically across ALL domains (e-lora.dev,
-// www.e-lora.dev, elora-shbe.onrender.com, localhost, etc.) without any
-// hardcoded origin. Vite's proxy forwards requests to localhost:4000 in local
-// dev; in production the frontend and backend share the same origin.
-export const API_BASE = '/api';
+import { API_BASE, API_BASE_URL } from '../config/api';
+export { API_BASE, API_BASE_URL };
 
 // ── Shared interfaces ─────────────────────────────────────────────────────────
 
@@ -1215,11 +1212,46 @@ export const getTeacherInsights = async (): Promise<TeacherInsight[]> => {
 };
 
 export const getSubmissionDetail = async (assignmentId: string, studentId: string) => {
-    const response = await fetch(`/api/submissions/assignment/${assignmentId}/student/${studentId}`);
+    const response = await fetch(`${API_BASE}/submissions/assignment/${assignmentId}/student/${studentId}`, {
+        headers: authHeaders(),
+    });
     if (!response.ok) {
         throw new Error('Failed to fetch submission detail');
     }
     return response.json();
+};
+
+// ── User Notes API ─────────────────────────────────────────────────────────────
+
+export interface UserNote {
+    id: string;
+    userId: string;
+    title: string;
+    content: string;
+    role?: string;
+    createdAt?: number;
+    updatedAt: number;
+}
+
+export const fetchUserNotes = async (): Promise<UserNote[]> => {
+    return requestJson<UserNote[]>(`${API_BASE}/notes`, {
+        headers: authHeaders(),
+    });
+};
+
+export const saveUserNote = async (note: Partial<UserNote> & { id?: string }): Promise<UserNote> => {
+    return requestJson<UserNote>(`${API_BASE}/notes`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify(note),
+    });
+};
+
+export const deleteUserNote = async (id: string): Promise<{ success: boolean; id: string }> => {
+    return requestJson<{ success: boolean; id: string }>(`${API_BASE}/notes/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: authHeaders(),
+    });
 };
 
 // ── Notifications API ────────────────────────────────────────────────────────

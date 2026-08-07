@@ -1,4 +1,4 @@
-import { getAuthHeaders } from './dataService.js';
+import { getAuthHeaders, API_BASE } from './dataService.js';
 
 // ── Types mirrored from the server agent ─────────────────────────────────────
 // (kept here to avoid cross-boundary imports between client and server)
@@ -102,10 +102,6 @@ export interface AdaptiveCopilotResponse {
 }
 
 // ── API call ──────────────────────────────────────────────────────────────────
-
-// Relative path works on every domain: Vite proxy handles local dev,
-// production frontend and backend share the same origin.
-const API_BASE = '/api';
 
 /**
  * Calls the adaptive wizard copilot endpoint.

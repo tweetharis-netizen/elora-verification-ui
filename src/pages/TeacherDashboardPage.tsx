@@ -571,7 +571,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         { id: '2', title: 'Ethics in AI Development', class: 'Computer Science', due: 'Next Week', difficulty: 'Advanced', xp: 500 }
     ]);
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-    const [createTargetClass, setCreateTargetClass] = useState('Chemistry 101');
+    const [createTargetClass, setCreateTargetClass] = useState('');
     const [createObjective, setCreateObjective] = useState('');
     
     // New Gamification Wizard State
@@ -589,6 +589,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         setRewardXp(100);
         setRewardBadge('Scholar');
         setCreateDueDate('');
+        setCreateTargetClass('');
     };
 
     // ── Insights state ──
@@ -1396,6 +1397,17 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         () => myClasses.find((cls) => cls.id === selectedClassroomId) ?? myClasses[0] ?? null,
         [myClasses, selectedClassroomId]
     );
+
+    useEffect(() => {
+        if (isCreateModalOpen) {
+            if (!createTargetClass || createTargetClass === 'Chemistry 101' || !myClasses.some(c => c.name === createTargetClass)) {
+                const defaultClass = selectedClassroom?.name || myClasses[0]?.name || '';
+                if (defaultClass) {
+                    setCreateTargetClass(defaultClass);
+                }
+            }
+        }
+    }, [isCreateModalOpen, selectedClassroom, myClasses]);
 
     const selectedClassroomInsights = React.useMemo(() => {
         if (!selectedClassroom) return [] as dataService.TeacherInsight[];
@@ -3426,7 +3438,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                         onClick={() => {
                                             const matchedClass = myClasses.find(c => c.name === createTargetClass);
                                             const targetClassId = matchedClass ? matchedClass.id : (selectedClassroom ? selectedClassroom.id : (myClasses[0]?.id || ''));
-                                            const targetClassName = createTargetClass || (matchedClass ? matchedClass.name : '');
+                                            const targetClassName = createTargetClass || (matchedClass ? matchedClass.name : (selectedClassroom ? selectedClassroom.name : (myClasses[0]?.name || '')));
 
                                             const assignmentContextMeta = {
                                                 assignmentMode,

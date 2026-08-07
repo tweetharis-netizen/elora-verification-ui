@@ -61,6 +61,7 @@ import {
 } from 'recharts';
 import MotivationBanner from '../components/MotivationBanner';
 import DashboardGreeting from '../components/DashboardGreeting';
+import { getDailyBriefing } from '../utils/dailyBriefing';
 import { useAuth } from '../auth/AuthContext';
 import * as dataService from '../services/dataService';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
@@ -1305,19 +1306,24 @@ export default function StudentDashboardPage({
                                         <div className="rounded-3xl px-6 md:px-8 py-4 md:py-5 relative overflow-hidden shadow-xl border flex flex-col min-h-[140px]" style={{ backgroundColor: theme.roleAccents.student, borderColor: theme.roleAccents.student }}>
                                             
                                             <div className="relative z-10 flex flex-col h-full">
-                                                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-semibold bg-slate-950/20 text-purple-50/90 mb-4 border border-white/10 uppercase tracking-[0.2em] w-fit">
-                                                    <Flame size={12} className="text-orange-400" />
-                                                    <span>{studentProfile.streak} Day Streak</span>
-                                                </div>
-                                                <DashboardGreeting 
-                                                    displayName={displayName}
-                                                    subtext="Ready to shine today?"
-                                                    subtextClass="text-purple-200"
-                                                    className="mb-2"
-                                                />
-                                                <p className="text-purple-50/80 text-sm md:text-base max-w-xl leading-relaxed font-medium">
-                                                    You've mastered <span className="text-purple-50 font-extrabold">{performanceSummary.topicsMastered} topics</span>. Let's keep growing!
-                                                </p>
+                                                {(() => {
+                                                    const briefing = getDailyBriefing('student', displayName);
+                                                    return (
+                                                        <>
+                                                            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-semibold bg-slate-950/20 text-purple-50/90 mb-4 border border-white/10 uppercase tracking-[0.2em] w-fit">
+                                                                <Flame size={12} className="text-orange-400" />
+                                                                <span>{briefing.badge}</span>
+                                                            </div>
+                                                            <DashboardGreeting 
+                                                                title={briefing.title}
+                                                                displayName={displayName}
+                                                                subtext={briefing.subtitle}
+                                                                subtextClass="text-purple-200 max-w-xl leading-relaxed"
+                                                                className="mb-2"
+                                                            />
+                                                        </>
+                                                    );
+                                                })()}
                                                 <div className="mt-auto pt-4 border-t border-purple-300/30 grid grid-cols-2 gap-3">
                                                     <button
                                                         onClick={() => {

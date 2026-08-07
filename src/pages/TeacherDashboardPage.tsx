@@ -72,6 +72,7 @@ import { DashboardCard } from '../components/ui/DashboardCard';
 import { DashboardSectionHeader } from '../components/ui/DashboardSectionHeader';
 import { RoadmapPreview } from '../components/ui/RoadmapPreview';
 import DashboardGreeting from '../components/DashboardGreeting';
+import { getDailyBriefing } from '../utils/dailyBriefing';
 import { ClassSelector } from '../components/classroom/ClassSelector';
 import { getRoleSidebarTheme, type RoleSidebarTheme } from '../lib/roleTheme';
 import { supabase } from '../lib/supabase';
@@ -1949,19 +1950,24 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
                                     <div className="relative z-10 flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between h-full">
                                         <div className="min-w-0">
-                                            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-semibold bg-white/10 text-white/90 mb-2 border border-white/20 uppercase tracking-[0.2em] w-fit">
-                                                <Users size={12} className="text-teal-200" />
-                                                <span>{myClasses.length} Active Classes</span>
-                                            </div>
-                                            <DashboardGreeting 
-                                                displayName={displayName}
-                                                subtext="Your classroom is ready for learning."
-                                                subtextClass="text-teal-100"
-                                                className="mb-0"
-                                            />
-                                            <p className="mt-2 text-white/90 text-sm max-w-2xl leading-snug font-semibold">
-                                                Jordan Lee just finished Algebra Quiz 1. He might need a nudge.
-                                            </p>
+                                            {(() => {
+                                                const briefing = getDailyBriefing('teacher', displayName);
+                                                return (
+                                                    <>
+                                                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-semibold bg-white/10 text-white/90 mb-2 border border-white/20 uppercase tracking-[0.2em] w-fit">
+                                                            <Users size={12} className="text-teal-200" />
+                                                            <span>{briefing.badge}</span>
+                                                        </div>
+                                                        <DashboardGreeting 
+                                                            title={briefing.title}
+                                                            displayName={displayName}
+                                                            subtext={briefing.subtitle}
+                                                            subtextClass="text-teal-100 max-w-2xl leading-snug"
+                                                            className="mb-0"
+                                                        />
+                                                    </>
+                                                );
+                                            })()}
                                         </div>
 
                                         <div className="shrink-0 flex items-center gap-3 flex-nowrap md:self-end">

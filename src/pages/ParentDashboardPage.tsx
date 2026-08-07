@@ -59,6 +59,7 @@ import { DashboardShell } from '../components/ui/DashboardShell';
 import { SignOutModal } from '../components/auth/SignOutModal';
 import { AssignmentRow } from '../components/assignments/AssignmentRow';
 import DashboardGreeting from '../components/DashboardGreeting';
+import { getDailyBriefing } from '../utils/dailyBriefing';
 import { Link } from 'react-router-dom';
 import { SectionSkeleton, SectionEmpty, SectionError } from '../components/ui/SectionStates';
 import { DashboardTour } from '../components/DashboardTour';
@@ -1341,19 +1342,24 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
                                 <div className="bg-[#DB844A] rounded-3xl px-6 md:px-8 py-4 md:py-5 relative overflow-hidden shadow-lg border border-[#DB844A] flex flex-col min-h-[140px]">
 
                                     <div className="relative z-10 flex flex-col h-full text-white">
-                                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-semibold bg-slate-950/20 text-white/90 mb-4 border border-white/10 uppercase tracking-[0.2em] w-fit">
-                                            <Heart size={12} className="text-orange-200" />
-                                            <span>Tracking {childrenList.length} children</span>
-                                        </div>
-                                        <DashboardGreeting 
-                                            displayName={parentName}
-                                            subtext={`See what ${activeChild?.name} is learning today.`}
-                                            subtextClass="text-orange-100"
-                                            className="mb-2"
-                                        />
-                                        <p className="text-white/80 text-sm max-w-xl leading-relaxed font-medium">
-                                            {activeChild?.name} is currently working on {activeChild?.level}. Stay engaged with real-time updates and supportive nudges.
-                                        </p>
+                                        {(() => {
+                                            const briefing = getDailyBriefing('parent', parentName);
+                                            return (
+                                                <>
+                                                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-semibold bg-slate-950/20 text-white/90 mb-4 border border-white/10 uppercase tracking-[0.2em] w-fit">
+                                                        <Heart size={12} className="text-orange-200" />
+                                                        <span>{briefing.badge}</span>
+                                                    </div>
+                                                    <DashboardGreeting 
+                                                        title={briefing.title}
+                                                        displayName={parentName}
+                                                        subtext={briefing.subtitle}
+                                                        subtextClass="text-orange-100 max-w-xl leading-relaxed"
+                                                        className="mb-2"
+                                                    />
+                                                </>
+                                            );
+                                        })()}
 
                                         <div className="mt-4 flex flex-wrap gap-3">
                                             <button

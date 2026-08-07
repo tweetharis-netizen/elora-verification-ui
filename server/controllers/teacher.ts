@@ -777,21 +777,22 @@ export const deleteTeacherCopilotConversation = async (req: AuthRequest, res: Re
     try {
         const conversation = await getOwnedConversation(teacherId, conversationId);
         if (!conversation) {
-            return res.status(404).json({ error: 'Conversation not found' });
+            console.info(`[teacher] DELETE for unknown conversation "${conversationId}" — returning localOnly success.`);
+            return res.json({ success: true, localOnly: true });
         }
 
         // Delete messages first (in case there is no cascade defined on the FK)
         await db.run(
-                    `DELETE FROM teacher_conversation_messages WHERE conversation_id = ?`,
-                    conversation.id
-                );
+            `DELETE FROM teacher_conversation_messages WHERE conversation_id = ?`,
+            conversation.id
+        );
 
         await db.run(
-                    `DELETE FROM teacher_conversations WHERE id = ?`,
-                    conversation.id
-                );
+            `DELETE FROM teacher_conversations WHERE id = ?`,
+            conversation.id
+        );
 
-        res.status(204).send();
+        res.json({ success: true });
     } catch (error) {
         console.error('Error deleting teacher copilot conversation:', error);
         res.status(500).json({ error: 'Failed to delete conversation' });

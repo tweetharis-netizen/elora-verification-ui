@@ -625,6 +625,33 @@ export const updateStudentCopilotConversationTitle = async (req: AuthRequest, re
     }
 };
 
+export const deleteStudentCopilotConversation = async (req: AuthRequest, res: Response) => {
+    const studentId = req.user!.id;
+    const conversationId = req.params.id;
+
+    try {
+        const conversation = await getOwnedConversation(studentId, conversationId);
+        if (!conversation) {
+            console.info(`[student] DELETE for unknown conversation "${conversationId}" — returning localOnly success.`);
+            return res.json({ success: true, localOnly: true });
+        }
+
+        await db.run(
+            `DELETE FROM student_conversation_messages WHERE conversation_id = ?`,
+            conversation.id
+        );
+        await db.run(
+            `DELETE FROM student_conversations WHERE id = ?`,
+            conversation.id
+        );
+
+        res.json({ success: true });
+    } catch (error) {
+        console.error('Error deleting student copilot conversation:', error);
+        res.status(500).json({ error: 'Failed to delete conversation' });
+    }
+};
+
 export const summarizeStudentCopilotConversation = async (req: AuthRequest, res: Response) => {
     const studentId = req.user!.id;
     const conversationId = req.params.id;

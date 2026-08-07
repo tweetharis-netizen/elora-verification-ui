@@ -12,6 +12,7 @@ import {
     listStudentCopilotMessages,
     appendStudentCopilotMessage,
     updateStudentCopilotConversationTitle,
+    deleteStudentCopilotConversation,
     summarizeStudentCopilotConversation,
     getWarmupExample,
 } from '../controllers/students.js';
@@ -30,6 +31,7 @@ router.post('/nudges/:id/read', requireAuth, requireRole('student'), markNudgeRe
 router.get('/copilot/conversations', requireAuth, requireRole('student'), listStudentCopilotConversations);
 router.post('/copilot/conversations', requireAuth, requireRole('student'), createStudentCopilotConversation);
 router.patch('/copilot/conversations/:id', requireAuth, requireRole('student'), updateStudentCopilotConversationTitle);
+router.delete('/copilot/conversations/:id', requireAuth, requireRole('student'), deleteStudentCopilotConversation);
 router.get('/copilot/conversations/:id/messages', requireAuth, requireRole('student'), listStudentCopilotMessages);
 router.post('/copilot/conversations/:id/messages', requireAuth, requireRole('student'), appendStudentCopilotMessage);
 router.get('/copilot_:id/messages', requireAuth, requireRole('student'), listStudentCopilotMessages);

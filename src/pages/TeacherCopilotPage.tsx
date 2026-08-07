@@ -241,14 +241,21 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         apiDeleteThread: async (id) => { await dataService.deleteTeacherConversation(id); },
         apiRenameThread: async (id, title) => { await dataService.updateTeacherConversationTitle(id, title); },
         onActiveThreadChange: async (nextId, nextTitle) => {
-            if (!nextId) {
+            lastSelectedThreadIdRef.current = nextId;
+            if (!nextId || nextId.startsWith('local-') || nextId.startsWith('temp-')) {
                 setMessages([]);
                 return;
             }
             try {
                 const msgs = await dataService.getTeacherConversationMessages(nextId);
-                setMessages(msgs.map((p) => mapPersistedToUiMessage(p, nextId, nextTitle, null)));
-            } catch { setMessages([]); }
+                if (lastSelectedThreadIdRef.current === nextId) {
+                    setMessages(msgs.map((p) => mapPersistedToUiMessage(p, nextId, nextTitle, null)));
+                }
+            } catch {
+                if (lastSelectedThreadIdRef.current === nextId) {
+                    setMessages([]);
+                }
+            }
         },
     });
 
@@ -263,6 +270,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const rafRef = useRef<number | null>(null);
     const lastChunkTimeRef = useRef<number>(0);
     const threadCreationLock = useRef<Promise<string> | null>(null);
+    const lastSelectedThreadIdRef = useRef<string | null>(null);
     const isMountedRef = useRef(true);
 
     useEffect(() => {
@@ -539,20 +547,30 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         const thread = threads.find((t) => t.id === id);
         if (!thread) return;
 
+        lastSelectedThreadIdRef.current = id;
         setActiveThreadId(id);
         const title = getThreadTitle(thread, currentClassName);
         setActiveConversationTitle(title);
         setMessages([]);
 
+        if (id.startsWith('local-') || id.startsWith('temp-')) {
+            return;
+        }
+
         try {
             const persistedMessages = await dataService.getTeacherConversationMessages(id);
-            setMessages(
-                persistedMessages.map((p) =>
-                    mapPersistedToUiMessage(p, id, title, thread.classId ?? selectedClassId ?? null)
-                )
-            );
+            if (lastSelectedThreadIdRef.current === id) {
+                setMessages(
+                    persistedMessages.map((p) =>
+                        mapPersistedToUiMessage(p, id, title, thread.classId ?? selectedClassId ?? null)
+                    )
+                );
+            }
         } catch (error) {
             console.error('Failed to load thread messages:', error);
+            if (lastSelectedThreadIdRef.current === id) {
+                setMessages([]);
+            }
         }
     }, [activeThreadId, threads, currentClassName, selectedClassId]);
 

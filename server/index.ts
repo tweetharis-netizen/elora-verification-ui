@@ -37,6 +37,7 @@ import copilotInsightsRoutes from './routes/copilotInsights.routes.js';
 import mlFeedbackRoutes from './routes/mlFeedback.routes.js';
 import notificationsRoutes from './routes/notifications.routes.js';
 import userRoutes from './routes/user.routes.js';
+import chatsRoutes from './routes/chats.routes.js';
 
 import eloraRoutes from './routes/elora.routes.js';
 import mcpRoutes from './routes/mcp.routes.js';
@@ -163,6 +164,7 @@ app.use('/api', geminiRoutes);
 app.use('/api/remediation', remediationRoutes);
 app.use('/api/user', userRoutes);
 app.use('/api/notifications', notificationsRoutes);
+app.use('/api/chats', chatsRoutes);
 app.use('/api/calendar', calendarRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/auth/google', googleRoutes);

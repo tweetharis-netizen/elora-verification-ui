@@ -128,7 +128,7 @@ export function useCopilotThreads<T extends CopilotThread>({
             onActiveThreadChange?.(nextId, nextId ? nextTitle : emptyTitle);
         }
 
-        if (apiDeleteThread) {
+        if (apiDeleteThread && !id.startsWith('local-') && !id.startsWith('temp-')) {
             try {
                 await apiDeleteThread(id);
             } catch (error) {

@@ -178,18 +178,16 @@ function SidebarItem({ icon: Icon, label, active, collapsed, onClick, className 
     const activeClasses = `${theme.navActiveBg} ${theme.navActiveText}`;
     const inactiveClasses = `${theme.navInactiveText} ${theme.navHoverBg} ${theme.navHoverText}`;
     return (
-        <a
-            href="#"
+        <button
+            type="button"
             onClick={(e) => {
-                if (onClick) {
-                    e.preventDefault();
-                    onClick();
-                }
+                e.preventDefault();
+                onClick?.();
             }}
-            className={`group relative flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium transition-all duration-200 ${active ? activeClasses : inactiveClasses} ${collapsed ? 'justify-center focus:outline-none' : ''} ${className}`}
+            className={`group relative flex w-full items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium transition-colors duration-150 ease-out cursor-pointer ${active ? activeClasses : inactiveClasses} ${collapsed ? 'justify-center focus:outline-none' : ''} ${className}`}
             title={collapsed ? label : undefined}
         >
-            <div className="shrink-0 transition-transform group-hover:scale-110">
+            <div className="shrink-0 transition-transform duration-150 group-hover:scale-110">
                 <Icon size={20} />
             </div>
             {!collapsed && <span className="whitespace-nowrap tracking-tight truncate">{label}</span>}
@@ -198,7 +196,7 @@ function SidebarItem({ icon: Icon, label, active, collapsed, onClick, className 
             {active && (
                 <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[2px] h-6 bg-white/85 rounded-r-full shadow-sm" />
             )}
-        </a>
+        </button>
     );
 }
 

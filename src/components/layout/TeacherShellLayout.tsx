@@ -57,10 +57,12 @@ function SidebarLink({
       to={to}
       state={state}
       onClick={(event) => {
-        onClick?.(event);
+        if (onClick) {
+          onClick(event);
+        }
         onNavigate?.();
       }}
-      className={`group relative flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 ${active ? activeClasses : inactiveClasses} ${collapsed ? 'justify-center' : ''}`}
+      className={`group relative flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors duration-150 ease-out ${active ? activeClasses : inactiveClasses} ${collapsed ? 'justify-center' : ''}`}
       title={collapsed ? label : undefined}
     >
       {/* Active Vertical Accent Bar */}
@@ -71,8 +73,8 @@ function SidebarLink({
         />
       )}
       
-      <Icon size={20} className="shrink-0 transition-transform group-hover:scale-110" />
-      {!collapsed && <span className="whitespace-nowrap tracking-tight">{label}</span>}
+      <Icon size={20} className="shrink-0 transition-transform duration-150 group-hover:scale-110" />
+      {!collapsed && <span className="whitespace-nowrap tracking-tight truncate">{label}</span>}
     </Link>
   );
 }
@@ -103,13 +105,14 @@ export default function TeacherShellLayout() {
   }, [isDemo, pathname]);
 
   const navItems: NavItemConfig[] = useMemo(() => {
-    const dashboard = isDemo ? '/demo/teacher' : '/teacher/dashboard';
-    const overview = isDemo ? '/demo/teacher' : '/teacher/dashboard';
-    const classes = isDemo ? '/demo/teacher' : '/teacher/classes';
-    const assignments = isDemo ? '/demo/teacher' : '/teacher/assignments';
+    const dashboard = isDemo ? '/teacher/demo' : '/teacher/dashboard';
+    const overview = isDemo ? '/teacher/demo' : '/teacher/dashboard';
+    const classes = isDemo ? '/teacher/demo/classes' : '/teacher/classes';
+    const assignments = isDemo ? '/teacher/demo/assignments' : '/teacher/assignments';
     const library = isDemo ? '/teacher/demo/library' : '/teacher/library';
-    const copilot = isDemo ? '/demo/teacher' : '/teacher/copilot';
-    const reports = isDemo ? '/demo/teacher' : '/teacher/reports';
+    const copilot = isDemo ? '/teacher/demo/copilot' : '/teacher/copilot';
+    const reports = isDemo ? '/teacher/demo#reports' : '/teacher/dashboard#reports';
+    const calendar = isDemo ? '/teacher/demo/calendar' : '/teacher/calendar';
 
     return [
       {
@@ -117,21 +120,21 @@ export default function TeacherShellLayout() {
         label: 'Overview',
         icon: LayoutDashboard,
         to: overview,
-        isActive: (p, h) => p === dashboard && (h === '' || h === '#overview'),
+        isActive: (p, h) => (p === dashboard || p === '/teacher/dashboard') && (h === '' || h === '#overview'),
       },
       {
         id: 'library',
         label: 'Library',
         icon: Library,
-        to: isDemo ? '/demo/teacher/library' : '/teacher/library',
-        isActive: (p) => p.startsWith(isDemo ? '/demo/teacher/library' : '/teacher/library'),
+        to: library,
+        isActive: (p) => p.startsWith(library),
       },
       {
         id: 'classes',
         label: 'My Classes',
         icon: BookOpen,
         to: classes,
-        isActive: (p) => p === classes || p.startsWith(isDemo ? '/demo/teacher/class/' : '/teacher/classes/'),
+        isActive: (p) => p === classes || p.startsWith(isDemo ? '/teacher/demo/class/' : '/teacher/classes/'),
       },
       {
         id: 'assignments',
@@ -180,8 +183,8 @@ export default function TeacherShellLayout() {
         id: 'calendar',
         label: 'Calendar',
         icon: CalendarDays,
-        to: isDemo ? '/demo/teacher' : '/teacher/calendar',
-        isActive: (p) => p.startsWith(isDemo ? '/demo/teacher' : '/teacher/calendar'),
+        to: calendar,
+        isActive: (p) => p.startsWith(calendar),
       },
     ];
   }, [classContextId, isDemo]);

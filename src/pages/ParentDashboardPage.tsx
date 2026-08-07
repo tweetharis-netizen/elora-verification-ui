@@ -132,22 +132,22 @@ function SidebarItem({
     const activeClasses = `${theme.navActiveBg} ${theme.navActiveText}`;
     const inactiveClasses = `${theme.navInactiveText} ${theme.navHoverBg} ${theme.navHoverText}`;
     return (
-        <a
-            href="#"
+        <button
+            type="button"
             onClick={(e) => { e.preventDefault(); onClick?.(); }}
-            className={`relative flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all ${active ? activeClasses : inactiveClasses} ${collapsed ? 'justify-center focus:outline-none' : ''} ${className}`}
+            className={`group relative flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors duration-150 ease-out cursor-pointer ${active ? activeClasses : inactiveClasses} ${collapsed ? 'justify-center focus:outline-none' : ''} ${className}`}
             title={collapsed ? label : undefined}
         >
-            <div className="shrink-0">
+            <div className="shrink-0 transition-transform duration-150 group-hover:scale-110">
                 <Icon size={20} />
             </div>
-            {!collapsed && <span className="whitespace-nowrap truncate">{label}</span>}
+            {!collapsed && <span className="whitespace-nowrap tracking-tight truncate">{label}</span>}
 
             {/* Active Vertical Accent Bar */}
             {active && (
                 <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[2px] h-6 bg-white/85 rounded-r-full shadow-[0_0_8px_rgba(255,255,255,0.35)]" />
             )}
-        </a>
+        </button>
     );
 }
 

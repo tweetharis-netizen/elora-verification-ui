@@ -56,7 +56,7 @@ function SidebarItem({
         onClick?.(event);
         onNavigate?.();
       }}
-      className={`group relative flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 ${active ? activeClasses : inactiveClasses} ${collapsed ? 'justify-center' : ''}`}
+      className={`group relative flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors duration-150 ease-out ${active ? activeClasses : inactiveClasses} ${collapsed ? 'justify-center' : ''}`}
       title={collapsed ? label : undefined}
     >
       {/* Active Vertical Accent Bar */}
@@ -67,8 +67,8 @@ function SidebarItem({
         />
       )}
       
-      <Icon size={20} className="shrink-0 transition-transform group-hover:scale-110" />
-      {!collapsed && <span className="whitespace-nowrap tracking-tight">{label}</span>}
+      <Icon size={20} className="shrink-0 transition-transform duration-150 group-hover:scale-110" />
+      {!collapsed && <span className="whitespace-nowrap tracking-tight truncate">{label}</span>}
     </Link>
   );
 }

@@ -111,7 +111,7 @@ export function Sidebar({
                 to={item.href(isDemo)}
                 onClick={() => setIsMobileMenuOpen(false)}
                 className={cn(
-                  "relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all group",
+                  "relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors duration-150 ease-out group",
                   active 
                     ? "bg-white/20 text-white" 
                     : "text-white/70 hover:bg-white/10 hover:text-white",
@@ -125,7 +125,7 @@ export function Sidebar({
                 )}
 
                 <item.icon size={20} className={cn(
-                  "shrink-0 transition-transform duration-300",
+                  "shrink-0 transition-transform duration-150",
                   active ? "scale-105" : "group-hover:scale-110"
                 )} />
                 

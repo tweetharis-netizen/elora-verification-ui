@@ -121,7 +121,7 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
 
         await sql`
           CREATE TABLE IF NOT EXISTS enrollments (
-            id TEXT PRIMARY KEY,
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
             class_id TEXT NOT NULL REFERENCES classes(id),
             student_id TEXT NOT NULL REFERENCES users(id),
             status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','archived')),
@@ -462,6 +462,31 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
           );
         `;
 
+
+        // Ensure calendar_events table exists (gracefully handles fresh deploys)
+        try {
+          await sql`
+            CREATE TABLE IF NOT EXISTS calendar_events (
+              id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+              user_id TEXT NOT NULL,
+              title TEXT NOT NULL,
+              date TEXT,
+              event_date TEXT,
+              start_time TEXT,
+              event_type TEXT DEFAULT 'personal',
+              is_pinned BOOLEAN DEFAULT false,
+              alarm_config TEXT,
+              created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+            );
+          `;
+          // Defensive: ensure both column aliases exist for schema compatibility
+          await sql`ALTER TABLE calendar_events ADD COLUMN IF NOT EXISTS date TEXT;`;
+          await sql`ALTER TABLE calendar_events ADD COLUMN IF NOT EXISTS event_date TEXT;`;
+          await sql`ALTER TABLE calendar_events ADD COLUMN IF NOT EXISTS start_time TEXT;`;
+          console.log('✅ DB Schema: calendar_events table ready.');
+        } catch (calErr) {
+          console.warn('[WARN] calendar_events table migration skipped (may already exist):', calErr);
+        }
 
         // Defensive column migrations for dual-column and class_id compatibility
         try {

@@ -364,6 +364,17 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
         `;
 
         await sql`
+          CREATE TABLE IF NOT EXISTS messages (
+            id TEXT PRIMARY KEY,
+            user_id TEXT,
+            role TEXT,
+            content TEXT,
+            source TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+          );
+        `;
+
+        await sql`
           CREATE TABLE IF NOT EXISTS classroom_posts (
             id TEXT PRIMARY KEY,
             class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
@@ -618,6 +629,20 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
           console.log("Migrated: added user_notes table and index");
         } catch (e) {
           console.error("user_notes table migration error:", e);
+        }
+
+        try {
+          await sql`ALTER TABLE messages ADD COLUMN IF NOT EXISTS source TEXT;`;
+          console.log("Migrated: ensured source column on messages table");
+        } catch (e) {
+          console.warn("[WARN] Could not alter messages table:", e);
+        }
+
+        try {
+          await sql`NOTIFY pgrst, 'reload schema';`;
+          console.log("Notified PostgREST schema reload.");
+        } catch (e) {
+          console.warn("[WARN] PostgREST schema reload notification failed:", e);
         }
 
         console.log("Database initialized successfully!");

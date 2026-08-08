@@ -1598,7 +1598,8 @@ Return ONLY a valid JSON object with the following keys:
         const { sqliteDb } = await import('../database.js');
         const { isValidUuid, normalizeUserId } = await import('../middleware/context.js');
 
-        const parsedAssignment = sanitizeAndParseJson(finalOutput);
+        const cleanJson = finalOutput.replace(/```json\n?|```/g, '').trim();
+        const parsedAssignment = sanitizeAndParseJson(cleanJson);
         if (parsedAssignment && typeof parsedAssignment === 'object') {
           console.log('[AI Assignment Studio] 1. JSON Generated successfully');
 
@@ -1606,20 +1607,20 @@ Return ONLY a valid JSON object with the following keys:
           const classId = (rawClassId && isValidUuid(rawClassId)) ? rawClassId : null;
           const rawTeacherId = authUser.id || req.body?.teacherId || req.body?.teacher_id || 'teacher_1';
           const teacherId = normalizeUserId(rawTeacherId) || 'teacher_1';
-          const assignmentId = parsedAssignment.id || `assign_studio_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+          const assignmentId = parsedAssignment.id || randomUUID();
           const title = parsedAssignment.title || req.body?.title || 'Studio Generated Assignment';
           const description = parsedAssignment.description || parsedAssignment.content || '';
           const questionsJson = JSON.stringify(parsedAssignment.questions || parsedAssignment.cards || []);
 
           try {
-            sqliteDb.prepare(`
+            await sqliteDb.prepare(`
               INSERT INTO users (id, name, email, role) 
               VALUES (?, 'Elora Teacher', ?, 'teacher')
               ON CONFLICT (id) DO NOTHING
             `).run(teacherId, `teacher_${teacherId}@elora.com`);
 
             if (classId && isValidUuid(classId)) {
-              sqliteDb.prepare(`
+              await sqliteDb.prepare(`
                 INSERT INTO classes (id, teacher_id, name, join_code) 
                 VALUES (?, ?, 'Target Class', ?)
                 ON CONFLICT (id) DO NOTHING
@@ -1629,7 +1630,7 @@ Return ONLY a valid JSON object with the following keys:
             console.warn('[AI Assignment Studio] FK self-healing warning:', fkErr);
           }
 
-          sqliteDb.prepare(`
+          await sqliteDb.prepare(`
             INSERT INTO assignments 
               (id, class_id, teacher_id, title, description, questions, due_date, status, created_at)
             VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP + INTERVAL '7 days', 'published', CURRENT_TIMESTAMP)
@@ -1639,7 +1640,7 @@ Return ONLY a valid JSON object with the following keys:
           console.log('[AI Assignment Studio] 2. Saved to database successfully');
         }
       } catch (saveErr) {
-        console.error('[AI Assignment Studio] Persistence error:', saveErr);
+        console.error('[AI DB Insert Error]:', saveErr);
       }
     }
 

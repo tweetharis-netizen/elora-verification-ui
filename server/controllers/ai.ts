@@ -1594,20 +1594,36 @@ Return ONLY a valid JSON object with the following keys:
 
     if (useCase === 'assignment_studio' || req.body?.useCase === 'assignment_studio') {
       try {
-        const { sanitizeAndParseJson } = await import('../llm/jsonSanitizer.js');
         const { sqliteDb } = await import('../database.js');
         const { isValidUuid, normalizeUserId } = await import('../middleware/context.js');
 
-        const cleanJson = finalOutput.replace(/```json\n?|```/g, '').trim();
-        const parsedAssignment = sanitizeAndParseJson(cleanJson);
+        let cleanJson = finalOutput.trim();
+        if (cleanJson.startsWith('```')) {
+          cleanJson = cleanJson.replace(/^```(?:json)?\n?/i, '').replace(/\n?```$/i, '').trim();
+        }
+
+        let parsedAssignment;
+        try {
+          parsedAssignment = JSON.parse(cleanJson);
+        } catch (parseError) {
+          console.error('[AI Studio] JSON Parse Error. Raw string:', finalOutput);
+          res.status(500).json({ error: 'Failed to parse AI assignment data.' });
+          return;
+        }
+
         if (parsedAssignment && typeof parsedAssignment === 'object') {
           console.log('[AI Assignment Studio] 1. JSON Generated successfully');
 
-          const rawClassId = req.body?.classId || req.body?.class_id || req.body?.targetClassId || normalizedContextMeta?.selectedClassId || null;
+          let rawClassId = req.body?.classId || req.body?.class_id || req.body?.targetClassId || normalizedContextMeta?.selectedClassId || null;
+          if (typeof rawClassId === 'string' && rawClassId.startsWith('local-')) {
+            rawClassId = null;
+          }
           const classId = (rawClassId && isValidUuid(rawClassId)) ? rawClassId : null;
           const rawTeacherId = authUser.id || req.body?.teacherId || req.body?.teacher_id || 'teacher_1';
           const teacherId = normalizeUserId(rawTeacherId) || 'teacher_1';
-          const assignmentId = parsedAssignment.id || randomUUID();
+          
+          const assignmentId = (parsedAssignment.id && isValidUuid(parsedAssignment.id)) ? parsedAssignment.id : randomUUID();
+          
           const title = parsedAssignment.title || req.body?.title || 'Studio Generated Assignment';
           const description = parsedAssignment.description || parsedAssignment.content || '';
           const questionsJson = JSON.stringify(parsedAssignment.questions || parsedAssignment.cards || []);

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { randomUUID } from 'crypto';
 import { db } from '../database.js';
-import { isValidUuid } from '../middleware/context.js';
+import { isValidUuid, normalizeUserId } from '../middleware/context.js';
 
 const router = Router();
 
@@ -134,8 +134,9 @@ router.post('/', async (req, res) => {
         const { teacher_id, teacherId, title, description, rubric, class_id, classId, targetClassId, classroomId, questions, reward_xp, rewardXp, reward_badge, rewardBadge, reward } = req.body;
         const id = randomUUID();
         const classIdToSave = class_id || classId || targetClassId || classroomId || req.body.class_id || req.body.classId || null;
-        const finalClassId = classIdToSave || 'General Class';
-        const finalTeacherId = teacher_id || teacherId || (req as any).user?.id;
+        const finalClassId = (classIdToSave && isValidUuid(classIdToSave)) ? classIdToSave : null;
+        const rawTeacherId = teacher_id || teacherId || (req as any).user?.id;
+        const finalTeacherId = normalizeUserId(rawTeacherId);
         if (!finalTeacherId) {
             return res.status(401).json({ error: 'Authentication required. Missing teacher ID.' });
         }
@@ -153,12 +154,12 @@ router.post('/', async (req, res) => {
                 ON CONFLICT (id) DO NOTHING
             `).run(finalTeacherId, `teacher_${finalTeacherId}@elora.com`);
 
-            if (finalClassId) {
+            if (finalClassId && isValidUuid(finalClassId)) {
                 db.prepare(`
                     INSERT INTO classes (id, teacher_id, name, join_code) 
                     VALUES (?, ?, 'Target Class', ?)
                     ON CONFLICT (id) DO NOTHING
-                `).run(finalClassId, finalTeacherId, `JC_${finalClassId}`);
+                `).run(finalClassId, finalTeacherId, `JC_${finalClassId.slice(0, 8)}`);
             }
         } catch (e) {
             console.warn('[Self-Healing DB] Warning on FK record creation:', e);
@@ -172,6 +173,7 @@ router.post('/', async (req, res) => {
         const newAssignment = await db.get(`SELECT * FROM assignments WHERE id = ?`, id);
         res.status(201).json({ success: true, data: newAssignment });
     } catch (error: any) {
+        console.error('[Assignment Generation/Insert Error]:', error);
         console.error("[DB INSERT ERROR] Failed to create assignment:", error);
         res.status(500).json({ success: false, error: "Failed to create assignment", details: error instanceof Error ? error.message : "Unknown DB Error" });
     }

@@ -530,9 +530,14 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
             await sql`UPDATE classes SET access_code = ${code} WHERE id = ${row.id}`;
         }
         
-        // Seed dummy parent records for assignments prototype
+        // Seed dummy parent records and bypass user for assignments prototype
         await sql`INSERT INTO users (id, name, email, role, is_verified) VALUES ('demo-teacher-id', 'Demo Teacher', 'demo-teacher@demo.com', 'teacher', true) ON CONFLICT (id) DO NOTHING`;
         await sql`INSERT INTO classes (id, name, subject, teacher_id, join_code, access_code) VALUES ('General Class', 'General Class', 'General', 'demo-teacher-id', 'DEMO-JOIN-CODE', 'DEMO-ACCESS-CODE') ON CONFLICT (id) DO NOTHING`;
+        try {
+            await sql`INSERT INTO users (id, email, role, full_name) VALUES ('00000000-0000-0000-0000-000000000000', 'bypass@elora.dev', 'teacher', 'Founder Bypass') ON CONFLICT (id) DO NOTHING`;
+        } catch (e) {
+            await sql`INSERT INTO users (id, name, email, role, is_verified) VALUES ('00000000-0000-0000-0000-000000000000', 'Founder Bypass', 'bypass@elora.dev', 'teacher', true) ON CONFLICT (id) DO NOTHING`;
+        }
 
         
         try {

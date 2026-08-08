@@ -4,7 +4,7 @@ import path from 'node:path';
 import { db, Submission, Assignment, AssignmentAttempt } from '../db.js';
 import { AuthRequest } from '../middleware/auth.js';
 import { sqliteDb, executeTransaction } from '../database.js';
-import { isDemoContext, normalizeUserId } from '../middleware/context.js';
+import { isDemoContext, normalizeUserId, isValidUuid } from '../middleware/context.js';
 import { createGoogleCoursework } from './googleClassroom.js';
 import { handleIncorrectSubmission } from '../services/errorCardService.js';
 import { ensureValidUuid } from '../utils/uuid.js';
@@ -296,7 +296,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   const normalizedTaskObjectives = Array.isArray(taskObjectives) ? taskObjectives : [];
   const normalizedAttachments = Array.isArray(attachments) ? attachments : [];
   const classIdToSave = class_id || classId || targetClassId || req.body.classroomId || req.body.class_id || req.body.classId || null;
-  const resolvedClassId = classIdToSave || 'General Class';
+  const resolvedClassId = (classIdToSave && isValidUuid(classIdToSave)) ? classIdToSave : null;
   const resolvedSubject = subject || subjectName;
   const rawTeacherId = teacher_id || bodyTeacherId || (req.user && req.user.id);
   const finalTeacherId = normalizeUserId(rawTeacherId);
@@ -309,8 +309,8 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   const finalRewardXp = reward_xp ?? rewardXp ?? (reward && typeof reward.xp === 'number' ? reward.xp : 100);
   const finalRewardBadge = reward_badge ?? rewardBadge ?? (reward && typeof reward.badge === 'string' ? reward.badge : 'Scholar');
 
-  if (!title || !resolvedClassId) {
-    return res.status(400).json({ error: 'title and classId are required' });
+  if (!title) {
+    return res.status(400).json({ error: 'title is required' });
   }
 
   // Demo path: use existing in-memory logic unchanged
@@ -425,12 +425,12 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
     `).run(finalTeacherId, `teacher_${finalTeacherId}@elora.com`);
 
     // 2. Ensure the class exists to satisfy the classes FK constraint
-    if (resolvedClassId) {
+    if (resolvedClassId && isValidUuid(resolvedClassId)) {
       sqliteDb.prepare(`
         INSERT INTO classes (id, teacher_id, name, join_code) 
         VALUES (?, ?, 'Target Class', ?)
         ON CONFLICT (id) DO NOTHING
-      `).run(resolvedClassId, finalTeacherId, `JC_${resolvedClassId}`);
+      `).run(resolvedClassId, finalTeacherId, `JC_${resolvedClassId.slice(0, 8)}`);
     }
 
     await executeTransaction(() => {
@@ -539,6 +539,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
       })();
     }
   } catch (error: any) {
+    console.error('[Assignment Generation/Insert Error]:', error);
     console.error("[DB INSERT ERROR] Failed to create assignment:", error);
     console.error('[DB-WRITE-FAILURE]', JSON.stringify({
       requestId,

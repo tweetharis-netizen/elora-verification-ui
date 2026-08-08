@@ -118,18 +118,22 @@ export async function callGemini(args: ProviderCallArgs): Promise<LLMResponse> {
       ? [{ role: 'user', parts: [{ text: '(start)' }] }, ...contents]
       : contents;
 
+    const isJsonRequested = args.responseMimeType === 'application/json' || args.useCase === 'assignment_studio';
     const requestBody: Record<string, unknown> = {
       contents: safeContents,
-      tools: tools,
-      toolConfig: {
-        functionCallingConfig: {
-          mode: 'AUTO'
+      ...(isJsonRequested ? {} : {
+        tools: tools,
+        toolConfig: {
+          functionCallingConfig: {
+            mode: 'AUTO'
+          }
         }
-      },
+      }),
       generationConfig: {
         temperature: args.temperature ?? 0.6,
         topP: args.topP,
         maxOutputTokens: Math.max(args.maxTokens ?? 4096, 4096),
+        ...(isJsonRequested && { responseMimeType: "application/json" }),
         ...(args.thinkingBudget !== undefined && { 
           thinkingConfig: {
             thinkingBudget: args.thinkingBudget

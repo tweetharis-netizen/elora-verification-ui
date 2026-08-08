@@ -129,6 +129,7 @@ router.get('/:id', async (req, res) => {
 
 // POST / - Create a new assignment
 router.post('/', async (req, res) => {
+    console.log('[Assignment Gen] 1. Request received');
     try {
         const dueDate = req.body.dueDate || req.body.due_date || null;
         const { teacher_id, teacherId, title, description, rubric, class_id, classId, targetClassId, classroomId, questions, reward_xp, rewardXp, reward_badge, rewardBadge, reward } = req.body;
@@ -146,6 +147,18 @@ router.post('/', async (req, res) => {
         const finalRewardXp = reward_xp ?? rewardXp ?? (reward && typeof reward.xp === 'number' ? reward.xp : 100);
         const finalRewardBadge = reward_badge ?? rewardBadge ?? (reward && typeof reward.badge === 'string' ? reward.badge : 'Scholar');
         
+        console.log('[Assignment Gen] 2. LLM response received');
+        let parsedQuestions = questions;
+        if (typeof questions === 'string') {
+            try {
+                parsedQuestions = JSON.parse(questions);
+            } catch (e) {
+                console.error('[Assignment Gen] Questions parse warning:', e);
+                parsedQuestions = [];
+            }
+        }
+        console.log('[Assignment Gen] 3. Parsed successfully');
+
         // Self-healing: Ensure teacher and class exist for foreign key constraints
         try {
             db.prepare(`
@@ -167,12 +180,15 @@ router.post('/', async (req, res) => {
         
         await db.run(
             `INSERT INTO assignments (id, teacher_id, title, description, rubric, due_date, class_id, questions, reward_xp, reward_badge, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'published')`,
-            id, finalTeacherId, finalTitle, description, rubric, finalDueDate, finalClassId, typeof questions === 'string' ? questions : JSON.stringify(questions || []), finalRewardXp, finalRewardBadge
+            id, finalTeacherId, finalTitle, description, rubric, finalDueDate, finalClassId, typeof parsedQuestions === 'string' ? parsedQuestions : JSON.stringify(parsedQuestions || []), finalRewardXp, finalRewardBadge
         );
+
+        console.log('[Assignment Gen] 4. DB Insert successful');
         
         const newAssignment = await db.get(`SELECT * FROM assignments WHERE id = ?`, id);
         res.status(201).json({ success: true, data: newAssignment });
     } catch (error: any) {
+        console.error('[Assignment Gen FATAL ERROR]:', error);
         console.error('[Assignment Generation/Insert Error]:', error);
         console.error("[DB INSERT ERROR] Failed to create assignment:", error);
         res.status(500).json({ success: false, error: "Failed to create assignment", details: error instanceof Error ? error.message : "Unknown DB Error" });

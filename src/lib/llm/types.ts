@@ -112,6 +112,8 @@ export interface ProviderCallArgs {
   thinkingBudget?: number;
   tools?: any[];
   onChunk?: (chunk: string) => void;
+  responseMimeType?: string;
+  useCase?: UseCase;
 }
 
 export interface UserProfile {

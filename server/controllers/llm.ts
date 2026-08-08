@@ -541,7 +541,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       finalUseCase = 'assignment_studio';
       messagesWithPersona.push({
         role: 'system',
-        content: `STRICT ASSIGNMENT STUDIO CONTRACT: You are building an interactive flashcard deck. Do NOT generate HTML5 canvas code. You MUST output your response inside a markdown code block tagged with \`\`\`assignment-flashcards containing valid JSON: { "title": "...", "cards": [{ "front": "...", "back": "..." }] }.`
+        content: `STRICT ASSIGNMENT STUDIO CONTRACT: You are generating an assignment. You MUST return ONLY a raw JSON object and absolutely NO conversational filler (e.g., "Here is your assignment..."). Do NOT output any introductory text, markdown preamble, or conversational greetings outside of the JSON object. You MUST output valid JSON matching: { "title": "...", "cards": [{ "front": "...", "back": "..." }], "questions": [...] }.`
       });
     }
     

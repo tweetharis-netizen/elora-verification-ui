@@ -256,167 +256,183 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
 };
 
 export const createAssignment = async (req: AuthRequest, res: Response) => {
+  console.log('[Assignment Gen] 1. Request received');
   console.log("🚨 INCOMING CREATE PAYLOAD:", JSON.stringify(req.body).substring(0, 500));
-  const teacherId = req.user!.id;
-  const dueDate = req.body.dueDate || req.body.due_date || null;
-  const {
-    id: reqId,
-    teacherId: bodyTeacherId,
-    teacher_id,
-    classId,
-    class_id,
-    targetClassId,
-    gamePackId,
-    title,
-    description,
-    questions,
-    publish,
-    status: reqStatus,
-    subject,
-    subjectName,
-    level,
-    estimatedDurationMinutes,
-    sourceMaterial,
-    objectives,
-    tasks,
-    taskObjectives,
-    attachments,
-    missionType,
-    difficulty,
-    reward,
-    reward_xp,
-    rewardXp,
-    reward_badge,
-    rewardBadge,
-    standardIds,
-  } = req.body;
 
-  const normalizedObjectives = Array.isArray(objectives) ? objectives : [];
-  const normalizedTasks = Array.isArray(tasks) ? tasks : [];
-  const normalizedTaskObjectives = Array.isArray(taskObjectives) ? taskObjectives : [];
-  const normalizedAttachments = Array.isArray(attachments) ? attachments : [];
-  const classIdToSave = class_id || classId || targetClassId || req.body.classroomId || req.body.class_id || req.body.classId || null;
-  const resolvedClassId = (classIdToSave && isValidUuid(classIdToSave)) ? classIdToSave : null;
-  const resolvedSubject = subject || subjectName;
-  const rawTeacherId = teacher_id || bodyTeacherId || (req.user && req.user.id);
-  const finalTeacherId = normalizeUserId(rawTeacherId);
-  if (!finalTeacherId) {
-    return res.status(401).json({ error: 'Authentication required. Missing teacher ID.' });
-  }
-  const finalTitle = title || 'Untitled Assignment';
-  const finalDueDate = dueDate || new Date(Date.now() + 86400000).toISOString();
-  const finalStatus = reqStatus || 'draft';
-  const finalRewardXp = reward_xp ?? rewardXp ?? (reward && typeof reward.xp === 'number' ? reward.xp : 100);
-  const finalRewardBadge = reward_badge ?? rewardBadge ?? (reward && typeof reward.badge === 'string' ? reward.badge : 'Scholar');
-
-  if (!title) {
-    return res.status(400).json({ error: 'title is required' });
-  }
-
-  // Demo path: use existing in-memory logic unchanged
-  if (isDemoContext(req)) {
-    const isPublished = publish !== false && reqStatus !== 'draft';
-    const newAssignment: Assignment = {
-        id: reqId || `assign_${Date.now()}`,
-        classroomId: resolvedClassId,
-        teacherId: finalTeacherId,
-        gamePackId,
-        title: finalTitle,
-        description,
-        questions,
-      subject: resolvedSubject,
+  try {
+    const teacherId = req.user?.id || req.body?.teacher_id || req.body?.teacherId || 'teacher_1';
+    const dueDate = req.body?.dueDate || req.body?.due_date || null;
+    const {
+      id: reqId,
+      teacherId: bodyTeacherId,
+      teacher_id,
+      classId,
+      class_id,
+      targetClassId,
+      gamePackId,
+      title,
+      description,
+      questions,
+      publish,
+      status: reqStatus,
+      subject,
+      subjectName,
       level,
       estimatedDurationMinutes,
       sourceMaterial,
-        dueDate,
-      isPublished,
-        createdAt: new Date().toISOString(),
-      status: isPublished ? 'warning' : 'info',
-      statusLabel: isPublished ? 'DUE SOON' : 'DRAFT',
-      missionType: missionType || undefined,
-      difficulty: difficulty || undefined,
-      reward: reward || undefined,
-      standardIds: standardIds || undefined,
-    };
+      objectives,
+      tasks,
+      taskObjectives,
+      attachments,
+      missionType,
+      difficulty,
+      reward,
+      reward_xp,
+      rewardXp,
+      reward_badge,
+      rewardBadge,
+      standardIds,
+    } = req.body || {};
 
-    db.assignments.push(newAssignment);
+    const normalizedObjectives = Array.isArray(objectives) ? objectives : [];
+    const normalizedTasks = Array.isArray(tasks) ? tasks : [];
+    const normalizedTaskObjectives = Array.isArray(taskObjectives) ? taskObjectives : [];
+    const normalizedAttachments = Array.isArray(attachments) ? attachments : [];
+    const classIdToSave = class_id || classId || targetClassId || req.body?.classroomId || req.body?.class_id || req.body?.classId || null;
+    const resolvedClassId = (classIdToSave && isValidUuid(classIdToSave)) ? classIdToSave : null;
+    const resolvedSubject = subject || subjectName;
+    const rawTeacherId = teacher_id || bodyTeacherId || (req.user && req.user.id);
+    const finalTeacherId = normalizeUserId(rawTeacherId);
+    if (!finalTeacherId) {
+      return res.status(401).json({ error: 'Authentication required. Missing teacher ID.' });
+    }
+    const finalTitle = title || 'Untitled Assignment';
+    const finalDueDate = dueDate || new Date(Date.now() + 86400000).toISOString();
+    const finalStatus = reqStatus || 'draft';
+    const finalRewardXp = reward_xp ?? rewardXp ?? (reward && typeof reward.xp === 'number' ? reward.xp : 100);
+    const finalRewardBadge = reward_badge ?? rewardBadge ?? (reward && typeof reward.badge === 'string' ? reward.badge : 'Scholar');
 
-    const enrolledStudents = db.enrollments.filter(e => e.classroomId === resolvedClassId && e.status === 'active');
-    const classroom = db.classes.find(c => c.id === resolvedClassId);
-    const studentIds = new Set<string>();
-
-    enrolledStudents.forEach(e => studentIds.add(e.studentId));
-    if (classroom && classroom.studentIds) {
-      classroom.studentIds.forEach(id => studentIds.add(id));
+    if (!title) {
+      return res.status(400).json({ error: 'title is required' });
     }
 
-    if (isPublished) {
-      studentIds.forEach(studentId => {
-        if (studentId !== 'dummy_id') {
-          const attempt: AssignmentAttempt = {
-            id: `aa_${Date.now()}_${studentId}`,
-            assignmentId: newAssignment.id,
-            studentId,
-            status: 'not_started',
-            updatedAt: new Date().toISOString()
-          };
-          db.assignmentAttempts.push(attempt);
-        }
-      });
-      newAssignment.count = `${studentIds.size} students assigned`;
-    } else {
-      newAssignment.count = 'Draft - Not published yet';
+    console.log('[Assignment Gen] 2. LLM response received');
+    let parsedQuestions = questions;
+    if (typeof questions === 'string') {
+      try {
+        parsedQuestions = JSON.parse(questions);
+      } catch (pErr) {
+        console.error('[Assignment Gen] Questions parse error/warning:', pErr);
+        parsedQuestions = [];
+      }
+    }
+    console.log('[Assignment Gen] 3. Parsed successfully');
+
+    // Demo path: use existing in-memory logic unchanged
+    if (isDemoContext(req)) {
+      const isPublished = publish !== false && reqStatus !== 'draft';
+      const newAssignment: Assignment = {
+          id: reqId || `assign_${Date.now()}`,
+          classroomId: resolvedClassId,
+          teacherId: finalTeacherId,
+          gamePackId,
+          title: finalTitle,
+          description,
+          questions: parsedQuestions,
+        subject: resolvedSubject,
+        level,
+        estimatedDurationMinutes,
+        sourceMaterial,
+          dueDate,
+        isPublished,
+          createdAt: new Date().toISOString(),
+        status: isPublished ? 'warning' : 'info',
+        statusLabel: isPublished ? 'DUE SOON' : 'DRAFT',
+        missionType: missionType || undefined,
+        difficulty: difficulty || undefined,
+        reward: reward || undefined,
+        standardIds: standardIds || undefined,
+      };
+
+      db.assignments.push(newAssignment);
+
+      const enrolledStudents = db.enrollments.filter(e => e.classroomId === resolvedClassId && e.status === 'active');
+      const classroom = db.classes.find(c => c.id === resolvedClassId);
+      const studentIds = new Set<string>();
+
+      enrolledStudents.forEach(e => studentIds.add(e.studentId));
+      if (classroom && classroom.studentIds) {
+        classroom.studentIds.forEach(id => studentIds.add(id));
+      }
+
+      if (isPublished) {
+        studentIds.forEach(studentId => {
+          if (studentId !== 'dummy_id') {
+            const attempt: AssignmentAttempt = {
+              id: `aa_${Date.now()}_${studentId}`,
+              assignmentId: newAssignment.id,
+              studentId,
+              status: 'not_started',
+              updatedAt: new Date().toISOString()
+            };
+            db.assignmentAttempts.push(attempt);
+          }
+        });
+        newAssignment.count = `${studentIds.size} students assigned`;
+      } else {
+        newAssignment.count = 'Draft - Not published yet';
+      }
+
+      console.log('[Assignment Gen] 4. DB Insert successful');
+      return res.status(201).json(newAssignment);
     }
 
-    return res.status(201).json(newAssignment);
-  }
+    // Real path:
+    const id = reqId || `assign_${Date.now()}_${Math.random().toString(36).slice(2,7)}`;
+    // If the frontend erroneously sent not_started for the assignment status, map it to published.
+    const mappedReqStatus = reqStatus === 'not_started' ? 'published' : reqStatus;
+    const status = mappedReqStatus || (publish ? 'published' : 'draft');
+    const insertAssignment = sqliteDb.prepare(`
+      INSERT INTO assignments 
+        (id, class_id, teacher_id, title, description, game_pack_id, subject, level, estimated_duration_minutes, source_material, due_date, status,
+         mission_type, difficulty, reward_xp, reward_badge, reward_label, standard_ids, questions, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+    `);
 
-  // Real path:
-  const id = reqId || `assign_${Date.now()}_${Math.random().toString(36).slice(2,7)}`;
-  // If the frontend erroneously sent not_started for the assignment status, map it to published.
-  const mappedReqStatus = reqStatus === 'not_started' ? 'published' : reqStatus;
-  const status = mappedReqStatus || (publish ? 'published' : 'draft');
-  const insertAssignment = sqliteDb.prepare(`
-    INSERT INTO assignments 
-      (id, class_id, teacher_id, title, description, game_pack_id, subject, level, estimated_duration_minutes, source_material, due_date, status,
-       mission_type, difficulty, reward_xp, reward_badge, reward_label, standard_ids, questions, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
-  `);
+    const insertObjective = sqliteDb.prepare(`
+      INSERT INTO assignment_objectives
+        (assignment_id, objective_id, text, bloom_level, category, order_index)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `);
 
-  const insertObjective = sqliteDb.prepare(`
-    INSERT INTO assignment_objectives
-      (assignment_id, objective_id, text, bloom_level, category, order_index)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `);
+    const insertTask = sqliteDb.prepare(`
+      INSERT INTO assignment_tasks
+        (assignment_id, task_id, title, description, type, estimated_minutes, order_index)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `);
 
-  const insertTask = sqliteDb.prepare(`
-    INSERT INTO assignment_tasks
-      (assignment_id, task_id, title, description, type, estimated_minutes, order_index)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `);
+    const insertTaskObjective = sqliteDb.prepare(`
+      INSERT INTO assignment_task_objectives
+        (assignment_id, task_id, objective_id)
+      VALUES (?, ?, ?)
+    `);
 
-  const insertTaskObjective = sqliteDb.prepare(`
-    INSERT INTO assignment_task_objectives
-      (assignment_id, task_id, objective_id)
-    VALUES (?, ?, ?)
-  `);
+    const insertAttachment = sqliteDb.prepare(`
+      INSERT INTO assignment_attachments
+        (assignment_id, attachment_id, file_name, mime_type, size_bytes, storage_path, uploaded_at)
+      VALUES (?, ?, ?, ?, ?, NULL, NULL)
+      ON CONFLICT DO NOTHING
+    `);
 
-  const insertAttachment = sqliteDb.prepare(`
-    INSERT INTO assignment_attachments
-      (assignment_id, attachment_id, file_name, mime_type, size_bytes, storage_path, uploaded_at)
-    VALUES (?, ?, ?, ?, ?, NULL, NULL)
-    ON CONFLICT DO NOTHING
-  `);
+    const insertAttempt = sqliteDb.prepare(`
+      INSERT INTO assignment_attempts 
+        (id, assignment_id, student_id, status, updated_at)
+      VALUES (?, ?, ?, 'not_started', NOW())
+      ON CONFLICT DO NOTHING
+    `);
 
-  const insertAttempt = sqliteDb.prepare(`
-    INSERT INTO assignment_attempts 
-      (id, assignment_id, student_id, status, updated_at)
-    VALUES (?, ?, ?, 'not_started', NOW())
-    ON CONFLICT DO NOTHING
-  `);
+    const requestId = (req as any).requestId;
 
-  const requestId = (req as any).requestId;
-  try {
     // 1. Ensure the teacher exists to satisfy the users FK constraint
     sqliteDb.prepare(`
       INSERT INTO users (id, name, email, role) 
@@ -453,7 +469,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
         finalRewardBadge,
         reward && typeof reward.label === 'string' ? reward.label : null,
         Array.isArray(standardIds) ? JSON.stringify(standardIds) : null,
-        JSON.stringify(questions || [])
+        JSON.stringify(parsedQuestions || [])
       );
 
       for (const objective of normalizedObjectives) {
@@ -513,6 +529,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
       }
     });
 
+    console.log('[Assignment Gen] 4. DB Insert successful');
     console.log('[DB-WRITE-SUCCESS]', JSON.stringify({
       requestId,
       userId: teacherId,
@@ -538,68 +555,58 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
         }
       })();
     }
+
+    const assignment = await sqliteDb.prepare(
+        `SELECT * FROM assignments WHERE id = ?`
+      ).get(id) as any;
+
+    // Count enrolled students for response
+    const studentCount = await sqliteDb.prepare(
+        `SELECT COUNT(*) as count FROM enrollments WHERE class_id = ? AND status = 'active'`
+      ).get(resolvedClassId) as { count: number };
+
+    return res.status(201).json({
+      id: assignment.id,
+      classroomId: assignment.class_id,
+      teacherId: assignment.teacher_id,
+      title: assignment.title,
+      description: assignment.description,
+      questions: assignment.questions ? (typeof assignment.questions === 'string' ? JSON.parse(assignment.questions) : assignment.questions) : [],
+      gamePackId: assignment.game_pack_id,
+      subject: assignment.subject,
+      level: assignment.level,
+      estimatedDurationMinutes: assignment.estimated_duration_minutes,
+      sourceMaterial: assignment.source_material,
+      dueDate: assignment.due_date,
+      isPublished: assignment.status === 'published',
+      status: assignment.status === 'published' ? 'warning' : 'info',
+      statusLabel: assignment.status === 'published' ? 'DUE SOON' : 'DRAFT',
+      count: `${studentCount?.count ?? 0} students assigned`,
+      createdAt: assignment.created_at,
+      missionType: assignment.mission_type || undefined,
+      difficulty: assignment.difficulty || undefined,
+      reward_xp: assignment.reward_xp || undefined,
+      reward_badge: assignment.reward_badge || undefined,
+      rewardXp: assignment.reward_xp || undefined,
+      rewardBadge: assignment.reward_badge || undefined,
+      reward: assignment.reward_xp ? {
+        xp: assignment.reward_xp,
+        badge: assignment.reward_badge || undefined,
+        label: assignment.reward_label,
+      } : undefined,
+      standardIds: assignment.standard_ids ? (() => {
+        try {
+          return JSON.parse(assignment.standard_ids);
+        } catch {
+          return [];
+        }
+      })() : undefined,
+    });
   } catch (error: any) {
+    console.error('[Assignment Gen FATAL ERROR]:', error);
     console.error('[Assignment Generation/Insert Error]:', error);
-    console.error("[DB INSERT ERROR] Failed to create assignment:", error);
-    console.error('[DB-WRITE-FAILURE]', JSON.stringify({
-      requestId,
-      userId: teacherId,
-      table: 'assignments',
-      action: 'insert',
-      recordId: id,
-      error: error.message || String(error),
-      timestamp: new Date().toISOString()
-    }));
-    const message = error instanceof Error ? error.message : 'Failed to create assignment';
-    return res.status(500).json({ success: false, error: "Failed to create assignment", details: message });
+    return res.status(500).json({ success: false, error: "Failed to create assignment", details: error instanceof Error ? error.message : String(error) });
   }
-
-  const assignment = await sqliteDb.prepare(
-      `SELECT * FROM assignments WHERE id = ?`
-    ).get(id) as any;
-
-  // Count enrolled students for response
-  const studentCount = await sqliteDb.prepare(
-      `SELECT COUNT(*) as count FROM enrollments WHERE class_id = ? AND status = 'active'`
-    ).get(resolvedClassId) as { count: number };
-
-  res.status(201).json({
-    id: assignment.id,
-    classroomId: assignment.class_id,
-    teacherId: assignment.teacher_id,
-    title: assignment.title,
-    description: assignment.description,
-    questions: assignment.questions ? (typeof assignment.questions === 'string' ? JSON.parse(assignment.questions) : assignment.questions) : [],
-    gamePackId: assignment.game_pack_id,
-    subject: assignment.subject,
-    level: assignment.level,
-    estimatedDurationMinutes: assignment.estimated_duration_minutes,
-    sourceMaterial: assignment.source_material,
-    dueDate: assignment.due_date,
-    isPublished: assignment.status === 'published',
-    status: assignment.status === 'published' ? 'warning' : 'info',
-    statusLabel: assignment.status === 'published' ? 'DUE SOON' : 'DRAFT',
-    count: `${studentCount.count} students assigned`,
-    createdAt: assignment.created_at,
-    missionType: assignment.mission_type || undefined,
-    difficulty: assignment.difficulty || undefined,
-    reward_xp: assignment.reward_xp || undefined,
-    reward_badge: assignment.reward_badge || undefined,
-    rewardXp: assignment.reward_xp || undefined,
-    rewardBadge: assignment.reward_badge || undefined,
-    reward: assignment.reward_xp ? {
-      xp: assignment.reward_xp,
-      badge: assignment.reward_badge || undefined,
-      label: assignment.reward_label,
-    } : undefined,
-    standardIds: assignment.standard_ids ? (() => {
-      try {
-        return JSON.parse(assignment.standard_ids);
-      } catch {
-        return [];
-      }
-    })() : undefined,
-  });
 };
 
 export const uploadAssignmentAttachment = async (req: AuthRequest, res: Response) => {

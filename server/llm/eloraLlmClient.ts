@@ -430,12 +430,14 @@ const callGemini = async ({
   messages,
   temperature,
   maxTokens,
+  agentName,
 }: {
   model: string;
   apiKey: string;
   messages: Array<{ role: EloraMessageRole; content: string }>;
   temperature: number;
   maxTokens: number;
+  agentName?: string;
 }): Promise<string> => {
   const baseUrl = resolveGeminiBaseUrl();
   const endpoint = `${baseUrl.replace(/\/$/, '')}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -458,6 +460,8 @@ const callGemini = async ({
     ? [{ role: 'user', parts: [{ text: `System instruction:\n${systemText}` }] }, ...userTurns]
     : userTurns;
 
+  const isJsonRequested = !!agentName && (agentName.startsWith('assignment-') || agentName === 'wizard-copilot' || agentName === 'prism-quest-generator');
+
   const response = await withTimeout((signal) =>
     fetch(endpoint, {
       method: 'POST',
@@ -468,6 +472,7 @@ const callGemini = async ({
         generationConfig: {
           temperature,
           maxOutputTokens: maxTokens,
+          ...(isJsonRequested && { responseMimeType: 'application/json' }),
         },
       }),
     }),
@@ -801,7 +806,7 @@ async function executeCallModel(options: EloraLlmCallOptions): Promise<string> {
 
       let result: string;
       if (provider === 'gemini') {
-        result = await callGemini({ model, apiKey, messages, temperature, maxTokens });
+        result = await callGemini({ model, apiKey, messages, temperature, maxTokens, agentName: options.agentName });
       } else {
         result = await callOpenAiCompatible({
           provider: provider as 'openai' | 'openrouter' | 'groq' | 'cerebras',

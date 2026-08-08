@@ -152,7 +152,7 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
         await sql`
           CREATE TABLE IF NOT EXISTS assignments (
             id          TEXT PRIMARY KEY,
-            class_id    TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+            class_id    TEXT REFERENCES classes(id) ON DELETE CASCADE,
             teacher_id  TEXT NOT NULL,
             title       TEXT NOT NULL,
             description TEXT,
@@ -629,6 +629,13 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
             console.log("Migrated: added google_access_token column to users table");
         } catch (e) {
             // column exists
+        }
+
+        try {
+            await sql`ALTER TABLE assignments ALTER COLUMN class_id DROP NOT NULL;`;
+            console.log("Migrated: dropped NOT NULL constraint on assignments class_id");
+        } catch (e) {
+            // constraint already dropped or column nullable
         }
 
         await sql.unsafe(`

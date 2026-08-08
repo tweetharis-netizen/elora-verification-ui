@@ -541,7 +541,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       finalUseCase = 'assignment_studio';
       messagesWithPersona.push({
         role: 'system',
-        content: `STRICT ASSIGNMENT STUDIO CONTRACT: You are generating an assignment. You MUST return ONLY a raw JSON object and absolutely NO conversational filler (e.g., "Here is your assignment..."). Do NOT output any introductory text, markdown preamble, or conversational greetings outside of the JSON object. You MUST output valid JSON matching: { "title": "...", "cards": [{ "front": "...", "back": "..." }], "questions": [...] }.`
+        content: `STRICT ASSIGNMENT STUDIO CONTRACT: You are generating an assignment. You MUST return ONLY a raw JSON object and absolutely NO conversational filler (e.g., "Here is your assignment..."). Do NOT output any introductory markdown preamble or conversational text outside of the JSON object. You MUST output valid JSON matching the exact schema: { "title": string, "description": string, "content": string, "questions": Array<{ "id": string, "questionText": string, "type": string, "options"?: string[], "correctAnswer"?: string }> }.`
       });
     }
     
@@ -607,6 +607,57 @@ Call this function whenever the user completes a task, updates their score, or f
     });
 
     const finalCachedText = generatedResponseText || result.content;
+    if (isStudioRequest || finalUseCase === 'assignment_studio') {
+      try {
+        const { sanitizeAndParseJson } = await import('../llm/jsonSanitizer.js');
+        const { sqliteDb } = await import('../database.js');
+        const { isValidUuid, normalizeUserId } = await import('../middleware/context.js');
+
+        const parsedAssignment = sanitizeAndParseJson(finalCachedText);
+        if (parsedAssignment && typeof parsedAssignment === 'object') {
+          console.log('[AI Assignment Studio] 1. JSON Generated successfully');
+
+          const rawClassId = req.body?.classId || req.body?.class_id || req.body?.targetClassId || req.body?.contextMeta?.selectedClassId || null;
+          const classId = (rawClassId && isValidUuid(rawClassId)) ? rawClassId : null;
+          const rawTeacherId = (req as any).user?.id || req.body?.teacherId || req.body?.teacher_id || 'teacher_1';
+          const teacherId = normalizeUserId(rawTeacherId) || 'teacher_1';
+          const assignmentId = parsedAssignment.id || `assign_studio_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+          const title = parsedAssignment.title || req.body?.title || 'Studio Generated Assignment';
+          const description = parsedAssignment.description || parsedAssignment.content || '';
+          const questionsJson = JSON.stringify(parsedAssignment.questions || parsedAssignment.cards || []);
+
+          try {
+            sqliteDb.prepare(`
+              INSERT INTO users (id, name, email, role) 
+              VALUES (?, 'Elora Teacher', ?, 'teacher')
+              ON CONFLICT (id) DO NOTHING
+            `).run(teacherId, `teacher_${teacherId}@elora.com`);
+
+            if (classId && isValidUuid(classId)) {
+              sqliteDb.prepare(`
+                INSERT INTO classes (id, teacher_id, name, join_code) 
+                VALUES (?, ?, 'Target Class', ?)
+                ON CONFLICT (id) DO NOTHING
+              `).run(classId, teacherId, `JC_${classId.slice(0, 8)}`);
+            }
+          } catch (fkErr) {
+            console.warn('[AI Assignment Studio] FK self-healing warning:', fkErr);
+          }
+
+          sqliteDb.prepare(`
+            INSERT INTO assignments 
+              (id, class_id, teacher_id, title, description, questions, due_date, status, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, datetime('now', '+7 days'), 'published', datetime('now'))
+            ON CONFLICT (id) DO UPDATE SET title = excluded.title, description = excluded.description, questions = excluded.questions
+          `).run(assignmentId, classId, teacherId, title, description, questionsJson);
+
+          console.log('[AI Assignment Studio] 2. Saved to database successfully');
+        }
+      } catch (saveErr) {
+        console.error('[AI Assignment Studio] Persistence error:', saveErr);
+      }
+    }
+
     if (cleanUserPrompt && finalCachedText && !isAssignmentOrMutationRequest) {
       await setSemanticCache(rawUseCase, cleanUserPrompt, finalCachedText, resolvedUserId, activeContext);
     }

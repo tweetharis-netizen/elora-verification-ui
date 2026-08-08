@@ -396,7 +396,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
       INSERT INTO assignments 
         (id, class_id, teacher_id, title, description, game_pack_id, subject, level, estimated_duration_minutes, source_material, due_date, status,
          mission_type, difficulty, reward_xp, reward_badge, reward_label, standard_ids, questions, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
     `);
 
     const insertObjective = sqliteDb.prepare(`
@@ -653,7 +653,7 @@ export const uploadAssignmentAttachment = async (req: AuthRequest, res: Response
       await sqliteDb.prepare(`
         INSERT INTO assignment_attachments
           (assignment_id, attachment_id, file_name, mime_type, size_bytes, storage_path, uploaded_at)
-        VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+        VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
         ON CONFLICT(assignment_id, attachment_id)
         DO UPDATE SET
           file_name = excluded.file_name,
@@ -1246,8 +1246,8 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
         SET status = 'submitted',
             best_session_id = ?,
             score = ?,
-            submitted_at = datetime('now'),
-            updated_at = datetime('now')
+            submitted_at = CURRENT_TIMESTAMP,
+            updated_at = CURRENT_TIMESTAMP
         WHERE id = ?
       `).run(gameSessionId || null, score || null, attemptId);
 

@@ -186,7 +186,7 @@ router.post('/submit', requireAuth, requireRole('student'), async (req: any, res
 
                     await db.run(
                                     `INSERT INTO assessment_submissions (id, student_id, class_id, topic, score, total_questions, created_at)
-                 VALUES (?, ?, ?, ?, ?, ?, datetime('now'))`,
+                 VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
                                     submissionId,
                                     studentId,
                                     sId,

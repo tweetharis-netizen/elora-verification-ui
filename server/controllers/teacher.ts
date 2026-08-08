@@ -28,7 +28,7 @@ export const getTeacherStats = async (req: AuthRequest, res: Response) => {
         const assignmentsDueRow = await db.get(`
             SELECT COUNT(*) as count 
             FROM assignments 
-            WHERE teacher_id = ? AND due_date > datetime('now') AND status = 'published'
+            WHERE teacher_id = ? AND due_date > CURRENT_TIMESTAMP AND status = 'published'
         `, userId) as any;
         const assignmentsDue = assignmentsDueRow?.count ?? 0;
 
@@ -183,7 +183,7 @@ export const getInsightsNeedsAttention = async (req: AuthRequest, res: Response)
             FROM assignments a
             JOIN classes c ON a.class_id = c.id
             WHERE a.teacher_id = ? 
-              AND a.due_date < datetime('now')
+              AND a.due_date < CURRENT_TIMESTAMP
               AND a.status = 'published'
         `, teacherId);
 

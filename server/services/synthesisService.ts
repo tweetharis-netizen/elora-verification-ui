@@ -107,7 +107,7 @@ Only return the raw JSON object. Do not wrap it in markdown code blocks or add a
         const synthesisId = `syn_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
         await db.run(
                     `INSERT INTO daily_synthesis (id, student_id, class_id, summary_content, citations_json, created_at)
-             VALUES (?, ?, ?, ?, ?, datetime('now'))`,
+             VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
                     synthesisId,
                     studentId,
                     classId,

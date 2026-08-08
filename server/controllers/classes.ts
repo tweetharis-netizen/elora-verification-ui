@@ -252,7 +252,7 @@ export const joinClass = async (req: AuthRequest, res: Response) => {
                 enrollmentId = randomUUID();
                 await sqliteDb.prepare(`
                 INSERT INTO enrollments (id, class_id, student_id, status, joined_at, enrolled_at)
-                VALUES (?, ?, ?, 'active', datetime('now'), datetime('now'))
+                VALUES (?, ?, ?, 'active', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
             `).run(enrollmentId, tc.id, studentId);
             }
             return tc;

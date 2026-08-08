@@ -113,7 +113,7 @@ router.get('/insights', requireAuth, requireRole('teacher'), async (req: any, re
                  FROM assessment_submissions s
                  LEFT JOIN users u ON u.id = s.student_id
                  WHERE s.class_id = ?
-                   AND s.created_at >= datetime('now', '-7 days')
+                   AND s.created_at >= CURRENT_TIMESTAMP - INTERVAL '7 days'
                  ORDER BY s.created_at DESC
                  LIMIT 50`,
                             classId,
@@ -123,7 +123,7 @@ router.get('/insights', requireAuth, requireRole('teacher'), async (req: any, re
                         s.topic, s.score, s.total_questions, s.created_at
                  FROM assessment_submissions s
                  LEFT JOIN users u ON u.id = s.student_id
-                 WHERE s.created_at >= datetime('now', '-7 days')
+                 WHERE s.created_at >= CURRENT_TIMESTAMP - INTERVAL '7 days'
                  ORDER BY s.created_at DESC
                  LIMIT 50`,
                           ) as any[]);

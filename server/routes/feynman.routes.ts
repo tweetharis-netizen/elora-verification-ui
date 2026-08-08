@@ -153,7 +153,7 @@ router.post('/evaluate', requireAuth, requireRole('student'), async (req: any, r
                 const cardId = crypto.randomUUID();
                 await db.run(
                     `INSERT INTO flashcards (id, user_id, front, back, subject, topic_tag, is_error_derived, stability, difficulty, reps, lapses, due_date, created_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`,
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
                     cardId,
                     studentId,
                     card.front,

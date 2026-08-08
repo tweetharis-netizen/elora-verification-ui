@@ -46,13 +46,13 @@ router.post('/', requireAuth, async (req: AuthRequest, res: Response) => {
         try {
             const query = `
                 INSERT INTO user_notes (id, user_id, title, content, role, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+                VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
                 ON CONFLICT (id) 
                 DO UPDATE SET 
                     title = EXCLUDED.title,
                     content = EXCLUDED.content,
                     role = EXCLUDED.role,
-                    updated_at = datetime('now')
+                    updated_at = CURRENT_TIMESTAMP
             `;
             await db.run(query, noteId, userId, title, content, role);
 
@@ -92,7 +92,7 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
                  SET title = COALESCE(?, title),
                      content = COALESCE(?, content),
                      role = COALESCE(?, role),
-                     updated_at = datetime('now')
+                     updated_at = CURRENT_TIMESTAMP
                  WHERE id = ? AND user_id = ?`,
                 title, content, role, id, userId
             );

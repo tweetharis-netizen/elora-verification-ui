@@ -4,6 +4,7 @@ import { db, Classroom, Enrollment, users } from '../db.js';
 import { sqliteDb, DEMO_USER_IDS, executeTransaction } from '../database.js';
 import { AuthRequest } from '../middleware/auth.js';
 import { resolveClassThemeSettings } from '../utils/classTheme.js';
+import { cacheService } from '../services/cacheService.js';
 
 export const getClasses = async (req: AuthRequest, res: Response) => {
     const teacherId = req.user!.id;
@@ -185,6 +186,8 @@ export const createClass = async (req: AuthRequest, res: Response) => {
         activeAssignments: 0,
         averageScore: null
     };
+
+    cacheService.invalidatePattern(`copilot-context-${teacherId}`);
 
     res.status(201).json(newClass);
 };

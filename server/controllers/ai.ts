@@ -23,6 +23,7 @@ import { getTeacherClassInsights, getStudentClassInsights, getParentClassInsight
 import { EloraTelemetry } from '../metrics/telemetry.js';
 import { COPILOT_POLICIES, CURRENT_COPILOT_VERSION } from '../../src/lib/llm/config.js';
 import { getSafeFallback, FallbackReason } from '../../src/lib/llm/SAFE_FALLBACK_LIBRARY.js';
+import { cacheService } from '../services/cacheService.js';
 
 interface AbuseState {
   count: number;
@@ -38,11 +39,7 @@ interface TrustState {
 }
 const sessionTrustMap = new Map<string, TrustState>();
 
-interface CachedContext {
-  expiresAt: number;
-  data: any;
-}
-const classInsightsCache = new Map<string, CachedContext>();
+// Using centralized cacheService instead
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -903,10 +900,10 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
 
     const classInsightsTask = (async () => {
       try {
-        const cacheKey = `${authUser.id}-${userRole}`;
-        const cached = classInsightsCache.get(cacheKey);
-        if (cached && cached.expiresAt > Date.now()) {
-          return cached.data;
+        const cacheKey = `copilot-context-${authUser.id}`;
+        const cached = cacheService.get<any>(cacheKey);
+        if (cached) {
+          return cached;
         }
 
         let data = null;
@@ -914,7 +911,7 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
         if (userRole === 'student') data = await getStudentClassInsights(authUser.id);
         if (userRole === 'parent') data = await getParentClassInsights(authUser.id);
         
-        classInsightsCache.set(cacheKey, { expiresAt: Date.now() + 15 * 60 * 1000, data });
+        cacheService.set(cacheKey, data, 15);
         return data;
       } catch (err) {
         console.error('[askEloraHandler] Error fetching class insights:', err);
@@ -922,7 +919,7 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
       return null;
     })();
 
-    const maxPairs = tier === 'prism' ? 10 : 3;
+    const maxPairs = tier === 'prism' ? 15 : 5; // Fetch larger batch for smart trimming
     const maxMessagesLimit = maxPairs * 2;
 
     const historicalMessagesTask = (async (): Promise<LLMMessage[]> => {
@@ -931,7 +928,10 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
         if (isTempConversation) {
           console.warn('[temp-conv] Skipping historical message fetch for temp conversationId:', conversationId);
           return [];
-        } else if (!isDemoContext) {
+        } 
+        
+        let rawMessages: any[] = [];
+        if (!isDemoContext) {
           const { supabase } = await import('../supabase.js');
           let query = supabase.from('messages')
             .select('*')
@@ -942,15 +942,26 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
             query = query.eq('conversation_id', conversationId);
           }
           const { data, error } = await query;
-          if (!error && data) {
-            return data.reverse().map((m: any) => ({ role: m.role, content: m.content })).filter((m: any) => m.role === 'user' || m.role === 'assistant');
-          }
+          if (!error && data) rawMessages = data;
         } else {
-          const rawMessages = ((db as any).messages || []).filter((m: any) =>
+          rawMessages = ((db as any).messages || []).filter((m: any) =>
             m.userId === authUser.id && (!conversationId || m.conversationId === conversationId)
-          ).sort((a: any, b: any) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()).slice(0, maxMessagesLimit).reverse();
-          return rawMessages.map((m: any) => ({ role: m.role, content: m.content })).filter((m: any) => m.role === 'user' || m.role === 'assistant');
+          ).sort((a: any, b: any) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()).slice(0, maxMessagesLimit);
         }
+
+        let currentLength = 0;
+        const MAX_HISTORY_CHARS = 12000; // ~3000 tokens
+        const trimmedHistory: any[] = [];
+
+        for (const msg of rawMessages) { // Already ordered newest first (descending)
+          const content = msg.content || '';
+          const msgLen = content.length;
+          if (currentLength + msgLen > MAX_HISTORY_CHARS && trimmedHistory.length > 0) break;
+          trimmedHistory.unshift(msg); // Prepend to keep chronological order
+          currentLength += msgLen;
+        }
+
+        return trimmedHistory.map((m: any) => ({ role: m.role, content: m.content })).filter((m: any) => m.role === 'user' || m.role === 'assistant');
       } catch (err) {
         console.warn('[Historical Fetching] Error fetching message history, falling back to 0-history:', err);
       }

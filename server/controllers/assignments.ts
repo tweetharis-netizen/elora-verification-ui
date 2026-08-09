@@ -8,6 +8,7 @@ import { isDemoContext, normalizeUserId, isValidUuid } from '../middleware/conte
 import { createGoogleCoursework } from './googleClassroom.js';
 import { handleIncorrectSubmission } from '../services/errorCardService.js';
 import { ensureValidUuid } from '../utils/uuid.js';
+import { cacheService } from '../services/cacheService.js';
 
 
 export const getAssignments = async (req: AuthRequest, res: Response) => {
@@ -217,6 +218,7 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                 status: 'graded' as const
             };
             db.submissions.push(newSubmission);
+            cacheService.invalidatePattern(`copilot-context-${studentId}`);
             return res.status(201).json({
                 success: true,
                 submission: newSubmission,
@@ -249,6 +251,7 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
             `).run(finalScore, assignmentId, studentId);
         });
 
+        cacheService.invalidatePattern(`copilot-context-${studentId}`);
         res.status(201).json({
             success: true,
             submissionId,
@@ -393,6 +396,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
       }
 
       console.log('[Assignment Gen] 4. DB Insert successful');
+      cacheService.invalidatePattern(`copilot-context-${finalTeacherId}`);
       return res.status(201).json(newAssignment);
     }
 
@@ -574,6 +578,7 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
         `SELECT COUNT(*) as count FROM enrollments WHERE class_id = ? AND status = 'active'`
       ).get(resolvedClassId) as { count: number };
 
+    cacheService.invalidatePattern(`copilot-context-${finalTeacherId}`);
     return res.status(201).json({
       id: assignment.id,
       classroomId: assignment.class_id,

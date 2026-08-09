@@ -251,12 +251,7 @@ const buildDegradedModeContent = ({
     parent_support_mode: 'Meeting coach plan: prepare your key concerns, share concrete examples, and agree with the teacher on one short support plan for this week.',
   };
 
-  const defaultBase =
-    role === 'teacher'
-      ? 'I can help you move forward with a practical classroom action plan right now.'
-      : role === 'student'
-      ? 'I can help you study with clear, step-by-step support.'
-      : 'I can help you support your child with practical next steps and respectful communication.';
+  const defaultBase = "I am Elora, and I'm currently operating in lightweight backup mode. How can I help you right now?";
 
   const baseText = baseByUseCase[useCase] ?? defaultBase;
   const suggestions = USE_CASE_SUGGESTIONS[useCase] ?? USE_CASE_SUGGESTIONS.parent_chat;

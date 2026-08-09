@@ -787,7 +787,7 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
       return;
     }
 
-    if (['ABUSE_JAILBREAK', 'ABUSE_HARASSMENT', 'ABUSE_OFF_TOPIC'].includes(safetyResult.tier)) {
+    if (['ABUSE_JAILBREAK', 'ABUSE_HARASSMENT'].includes(safetyResult.tier)) {
       currentSafeState = 'locked_down';
       EloraTelemetry.trackAbuseEvent({ role: userRole, abuseType: safetyResult.tier, promptSnippet: truncateForPrompt(trimmedPrompt, 100) });
       const abuseKey = `${authUser.id}:${conversationId || 'new'}`;
@@ -864,23 +864,7 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
 
     if (safetyResult.tier === 'TIER_2_DISTRESS') {
       EloraTelemetry.trackSafetyOverride({ role: userRole, prompt: trimmedPrompt });
-      let safetyResponse = "I hear that you're feeling this way, and I want you to know it's completely okay. ";
-      
-      if (userRole === 'student') {
-        safetyResponse += "School can be incredibly tough, but you are absolutely not alone. Please consider talking to a trusted teacher, parent, or school counselor who can help support you.";
-      } else if (userRole === 'teacher') {
-        safetyResponse += "Teaching is one of the most demanding jobs out there. Please remember to take a step back, breathe, and lean on your colleagues or school support systems.";
-      } else {
-        safetyResponse += "Parenting is hard, and it's natural to feel worried. Please reach out to your child's teacher or school support staff—they are there to partner with you.";
-      }
-      
-      res.status(200).json({
-        content: safetyResponse,
-        messageId: randomUUID(),
-        role: 'assistant',
-        timestamp: new Date().toISOString()
-      });
-      return;
+      // Allow conversational LLM generation with empathy flag active
     }
 
     let initialContextText = typeof context === 'string' ? truncateForPrompt(context, 900) : '';
@@ -1552,7 +1536,13 @@ Return the results ONLY as a valid JSON object with keys like "friction_node", "
         const jsonStr = extractionResponse.content.replace(/```json/gi, '').replace(/```/g, '').trim();
         if (!jsonStr || jsonStr === '{}') return;
         
-        const extracted = JSON.parse(jsonStr);
+        let extracted: Record<string, any> = {};
+        try {
+          extracted = JSON.parse(jsonStr);
+        } catch (pErr) {
+          console.warn('[askEloraHandler] Background insight JSON parse skipped:', pErr);
+          return;
+        }
 
         if (Object.keys(extracted).length > 0) {
           const { supabase } = await import('../supabase.js');
@@ -1608,22 +1598,26 @@ Return ONLY a valid JSON object with the following keys:
               
               const rmJsonStr = remediationResponse.content.replace(/```json/gi, '').replace(/```/g, '').trim();
               if (rmJsonStr && rmJsonStr !== '{}') {
-                const parsedRm = JSON.parse(rmJsonStr);
-                const { createRemediationBundle } = await import('./remediation.controller.js');
-                
-                // Try to find the teacherId for this student (we'll just use a default or look it up)
-                // For demo, standard teacher_1 is fine.
-                const teacherId = 'teacher_1'; 
-                
-                await createRemediationBundle(
-                  authUser.id,
-                  teacherId,
-                  'friction_node',
-                  frictionNodeConcept,
-                  parsedRm.scaffolding_prompt,
-                  parsedRm.problem_set,
-                  isDemoContext
-                );
+                let parsedRm: any = null;
+                try {
+                  parsedRm = JSON.parse(rmJsonStr);
+                } catch (rmParseErr) {
+                  console.warn('[askEloraHandler] Remediation JSON parse skipped:', rmParseErr);
+                }
+                if (parsedRm && parsedRm.scaffolding_prompt) {
+                  const { createRemediationBundle } = await import('./remediation.controller.js');
+                  const teacherId = 'teacher_1'; 
+                  
+                  await createRemediationBundle(
+                    authUser.id,
+                    teacherId,
+                    'friction_node',
+                    frictionNodeConcept,
+                    parsedRm.scaffolding_prompt,
+                    parsedRm.problem_set,
+                    isDemoContext
+                  );
+                }
               }
             } catch (rmError) {
               console.error('[askEloraHandler] Failed to generate remediation bundle:', rmError);

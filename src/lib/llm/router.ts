@@ -1157,6 +1157,8 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
         tools,
         onChunk: wrappedOnChunk,
         thinkingBudget: arguments[0].thinkingBudget,
+        useCase,
+        responseMimeType: useCase === 'assignment_studio' ? 'application/json' : undefined,
       });
 
     if (onChunk && activeProvider === 'groq') {
@@ -1278,6 +1280,8 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
           tools,
           onChunk: wrappedOnChunk,
           thinkingBudget: arguments[0].thinkingBudget,
+          useCase,
+          responseMimeType: useCase === 'assignment_studio' ? 'application/json' : undefined,
         });
 
         activeProvider = fallback.provider;

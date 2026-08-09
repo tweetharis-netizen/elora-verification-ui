@@ -541,7 +541,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       finalUseCase = 'assignment_studio';
       messagesWithPersona.push({
         role: 'system',
-        content: `STRICT ASSIGNMENT STUDIO CONTRACT: You are generating an assignment. You MUST return ONLY a raw JSON object and absolutely NO conversational filler (e.g., "Here is your assignment..."). Do NOT output any introductory markdown preamble or conversational text outside of the JSON object. You MUST output valid JSON matching the exact schema: { "title": string, "description": string, "content": string, "questions": Array<{ "id": string, "questionText": string, "type": string, "options"?: string[], "correctAnswer"?: string }> }.`
+        content: `STRICT ASSIGNMENT STUDIO CONTRACT: You are generating an assignment. You MUST return ONLY a raw JSON object and absolutely NO conversational filler (e.g., "Here is your assignment..."). Do NOT output any introductory markdown preamble or conversational text outside of the JSON object. You MUST output valid JSON matching the exact schema: { "title": string, "description": string, "content": string, "questions": Array<{ "id": string, "questionText": string, "type": string, "options"?: string[], "correctAnswer"?: string }> }. CRITICAL: You must return strictly valid JSON. ALL newlines inside string values MUST be escaped as \\n. DO NOT use raw line breaks, tabs, or unescaped control characters inside any JSON string.`
       });
     }
     

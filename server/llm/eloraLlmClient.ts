@@ -460,7 +460,7 @@ const callGemini = async ({
     ? [{ role: 'user', parts: [{ text: `System instruction:\n${systemText}` }] }, ...userTurns]
     : userTurns;
 
-  const isJsonRequested = !!agentName && (agentName.startsWith('assignment-') || agentName === 'wizard-copilot' || agentName === 'prism-quest-generator');
+  const isJsonRequested = !!agentName && ((agentName as string).startsWith('assignment') || (agentName as string) === 'wizard-copilot' || (agentName as string) === 'prism-quest-generator');
 
   const response = await withTimeout((signal) =>
     fetch(endpoint, {
@@ -990,6 +990,8 @@ async function* _streamModelResponseInner(
           ? [{ role: 'user', parts: [{ text: `System instruction:\n${systemText}` }] }, ...userTurns]
           : userTurns;
 
+        const isJsonRequested = !!agentName && ((agentName as string).startsWith('assignment') || (agentName as string) === 'wizard-copilot' || (agentName as string) === 'prism-quest-generator');
+
         const response = await fetch(endpoint, {
           method: 'POST',
           signal: controller.signal,
@@ -999,6 +1001,7 @@ async function* _streamModelResponseInner(
             generationConfig: {
               temperature,
               maxOutputTokens: maxTokens,
+              ...(isJsonRequested && { responseMimeType: 'application/json' }),
             },
           }),
         });

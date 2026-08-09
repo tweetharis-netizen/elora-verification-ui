@@ -31,6 +31,8 @@ export type EloraLlmCallOptions = {
   userRole?: UserRole;
   sessionId?: string;
   classId?: string;
+  audioData?: { base64: string; mimeType: string };
+  responseSchema?: any;
 };
 
 type EloraLlmProvider = 'openai' | 'openrouter' | 'gemini' | 'groq' | 'cerebras' | 'mock';
@@ -431,6 +433,8 @@ const callGemini = async ({
   temperature,
   maxTokens,
   agentName,
+  audioData,
+  responseSchema,
 }: {
   model: string;
   apiKey: string;
@@ -438,6 +442,8 @@ const callGemini = async ({
   temperature: number;
   maxTokens: number;
   agentName?: string;
+  audioData?: { base64: string; mimeType: string };
+  responseSchema?: any;
 }): Promise<string> => {
   const baseUrl = resolveGeminiBaseUrl();
   const endpoint = `${baseUrl.replace(/\/$/, '')}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -451,16 +457,27 @@ const callGemini = async ({
 
   const userTurns = trimmedMessages
     .filter((message) => message.role !== 'system')
-    .map((message) => ({
-      role: message.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: message.content }],
-    }));
+    .map((message, idx, arr) => {
+      const parts: any[] = [{ text: message.content }];
+      if (idx === arr.length - 1 && audioData) {
+        parts.push({
+          inlineData: {
+            data: audioData.base64,
+            mimeType: audioData.mimeType,
+          },
+        });
+      }
+      return {
+        role: message.role === 'assistant' ? 'model' : 'user',
+        parts,
+      };
+    });
 
   const contents = systemText
     ? [{ role: 'user', parts: [{ text: `System instruction:\n${systemText}` }] }, ...userTurns]
     : userTurns;
 
-  const isJsonRequested = !!agentName && ((agentName as string).startsWith('assignment') || (agentName as string) === 'wizard-copilot' || (agentName as string) === 'prism-quest-generator');
+  const isJsonRequested = !!agentName && ((agentName as string).startsWith('assignment') || (agentName as string) === 'wizard-copilot' || (agentName as string) === 'prism-quest-generator' || (agentName as string) === 'feynman-evaluator');
 
   const response = await withTimeout((signal) =>
     fetch(endpoint, {
@@ -473,6 +490,7 @@ const callGemini = async ({
           temperature,
           maxOutputTokens: maxTokens,
           ...(isJsonRequested && { responseMimeType: 'application/json' }),
+          ...(responseSchema && { responseSchema }),
         },
       }),
     }),
@@ -806,7 +824,7 @@ async function executeCallModel(options: EloraLlmCallOptions): Promise<string> {
 
       let result: string;
       if (provider === 'gemini') {
-        result = await callGemini({ model, apiKey, messages, temperature, maxTokens, agentName: options.agentName });
+        result = await callGemini({ model, apiKey, messages, temperature, maxTokens, agentName: options.agentName, audioData: options.audioData, responseSchema: options.responseSchema });
       } else {
         result = await callOpenAiCompatible({
           provider: provider as 'openai' | 'openrouter' | 'groq' | 'cerebras',

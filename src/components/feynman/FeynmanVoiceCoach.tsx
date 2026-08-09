@@ -143,12 +143,30 @@ export const FeynmanVoiceCoach: React.FC<FeynmanVoiceCoachProps> = ({
         // Pitch bypass fallback
       }
 
+      let audioBase64: string | undefined;
+      let audioMimeType: string | undefined;
+      
+      if (audioBlob) {
+        const reader = new FileReader();
+        reader.readAsDataURL(audioBlob);
+        await new Promise((resolve, reject) => {
+          reader.onloadend = resolve;
+          reader.onerror = reject;
+        });
+        const dataUrl = reader.result as string;
+        const [meta, base64] = dataUrl.split(',');
+        audioBase64 = base64;
+        audioMimeType = meta.split(':')[1].split(';')[0];
+      }
+
       const res = await fetch(`${API_BASE}/feynman/evaluate`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
           concept: concept.trim(),
           transcript: finalTranscript,
+          audioData: audioBase64,
+          audioMimeType: audioMimeType,
         }),
       });
 

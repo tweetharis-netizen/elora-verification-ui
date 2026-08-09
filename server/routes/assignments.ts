@@ -34,7 +34,7 @@ router.get('/', async (req, res) => {
             const dbParams: any[] = [effectiveUserId];
 
             if (classId) {
-                query += ` AND a.class_id = ?`;
+                query += ` AND (a.class_id = ? OR a.class_id IS NULL)`;
                 dbParams.push(classId);
             }
 
@@ -72,7 +72,7 @@ router.get('/', async (req, res) => {
         }
 
         const rows = classId
-            ? await db.all(`SELECT * FROM assignments WHERE class_id = ? ORDER BY created_at DESC`, classId)
+            ? await db.all(`SELECT * FROM assignments WHERE (class_id = ? OR class_id IS NULL) ORDER BY created_at DESC`, classId)
             : await db.all(`SELECT * FROM assignments ORDER BY created_at DESC`);
 
         const assignments = rows.map(row => {

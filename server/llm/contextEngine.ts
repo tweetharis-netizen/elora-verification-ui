@@ -9,7 +9,7 @@ export const getClassContextForAi = async (classId: string): Promise<string> => 
             SELECT title, due_date,
             (SELECT AVG(score) FROM assignment_attempts WHERE assignment_attempts.assignment_id = assignments.id AND score IS NOT NULL) as avg_score
             FROM assignments
-            WHERE class_id = ? AND status = 'published' AND due_date >= CURRENT_TIMESTAMP - INTERVAL '14 days'
+            WHERE (class_id = ? OR class_id IS NULL) AND status = 'published' AND due_date >= CURRENT_TIMESTAMP - INTERVAL '14 days'
             ORDER BY due_date DESC LIMIT 3
         `).all(classId) as any[];
 

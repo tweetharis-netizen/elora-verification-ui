@@ -12,10 +12,11 @@ import { ensureValidUuid } from '../utils/uuid.js';
 
 export const getAssignments = async (req: AuthRequest, res: Response) => {
   const teacherId = normalizeUserId(req.user!.id);
+  const classId = (req.query.classId || req.query.class_id || req.query.classroomId) as string | undefined;
 
   if (isDemoContext(req)) {
     // existing in-memory logic unchanged
-    const myAssignments = db.assignments.filter(a => a.teacherId === teacherId);
+    const myAssignments = db.assignments.filter(a => a.teacherId === teacherId && (!classId || !a.classroomId || a.classroomId === classId));
     const result = myAssignments.map(a => {
       const cls = db.classes.find(c => c.id === a.classroomId);
       return { ...a, className: cls ? cls.name : 'Unknown Class' };
@@ -24,7 +25,7 @@ export const getAssignments = async (req: AuthRequest, res: Response) => {
   }
 
   // Real path
-  const rows = await sqliteDb.prepare(`
+  let query = `
     SELECT a.*, c.name as class_name,
       (SELECT COUNT(*) FROM assignment_attempts aa 
        WHERE aa.assignment_id = a.id) as total_students,
@@ -33,8 +34,16 @@ export const getAssignments = async (req: AuthRequest, res: Response) => {
     FROM assignments a
     LEFT JOIN classes c ON c.id = a.class_id
     WHERE a.teacher_id = ?
-    ORDER BY a.created_at DESC
-  `).all(teacherId) as any[];
+  `;
+  const params: any[] = [teacherId];
+
+  if (classId) {
+    query += ` AND (a.class_id = ? OR a.class_id IS NULL)`;
+    params.push(classId);
+  }
+
+  query += ` ORDER BY a.created_at DESC`;
+  const rows = await sqliteDb.prepare(query).all(...params) as any[];
 
   const result = rows.map(r => ({
     id: r.id,
@@ -903,7 +912,7 @@ export const getStudentAssignments = async (req: AuthRequest, res: Response) => 
   const attemptsParams: any[] = [studentId];
 
   if (classId) {
-    attemptsQuery += ` AND a.class_id = ?`;
+    attemptsQuery += ` AND (a.class_id = ? OR a.class_id IS NULL)`;
     attemptsParams.push(classId);
   }
 

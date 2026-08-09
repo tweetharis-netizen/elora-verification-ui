@@ -151,7 +151,7 @@ export default function StudentClassroomPage() {
                         const allAssignments = Array.isArray(rawData) ? rawData : (Array.isArray(json) ? json : []);
                         // Force client-side filtering to guarantee accuracy
                         const thisClassAssignments = allAssignments.filter((a: any) =>
-                            a.class_id === fetchedClass.id || a.classId === fetchedClass.id
+                            !a.class_id || !a.classId || a.class_id === fetchedClass.id || a.classId === fetchedClass.id
                         );
                         const formattedAssignments: dataService.ClassroomAssignmentMock[] = thisClassAssignments.map((item: any) => {
                             const itemStatus: dataService.ClassroomWorkStatus = (item.student_submission_status === 'submitted' || item.status === 'submitted' || item.status === 'completed') ? 'completed' : 'upcoming';

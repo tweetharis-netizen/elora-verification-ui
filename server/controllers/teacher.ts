@@ -181,7 +181,7 @@ export const getInsightsNeedsAttention = async (req: AuthRequest, res: Response)
         const overdue = await db.all(`
             SELECT a.id, a.title, a.due_date, c.name as className
             FROM assignments a
-            JOIN classes c ON a.class_id = c.id
+            LEFT JOIN classes c ON a.class_id = c.id
             WHERE a.teacher_id = ? 
               AND a.due_date < CURRENT_TIMESTAMP
               AND a.status = 'published'
@@ -211,7 +211,7 @@ export const getInsightsNeedsAttention = async (req: AuthRequest, res: Response)
         const lowScoreAssignments = await db.all(`
             SELECT a.id, a.title, c.name as className, AVG(aa.score) as score
             FROM assignments a
-            JOIN classes c ON a.class_id = c.id
+            LEFT JOIN classes c ON a.class_id = c.id
             JOIN assignment_attempts aa ON a.id = aa.assignment_id
             WHERE a.teacher_id = ? 
               AND aa.status = 'submitted'

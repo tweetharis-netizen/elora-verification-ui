@@ -24,6 +24,7 @@ export async function callEloraCopilot(params: {
   onChunk?: (text: string) => void;
   onComplete?: (text: string) => void;
   onTelemetry?: (telemetry: any) => void;
+  onAssignmentGenerated?: (assignment: any) => void;
   temperature?: number;
   signal?: AbortSignal;
 }): Promise<string> {
@@ -269,6 +270,10 @@ export async function callEloraCopilot(params: {
                 flushChunk(accumulatedText);
               }
 
+              if (parsed.assignment && params.onAssignmentGenerated) {
+                params.onAssignmentGenerated(parsed.assignment);
+              }
+
               if (parsed.final && parsed.cognitive_telemetry && params.onTelemetry) {
                 params.onTelemetry(parsed.cognitive_telemetry);
               }
@@ -306,6 +311,9 @@ export async function callEloraCopilot(params: {
     }
 
     const data = await response.json().catch(() => ({}));
+    if (data.assignment && params.onAssignmentGenerated) {
+      params.onAssignmentGenerated(data.assignment);
+    }
     if (data.cognitive_telemetry && params.onTelemetry) {
       params.onTelemetry(data.cognitive_telemetry);
     }

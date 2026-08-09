@@ -607,6 +607,7 @@ Call this function whenever the user completes a task, updates their score, or f
     });
 
     const finalCachedText = generatedResponseText || result.content;
+    let savedAssignmentRecord: any = null;
     if (isStudioRequest || finalUseCase === 'assignment_studio') {
       try {
         const { sanitizeAndParseJson } = await import('../llm/jsonSanitizer.js');
@@ -652,6 +653,19 @@ Call this function whenever the user completes a task, updates their score, or f
           `).run(assignmentId, classId, teacherId, title, description, questionsJson);
 
           console.log('[AI Assignment Studio] 2. Saved to database successfully');
+
+          savedAssignmentRecord = await sqliteDb.prepare(`
+            SELECT * FROM assignments WHERE id = ?
+          `).get(assignmentId);
+
+          if (!isStream) {
+            res.status(200).json({
+              role: 'assistant',
+              content: `I've successfully generated and saved the assignment: **${title}**.`,
+              assignment: savedAssignmentRecord
+            });
+            return;
+          }
         }
       } catch (saveErr) {
         console.error('[AI Assignment Studio] Persistence error:', saveErr);
@@ -691,6 +705,7 @@ Call this function whenever the user completes a task, updates their score, or f
         reviewUsed: result.reviewUsed ?? false, 
         reviewOutcome: result.reviewOutcome, 
         reviewRemarks: result.reviewRemarks,
+        assignment: savedAssignmentRecord,
         cognitive_telemetry: {
           ...((normalizedContext?.cognitive_telemetry as any) || {}),
           tools_used

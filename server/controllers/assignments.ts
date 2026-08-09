@@ -31,7 +31,7 @@ export const getAssignments = async (req: AuthRequest, res: Response) => {
       (SELECT COUNT(*) FROM assignment_attempts aa 
        WHERE aa.assignment_id = a.id AND aa.status = 'submitted') as submitted_count
     FROM assignments a
-    JOIN classes c ON c.id = a.class_id
+    LEFT JOIN classes c ON c.id = a.class_id
     WHERE a.teacher_id = ?
     ORDER BY a.created_at DESC
   `).all(teacherId) as any[];
@@ -897,7 +897,7 @@ export const getStudentAssignments = async (req: AuthRequest, res: Response) => 
       c.name as class_name
     FROM assignment_attempts aa
     JOIN assignments a ON a.id = aa.assignment_id
-    JOIN classes c ON c.id = a.class_id
+    LEFT JOIN classes c ON c.id = a.class_id
     WHERE aa.student_id = ? AND a.status = 'published'
   `;
   const attemptsParams: any[] = [studentId];
@@ -1371,7 +1371,7 @@ export const getTeacherDashboardAnalytics = async (req: AuthRequest, res: Respon
       (SELECT COUNT(*) FROM assignment_attempts aa WHERE aa.assignment_id = a.id) as total_students,
       (SELECT COUNT(*) FROM assignment_attempts aa WHERE aa.assignment_id = a.id AND aa.status = 'submitted') as submitted_count
     FROM assignments a
-    JOIN classes c ON c.id = a.class_id
+    LEFT JOIN classes c ON c.id = a.class_id
     WHERE a.teacher_id = ?
     ORDER BY a.created_at DESC
     LIMIT 5

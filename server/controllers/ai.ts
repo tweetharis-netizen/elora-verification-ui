@@ -1654,10 +1654,22 @@ Return ONLY a valid JSON object with the following keys:
           `).run(assignmentId, classId, teacherId, title, description, questionsJson);
 
           console.log('[AI Assignment Studio] 2. Saved to database successfully');
+
+          const savedAssignmentRecord = await sqliteDb.prepare(`
+            SELECT * FROM assignments WHERE id = ?
+          `).get(assignmentId);
+
+          res.json({
+            role: 'assistant',
+            content: `I've successfully generated and saved the assignment: **${title}**.`,
+            assignment: savedAssignmentRecord
+          });
+          return;
         }
       } catch (saveErr) {
         console.error('[AI DB Insert Error]:', saveErr);
       }
+      return;
     }
 
     res.json({

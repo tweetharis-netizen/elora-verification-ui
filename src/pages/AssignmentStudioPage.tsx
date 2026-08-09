@@ -153,6 +153,16 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 assignmentRewardBadge: rewardBadgeParam || undefined
             },
             onChunk: (accumulated) => handleStreamUpdate(accumulated),
+            onAssignmentGenerated: (assignment: any) => {
+                if (assignment && assignment.questions) {
+                    const parsedQuestions = typeof assignment.questions === 'string'
+                        ? JSON.parse(assignment.questions)
+                        : assignment.questions;
+                    if (Array.isArray(parsedQuestions) && parsedQuestions.length > 0) {
+                        setQuestions(parsedQuestions as any);
+                    }
+                }
+            },
             onComplete: (finalText) => {
                 artifactState.setIsBuilding(false);
                 setIsSelfHealing(false);
@@ -212,6 +222,16 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     assignmentRewardBadge: rewardBadgeParam || undefined
                 },
                 onChunk: (accumulated) => handleStreamUpdate(accumulated),
+                onAssignmentGenerated: (assignment: any) => {
+                    if (assignment && assignment.questions) {
+                        const parsedQuestions = typeof assignment.questions === 'string'
+                            ? JSON.parse(assignment.questions)
+                            : assignment.questions;
+                        if (Array.isArray(parsedQuestions) && parsedQuestions.length > 0) {
+                            setQuestions(parsedQuestions as any);
+                        }
+                    }
+                },
                 onComplete: (finalText) => {
                     artifactState.setIsBuilding(false);
                     setIsSelfHealing(false);

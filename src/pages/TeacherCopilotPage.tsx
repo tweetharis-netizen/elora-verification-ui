@@ -882,6 +882,11 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     if (telemetry.detected_state && telemetry.detected_state !== 'NEUTRAL') {
                         telemetrySteps.push({ id: 'emotion', text: `Emotion Matrix: Adjusted response for ${telemetry.detected_state} state.` });
                     }
+                },
+                onAssignmentGenerated: (assignment: any) => {
+                    if (assignment && assignment.id) {
+                        navigate(isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');
+                    }
                 }
             });
 

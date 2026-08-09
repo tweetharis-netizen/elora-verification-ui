@@ -113,6 +113,7 @@ export interface AskEloraOptions {
   onChunk?: (text: string) => void;
   onComplete?: (text: string) => void;
   onTelemetry?: (telemetry: any) => void;
+  onAssignmentGenerated?: (assignment: any) => void;
   /** Optional AbortSignal to cancel the streaming request mid-flight. */
   signal?: AbortSignal;
 }
@@ -295,8 +296,9 @@ const callLegacyAskEndpoint = async (payload: {
   }
 
   const data = await response.json();
-  if (typeof data?.text === 'string' && data.text.trim()) {
-    return data.text;
+  const resText = data?.content || data?.text;
+  if (typeof resText === 'string' && resText.trim()) {
+    return resText;
   }
 
   throw new Error('Elora Copilot returned an empty response.');
@@ -893,6 +895,7 @@ STRICT RULES:
         onChunk: options?.onChunk || onChunk,
         onComplete: options?.onComplete || onComplete,
         onTelemetry: options?.onTelemetry,
+        onAssignmentGenerated: options?.onAssignmentGenerated,
         signal: options?.signal,
       });
       return response || "";

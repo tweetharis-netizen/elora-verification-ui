@@ -367,20 +367,22 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       : (extractedContext || 'global');
 
     const lowerPrompt = cleanUserPrompt.toLowerCase();
-    const isAssignmentOrMutationRequest =
+    const isBypassedFromCache =
+      rawUseCase === 'teacher_chat' ||
+      rawUseCase === 'student_chat' ||
+      rawUseCase === 'parent_chat' ||
       rawUseCase === 'assignment_studio' ||
       rawUseCase === 'artifact_canvas' ||
       rawUseCase === 'generate_artifact' ||
       rawUseCase === 'interactive_canvas' ||
       rawUseCase === 'teacher_wizard_copilot' ||
       rawUseCase === 'content_generation' ||
-      (rawUseCase === 'teacher_chat' && (lowerPrompt.includes('assignment') || lowerPrompt.includes('rubric') || lowerPrompt.includes('create') || lowerPrompt.includes('generate'))) ||
       lowerPrompt.includes('assignment') ||
       lowerPrompt.includes('create assignment') ||
       lowerPrompt.includes('generate assignment') ||
       lowerPrompt.includes('artifact');
 
-    if (!isAssignmentOrMutationRequest) {
+    if (!isBypassedFromCache) {
       const cacheCheck = await checkSemanticCache(rawUseCase, cleanUserPrompt, resolvedUserId, activeContext);
       if (cacheCheck.hit && cacheCheck.response) {
         console.info(`[SemanticCache] Replaying cached response for useCase: ${rawUseCase}`);
@@ -400,7 +402,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
         return;
       }
     } else {
-      console.info(`[SemanticCache] BYPASSED for assignment/mutation request (useCase: ${rawUseCase})`);
+      console.info(`[SemanticCache] BYPASSED for conversational/mutation request (useCase: ${rawUseCase})`);
     }
 
     // ── Stage: Local Semantic Router ─────────────────────────────────────────
@@ -667,7 +669,7 @@ Call this function whenever the user completes a task, updates their score, or f
       }
     }
 
-    if (cleanUserPrompt && finalCachedText && !isAssignmentOrMutationRequest) {
+    if (cleanUserPrompt && finalCachedText && !isBypassedFromCache) {
       await setSemanticCache(rawUseCase, cleanUserPrompt, finalCachedText, resolvedUserId, activeContext);
     }
 

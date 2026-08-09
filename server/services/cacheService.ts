@@ -135,20 +135,22 @@ export async function checkSemanticCache(
     return { hit: false };
   }
 
-  // Bypass semantic cache for assignment mutations, generation, or artifact canvas requests
+  // Bypass semantic cache for conversational chat, assignment mutations, generation, or artifact canvas requests
   const promptLower = cleanPrompt.toLowerCase();
-  const isAssignmentOrMutation =
+  const isBypassedUseCase =
+    useCase === 'teacher_chat' ||
+    useCase === 'student_chat' ||
+    useCase === 'parent_chat' ||
     useCase === 'assignment_studio' ||
     useCase === 'artifact_canvas' ||
     useCase === 'generate_artifact' ||
     useCase === 'interactive_canvas' ||
     useCase === 'teacher_wizard_copilot' ||
     useCase === 'content_generation' ||
-    (useCase === 'teacher_chat' && promptLower.includes('assignment')) ||
     promptLower.includes('assignment');
 
-  if (isAssignmentOrMutation) {
-    console.info(`[SemanticCache] Bypassing cache for assignment/canvas mutation (useCase: "${useCase}")`);
+  if (isBypassedUseCase) {
+    console.info(`[SemanticCache] Bypassing cache for useCase: "${useCase}"`);
     return { hit: false };
   }
 
@@ -203,18 +205,20 @@ export async function setSemanticCache(
   }
 
   const promptLower = cleanPrompt.toLowerCase();
-  const isAssignmentOrMutation =
+  const isBypassedUseCase =
+    useCase === 'teacher_chat' ||
+    useCase === 'student_chat' ||
+    useCase === 'parent_chat' ||
     useCase === 'assignment_studio' ||
     useCase === 'artifact_canvas' ||
     useCase === 'generate_artifact' ||
     useCase === 'interactive_canvas' ||
     useCase === 'teacher_wizard_copilot' ||
     useCase === 'content_generation' ||
-    (useCase === 'teacher_chat' && promptLower.includes('assignment')) ||
     promptLower.includes('assignment');
 
-  if (isAssignmentOrMutation) {
-    console.info(`[SemanticCache] Skipping set cache for assignment/canvas mutation (useCase: "${useCase}")`);
+  if (isBypassedUseCase) {
+    console.info(`[SemanticCache] Skipping set cache for useCase: "${useCase}"`);
     return;
   }
 

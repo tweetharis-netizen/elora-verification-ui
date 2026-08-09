@@ -921,14 +921,15 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
         } 
         
         let rawMessages: any[] = [];
-        if (!isDemoContext) {
+        const { isValidUuid } = await import('../middleware/context.js');
+        if (!isDemoContext && isValidUuid(authUser.id) && (!conversationId || isValidUuid(conversationId))) {
           const { supabase } = await import('../supabase.js');
           let query = supabase.from('messages')
             .select('*')
             .eq('user_id', authUser.id)
             .order('created_at', { ascending: false })
             .limit(maxMessagesLimit);
-          if (conversationId) {
+          if (conversationId && isValidUuid(conversationId)) {
             query = query.eq('conversation_id', conversationId);
           }
           const { data, error } = await query;

@@ -597,31 +597,39 @@ export const listTeacherCopilotMessages = async (req: AuthRequest, res: Response
         }
 
         let rows: TeacherConversationMessageRow[] = [];
+        const { isValidUuid } = await import('../middleware/context.js');
         
-        try {
-            const { data, error } = await supabase.from('messages')
-                .select('*')
-                .eq('conversation_id', String(conversation.id))
-                .order('created_at', { ascending: true });
+        if (isValidUuid(conversation.id)) {
+            try {
+                const { data, error } = await supabase.from('messages')
+                    .select('*')
+                    .eq('conversation_id', String(conversation.id))
+                    .order('created_at', { ascending: true });
+                    
+                if (error) throw error;
                 
-            if (error) throw error;
-            
-            if (data && data.length > 0) {
-                rows = data.map(m => ({
-                    id: String(m.id),
-                    conversation_id: String(m.conversation_id),
-                    role: (['user', 'assistant', 'system'].includes(m.role) ? m.role : 'assistant') as CopilotRole,
-                    content: m.content || '',
-                    intent: m.intent ? String(m.intent) : null,
-                    source: m.source ? String(m.source) : null,
-                    metadata_json: m.metadata ? (typeof m.metadata === 'string' ? m.metadata : JSON.stringify(m.metadata)) : null,
-                    created_at: m.created_at || new Date().toISOString()
-                }));
-            } else {
-                throw new Error("No data from Supabase, falling back to SQLite");
+                if (data && data.length > 0) {
+                    rows = data.map(m => ({
+                        id: String(m.id),
+                        conversation_id: String(m.conversation_id),
+                        role: (['user', 'assistant', 'system'].includes(m.role) ? m.role : 'assistant') as CopilotRole,
+                        content: m.content || '',
+                        intent: m.intent ? String(m.intent) : null,
+                        source: m.source ? String(m.source) : null,
+                        metadata_json: m.metadata ? (typeof m.metadata === 'string' ? m.metadata : JSON.stringify(m.metadata)) : null,
+                        created_at: m.created_at || new Date().toISOString()
+                    }));
+                } else {
+                    throw new Error("No data from Supabase, falling back to SQLite");
+                }
+            } catch (err: any) {
+                console.warn('[Supabase Fallback] Warning: Messages lookup failed, using local store:', err?.message || err);
+                rows = await db.all(
+                    `SELECT * FROM teacher_conversation_messages WHERE conversation_id = ? ORDER BY created_at ASC`,
+                    conversation.id
+                ) as TeacherConversationMessageRow[];
             }
-        } catch (err: any) {
-            console.warn('[Supabase Fallback] Warning: Messages lookup failed, using local store:', err?.message || err);
+        } else {
             rows = await db.all(
                 `SELECT * FROM teacher_conversation_messages WHERE conversation_id = ? ORDER BY created_at ASC`,
                 conversation.id
@@ -646,6 +654,7 @@ export const appendTeacherCopilotMessage = async (req: AuthRequest, res: Respons
     const role = ['user', 'assistant', 'system'].includes(rawRole) ? rawRole : 'assistant';
 
     const { intent, source, metadata } = req.body ?? {};
+    const { isValidUuid } = await import('../middleware/context.js');
 
     try {
         const now = new Date().toISOString();
@@ -667,17 +676,19 @@ export const appendTeacherCopilotMessage = async (req: AuthRequest, res: Respons
                 now
             );
 
-            try {
-                const { error } = await supabase.from('conversations').upsert({
-                    id: targetConvId,
-                    teacher_id: teacherId,
-                    title: initialTitle,
-                    created_at: now,
-                    updated_at: now
-                });
-                if (error) console.warn('[Supabase Sync Error] conversations:', error.message);
-            } catch (err) {
-                // Ignore sync errors to prevent failing the main request
+            if (isValidUuid(targetConvId) && isValidUuid(teacherId)) {
+                try {
+                    const { error } = await supabase.from('conversations').upsert({
+                        id: targetConvId,
+                        teacher_id: teacherId,
+                        title: initialTitle,
+                        created_at: now,
+                        updated_at: now
+                    });
+                    if (error) console.warn('[Supabase Sync Error] conversations:', error.message);
+                } catch (err) {
+                    // Ignore sync errors to prevent failing the main request
+                }
             }
         }
 
@@ -706,20 +717,22 @@ export const appendTeacherCopilotMessage = async (req: AuthRequest, res: Respons
             targetConvId
         );
 
-        try {
-            const { error } = await supabase.from('messages').insert({
-                id,
-                conversation_id: targetConvId,
-                role,
-                content: cleanDbContent,
-                intent: intent ?? null,
-                source: source ?? null,
-                metadata: metadataJson ? JSON.parse(metadataJson) : null,
-                created_at: now
-            });
-            if (error) console.warn('[Supabase Sync Error] messages:', error.message);
-        } catch (err) {
-            // Ignore sync errors
+        if (isValidUuid(id) && isValidUuid(targetConvId)) {
+            try {
+                const { error } = await supabase.from('messages').insert({
+                    id,
+                    conversation_id: targetConvId,
+                    role,
+                    content: cleanDbContent,
+                    intent: intent ?? null,
+                    source: source ?? null,
+                    metadata: metadataJson ? JSON.parse(metadataJson) : null,
+                    created_at: now
+                });
+                if (error) console.warn('[Supabase Sync Error] messages:', error.message);
+            } catch (err) {
+                // Ignore sync errors
+            }
         }
 
         const created = await db.get(`SELECT * FROM teacher_conversation_messages WHERE id = ?`, id) as TeacherConversationMessageRow;

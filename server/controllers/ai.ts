@@ -874,46 +874,137 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
       return;
     }
 
-    let contextText = typeof context === 'string' ? truncateForPrompt(context, 900) : '';
+    let initialContextText = typeof context === 'string' ? truncateForPrompt(context, 900) : '';
 
-    if (userRole === 'teacher') {
-      try {
-        const classContextStr = await buildTeacherClassContextText(authUser.id, lastSelectedClassId as string | undefined);
-        contextText = contextText ? `${contextText}\n\n${classContextStr}` : classContextStr;
-      } catch (err) {
-        console.error('[askEloraHandler] Error building teacher class context:', err);
-      }
-    }
-
-    const resolvedUseCase = resolveUseCase(useCase, userRole);
-    const activeSkills = getActiveSkillsForContext(userRole, resolvedUseCase);
-    activeSkillIds = activeSkills.map((skill) => skill.id);
-    teacherSkillsEnabled = isTeacherSkillsEnabled();
     const resolvedUserName = (authUser as any)?.firstName && typeof (authUser as any).firstName === 'string'
       ? String((authUser as any).firstName).trim()
       : (typeof (authUser as any).name === 'string' && (authUser as any).name.trim().length > 0
         ? String((authUser as any).name).split(' ')[0]
         : 'there');
 
+    const resolvedUseCase = resolveUseCase(useCase, userRole);
+    const activeSkills = getActiveSkillsForContext(userRole, resolvedUseCase);
+    activeSkillIds = activeSkills.map((skill) => skill.id);
+    teacherSkillsEnabled = isTeacherSkillsEnabled();
+
+    // ── PARALLEL CONTEXT HYDRATION ─────────────────────────────────────────────
+    const teacherClassContextTask = userRole === 'teacher' 
+      ? buildTeacherClassContextText(authUser.id, lastSelectedClassId as string | undefined).catch(err => {
+          console.error('[askEloraHandler] Error building teacher class context:', err);
+          return '';
+        })
+      : Promise.resolve('');
+
+    const classInsightsTask = (async () => {
+      try {
+        if (userRole === 'teacher') return await getTeacherClassInsights(authUser.id);
+        if (userRole === 'student') return await getStudentClassInsights(authUser.id);
+        if (userRole === 'parent') return await getParentClassInsights(authUser.id);
+      } catch (err) {
+        console.error('[askEloraHandler] Error fetching class insights:', err);
+      }
+      return null;
+    })();
+
+    const historicalMessagesTask = (async (): Promise<LLMMessage[]> => {
+      try {
+        const isTempConversation = typeof conversationId === 'string' && conversationId.startsWith('temp-');
+        if (isTempConversation) {
+          console.warn('[temp-conv] Skipping historical message fetch for temp conversationId:', conversationId);
+          return [];
+        } else if (!isDemoContext) {
+          const { supabase } = await import('../supabase.js');
+          let query = supabase.from('messages').select('*').eq('user_id', authUser.id).order('created_at', { ascending: true });
+          if (conversationId) {
+            query = query.eq('conversation_id', conversationId);
+          }
+          const { data, error } = await query;
+          if (!error && data) {
+            return data.map((m: any) => ({ role: m.role, content: m.content })).filter((m: any) => m.role === 'user' || m.role === 'assistant');
+          }
+        } else {
+          const rawMessages = ((db as any).messages || []).filter((m: any) =>
+            m.userId === authUser.id && (!conversationId || m.conversationId === conversationId)
+          ).sort((a: any, b: any) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime());
+          return rawMessages.map((m: any) => ({ role: m.role, content: m.content })).filter((m: any) => m.role === 'user' || m.role === 'assistant');
+        }
+      } catch (err) {
+        console.warn('[Historical Fetching] Error fetching message history, falling back to 0-history:', err);
+      }
+      return [];
+    })();
+
+    const calendarEventsTask = (async (): Promise<string> => {
+      try {
+        let events: any[] = [];
+        if (!isDemoContext) {
+          const { supabase } = await import('../supabase.js');
+          const { data, error } = await supabase.from('calendar_events').select('id, title, date, event_date, start_time').eq('user_id', authUser.id);
+          if (!error && data) events = data;
+          else if (error && error.code !== '42P01') console.warn('[askEloraHandler] calendar_events query error:', error.message);
+        } else {
+          events = db.calendarEvents.filter((e: any) => e.userId === authUser.id);
+        }
+        if (events.length > 0) {
+          const eventStrings = events.map((e: any) => `[ID: ${e.id} | Title: '${e.title}' | Date: '${e.date || e.event_date || e.start_time || 'TBD'}']`);
+          return `Active Calendar Events:\n${eventStrings.join('\n')}`;
+        }
+      } catch (err) {
+        console.error('[askEloraHandler] Error hydrating calendar context:', err);
+      }
+      return '';
+    })();
+
+    const aiClassCtxTask = (async (): Promise<string | null> => {
+      if (lastSelectedClassId) {
+        try {
+          const { getClassContextForAi } = await import('../llm/contextEngine.js');
+          return await getClassContextForAi(lastSelectedClassId as string);
+        } catch (err) {
+          console.error('[askEloraHandler] Error fetching contextEngine AI class context:', err);
+        }
+      }
+      return null;
+    })();
+
+    const [
+      teacherClassContextStr,
+      classInsightsData,
+      historicalMessagesFull,
+      calendarContextStr,
+      aiClassCtxStr
+    ] = await Promise.all([
+      teacherClassContextTask,
+      classInsightsTask,
+      historicalMessagesTask,
+      calendarEventsTask,
+      aiClassCtxTask
+    ]);
+
+    const maxPairs = tier === 'prism' ? 10 : 3;
+    const historicalMessages = historicalMessagesFull.slice(-(maxPairs * 2));
+
+    let userContextStr = `\nUser Profile Info:\n- Display Name: ${resolvedUserName}`;
+    if (classInsightsData && classInsightsData.length > 0) {
+      const classNames = classInsightsData.map(c => c.name).join(', ');
+      userContextStr += `\n- Enrolled in: ${classNames}`;
+      
+      const alerts = classInsightsData.filter(c => c.missingCount && c.missingCount > 0);
+      if (alerts.length > 0) {
+        const alertStrings = alerts.map(c => `${c.name} (${c.missingCount} missing)`);
+        userContextStr += `\n- Alerts: Missing/Overdue items in ${alertStrings.join(', ')}`;
+      }
+    }
+
+    let contextText = initialContextText ? `${initialContextText}\n${userContextStr}` : userContextStr.trim();
+    if (teacherClassContextStr) contextText += `\n\n${teacherClassContextStr}`;
+
     const recentTopicCandidate = contextText ? contextText.slice(0, 150) : undefined;
 
     let finalContextMeta = normalizedContextMeta ? { ...normalizedContextMeta } : { isDemo: isDemoContext };
     if (!finalContextMeta.displayName) finalContextMeta.displayName = resolvedUserName;
-    if (!finalContextMeta.recentTopic && recentTopicCandidate) finalContextMeta.recentTopic = 'Current context or assignment'; // A safe fallback if not explicitly passed
+    if (!finalContextMeta.recentTopic && recentTopicCandidate) finalContextMeta.recentTopic = 'Current context or assignment'; 
 
-    let classInsightsData = null;
-    try {
-      if (userRole === 'teacher') {
-        classInsightsData = getTeacherClassInsights(authUser.id);
-      } else if (userRole === 'student') {
-        classInsightsData = await getStudentClassInsights(authUser.id);
-      } else if (userRole === 'parent') {
-        classInsightsData = getParentClassInsights(authUser.id);
-      }
-    } catch (err) {
-      console.error('[askEloraHandler] Error fetching class insights:', err);
-    }
-    
     if (classInsightsData && classInsightsData.length > 0) {
       finalContextMeta.classInsights = {
         role: userRole,
@@ -922,55 +1013,6 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
     }
 
     const contextMetaWithSkills: CopilotContextMeta | null = { ...finalContextMeta, skillIds: activeSkillIds };
-
-    let historicalMessages: LLMMessage[] = [];
-    try {
-      // ── Failsafe: temp-conversation guard ─────────────────────────────────
-      // Client-side conversation IDs prefixed with 'temp-' are optimistic
-      // placeholders generated before a DB row exists. Any DB query using them
-      // will throw a foreign-key or lock error. We detect and skip them here
-      // so a transient DB issue NEVER prevents the AI response from streaming.
-      const isTempConversation =
-        typeof conversationId === 'string' && conversationId.startsWith('temp-');
-
-      if (isTempConversation) {
-        console.warn(
-          '[temp-conv] Skipping historical message fetch for temp conversationId:',
-          conversationId,
-          '— response will stream without prior history.'
-        );
-      } else if (!isDemoContext) {
-        const { supabase } = await import('../supabase.js');
-        let query = supabase.from('messages').select('*').eq('user_id', authUser.id).order('created_at', { ascending: true });
-        if (conversationId) {
-          query = query.eq('conversation_id', conversationId);
-        }
-        const { data, error } = await query;
-        if (!error && data) {
-          historicalMessages = data.map((m: any) => ({
-            role: m.role as 'user' | 'assistant',
-            content: m.content
-          })).filter((m: any) => m.role === 'user' || m.role === 'assistant');
-        }
-      } else {
-        const rawMessages = ((db as any).messages || []).filter((m: any) =>
-          m.userId === authUser.id &&
-          (!conversationId || m.conversationId === conversationId)
-        ).sort((a: any, b: any) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime());
-
-        historicalMessages = rawMessages.map((m: any) => ({
-          role: m.role as 'user' | 'assistant',
-          content: m.content
-        })).filter((m: any) => m.role === 'user' || m.role === 'assistant');
-      }
-
-      const maxPairs = tier === 'prism' ? 10 : 3;
-      const maxMessages = maxPairs * 2;
-      historicalMessages = historicalMessages.slice(-maxMessages);
-    } catch (err) {
-      console.warn('[Historical Fetching] Error fetching message history, falling back to 0-history:', err);
-      historicalMessages = [];
-    }
 
     const messages = buildRouterMessages({
       prompt: trimmedPrompt,
@@ -981,42 +1023,11 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
     
     messages.unshift(...historicalMessages);
 
-    // -------------------------------------------------------------------------
-    // Calendar Context Hydration
-    // -------------------------------------------------------------------------
-    let calendarContextStr = '';
-    try {
-      let events: any[] = [];
-      if (!isDemoContext) {
-        const { supabase } = await import('../supabase.js');
-        // Select all potential date columns to handle schema variants gracefully
-        const { data, error } = await supabase
-          .from('calendar_events')
-          .select('id, title, date, event_date, start_time')
-          .eq('user_id', authUser.id);
-        if (!error && data) {
-          events = data;
-        } else if (error && error.code !== '42P01') {
-          // 42P01 = table not found, silently skip; other errors log
-          console.warn('[askEloraHandler] calendar_events query error:', error.message);
-        }
-      } else {
-        events = db.calendarEvents.filter((e: any) => e.userId === authUser.id);
-      }
-      if (events.length > 0) {
-        // Resolve date from whichever column is populated (schema-agnostic)
-        const eventStrings = events.map((e: any) => {
-          const dateVal = e.date || e.event_date || e.start_time || 'TBD';
-          return `[ID: ${e.id} | Title: '${e.title}' | Date: '${dateVal}']`;
-        });
-        calendarContextStr = `Active Calendar Events:\n${eventStrings.join('\n')}`;
-        messages.unshift({
-          role: 'system' as any,
-          content: `CRITICAL CALENDAR CONTEXT:\n${calendarContextStr}`
-        });
-      }
-    } catch (err) {
-      console.error('[askEloraHandler] Error hydrating calendar context:', err);
+    if (calendarContextStr) {
+      messages.unshift({
+        role: 'system' as any,
+        content: `CRITICAL CALENDAR CONTEXT:\n${calendarContextStr}`
+      });
     }
 
     // TEACHER TELEMETRY PHASE 2: Context Override
@@ -1028,21 +1039,12 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
           role: 'system' as any,
           content: `CRITICAL: The student's teacher has provided the following guidance: '${hint.overrideText}'. You must naturally weave this advice into your next response to the student, mentioning that their teacher suggested it. Once delivered, mark the hint as resolved.`
         });
-        // Clear the consumed hint so it doesn't repeat indefinitely
         db.activeTeacherHints.splice(activeHintIndex, 1);
       }
     }
 
-    if (lastSelectedClassId) {
-      try {
-        const { getClassContextForAi } = await import('../llm/contextEngine.js');
-        const aiClassCtx = await getClassContextForAi(lastSelectedClassId as string);
-        if (aiClassCtx) {
-          messages.unshift({ role: 'system' as any, content: aiClassCtx });
-        }
-      } catch (err) {
-        console.error('[askEloraHandler] Error fetching contextEngine AI class context:', err);
-      }
+    if (aiClassCtxStr) {
+      messages.unshift({ role: 'system' as any, content: aiClassCtxStr });
     }
 
     console.info('[copilot-input]', JSON.stringify({

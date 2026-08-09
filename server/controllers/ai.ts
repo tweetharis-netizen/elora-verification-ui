@@ -619,7 +619,13 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
     referenceMentions,
     fileAttachments,
     tier,
+    currentView: rawCurrentView,
   } = req.body ?? {};
+
+  const currentView = rawCurrentView || (contextMeta as any)?.currentView || null;
+  const effectiveClassId = (currentView?.activeClassId !== undefined && currentView?.activeClassId !== null)
+    ? currentView.activeClassId
+    : lastSelectedClassId;
   const authUser = req.user;
   if (!authUser) {
     res.status(401).json({ error: 'Authentication required.', code: 'AUTH_REQUIRED' });
@@ -892,7 +898,7 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
 
     // ── PARALLEL CONTEXT HYDRATION ─────────────────────────────────────────────
     const teacherClassContextTask = userRole === 'teacher' 
-      ? buildTeacherClassContextText(authUser.id, lastSelectedClassId as string | undefined).catch(err => {
+      ? buildTeacherClassContextText(authUser.id, effectiveClassId as string | undefined).catch(err => {
           console.error('[askEloraHandler] Error building teacher class context:', err);
           return '';
         })
@@ -990,10 +996,10 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
     })();
 
     const aiClassCtxTask = (async (): Promise<string | null> => {
-      if (lastSelectedClassId) {
+      if (effectiveClassId) {
         try {
           const { getClassContextForAi } = await import('../llm/contextEngine.js');
-          return await getClassContextForAi(lastSelectedClassId as string);
+          return await getClassContextForAi(effectiveClassId as string);
         } catch (err) {
           console.error('[askEloraHandler] Error fetching contextEngine AI class context:', err);
         }
@@ -1027,7 +1033,12 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
       }
     }
 
-    let contextText = initialContextText ? `${initialContextText}\n${userContextStr}` : userContextStr.trim();
+    let currentViewPrefix = '';
+    if (currentView && typeof currentView === 'object') {
+      currentViewPrefix = `[Current Active View: Path: ${currentView.pathname || '/'} | Active Class ID: ${currentView.activeClassId || 'None'} | Role: ${currentView.role || userRole}]\n`;
+    }
+
+    let contextText = initialContextText ? `${currentViewPrefix}${initialContextText}\n${userContextStr}` : `${currentViewPrefix}${userContextStr.trim()}`;
     if (teacherClassContextStr) contextText += `\n\n${teacherClassContextStr}`;
 
     const recentTopicCandidate = contextText ? contextText.slice(0, 150) : undefined;

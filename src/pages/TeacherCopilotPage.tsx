@@ -820,6 +820,11 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 tier,
                 useCase: resolvedUseCase,
                 context: contextStr,
+                currentView: {
+                    pathname: window.location.pathname,
+                    activeClassId: selectedClassId || null,
+                    role: 'teacher',
+                },
                 signal: abortControllerRef.current?.signal,
                 contextMeta: !isDemo ? {
                     role: 'teacher',

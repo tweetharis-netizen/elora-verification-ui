@@ -62,12 +62,19 @@ const DEFAULT_USE_CASE_BY_ROLE: Record<'teacher' | 'student' | 'parent', UseCase
   parent: 'parent_chat',
 };
 
+export interface CurrentViewContext {
+  pathname: string;
+  activeClassId: string | null;
+  role: string;
+}
+
 export interface AskEloraOptions {
   message: string;
   role: 'teacher' | 'student' | 'parent';
   tier?: 'pulse' | 'prism';
   useCase?: UseCase;
   context?: string;
+  currentView?: CurrentViewContext;
   contextMeta?: {
     role?: 'teacher' | 'student' | 'parent';
     isDemo?: boolean;
@@ -245,6 +252,7 @@ const callLegacyAskEndpoint = async (payload: {
   tier?: 'pulse' | 'prism';
   useCase?: UseCase;
   context?: string;
+  currentView?: AskEloraOptions['currentView'];
   contextMeta?: AskEloraOptions['contextMeta'];
   isFirstMessage?: boolean;
   recentUserPrompts?: string[];
@@ -269,6 +277,7 @@ const callLegacyAskEndpoint = async (payload: {
       tier: payload.tier,
       useCase: payload.useCase,
       context: payload.context,
+      currentView: payload.currentView,
       contextMeta: payload.contextMeta,
       isFirstMessage: payload.isFirstMessage,
       recentUserPrompts: payload.recentUserPrompts,
@@ -887,6 +896,7 @@ STRICT RULES:
         useCase: useCase,
         context: {
           ...options?.contextMeta,
+          currentView: options?.currentView,
           cognitive_telemetry: {
             detected_state: cognitiveState,
             memory_injected: relevantMemories.length > 0

@@ -120,7 +120,7 @@ export async function callEloraCopilot(params: {
           ...authHeaders,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ ...restParams, messages: payloadMessages, stream: true }),
+        body: JSON.stringify({ ...restParams, currentView: params.context?.currentView, messages: payloadMessages, stream: true }),
         signal: controller.signal,
       });
     } catch (networkError: any) {

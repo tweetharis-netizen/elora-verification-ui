@@ -451,6 +451,11 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                 tier,
                 useCase: resolvedUseCase,
                 context: finalContextStr,
+                currentView: {
+                    pathname: window.location.pathname,
+                    activeClassId: selectedChildId || currentChild?.grade || null,
+                    role: 'parent',
+                },
                 signal: abortControllerRef.current?.signal,
                 contextMeta: !isDemo ? {
                     role: 'parent',

@@ -38,6 +38,12 @@ interface TrustState {
 }
 const sessionTrustMap = new Map<string, TrustState>();
 
+interface CachedContext {
+  expiresAt: number;
+  data: any;
+}
+const classInsightsCache = new Map<string, CachedContext>();
+
 // ── Types ──────────────────────────────────────────────────────────────────
 
 export interface GameQuestion {
@@ -897,14 +903,27 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
 
     const classInsightsTask = (async () => {
       try {
-        if (userRole === 'teacher') return await getTeacherClassInsights(authUser.id);
-        if (userRole === 'student') return await getStudentClassInsights(authUser.id);
-        if (userRole === 'parent') return await getParentClassInsights(authUser.id);
+        const cacheKey = `${authUser.id}-${userRole}`;
+        const cached = classInsightsCache.get(cacheKey);
+        if (cached && cached.expiresAt > Date.now()) {
+          return cached.data;
+        }
+
+        let data = null;
+        if (userRole === 'teacher') data = await getTeacherClassInsights(authUser.id);
+        if (userRole === 'student') data = await getStudentClassInsights(authUser.id);
+        if (userRole === 'parent') data = await getParentClassInsights(authUser.id);
+        
+        classInsightsCache.set(cacheKey, { expiresAt: Date.now() + 15 * 60 * 1000, data });
+        return data;
       } catch (err) {
         console.error('[askEloraHandler] Error fetching class insights:', err);
       }
       return null;
     })();
+
+    const maxPairs = tier === 'prism' ? 10 : 3;
+    const maxMessagesLimit = maxPairs * 2;
 
     const historicalMessagesTask = (async (): Promise<LLMMessage[]> => {
       try {
@@ -914,18 +933,22 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
           return [];
         } else if (!isDemoContext) {
           const { supabase } = await import('../supabase.js');
-          let query = supabase.from('messages').select('*').eq('user_id', authUser.id).order('created_at', { ascending: true });
+          let query = supabase.from('messages')
+            .select('*')
+            .eq('user_id', authUser.id)
+            .order('created_at', { ascending: false })
+            .limit(maxMessagesLimit);
           if (conversationId) {
             query = query.eq('conversation_id', conversationId);
           }
           const { data, error } = await query;
           if (!error && data) {
-            return data.map((m: any) => ({ role: m.role, content: m.content })).filter((m: any) => m.role === 'user' || m.role === 'assistant');
+            return data.reverse().map((m: any) => ({ role: m.role, content: m.content })).filter((m: any) => m.role === 'user' || m.role === 'assistant');
           }
         } else {
           const rawMessages = ((db as any).messages || []).filter((m: any) =>
             m.userId === authUser.id && (!conversationId || m.conversationId === conversationId)
-          ).sort((a: any, b: any) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime());
+          ).sort((a: any, b: any) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()).slice(0, maxMessagesLimit).reverse();
           return rawMessages.map((m: any) => ({ role: m.role, content: m.content })).filter((m: any) => m.role === 'user' || m.role === 'assistant');
         }
       } catch (err) {
@@ -970,19 +993,16 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
     const [
       teacherClassContextStr,
       classInsightsData,
-      historicalMessagesFull,
+      historicalMessages,
       calendarContextStr,
       aiClassCtxStr
     ] = await Promise.all([
-      teacherClassContextTask,
-      classInsightsTask,
-      historicalMessagesTask,
-      calendarEventsTask,
-      aiClassCtxTask
+      teacherClassContextTask.catch(() => ''),
+      classInsightsTask.catch(() => null),
+      historicalMessagesTask.catch(() => []),
+      calendarEventsTask.catch(() => ''),
+      aiClassCtxTask.catch(() => null)
     ]);
-
-    const maxPairs = tier === 'prism' ? 10 : 3;
-    const historicalMessages = historicalMessagesFull.slice(-(maxPairs * 2));
 
     let userContextStr = `\nUser Profile Info:\n- Display Name: ${resolvedUserName}`;
     if (classInsightsData && classInsightsData.length > 0) {

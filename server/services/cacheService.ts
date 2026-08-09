@@ -252,10 +252,34 @@ export async function setSemanticCache(
 
 class CacheService {
   private cache = new Map<string, { value: any; expiry: number }>();
+  private userIndex = new Map<string, Set<string>>(); // O(1) Lookup Index
+
+  constructor() {
+    // Background sweeper to prevent memory leaks from abandoned keys
+    const sweeper = setInterval(() => this.cleanup(), 5 * 60 * 1000);
+    sweeper.unref(); // Prevents the interval from blocking server shutdown
+  }
+
+  private cleanup() {
+    const now = Date.now();
+    for (const [key, item] of this.cache) {
+      if (now > item.expiry) {
+        this.cache.delete(key);
+      }
+    }
+  }
 
   set(key: string, value: any, ttlMinutes: number = 15): void {
     const expiry = Date.now() + ttlMinutes * 60 * 1000;
     this.cache.set(key, { value, expiry });
+
+    // Automatically index by userId if it matches our standard context pattern
+    const match = key.match(/^copilot-context-(.+)$/);
+    if (match) {
+      const userId = match[1];
+      if (!this.userIndex.has(userId)) this.userIndex.set(userId, new Set());
+      this.userIndex.get(userId)!.add(key);
+    }
   }
 
   get<T>(key: string): T | null {
@@ -268,11 +292,20 @@ class CacheService {
     return item.value as T;
   }
 
-  invalidate(key: string): void {
-    this.cache.delete(key);
-  }
-  
   invalidatePattern(prefix: string): void {
+    // 1. O(1) Fast Path: If prefix is a known user pattern, delete instantly
+    const match = prefix.match(/^copilot-context-(.+)$/);
+    if (match) {
+      const userId = match[1];
+      const keys = this.userIndex.get(userId);
+      if (keys) {
+        for (const key of keys) this.cache.delete(key);
+        this.userIndex.delete(userId);
+      }
+      return; // Skip the O(N) loop entirely
+    }
+
+    // 2. O(N) Fallback Path: For generic or unknown prefixes
     for (const key of this.cache.keys()) {
       if (key.startsWith(prefix)) this.cache.delete(key);
     }

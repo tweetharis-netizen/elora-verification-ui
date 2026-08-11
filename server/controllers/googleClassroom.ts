@@ -32,9 +32,9 @@ const getUniqueJoinCode = (): string => {
 
 const getOAuth2Client = () => {
   const isProd = process.env.NODE_ENV === 'production';
-  const redirectUri = isProd 
+  const redirectUri = process.env.GOOGLE_REDIRECT_URI || (isProd 
     ? 'https://elora-shbe.onrender.com/api/auth/google/callback' 
-    : 'http://localhost:5173/api/auth/google/callback';
+    : 'http://localhost:5173/api/auth/google/callback');
 
   return new google.auth.OAuth2(
     process.env.GOOGLE_CLIENT_ID,
@@ -105,9 +105,10 @@ export const generateAuthUrl = (req: Request, res: Response) => {
 export const handleCallback = async (req: Request, res: Response): Promise<void> => {
     const code = req.query.code as string | undefined;
     const teacherId = req.query.state as string | undefined; // recovered from state param
+    const frontendUrl = process.env.FRONTEND_URL || process.env.NEXT_PUBLIC_SITE_URL || 'https://e-lora.dev';
 
     if (!code) {
-        res.redirect('/teacher/dashboard?sync=error&reason=no_code');
+        res.redirect(`${frontendUrl}/teacher/dashboard?sync=error&reason=no_code`);
         return;
     }
 
@@ -137,7 +138,7 @@ export const handleCallback = async (req: Request, res: Response): Promise<void>
         const courses = response.data.courses ?? [];
 
         if (courses.length === 0) {
-            res.redirect('/teacher/dashboard?sync=success&imported=0');
+            res.redirect(`${frontendUrl}/teacher/dashboard?sync=success&imported=0`);
             return;
         }
 
@@ -148,25 +149,27 @@ export const handleCallback = async (req: Request, res: Response): Promise<void>
              ON CONFLICT (id) DO NOTHING`
         );
 
+        let insertedCount = 0;
         const insertFn = db.transaction(() => {
             for (const course of courses) {
                 if (!course.id || !course.name) continue;
-                insertClass.run(
+                const info = insertClass.run(
                     course.id,
                     course.name,
                     course.section ?? 'General',       // subject — section label or fallback
                     teacherId ?? 'unknown_teacher',
                     getUniqueJoinCode()                // satisfies UNIQUE NOT NULL join_code
                 );
+                if (info.changes > 0) insertedCount++;
             }
         });
 
         insertFn();
 
-        res.redirect(`/teacher/dashboard?sync=success&imported=${courses.length}`);
+        res.redirect(`${frontendUrl}/teacher/dashboard?sync=success&imported=${insertedCount}`);
     } catch (error) {
-        console.error('[Google Classroom Sync Error]', error);
-        res.redirect('/teacher/dashboard?sync=error');
+        console.error('[Google OAuth] Callback Error:', error);
+        res.redirect(`${frontendUrl}/teacher/dashboard?sync=error&reason=exception`);
     }
 };
 

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Calendar, Clock, Sparkles, BookOpen, ChevronRight } from 'lucide-react';
 import * as dataService from '../../services/dataService';
+import { API_BASE } from '../../config/api';
 
 export interface CalendarEvent {
     id: string;
@@ -27,7 +28,7 @@ export const ScheduleTracker: React.FC<ScheduleTrackerProps> = ({ userId, classN
             try {
                 // In a real scenario, this would use a proper API client.
                 // Assuming dataService has an apiGet method or we use fetch.
-                const response = await fetch('/api/calendar', {
+                const response = await fetch(`${API_BASE}/calendar`, {
                     headers: { 'x-user-id': userId, 'x-user-role': 'student' }
                 });
                 

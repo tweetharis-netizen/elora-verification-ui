@@ -6,6 +6,7 @@ import { ThreadContext } from '../Copilot/CopilotShared';
 import { useToast } from '../ui/Toast';
 import { LibraryMCQ } from '../ui/LibraryMCQ';
 import { ErrorRemediationModal } from './ErrorRemediationModal';
+import { API_BASE } from '../../config/api';
 
 export interface DeepFocusAssignmentViewProps {
   gameTitle: string;
@@ -129,7 +130,7 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
       try {
           let headers: Record<string, string> = { 'Content-Type': 'application/json' };
           try { headers = { ...getAuthHeaders(), 'Content-Type': 'application/json' }; } catch (e) {}
-          const res = await fetch(`/api/submissions/${submissionId}/submit`, {
+          const res = await fetch(`${API_BASE}/submissions/${submissionId}/submit`, {
               method: 'POST',
               headers,
           });
@@ -160,7 +161,7 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
       try {
           let headers: Record<string, string> = { 'Content-Type': 'application/json' };
           try { headers = { ...getAuthHeaders(), 'Content-Type': 'application/json' }; } catch (e) {}
-          const res = await fetch(`/api/submissions/${submissionId}/ai-check`, {
+          const res = await fetch(`${API_BASE}/submissions/${submissionId}/ai-check`, {
               method: 'POST',
               headers,
           });

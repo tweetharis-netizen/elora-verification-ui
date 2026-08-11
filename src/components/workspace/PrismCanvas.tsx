@@ -104,7 +104,7 @@ export function PrismCanvas({
     const fetchDoc = async () => {
       if (demoMode) return; // Skip fetch in demo mode
       try {
-        const res = await fetch(`/api/documents/${documentId}`);
+        const res = await fetch(`${API_BASE}/documents/${documentId}`);
         if (res.ok) {
           const doc: Document = await res.json();
           if (isMounted) {
@@ -133,7 +133,7 @@ export function PrismCanvas({
     const saveDoc = async () => {
       setSaveStatus('saving');
       try {
-        const res = await fetch(`/api/documents/${documentId}`, {
+        const res = await fetch(`${API_BASE}/documents/${documentId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ title, content }),

@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import posthog from 'posthog-js';
+import { API_BASE } from '../config/api';
 
 export function useAnalytics() {
     const { currentUser } = useAuth();
@@ -20,7 +21,7 @@ export function useAnalytics() {
         posthog.capture(eventName, metadata);
 
         // Non-blocking fire-and-forget fetch
-        fetch('/api/analytics/track', {
+        fetch(`${API_BASE}/analytics/track`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -42,7 +43,7 @@ export function useAnalytics() {
         if (!currentUser) return;
 
         // Non-blocking fire-and-forget fetch
-        fetch('/api/analytics/feedback', {
+        fetch(`${API_BASE}/analytics/feedback`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',

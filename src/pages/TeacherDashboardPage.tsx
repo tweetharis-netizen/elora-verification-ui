@@ -88,6 +88,7 @@ import { ClassroomBreadcrumb } from '../components/layout/ClassroomBreadcrumb';
 import { ClassSummaryCard } from '../components/ClassSummaryCard';
 import { PracticeGeneratorDrawer, type PracticeGeneratorForm } from '../components/PracticeGeneratorDrawer';
 import { FrictionAlerts } from '../components/teacher/FrictionAlerts';
+import { API_BASE } from '../config/api';
 // AssignmentStudio and TeacherTelemetryGrid are now integrated inline (de-bloated).
 const DevShortcut = () => {
     // DO NOT RENDER IN PRODUCTION
@@ -551,7 +552,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         const fetchMetrics = async () => {
             try {
                 const { data } = await supabase.auth.getSession();
-                const res = await fetch('/api/dashboard/teacher-metrics', {
+                const res = await fetch(`${API_BASE}/dashboard/teacher-metrics`, {
                     headers: { 'Authorization': `Bearer ${data.session?.access_token}` }
                 });
                 if (res.ok) {
@@ -2237,7 +2238,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                         <div className="flex items-center gap-3">
                                             {/* ── Google Classroom Sync ─────────────────────────────── */}
                                             <a
-                                                href={`/api/auth/google?teacherId=${encodeURIComponent(currentUser?.id ?? '')}`}
+                                                href={`${API_BASE}/auth/google?teacherId=${encodeURIComponent(currentUser?.id ?? '')}`}
                                                 className="flex items-center gap-2 px-4 py-2 bg-white border border-[#68507B]/20 text-[#2B1B38] rounded-xl hover:bg-[#F5EEFF] transition-all font-medium shadow-sm text-sm"
                                                 title="Import your active Google Classroom courses"
                                             >

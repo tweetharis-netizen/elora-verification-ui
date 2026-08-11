@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Plus, X, Pin, Clock, CalendarDays, Trash2, Edit2, Bookmark, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { EloraRole } from '@/config/navigation';
+import { API_BASE } from '../config/api';
 
 interface CalendarEvent {
   id: string;
@@ -55,7 +56,7 @@ export default function CalendarWorkspacePage({ role, embeddedInShell }: Calenda
 
   const fetchEvents = async () => {
     try {
-      const res = await fetch('/api/calendar', {
+      const res = await fetch(`${API_BASE}/calendar`, {
         headers: { 'Authorization': `Bearer ${getAuthToken()}` }
       });
       if (!res.ok) throw new Error('Failed to fetch events');
@@ -94,7 +95,7 @@ export default function CalendarWorkspacePage({ role, embeddedInShell }: Calenda
     setFormData({ title: '', eventType: 'personal' });
 
     try {
-      const res = await fetch('/api/calendar/create', {
+      const res = await fetch(`${API_BASE}/calendar/create`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -118,7 +119,7 @@ export default function CalendarWorkspacePage({ role, embeddedInShell }: Calenda
     }
 
     try {
-      const res = await fetch(`/api/calendar/update/${id}`, {
+      const res = await fetch(`${API_BASE}/calendar/update/${id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -128,7 +129,7 @@ export default function CalendarWorkspacePage({ role, embeddedInShell }: Calenda
       });
       if (!res.ok) {
         // Fallback to PATCH if PUT isn't supported gracefully
-        const resPatch = await fetch(`/api/calendar/${id}`, {
+        const resPatch = await fetch(`${API_BASE}/calendar/${id}`, {
           method: 'PATCH',
           headers: {
             'Content-Type': 'application/json',
@@ -149,7 +150,7 @@ export default function CalendarWorkspacePage({ role, embeddedInShell }: Calenda
     setActiveEvent(null);
 
     try {
-      const res = await fetch(`/api/calendar/delete/${id}`, {
+      const res = await fetch(`${API_BASE}/calendar/delete/${id}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${getAuthToken()}` }
       });

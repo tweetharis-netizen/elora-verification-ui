@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import { useDemoTelemetry } from '../../contexts/DemoTelemetryContext';
 import { useDemoState } from '../../contexts/DemoContext';
 import { AuthGateModal } from '../auth/AuthGateModal';
+import { API_BASE } from '../../config/api';
 
 const availableContexts: any[] = [];
 
@@ -271,7 +272,7 @@ export const CopilotInputBar: React.FC<{
             formData.append('document', file);
             formData.append('classId', classId);
 
-            const res = await fetch('/api/documents/upload', {
+            const res = await fetch(`${API_BASE}/documents/upload`, {
                 method: 'POST',
                 body: formData
             });

@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { BarChart, Bar, Cell } from 'recharts';
 import {
   CheckCircle2, Clock, Users, BookOpen, MessageSquare, BarChart3, Shield,
-  Sparkles, Menu, X, ChevronRight, Mail, GraduationCap, Heart
+  Sparkles, Menu, X, ChevronRight, ChevronDown, Mail, GraduationCap, Heart
 } from 'lucide-react';
 import { Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
 import Signup from './Signup';
@@ -447,7 +447,57 @@ const ProductUISection = () => {
   );
 };
 
-const SafetyTrustSection = () => {
+const FAQItem = ({ question, answer }: { question: string; answer: string }) => {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <div className="border-b border-white/10 last:border-0">
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="w-full py-5 flex items-center justify-between text-left gap-4 focus:outline-none"
+      >
+        <span className="font-medium text-lg text-white">{question}</span>
+        <motion.div
+          animate={{ rotate: isOpen ? 180 : 0 }}
+          transition={{ duration: 0.2 }}
+        >
+          <ChevronDown className="w-5 h-5 text-white/50" />
+        </motion.div>
+      </button>
+      <motion.div
+        initial={false}
+        animate={{ height: isOpen ? 'auto' : 0, opacity: isOpen ? 1 : 0 }}
+        transition={{ duration: 0.3, ease: 'easeInOut' }}
+        className="overflow-hidden"
+      >
+        <div className="pb-5 text-white/80 leading-relaxed text-sm md:text-base">
+          {answer}
+        </div>
+      </motion.div>
+    </div>
+  );
+};
+
+const FAQSection = () => {
+  const faqs = [
+    {
+      question: "Is my data shared or used to train public models?",
+      answer: "No. Elora is built with strict privacy controls. Student, teacher, and parent spaces are entirely role-scoped, meaning data is never shared across different conversations. We do not use your sensitive content to train public AI models."
+    },
+    {
+      question: "Can Elora predict my grades or exam scores?",
+      answer: "Elora focuses on providing high-quality feedback, guidance, and learning support. To maintain academic integrity, Elora is explicitly programmed not to predict grades or exam scores."
+    },
+    {
+      question: "How does Elora adapt to my learning style?",
+      answer: "Elora uses bounded signals from your feedback to adjust its teaching methods—such as the length and complexity of its explanations—without compromising your privacy or data security."
+    },
+    {
+      question: "How does Elora handle sensitive student information?",
+      answer: "All interactions are safely sandboxed. Elora's guardrails ensure that student data is strictly siloed and protected against unauthorized access, maintaining complete confidentiality."
+    }
+  ];
+
   return (
     <section className="bg-elora-300 text-white py-14 border-y border-white/10 relative">
       <div className="max-w-[1400px] mx-auto px-6">
@@ -457,16 +507,15 @@ const SafetyTrustSection = () => {
           viewport={{ once: true, margin: "-100px" }}
           className="rounded-3xl border border-white/10 bg-white/5 p-8 md:p-10"
         >
-          <p className="text-accent-yellow text-xs font-bold uppercase tracking-widest mb-4">Safety and Trust</p>
-          <h3 className="text-2xl md:text-3xl font-sans font-medium tracking-tight mb-6">
-            Guardrails first, improvement by feedback.
+          <p className="text-accent-yellow text-xs font-bold uppercase tracking-widest mb-4">Frequently Asked Questions</p>
+          <h3 className="text-2xl md:text-3xl font-sans font-medium tracking-tight mb-8">
+            Safety and Trust
           </h3>
-          <ul className="space-y-3 text-white/80 text-sm md:text-base">
-            <li>Elora never predicts grades or exam scores.</li>
-            <li>Teacher, student, and parent spaces are role-scoped; Elora does not share one student&apos;s data in another conversation.</li>
-            <li>Your feedback helps Elora adjust how it explains and how long it responds.</li>
-            <li>Adaptation uses bounded signals and does not train on sensitive content in uncontrolled ways.</li>
-          </ul>
+          <div className="flex flex-col">
+            {faqs.map((faq, idx) => (
+              <FAQItem key={idx} question={faq.question} answer={faq.answer} />
+            ))}
+          </div>
         </motion.div>
       </div>
     </section>
@@ -775,7 +824,7 @@ const Home = () => {
         <Hero />
         <PerspectivesSection />
         <ProductUISection />
-        <SafetyTrustSection />
+        <FAQSection />
         <PilotProgramSection />
         <FounderSection />
         <FinalCTA />

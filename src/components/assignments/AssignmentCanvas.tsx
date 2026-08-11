@@ -9,6 +9,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { LibraryMCQ } from '../ui/LibraryMCQ';
 import { useArtifact } from '../Copilot/CopilotShared';
 import { InteractiveCanvas } from '../Copilot/InteractiveCanvas';
+import { API_BASE } from '../../config/api';
 
 interface AssignmentCanvasProps {
     intent: string;
@@ -71,7 +72,7 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     const submitFeedback = async (score: number) => {
         setFeedbackGiven(score);
         try {
-            await fetch('/api/ml/feedback', {
+            await fetch(`${API_BASE}/ml/feedback`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

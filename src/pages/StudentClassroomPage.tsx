@@ -16,6 +16,7 @@ import {
     GradesTab
 } from '../components/classroom/ClassroomComponents';
 import { ClassroomBreadcrumb } from '../components/layout/ClassroomBreadcrumb';
+import { API_BASE } from '../config/api';
 
 type ClassroomTab = 'stream' | 'classwork' | 'people' | 'grades';
 const VALID_TABS: ClassroomTab[] = ['stream', 'classwork', 'people', 'grades'];
@@ -83,7 +84,7 @@ export default function StudentClassroomPage() {
                 // 2. Fetch from backend API /api/classes/:id if not found in localStorage
                 if (!fetchedClass && effectiveId) {
                     try {
-                        const res = await fetch(`/api/classes/${effectiveId}`);
+                        const res = await fetch(`${API_BASE}/classes/${effectiveId}`);
                         if (res.ok) {
                             const resData = await res.json();
                             fetchedClass = resData.data || resData;
@@ -144,7 +145,7 @@ export default function StudentClassroomPage() {
                 setPeople(classroomMockData.people);
 
                 try {
-                    const res = await fetch(`/api/assignments?role=student`);
+                    const res = await fetch(`${API_BASE}/assignments?role=student`);
                     if (res.ok) {
                         const json = await res.json();
                         const rawData = json.data || json;

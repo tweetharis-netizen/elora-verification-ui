@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X, CheckCircle2, AlertTriangle, XCircle, Loader2 } from 'lucide-react';
 import { getSubmissionDetail, getAuthHeaders } from '../../services/dataService';
+import { API_BASE } from '../../config/api';
 
 interface SubmissionReviewModalProps {
     isOpen: boolean;
@@ -77,7 +78,7 @@ export function SubmissionReviewModal({ isOpen, onClose, assignmentId, studentId
             let headers: Record<string, string> = { 'Content-Type': 'application/json' };
             try { headers = { ...getAuthHeaders(), 'Content-Type': 'application/json' }; } catch (e) {}
 
-            const res = await fetch(`/api/submissions/${submissionId}/grade`, {
+            const res = await fetch(`${API_BASE}/submissions/${submissionId}/grade`, {
                 method: 'POST',
                 headers,
                 body: JSON.stringify({

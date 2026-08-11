@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useTeacherClasses } from '../../hooks/useTeacherClasses';
+import { API_BASE } from '../../config/api';
 
 interface AssignmentStudioProps {
     classes?: { id: string; name: string }[];
@@ -25,7 +26,7 @@ export const AssignmentStudio: React.FC<AssignmentStudioProps> = ({ classes: pro
         if (!topic || !classId) return;
         setIsGenerating(true);
         try {
-            const res = await fetch('/api/quests/generate', {
+            const res = await fetch(`${API_BASE}/quests/generate`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ topic, classId, gradeLevel: 'High School' })

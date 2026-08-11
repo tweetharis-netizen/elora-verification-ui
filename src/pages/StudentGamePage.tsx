@@ -6,6 +6,7 @@ import { ErrorRemediationModal } from '../components/assignments/ErrorRemediatio
 import toast from 'react-hot-toast';
 import { Trophy, Flame, Star, ArrowRight, RotateCcw } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
+import { API_BASE } from '../config/api';
 
 export default function StudentGamePage() {
     const navigate = useNavigate();
@@ -56,7 +57,7 @@ export default function StudentGamePage() {
                 
                 const dbId = searchParams.get('assignmentId') || id;
                 if (dbId) {
-                    const res = await fetch(`/api/assignments/${dbId}`);
+                    const res = await fetch(`${API_BASE}/assignments/${dbId}`);
                     if (!res.ok) throw new Error('Failed to load assignment');
                     const jsonResponse = await res.json();
                     const json = jsonResponse.data || jsonResponse;

@@ -93,6 +93,7 @@ import { ScheduleTracker } from '../components/dashboard/ScheduleTracker';
 import { FocusRunway } from '../components/quests/FocusRunway';
 import { PrismCanvas } from '../components/workspace/PrismCanvas';
 import { SelfReferentialMasteryCard } from '../components/dashboard/SelfReferentialMasteryCard';
+import { API_BASE } from '../config/api';
 
 
 
@@ -269,7 +270,7 @@ export default function StudentDashboardPage({
         if (isCreatingDocument) return;
         setIsCreatingDocument(true);
         try {
-            const res = await fetch('/api/documents', {
+            const res = await fetch(`${API_BASE}/documents`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ title: 'Untitled Document', content: '' }),

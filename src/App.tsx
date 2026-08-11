@@ -543,9 +543,12 @@ const FAQSection = () => {
         setFormEmail('');
         setFormQuestion('');
       } else {
+        const errJson = await res.json().catch(() => ({}));
+        console.error('[FAQ Form Error]', res.status, errJson);
         setFormStatus('error');
       }
-    } catch {
+    } catch (err) {
+      console.error('[FAQ Form Exception]', err);
       setFormStatus('error');
     }
   };

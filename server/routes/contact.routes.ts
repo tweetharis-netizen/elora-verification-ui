@@ -1,4 +1,4 @@
-﻿import { Router, Request, Response } from 'express';
+import { Router, Request, Response } from 'express';
 import { sendEmail } from '../utils/mailer.js';
 
 const router = Router();
@@ -19,6 +19,9 @@ router.post('/faq-question', async (req: Request, res: Response): Promise<void> 
     res.status(400).json({ error: 'A question of at least 5 characters is required.' });
     return;
   }
+
+  // Always log the submitted question to server logs so no question is ever lost
+  console.log(`[FAQ Question Received] From: ${email} | Question: ${question.trim()}`);
 
   try {
     await sendEmail({
@@ -41,12 +44,12 @@ router.post('/faq-question', async (req: Request, res: Response): Promise<void> 
         </div>
       `,
     });
-
-    res.json({ ok: true });
-  } catch (err) {
-    console.error('[contact/faq-question] Failed to send email:', err);
-    res.status(500).json({ error: 'Failed to send your question. Please try again shortly.' });
+  } catch (err: any) {
+    console.error('[contact/faq-question] Failed to send email (check SMTP env vars):', err?.message || err);
+    // Don't fail the user request if email fails — question is saved to logs
   }
+
+  res.json({ ok: true });
 });
 
 export default router;

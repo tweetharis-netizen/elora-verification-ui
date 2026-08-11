@@ -447,21 +447,39 @@ const ProductUISection = () => {
   );
 };
 
-const FAQItem = ({ question, answer }: { question: string; answer: string }) => {
+const FAQItem = ({ question, answer, index }: { question: string; answer: string; index: number }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const accentColors = ['text-accent-orange', 'text-accent-green', 'text-accent-pink', 'text-[#DDB76A]', 'text-accent-orange', 'text-accent-green'];
+  const accentBgs = ['bg-accent-orange/20', 'bg-accent-green/20', 'bg-accent-pink/20', 'bg-[#DDB76A]/20', 'bg-accent-orange/20', 'bg-accent-green/20'];
+  const accentBorders = ['border-accent-orange/20', 'border-accent-green/20', 'border-accent-pink/20', 'border-[#DDB76A]/20', 'border-accent-orange/20', 'border-accent-green/20'];
+  const color = accentColors[index % accentColors.length];
+  const bg = accentBgs[index % accentBgs.length];
+  const border = accentBorders[index % accentBorders.length];
 
   return (
-    <div className="border-b border-white/10 last:border-0">
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: '-60px' }}
+      transition={{ duration: 0.4, delay: index * 0.08 }}
+      className={`group rounded-2xl border ${isOpen ? 'border-white/20 bg-white/10' : 'border-white/10 bg-white/5'} transition-all duration-300 overflow-hidden hover:bg-white/10 hover:border-white/20`}
+    >
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full py-5 flex items-center justify-between text-left gap-4 focus:outline-none"
+        className="w-full p-6 flex items-start justify-between text-left gap-4 focus:outline-none"
       >
-        <span className="font-medium text-lg text-white">{question}</span>
+        <div className="flex items-start gap-4">
+          <div className={`w-7 h-7 ${bg} ${color} rounded-lg flex items-center justify-center border ${border} shrink-0 mt-0.5 group-hover:scale-110 transition-transform`}>
+            <span className="text-xs font-bold">{String(index + 1).padStart(2, '0')}</span>
+          </div>
+          <span className={`font-medium text-base md:text-lg ${isOpen ? 'text-white' : 'text-white/90'} transition-colors`}>{question}</span>
+        </div>
         <motion.div
-          animate={{ rotate: isOpen ? 180 : 0 }}
+          animate={{ rotate: isOpen ? 45 : 0 }}
           transition={{ duration: 0.2 }}
+          className={`w-6 h-6 rounded-full ${isOpen ? 'bg-white/20' : 'bg-white/10'} flex items-center justify-center shrink-0 mt-0.5 transition-colors`}
         >
-          <ChevronDown className="w-5 h-5 text-white/50" />
+          <span className="text-white text-sm leading-none">+</span>
         </motion.div>
       </button>
       <motion.div
@@ -470,57 +488,163 @@ const FAQItem = ({ question, answer }: { question: string; answer: string }) => 
         transition={{ duration: 0.3, ease: 'easeInOut' }}
         className="overflow-hidden"
       >
-        <div className="pb-5 text-white/80 leading-relaxed text-sm md:text-base">
+        <div className="px-6 pb-6 pl-[4.25rem] text-white/70 leading-relaxed text-sm md:text-base">
           {answer}
         </div>
       </motion.div>
-    </div>
+    </motion.div>
   );
 };
 
 const FAQSection = () => {
   const faqs = [
     {
-      question: "Is my data shared or used to train public models?",
-      answer: "No. Elora is built with strict privacy controls. Student, teacher, and parent spaces are entirely role-scoped, meaning data is never shared across different conversations. We do not use your sensitive content to train public AI models."
+      question: "Is my data shared or used to train public AI models?",
+      answer: "No. Elora is built with strict privacy controls. Student, teacher, and parent spaces are entirely role-scoped — data is never shared across different conversations or users. We do not use your sensitive content to train public AI models."
     },
     {
       question: "Can Elora predict my grades or exam scores?",
-      answer: "Elora focuses on providing high-quality feedback, guidance, and learning support. To maintain academic integrity, Elora is explicitly programmed not to predict grades or exam scores."
+      answer: "Elora focuses on high-quality feedback, guidance, and learning support. To maintain academic integrity, Elora is explicitly programmed not to predict grades or exam scores."
     },
     {
-      question: "How does Elora adapt to my learning style?",
-      answer: "Elora uses bounded signals from your feedback to adjust its teaching methods—such as the length and complexity of its explanations—without compromising your privacy or data security."
+      question: "How does Elora adapt to each student's learning style?",
+      answer: "Elora uses bounded feedback signals — like how you respond to explanations and how long you engage — to adjust the style and depth of its responses. This adaptation never compromises your privacy or data security."
     },
     {
-      question: "How does Elora handle sensitive student information?",
-      answer: "All interactions are safely sandboxed. Elora's guardrails ensure that student data is strictly siloed and protected against unauthorized access, maintaining complete confidentiality."
+      question: "Who can see student conversations with Elora?",
+      answer: "Only the student and authorised staff within that school account can access conversation summaries. Parents and teachers see structured insights, not raw chat logs, and no data crosses between school accounts."
+    },
+    {
+      question: "Is Elora suitable for primary school students?",
+      answer: "Yes. Elora's language models are tuned to adjust complexity based on the assigned year level, and all guardrails apply uniformly regardless of age group."
+    },
+    {
+      question: "How do I get my school started on Elora?",
+      answer: "Join the pilot programme by entering your email in the section below. Our team will reach out within two business days to walk you through onboarding, integrations, and pricing."
     }
   ];
 
+  const [formEmail, setFormEmail] = useState('');
+  const [formQuestion, setFormQuestion] = useState('');
+  const [formStatus, setFormStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+
+  const handleFormSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formEmail.trim() || !formQuestion.trim() || formStatus === 'sending') return;
+    setFormStatus('sending');
+    try {
+      const res = await fetch(`${API_BASE}/contact/faq-question`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: formEmail.trim(), question: formQuestion.trim() }),
+      });
+      if (res.ok) {
+        setFormStatus('sent');
+        setFormEmail('');
+        setFormQuestion('');
+      } else {
+        setFormStatus('error');
+      }
+    } catch {
+      setFormStatus('error');
+    }
+  };
+
   return (
-    <section className="bg-elora-300 text-white py-14 border-y border-white/10 relative">
-      <div className="max-w-[1400px] mx-auto px-6">
-        <motion.div 
-          initial={{ opacity: 0, y: 40 }}
+    <section className="bg-elora-400 text-white py-32 border-b border-white/10 relative overflow-hidden">
+      <div className="absolute inset-0 bg-grid pointer-events-none opacity-30" />
+      <div className="max-w-[1400px] mx-auto px-6 relative z-10">
+
+        {/* Header */}
+        <div className="text-center max-w-3xl mx-auto mb-20">
+          <p className="text-[#DDB76A] text-xs font-bold uppercase tracking-widest mb-4">Got questions?</p>
+          <h2 className="text-4xl md:text-5xl font-sans font-medium mb-6 tracking-tight">
+            Frequently <span className="font-serif italic text-accent-pink">asked.</span>
+          </h2>
+          <p className="text-white/70 text-lg leading-relaxed">
+            Everything you need to know about Elora — safety, privacy, and getting started.
+          </p>
+        </div>
+
+        {/* FAQ Grid */}
+        <div className="grid md:grid-cols-2 gap-4 mb-20">
+          {faqs.map((faq, i) => (
+            <FAQItem key={i} question={faq.question} answer={faq.answer} index={i} />
+          ))}
+        </div>
+
+        {/* Ask a Question form */}
+        <motion.div
+          initial={{ opacity: 0, y: 30 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-100px" }}
-          className="rounded-3xl border border-white/10 bg-white/5 p-8 md:p-10"
+          viewport={{ once: true, margin: '-80px' }}
+          className="max-w-2xl mx-auto rounded-3xl border border-white/10 bg-white/5 p-8 md:p-10"
         >
-          <p className="text-accent-yellow text-xs font-bold uppercase tracking-widest mb-4">Frequently Asked Questions</p>
-          <h3 className="text-2xl md:text-3xl font-sans font-medium tracking-tight mb-8">
-            Safety and Trust
-          </h3>
-          <div className="flex flex-col">
-            {faqs.map((faq, idx) => (
-              <FAQItem key={idx} question={faq.question} answer={faq.answer} />
-            ))}
+          <div className="flex items-center gap-3 mb-2">
+            <div className="w-8 h-8 bg-accent-pink/20 text-accent-pink rounded-xl flex items-center justify-center border border-accent-pink/20">
+              <Mail className="w-4 h-4" />
+            </div>
+            <p className="text-[#DDB76A] text-xs font-bold uppercase tracking-widest">Still curious?</p>
           </div>
+          <h3 className="text-2xl font-sans font-medium tracking-tight mb-2">Ask us anything</h3>
+          <p className="text-white/60 text-sm mb-8">Drop your question below and we'll get back to you directly.</p>
+
+          {formStatus === 'sent' ? (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="text-center py-8"
+            >
+              <div className="w-12 h-12 bg-accent-green/20 text-accent-green rounded-full flex items-center justify-center border border-accent-green/20 mx-auto mb-4">
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
+              <p className="font-medium text-white mb-1">Question sent!</p>
+              <p className="text-white/60 text-sm">We'll reply to your email within 1–2 business days.</p>
+            </motion.div>
+          ) : (
+            <form onSubmit={handleFormSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-white/50 uppercase tracking-wider mb-2">Your email</label>
+                <input
+                  type="email"
+                  required
+                  value={formEmail}
+                  onChange={e => setFormEmail(e.target.value)}
+                  placeholder="you@school.edu"
+                  className="w-full bg-white/10 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-white/30 focus:bg-white/15 transition-all text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-white/50 uppercase tracking-wider mb-2">Your question</label>
+                <textarea
+                  required
+                  rows={4}
+                  value={formQuestion}
+                  onChange={e => setFormQuestion(e.target.value)}
+                  placeholder="What would you like to know about Elora?"
+                  className="w-full bg-white/10 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-white/30 focus:bg-white/15 transition-all text-sm resize-none"
+                />
+              </div>
+              {formStatus === 'error' && (
+                <p className="text-accent-pink text-xs">Something went wrong — please try again.</p>
+              )}
+              <button
+                type="submit"
+                disabled={formStatus === 'sending'}
+                className="w-full bg-white text-elora-400 py-3 rounded-xl font-medium hover:bg-white/90 transition-all hover:-translate-y-0.5 shadow-md hover:shadow-lg disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {formStatus === 'sending' ? 'Sending…' : 'Send question →'}
+              </button>
+            </form>
+          )}
         </motion.div>
+
       </div>
     </section>
   );
 };
+
+
 
 // ─── 5) Pilot ─────────────────────────────────────────────────────────────────
 

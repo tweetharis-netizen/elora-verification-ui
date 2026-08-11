@@ -21,8 +21,13 @@ export function getApiBaseUrl(): string {
     if (hostname === 'localhost' || hostname === '127.0.0.1') {
       return '/api';
     }
-    // Directly hosted on the Render backend domain
-    if (hostname === 'elora-shbe.onrender.com' || hostname.endsWith('.onrender.com')) {
+    // Directly hosted on Render / custom domains (e.g. e-lora.dev, elora-shbe.onrender.com)
+    if (
+      hostname === 'elora-shbe.onrender.com' ||
+      hostname.endsWith('.onrender.com') ||
+      hostname === 'e-lora.dev' ||
+      hostname === 'www.e-lora.dev'
+    ) {
       return '/api';
     }
   }

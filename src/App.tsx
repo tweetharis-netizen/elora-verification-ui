@@ -30,6 +30,7 @@ import TeacherShellLayout from './components/layout/TeacherShellLayout';
 import OurStoryPage from './pages/OurStoryPage';
 import TermsPage from './pages/TermsPage';
 import PrivacyPage from './pages/PrivacyPage';
+import CopyrightPage from './pages/CopyrightPage';
 import VerifyPage from './pages/VerifyPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import { API_BASE } from './services/dataService';
@@ -905,6 +906,7 @@ export const Footer = () => {
         <div className="flex items-center gap-6">
           <Link to="/privacy" className="hover:text-white transition-colors">Privacy Policy</Link>
           <Link to="/terms" className="hover:text-white transition-colors">Terms of Service</Link>
+          <Link to="/copyright" className="hover:text-white transition-colors">Copyright</Link>
           <p>© 2026 Elora. All rights reserved.</p>
         </div>
       </div>
@@ -968,6 +970,7 @@ export default function App() {
           <Route path="/our-story" element={<OurStoryPage />} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/copyright" element={<CopyrightPage />} />
                     <Route
             path="/demo/*"
             element={

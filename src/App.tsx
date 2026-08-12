@@ -4,7 +4,8 @@ import { motion } from 'framer-motion';
 import { BarChart, Bar, Cell } from 'recharts';
 import {
   CheckCircle2, Clock, Users, BookOpen, MessageSquare, BarChart3, Shield,
-  Sparkles, Menu, X, ChevronRight, ChevronDown, Mail, GraduationCap, Heart
+  Sparkles, Menu, X, ChevronRight, ChevronDown, Mail, GraduationCap, Heart,
+  Copy, ExternalLink, Check
 } from 'lucide-react';
 import { Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
 import Signup from './Signup';
@@ -497,6 +498,14 @@ const FAQItem = ({ question, answer, index }: { question: string; answer: string
 };
 
 const FAQSection = () => {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyEmail = () => {
+    navigator.clipboard.writeText('tweetharis@gmail.com');
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
+  };
+
   const faqs = [
     {
       question: "Is my data shared or used to train public AI models?",
@@ -560,15 +569,48 @@ const FAQSection = () => {
           <p className="text-[#DDB76A] text-xs font-bold uppercase tracking-widest mb-2">Still curious?</p>
           <h3 className="text-2xl md:text-3xl font-sans font-medium tracking-tight mb-4 text-white">Have a question not answered here?</h3>
           <p className="text-white/70 text-sm md:text-base max-w-md mx-auto mb-8 leading-relaxed">
-            Send us a direct email and our team will get back to you within 24 hours.
+            Reach out directly and our team will get back to you within 24 hours.
           </p>
-          <a
-            href="mailto:tweetharis@gmail.com?subject=Question%20about%20Elora"
-            className="inline-flex items-center justify-center gap-2.5 bg-white text-elora-400 px-8 py-3.5 rounded-xl font-semibold text-sm md:text-base transition-all hover:bg-white/90 hover:-translate-y-0.5 shadow-lg hover:shadow-xl"
-          >
-            <span>Email Us Directly</span>
-            <ChevronRight className="w-4 h-4 shrink-0" />
-          </a>
+
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 mb-6">
+            <a
+              href="https://mail.google.com/mail/?view=cm&fs=1&to=tweetharis@gmail.com&su=Question%20about%20Elora"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 bg-white text-elora-400 px-6 py-3.5 rounded-xl font-semibold text-sm transition-all hover:bg-white/90 hover:-translate-y-0.5 shadow-lg hover:shadow-xl"
+            >
+              <span>Open in Gmail Web</span>
+              <ExternalLink className="w-4 h-4 shrink-0" />
+            </a>
+
+            <a
+              href="mailto:tweetharis@gmail.com?subject=Question%20about%20Elora"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white/10 text-white px-6 py-3.5 rounded-xl font-medium text-sm border border-white/10 hover:bg-white/20 transition-all hover:-translate-y-0.5"
+            >
+              <span>Default App (Outlook / Mail)</span>
+              <ChevronRight className="w-4 h-4 shrink-0" />
+            </a>
+          </div>
+
+          <div className="pt-4 border-t border-white/10 flex items-center justify-center gap-2 text-xs text-white/60">
+            <span>Direct address: <strong className="text-white font-mono">tweetharis@gmail.com</strong></span>
+            <button
+              onClick={handleCopyEmail}
+              className="inline-flex items-center gap-1 bg-white/10 hover:bg-white/20 text-white px-2.5 py-1 rounded-md transition-colors text-[11px] font-medium"
+            >
+              {copied ? (
+                <>
+                  <Check className="w-3 h-3 text-accent-green" />
+                  <span className="text-accent-green">Copied!</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3 h-3 text-white/70" />
+                  <span>Copy</span>
+                </>
+              )}
+            </button>
+          </div>
         </motion.div>
 
       </div>

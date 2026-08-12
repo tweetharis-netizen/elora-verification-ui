@@ -524,35 +524,6 @@ const FAQSection = () => {
     }
   ];
 
-  const [formEmail, setFormEmail] = useState('');
-  const [formQuestion, setFormQuestion] = useState('');
-  const [formStatus, setFormStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
-
-  const handleFormSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formEmail.trim() || !formQuestion.trim() || formStatus === 'sending') return;
-    setFormStatus('sending');
-    try {
-      const res = await fetch(`${API_BASE}/contact/faq-question`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: formEmail.trim(), question: formQuestion.trim() }),
-      });
-      if (res.ok) {
-        setFormStatus('sent');
-        setFormEmail('');
-        setFormQuestion('');
-      } else {
-        const errJson = await res.json().catch(() => ({}));
-        console.error('[FAQ Form Error]', res.status, errJson);
-        setFormStatus('error');
-      }
-    } catch (err) {
-      console.error('[FAQ Form Exception]', err);
-      setFormStatus('error');
-    }
-  };
-
   return (
     <section className="bg-elora-400 text-white py-32 border-b border-white/10 relative overflow-hidden">
       <div className="absolute inset-0 bg-grid pointer-events-none opacity-30" />
@@ -576,70 +547,28 @@ const FAQSection = () => {
           ))}
         </div>
 
-        {/* Ask a Question form */}
+        {/* Direct Email CTA */}
         <motion.div
           initial={{ opacity: 0, y: 30 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: '-80px' }}
-          className="max-w-2xl mx-auto rounded-3xl border border-white/10 bg-white/5 p-8 md:p-10"
+          className="max-w-2xl mx-auto rounded-3xl border border-white/10 bg-white/5 p-8 md:p-10 text-center relative overflow-hidden group hover:border-white/20 transition-all duration-300 shadow-xl"
         >
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-8 h-8 bg-accent-pink/20 text-accent-pink rounded-xl flex items-center justify-center border border-accent-pink/20">
-              <Mail className="w-4 h-4" />
-            </div>
-            <p className="text-[#DDB76A] text-xs font-bold uppercase tracking-widest">Still curious?</p>
+          <div className="w-12 h-12 bg-accent-pink/20 text-accent-pink rounded-2xl flex items-center justify-center border border-accent-pink/20 mx-auto mb-6 group-hover:scale-110 transition-transform">
+            <Mail className="w-6 h-6" />
           </div>
-          <h3 className="text-2xl font-sans font-medium tracking-tight mb-2">Ask us anything</h3>
-          <p className="text-white/60 text-sm mb-8">Drop your question below and we'll get back to you directly.</p>
-
-          {formStatus === 'sent' ? (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="text-center py-8"
-            >
-              <div className="w-12 h-12 bg-accent-green/20 text-accent-green rounded-full flex items-center justify-center border border-accent-green/20 mx-auto mb-4">
-                <CheckCircle2 className="w-6 h-6" />
-              </div>
-              <p className="font-medium text-white mb-1">Question sent!</p>
-              <p className="text-white/60 text-sm">We'll reply to your email within 1–2 business days.</p>
-            </motion.div>
-          ) : (
-            <form onSubmit={handleFormSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-white/50 uppercase tracking-wider mb-2">Your email</label>
-                <input
-                  type="email"
-                  required
-                  value={formEmail}
-                  onChange={e => setFormEmail(e.target.value)}
-                  placeholder="you@school.edu"
-                  className="w-full bg-white/10 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-white/30 focus:bg-white/15 transition-all text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-white/50 uppercase tracking-wider mb-2">Your question</label>
-                <textarea
-                  required
-                  rows={4}
-                  value={formQuestion}
-                  onChange={e => setFormQuestion(e.target.value)}
-                  placeholder="What would you like to know about Elora?"
-                  className="w-full bg-white/10 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-white/30 focus:bg-white/15 transition-all text-sm resize-none"
-                />
-              </div>
-              {formStatus === 'error' && (
-                <p className="text-accent-pink text-xs">Something went wrong — please try again.</p>
-              )}
-              <button
-                type="submit"
-                disabled={formStatus === 'sending'}
-                className="w-full bg-white text-elora-400 py-3 rounded-xl font-medium hover:bg-white/90 transition-all hover:-translate-y-0.5 shadow-md hover:shadow-lg disabled:opacity-60 disabled:cursor-not-allowed"
-              >
-                {formStatus === 'sending' ? 'Sending…' : 'Send question →'}
-              </button>
-            </form>
-          )}
+          <p className="text-[#DDB76A] text-xs font-bold uppercase tracking-widest mb-2">Still curious?</p>
+          <h3 className="text-2xl md:text-3xl font-sans font-medium tracking-tight mb-4 text-white">Have a question not answered here?</h3>
+          <p className="text-white/70 text-sm md:text-base max-w-md mx-auto mb-8 leading-relaxed">
+            Send us a direct email and our team will get back to you within 24 hours.
+          </p>
+          <a
+            href="mailto:tweetharis@gmail.com?subject=Question%20about%20Elora"
+            className="inline-flex items-center justify-center gap-2.5 bg-white text-elora-400 px-8 py-3.5 rounded-xl font-semibold text-sm md:text-base transition-all hover:bg-white/90 hover:-translate-y-0.5 shadow-lg hover:shadow-xl"
+          >
+            <span>Email Us Directly</span>
+            <ChevronRight className="w-4 h-4 shrink-0" />
+          </a>
         </motion.div>
 
       </div>

@@ -1,10 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0ea5a4" />
-      <stop offset="100%" stop-color="#0f766e" />
+    <linearGradient id="elora-fav-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2f1c48" />
+      <stop offset="100%" stop-color="#1b112c" />
     </linearGradient>
   </defs>
-  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#g)" />
-  <path d="M20 18h8l6 13 6-13h8L38 46h-8L20 18z" fill="#ffffff" />
+  <!-- Background squircle container matching Elora brand -->
+  <rect width="500" height="500" rx="110" fill="url(#elora-fav-bg)" />
+
+  <!-- Elora 3D Isometric Cube Logo -->
+  <g transform="translate(250, 250) scale(0.82) translate(-250, -250)" fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Outer hexagon -->
+    <path d="M250 50L423.205 150V350L250 450L76.7949 350V150L250 50Z" />
+    <!-- Outer to inner top connector -->
+    <path d="M250 50V180" />
+    <!-- Outer to inner top-left connector -->
+    <path d="M76.7949 150L190 215" />
+    <!-- Outer to inner top-right connector -->
+    <path d="M423.205 150L310 215" />
+    <!-- Inner cube outline -->
+    <path d="M190 215V285L250 320L310 285V215L250 180L190 215Z" />
+    <!-- Inner cube inner ribs -->
+    <path d="M190 215L250 250L310 215" />
+    <path d="M250 250V320" />
+    <!-- Outer to inner bottom-left connector -->
+    <path d="M190 285L76.7949 350" />
+    <!-- Outer to inner bottom-right connector -->
+    <path d="M310 285L423.205 350" />
+    <!-- Outer to inner bottom connector -->
+    <path d="M250 320V450" />
+  </g>
 </svg>

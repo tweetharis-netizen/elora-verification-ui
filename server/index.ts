@@ -41,6 +41,7 @@ import chatsRoutes from './routes/chats.routes.js';
 
 import eloraRoutes from './routes/elora.routes.js';
 import mcpRoutes from './routes/mcp.routes.js';
+import mcpStatusRoutes from './routes/mcpStatus.routes.js';
 import geminiRoutes from './routes/geminiRoutes.js';
 import remediationRoutes from './routes/remediation.routes.js';
 import authRoutes from './routes/auth.routes.js';
@@ -142,6 +143,11 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 // ── Request ID Generator ──────────────────────────────────────────────────────
 app.use(generateRequestId);
 
+// ── Device Context Middleware ─────────────────────────────────────────────────
+// Extracts timezone, device type, and geolocation hints from request headers/UA
+import { deviceContextMiddleware } from './middleware/deviceContext.js';
+app.use(deviceContextMiddleware);
+
 // ── Global Rate Limiter ───────────────────────────────────────────────────────
 app.use(globalRateLimiter);
 
@@ -157,6 +163,7 @@ app.use('/api/parent', parentsRoutes);
 app.use('/api/ai', aiRateLimiter, aiRoutes);
 app.use('/api/llm', aiRateLimiter, llmRoutes);
 app.use('/api/mcp', mcpRoutes);
+app.use('/api/internal/mcp', mcpStatusRoutes);
 app.use('/api/copilot', copilotFeedbackRoutes);
 app.use('/api/internal/copilot', copilotInsightsRoutes);
 app.use('/api/ml/feedback', mlFeedbackRoutes);
@@ -232,6 +239,10 @@ app.get('*', (req, res) => {
 // ── Background AI Initialization (Non-blocking for Render port binding) ──────
 // Initialize MiniLM Semantic Router (~90MB RAM) while relying on Regex for Privacy Firewall to stay under 512MB RAM.
 semanticRouter.init().catch(err => console.error('Semantic Router init skipped:', err));
+
+// Initialize MCP Memory Bridge health tracking
+import { initializeMemoryBridge } from './lib/mcpMemoryBridge.js';
+initializeMemoryBridge();
 
 app.listen(PORT, HOST, () => {
     console.log(`[ELORA SERVER] Actively listening on http://${HOST}:${PORT}`);

@@ -1,4 +1,13 @@
 import { getKnowledgeGraph, addEntityObservation } from '../services/memoryStore.js';
+import {
+    initializeHealthState,
+    executeWithRetry,
+    recordSuccess,
+    recordFailure,
+    getConnectionStatus,
+} from './mcpConnectionManager.js';
+
+const CONNECTION_ID = 'memory-bridge-mcp';
 
 export const memoryTools = [
   {
@@ -48,26 +57,65 @@ export const memoryTools = [
   },
 ];
 
+/**
+ * Initialize memory bridge with health tracking
+ */
+export function initializeMemoryBridge(): void {
+  initializeHealthState(CONNECTION_ID);
+}
+
 export async function handleMemoryToolCall(functionName: string, argsStr: string, defaultUserId?: string): Promise<string> {
-  let args: any = {};
-  try {
-    args = JSON.parse(argsStr);
-  } catch (e) {
-    console.error('[mcpMemoryBridge] Error parsing tool args', e);
-    return 'Error: Invalid arguments';
-  }
+  // Execute with retry logic for robustness
+  return executeWithRetry(
+    CONNECTION_ID,
+    async () => {
+      let args: any = {};
+      try {
+        args = JSON.parse(argsStr);
+      } catch (e) {
+        console.error('[mcpMemoryBridge] Error parsing tool args', e);
+        recordFailure(CONNECTION_ID, e instanceof Error ? e : new Error(String(e)));
+        return 'Error: Invalid arguments';
+      }
 
-  const userId = args.userId || defaultUserId;
+      const userId = args.userId || defaultUserId;
 
-  if (functionName === 'read_knowledge_graph') {
-    const graph = await getKnowledgeGraph(userId);
-    return graph ? graph : 'No observations found.';
-  }
+      if (functionName === 'read_knowledge_graph') {
+        try {
+          const graph = await getKnowledgeGraph(userId);
+          recordSuccess(CONNECTION_ID);
+          return graph ? graph : 'No observations found.';
+        } catch (error) {
+          throw error;
+        }
+      }
 
-  if (functionName === 'create_entity_observation') {
-    await addEntityObservation(userId, args.entityName, args.entityType, args.observation);
-    return 'Observation saved successfully.';
-  }
+      if (functionName === 'create_entity_observation') {
+        try {
+          await addEntityObservation(userId, args.entityName, args.entityType, args.observation);
+          recordSuccess(CONNECTION_ID);
+          return 'Observation saved successfully.';
+        } catch (error) {
+          throw error;
+        }
+      }
 
-  return 'Error: Unknown function name';
+      return 'Error: Unknown function name';
+    },
+    `Memory tool: ${functionName}`
+  ).catch(err => {
+    console.error(`[mcpMemoryBridge] Error calling tool ${functionName}:`, err);
+    return `Error: ${err.message || String(err)}`;
+  });
+}
+
+/**
+ * Get memory bridge connection status for monitoring
+ */
+export function getMemoryBridgeStatus(): object {
+  return {
+    ...getConnectionStatus(CONNECTION_ID),
+    toolsAvailable: memoryTools.length,
+    type: 'memory-bridge',
+  };
 }

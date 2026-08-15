@@ -6,7 +6,12 @@ import { PostHogProvider } from 'posthog-js/react';
 import { AuthProvider } from './auth/AuthContext';
 import App from './App.tsx';
 import ErrorBoundary from './components/ErrorBoundary';
+import { initializeDeviceContext } from './lib/deviceContext';
 import './index.css';
+
+// Initialize device context detection (timezone, device type, etc.)
+// This must run before any API calls to ensure device headers are available
+initializeDeviceContext();
 
 window.addEventListener('error', (event) => {
   document.body.innerHTML = `

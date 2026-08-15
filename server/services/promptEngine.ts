@@ -5,11 +5,14 @@
  * Formatted with explicit sections: IDENTITY, CORE RULES, TONE, CONVERSATIONAL ADAPTABILITY, and OUTPUT FORMAT.
  */
 
+import type { DeviceContext } from '../middleware/deviceContext.js';
+
 export interface UserContext {
   role: 'teacher' | 'student' | 'admin' | 'parent';
   gradeLevel?: number;
   subjectContext?: string;
   userDisplayName: string;
+  deviceContext?: DeviceContext;
 }
 
 const HIERARCHY_RULES = `CORE PERSONA HIERARCHY:
@@ -109,7 +112,12 @@ const guardrailInstruction = `SAFETY GUARDRAILS:
 3. Prior to generating any joke/analogy, ensure it is culturally sensitive and appropriate.`;
 
 /**
- * Compiles a dynamic, role-aware system prompt block.
+ * Compiles a dynamic, role-aware system prompt block with device context awareness.
+ *
+ * Injects timezone, locale, and device type to enable:
+ * - Contextually aware scheduling recommendations
+ * - Device-optimized response formatting (mobile-friendly, etc.)
+ * - Time-zone-aware deadlines and reminders
  *
  * @returns A string to be prepended as an additional system instruction.
  */
@@ -119,7 +127,39 @@ Current Session User: ${context.userDisplayName}
 User Role: ${context.role.toUpperCase()}
 Subject Context: ${context.subjectContext || 'General'}`;
 
+  // Build device context block if available
+  const deviceContextBlock = buildDeviceContextBlock(context.deviceContext);
+  
   const selectedRoleInstruction = roleInstructions[context.role] || roleInstructions.student;
 
-  return `${baseInstruction}\n\n${HIERARCHY_RULES}\n\n${selectedRoleInstruction}\n\n${guardrailInstruction}`;
+  return `${baseInstruction}${deviceContextBlock}\n\n${HIERARCHY_RULES}\n\n${selectedRoleInstruction}\n\n${guardrailInstruction}`;
+}
+
+/**
+ * Builds an optional device context block for injection into system prompts.
+ * 
+ * This enables timezone-aware scheduling, device-optimized responses, and locale-specific formatting.
+ */
+function buildDeviceContextBlock(deviceContext?: DeviceContext): string {
+  if (!deviceContext) return '';
+  
+  let block = '\n\nDEVICE & LOCATION CONTEXT:';
+  block += `\nTimezone: ${deviceContext.timezone} (Locale: ${deviceContext.locale})`;
+  block += `\nDevice Type: ${deviceContext.deviceType}`;
+  
+  if (deviceContext.country) {
+    block += `\nLocation: ${deviceContext.country}`;
+    if (deviceContext.region) {
+      block += `, ${deviceContext.region}`;
+    }
+  }
+  
+  // Add timezone-specific guidance
+  block += '\n\nGUIDANCE:';
+  block += '\n- Always be aware of the user\'s timezone when suggesting deadlines, meeting times, or scheduling recommendations.';
+  block += '\n- Use locale-appropriate examples, measurements, and date formats when providing guidance.';
+  block += '\n- For mobile users, keep responses concise and scannable; for desktop users, more detail is acceptable.';
+  block += '\n- Time-sensitive responses should explicitly mention the user\'s timezone (e.g., "by 5 PM in their timezone").';
+  
+  return block;
 }

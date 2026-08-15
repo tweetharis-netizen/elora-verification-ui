@@ -14,6 +14,12 @@ export interface User {
     trend?: string;
     trendVal?: string;
     childrenIds?: string[];
+    timezone?: string;
+    deviceType?: 'mobile' | 'tablet' | 'desktop' | 'unknown';
+    country?: string;
+    region?: string;
+    locale?: string;
+    lastDeviceContextUpdated?: string;
 }
 
 export interface CalendarEvent {

@@ -14,6 +14,7 @@ import {
     demoClassroomPeople,
 } from '../demo/demoTeacherScenarioA';
 import { supabase } from '../lib/supabase';
+import { buildDeviceContextHeaders } from '../lib/deviceContext';
 
 // ── Module-level current-user slot ────────────────────────────────────────────
 
@@ -100,6 +101,16 @@ function authHeaders(): Record<string, string> {
         'x-user-role': _currentUser.role || 'teacher',
         'Content-Type': 'application/json',
     };
+    
+    // Inject device context headers (timezone, device type, etc.)
+    try {
+        const deviceHeaders = buildDeviceContextHeaders();
+        Object.assign(headers, deviceHeaders);
+    } catch (error) {
+        console.warn('[dataService] Failed to add device context headers:', error);
+        // Continue without device context - not critical
+    }
+    
     if (_accessToken) {
         headers['Authorization'] = `Bearer ${_accessToken}`;
     }

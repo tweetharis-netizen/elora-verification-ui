@@ -494,6 +494,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       subjectContext: typeof normalizedContext?.subjectContext === 'string'
         ? normalizedContext.subjectContext
         : undefined,
+      deviceContext: req.deviceContext,
     }) + stateAwareness + documentContext + systemContextPriorityBlock;
     
     let knowledgeContext = "";

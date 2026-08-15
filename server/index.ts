@@ -106,28 +106,37 @@ app.use(helmet({
 }));
 
 // ── CORS ─────────────────────────────────────────────────────────────────────
-// Accepts requests from all known production domains and common local dev ports.
-// Add new origins here (or set FRONTEND_URL at deploy time) — no code changes needed.
+// Accepts requests from all known production domains, custom domain e-lora.dev, and dev ports.
 const allowedOrigins = [
     // Production domains
     'https://e-lora.dev',
     'https://www.e-lora.dev',
     'https://elora-shbe.onrender.com',
     'https://elora-verification-ui.vercel.app',
-    // Dynamic origin from environment (e.g. preview / staging URLs)
+    // Dynamic origins from environment
     process.env.FRONTEND_URL,
+    process.env.APP_URL,
+    process.env.NEXT_PUBLIC_SITE_URL,
     // Local development
     'http://localhost:3000',
     'http://localhost:4000',
     'http://localhost:5173',
     'http://127.0.0.1:3000',
     'http://127.0.0.1:5173',
-].filter(Boolean) as string[]; // Remove undefined entries
+].filter(Boolean).map(o => (o as string).replace(/\/+$/, ''));
 
 app.use(cors({
     origin: (origin, callback) => {
         // Allow server-to-server requests (no Origin header) and listed origins.
-        if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+        if (!origin) return callback(null, true);
+        const normalized = origin.replace(/\/+$/, '');
+        if (
+            allowedOrigins.includes(normalized) ||
+            normalized.endsWith('.e-lora.dev') ||
+            normalized.endsWith('.onrender.com')
+        ) {
+            return callback(null, true);
+        }
         callback(new Error(`CORS blocked: ${origin}`));
     },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],

@@ -75,25 +75,37 @@ app.use(helmet({
 }));
 
 // ── CORS ─────────────────────────────────────────────────────────────────────
-// Locked to known origins. Bots hitting the API from random domains are blocked.
+// Accepts requests from all known production domains, custom domain e-lora.dev, and dev ports.
 const allowedOrigins = [
     'https://e-lora.dev',
     'https://www.e-lora.dev',
     'https://elora-shbe.onrender.com',
     'https://elora-verification-ui.vercel.app',
     process.env.FRONTEND_URL,
+    process.env.APP_URL,
+    process.env.NEXT_PUBLIC_SITE_URL,
     'http://localhost:3000',
     'http://localhost:4000',
     'http://localhost:5173',
     'http://127.0.0.1:3000',
     'http://127.0.0.1:5173',
-].filter(Boolean) as string[]; // Remove undefined if process.env.FRONTEND_URL is not set
+].filter(Boolean).map(o => (o as string).replace(/\/+$/, ''));
 
 app.use(cors({
     origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+        if (!origin) return callback(null, true);
+        const normalized = origin.replace(/\/+$/, '');
+        if (
+            allowedOrigins.includes(normalized) ||
+            normalized.endsWith('.e-lora.dev') ||
+            normalized.endsWith('.onrender.com')
+        ) {
+            return callback(null, true);
+        }
         callback(new Error(`CORS blocked: ${origin}`));
     },
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Mcp-Method', 'mcp-method', 'x-mcp-method', 'X-Mcp-Method'],
     credentials: true
 }));
 

@@ -1,0 +1,18 @@
+{
+  "name": "Elora – Intelligent Education Platform",
+  "short_name": "Elora",
+  "description": "AI-powered collaborative education platform for teachers, students, and parents.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#28193D",
+  "theme_color": "#28193D",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

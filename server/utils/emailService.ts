@@ -11,7 +11,9 @@ const transporter = nodemailer.createTransport({
 });
 
 export const sendVerificationEmail = async (toEmail: string, token: string) => {
-    const verificationUrl = `http://localhost:3000/api/auth/verify?token=${token}`;
+    const isProd = process.env.NODE_ENV === 'production';
+    const appUrl = (process.env.APP_URL || process.env.FRONTEND_URL || process.env.NEXT_PUBLIC_SITE_URL || (isProd ? 'https://e-lora.dev' : 'http://localhost:3000')).replace(/\/+$/, '');
+    const verificationUrl = `${appUrl}/api/auth/verify?token=${token}`;
 
     const htmlContent = `
     <!DOCTYPE html>

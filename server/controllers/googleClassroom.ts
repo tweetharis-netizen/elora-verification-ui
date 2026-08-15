@@ -32,9 +32,8 @@ const getUniqueJoinCode = (): string => {
 
 const getOAuth2Client = () => {
   const isProd = process.env.NODE_ENV === 'production';
-  const redirectUri = process.env.GOOGLE_REDIRECT_URI || (isProd 
-    ? 'https://elora-shbe.onrender.com/api/auth/google/callback' 
-    : 'http://localhost:5173/api/auth/google/callback');
+  const defaultBaseUrl = process.env.APP_URL || process.env.FRONTEND_URL || (isProd ? 'https://e-lora.dev' : 'http://localhost:5173');
+  const redirectUri = process.env.GOOGLE_REDIRECT_URI || `${defaultBaseUrl.replace(/\/+$/, '')}/api/auth/google/callback`;
 
   return new google.auth.OAuth2(
     process.env.GOOGLE_CLIENT_ID,
@@ -105,7 +104,7 @@ export const generateAuthUrl = (req: Request, res: Response) => {
 export const handleCallback = async (req: Request, res: Response): Promise<void> => {
     const code = req.query.code as string | undefined;
     const teacherId = req.query.state as string | undefined; // recovered from state param
-    const frontendUrl = process.env.FRONTEND_URL || process.env.NEXT_PUBLIC_SITE_URL || 'https://e-lora.dev';
+    const frontendUrl = process.env.FRONTEND_URL || process.env.APP_URL || process.env.NEXT_PUBLIC_SITE_URL || 'https://e-lora.dev';
 
     if (!code) {
         res.redirect(`${frontendUrl}/teacher/dashboard?sync=error&reason=no_code`);

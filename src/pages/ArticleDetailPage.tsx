@@ -1,0 +1,316 @@
+import React, { useEffect } from 'react';
+import { motion } from 'framer-motion';
+import { Link, useParams, Navigate } from 'react-router-dom';
+import { Clock, ArrowLeft, ArrowRight, ExternalLink, BookOpen } from 'lucide-react';
+import { Header, Footer } from '../App';
+import {
+  getArticleBySlug,
+  getRelatedArticles,
+  categoryColors,
+  categoryBgColors,
+  formatDate,
+} from '../data/articles';
+
+// ─── Article Detail Page ──────────────────────────────────────────────────────
+
+const ArticleDetailPage = () => {
+  const { slug } = useParams<{ slug: string }>();
+  const article = slug ? getArticleBySlug(slug) : undefined;
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+
+    if (!article) return;
+
+    // SEO: per-article metadata
+    document.title = `${article.title} | Elora EdTech Articles`;
+
+    const setMeta = (name: string, content: string, property = false) => {
+      const selector = property ? `meta[property="${name}"]` : `meta[name="${name}"]`;
+      let el = document.querySelector<HTMLMetaElement>(selector);
+      if (!el) {
+        el = document.createElement('meta');
+        property ? el.setAttribute('property', name) : el.setAttribute('name', name);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', content);
+    };
+
+    setMeta('description', article.description);
+    setMeta('og:title', `${article.title} | Elora EdTech Articles`, true);
+    setMeta('og:description', article.description, true);
+    setMeta('og:url', `https://e-lora.dev/articles/${article.slug}`, true);
+    setMeta('og:type', 'article', true);
+    setMeta('article:published_time', article.date, true);
+
+    return () => {
+      document.title = 'Elora EdTech | Intelligent Educational Platform';
+    };
+  }, [article]);
+
+  // Unknown slug → 404
+  if (slug && !article) {
+    return <Navigate to="/404" replace />;
+  }
+
+  if (!article) return null;
+
+  const related = getRelatedArticles(article.relatedSlugs);
+
+  return (
+    <div className="min-h-screen bg-elora-400 text-white selection:bg-elora-100 selection:text-white">
+      <Header />
+
+      <main className="pt-20">
+
+        {/* ── Breadcrumb ── */}
+        <div className="max-w-[1400px] mx-auto px-6 pt-10 pb-0">
+          <Link
+            to="/articles"
+            className="inline-flex items-center text-white/40 hover:text-white/80 transition-colors text-xs font-bold uppercase tracking-widest gap-2 group"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-1" />
+            Back to Articles
+          </Link>
+        </div>
+
+        {/* ── Article Hero ── */}
+        <section className="relative py-14 md:py-20 overflow-hidden border-b border-white/10">
+          <div className="absolute inset-0 bg-grid pointer-events-none opacity-40" />
+          <div className="max-w-3xl mx-auto px-6 relative z-10">
+            <motion.div
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6 }}
+            >
+              {/* Category */}
+              <div
+                className={`inline-flex items-center px-3 py-1 rounded-full border text-[10px] font-bold uppercase tracking-widest mb-6 ${categoryBgColors[article.category]} ${categoryColors[article.category]}`}
+              >
+                {article.category}
+              </div>
+
+              {/* Title */}
+              <h1 className="text-4xl md:text-6xl font-sans font-medium tracking-tight leading-[1.1] mb-6 text-white">
+                {article.title}
+              </h1>
+
+              {/* Description */}
+              <p className="text-lg md:text-xl text-white/65 leading-relaxed mb-8">
+                {article.description}
+              </p>
+
+              {/* Meta */}
+              <div className="flex flex-wrap items-center gap-6 text-sm text-white/40 border-t border-white/10 pt-6">
+                <span className="flex items-center gap-1.5">
+                  <Clock className="w-4 h-4" />
+                  {article.readingTime} min read
+                </span>
+                <time dateTime={article.date}>{formatDate(article.date)}</time>
+                <span>{article.author}</span>
+              </div>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* ── Article Body ── */}
+        <section className="py-14 md:py-20">
+          <div className="max-w-3xl mx-auto px-6">
+
+            {/* Introduction */}
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.15 }}
+            >
+              <p className="text-white/80 text-lg md:text-xl leading-relaxed mb-12 font-light border-l-2 border-elora-100/40 pl-6">
+                {article.intro}
+              </p>
+            </motion.div>
+
+            {/* Sections */}
+            <div className="space-y-14">
+              {article.sections.map((section, i) => (
+                <motion.div
+                  key={i}
+                  initial={{ opacity: 0, y: 15 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, margin: '-60px' }}
+                  transition={{ duration: 0.5 }}
+                >
+                  <h2 className="text-xl md:text-2xl font-sans font-semibold tracking-tight text-white mb-4">
+                    {section.heading}
+                  </h2>
+                  <div className="text-white/65 text-base leading-[1.85] space-y-4">
+                    {section.body.split('\n\n').map((paragraph, pi) => {
+                      const isList =
+                        paragraph.trim().startsWith('-') || paragraph.trim().startsWith('1.');
+                      if (isList) {
+                        const items = paragraph
+                          .split('\n')
+                          .filter((l) => l.trim().length > 0)
+                          .map((l) => l.replace(/^[-\d]+\.?\s*/, '').trim());
+                        const isOrdered = paragraph.trim().startsWith('1.');
+                        return isOrdered ? (
+                          <ol key={pi} className="list-decimal list-outside ml-5 space-y-2">
+                            {items.map((item, ii) => (
+                              <li key={ii}>{item}</li>
+                            ))}
+                          </ol>
+                        ) : (
+                          <ul key={pi} className="list-disc list-outside ml-5 space-y-2">
+                            {items.map((item, ii) => (
+                              <li key={ii}>{item}</li>
+                            ))}
+                          </ul>
+                        );
+                      }
+                      return <p key={pi}>{paragraph}</p>;
+                    })}
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+
+            {/* ── Sources ── */}
+            {article.sources.length > 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.5 }}
+                className="mt-16 pt-10 border-t border-white/10"
+              >
+                <h2 className="text-sm font-bold uppercase tracking-widest text-white/40 mb-6">
+                  Research Sources
+                </h2>
+                <ol className="space-y-5">
+                  {article.sources.map((source, i) => (
+                    <li
+                      key={i}
+                      className="flex gap-4 text-sm text-white/50 leading-relaxed"
+                    >
+                      <span className="shrink-0 text-white/25 font-mono text-xs mt-0.5">
+                        [{i + 1}]
+                      </span>
+                      <div>
+                        <span className="text-white/70 font-medium">
+                          {source.authors} ({source.year}).
+                        </span>{' '}
+                        <em>{source.title}.</em>{' '}
+                        <span>{source.journal}.</span>
+                        {source.url && (
+                          <a
+                            href={source.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 ml-2 text-elora-100 hover:text-white transition-colors text-xs"
+                            aria-label={`Open source: ${source.title}`}
+                          >
+                            doi <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </motion.div>
+            )}
+          </div>
+        </section>
+
+        {/* ── Related Articles ── */}
+        {related.length > 0 && (
+          <section className="py-16 md:py-20 border-t border-white/10" aria-labelledby="related-heading">
+            <div className="max-w-[1400px] mx-auto px-6">
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.5 }}
+                className="mb-10"
+              >
+                <p className="text-accent-orange text-xs font-bold uppercase tracking-widest mb-3">
+                  Continue Reading
+                </p>
+                <h2 id="related-heading" className="text-2xl md:text-3xl font-sans font-medium tracking-tight">
+                  Related articles
+                </h2>
+              </motion.div>
+
+              <div className="grid md:grid-cols-2 gap-5">
+                {related.map((rel, i) => (
+                  <motion.article
+                    key={rel.slug}
+                    initial={{ opacity: 0, y: 15 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.5, delay: i * 0.1 }}
+                    className="group"
+                  >
+                    <Link
+                      to={`/articles/${rel.slug}`}
+                      className="flex flex-col h-full rounded-2xl border border-white/10 bg-white/5 p-6 hover:border-white/20 hover:bg-white/8 transition-all duration-300 hover:-translate-y-1"
+                      aria-label={`Read article: ${rel.title}`}
+                    >
+                      <div
+                        className={`inline-flex items-center self-start px-3 py-1 rounded-full border text-[10px] font-bold uppercase tracking-widest mb-4 ${categoryBgColors[rel.category]} ${categoryColors[rel.category]}`}
+                      >
+                        {rel.category}
+                      </div>
+                      <h3 className="text-lg font-semibold text-white tracking-tight mb-2 group-hover:text-elora-100 transition-colors">
+                        {rel.title}
+                      </h3>
+                      <p className="text-white/50 text-sm leading-relaxed mb-4 flex-1 line-clamp-2">
+                        {rel.description}
+                      </p>
+                      <span className="flex items-center gap-1 text-xs text-white/40 group-hover:text-white/70 transition-colors font-medium mt-auto">
+                        <Clock className="w-3 h-3" />
+                        {rel.readingTime} min read
+                        <ArrowRight className="w-3 h-3 ml-auto transition-transform group-hover:translate-x-0.5" />
+                      </span>
+                    </Link>
+                  </motion.article>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* ── Bottom Nav ── */}
+        <section className="py-14 border-t border-white/10">
+          <div className="max-w-[1400px] mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-6">
+            <Link
+              to="/articles"
+              className="inline-flex items-center gap-2 text-white/50 hover:text-white transition-colors text-sm font-medium group"
+            >
+              <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
+              All articles
+            </Link>
+            <div className="flex items-center gap-4">
+              <Link
+                to="/signup"
+                className="inline-flex items-center gap-2 bg-white text-elora-400 px-6 py-3 rounded-xl font-semibold text-sm transition-all hover:bg-white/90 hover:-translate-y-0.5 shadow-md hover:shadow-lg"
+              >
+                Try Elora free
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+              <Link
+                to="/our-story"
+                className="inline-flex items-center gap-2 bg-white/10 border border-white/20 hover:bg-white/15 text-white px-6 py-3 rounded-xl font-medium text-sm transition-all hover:-translate-y-0.5"
+              >
+                <BookOpen className="w-4 h-4" />
+                Our story
+              </Link>
+            </div>
+          </div>
+        </section>
+
+      </main>
+
+      <Footer />
+    </div>
+  );
+};
+
+export default ArticleDetailPage;

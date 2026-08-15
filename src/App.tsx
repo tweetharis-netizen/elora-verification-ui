@@ -38,6 +38,8 @@ import SettingsPage from './pages/SettingsPage';
 import AssignmentStudioPage from './pages/AssignmentStudioPage';
 import LibraryPage from './pages/LibraryPage';
 import DocsPage from './pages/DocsPage';
+import ArticlesPage from './pages/ArticlesPage';
+import ArticleDetailPage from './pages/ArticleDetailPage';
 import { EloraLogo } from './components/EloraLogo';
 import { useAuth } from './auth/AuthContext';
 import { ThemeProvider } from './theme/ThemeProvider';
@@ -66,7 +68,7 @@ export const Header = () => {
         <nav className="hidden md:flex items-center justify-center gap-8 text-sm font-medium text-white/80">
           <a href="#features" className="hover:text-white transition-colors">Platform</a>
           <a href="#roles" className="hover:text-white transition-colors">Roles</a>
-          <a href="#pilot" className="hover:text-white transition-colors">Pilot</a>
+          <Link to="/articles" className="hover:text-white transition-colors">Articles</Link>
           <Link to="/our-story" className="hover:text-white transition-colors">Story</Link>
         </nav>
 
@@ -87,7 +89,7 @@ export const Header = () => {
         <div className="md:hidden bg-elora-400 border-b border-white/10 px-6 py-4 space-y-4">
           <a href="#features" onClick={() => setIsOpen(false)} className="block text-white/80 hover:text-white font-medium">Platform</a>
           <a href="#roles" onClick={() => setIsOpen(false)} className="block text-white/80 hover:text-white font-medium">Roles</a>
-          <a href="#pilot" onClick={() => setIsOpen(false)} className="block text-white/80 hover:text-white font-medium">Pilot</a>
+          <Link to="/articles" onClick={() => setIsOpen(false)} className="block text-white/80 hover:text-white font-medium">Articles</Link>
           <Link to="/our-story" onClick={() => setIsOpen(false)} className="block text-white/80 hover:text-white font-medium">Story</Link>
           <div className="pt-4 border-t border-white/10 flex flex-col gap-3">
             <Link to="/login" onClick={() => setIsOpen(false)} className="block text-white/80 hover:text-white font-medium text-center">Log in</Link>
@@ -850,6 +852,7 @@ export const Footer = () => {
           <h4 className="text-white font-medium mb-5">Company</h4>
           <ul className="space-y-3 text-sm">
             <li><Link to="/our-story" className="hover:text-white transition-colors">Our Story</Link></li>
+            <li><Link to="/articles" className="hover:text-white transition-colors">Articles</Link></li>
             <li>
               <a
                 href="https://www.linkedin.com/in/shaik-haris-107b45391"
@@ -960,6 +963,8 @@ export default function App() {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/verify" element={<VerifyPage />} />
           <Route path="/our-story" element={<OurStoryPage />} />
+          <Route path="/articles" element={<ArticlesPage />} />
+          <Route path="/articles/:slug" element={<ArticleDetailPage />} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/copyright" element={<CopyrightPage />} />

@@ -114,11 +114,8 @@ const Hero = () => {
           transition={{ duration: 0.8, ease: "easeOut" }}
         >
           <h1 className="text-5xl md:text-7xl font-sans font-medium tracking-tight leading-[1.05] mb-6">
-            <span className="block text-sm md:text-base font-semibold uppercase tracking-widest text-elora-100 mb-3 font-sans">
-              Elora EdTech
-            </span>
             The intelligent <br />
-            <span className="font-serif italic text-elora-100">educational platform</span>
+            <span className="font-serif italic text-elora-100">platform</span> for education
           </h1>
           <p className="text-lg text-white/70 mb-8 max-w-xl leading-relaxed">
             Connect your classrooms and restore calm to the learning experience. Built to handle administrative drift so you can focus on what matters: mentoring and supporting.

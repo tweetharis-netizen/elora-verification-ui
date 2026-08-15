@@ -1,7 +1,7 @@
 {
   "name": "Elora EdTech | Intelligent Educational Platform",
   "short_name": "Elora",
-  "description": "AI-powered collaborative education platform for teachers, students, and parents.",
+  "description": "Elora EdTech is an intelligent educational platform designed to help students learn, practice, and understand concepts more effectively.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

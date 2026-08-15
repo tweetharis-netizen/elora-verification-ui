@@ -238,6 +238,28 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
 
 // ── Static File Serving ──────────────────────────────────────────────────────
 const distPath = path.resolve(__dirname, '../dist');
+
+// Serve favicon files with no-cache headers so crawlers (Googlebot) always
+// get the latest version and intermediate CDN/proxy caches are bypassed.
+const faviconFiles = [
+    '/favicon.ico',
+    '/favicon.svg',
+    '/favicon.png',
+    '/favicon-48x48.png',
+    '/favicon-96x96.png',
+    '/favicon-192x192.png',
+    '/favicon-512x512.png',
+    '/apple-touch-icon.png',
+];
+faviconFiles.forEach((file) => {
+    app.get(file, (req, res) => {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
+        res.sendFile(path.join(distPath, file));
+    });
+});
+
 app.use(express.static(distPath));
 
 // ── SPA Catch-All Route ──────────────────────────────────────────────────────

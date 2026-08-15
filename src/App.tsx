@@ -59,7 +59,7 @@ export const Header = () => {
         <div className="flex flex-1 items-center gap-2 cursor-pointer text-white">
           <Link to="/" className="flex items-center gap-2.5 hover:opacity-90 transition-opacity">
             <EloraLogo className="w-8 h-8" />
-            <span className="font-bold text-xl tracking-tight">Elora</span>
+            <span className="font-bold text-xl tracking-tight">Elora <span className="text-elora-100 font-normal text-sm">EdTech</span></span>
           </Link>
         </div>
 
@@ -114,8 +114,11 @@ const Hero = () => {
           transition={{ duration: 0.8, ease: "easeOut" }}
         >
           <h1 className="text-5xl md:text-7xl font-sans font-medium tracking-tight leading-[1.05] mb-6">
+            <span className="block text-sm md:text-base font-semibold uppercase tracking-widest text-elora-100 mb-3 font-sans">
+              Elora EdTech
+            </span>
             The intelligent <br />
-            <span className="font-serif italic text-elora-100">platform</span> for education
+            <span className="font-serif italic text-elora-100">educational platform</span>
           </h1>
           <p className="text-lg text-white/70 mb-8 max-w-xl leading-relaxed">
             Connect your classrooms and restore calm to the learning experience. Built to handle administrative drift so you can focus on what matters: mentoring and supporting.
@@ -883,7 +886,7 @@ export const Footer = () => {
         <div>
           <div className="flex items-center gap-2.5 text-white mb-4">
             <EloraLogo className="w-7 h-7" />
-            <span className="font-bold text-lg tracking-tight">Elora</span>
+            <span className="font-bold text-lg tracking-tight">Elora EdTech</span>
           </div>
           <p className="text-xs text-white/40 leading-relaxed">
             Building human-first learning management for Singapore's classrooms.
@@ -893,7 +896,7 @@ export const Footer = () => {
       <div className="max-w-[1400px] mx-auto px-6 pt-8 border-t border-white/10 flex flex-col md:flex-row items-center justify-between text-xs">
         <div className="flex items-center gap-2.5 text-white mb-4 md:mb-0">
           <EloraLogo className="w-6 h-6" />
-          <span className="font-bold text-lg tracking-tight">Elora</span>
+          <span className="font-bold text-lg tracking-tight">Elora EdTech</span>
         </div>
         <div className="flex items-center gap-6">
           <Link to="/privacy" className="hover:text-white transition-colors">Privacy Policy</Link>

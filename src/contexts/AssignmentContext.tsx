@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { getTeacherClasses } from '../services/dataService';
+import { getTeacherClasses, RedirectError } from '../services/dataService';
 
 export interface ClassOption {
     id: string;
@@ -44,6 +44,10 @@ export const AssignmentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
                     })));
                 }
             } catch (err) {
+                if (err instanceof RedirectError) {
+                    // Expected on public routes (e.g., /login) before auth is established.
+                    return;
+                }
                 console.error("Failed to fetch classes for AssignmentContext:", err);
             } finally {
                 if (isMounted) setIsLoadingClasses(false);

@@ -54,6 +54,8 @@ import { NotFoundPage } from './pages/NotFoundPage';
 
 export const Header = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const location = useLocation();
+  const onHome = location.pathname === '/';
 
   return (
     <header className="absolute top-0 left-0 right-0 z-50 border-b border-white/10 bg-elora-400/80 backdrop-blur-md">
@@ -66,8 +68,8 @@ export const Header = () => {
         </div>
 
         <nav className="hidden md:flex items-center justify-center gap-8 text-sm font-medium text-white/80">
-          <a href="#features" className="hover:text-white transition-colors">Platform</a>
-          <a href="#roles" className="hover:text-white transition-colors">Roles</a>
+          <a href={onHome ? '#features' : '/#features'} className="hover:text-white transition-colors">Platform</a>
+          <a href={onHome ? '#roles' : '/#roles'} className="hover:text-white transition-colors">Roles</a>
           <Link to="/articles" className="hover:text-white transition-colors">Articles</Link>
           <Link to="/our-story" className="hover:text-white transition-colors">Story</Link>
         </nav>
@@ -87,8 +89,8 @@ export const Header = () => {
       {/* Mobile Menu */}
       {isOpen && (
         <div className="md:hidden bg-elora-400 border-b border-white/10 px-6 py-4 space-y-4">
-          <a href="#features" onClick={() => setIsOpen(false)} className="block text-white/80 hover:text-white font-medium">Platform</a>
-          <a href="#roles" onClick={() => setIsOpen(false)} className="block text-white/80 hover:text-white font-medium">Roles</a>
+          <a href={onHome ? '#features' : '/#features'} onClick={() => setIsOpen(false)} className="block text-white/80 hover:text-white font-medium">Platform</a>
+          <a href={onHome ? '#roles' : '/#roles'} onClick={() => setIsOpen(false)} className="block text-white/80 hover:text-white font-medium">Roles</a>
           <Link to="/articles" onClick={() => setIsOpen(false)} className="block text-white/80 hover:text-white font-medium">Articles</Link>
           <Link to="/our-story" onClick={() => setIsOpen(false)} className="block text-white/80 hover:text-white font-medium">Story</Link>
           <div className="pt-4 border-t border-white/10 flex flex-col gap-3">

@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { Clock, ArrowRight, BookOpen, Brain, Zap, BarChart3, Lightbulb } from 'lucide-react';
+import { Clock, ArrowRight, ArrowLeft, BookOpen, Brain, Zap, BarChart3, Lightbulb } from 'lucide-react';
 import { Header, Footer } from '../App';
 import {
   articles,
@@ -191,6 +191,17 @@ const ArticlesPage = () => {
       <Header />
 
       <main className="pt-20">
+
+        {/* TOP BREADCRUMB */}
+        <div className="max-w-[1400px] mx-auto px-6 pt-12">
+          <Link
+            to="/"
+            className="inline-flex items-center text-white/40 hover:text-white/80 transition-colors text-xs font-bold uppercase tracking-widest gap-2 group"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-1" />
+            Back to homepage
+          </Link>
+        </div>
 
         {/* ── Hero ── */}
         <section

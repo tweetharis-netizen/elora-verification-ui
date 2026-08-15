@@ -3,7 +3,6 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Turnstile } from '@marsidev/react-turnstile';
 import { useAuth, UserRole } from './auth/AuthContext';
 import { settingsService } from './services/settingsService';
 import { supabase } from './lib/supabase';
@@ -485,16 +484,6 @@ export default function Login() {
                                         />
                                     </div>
                                 </div>
-                            </div>
-                        )}
-
-                        {authMode === 'login' && (
-                            <div className="flex justify-center my-3">
-                                <Turnstile
-                                    siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY || "1x00000000000000000000AA"}
-                                    onSuccess={(token) => setCaptchaToken(token)}
-                                    options={{ theme: 'light' }}
-                                />
                             </div>
                         )}
 

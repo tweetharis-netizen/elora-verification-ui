@@ -10,7 +10,6 @@ import {
 import { Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
 import Signup from './Signup';
 import Login from './Login';
-import { Turnstile } from '@marsidev/react-turnstile';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import TeacherDashboardPage from './pages/TeacherDashboardPage';
 import TeacherClassroomPage from './pages/TeacherClassroomPage';
@@ -724,13 +723,6 @@ const PilotProgramSection = () => {
 
           {/* Waitlist Form */}
           <div className="max-w-md mx-auto pt-4">
-            <div className="flex justify-center mb-4">
-              <Turnstile
-                siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY || "1x00000000000000000000AA"}
-                onSuccess={(token) => setCaptchaToken(token)}
-                options={{ theme: 'dark' }}
-              />
-            </div>
             <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-3">
               <div className="flex-1 relative group">
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40 group-focus-within:text-white/60 transition-colors" />

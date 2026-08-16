@@ -35,17 +35,40 @@
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "WebApplication",
-      "name": "Elora EdTech",
-      "url": "https://e-lora.dev/",
-      "applicationCategory": "EducationalApplication",
-      "operatingSystem": "All",
-      "description": "Elora EdTech is an educational technology platform connecting teachers, students, and parents with role-scoped AI copilots and learning science workflows.",
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "USD"
-      }
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://e-lora.dev/#organization",
+          "name": "Elora EdTech",
+          "url": "https://e-lora.dev/",
+          "logo": "https://e-lora.dev/favicon-512x512.png",
+          "description": "Educational technology platform connecting teachers, students, and parents with role-scoped AI copilots and learning science workflows."
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://e-lora.dev/#website",
+          "url": "https://e-lora.dev/",
+          "name": "Elora EdTech",
+          "publisher": {
+            "@id": "https://e-lora.dev/#organization"
+          },
+          "inLanguage": "en"
+        },
+        {
+          "@type": "WebApplication",
+          "@id": "https://e-lora.dev/#webapp",
+          "name": "Elora EdTech Platform",
+          "url": "https://e-lora.dev/",
+          "applicationCategory": "EducationalApplication",
+          "operatingSystem": "All",
+          "description": "Intelligent educational platform providing role-scoped AI workflows for teachers, students, and parents.",
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "USD"
+          }
+        }
+      ]
     }
     </script>
   </head>

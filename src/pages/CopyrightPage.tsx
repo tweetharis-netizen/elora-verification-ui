@@ -53,9 +53,22 @@ export default function CopyrightPage() {
     setMeta('description', desc);
     setMeta('og:title', 'Copyright & Attribution | Elora EdTech', true);
     setMeta('og:description', desc, true);
+    setMeta('og:url', 'https://e-lora.dev/copyright', true);
+
+    let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    const originalCanonical = canonical ? canonical.getAttribute('href') : 'https://e-lora.dev/';
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonical);
+    }
+    canonical.setAttribute('href', 'https://e-lora.dev/copyright');
 
     return () => {
       document.title = 'Elora EdTech | Intelligent Educational Platform';
+      if (canonical && originalCanonical) {
+        canonical.setAttribute('href', originalCanonical);
+      }
     };
   }, []);
 

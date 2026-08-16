@@ -180,9 +180,21 @@ const ArticlesPage = () => {
     setMeta('og:url', 'https://e-lora.dev/articles', true);
     setMeta('og:type', 'website', true);
 
+    let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    const originalCanonical = canonical ? canonical.getAttribute('href') : 'https://e-lora.dev/';
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonical);
+    }
+    canonical.setAttribute('href', 'https://e-lora.dev/articles');
+
     return () => {
-      // Restore default title on unmount
+      // Restore default title and canonical on unmount
       document.title = 'Elora EdTech | Intelligent Educational Platform';
+      if (canonical && originalCanonical) {
+        canonical.setAttribute('href', originalCanonical);
+      }
     };
   }, []);
 

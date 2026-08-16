@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Toaster } from 'react-hot-toast';
 import { motion } from 'framer-motion';
 import { BarChart, Bar, Cell } from 'recharts';
@@ -8,38 +8,8 @@ import {
   Copy, ExternalLink, Check
 } from 'lucide-react';
 import { Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
-import Signup from './Signup';
-import Login from './Login';
-import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import TeacherDashboardPage from './pages/TeacherDashboardPage';
-import TeacherClassroomPage from './pages/TeacherClassroomPage';
-import TeacherCopilotPage from './pages/TeacherCopilotPage';
-import TeacherAssignmentCreatePage from './pages/TeacherAssignmentCreatePage';
-import StudentCopilotPage from './pages/StudentCopilotPage';
-import StudentDashboardPage from './pages/StudentDashboardPage';
-import StudentClassroomPage from './pages/StudentClassroomPage';
-import ParentDashboardPage from './pages/ParentDashboardPage';
-import ParentClassroomPage from './pages/ParentClassroomPage';
-import ParentCopilotPage from './pages/ParentCopilotPage';
-import CalendarWorkspacePage from './pages/CalendarWorkspacePage';
-import InternalCopilotInsightsPage from './pages/InternalCopilotInsightsPage';
-import StudentShellLayout from './components/layout/StudentShellLayout';
-import ParentShellLayout from './components/layout/ParentShellLayout';
-import TeacherShellLayout from './components/layout/TeacherShellLayout';
-import OurStoryPage from './pages/OurStoryPage';
-import TermsPage from './pages/TermsPage';
-import PrivacyPage from './pages/PrivacyPage';
-import CopyrightPage from './pages/CopyrightPage';
-import VerifyPage from './pages/VerifyPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import { API_BASE } from './services/dataService';
-import StudentGamePage from './pages/StudentGamePage';
-import SettingsPage from './pages/SettingsPage';
-import AssignmentStudioPage from './pages/AssignmentStudioPage';
-import LibraryPage from './pages/LibraryPage';
-import DocsPage from './pages/DocsPage';
-import ArticlesPage from './pages/ArticlesPage';
-import ArticleDetailPage from './pages/ArticleDetailPage';
 import { EloraLogo } from './components/EloraLogo';
 import { useAuth } from './auth/AuthContext';
 import { ThemeProvider } from './theme/ThemeProvider';
@@ -47,7 +17,50 @@ import { DemoProvider, DemoAuthProvider } from './contexts/DemoContext';
 import { DemoTelemetryProvider } from './contexts/DemoTelemetryContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import { AssignmentProvider } from './contexts/AssignmentContext';
-import { NotFoundPage } from './pages/NotFoundPage';
+
+// Layout shells
+import StudentShellLayout from './components/layout/StudentShellLayout';
+import ParentShellLayout from './components/layout/ParentShellLayout';
+import TeacherShellLayout from './components/layout/TeacherShellLayout';
+
+// Route-level code-splitting: lazy load pages on demand
+const Signup = lazy(() => import('./Signup'));
+const Login = lazy(() => import('./Login'));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
+const TeacherDashboardPage = lazy(() => import('./pages/TeacherDashboardPage'));
+const TeacherClassroomPage = lazy(() => import('./pages/TeacherClassroomPage'));
+const TeacherCopilotPage = lazy(() => import('./pages/TeacherCopilotPage'));
+const TeacherAssignmentCreatePage = lazy(() => import('./pages/TeacherAssignmentCreatePage'));
+const StudentCopilotPage = lazy(() => import('./pages/StudentCopilotPage'));
+const StudentDashboardPage = lazy(() => import('./pages/StudentDashboardPage'));
+const StudentClassroomPage = lazy(() => import('./pages/StudentClassroomPage'));
+const ParentDashboardPage = lazy(() => import('./pages/ParentDashboardPage'));
+const ParentClassroomPage = lazy(() => import('./pages/ParentClassroomPage'));
+const ParentCopilotPage = lazy(() => import('./pages/ParentCopilotPage'));
+const CalendarWorkspacePage = lazy(() => import('./pages/CalendarWorkspacePage'));
+const InternalCopilotInsightsPage = lazy(() => import('./pages/InternalCopilotInsightsPage'));
+const OurStoryPage = lazy(() => import('./pages/OurStoryPage'));
+const TermsPage = lazy(() => import('./pages/TermsPage'));
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
+const CopyrightPage = lazy(() => import('./pages/CopyrightPage'));
+const VerifyPage = lazy(() => import('./pages/VerifyPage'));
+const StudentGamePage = lazy(() => import('./pages/StudentGamePage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const AssignmentStudioPage = lazy(() => import('./pages/AssignmentStudioPage'));
+const LibraryPage = lazy(() => import('./pages/LibraryPage'));
+const DocsPage = lazy(() => import('./pages/DocsPage'));
+const ArticlesPage = lazy(() => import('./pages/ArticlesPage'));
+const ArticleDetailPage = lazy(() => import('./pages/ArticleDetailPage'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
+
+const RouteLoadingFallback = () => (
+  <div className="min-h-screen bg-elora-400 flex items-center justify-center">
+    <div className="flex flex-col items-center gap-3">
+      <EloraLogo className="w-8 h-8 animate-pulse text-white/80" />
+      <span className="text-xs uppercase tracking-widest text-white/40 font-medium">Loading Elora...</span>
+    </div>
+  </div>
+);
 
 // ─── Homepage components ──────────────────────────────────────────────────────
 
@@ -957,111 +970,113 @@ export default function App() {
       <ErrorBoundary>
         <AssignmentProvider>
           <Toaster position="bottom-center" />
-          <Routes>
-            {/* Public routes */}
-          <Route path="/" element={<Home />} />
-          <Route path="/signup" element={<Signup />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-          <Route path="/verify" element={<VerifyPage />} />
-          <Route path="/our-story" element={<OurStoryPage />} />
-          <Route path="/articles" element={<ArticlesPage />} />
-          <Route path="/articles/:slug" element={<ArticleDetailPage />} />
-          <Route path="/terms" element={<TermsPage />} />
-          <Route path="/privacy" element={<PrivacyPage />} />
-          <Route path="/copyright" element={<CopyrightPage />} />
-                    <Route
-            path="/demo/*"
-            element={
-              <DemoTelemetryProvider>
-                <DemoProvider>
-                  <DemoAuthProvider>
-                    <Routes>
-                      <Route path="teacher" element={<TeacherCopilotPage />} />
-                      <Route path="student" element={<StudentCopilotPage />} />
-                      <Route path="parent" element={<ParentCopilotPage />} />
-                    </Routes>
-                  </DemoAuthProvider>
-                </DemoProvider>
-              </DemoTelemetryProvider>
-            }
-          />
-          <Route path="/teacher" element={<ProtectedRoute allowedRole="teacher" />}>
-            <Route element={<TeacherShellLayout />}>
-              <Route index element={<Navigate to="dashboard" replace />} />
-              <Route path="dashboard" element={<TeacherDashboardPage embeddedInShell />} />
-              <Route path="overview" element={<Navigate to="dashboard" replace />} />
-              <Route path="classes" element={<TeacherDashboardPage activeTab="classes" embeddedInShell />} />
-              <Route path="classes/:classId" element={<TeacherClassroomPage embeddedInShell />} />
-              <Route path="assignments" element={<TeacherDashboardPage activeTab="assignments" embeddedInShell />} />
-              <Route path="assignments/new" element={<TeacherAssignmentCreatePage />} />
-              <Route path="assignments/studio" element={<AssignmentStudioPage embeddedInShell />} />
-              <Route path="missions/new" element={<Navigate to="assignments/new" replace />} />
-              <Route path="work" element={<Navigate to="dashboard" replace />} />
-              <Route path="copilot" element={<TeacherCopilotPage embeddedInShell />} />
-              <Route path="calendar" element={<CalendarWorkspacePage role="teacher" embeddedInShell />} />
-              <Route path="library" element={<LibraryPage role="teacher" embeddedInShell />} />
-              <Route path="settings" element={<SettingsPage role="teacher" />} />
-              <Route path="reports" element={<Navigate to="dashboard#reports" replace />} />
-              <Route path="docs" element={<DocsPage />} />
-            </Route>
-          </Route>
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <Routes>
+              {/* Public routes */}
+              <Route path="/" element={<Home />} />
+              <Route path="/signup" element={<Signup />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="/verify" element={<VerifyPage />} />
+              <Route path="/our-story" element={<OurStoryPage />} />
+              <Route path="/articles" element={<ArticlesPage />} />
+              <Route path="/articles/:slug" element={<ArticleDetailPage />} />
+              <Route path="/terms" element={<TermsPage />} />
+              <Route path="/privacy" element={<PrivacyPage />} />
+              <Route path="/copyright" element={<CopyrightPage />} />
+              <Route
+                path="/demo/*"
+                element={
+                  <DemoTelemetryProvider>
+                    <DemoProvider>
+                      <DemoAuthProvider>
+                        <Routes>
+                          <Route path="teacher" element={<TeacherCopilotPage />} />
+                          <Route path="student" element={<StudentCopilotPage />} />
+                          <Route path="parent" element={<ParentCopilotPage />} />
+                        </Routes>
+                      </DemoAuthProvider>
+                    </DemoProvider>
+                  </DemoTelemetryProvider>
+                }
+              />
+              <Route path="/teacher" element={<ProtectedRoute allowedRole="teacher" />}>
+                <Route element={<TeacherShellLayout />}>
+                  <Route index element={<Navigate to="dashboard" replace />} />
+                  <Route path="dashboard" element={<TeacherDashboardPage embeddedInShell />} />
+                  <Route path="overview" element={<Navigate to="dashboard" replace />} />
+                  <Route path="classes" element={<TeacherDashboardPage activeTab="classes" embeddedInShell />} />
+                  <Route path="classes/:classId" element={<TeacherClassroomPage embeddedInShell />} />
+                  <Route path="assignments" element={<TeacherDashboardPage activeTab="assignments" embeddedInShell />} />
+                  <Route path="assignments/new" element={<TeacherAssignmentCreatePage />} />
+                  <Route path="assignments/studio" element={<AssignmentStudioPage embeddedInShell />} />
+                  <Route path="missions/new" element={<Navigate to="assignments/new" replace />} />
+                  <Route path="work" element={<Navigate to="dashboard" replace />} />
+                  <Route path="copilot" element={<TeacherCopilotPage embeddedInShell />} />
+                  <Route path="calendar" element={<CalendarWorkspacePage role="teacher" embeddedInShell />} />
+                  <Route path="library" element={<LibraryPage role="teacher" embeddedInShell />} />
+                  <Route path="settings" element={<SettingsPage role="teacher" />} />
+                  <Route path="reports" element={<Navigate to="dashboard#reports" replace />} />
+                  <Route path="docs" element={<DocsPage />} />
+                </Route>
+              </Route>
 
-          <Route path="/student" element={<ProtectedRoute allowedRole="student" />}>
-            <Route element={<StudentShellLayout />}>
-              <Route index element={<Navigate to="dashboard" replace />} />
-              <Route path="dashboard" element={<StudentDashboardPage embeddedInShell />} />
-              <Route path="classes" element={<StudentDashboardPage activeTab="classes" embeddedInShell />} />
-              <Route path="class/:classId" element={<StudentClassroomPage />} />
-              <Route path="assignments" element={<StudentDashboardPage activeTab="assignments" embeddedInShell />} />
-              <Route path="copilot" element={<StudentCopilotPage embeddedInShell />} />
-              <Route path="calendar" element={<CalendarWorkspacePage role="student" embeddedInShell />} />
-              <Route path="library" element={<LibraryPage role="student" embeddedInShell />} />
-              <Route path="settings" element={<SettingsPage role="student" />} />
-              <Route path="docs" element={<DocsPage />} />
-              <Route path="play" element={<StudentGamePage />} />
-              <Route path="play/:packId" element={<StudentGamePage />} />
-              <Route path="assignments/:id" element={<StudentGamePage />} />
+              <Route path="/student" element={<ProtectedRoute allowedRole="student" />}>
+                <Route element={<StudentShellLayout />}>
+                  <Route index element={<Navigate to="dashboard" replace />} />
+                  <Route path="dashboard" element={<StudentDashboardPage embeddedInShell />} />
+                  <Route path="classes" element={<StudentDashboardPage activeTab="classes" embeddedInShell />} />
+                  <Route path="class/:classId" element={<StudentClassroomPage />} />
+                  <Route path="assignments" element={<StudentDashboardPage activeTab="assignments" embeddedInShell />} />
+                  <Route path="copilot" element={<StudentCopilotPage embeddedInShell />} />
+                  <Route path="calendar" element={<CalendarWorkspacePage role="student" embeddedInShell />} />
+                  <Route path="library" element={<LibraryPage role="student" embeddedInShell />} />
+                  <Route path="settings" element={<SettingsPage role="student" />} />
+                  <Route path="docs" element={<DocsPage />} />
+                  <Route path="play" element={<StudentGamePage />} />
+                  <Route path="play/:packId" element={<StudentGamePage />} />
+                  <Route path="assignments/:id" element={<StudentGamePage />} />
 
-              {/* Student Demo Routes */}
-              <Route path="demo" element={<StudentDashboardPage embeddedInShell />} />
-              <Route path="demo/dashboard" element={<StudentDashboardPage embeddedInShell />} />
-              <Route path="demo/classes" element={<StudentDashboardPage activeTab="classes" embeddedInShell />} />
-              <Route path="demo/class/:classId" element={<StudentClassroomPage />} />
-              <Route path="demo/assignments" element={<StudentDashboardPage activeTab="assignments" embeddedInShell />} />
-              <Route path="demo/copilot" element={<StudentCopilotPage embeddedInShell />} />
-              <Route path="demo/calendar" element={<CalendarWorkspacePage role="student" embeddedInShell />} />
-              <Route path="demo/library" element={<LibraryPage role="student" embeddedInShell />} />
-              <Route path="demo/settings" element={<SettingsPage role="student" />} />
-            </Route>
-          </Route>
+                  {/* Student Demo Routes */}
+                  <Route path="demo" element={<StudentDashboardPage embeddedInShell />} />
+                  <Route path="demo/dashboard" element={<StudentDashboardPage embeddedInShell />} />
+                  <Route path="demo/classes" element={<StudentDashboardPage activeTab="classes" embeddedInShell />} />
+                  <Route path="demo/class/:classId" element={<StudentClassroomPage />} />
+                  <Route path="demo/assignments" element={<StudentDashboardPage activeTab="assignments" embeddedInShell />} />
+                  <Route path="demo/copilot" element={<StudentCopilotPage embeddedInShell />} />
+                  <Route path="demo/calendar" element={<CalendarWorkspacePage role="student" embeddedInShell />} />
+                  <Route path="demo/library" element={<LibraryPage role="student" embeddedInShell />} />
+                  <Route path="demo/settings" element={<SettingsPage role="student" />} />
+                </Route>
+              </Route>
 
-          <Route path="/parent" element={<ProtectedRoute allowedRole="parent" />}>
-            <Route element={<ParentShellLayout />}>
-              <Route index element={<Navigate to="dashboard" replace />} />
-              <Route path="dashboard" element={<ParentDashboardPage embeddedInShell />} />
-              <Route path="child/:childId/class/:classId" element={<ParentClassroomPage />} />
-              <Route path="copilot" element={<ParentCopilotPage embeddedInShell />} />
-              <Route path="calendar" element={<CalendarWorkspacePage role="parent" embeddedInShell />} />
-              <Route path="library" element={<LibraryPage role="parent" embeddedInShell />} />
-              <Route path="settings" element={<SettingsPage role="parent" />} />
-              <Route path="docs" element={<DocsPage />} />
-            </Route>
-          </Route>
+              <Route path="/parent" element={<ProtectedRoute allowedRole="parent" />}>
+                <Route element={<ParentShellLayout />}>
+                  <Route index element={<Navigate to="dashboard" replace />} />
+                  <Route path="dashboard" element={<ParentDashboardPage embeddedInShell />} />
+                  <Route path="child/:childId/class/:classId" element={<ParentClassroomPage />} />
+                  <Route path="copilot" element={<ParentCopilotPage embeddedInShell />} />
+                  <Route path="calendar" element={<CalendarWorkspacePage role="parent" embeddedInShell />} />
+                  <Route path="library" element={<LibraryPage role="parent" embeddedInShell />} />
+                  <Route path="settings" element={<SettingsPage role="parent" />} />
+                  <Route path="docs" element={<DocsPage />} />
+                </Route>
+              </Route>
 
-          <Route element={<ProtectedRoute />}>
-            <Route path="/internal/copilot-insights" element={<InternalCopilotInsightsPage />} />
-          </Route>
+              <Route element={<ProtectedRoute />}>
+                <Route path="/internal/copilot-insights" element={<InternalCopilotInsightsPage />} />
+              </Route>
 
-          {/* Legacy /dashboard → teacher dashboard (backward compat) */}
-          <Route path="/dashboard" element={<Navigate to="/teacher/dashboard" replace />} />
+              {/* Legacy /dashboard → teacher dashboard (backward compat) */}
+              <Route path="/dashboard" element={<Navigate to="/teacher/dashboard" replace />} />
 
-          {/* Specific 404 route */}
-          <Route path="/404" element={<NotFoundPage />} />
+              {/* Specific 404 route */}
+              <Route path="/404" element={<NotFoundPage />} />
 
-          {/* Catch-all: 404 page */}
-          <Route path="*" element={<NotFoundPage />} />
-          </Routes>
+              {/* Catch-all: 404 page */}
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </Suspense>
         </AssignmentProvider>
       </ErrorBoundary>
     </ThemeProvider>

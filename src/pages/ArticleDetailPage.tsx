@@ -13,6 +13,51 @@ import {
 
 // ─── Article Detail Page ──────────────────────────────────────────────────────
 
+// Helper to parse markdown links [text](url) safely without dependencies
+function renderFormattedText(text: string) {
+  const parts: (string | React.ReactNode)[] = [];
+  const regex = /\[([^\]]+)\]\(([^)]+)\)/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(text.substring(lastIndex, match.index));
+    }
+    const [ , linkText, linkUrl ] = match;
+    if (linkUrl.startsWith('/')) {
+      parts.push(
+        <Link
+          key={match.index}
+          to={linkUrl}
+          className="text-elora-100 underline decoration-elora-100/40 underline-offset-4 hover:text-white hover:decoration-white transition-colors"
+        >
+          {linkText}
+        </Link>
+      );
+    } else {
+      parts.push(
+        <a
+          key={match.index}
+          href={linkUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-elora-100 underline decoration-elora-100/40 underline-offset-4 hover:text-white hover:decoration-white transition-colors"
+        >
+          {linkText}
+        </a>
+      );
+    }
+    lastIndex = regex.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    parts.push(text.substring(lastIndex));
+  }
+
+  return parts.length > 0 ? parts : text;
+}
+
 const ArticleDetailPage = () => {
   const { slug } = useParams<{ slug: string }>();
   const article = slug ? getArticleBySlug(slug) : undefined;
@@ -43,8 +88,94 @@ const ArticleDetailPage = () => {
     setMeta('og:type', 'article', true);
     setMeta('article:published_time', article.date, true);
 
+    // Canonical link
+    let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    const originalCanonical = canonical ? canonical.getAttribute('href') : 'https://e-lora.dev/';
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonical);
+    }
+    canonical.setAttribute('href', `https://e-lora.dev/articles/${article.slug}`);
+
+    // Structured Data (Schema.org Article & BreadcrumbList)
+    const scriptId = 'article-structured-data';
+    let scriptEl = document.getElementById(scriptId) as HTMLScriptElement | null;
+    if (!scriptEl) {
+      scriptEl = document.createElement('script');
+      scriptEl.id = scriptId;
+      scriptEl.type = 'application/ld+json';
+      document.head.appendChild(scriptEl);
+    }
+
+    const structuredData = {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'Article',
+          '@id': `https://e-lora.dev/articles/${article.slug}#article`,
+          isPartOf: {
+            '@type': 'WebPage',
+            '@id': `https://e-lora.dev/articles/${article.slug}`,
+          },
+          headline: article.title,
+          description: article.description,
+          inLanguage: 'en',
+          mainEntityOfPage: `https://e-lora.dev/articles/${article.slug}`,
+          datePublished: article.date,
+          dateModified: article.date,
+          author: {
+            '@type': 'Organization',
+            name: article.author,
+          },
+          publisher: {
+            '@type': 'Organization',
+            name: 'Elora EdTech',
+            url: 'https://e-lora.dev',
+            logo: {
+              '@type': 'ImageObject',
+              url: 'https://e-lora.dev/favicon-512x512.png',
+            },
+          },
+        },
+        {
+          '@type': 'BreadcrumbList',
+          '@id': `https://e-lora.dev/articles/${article.slug}#breadcrumb`,
+          itemListElement: [
+            {
+              '@type': 'ListItem',
+              position: 1,
+              name: 'Home',
+              item: 'https://e-lora.dev/',
+            },
+            {
+              '@type': 'ListItem',
+              position: 2,
+              name: 'Articles',
+              item: 'https://e-lora.dev/articles',
+            },
+            {
+              '@type': 'ListItem',
+              position: 3,
+              name: article.title,
+              item: `https://e-lora.dev/articles/${article.slug}`,
+            },
+          ],
+        },
+      ],
+    };
+
+    scriptEl.textContent = JSON.stringify(structuredData);
+
     return () => {
       document.title = 'Elora EdTech | Intelligent Educational Platform';
+      if (canonical && originalCanonical) {
+        canonical.setAttribute('href', originalCanonical);
+      }
+      const existingScript = document.getElementById(scriptId);
+      if (existingScript) {
+        existingScript.remove();
+      }
     };
   }, [article]);
 
@@ -63,19 +194,33 @@ const ArticleDetailPage = () => {
 
       <main className="pt-20">
 
-        {/* ── Breadcrumb ── */}
-        <div className="max-w-[1400px] mx-auto px-6 pt-10 pb-0">
-          <Link
-            to="/articles"
-            className="inline-flex items-center text-white/40 hover:text-white/80 transition-colors text-xs font-bold uppercase tracking-widest gap-2 group"
-          >
-            <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-1" />
-            Back to Articles
-          </Link>
+        {/* ── Breadcrumb Navigation ── */}
+        <div className="max-w-[1400px] mx-auto px-6 pt-8 pb-0">
+          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs text-white/50">
+            <Link
+              to="/"
+              className="hover:text-white transition-colors font-medium"
+            >
+              Home
+            </Link>
+            <span aria-hidden="true" className="text-white/20">/</span>
+            <Link
+              to="/articles"
+              className="hover:text-white transition-colors font-medium"
+            >
+              Articles
+            </Link>
+            <span aria-hidden="true" className="text-white/20">/</span>
+            <span className="text-white/35 font-medium">{article.category}</span>
+            <span aria-hidden="true" className="text-white/20">/</span>
+            <span aria-current="page" className="text-white/80 font-medium truncate max-w-[200px] sm:max-w-xs md:max-w-md">
+              {article.title}
+            </span>
+          </nav>
         </div>
 
         {/* ── Article Hero ── */}
-        <section className="relative py-14 md:py-20 overflow-hidden border-b border-white/10">
+        <section className="relative py-12 md:py-18 overflow-hidden border-b border-white/10">
           <div className="absolute inset-0 bg-grid pointer-events-none opacity-40" />
           <div className="max-w-3xl mx-auto px-6 relative z-10">
             <motion.div
@@ -124,7 +269,7 @@ const ArticleDetailPage = () => {
               transition={{ duration: 0.5, delay: 0.15 }}
             >
               <p className="text-white/80 text-lg md:text-xl leading-relaxed mb-12 font-light border-l-2 border-elora-100/40 pl-6">
-                {article.intro}
+                {renderFormattedText(article.intro)}
               </p>
             </motion.div>
 
@@ -154,18 +299,18 @@ const ArticleDetailPage = () => {
                         return isOrdered ? (
                           <ol key={pi} className="list-decimal list-outside ml-5 space-y-2">
                             {items.map((item, ii) => (
-                              <li key={ii}>{item}</li>
+                              <li key={ii}>{renderFormattedText(item)}</li>
                             ))}
                           </ol>
                         ) : (
                           <ul key={pi} className="list-disc list-outside ml-5 space-y-2">
                             {items.map((item, ii) => (
-                              <li key={ii}>{item}</li>
+                              <li key={ii}>{renderFormattedText(item)}</li>
                             ))}
                           </ul>
                         );
                       }
-                      return <p key={pi}>{paragraph}</p>;
+                      return <p key={pi}>{renderFormattedText(paragraph)}</p>;
                     })}
                   </div>
                 </motion.div>

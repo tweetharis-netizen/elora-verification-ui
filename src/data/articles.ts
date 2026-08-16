@@ -67,7 +67,7 @@ Another important mechanism is feedback: when students retrieve and immediately 
       },
       {
         heading: 'How Elora applies retrieval practice principles',
-        body: `Elora's Copilot is designed to ask questions rather than simply provide answers. When a student submits work, Elora surfaces prompts that encourage the student to explain their reasoning, recall prior concepts, or apply knowledge to a new example.
+        body: `Elora's [Student Copilot](/#roles) is designed to ask questions rather than simply provide answers. When a student submits work, Elora surfaces prompts that encourage the student to explain their reasoning, recall prior concepts, or apply knowledge to a new example.
 
 This is Elora's interpretation of retrieval practice principles — not a claim that Elora replicates controlled laboratory conditions. We believe prompting active recall in the learning workflow is more valuable than providing answers on demand.`,
       },
@@ -78,7 +78,7 @@ This is Elora's interpretation of retrieval practice principles — not a claim 
 1. After reading a section, close the book and write down everything you can remember.
 2. Use flashcards (physical or digital) where you see a prompt and actively recall the answer before flipping.
 3. Attempt practice questions before reviewing the material — even if you get them wrong.
-4. Space your retrieval sessions across days rather than cramming in one sitting.
+4. Combine retrieval with [spaced learning](/articles/spaced-learning) across days rather than cramming in one sitting.
 
 The goal is to make your brain work to find the information, not to make studying feel easy.`,
       },
@@ -135,7 +135,7 @@ This finding has since been replicated thousands of times across subjects, age g
 
 Crucially, the optimal spacing gap depends on how long you want to remember the material. For an exam in one week, revisiting material two to three days after initial study is roughly optimal. For information you want to retain for a year, the optimal spacing interval is considerably longer — several weeks between sessions.
 
-Research has also found that combining spacing with retrieval practice creates a particularly powerful combination. Each spaced retrieval session forces the memory to be reconstructed rather than simply refreshed.`,
+Research has also found that combining spacing with [retrieval practice](/articles/retrieval-practice) creates a particularly powerful combination. Each spaced retrieval session forces the memory to be reconstructed rather than simply refreshed.`,
       },
       {
         heading: 'Why cramming feels effective',
@@ -145,7 +145,7 @@ The problem is that this availability disappears rapidly. Without spaced re-expo
       },
       {
         heading: 'How Elora thinks about spacing',
-        body: `Elora's practice and review features are designed with spacing in mind. Rather than providing unlimited practice on a single topic in one session, Elora is built to resurface questions and concepts over time, encouraging students to return to material across multiple sessions.
+        body: `Elora's [learning workflows](/#features) and practice features are designed with spacing in mind. Rather than providing unlimited practice on a single topic in one session, Elora is built to resurface questions and concepts over time, encouraging students to return to material across multiple sessions.
 
 This is our application of spacing principles — not a controlled research study. We aim to make returning to material easy and natural, reducing the friction that causes students to abandon spaced review in favour of cramming.`,
       },
@@ -155,7 +155,7 @@ This is our application of spacing principles — not a controlled research stud
 
 1. Start studying for upcoming assessments earlier than you think necessary.
 2. After an initial study session, wait at least 24 hours before revisiting the same material.
-3. Each time you revisit, try to recall the key points first (combining spacing with retrieval).
+3. Each time you revisit, try to recall the key points first (combining spacing with [retrieval practice](/articles/retrieval-practice)).
 4. Use a simple schedule: study on Day 1, review on Day 3, review again on Day 7, again on Day 14.
 
 Even if your schedule only allows two or three spaced sessions before an exam, this is likely to produce better retention than a single long cramming session.`,
@@ -208,7 +208,7 @@ Research on intelligent tutoring systems has found promising results. Bloom's 2-
         heading: 'The risk: AI as a shortcut around learning',
         body: `The same capability that makes AI helpful also makes it potentially harmful to learning. If a student can ask an AI to explain a concept, generate a draft essay, or solve a maths problem — and accepts that output without engaging with it — they may produce work without developing understanding.
 
-This is not a hypothetical concern. Cognitive load theory and the principle of "desirable difficulty" (Bjork, 1994) suggest that some productive struggle is essential for learning. Removing that struggle — even with well-intentioned "help" — can undermine the formation of durable knowledge.
+This is not a hypothetical concern. Cognitive load theory and the principle of "desirable difficulty" (Bjork, 1994) suggest that some productive struggle is essential for learning. Removing that struggle — even with well-intentioned "help" — can undermine the formation of [durable knowledge](/articles/retrieval-practice).
 
 There is also the issue of calibration: if AI fills in gaps so smoothly that students never know what they don't know, they may arrive at exams or real-world applications with false confidence.`,
       },
@@ -220,7 +220,7 @@ AI supports learning when it:
 - Asks students to explain their thinking rather than doing the thinking for them
 - Identifies errors and asks the student to diagnose them
 - Provides feedback on process (how you approached this) not just product (here is the answer)
-- Makes it easier to practise retrieval and spaced review
+- Makes it easier to practise [retrieval and spaced review](/articles/spaced-learning)
 
 AI replaces learning when it:
 - Generates content the student submits as their own without engagement
@@ -229,7 +229,7 @@ AI replaces learning when it:
       },
       {
         heading: 'How Elora approaches this',
-        body: `Elora's Copilot is designed to ask more than it answers. When a student asks "what is the answer?", Elora is more likely to respond with a guiding question than a direct solution.
+        body: `Elora's [Teacher and Student Copilots](/#roles) are designed to ask more than they answer. When a student asks "what is the answer?", Elora is more likely to respond with a guiding question than a direct solution.
 
 This design choice is deliberate. We believe the most valuable thing AI can do for a student is not provide information — it is to help the student find and use information themselves. That is the kind of AI assistance that is likely to transfer beyond the immediate task.
 
@@ -243,7 +243,7 @@ We also build in teacher visibility. Teachers using Elora can see how students a
 2. When AI gives you an explanation, close it and try to restate it in your own words.
 3. Use AI to check your reasoning after you have already done the thinking — not before.
 4. Be honest with yourself about whether you understand the material or just recognise it.
-5. Ask AI to quiz you, not to teach you. The retrieval practice will help you learn.
+5. Ask AI to quiz you, not to teach you. The [retrieval practice](/articles/retrieval-practice) will help you learn.
 
 The goal of studying is to build capability in your own brain. AI is useful scaffolding — but the scaffold is eventually removed.`,
       },

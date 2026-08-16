@@ -33,6 +33,27 @@ const sections = [
 export default function PrivacyPage() {
   useEffect(() => {
     window.scrollTo(0, 0);
+    document.title = 'Privacy Policy | Elora EdTech';
+
+    const setMeta = (name: string, content: string, property = false) => {
+      const selector = property ? `meta[property="${name}"]` : `meta[name="${name}"]`;
+      let el = document.querySelector<HTMLMetaElement>(selector);
+      if (!el) {
+        el = document.createElement('meta');
+        property ? el.setAttribute('property', name) : el.setAttribute('name', name);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', content);
+    };
+
+    const desc = 'Elora EdTech is committed to student and educator privacy with role-scoped data boundaries and zero public AI model training on private school data.';
+    setMeta('description', desc);
+    setMeta('og:title', 'Privacy Policy | Elora EdTech', true);
+    setMeta('og:description', desc, true);
+
+    return () => {
+      document.title = 'Elora EdTech | Intelligent Educational Platform';
+    };
   }, []);
 
   return (

@@ -30,6 +30,27 @@ const sections = [
 export default function TermsPage() {
   useEffect(() => {
     window.scrollTo(0, 0);
+    document.title = 'Terms of Service | Elora EdTech';
+
+    const setMeta = (name: string, content: string, property = false) => {
+      const selector = property ? `meta[property="${name}"]` : `meta[name="${name}"]`;
+      let el = document.querySelector<HTMLMetaElement>(selector);
+      if (!el) {
+        el = document.createElement('meta');
+        property ? el.setAttribute('property', name) : el.setAttribute('name', name);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', content);
+    };
+
+    const desc = 'Review the Terms of Service for Elora EdTech, covering platform eligibility, acceptable use, and educational guidelines.';
+    setMeta('description', desc);
+    setMeta('og:title', 'Terms of Service | Elora EdTech', true);
+    setMeta('og:description', desc, true);
+
+    return () => {
+      document.title = 'Elora EdTech | Intelligent Educational Platform';
+    };
   }, []);
 
   return (

@@ -122,7 +122,7 @@ const Hero = () => {
             <span className="font-serif italic text-elora-100">platform</span> for education
           </h1>
           <p className="text-lg text-white/70 mb-8 max-w-xl leading-relaxed">
-            Connect your classrooms and restore calm to the learning experience. Built to handle administrative drift so you can focus on what matters: mentoring and supporting.
+            Connect classrooms and restore calm to the learning experience. Elora brings teachers, students, and parents together with role-scoped workflows and clear insights—reducing administrative load so educators can focus on mentoring.
           </p>
           <div className="flex flex-wrap items-center gap-4">
             <a
@@ -254,8 +254,8 @@ const PerspectivesSection = () => {
       border: 'border-accent-orange/20',
       bullets: [
         'Draft unit plans and lesson outlines in minutes.',
-        'Triage which students are behind from messy data.',
-        'Generate respectful parent email drafts you can edit.',
+        'Identify where students need support without drowning in raw data.',
+        'Draft clear, constructive parent updates ready for quick review.',
       ],
       link: '/demo/teacher',
       cta: 'Enter Teacher Demo'
@@ -268,9 +268,9 @@ const PerspectivesSection = () => {
       bg: 'bg-accent-green/20',
       border: 'border-accent-green/20',
       bullets: [
-        'Ask questions and get explanations at your level.',
-        'Practise with step-by-step study mode.',
-        'Get quick recaps of what you have learned.',
+        'Ask questions and receive explanations calibrated to your level.',
+        'Reinforce understanding with step-by-step guided practice.',
+        'Review bite-sized summaries to consolidate what you have learned.',
       ],
       link: '/demo/student',
       cta: 'Enter Student Demo'
@@ -283,9 +283,9 @@ const PerspectivesSection = () => {
       bg: 'bg-accent-pink/20',
       border: 'border-accent-pink/20',
       bullets: [
-        'Prepare for parent-teacher meetings with a simple guide.',
-        'Turn concerns into clear next steps.',
-        'Understand school updates without dashboard overload.',
+        'Prepare meaningful questions for parent-teacher conferences.',
+        'Turn academic concerns into actionable next steps at home.',
+        'Understand classroom progress without navigating complex dashboards.',
       ],
       link: '/demo/parent',
       cta: 'Enter Parent Demo'
@@ -360,13 +360,13 @@ const ProductUISection = () => {
               Copilot workflows that turn <span className="font-serif italic text-white">school data into action.</span>
             </h2>
             <p className="text-elora-400/80 text-lg mb-8">
-              Elora is a multi-role Copilot for teachers, students, and parents. It helps each role move from raw information to next steps they can actually use.
+              Elora provides dedicated AI copilots for teachers, students, and parents. It transforms raw classroom information into clear, constructive next steps for every stakeholder.
             </p>
             <ul className="space-y-4 mb-8">
               {[
-                'Teacher Copilot: from raw assessment data to simple, human-readable summaries.',
-                'Student Copilot: guided study sessions that adjust based on your answers.',
-                'Parent Copilot: structured conversations that turn worries into action plans.',
+                'Teacher Copilot: Converts raw assessment data into actionable student summaries and lesson drafts.',
+                'Student Copilot: Guides active practice and step-by-step explanations tailored to student understanding.',
+                'Parent Copilot: Translates school progress into structured questions and practical support strategies.',
               ].map((item, i) => (
                 <li key={i} className="flex items-center gap-3 font-medium">
                   <div className="w-6 h-6 rounded-full bg-elora-200 flex items-center justify-center text-white">
@@ -377,7 +377,7 @@ const ProductUISection = () => {
               ))}
             </ul>
             <p className="text-elora-400/70 text-sm mb-8">
-              Every Copilot conversation feeds back into internal insights so teams can see what is working and where to improve.
+              Role-scoped interactions provide visibility into learning progress while keeping student data private and secure.
             </p>
             <a
               href="#pilot"
@@ -744,7 +744,7 @@ const PilotProgramSection = () => {
                 disabled={loading || !captchaToken}
                 className="bg-white text-elora-400 px-8 py-3.5 rounded-xl font-bold text-sm uppercase tracking-widest hover:bg-[#DDB76A] hover:text-[#28193D] transition-all hover:-translate-y-1 shadow-[0_10px_20px_rgba(0,0,0,0.1)] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
               >
-                {loading ? 'Joining...' : 'Join the Waitlist'}
+                {loading ? 'Joining...' : 'Join the Pilot'}
               </button>
             </form>
             <p className="text-white/30 text-[10px] uppercase tracking-widest mt-4 text-center">No commitment required. We respect your privacy.</p>
@@ -891,7 +891,7 @@ export const Footer = () => {
             <span className="font-bold text-lg tracking-tight">Elora EdTech</span>
           </div>
           <p className="text-xs text-white/40 leading-relaxed">
-            Building human-first learning management for Singapore's classrooms.
+            Building human-first educational technology for teachers, students, and parents.
           </p>
         </div>
       </div>

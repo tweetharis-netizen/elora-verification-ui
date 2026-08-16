@@ -5,6 +5,13 @@ export function NotFoundPage({ forceSnoop }: { forceSnoop?: boolean }) {
   const [searchParams] = useSearchParams();
   const isSnooping = forceSnoop || searchParams.get('snoop') === 'true';
 
+  React.useEffect(() => {
+    document.title = 'Page Not Found | Elora EdTech';
+    return () => {
+      document.title = 'Elora EdTech | Intelligent Educational Platform';
+    };
+  }, []);
+
   return (
     <div className="min-h-screen bg-[#FAFAFA] flex flex-col font-sans selection:bg-[#68507B]/20">
       {/* Top Half: Geometric Playground */}

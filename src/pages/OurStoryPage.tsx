@@ -19,9 +19,35 @@ import {
 import { Header, Footer } from '../App';
 
 const OurStoryPage = () => {
-  // Scroll to top on mount
+  // Scroll to top and set SEO metadata on mount
   useEffect(() => {
     window.scrollTo(0, 0);
+
+    document.title = 'Our Story | Elora EdTech';
+
+    const setMeta = (name: string, content: string, property = false) => {
+      const selector = property ? `meta[property="${name}"]` : `meta[name="${name}"]`;
+      let el = document.querySelector<HTMLMetaElement>(selector);
+      if (!el) {
+        el = document.createElement('meta');
+        property ? el.setAttribute('property', name) : el.setAttribute('name', name);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', content);
+    };
+
+    const desc =
+      'The story behind Elora EdTech: why we built a multi-role educational copilot to reduce dashboard fatigue and restore calm to classroom learning.';
+
+    setMeta('description', desc);
+    setMeta('og:title', 'Our Story | Elora EdTech', true);
+    setMeta('og:description', desc, true);
+    setMeta('og:url', 'https://e-lora.dev/our-story', true);
+    setMeta('og:type', 'website', true);
+
+    return () => {
+      document.title = 'Elora EdTech | Intelligent Educational Platform';
+    };
   }, []);
 
   return (

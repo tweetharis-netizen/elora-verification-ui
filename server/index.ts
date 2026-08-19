@@ -89,6 +89,9 @@ app.use(helmet({
             frameSrc: ["'self'", 'challenges.cloudflare.com', 'https://challenges.cloudflare.com', 'https://www.youtube.com', 'https://www.youtube-nocookie.com'],
             connectSrc: [
                 "'self'",
+                // Backend API (Render deployment) — must be explicit so the browser
+                // allows fetch() calls back to the same host when CSP is enforced.
+                'https://elora-shbe.onrender.com',
                 // Supabase — REST, Auth, Storage, Edge Functions
                 'https://*.supabase.co',
                 'wss://*.supabase.co',

@@ -45,6 +45,8 @@ app.set('trust proxy', 1);
 // Helmet sets X-Frame-Options, HSTS, CSP, XSS-Filter and more.
 app.use(helmet({
     crossOriginEmbedderPolicy: false,
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    crossOriginOpenerPolicy: false,
     contentSecurityPolicy: {
         directives: {
             defaultSrc: ["'self'"],
@@ -58,6 +60,10 @@ app.use(helmet({
             frameSrc: ["'self'", 'challenges.cloudflare.com', 'https://challenges.cloudflare.com', 'https://www.youtube.com', 'https://www.youtube-nocookie.com'],
             connectSrc: [
                 "'self'",
+                'https://e-lora.dev',
+                'https://www.e-lora.dev',
+                'https://elora-shbe.onrender.com',
+                'https://elora-verification-ui.vercel.app',
                 // Supabase — REST, Auth, Storage, Edge Functions
                 'https://*.supabase.co',
                 'wss://*.supabase.co',
@@ -88,26 +94,53 @@ const allowedOrigins = [
     'http://localhost:4000',
     'http://localhost:5173',
     'http://127.0.0.1:3000',
+    'http://127.0.0.1:4000',
     'http://127.0.0.1:5173',
 ].filter(Boolean).map(o => (o as string).replace(/\/+$/, ''));
 
-app.use(cors({
+const corsOptions: cors.CorsOptions = {
     origin: (origin, callback) => {
         if (!origin) return callback(null, true);
         const normalized = origin.replace(/\/+$/, '');
         if (
             allowedOrigins.includes(normalized) ||
             normalized.endsWith('.e-lora.dev') ||
-            normalized.endsWith('.onrender.com')
+            normalized.endsWith('.onrender.com') ||
+            normalized.endsWith('.vercel.app')
         ) {
             return callback(null, true);
         }
         callback(new Error(`CORS blocked: ${origin}`));
     },
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Mcp-Method', 'mcp-method', 'x-mcp-method', 'X-Mcp-Method'],
-    credentials: true
-}));
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD'],
+    allowedHeaders: [
+        'Content-Type',
+        'Authorization',
+        'x-user-id',
+        'X-User-Id',
+        'x-user-role',
+        'X-User-Role',
+        'x-timezone',
+        'X-Timezone',
+        'x-device-type',
+        'X-Device-Type',
+        'x-request-id',
+        'X-Request-Id',
+        'Mcp-Method',
+        'mcp-method',
+        'x-mcp-method',
+        'X-Mcp-Method',
+        'Accept',
+        'Origin',
+        'X-Requested-With',
+    ],
+    exposedHeaders: ['Content-Range', 'X-Content-Range', 'x-request-id', 'X-Request-Id'],
+    credentials: true,
+    optionsSuccessStatus: 204,
+};
+
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 
 // ── Payload Limits & Parsing ─────────────────────────────────────────────────
 // Prevent Large Payload DoS attacks by capping JSON bodies at 1MB.

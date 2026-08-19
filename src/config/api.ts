@@ -11,12 +11,19 @@ export const PRODUCTION_BACKEND_URL =
     ? import.meta.env.VITE_PRODUCTION_BACKEND_URL.replace(/\/+$/, '')
     : (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL)
     ? import.meta.env.VITE_API_BASE_URL.replace(/\/+$/, '').replace(/\/api$/, '')
-    : 'https://e-lora.dev';
+    : (typeof import.meta !== 'undefined' && (import.meta.env as any)?.REACT_APP_API_URL)
+    ? (import.meta.env as any).REACT_APP_API_URL.replace(/\/+$/, '').replace(/\/api$/, '')
+    : 'https://elora-shbe.onrender.com';
 
 export function getApiBaseUrl(): string {
   // 1. Explicit environment variable override
   if (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) {
-    return import.meta.env.VITE_API_BASE_URL.replace(/\/+$/, '');
+    const customUrl = import.meta.env.VITE_API_BASE_URL.replace(/\/+$/, '');
+    return customUrl.endsWith('/api') ? customUrl : `${customUrl}/api`;
+  }
+  if (typeof import.meta !== 'undefined' && (import.meta.env as any)?.REACT_APP_API_URL) {
+    const customUrl = (import.meta.env as any).REACT_APP_API_URL.replace(/\/+$/, '');
+    return customUrl.endsWith('/api') ? customUrl : `${customUrl}/api`;
   }
 
   // 2. Runtime browser host check
@@ -26,11 +33,8 @@ export function getApiBaseUrl(): string {
     if (hostname === 'localhost' || hostname === '127.0.0.1') {
       return '/api';
     }
-    // Directly hosted on Render / custom domains (e.g. e-lora.dev, elora-shbe.onrender.com)
+    // Directly hosted on Render backend domain
     if (
-      hostname === 'e-lora.dev' ||
-      hostname === 'www.e-lora.dev' ||
-      hostname.endsWith('.e-lora.dev') ||
       hostname === 'elora-shbe.onrender.com' ||
       hostname.endsWith('.onrender.com')
     ) {
@@ -38,7 +42,7 @@ export function getApiBaseUrl(): string {
     }
   }
 
-  // 3. Multi-domain production client (e.g. Vercel deployments, external clients)
+  // 3. Multi-domain production client (e.g. e-lora.dev, www.e-lora.dev, Vercel deployments, external clients)
   return `${PRODUCTION_BACKEND_URL}/api`;
 }
 

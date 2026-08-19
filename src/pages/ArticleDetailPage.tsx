@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Link, useParams, Navigate } from 'react-router-dom';
-import { Clock, ArrowLeft, ArrowRight, ExternalLink, BookOpen } from 'lucide-react';
+import { Clock, ArrowLeft, ArrowRight, ExternalLink, BookOpen, FlaskConical } from 'lucide-react';
 import { Header, Footer } from '../App';
 import {
   getArticleBySlug,
@@ -57,6 +57,46 @@ function renderFormattedText(text: string) {
 
   return parts.length > 0 ? parts : text;
 }
+
+// ─── Research at a Glance ─────────────────────────────────────────────────────
+
+const ResearchAtAGlance = ({
+  finding,
+  meaning,
+  sourceLabel,
+}: {
+  finding: string;
+  meaning: string;
+  sourceLabel: string;
+}) => (
+  <motion.aside
+    initial={{ opacity: 0, y: 10 }}
+    animate={{ opacity: 1, y: 0 }}
+    transition={{ duration: 0.5, delay: 0.25 }}
+    aria-label="Research at a Glance"
+    className="my-10 rounded-2xl border border-white/10 bg-white/5 p-6 space-y-4"
+  >
+    <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-white/40">
+      <FlaskConical className="w-3.5 h-3.5" />
+      Research at a Glance
+    </div>
+    <div className="grid sm:grid-cols-2 gap-5">
+      <div className="space-y-1">
+        <p className="text-[10px] font-bold uppercase tracking-widest text-white/30">Finding</p>
+        <p className="text-sm text-white/75 leading-relaxed">{finding}</p>
+      </div>
+      <div className="space-y-1">
+        <p className="text-[10px] font-bold uppercase tracking-widest text-white/30">What this means</p>
+        <p className="text-sm text-white/75 leading-relaxed">{meaning}</p>
+      </div>
+    </div>
+    <p className="text-[11px] text-white/30 border-t border-white/10 pt-3">
+      Source: {sourceLabel}
+    </p>
+  </motion.aside>
+);
+
+// ─── Article Detail Page ──────────────────────────────────────────────────────
 
 const ArticleDetailPage = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -187,6 +227,8 @@ const ArticleDetailPage = () => {
   if (!article) return null;
 
   const related = getRelatedArticles(article.relatedSlugs);
+  const rag = article.researchAtAGlance;
+  const ragSource = rag != null ? article.sources[rag.sourceIndex] : undefined;
 
   return (
     <div className="min-h-screen bg-elora-400 text-white selection:bg-elora-100 selection:text-white">
@@ -220,7 +262,7 @@ const ArticleDetailPage = () => {
         </div>
 
         {/* ── Article Hero ── */}
-        <section className="relative py-12 md:py-18 overflow-hidden border-b border-white/10">
+        <section className="relative py-14 md:py-20 overflow-hidden border-b border-white/10">
           <div className="absolute inset-0 bg-grid pointer-events-none opacity-40" />
           <div className="max-w-3xl mx-auto px-6 relative z-10">
             <motion.div
@@ -272,6 +314,15 @@ const ArticleDetailPage = () => {
                 {renderFormattedText(article.intro)}
               </p>
             </motion.div>
+
+            {/* Research at a Glance (optional) */}
+            {rag && (
+              <ResearchAtAGlance
+                finding={rag.finding}
+                meaning={rag.meaning}
+                sourceLabel={ragSource ? `${ragSource.authors} (${ragSource.year}). ${ragSource.journal}.` : ''}
+              />
+            )}
 
             {/* Sections */}
             <div className="space-y-14">

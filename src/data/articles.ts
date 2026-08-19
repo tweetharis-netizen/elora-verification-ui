@@ -25,6 +25,13 @@ export interface Article {
   }[];
   sources: ArticleSource[];
   relatedSlugs: string[];
+  // Optional compact evidence summary. Only include when the finding can be
+  // stated accurately and without oversimplification.
+  researchAtAGlance?: {
+    finding: string;
+    meaning: string;
+    sourceIndex: number; // 0-based index into sources[]
+  };
 }
 
 // ─── Article Data ─────────────────────────────────────────────────────────────
@@ -57,13 +64,17 @@ Subsequent research has replicated this finding across:
 - Subject areas (science, history, language, mathematics)
 - Retrieval formats (multiple choice, short answer, free recall, diagram labelling)
 
+A large-scale review by Dunlosky et al. (2013) evaluated ten commonly used study strategies and rated retrieval practice — specifically, using practice tests — as one of only two strategies with "high utility" based on the strength and breadth of available evidence. The other high-utility strategy was [spaced learning](/articles/spaced-learning).
+
 The benefit is not simply about "practising for a test." Retrieval appears to strengthen the underlying memory trace itself — making knowledge more durable and accessible in new contexts.`,
       },
       {
         heading: 'Why retrieval works',
-        body: `Cognitive scientists propose several mechanisms. One leading account, the "elaborative retrieval" hypothesis, suggests that the mental effort of searching for and reconstructing information forces the brain to integrate that knowledge more deeply with existing knowledge structures.
+        body: `Cognitive scientists have proposed several mechanisms, and the evidence does not point to a single definitive explanation. One leading account, the "elaborative retrieval" hypothesis, suggests that the mental effort of searching for and reconstructing information forces the brain to integrate that knowledge more deeply with existing knowledge structures.
 
-Another important mechanism is feedback: when students retrieve and immediately check their answer, they learn what they actually know versus what they merely thought they knew. This metacognitive signal helps them direct future study more efficiently.`,
+Another important mechanism is feedback: when students retrieve and immediately check their answer, they learn what they actually know versus what they merely thought they knew. This metacognitive signal — accurately monitoring one's own understanding — helps students direct future study more efficiently.
+
+The difficulty of the retrieval attempt appears to matter. Research on "desirable difficulties" (Bjork, 1994) suggests that some productive struggle during learning is beneficial: tasks that feel harder in the moment often produce stronger long-term retention than tasks that feel easy.`,
       },
       {
         heading: 'How Elora applies retrieval practice principles',
@@ -83,6 +94,13 @@ This is Elora's interpretation of retrieval practice principles — not a claim 
 The goal is to make your brain work to find the information, not to make studying feel easy.`,
       },
     ],
+    researchAtAGlance: {
+      finding:
+        'In a direct comparison, students who studied material once and then practised recalling it outperformed students who spent the same total time re-reading — and the advantage grew larger over a week.',
+      meaning:
+        'The act of retrieving information from memory — not the amount of time spent with it — is a primary driver of how well it is retained.',
+      sourceIndex: 0, // Roediger & Karpicke (2006)
+    },
     sources: [
       {
         title: 'The Power of Testing Memory: Basic Research and Implications for Educational Practice',
@@ -105,6 +123,13 @@ The goal is to make your brain work to find the information, not to make studyin
         year: 2012,
         url: 'https://doi.org/10.1007/s10648-012-9202-2',
       },
+      {
+        title: 'Improving Students\' Learning with Effective Study Techniques: A Decision-Making Guide for Students and Teachers',
+        authors: 'Dunlosky, J., Rawson, K. A., Marsh, E. J., Nathan, M. J., & Willingham, D. T.',
+        journal: 'Psychological Science in the Public Interest',
+        year: 2013,
+        url: 'https://doi.org/10.1177/1529100612453266',
+      },
     ],
     relatedSlugs: ['spaced-learning', 'ai-in-education'],
   },
@@ -125,7 +150,7 @@ The goal is to make your brain work to find the information, not to make studyin
         heading: 'The spacing effect',
         body: `The spacing effect refers to the well-established finding that distributing study or practice over time produces better long-term learning than concentrating it into a single session of equal total duration.
 
-Hermann Ebbinghaus documented this phenomenon in the 1880s as part of his research on the "forgetting curve." When he allowed time to pass between study sessions — even when total study time was identical — he retained far more material over the long term.
+Hermann Ebbinghaus documented this phenomenon in the 1880s as part of his research on the "forgetting curve" — his systematic mapping of how memory decays over time. When he allowed time to pass between study sessions — even when total study time was identical — he retained far more material over the long term.
 
 This finding has since been replicated thousands of times across subjects, age groups, and learning contexts.`,
       },
@@ -134,6 +159,8 @@ This finding has since been replicated thousands of times across subjects, age g
         body: `Cepeda et al. (2006) conducted a large meta-analysis synthesising research on distributed versus massed practice. Across 254 studies, spaced practice consistently outperformed massed practice for long-term retention — often by a substantial margin.
 
 Crucially, the optimal spacing gap depends on how long you want to remember the material. For an exam in one week, revisiting material two to three days after initial study is roughly optimal. For information you want to retain for a year, the optimal spacing interval is considerably longer — several weeks between sessions.
+
+A comprehensive review by Dunlosky et al. (2013) evaluated ten commonly used study strategies and rated spaced practice as one of only two strategies with "high utility" — meaning the evidence for its effectiveness is strong across a broad range of students, subjects, and learning conditions. The other high-utility strategy was [retrieval practice](/articles/retrieval-practice).
 
 Research has also found that combining spacing with [retrieval practice](/articles/retrieval-practice) creates a particularly powerful combination. Each spaced retrieval session forces the memory to be reconstructed rather than simply refreshed.`,
       },
@@ -161,6 +188,13 @@ This is our application of spacing principles — not a controlled research stud
 Even if your schedule only allows two or three spaced sessions before an exam, this is likely to produce better retention than a single long cramming session.`,
       },
     ],
+    researchAtAGlance: {
+      finding:
+        'A meta-analysis of 254 studies found that spaced practice consistently outperforms massed practice for long-term retention. A separate review rated it one of only two study strategies with "high utility" across diverse students and subjects.',
+      meaning:
+        'When and how often you study matters as much as how long you study. Returning to material after a gap — even a short one — produces significantly more durable learning than covering the same ground in a single sitting.',
+      sourceIndex: 0, // Cepeda et al. (2006)
+    },
     sources: [
       {
         title: 'Distributed Practice in Verbal Recall Tasks: A Review and Quantitative Synthesis',
@@ -175,6 +209,13 @@ Even if your schedule only allows two or three spaced sessions before an exam, t
         journal: 'Memory & Cognition',
         year: 2010,
         url: 'https://doi.org/10.3758/MC.38.8.1082',
+      },
+      {
+        title: 'Improving Students\' Learning with Effective Study Techniques: A Decision-Making Guide for Students and Teachers',
+        authors: 'Dunlosky, J., Rawson, K. A., Marsh, E. J., Nathan, M. J., & Willingham, D. T.',
+        journal: 'Psychological Science in the Public Interest',
+        year: 2013,
+        url: 'https://doi.org/10.1177/1529100612453266',
       },
     ],
     relatedSlugs: ['retrieval-practice', 'ai-in-education'],
@@ -202,7 +243,9 @@ AI can help close this gap. When designed carefully, AI tutoring systems can:
 - Provide explanations calibrated to the student's current level
 - Surface relevant examples or connections to prior learning
 
-Research on intelligent tutoring systems has found promising results. Bloom's 2-sigma problem — the observation that one-on-one tutoring consistently produces roughly two standard deviation improvements in student performance compared to conventional classroom instruction — suggests significant headroom for personalised feedback to improve outcomes.`,
+Research on intelligent tutoring systems suggests promising results. A meta-analysis by VanLehn (2011) found that intelligent tutoring systems produced effect sizes of around 0.76 standard deviations compared to conventional classroom instruction — a substantial improvement, though considerably smaller than the gains from skilled human one-on-one tutoring.
+
+This finding connects to what Bloom (1984) called the "2-sigma problem": the observation that individual human tutoring consistently produced roughly two standard deviation improvements in student performance compared to conventional classroom instruction. Bloom's original study involved human tutors, not AI — but it established the potential value of personalised, responsive instruction, and motivates the search for scalable approaches that can approximate those benefits.`,
       },
       {
         heading: 'The risk: AI as a shortcut around learning',
@@ -248,6 +291,13 @@ We also build in teacher visibility. Teachers using Elora can see how students a
 The goal of studying is to build capability in your own brain. AI is useful scaffolding — but the scaffold is eventually removed.`,
       },
     ],
+    researchAtAGlance: {
+      finding:
+        'A meta-analysis of intelligent tutoring system studies found effect sizes of approximately 0.76 standard deviations compared to conventional classroom instruction — a meaningful improvement, though below the gains from skilled individual human tutoring.',
+      meaning:
+        'Well-designed AI tutoring tools can produce real learning gains. The key word is "designed": the benefit depends on AI prompting active thinking rather than replacing it.',
+      sourceIndex: 2, // Mousavinasab et al. (2021)
+    },
     sources: [
       {
         title: 'The 2 Sigma Problem: The Search for Methods of Group Instruction as Effective as One-to-One Tutoring',
@@ -268,6 +318,13 @@ The goal of studying is to build capability in your own brain. AI is useful scaf
         journal: 'Interactive Learning Environments',
         year: 2021,
         url: 'https://doi.org/10.1080/10494820.2018.1558257',
+      },
+      {
+        title: 'The Relative Effectiveness of Human Tutoring, Intelligent Tutoring Systems, and Other Tutoring Systems',
+        authors: 'VanLehn, K.',
+        journal: 'Educational Psychologist',
+        year: 2011,
+        url: 'https://doi.org/10.1080/00461520.2011.611369',
       },
     ],
     relatedSlugs: ['retrieval-practice', 'spaced-learning'],

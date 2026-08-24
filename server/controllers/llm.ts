@@ -644,32 +644,88 @@ Call this function whenever the user completes a task, updates their score, or f
     let savedAssignmentRecord: any = null;
     if (isStudioRequest || finalUseCase === 'assignment_studio') {
       try {
+        const { extractArtifact, extractQuestions } = await import('../../src/lib/llm/studioStreamParser.js');
         const { sanitizeAndParseJson } = await import('../llm/jsonSanitizer.js');
         const { sqliteDb } = await import('../database.js');
         const { isValidUuid, normalizeUserId } = await import('../middleware/context.js');
 
-        const parsedAssignment = sanitizeAndParseJson(finalCachedText);
-        if (parsedAssignment && typeof parsedAssignment === 'object') {
-          console.log('[AI Assignment Studio] 1. JSON Generated successfully');
+        const assignmentMode = req.body?.contextMeta?.assignmentMode || req.body?.assignmentMode || 'standard';
+        const rawClassId = req.body?.classId || req.body?.class_id || req.body?.targetClassId || req.body?.contextMeta?.selectedClassId || null;
+        const classId = (rawClassId && isValidUuid(rawClassId)) ? rawClassId : null;
+        const rawTeacherId = (req as any).user?.id || req.body?.teacherId || req.body?.teacher_id || 'teacher_1';
+        const teacherId = normalizeUserId(rawTeacherId) || 'teacher_1';
 
-          const rawClassId = req.body?.classId || req.body?.class_id || req.body?.targetClassId || req.body?.contextMeta?.selectedClassId || null;
-          const classId = (rawClassId && isValidUuid(rawClassId)) ? rawClassId : null;
-          const rawTeacherId = (req as any).user?.id || req.body?.teacherId || req.body?.teacher_id || 'teacher_1';
-          const teacherId = normalizeUserId(rawTeacherId) || 'teacher_1';
+        let parsedAssignment: any = null;
+        let artifactHtml: string | null = null;
+        let questions: any[] = [];
+        let title: string = req.body?.title || 'Studio Generated Assignment';
+        let description: string = '';
+
+        if (assignmentMode === 'gamified') {
+          // Gamified mode: extract HTML5 Canvas artifact, questions are optional
+          artifactHtml = extractArtifact(finalCachedText);
+          const parsed = sanitizeAndParseJson(finalCachedText, null);
+          if (parsed && typeof parsed === 'object') {
+            if (parsed.title) title = parsed.title;
+            if (parsed.description) description = parsed.description;
+            if (Array.isArray(parsed.questions)) questions = parsed.questions;
+          }
+          parsedAssignment = {
+            id: `assign_studio_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            title,
+            description,
+            artifactHtml,
+            questions,
+          };
+        } else if (assignmentMode === 'hybrid') {
+          // Hybrid mode: extract both simulation artifact and companion questions
+          artifactHtml = extractArtifact(finalCachedText);
+          questions = extractQuestions(finalCachedText);
+          const parsed = sanitizeAndParseJson(finalCachedText, null);
+          if (parsed && typeof parsed === 'object') {
+            if (parsed.title) title = parsed.title;
+            if (parsed.description) description = parsed.description;
+            if (Array.isArray(parsed.questions) && questions.length === 0) questions = parsed.questions;
+          }
+          parsedAssignment = {
+            id: `assign_studio_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            title,
+            description,
+            artifactHtml,
+            questions,
+          };
+        } else {
+          // Standard / Questions mode: standard structured JSON parsing with defensive fallback
+          const parsed = sanitizeAndParseJson(finalCachedText, null);
+          if (parsed && typeof parsed === 'object') {
+            parsedAssignment = parsed;
+            title = parsed.title || title;
+            description = parsed.description || parsed.content || '';
+            questions = parsed.questions || parsed.cards || (Array.isArray(parsed) ? parsed : []);
+          } else {
+            questions = extractQuestions(finalCachedText);
+            parsedAssignment = {
+              id: `assign_studio_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              title,
+              description,
+              questions,
+            };
+          }
+        }
+
+        if (parsedAssignment && (questions.length > 0 || artifactHtml || parsedAssignment.id)) {
           const assignmentId = parsedAssignment.id || `assign_studio_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-          const title = parsedAssignment.title || req.body?.title || 'Studio Generated Assignment';
-          const description = parsedAssignment.description || parsedAssignment.content || '';
-          const questionsJson = JSON.stringify(parsedAssignment.questions || parsedAssignment.cards || []);
+          const questionsJson = JSON.stringify(questions);
 
           try {
-            sqliteDb.prepare(`
+            await sqliteDb.prepare(`
               INSERT INTO users (id, name, email, role) 
               VALUES (?, 'Elora Teacher', ?, 'teacher')
               ON CONFLICT (id) DO NOTHING
             `).run(teacherId, `teacher_${teacherId}@elora.com`);
 
             if (classId && isValidUuid(classId)) {
-              sqliteDb.prepare(`
+              await sqliteDb.prepare(`
                 INSERT INTO classes (id, teacher_id, name, join_code) 
                 VALUES (?, ?, 'Target Class', ?)
                 ON CONFLICT (id) DO NOTHING
@@ -679,12 +735,12 @@ Call this function whenever the user completes a task, updates their score, or f
             console.warn('[AI Assignment Studio] FK self-healing warning:', fkErr);
           }
 
-          sqliteDb.prepare(`
+          await sqliteDb.prepare(`
             INSERT INTO assignments 
-              (id, class_id, teacher_id, title, description, questions, due_date, status, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP + INTERVAL '7 days', 'published', CURRENT_TIMESTAMP)
-            ON CONFLICT (id) DO UPDATE SET title = excluded.title, description = excluded.description, questions = excluded.questions
-          `).run(assignmentId, classId, teacherId, title, description, questionsJson);
+              (id, class_id, teacher_id, title, description, questions, assignment_mode, artifact_html, due_date, status, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP + INTERVAL '7 days', 'published', CURRENT_TIMESTAMP)
+            ON CONFLICT (id) DO UPDATE SET title = excluded.title, description = excluded.description, questions = excluded.questions, assignment_mode = excluded.assignment_mode, artifact_html = excluded.artifact_html
+          `).run(assignmentId, classId, teacherId, title, description, questionsJson, assignmentMode, artifactHtml);
 
           console.log('[AI Assignment Studio] 2. Saved to database successfully');
 

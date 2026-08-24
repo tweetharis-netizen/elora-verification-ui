@@ -16,8 +16,8 @@ router.get('/', async (req, res) => {
             // STEP 2: Self-Healing Stream Engine for Students
             if (isValidUuid(effectiveUserId)) {
                 try {
-                    db.prepare("INSERT INTO users (id, name, email, role) VALUES (?, 'Demo Student', 'student@elora.com', 'student') ON CONFLICT (id) DO NOTHING").run(effectiveUserId);
-                    db.prepare("INSERT INTO enrollments (student_id, class_id) SELECT ?, id FROM classes ON CONFLICT DO NOTHING").run(effectiveUserId);
+                    await db.prepare("INSERT INTO users (id, name, email, role) VALUES (?, 'Demo Student', 'student@elora.com', 'student') ON CONFLICT (id) DO NOTHING").run(effectiveUserId);
+                    await db.prepare("INSERT INTO enrollments (student_id, class_id) SELECT ?, id FROM classes ON CONFLICT DO NOTHING").run(effectiveUserId);
                 } catch (e) {
                     console.warn("[Self-Healing DB] Warning on student enrollment:", e);
                 }
@@ -40,7 +40,7 @@ router.get('/', async (req, res) => {
 
             query += ` ORDER BY a.created_at DESC`;
 
-            const rawStream = db.prepare(query).all(...dbParams);
+            const rawStream = await db.prepare(query).all(...dbParams);
 
             const stream = (rawStream || []).map((row: any) => {
                 let parsedQuestions = [];
@@ -161,14 +161,14 @@ router.post('/', async (req, res) => {
 
         // Self-healing: Ensure teacher and class exist for foreign key constraints
         try {
-            db.prepare(`
+            await db.prepare(`
                 INSERT INTO users (id, name, email, role) 
                 VALUES (?, 'Elora Teacher', ?, 'teacher')
                 ON CONFLICT (id) DO NOTHING
             `).run(finalTeacherId, `teacher_${finalTeacherId}@elora.com`);
 
             if (finalClassId && isValidUuid(finalClassId)) {
-                db.prepare(`
+                await db.prepare(`
                     INSERT INTO classes (id, teacher_id, name, join_code) 
                     VALUES (?, ?, 'Target Class', ?)
                     ON CONFLICT (id) DO NOTHING

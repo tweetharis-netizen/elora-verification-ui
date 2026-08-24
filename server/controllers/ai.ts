@@ -24,6 +24,7 @@ import { EloraTelemetry } from '../metrics/telemetry.js';
 import { COPILOT_POLICIES, CURRENT_COPILOT_VERSION } from '../../src/lib/llm/config.js';
 import { getSafeFallback, FallbackReason } from '../../src/lib/llm/SAFE_FALLBACK_LIBRARY.js';
 import { cacheService } from '../services/cacheService.js';
+import { conversationSummaryStore } from '../memory/conversationSummaryStore.js';
 
 interface AbuseState {
   count: number;
@@ -274,12 +275,16 @@ const normalizeRecentPrompts = (value: unknown): string[] => {
     .slice(-3);
 };
 
+const isRecord = (value: unknown): value is Record<string, unknown> => {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+};
+
 const normalizeContextMeta = (value: unknown): CopilotContextMeta | null => {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+  if (!isRecord(value)) {
     return null;
   }
 
-  const raw = value as Record<string, unknown>;
+  const raw = value;
   const normalizeText = (entry: unknown, max = 80): string | undefined => {
     if (typeof entry !== 'string') return undefined;
     const normalized = truncateForPrompt(entry, max);
@@ -304,6 +309,11 @@ const normalizeContextMeta = (value: unknown): CopilotContextMeta | null => {
     selectedSubject: normalizeText(raw.selectedSubject, 100),
     displayName: normalizeText(raw.displayName, 100),
     recentTopic: normalizeText(raw.recentTopic, 150),
+    studentAssignments: Array.isArray(raw.studentAssignments) ? raw.studentAssignments : undefined,
+    childAssignments: Array.isArray(raw.childAssignments) ? raw.childAssignments : undefined,
+    childClasses: Array.isArray(raw.childClasses) ? raw.childClasses : undefined,
+    mentionedAssignment: (isRecord(raw.mentionedAssignment) ? raw.mentionedAssignment : undefined) as any,
+    timeContext: (isRecord(raw.timeContext) ? raw.timeContext : undefined) as any,
   };
 
   const hasAnyValue = Object.values(normalized).some((entry) => {
@@ -1120,6 +1130,26 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
       }));
     }
 
+    // Rolling conversation summary: process expired turns beyond recent threshold (8 messages / 4 turns)
+    const summaryCtx = {
+      role: userRole,
+      userId: authUser.id,
+      conversationId: typeof conversationId === 'string' ? conversationId : null,
+      isDemo: isDemoContext,
+    };
+
+    const RECENT_MESSAGE_THRESHOLD = 8;
+    if (historicalMessages.length > RECENT_MESSAGE_THRESHOLD) {
+      const expiredTurns = historicalMessages.slice(0, historicalMessages.length - RECENT_MESSAGE_THRESHOLD);
+      try {
+        conversationSummaryStore.updateRollingSummary(summaryCtx, expiredTurns);
+      } catch (err) {
+        console.warn('[askEloraHandler] Failed to update rolling conversation summary:', err);
+      }
+    }
+
+    const rollingSummary = conversationSummaryStore.getSummary(summaryCtx);
+
     const routerContext = {
         source,
         rolePromptSnippet,
@@ -1138,36 +1168,44 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
         isTier1Stress: safetyResult.tier === 'TIER_1_STRESS',
         supportStyle: typeof normalizedContextMeta?.supportStyle === 'string' ? normalizedContextMeta.supportStyle : 'standard',
         tier,
+        rollingSummary: rollingSummary || undefined,
       };
 
-    const agentTools = [
-      {
-        functionDeclarations: [
-          {
-            name: 'getPendingAssignments',
-            description: 'Queries the database for assignments where the submission status is incomplete.',
-            parameters: {
-              type: 'OBJECT',
-              properties: {}
-            }
-          },
-          {
-            name: 'enrollInPractice',
-            description: 'Inserts a new practice assignment for the specific student and topic.',
-            parameters: {
-              type: 'OBJECT',
-              properties: {
-                topic: {
-                  type: 'STRING',
-                  description: 'The topic to practice'
-                }
-              },
-              required: ['topic']
-            }
+    const studentToolDeclarations: any[] = [];
+    const lowerPrompt = trimmedPrompt.toLowerCase();
+    const isPendingAssignmentsQuery = /\b(missing assignment|missing assignments|pending assignment|pending assignments|incomplete|due soon|what assignments|what do i have due)\b/i.test(lowerPrompt);
+    const isEnrollPracticeQuery = /\b(enroll (me )?in practice|start practice on|practice (set|session) on|create practice on)\b/i.test(lowerPrompt);
+
+    if (userRole === 'student') {
+      if (isPendingAssignmentsQuery) {
+        studentToolDeclarations.push({
+          name: 'getPendingAssignments',
+          description: 'Use this tool when the student asks for pending, missing, or incomplete assignments. Do not use for general conceptual questions.',
+          parameters: {
+            type: 'OBJECT',
+            properties: {}
           }
-        ]
+        });
       }
-    ];
+      if (isEnrollPracticeQuery) {
+        studentToolDeclarations.push({
+          name: 'enrollInPractice',
+          description: 'Use this tool ONLY when the student explicitly asks to enroll in practice or create a new practice assignment on a topic.',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              topic: {
+                type: 'STRING',
+                description: 'The topic to practice'
+              }
+            },
+            required: ['topic']
+          }
+        });
+      }
+    }
+
+    const agentTools = studentToolDeclarations.length > 0 ? [{ functionDeclarations: studentToolDeclarations }] : undefined;
 
     let response = await llmRouter({
       role: userRole,
@@ -1175,7 +1213,7 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
       messages,
       userId: authUser.id,
       context: routerContext,
-      tools: userRole === 'student' ? agentTools : undefined,
+      tools: agentTools,
     });
 
     let finalOutput = response.content;
@@ -1460,9 +1498,10 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
     const temporalRegex = /(remind me|schedule|due tomorrow|calendar|event|reschedule|cancel|delete|update|move)/i;
     if (temporalRegex.test(prompt) && !normalizedContextMeta?.isEphemeral) {
       try {
+        const anchorDate = normalizedContextMeta?.timeContext?.formattedDateTime || new Date().toISOString();
         const calendarPrompt = `The user's message contains a calendar management intent.
 User's message: "${prompt}"
-Anchor Date: "June 17, 2026 (Singapore Time, +08:00)"
+Anchor Date: "${anchorDate}"
 
 Extract the event details and return ONLY a valid JSON object with the following keys:
 - "intent": "create_event" or "update_event" or "delete_event"

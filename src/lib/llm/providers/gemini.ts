@@ -97,7 +97,15 @@ const extractToolCalls = (payload: any): any[] | undefined => {
 export async function callGemini(args: ProviderCallArgs): Promise<LLMResponse> {
   const apiKey = readGeminiKey();
   const isStreaming = !!args.onChunk;
-  const tools = [{ functionDeclarations: TOOL_REGISTRY_SCHEMAS }];
+
+  let tools: any[] | undefined = undefined;
+  if (args.tools && Array.isArray(args.tools) && args.tools.length > 0) {
+    if (args.tools[0]?.functionDeclarations) {
+      tools = args.tools;
+    } else {
+      tools = [{ functionDeclarations: args.tools }];
+    }
+  }
 
   let currentMessages = [...args.messages];
   let iteration = 0;
@@ -119,16 +127,18 @@ export async function callGemini(args: ProviderCallArgs): Promise<LLMResponse> {
       : contents;
 
     const isJsonRequested = args.responseMimeType === 'application/json' || args.useCase === 'assignment_studio';
+    const hasTools = !isJsonRequested && Array.isArray(tools) && tools.length > 0;
+
     const requestBody: Record<string, unknown> = {
       contents: safeContents,
-      ...(isJsonRequested ? {} : {
+      ...(hasTools ? {
         tools: tools,
         toolConfig: {
           functionCallingConfig: {
             mode: 'AUTO'
           }
         }
-      }),
+      } : {}),
       generationConfig: {
         temperature: args.temperature ?? 0.6,
         topP: args.topP,

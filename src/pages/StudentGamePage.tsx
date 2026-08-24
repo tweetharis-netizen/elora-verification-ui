@@ -19,6 +19,8 @@ export default function StudentGamePage() {
     const assignmentId = searchAssignmentId || id;
 
     const [gamePack, setGamePack] = useState<GamePack | null>(null);
+    const [assignmentMode, setAssignmentMode] = useState<'standard' | 'hybrid' | 'gamified' | 'questions'>('standard');
+    const [artifactHtml, setArtifactHtml] = useState<string | null>(null);
     const [title, setTitle] = useState<string>('');
     const [description, setDescription] = useState<string>('');
     const assignmentData = gamePack as any;
@@ -102,6 +104,10 @@ export default function StudentGamePage() {
                         };
                     });
 
+                    const mode = json.assignment_mode || json.assignmentMode || 'standard';
+                    setAssignmentMode(mode);
+                    setArtifactHtml(json.artifact_html || json.artifactHtml || null);
+
                     data = {
                         id: json.id,
                         title: json.title || 'Assignment',
@@ -110,7 +116,9 @@ export default function StudentGamePage() {
                         description: json.description || '',
                         rewardXp: (json.reward_xp !== undefined && json.reward_xp !== null) ? Number(json.reward_xp) : (json.rewardXp !== undefined && json.rewardXp !== null ? Number(json.rewardXp) : (json.reward?.xp !== undefined && json.reward?.xp !== null ? Number(json.reward.xp) : 100)),
                         rewardBadge: json.reward_badge ?? json.rewardBadge ?? json.reward?.badge ?? '🏆',
-                        questions: mappedQuestions
+                        questions: mappedQuestions,
+                        assignmentMode: mode,
+                        artifactHtml: json.artifact_html || json.artifactHtml || null,
                     } as any;
 
                     const statusLower = String(json.status || json.attemptStatus || json.studentStatus || '').toLowerCase();
@@ -122,6 +130,8 @@ export default function StudentGamePage() {
                     }
                 } else if (packId) {
                     data = await getGamePackById(packId);
+                    setAssignmentMode(data.assignmentMode || 'standard');
+                    setArtifactHtml(data.artifactHtml || null);
                 } else {
                     throw new Error('Missing game pack or assignment id.');
                 }
@@ -368,6 +378,17 @@ export default function StudentGamePage() {
                 score={score}
                 maxScore={questions.length}
                 livesLeft={livesLeft}
+                assignmentMode={assignmentMode}
+                artifactHtml={artifactHtml}
+                assignmentId={assignmentId}
+                onTelemetrySync={(telemetry) => {
+                    if (typeof telemetry?.score === 'number') {
+                        setScore(telemetry.score);
+                    }
+                    if (telemetry?.isComplete) {
+                        setIsFinished(true);
+                    }
+                }}
                 question={question ? {
                     text: question.prompt || 'No question text',
                     choices: question.options || [],

@@ -8,6 +8,8 @@ import { LibraryMCQ } from '../ui/LibraryMCQ';
 import { ErrorRemediationModal } from './ErrorRemediationModal';
 import { API_BASE } from '../../config/api';
 
+import { InteractiveCanvas } from '../Copilot/InteractiveCanvas';
+
 export interface DeepFocusAssignmentViewProps {
   gameTitle: string;
   topicLabel: string;
@@ -48,6 +50,10 @@ export interface DeepFocusAssignmentViewProps {
   textValue?: string;
   onTextChange?: (value: string) => void;
   isSubmitting?: boolean;
+  assignmentMode?: 'standard' | 'hybrid' | 'gamified' | 'questions';
+  artifactHtml?: string | null;
+  assignmentId?: string;
+  onTelemetrySync?: (data: any) => void;
 }
 
 interface ChatMessage {
@@ -80,12 +86,19 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
   isSubmitting: isParentSubmitting = false,
   isLoading = false,
   questions = [],
+  assignmentMode = 'standard',
+  artifactHtml = null,
+  assignmentId,
+  onTelemetrySync,
 }) => {
   const safeQuestions = Array.isArray(questions) ? questions : [];
   // Use the passed question prop if valid, else derive from safeQuestions
   const derivedQuestion = safeQuestions.length > 0 ? safeQuestions[currentQuestionIndex] : null;
   const currentQuestion = question || derivedQuestion;
   const safeTotalQuestions = safeQuestions.length > 0 ? safeQuestions.length : totalQuestions;
+  const [activeTab, setActiveTab] = useState<'simulation' | 'questions'>(
+    assignmentMode === 'gamified' ? 'simulation' : 'questions'
+  );
 
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
     {
@@ -397,13 +410,42 @@ Student message: "${messageText}"]
       <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
         <div className="flex items-center gap-4">
           <span className="px-3 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider bg-[#F5EEFF] text-[#68507B]">
-            Foundational
+            {assignmentMode === 'gamified' ? 'Gamified Game' : assignmentMode === 'hybrid' ? 'Hybrid Lab' : 'Foundational'}
           </span>
-          <span className="px-2.5 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200">
-            {safeTotalQuestions > 0 ? currentQuestionIndex + 1 : 0} / {safeTotalQuestions}
-          </span>
+          {safeTotalQuestions > 0 && (
+            <span className="px-2.5 py-1 text-[10px] font-bold rounded-full uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200">
+              {currentQuestionIndex + 1} / {safeTotalQuestions}
+            </span>
+          )}
           <h2 className="text-xl font-bold text-slate-800 line-clamp-1">{gameTitle}</h2>
         </div>
+
+        {/* Tab switch for hybrid assignments */}
+        {assignmentMode === 'hybrid' && artifactHtml && (
+          <div className="flex items-center bg-slate-200/80 p-1 rounded-xl gap-1">
+            <button
+              onClick={() => setActiveTab('simulation')}
+              className={`px-3 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                activeTab === 'simulation'
+                  ? 'bg-white text-[#68507B] shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              🧪 Interactive Lab
+            </button>
+            <button
+              onClick={() => setActiveTab('questions')}
+              className={`px-3 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                activeTab === 'questions'
+                  ? 'bg-white text-[#68507B] shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              📝 Questions ({safeTotalQuestions})
+            </button>
+          </div>
+        )}
+
         <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={onQuit}
@@ -415,7 +457,63 @@ Student message: "${messageText}"]
         </div>
       </div>
 
-      {/* Split Body */}
+      {/* Split Body or Full Canvas View */}
+      {assignmentMode === 'gamified' && artifactHtml ? (
+        <div className="flex-1 flex flex-col overflow-hidden bg-slate-900 relative">
+          <div className="flex-1 w-full h-full relative">
+            <InteractiveCanvas
+              code={artifactHtml}
+              isOpen={true}
+              isTracked={true}
+              onClose={onQuit}
+              onTelemetrySync={onTelemetrySync}
+              onAssignmentComplete={() => onNextQuestion()}
+              title={gameTitle}
+            />
+          </div>
+          <div className="px-6 py-3 bg-slate-900/90 border-t border-slate-800 flex justify-between items-center shrink-0">
+            <div className="flex items-center gap-3 text-slate-300 text-xs font-medium">
+              <Sparkles className="w-4 h-4 text-teal-400" />
+              <span>Interactive Game Telemetry Active</span>
+            </div>
+            <button
+              onClick={onNextQuestion}
+              disabled={isParentSubmitting}
+              className="px-6 py-2 bg-gradient-to-r from-[#68507B] to-[#8E79A1] hover:brightness-110 text-white font-bold rounded-full text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer flex items-center gap-2"
+            >
+              {isParentSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" /> Submitting...
+                </>
+              ) : (
+                <>Complete & Turn In →</>
+              )}
+            </button>
+          </div>
+        </div>
+      ) : assignmentMode === 'hybrid' && artifactHtml && activeTab === 'simulation' ? (
+        <div className="flex-1 flex flex-col overflow-hidden bg-slate-50 relative">
+          <div className="flex-1 w-full h-full relative">
+            <InteractiveCanvas
+              code={artifactHtml}
+              isOpen={true}
+              isTracked={true}
+              onClose={onQuit}
+              onTelemetrySync={onTelemetrySync}
+              title={`${gameTitle} — Simulation`}
+            />
+          </div>
+          <div className="px-6 py-3 bg-white border-t border-slate-200 flex justify-between items-center shrink-0">
+            <p className="text-xs text-slate-500">Explore the simulation above, then switch to questions when ready.</p>
+            <button
+              onClick={() => setActiveTab('questions')}
+              className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-full text-xs uppercase tracking-wider shadow-sm transition-all cursor-pointer flex items-center gap-1.5"
+            >
+              Proceed to Questions <ArrowRight size={13} />
+            </button>
+          </div>
+        </div>
+      ) : (
       <div className="flex-1 flex overflow-hidden">
         {/* Left: Mission Briefing */}
         <div className="w-1/3 bg-slate-50/50 border-r border-slate-200 p-8 overflow-y-auto shrink-0">
@@ -562,6 +660,7 @@ Student message: "${messageText}"]
           )}
         </div>
       </div>
+      )}
       
       {/* Hidden container to suppress TS unused variable warnings for preserved state/logic */}
       <div className="hidden" aria-hidden="true" style={{ display: 'none' }}>

@@ -4,7 +4,6 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeRaw from 'rehype-raw';
 import rehypeKatex from 'rehype-katex';
-import 'katex/dist/katex.min.css';
 import CodeBlock from './CodeBlock';
 import FlashcardGame from '../assignments/FlashcardGame';
 import { useNavigate } from 'react-router-dom';

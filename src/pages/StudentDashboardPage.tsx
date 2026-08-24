@@ -2001,7 +2001,7 @@ export default function StudentDashboardPage({
                                                                             }
                                                                         }
                                                                         progressPercent={(item as any).metrics?.progress || 0}
-                                                                        onClick={() => navigate(`/student/play/practice-general?assignmentId=${item.id}`)}
+                                                                        onClick={() => navigate(`/student/play/${item.id}?assignmentId=${item.id}&attemptId=${item.attemptId || item.id}`)}
                                                                         
                                                                         missionType={isMission ? item.title : undefined}
                                                                         rewardXp={(item as any).metrics?.xp}

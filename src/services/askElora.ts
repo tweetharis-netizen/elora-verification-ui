@@ -3,7 +3,8 @@ import type { LLMMessage, UseCase, GuardianAuditEvent } from '../lib/llm/types';
 import { getAuthHeaders, API_BASE } from './dataService';
 import { settingsService } from './settingsService';
 import { normalizeReferenceMentions, parseReferenceMentions } from '../lib/mentions/referenceMentions';
-import type { ReferenceMention, CopilotFileAttachment, MentionedAssignment } from '../lib/llm/types';
+import type { ReferenceMention, CopilotFileAttachment, MentionedAssignment, AuthoritativeTimeContext } from '../lib/llm/types';
+import { getAuthoritativeTimeContext, formatRelativeDueDate } from '../lib/timeContext';
 import { retrieveRelevantMemory, storeInteraction } from './memoryVault';
 
 // DIAGNOSTIC LOG & ASYNC KEY DETECTION PIPELINE
@@ -101,6 +102,7 @@ export interface AskEloraOptions {
     assignmentRewardXp?: number | null;
     assignmentRewardBadge?: string | null;
     assignmentDueDate?: string | null;
+    timeContext?: AuthoritativeTimeContext;
   };
   isFirstMessage?: boolean;
   recentUserPrompts?: string[];
@@ -368,8 +370,8 @@ export async function askElora(
 
 
   // 3. True LLM Passthrough
-  const currentTime = new Date().toLocaleString('en-SG', { timeZone: 'Asia/Singapore' });
-  let systemPrompt = `The current local time is ${currentTime}. `;
+  const timeContext = options?.contextMeta?.timeContext || getAuthoritativeTimeContext();
+  let systemPrompt = `The current local time is ${timeContext.formattedDateTime} (${timeContext.timezone}). `;
   if (role === 'teacher') {
     systemPrompt += "You are a Teacher Assistant. FORMATTING MANDATE: High-precision, actionable formatting (clear headings, bulleted action items, curriculum alignment). Help isolate performance metrics, flag struggling students, audit submitted drafts, or generate structured curriculum rubrics.";
   } else if (role === 'student') {
@@ -401,7 +403,7 @@ export async function askElora(
   // Demo mode directive — strict blank-slate isolation
   if (options?.contextMeta?.isDemo) {
     // Completely override the system prompt — do NOT accumulate prior role hints or user data
-    systemPrompt = `The current local time is ${currentTime}.\n\n[DEMO MODE LOCK] You are Elora in a fresh, public demo session. You have NO prior context, NO classes, NO user history, and NO mock data. You MUST NOT mention any specific names (e.g., "Alex", "Jordan", "Priya") or invent user-specific information under any circumstances. Act as a pure, helpful AI assistant starting from a completely blank slate. Be warm, intelligent, and impressive — but derive everything from what the user says in this conversation only.`;
+    systemPrompt = `The current local time is ${timeContext.formattedDateTime} (${timeContext.timezone}).\n\n[DEMO MODE LOCK] You are Elora in a fresh, public demo session. You have NO prior context, NO classes, NO user history, and NO mock data. You MUST NOT mention any specific names (e.g., "Alex", "Jordan", "Priya") or invent user-specific information under any circumstances. Act as a pure, helpful AI assistant starting from a completely blank slate. Be warm, intelligent, and impressive — but derive everything from what the user says in this conversation only.`;
   }
 
   const cognitiveState = isArtifactTask ? 'NEUTRAL' : analyzeCognitiveState(safeText, history);
@@ -446,9 +448,18 @@ PIVOT STRATEGY (when a trigger fires):
       : DEFAULT_USE_CASE_BY_ROLE[role as keyof typeof DEFAULT_USE_CASE_BY_ROLE] || 'student_chat'
   );
 
-  if (effectiveUseCase === 'assignment_studio') {
+  // A mode-specific directive (Gamified/Hybrid/Standard) will be injected below for
+  // teacher assignment-mode requests. In that case the generic flashcard contract
+  // must NOT fire — the two contracts directly contradict each other.
+  const hasAssignmentModeDirective = role === 'teacher' && !!options?.contextMeta?.assignmentMode;
+
+  if (effectiveUseCase === 'assignment_studio' && !hasAssignmentModeDirective) {
     systemPrompt += `\n\nSTRICT ASSIGNMENT STUDIO CONTRACT: You are building an interactive flashcard deck. Do NOT generate HTML5 canvas code. You MUST output your response inside a markdown code block tagged with \`\`\`assignment-flashcards containing valid JSON: { "title": "...", "cards": [{ "front": "...", "back": "..." }] }.`;
-  } else {
+  }
+  // Only inject the general Stateful_Anchor + Interactive_Artifact_Canvas_Directive
+  // for non-assignment-mode flows. Teacher assignment-mode requests receive their
+  // own authoritative canvas rules inside the mode-specific directive below.
+  if (!hasAssignmentModeDirective) {
     systemPrompt += `\n<Stateful_Anchor_Directive>
   Regardless of the conversation's technical depth or length, you remain an elite educational co-pilot. Before emitting your response, execute a final cognitive check:
   1. Have I maintained deep empathy and burnout-reducing warmth?
@@ -714,12 +725,15 @@ INTERACTIVITY RULES:
     const assignmentObjective = options.contextMeta.assignmentLearningObjective || '';
     const rewardXp = options.contextMeta.assignmentRewardXp;
     const rewardBadge = options.contextMeta.assignmentRewardBadge;
+    const assignmentDueDate = options.contextMeta.assignmentDueDate;
+    const relativeDue = assignmentDueDate ? formatRelativeDueDate(assignmentDueDate, timeContext) : '';
 
     const assignmentContext = [
       assignmentClass ? `Target Class: "${assignmentClass}"` : '',
       assignmentObjective ? `Learning Objective: "${assignmentObjective}"` : '',
       rewardXp ? `XP Reward: ${rewardXp} XP` : '',
       rewardBadge ? `Completion Badge: ${rewardBadge}` : '',
+      assignmentDueDate ? `Due Date: "${assignmentDueDate}"${relativeDue ? ` (${relativeDue})` : ''}` : '',
     ].filter(Boolean).join('\n');
 
     if (assignmentMode === 'gamified') {
@@ -896,6 +910,7 @@ STRICT RULES:
         useCase: useCase,
         context: {
           ...options?.contextMeta,
+          timeContext,
           currentView: options?.currentView,
           cognitive_telemetry: {
             detected_state: cognitiveState,

@@ -12,6 +12,7 @@ import { useSidebarState } from '../hooks/useSidebarState';
 import { useStudentClasses } from '../hooks/useStudentClasses';
 import { DemoBanner } from '../components/DemoBanner';
 import { askElora } from '../services/askElora';
+import { getAuthoritativeTimeContext } from '../lib/timeContext';
 import { uploadCopilotFile } from '../services/fileUploadService';
 import { ActionProposalModal } from '../components/StudentCopilot/ActionProposalModal';
 import {
@@ -212,6 +213,13 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         topTasks?: Array<{ title?: string; className?: string }>;
         scaffoldingPrompt?: string;
         mentionedAssignment?: MentionedAssignment | null;
+        assignmentId?: string;
+        assignmentTitle?: string;
+        assignmentMode?: string;
+        learningObjective?: string;
+        currentQuestion?: string | any;
+        dueDate?: string;
+        progress?: any;
     };
 
     const navState = (location.state as StudentCopilotNavState | null) ?? null;
@@ -865,9 +873,34 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     selectedChildId: null,
                     selectedSubject: selectedSubjectId === 'all' ? undefined : selectedSubjectName,
                     isEphemeral,
-                    studentAssignments: JSON.parse(localStorage.getItem('elora_assignments') || '[]'),
-                    mentionedAssignment: taggedAssignment ?? navState?.mentionedAssignment ?? null,
-                } : { isEphemeral, isDemo, studentAssignments: JSON.parse(localStorage.getItem('elora_assignments') || '[]'), mentionedAssignment: taggedAssignment ?? navState?.mentionedAssignment ?? null },
+                    // Use in-memory assignments (populated from backend fetch) to avoid
+                    // stale localStorage reads. Fix #6 (Phase 7.1).
+                    studentAssignments: safeAssignments,
+                    mentionedAssignment: taggedAssignment ?? navState?.mentionedAssignment ?? (navState?.assignmentId ? {
+                        id: navState.assignmentId,
+                        title: navState.assignmentTitle,
+                        mode: navState.assignmentMode,
+                        learningObjective: navState.learningObjective,
+                        currentQuestion: navState.currentQuestion,
+                        dueDate: navState.dueDate,
+                        progress: navState.progress,
+                    } : null),
+                    timeContext: getAuthoritativeTimeContext(),
+                } : {
+                    isEphemeral,
+                    isDemo,
+                    studentAssignments: safeAssignments,
+                    mentionedAssignment: taggedAssignment ?? navState?.mentionedAssignment ?? (navState?.assignmentId ? {
+                        id: navState.assignmentId,
+                        title: navState.assignmentTitle,
+                        mode: navState.assignmentMode,
+                        learningObjective: navState.learningObjective,
+                        currentQuestion: navState.currentQuestion,
+                        dueDate: navState.dueDate,
+                        progress: navState.progress,
+                    } : null),
+                    timeContext: getAuthoritativeTimeContext()
+                },
                 isFirstMessage,
                 recentUserPrompts,
                 lastSelectedClassId: subjectFilter ?? null,

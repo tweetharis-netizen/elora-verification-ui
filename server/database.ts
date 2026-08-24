@@ -173,6 +173,8 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
             reward_badge TEXT,
             reward_label TEXT,
             standard_ids TEXT,
+            assignment_mode TEXT DEFAULT 'standard',
+            artifact_html TEXT,
             questions   TEXT DEFAULT '[]',
             rubric      TEXT,
             due_date    TEXT NOT NULL,
@@ -515,6 +517,8 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
           await sql`ALTER TABLE assessment_submissions ADD COLUMN IF NOT EXISTS class_id TEXT;`;
           await sql`ALTER TABLE classroom_posts ADD COLUMN IF NOT EXISTS class_id TEXT;`;
           await sql`ALTER TABLE assignments ADD COLUMN IF NOT EXISTS class_id TEXT;`;
+          await sql`ALTER TABLE assignments ADD COLUMN IF NOT EXISTS assignment_mode TEXT DEFAULT 'standard';`;
+          await sql`ALTER TABLE assignments ADD COLUMN IF NOT EXISTS artifact_html TEXT;`;
           await sql`ALTER TABLE game_sessions ADD COLUMN IF NOT EXISTS class_id TEXT;`;
         } catch (colErr) {
           // Ignore if SQLite/Postgres dialect already contains columns or handles differently

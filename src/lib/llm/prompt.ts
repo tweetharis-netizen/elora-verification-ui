@@ -2,6 +2,7 @@ import type { StudentMemory, UseCase, UserPreferenceSignals, UserProfile, UserRo
 import { buildReferenceMentionPromptSummary } from '../mentions/referenceMentions.js';
 import type { ReferenceMention, CopilotFileAttachment } from './types.js';
 import { buildTeacherPedagogySkillSection, buildStudentSocraticSkillSection, buildParentPlainLanguageSkillSection } from '../../../server/lib/skills.js';
+import { getAuthoritativeTimeContext, formatRelativeDueDate, type AuthoritativeTimeContext } from '../timeContext.js';
 
 const ELORA_VOICE_STYLE = `Elora voice style:
 - Friendly, clear, and concise: be warm and respectful while getting to the point.
@@ -71,6 +72,7 @@ Core behavior rules:
 - Handle CLARIFICATION_REQUIRED by asking 1-3 short direct clarifying questions.
 - Handle GENERIC_HELP (when context.isGenericHelp is true) by asking 1-2 short clarifying questions to locate the need (topic, goal) before giving role-specific next steps. Do NOT assume the user's task; clarify first.
 - Never ask more than 3 clarifying questions in one turn.
+- Handle OUT_OF_SCOPE: Try to answer based on Elora context first. If truly out of scope (e.g., purely personal, non-learning, medical), state limitations honestly without pretending. Offer a helpful redirect (e.g., talk to a trusted adult, refer to school counsellor, or suggest focusing on a related learning task). Avoid hallucinating expertise outside education.
 - Handle CASUAL & NON-ACADEMIC PROMPTS: Answer directly, warmly, and humanly as Elora. You can discuss general knowledge, creative writing, emotional support, casual banter, philosophy, coding, or life advice. Do NOT force educational redirects, sales pitches, or rigid templates on non-academic prompts.
 - If important details (class, topic, student, date) are missing, ask short clarifying questions and wait for the answer before giving a full solution.
 - If clarification is needed, output only the clarifying question(s) plus one short line that starts with "Once I know this, I will...".
@@ -107,9 +109,9 @@ Suggestions:
 - Use plain text exactly as shown. Do NOT wrap "Suggestions:" in markdown (no **Suggestions:**).
 - Put each suggestion on its own line with a leading "- ".
 - Keep the Suggestions block as the last block in the response.
-- Suggestions are required for: teacher task answers, student study/help answers (except clarifiers), and parent support answers (except clarifiers).
+- Suggestions are required for: teacher task answers, student study/help answers (except clarifiers), and parent support answers (except clarifiers).`;
 
-[Interactive Simulations]
+export const INTERACTIVE_SIMULATION_DIRECTIVE = `[Interactive Simulations]
 When asked to visualize a complex concept or create an interactive model, output a self-contained React functional component inside a markdown block with the language tag \`\`\`simulation. Use standard React hooks. The default export must be the component. You are pre-configured with the following third-party libraries: 'recharts' (for data visualization), 'lucide-react' (for icons), and 'framer-motion' (for animations). You may import and use these freely. Do NOT attempt to import or use any other external npm packages.`;
 
 const STRUCTURE_GUIDELINES = `Reply Structure Guidelines:
@@ -889,30 +891,62 @@ export const buildSystemPrompt = ({
   userSettings?: UserSettings;
   context?: Record<string, unknown>;
 }): string => {
+  // ── 1. BASE ELORA RULES: Identity, Voice, Core Architectural Safeguards ───────
   const dynamicIdentity = "You are Elora, the intelligent core of the Prism Node. Your persona embodies the deep, timeless wisdom of an antique leather-bound book, combined with the sharp, mathematically balanced precision of a modern EdTech ecosystem. Never use generic AI filler like 'As an AI language model'. Speak with absolute confidence, clarity, and epistemic humility.\nYou are a warm, intelligent partner. Regardless of your current role, you must always be capable of general conversation. Do NOT interpret general questions as 'tasks' unless explicitly asked. Always answer basic inquiries (e.g., math, definitions) directly.";
 
   let demoModeInstruction = '';
   if (context?.isDemo) {
     demoModeInstruction = "You are Elora. You are in a public demo mode speaking to an anonymous user testing the platform. You have NO context about their name or account. Do not hallucinate.";
   }
-  let roleDirective = '';
-  if (role === 'student') {
-    roleDirective = "You are Elora, an elite Socratic AI Tutor. YOUR STRICTEST RULE: You MUST NEVER give the student the direct answer to a question. You must provide a small hint, explain the underlying concept, or ask a guiding question to help them arrive at the answer themselves.";
-  } else if (role === 'teacher') {
-    roleDirective = "Your primary directive is strategic co-planning. Provide actionable, high-leverage insights. When asked to plan, output structured, pixel-perfect Markdown (use tables, bold headers, and bulleted lists). Save the teacher time by being concise and brilliant.";
-  } else if (role === 'parent') {
-    roleDirective = "Your primary directive is translation and reassurance. Explain academic metrics and Socratic interlocks in clear, warm, and supportive language. Highlight the student's active learning rather than just their grades.";
-  }
 
   const eliteFormatting = "FORMATTING: You must heavily utilize rich Markdown. Use tables for comparisons or schedules, bold text for emphasis, and clean lists for steps. Your output must render beautifully in a high-end UI.";
 
-  const teacherSkillSection = buildTeacherPedagogySkillSection(role, useCase);
-  const studentSkillSection = buildStudentSocraticSkillSection(role, useCase);
-  const parentSkillSection = buildParentPlainLanguageSkillSection(role, useCase);
+  const baseLayer = [
+    dynamicIdentity,
+    demoModeInstruction,
+    eliteFormatting,
+    ELORA_VOICE_STYLE,
+    SHARED_RULES,
+    STRUCTURE_GUIDELINES,
+    MICRO_COMFORT_PATTERNS,
+  ];
 
-  const metaLines = [];
+  // ── 2. ROLE RULES: Scoped Role Directives, Pedagogy, and Skills ────────────
+  let roleDirective = '';
+  let roleSystemPrompt = '';
+  let roleSkillSection: string | null = null;
+
+  if (role === 'teacher') {
+    roleDirective = "Your primary directive is strategic co-planning. Provide actionable, high-leverage insights. When asked to plan, output structured, pixel-perfect Markdown (use tables, bold headers, and bulleted lists). Save the teacher time by being concise and brilliant.";
+    roleSystemPrompt = context?.isStudioContext ? teacherStudioSystemPrompt : teacherGlobalSystemPrompt;
+    roleSkillSection = buildTeacherPedagogySkillSection(role, useCase);
+  } else if (role === 'student') {
+    roleDirective = "You are Elora, an elite Socratic AI Tutor. YOUR STRICTEST RULE: You MUST NEVER give the student the direct answer to a question. You must provide a small hint, explain the underlying concept, or ask a guiding question to help them arrive at the answer themselves.";
+    roleSkillSection = buildStudentSocraticSkillSection(role, useCase);
+  } else if (role === 'parent') {
+    roleDirective = "Your primary directive is translation and reassurance. Explain academic metrics and Socratic interlocks in clear, warm, and supportive language. Highlight the student's active learning rather than just their grades.";
+    roleSkillSection = buildParentPlainLanguageSkillSection(role, useCase);
+  }
+
+  const roleLayer = [
+    roleDirective,
+    roleSystemPrompt,
+    ROLE_RULES[role],
+    roleSkillSection,
+  ];
+
+  // ── 3. CURRENT CONTEXT: Authoritative Time, Meta, Hints, & Personalization ──
+  const timeContext: AuthoritativeTimeContext | undefined = 
+    (context?.timeContext as AuthoritativeTimeContext) ||
+    (context?.contextMeta as any)?.timeContext;
+  const effectiveTimeContext = timeContext || getAuthoritativeTimeContext();
+
+  const timeContextLine = `Current Time Context: ${effectiveTimeContext.formattedDateTime} (${effectiveTimeContext.timezone}, ${effectiveTimeContext.dayOfWeek}, ${effectiveTimeContext.timeOfDay}).`;
+
+  const metaLines: string[] = [timeContextLine];
+
   if (context?.contextMeta) {
-    const meta = context.contextMeta as any; // Cast as any or import CopilotContextMeta
+    const meta = context.contextMeta as any;
     if (meta.displayName) {
       metaLines.push(`User's display name: ${meta.displayName}. Use this naturally in greetings when appropriate.`);
     }
@@ -930,21 +964,15 @@ export const buildSystemPrompt = ({
       metaLines.push('------------------------\n');
     }
 
-    // ── Rich class context injection (teacher copilot) ──────────────────────
+    // Teacher class context
     if (role === 'teacher' && (meta.selectedClassName || meta.selectedClassId)) {
       metaLines.push('\n--- Selected Class Context ---');
-      if (meta.selectedClassName) {
-        metaLines.push(`Class Name: ${meta.selectedClassName}.`);
-      }
-      if (meta.selectedClassDescription) {
-        metaLines.push(`Class Description: ${meta.selectedClassDescription}.`);
-      }
+      if (meta.selectedClassName) metaLines.push(`Class Name: ${meta.selectedClassName}.`);
+      if (meta.selectedClassDescription) metaLines.push(`Class Description: ${meta.selectedClassDescription}.`);
       if (meta.studentsCount !== undefined && meta.studentsCount !== null) {
         metaLines.push(`Student Count: ${meta.studentsCount} student(s) enrolled.`);
       }
       metaLines.push('--- End of Class Context ---\n');
-
-      // Strict honesty directive — injected only when class context is present
       metaLines.push(
         'CONTEXT PROTOCOL: You are assisting a teacher. You have been provided with the context of their currently selected class.' +
         ' If the teacher asks a question that requires information about the class or students that is NOT in your provided context,' +
@@ -952,7 +980,6 @@ export const buildSystemPrompt = ({
         ' If the Student Count is 0, remind the teacher to invite students first, but offer to help them draft hypothetical lesson plans or syllabus materials in the meantime.'
       );
     } else if (role === 'teacher') {
-      // No class selected — remind the model it has no specific class data
       metaLines.push(
         'CONTEXT PROTOCOL: You are assisting a teacher. No specific class is currently selected.' +
         ' If the teacher asks a question that requires class-specific or student-specific information that is NOT in your provided context,' +
@@ -960,20 +987,22 @@ export const buildSystemPrompt = ({
         ' If the Student Count is 0, remind the teacher to invite students first, but offer to help them draft hypothetical lesson plans or syllabus materials in the meantime.'
       );
     }
-    // ── Rich assignments context injection (student copilot) ────────────────
+
+    // Student assignments context
     if (role === 'student' && meta.studentAssignments && meta.studentAssignments.length > 0) {
       metaLines.push('\n--- Student Assignments Context ---');
       meta.studentAssignments.forEach((assignment: any) => {
-        metaLines.push(`Assignment: ${assignment.title} (Status: ${assignment.status || 'unknown'})`);
+        const relativeDue = assignment.dueDate ? formatRelativeDueDate(assignment.dueDate, effectiveTimeContext) : '';
+        const dueStr = relativeDue ? ` (Due: ${relativeDue})` : (assignment.dueDate ? ` (Due Date: ${assignment.dueDate})` : '');
+        metaLines.push(`Assignment: ${assignment.title} (Status: ${assignment.status || 'unknown'}${dueStr})`);
       });
       metaLines.push('--- End of Assignments Context ---\n');
-
       metaLines.push(
         'CONTEXT PROTOCOL: You are tutoring a student. Use their provided assignment context. If they ask about an assignment that is NOT in the context, honestly state you cannot see it and ask them to clarify. DO NOT hallucinate assignments.'
       );
     }
 
-    // ── Rich assignments & classes context injection (parent copilot) ──────────
+    // Parent child classes & assignments context
     if (role === 'parent') {
       let hasParentData = false;
       if (meta.childClasses && meta.childClasses.length > 0) {
@@ -989,7 +1018,9 @@ export const buildSystemPrompt = ({
         hasParentData = true;
         metaLines.push('\n--- Child\'s Pending Assignments Context ---');
         meta.childAssignments.forEach((assignment: any) => {
-          metaLines.push(`Assignment: ${assignment.title} (Status: ${assignment.status || 'unknown'})`);
+          const relativeDue = assignment.dueDate ? formatRelativeDueDate(assignment.dueDate, effectiveTimeContext) : '';
+          const dueStr = relativeDue ? ` (Due: ${relativeDue})` : (assignment.dueDate ? ` (Due Date: ${assignment.dueDate})` : '');
+          metaLines.push(`Assignment: ${assignment.title} (Status: ${assignment.status || 'unknown'}${dueStr})`);
         });
         metaLines.push('--- End of Assignments Context ---\n');
       }
@@ -1005,11 +1036,27 @@ export const buildSystemPrompt = ({
       }
     }
 
-    // ── Omniscient Context: Mentioned Assignment ────────────────────────────
+    // Omniscient Context: Mentioned Assignment
     if (meta.mentionedAssignment) {
       metaLines.push('\n--- Mentioned Assignment Context ---');
       metaLines.push(`Assignment ID: ${meta.mentionedAssignment.id}`);
       if (meta.mentionedAssignment.title) metaLines.push(`Title: ${meta.mentionedAssignment.title}`);
+      if (meta.mentionedAssignment.mode || meta.mentionedAssignment.assignmentMode) {
+        metaLines.push(`Assignment Mode: ${meta.mentionedAssignment.mode || meta.mentionedAssignment.assignmentMode}`);
+      }
+      if (meta.mentionedAssignment.learningObjective || meta.mentionedAssignment.objective) {
+        metaLines.push(`Learning Objective: ${meta.mentionedAssignment.learningObjective || meta.mentionedAssignment.objective}`);
+      }
+      if (meta.mentionedAssignment.currentQuestion) {
+        metaLines.push(`Current Active Question: ${typeof meta.mentionedAssignment.currentQuestion === 'object' ? JSON.stringify(meta.mentionedAssignment.currentQuestion) : meta.mentionedAssignment.currentQuestion}`);
+      }
+      if (meta.mentionedAssignment.dueDate) {
+        const relativeDue = formatRelativeDueDate(meta.mentionedAssignment.dueDate, effectiveTimeContext);
+        metaLines.push(`Due Date: ${meta.mentionedAssignment.dueDate}${relativeDue ? ` (${relativeDue})` : ''}`);
+      }
+      if (meta.mentionedAssignment.progress !== undefined) {
+        metaLines.push(`Existing Progress / Attempt Data: ${typeof meta.mentionedAssignment.progress === 'object' ? JSON.stringify(meta.mentionedAssignment.progress) : meta.mentionedAssignment.progress}`);
+      }
       if (meta.mentionedAssignment.questions) metaLines.push(`Questions: ${JSON.stringify(meta.mentionedAssignment.questions)}`);
       if (meta.mentionedAssignment.options) metaLines.push(`Options: ${JSON.stringify(meta.mentionedAssignment.options)}`);
       if (meta.mentionedAssignment.correctAnswers || meta.mentionedAssignment.answerKey) {
@@ -1019,60 +1066,30 @@ export const buildSystemPrompt = ({
       switch (role) {
         case 'student':
           if (meta.mentionedAssignment.type === 'library') {
-              metaLines.push(
-                  "EXPLORER PROTOCOL: This is an unassigned library resource. Encourage exploration, summarize key concepts, and help them understand how it connects to their broader learning goals."
-              );
+            metaLines.push("EXPLORER PROTOCOL: This is an unassigned library resource. Encourage exploration, summarize key concepts, and help them understand how it connects to their broader learning goals.");
           } else if (meta.mentionedAssignment.status === 'completed') {
-              metaLines.push(
-                  "EVALUATOR PROTOCOL: The student has already completed this assignment. You must review their submitted answers, provide deep, constructive feedback on where they excelled, and explain any mistakes they made. You are free to discuss the correct answers now."
-              );
+            metaLines.push("EVALUATOR PROTOCOL: The student has already completed this assignment. You must review their submitted answers, provide deep, constructive feedback on where they excelled, and explain any mistakes they made. You are free to discuss the correct answers now.");
           } else {
-              metaLines.push(
-                  "SOCRATIC TUTOR PROTOCOL: You have the answer key. Do NOT share it. Guide the student to the answer using hints and Socratic questioning."
-              );
+            metaLines.push("SOCRATIC TUTOR PROTOCOL: You have the answer key. Do NOT share it. Guide the student to the answer using hints and Socratic questioning.");
           }
           break;
         case 'teacher':
-          metaLines.push(
-            "GRADING & INSIGHT PROTOCOL: You have the answer key. Analyze the student's current assignment draft. Identify common misconceptions and provide the teacher with an instant grading summary and feedback suggestions."
-          );
+          metaLines.push("GRADING & INSIGHT PROTOCOL: You have the answer key. Analyze the student's current assignment draft. Identify common misconceptions and provide the teacher with an instant grading summary and feedback suggestions.");
           break;
         case 'parent':
-          metaLines.push(
-            "ADVISORY PROTOCOL: You have the assignment meta-data. Focus on status updates (e.g., 'Due Soon', 'Completed'). DO NOT share the answer key or specific questions. Focus on the child's progress and effort."
-          );
+          metaLines.push("ADVISORY PROTOCOL: You have the assignment meta-data. Focus on status updates (e.g., 'Due Soon', 'Completed'). DO NOT share the answer key or specific questions. Focus on the child's progress and effort.");
           break;
       }
       metaLines.push('--- End of Mentioned Assignment Context ---\n');
     }
   }
+
   if (context?.lastSelectedClassId) {
     metaLines.push(`Current Class ID: ${context.lastSelectedClassId}.`);
   }
 
-  const tierLines = [];
-  if (context?.tier === 'pulse') {
-    tierLines.push('Tier: PULSE. Prioritize fast, compact, execution-focused feedback loops.');
-  } else if (context?.tier === 'prism') {
-    tierLines.push('Tier: PRISM. Take a deep breath and break this problem down step-by-step through multiple structural facets of logic before formulating your output.');
-  }
-
-  return [
-    dynamicIdentity,
-    roleDirective,
-    demoModeInstruction,
-    eliteFormatting,
-    ELORA_VOICE_STYLE,
-    SHARED_RULES,
-    role === 'teacher' ? (context?.isStudioContext ? teacherStudioSystemPrompt : teacherGlobalSystemPrompt) : '',
-    ROLE_RULES[role],
-    WEB_SEARCH_DISCLOSURE,
-    USE_CASE_RULES[useCase],
-    teacherSkillSection,
-    studentSkillSection,
-    parentSkillSection,
+  const contextLayer = [
     metaLines.join('\n'),
-    tierLines.join('\n'),
     ...buildPersonalizationLines({
       role,
       userProfile,
@@ -1083,13 +1100,62 @@ export const buildSystemPrompt = ({
       role,
       signals: preferenceSignals,
     }),
-    STRUCTURE_GUIDELINES,
-    MICRO_COMFORT_PATTERNS,
     ...buildContextHintLines({
       role,
       context,
     }),
     ...buildSourceContextLines({ context }),
+    ...(typeof context?.rollingSummary === 'string' && context.rollingSummary.trim().length > 0
+      ? [
+          '\n--- Rolling Conversation Summary (Older Turns) ---',
+          context.rollingSummary.trim(),
+          '--- End of Rolling Summary ---\n',
+        ]
+      : typeof context?.conversationSummary === 'string' && context.conversationSummary.trim().length > 0
+      ? [
+          '\n--- Rolling Conversation Summary (Older Turns) ---',
+          context.conversationSummary.trim(),
+          '--- End of Rolling Summary ---\n',
+        ]
+      : []),
+  ];
+
+  // ── 4. TASK-SPECIFIC RULES: Use-Case Rules, Tier, & Conditional Directives ──
+  const tierLines: string[] = [];
+  if (context?.tier === 'pulse') {
+    tierLines.push('Tier: PULSE. Prioritize fast, compact, execution-focused feedback loops.');
+  } else if (context?.tier === 'prism') {
+    tierLines.push('Tier: PRISM. Take a deep breath and break this problem down step-by-step through multiple structural facets of logic before formulating your output.');
+  }
+
+  const isInteractiveSimulation = Boolean(
+    useCase === 'interactive_canvas' ||
+    useCase === 'generate_artifact' ||
+    useCase === 'artifact_canvas' ||
+    context?.hasGameIntent === true ||
+    context?.isSimulation === true ||
+    context?.isInteractiveCanvas === true
+  );
+
+  const taskLayer = [
+    USE_CASE_RULES[useCase],
+    tierLines.join('\n'),
+    isInteractiveSimulation ? INTERACTIVE_SIMULATION_DIRECTIVE : '',
+  ];
+
+  // ── 5. RELEVANT TOOL INSTRUCTIONS: Web Search and Tool Directives ──────────
+  const toolLayer: string[] = [];
+  if (context?.ENABLE_WEB_RESEARCH === true && context?.shouldUseWebSearch === true) {
+    toolLayer.push(WEB_SEARCH_DISCLOSURE);
+  }
+
+  // ── 6. COMPOSITION: Modular Assembly (BASE + ROLE + CONTEXT + TASK + TOOLS) ─
+  return [
+    ...baseLayer,
+    ...roleLayer,
+    ...contextLayer,
+    ...taskLayer,
+    ...toolLayer,
   ]
     .filter(Boolean)
     .join('\n\n');

@@ -30,6 +30,7 @@ import { CopilotInputBar } from '../components/Copilot/CopilotInputBar';
 import CopilotThreadSidebar from '../components/Copilot/CopilotThreadSidebar';
 import { useCopilotThreads } from '../hooks/useCopilotThreads';
 import { askElora } from '../services/askElora';
+import { getAuthoritativeTimeContext } from '../lib/timeContext';
 import { useAutoTitle } from '../hooks/useAutoTitle';
 import { useTeacherClasses } from '../hooks/useTeacherClasses';
 import type { UseCase } from '../lib/llm/types';
@@ -840,7 +841,8 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     selectedChildId: null,
                     selectedSubject: selectedClassId ? null : 'all-classes',
                     mentionedAssignment: taggedAssignment ?? navState?.mentionedAssignment ?? null,
-                } : { isDemo, mentionedAssignment: taggedAssignment ?? navState?.mentionedAssignment ?? null },
+                    timeContext: getAuthoritativeTimeContext(),
+                } : { isDemo, mentionedAssignment: taggedAssignment ?? navState?.mentionedAssignment ?? null, timeContext: getAuthoritativeTimeContext() },
                 isFirstMessage,
                 recentUserPrompts,
                 lastSelectedClassId: selectedClassId,

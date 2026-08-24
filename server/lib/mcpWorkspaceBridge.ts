@@ -24,7 +24,18 @@ const CONNECTION_ID = 'google-workspace-mcp';
 const MCP_INIT_TIMEOUT_MS = 5000;
 
 export function isWorkspaceInitialized(): boolean {
-  return isInitialized;
+  return isInitialized && !!workspaceClient;
+}
+
+export function isGoogleWorkspaceConfigured(): boolean {
+  return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_REFRESH_TOKEN);
+}
+
+export function getActiveWorkspaceTools(): any[] {
+  if (isInitialized && workspaceClient) {
+    return workspaceTools;
+  }
+  return [];
 }
 
 /**

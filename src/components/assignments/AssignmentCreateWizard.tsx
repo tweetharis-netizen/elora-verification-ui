@@ -1489,7 +1489,11 @@ export default function AssignmentCreateWizard({
 
     try {
       console.log("🚨 REAL FRONTEND SENDING:", payload);
-      // ── OFFLINE: bypass backend, write directly to localStorage ──
+      // ── OFFLINE PATH: bypass backend, write directly to localStorage ────────
+      // WARNING: Assignments created here will NOT be visible to students in the
+      // real backend-driven dashboard. This path is intentionally offline-only
+      // (used for demo mode and when the backend is unreachable). A future phase
+      // will wire this flow to the backend createAssignment endpoint.
       const assignmentId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const existing: any[] = JSON.parse(localStorage.getItem('elora_assignments') || '[]');
       existing.push({
@@ -1499,6 +1503,9 @@ export default function AssignmentCreateWizard({
         dueDate: payload.dueDate || null,
         status: mode === 'publish' ? 'not_started' : 'draft',
         type: 'ASSIGNMENT',
+        // canonical mode field — always 'standard' for this wizard (Phase 7.1).
+        // This wizard does not yet expose hybrid or gamified modes.
+        assignmentMode: 'standard' as const,
         gamePackId: 'practice-general',
         description: payload.description || '',
         subject: payload.subject || '',

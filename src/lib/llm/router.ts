@@ -19,6 +19,8 @@ import { getStudentMemory } from '../../server/memory/studentMemoryStore.js';
 import { getUserPreferenceSignals } from '../../server/memory/copilotPreferenceStore.js';
 import { classifyIntent } from './semanticRouter.js';
 import { isGroqInCooldown, activateGroqCooldown } from './groqCooldown.js';
+import { conversationSummaryStore } from '../../server/memory/conversationSummaryStore.js';
+import { getRelevantTools } from './tools.js';
 import type {
   LLMMessage,
   LLMResponse,
@@ -959,6 +961,21 @@ export async function llmRouter({
   if (preferenceSignals) {
     normalizedContext.preferenceSignals = preferenceSignals;
   }
+  if (!normalizedContext.rollingSummary && userId) {
+    try {
+      const summary = conversationSummaryStore.getSummary({
+        role,
+        userId: userId.trim(),
+        conversationId: typeof normalizedContext.conversationId === 'string' ? normalizedContext.conversationId : null,
+        isDemo: normalizedContext.isDemo === true || (normalizedContext.contextMeta as any)?.isDemo === true,
+      });
+      if (summary) {
+        normalizedContext.rollingSummary = summary;
+      }
+    } catch (err) {
+      // Non-blocking fail-safe
+    }
+  }
 
   const userSettings = settingsService.getSettings(role);
 
@@ -1018,6 +1035,20 @@ export async function llmRouter({
       usedFallback: false,
     };
   }
+
+  // Deterministically gate tool schemas to the smallest relevant set
+  const lastUserTurn = cleanedMessages.slice().reverse().find((m) => m.role === 'user');
+  const lastUserText = typeof lastUserTurn?.content === 'string' ? lastUserTurn.content : undefined;
+  const gatedTools = tools !== undefined
+    ? tools
+    : getRelevantTools({
+        role,
+        useCase,
+        userMessage: lastUserText,
+        context: normalizedContext,
+        intent: intentClass,
+      });
+  const effectiveTools = Array.isArray(gatedTools) && gatedTools.length > 0 ? gatedTools : undefined;
 
   normalizedContext.ENABLE_WEB_RESEARCH = isWebResearchEnabled();
 
@@ -1154,7 +1185,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
         maxTokens: effectiveMaxTokens,
         temperature: temperature !== undefined ? temperature : config.temperature,
         topP: config.topP,
-        tools,
+        tools: effectiveTools,
         onChunk: wrappedOnChunk,
         thinkingBudget: arguments[0].thinkingBudget,
         useCase,
@@ -1277,7 +1308,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
           maxTokens: fallback.maxTokens || config.maxTokens,
           temperature: temperature !== undefined ? temperature : (fallback.temperature || config.temperature),
           topP: fallback.topP || config.topP,
-          tools,
+          tools: effectiveTools,
           onChunk: wrappedOnChunk,
           thinkingBudget: arguments[0].thinkingBudget,
           useCase,

@@ -335,12 +335,15 @@ export async function callEloraCopilot(params: {
       return legacyText;
     }
 
-    return "I'm having trouble connecting to the network. Please try again.";
+    throw new Error('[Copilot] Empty response received from server.');
   } catch (globalErr: any) {
     if (inactivityTimeoutId) clearTimeout(inactivityTimeoutId);
     if (globalErr?.name === 'AbortError' || params.signal?.aborted) {
       console.log('[Copilot] Stream manually aborted by user.');
       return "";
+    }
+    if (globalErr instanceof Error && /empty response/i.test(globalErr.message)) {
+      throw globalErr;
     }
     return "I'm having trouble connecting to the network. Please try again.";
   }

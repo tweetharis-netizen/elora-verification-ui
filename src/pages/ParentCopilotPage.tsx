@@ -34,6 +34,7 @@ import { CopilotInputBar } from '../components/Copilot/CopilotInputBar';
 import CopilotThreadSidebar from '../components/Copilot/CopilotThreadSidebar';
 import { useCopilotThreads } from '../hooks/useCopilotThreads';
 import { askElora } from '../services/askElora';
+import { getAuthoritativeTimeContext } from '../lib/timeContext';
 import * as dataService from '../services/dataService';
 import { demoChildren as scenarioChildren, demoChildSummary, demoParentName } from '../demo/demoParentScenarioA';
 import { useParentChildren } from '../hooks/useParentChildren';
@@ -473,11 +474,13 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                     childAssignments: JSON.parse(localStorage.getItem('elora_assignments') || '[]'),
                     childClasses: JSON.parse(localStorage.getItem('elora_classes') || '[]'),
                     mentionedAssignment: taggedAssignment ?? navState?.mentionedAssignment ?? null,
+                    timeContext: getAuthoritativeTimeContext(),
                 } : { 
                     isDemo, 
                     childAssignments: JSON.parse(localStorage.getItem('elora_assignments') || '[]'),
                     childClasses: JSON.parse(localStorage.getItem('elora_classes') || '[]'),
                     mentionedAssignment: taggedAssignment ?? navState?.mentionedAssignment ?? null,
+                    timeContext: getAuthoritativeTimeContext(),
                 },
                 isFirstMessage,
                 recentUserPrompts,

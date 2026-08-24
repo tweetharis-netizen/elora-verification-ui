@@ -1,10 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, X } from 'lucide-react';
+import { Sparkles, X, Loader2 } from 'lucide-react';
 import { EloraRole } from '@/config/navigation';
-import TeacherCopilotPage from '@/pages/TeacherCopilotPage';
-import StudentCopilotPage from '@/pages/StudentCopilotPage';
-import ParentCopilotPage from '@/pages/ParentCopilotPage';
+
+const TeacherCopilotPage = lazy(() => import('@/pages/TeacherCopilotPage'));
+const StudentCopilotPage = lazy(() => import('@/pages/StudentCopilotPage'));
+const ParentCopilotPage = lazy(() => import('@/pages/ParentCopilotPage'));
+
+const CopilotLoadingFallback = () => (
+  <div className="flex-1 flex flex-col items-center justify-center p-8 text-slate-400 gap-3">
+    <Loader2 className="w-6 h-6 animate-spin text-elora-400" />
+    <span className="text-xs font-medium text-slate-500">Loading Copilot...</span>
+  </div>
+);
 
 interface GlobalCopilotProps {
   role: EloraRole;
@@ -72,9 +80,11 @@ export function GlobalCopilot({ role }: GlobalCopilotProps) {
 
               {/* Copilot Content Area */}
               <div className="flex-1 overflow-hidden relative bg-slate-50 flex flex-col">
-                {role === 'teacher' && <TeacherCopilotPage embeddedInShell />}
-                {role === 'student' && <StudentCopilotPage embeddedInShell />}
-                {role === 'parent' && <ParentCopilotPage embeddedInShell />}
+                <Suspense fallback={<CopilotLoadingFallback />}>
+                  {role === 'teacher' && <TeacherCopilotPage embeddedInShell />}
+                  {role === 'student' && <StudentCopilotPage embeddedInShell />}
+                  {role === 'parent' && <ParentCopilotPage embeddedInShell />}
+                </Suspense>
               </div>
             </motion.aside>
           </>

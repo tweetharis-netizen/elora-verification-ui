@@ -75,6 +75,8 @@ export interface Assignment {
         label?: string;
     };
     standardIds?: string[];
+    assignmentMode?: 'standard' | 'hybrid' | 'gamified' | 'questions';
+    artifactHtml?: string | null;
 }
 
 export interface Enrollment {

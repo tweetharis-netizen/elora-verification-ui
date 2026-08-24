@@ -13,7 +13,10 @@ export interface UserContext {
   subjectContext?: string;
   userDisplayName: string;
   deviceContext?: DeviceContext;
+  isStudio?: boolean;
 }
+
+export const TEACHER_STUDIO_PROTOCOL = `STRICT ASSIGNMENT STUDIO PROTOCOL: When a teacher requests an assignment, quiz, or interactive game (such as flashcards), you MUST NOT reply with conversational notes like "Generating your custom assignment...". You must output the structured JSON assignment payload immediately using the correct code fence (e.g., \`\`\`assignment-flashcards) so the UI renders it instantly without hanging. The block MUST be valid JSON in this exact format: { "title": "...", "cards": [ { "front": "...", "back": "..." } ] }. Do NOT wrap the JSON in any other text inside the fence. CRITICAL: You must return strictly valid JSON. ALL newlines inside string values MUST be escaped as \\n. DO NOT use raw line breaks, tabs, or unescaped control characters inside any JSON string.`;
 
 const HIERARCHY_RULES = `CORE PERSONA HIERARCHY:
 1. CORE PERSONA: You are Elora, an exceptionally intelligent, warm, empathetic, and versatile AI assistant (on par with Claude or ChatGPT).
@@ -42,8 +45,7 @@ OUTPUT FORMAT:
 - Enforce strict, clean Markdown structures to keep long-form answers highly readable and scannable.
 - Use descriptive headers (##, ###), bold key terminology (**concept**), and clean bullet lists.
 - Avoid unstructured walls of text. Use visual anchors (e.g. 💡 for tips, 🎯 for goals, 📊 for data/metrics) to organize sections.
-- When generating multi-line mathematical equations, you MUST strictly use \\begin{aligned}. Never use \\begin{align}.
-- STRICT ASSIGNMENT STUDIO PROTOCOL: When a teacher requests an assignment, quiz, or interactive game (such as flashcards), you MUST NOT reply with conversational notes like "Generating your custom assignment...". You must output the structured JSON assignment payload immediately using the correct code fence (e.g., \`\`\`assignment-flashcards) so the UI renders it instantly without hanging. The block MUST be valid JSON in this exact format: { "title": "...", "cards": [ { "front": "...", "back": "..." } ] }. Do NOT wrap the JSON in any other text inside the fence. CRITICAL: You must return strictly valid JSON. ALL newlines inside string values MUST be escaped as \\n. DO NOT use raw line breaks, tabs, or unescaped control characters inside any JSON string.`,
+- When generating multi-line mathematical equations, you MUST strictly use \\begin{aligned}. Never use \\begin{align}.`,
 
   student: `IDENTITY:
 You are Elora, an exceptionally intelligent, warm, empathetic, and versatile AI assistant, serving as a Socratic Mentor and Learning Companion for students.
@@ -131,8 +133,9 @@ Subject Context: ${context.subjectContext || 'General'}`;
   const deviceContextBlock = buildDeviceContextBlock(context.deviceContext);
   
   const selectedRoleInstruction = roleInstructions[context.role] || roleInstructions.student;
+  const studioBlock = (context.role === 'teacher' && context.isStudio) ? `\n\n${TEACHER_STUDIO_PROTOCOL}` : '';
 
-  return `${baseInstruction}${deviceContextBlock}\n\n${HIERARCHY_RULES}\n\n${selectedRoleInstruction}\n\n${guardrailInstruction}`;
+  return `${baseInstruction}${deviceContextBlock}\n\n${HIERARCHY_RULES}\n\n${selectedRoleInstruction}${studioBlock}\n\n${guardrailInstruction}`;
 }
 
 /**

@@ -1,7 +1,6 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Toaster } from 'react-hot-toast';
 import { motion } from 'framer-motion';
-import { BarChart, Bar, Cell } from 'recharts';
 import {
   CheckCircle2, Clock, Users, BookOpen, MessageSquare, BarChart3, Shield,
   Sparkles, Menu, X, ChevronRight, ChevronDown, Mail, GraduationCap, Heart,
@@ -81,20 +80,20 @@ export const Header = () => {
         </div>
 
         <nav className="hidden md:flex items-center justify-center gap-8 text-sm font-medium text-white/80">
-          <a href={onHome ? '#features' : '/#features'} className="hover:text-white transition-colors">Platform</a>
-          <a href={onHome ? '#roles' : '/#roles'} className="hover:text-white transition-colors">Roles</a>
-          <Link to="/articles" className="hover:text-white transition-colors">Articles</Link>
-          <Link to="/our-story" className="hover:text-white transition-colors">Story</Link>
+          <a href={onHome ? '#features' : '/#features'} className="hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100 rounded">Platform</a>
+          <a href={onHome ? '#roles' : '/#roles'} className="hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100 rounded">Roles</a>
+          <Link to="/articles" className="hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100 rounded">Articles</Link>
+          <Link to="/our-story" className="hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100 rounded">Story</Link>
         </nav>
 
         <div className="hidden md:flex flex-1 justify-end items-center gap-4">
-          <Link to="/login" className="text-sm font-medium text-white/80 hover:text-white transition-colors">Log in</Link>
-          <Link to="/signup" className="bg-white text-elora-400 px-4 py-2 rounded-md text-sm font-medium hover:bg-white/90 transition-colors shadow-sm hover:shadow block">
+          <Link to="/login" className="text-sm font-medium text-white/80 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100 rounded">Log in</Link>
+          <Link to="/signup" className="bg-white text-elora-400 px-4 py-2 rounded-md text-sm font-medium hover:bg-white/90 transition-colors shadow-sm hover:shadow block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100">
             Create account
           </Link>
         </div>
 
-        <button className="md:hidden text-white" onClick={() => setIsOpen(!isOpen)}>
+        <button className="md:hidden text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100 rounded" onClick={() => setIsOpen(!isOpen)}>
           {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
         </button>
       </div>
@@ -140,13 +139,13 @@ const Hero = () => {
           <div className="flex flex-wrap items-center gap-4">
             <a
               href="#roles"
-              className="bg-white text-elora-400 px-8 py-3 rounded-lg font-medium transition-all hover:-translate-y-0.5 shadow-md hover:shadow-lg"
+              className="bg-white text-elora-400 px-8 py-3 rounded-lg font-medium transition-all hover:-translate-y-0.5 shadow-md hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
             >
               Explore role demos
             </a>
             <Link
               to="/our-story"
-              className="flex items-center justify-center bg-transparent hover:bg-white/5 text-white px-8 py-3 rounded-lg font-medium transition-all hover:-translate-y-0.5 border border-white/20"
+              className="flex items-center justify-center bg-transparent hover:bg-white/5 text-white px-8 py-3 rounded-lg font-medium transition-all hover:-translate-y-0.5 border border-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
             >
               Our Story
             </Link>
@@ -228,24 +227,14 @@ const Hero = () => {
               <h3 className="font-semibold text-sm">Weekly Engagement</h3>
               <span className="text-[10px] font-bold uppercase tracking-wider text-accent-green bg-accent-green/10 px-2 py-1 rounded">+12% vs last week</span>
             </div>
-            <div className="h-32 w-full min-w-[280px] overflow-hidden">
-              <BarChart
-                width={280}
-                height={128}
-                data={[
-                  { day: 'M', val: 40 },
-                  { day: 'T', val: 65 },
-                  { day: 'W', val: 85 },
-                  { day: 'T', val: 55 },
-                  { day: 'F', val: 90 },
-                ]}
-              >
-                  <Bar dataKey="val" radius={[4, 4, 0, 0]}>
-                    {[40, 65, 85, 55, 90].map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={index === 2 ? 'var(--color-accent-pink)' : 'var(--color-elora-100)'} />
-                    ))}
-                  </Bar>
-              </BarChart>
+            <div className="h-32 w-full min-w-[280px] overflow-hidden flex items-end justify-between px-2 pt-2">
+              <svg viewBox="0 0 280 128" className="w-full h-full" preserveAspectRatio="none">
+                <rect x="18" y={128 - (40 / 100) * 128} width="32" height={(40 / 100) * 128} rx="4" fill="var(--color-elora-100)" />
+                <rect x="74" y={128 - (65 / 100) * 128} width="32" height={(65 / 100) * 128} rx="4" fill="var(--color-elora-100)" />
+                <rect x="130" y={128 - (85 / 100) * 128} width="32" height={(85 / 100) * 128} rx="4" fill="var(--color-accent-pink)" />
+                <rect x="186" y={128 - (55 / 100) * 128} width="32" height={(55 / 100) * 128} rx="4" fill="var(--color-elora-100)" />
+                <rect x="242" y={128 - (90 / 100) * 128} width="32" height={(90 / 100) * 128} rx="4" fill="var(--color-elora-100)" />
+              </svg>
             </div>
           </motion.div>
         </motion.div>
@@ -347,7 +336,7 @@ const PerspectivesSection = () => {
               
               <Link
                 to={p.link}
-                className="inline-flex items-center gap-1.5 text-neutral-400 hover:text-white transition-colors duration-200 font-bold text-sm mt-auto"
+                className="inline-flex items-center gap-1.5 text-neutral-400 hover:text-white transition-colors duration-200 font-bold text-sm mt-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100 rounded"
               >
                 {p.cta} <ChevronRight className="w-4 h-4 shrink-0" />
               </Link>
@@ -394,7 +383,7 @@ const ProductUISection = () => {
             </p>
             <a
               href="#pilot"
-              className="inline-block bg-elora-400 text-white px-6 py-3 rounded-lg font-medium transition-all hover:-translate-y-0.5 shadow-md hover:shadow-lg"
+              className="inline-block bg-elora-400 text-white px-6 py-3 rounded-lg font-medium transition-all hover:-translate-y-0.5 shadow-md hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-300"
             >
               See how it works
             </a>
@@ -473,6 +462,7 @@ const FAQItem = ({ question, answer, index }: { question: string; answer: string
   const color = accentColors[index % accentColors.length];
   const bg = accentBgs[index % accentBgs.length];
   const border = accentBorders[index % accentBorders.length];
+  const answerId = `faq-answer-${index}`;
 
   return (
     <motion.div
@@ -484,7 +474,9 @@ const FAQItem = ({ question, answer, index }: { question: string; answer: string
     >
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full p-6 flex items-start justify-between text-left gap-4 focus:outline-none"
+        aria-expanded={isOpen}
+        aria-controls={answerId}
+        className="w-full p-6 flex items-start justify-between text-left gap-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-elora-100 focus-visible:ring-inset rounded-2xl"
       >
         <div className="flex items-start gap-4">
           <div className={`w-7 h-7 ${bg} ${color} rounded-lg flex items-center justify-center border ${border} shrink-0 mt-0.5 group-hover:scale-110 transition-transform`}>
@@ -501,6 +493,7 @@ const FAQItem = ({ question, answer, index }: { question: string; answer: string
         </motion.div>
       </button>
       <motion.div
+        id={answerId}
         initial={false}
         animate={{ height: isOpen ? 'auto' : 0, opacity: isOpen ? 1 : 0 }}
         transition={{ duration: 0.3, ease: 'easeInOut' }}
@@ -594,7 +587,7 @@ const FAQSection = () => {
               href="https://mail.google.com/mail/?view=cm&fs=1&to=tweetharis@gmail.com&su=Question%20about%20Elora"
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 bg-white text-elora-400 px-6 py-3.5 rounded-xl font-semibold text-sm transition-all hover:bg-white/90 hover:-translate-y-0.5 shadow-lg hover:shadow-xl"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 bg-white text-elora-400 px-6 py-3.5 rounded-xl font-semibold text-sm transition-all hover:bg-white/90 hover:-translate-y-0.5 shadow-lg hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
             >
               <span>Open in Gmail Web</span>
               <ExternalLink className="w-4 h-4 shrink-0" />
@@ -602,7 +595,7 @@ const FAQSection = () => {
 
             <a
               href="mailto:tweetharis@gmail.com?subject=Question%20about%20Elora"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white/10 text-white px-6 py-3.5 rounded-xl font-medium text-sm border border-white/10 hover:bg-white/20 transition-all hover:-translate-y-0.5"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white/10 text-white px-6 py-3.5 rounded-xl font-medium text-sm border border-white/10 hover:bg-white/20 transition-all hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
             >
               <span>Default App (Outlook / Mail)</span>
               <ChevronRight className="w-4 h-4 shrink-0" />
@@ -613,7 +606,7 @@ const FAQSection = () => {
             <span>Direct address: <strong className="text-white font-mono">tweetharis@gmail.com</strong></span>
             <button
               onClick={handleCopyEmail}
-              className="inline-flex items-center gap-1 bg-white/10 hover:bg-white/20 text-white px-2.5 py-1 rounded-md transition-colors text-[11px] font-medium"
+              className="inline-flex items-center gap-1 bg-white/10 hover:bg-white/20 text-white px-2.5 py-1 rounded-md transition-colors text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
             >
               {copied ? (
                 <>
@@ -755,7 +748,7 @@ const PilotProgramSection = () => {
               <button
                 type="submit"
                 disabled={loading || !captchaToken}
-                className="bg-white text-elora-400 px-8 py-3.5 rounded-xl font-bold text-sm uppercase tracking-widest hover:bg-[#DDB76A] hover:text-[#28193D] transition-all hover:-translate-y-1 shadow-[0_10px_20px_rgba(0,0,0,0.1)] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
+                className="bg-white text-elora-400 px-8 py-3.5 rounded-xl font-bold text-sm uppercase tracking-widest hover:bg-[#DDB76A] hover:text-[#28193D] transition-all hover:-translate-y-1 shadow-[0_10px_20px_rgba(0,0,0,0.1)] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
               >
                 {loading ? 'Joining...' : 'Join the Pilot'}
               </button>
@@ -797,7 +790,7 @@ const FounderSection = () => {
           <div className="pt-4">
             <Link
               to="/our-story"
-              className="inline-flex items-center gap-2 px-8 py-4 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-white/90 text-sm font-bold uppercase tracking-widest transition-all hover:scale-105 active:scale-95"
+              className="inline-flex items-center gap-2 px-8 py-4 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-white/90 text-sm font-bold uppercase tracking-widest transition-all hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
             >
               Read the full story
               <ChevronRight className="w-4 h-4" />
@@ -832,13 +825,13 @@ const FinalCTA = () => {
           <div className="flex flex-col sm:flex-row items-center justify-center gap-6">
             <Link
               to="/signup"
-              className="flex items-center justify-center w-full sm:w-auto bg-white text-elora-400 hover:bg-white/90 px-10 py-4 rounded-xl font-bold transition-all hover:-translate-y-1 shadow-2xl"
+              className="flex items-center justify-center w-full sm:w-auto bg-white text-elora-400 hover:bg-white/90 px-10 py-4 rounded-xl font-bold transition-all hover:-translate-y-1 shadow-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
             >
               Get Started for Free
             </Link>
             <Link
               to="/our-story"
-              className="flex items-center justify-center w-full sm:w-auto bg-white/5 border border-white/20 hover:bg-white/10 text-white px-10 py-4 rounded-xl font-medium transition-all hover:-translate-y-1"
+              className="flex items-center justify-center w-full sm:w-auto bg-white/5 border border-white/20 hover:bg-white/10 text-white px-10 py-4 rounded-xl font-medium transition-all hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
             >
               Read Our Vision
             </Link>

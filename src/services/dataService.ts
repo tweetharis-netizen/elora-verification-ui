@@ -7,6 +7,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { CurrentUser } from '../auth/AuthContext';
+import type { AssignmentMode } from '../types/assignmentTypes';
 import {
     demoClassroomAssignments,
     demoClassroomPractices,
@@ -271,6 +272,8 @@ export interface StudentAssignment {
     rewardXp?: number;
     rewardBadge?: string;
     rewardLabel?: string;
+    assignmentMode?: AssignmentMode;
+    artifactHtml?: string | null;
 }
 
 export interface TeacherStat {
@@ -382,6 +385,10 @@ export interface GamePack {
     description?: string;
     rewardXp?: number;
     questions: GameQuestion[];
+    assignmentMode?: AssignmentMode;
+    artifactHtml?: string | null;
+    objectives?: any[];
+    tasks?: any[];
 }
 
 export interface ParentNudge {
@@ -1040,6 +1047,12 @@ export interface CreateTeacherAssignmentPayload {
         label: string;
     };
     standardIds?: string[];
+    // ─ Phase 7.1: canonical mode discriminant ───────────────────────────
+    // Optional so existing callers without assignmentMode keep compiling.
+    // createTeacherAssignment() defaults to 'standard' when absent.
+    assignmentMode?: AssignmentMode;
+    // Artifact HTML for hybrid / gamified assignments
+    artifactHtml?: string | null;
 }
 
 export interface SuggestAssignmentObjectivesRequest {
@@ -1061,6 +1074,8 @@ export const createTeacherAssignment = async (payload: CreateTeacherAssignmentPa
         ...payload,
         class_id: selectedClassId,
         classId: selectedClassId,
+        // Ensure assignmentMode is always set in the backend record (Phase 7.1)
+        assignmentMode: payload.assignmentMode ?? 'standard',
     };
     const response = await fetch(`${API_BASE}/assignments`, {
         method: 'POST',
@@ -1575,36 +1590,47 @@ const fallbackGamePacks: Record<string, GamePack> = {
 };
 
 export const getGamePackById = async (id: string): Promise<GamePack> => {
-    const response = await fetch(`${API_BASE}/assignments/${id}`, {
-        headers: authHeaders(),
-    });
-    
-    if (!response.ok) {
-        throw new Error(`Assignment with ID "${id}" not found.`);
-    }
-    
-    const json = await response.json();
-    
-    let parsedQuestions = [];
-    if (json.questions) {
-        try {
-            parsedQuestions = typeof json.questions === 'string' 
-                ? JSON.parse(json.questions) 
-                : (Array.isArray(json.questions) ? json.questions : []);
-        } catch (e) {
-            console.error('Failed to parse questions JSON in dataService', e);
+    try {
+        const response = await fetch(`${API_BASE}/assignments/${id}`, {
+            headers: authHeaders(),
+        });
+        
+        if (response.ok) {
+            const json = await response.json();
+            
+            let parsedQuestions = [];
+            if (json.questions) {
+                try {
+                    parsedQuestions = typeof json.questions === 'string' 
+                        ? JSON.parse(json.questions) 
+                        : (Array.isArray(json.questions) ? json.questions : []);
+                } catch (e) {
+                    console.error('Failed to parse questions JSON in dataService', e);
+                }
+            }
+
+            return {
+                id: json.id,
+                title: json.title || 'Assignment',
+                description: json.description,
+                topic: json.subject || json.topic || 'Assignment',
+                level: json.level || 'mixed',
+                rewardXp: json.reward_xp || json.rewardXp || 150,
+                questions: parsedQuestions,
+                assignmentMode: json.assignment_mode || json.assignmentMode || 'standard',
+                artifactHtml: json.artifact_html || json.artifactHtml || null,
+                objectives: json.objectives || [],
+                tasks: json.tasks || [],
+            };
         }
+    } catch (err) {
+        console.warn(`[dataService] getGamePackById failed for "${id}", checking legacy fallback:`, err);
     }
 
-    return {
-        id: json.id,
-        title: json.title || 'Assignment',
-        description: json.description,
-        topic: json.subject || json.topic || 'Assignment',
-        level: json.level || 'mixed',
-        rewardXp: json.rewardXp || 150,
-        questions: parsedQuestions
-    };
+    if (fallbackGamePacks[id]) {
+        return fallbackGamePacks[id];
+    }
+    throw new Error(`Assignment or game pack with ID "${id}" not found.`);
 }
 
 export const generateGamePack = async (params: {
@@ -1970,6 +1996,12 @@ export const createAssignment = async (assignmentPayload: any): Promise<any> => 
     }
     return res.json();
 };
+
+// BACKEND PRECEDENCE RULE (Phase 7.1 Fix #5):
+//   getStudentAssignments() always writes the backend response to
+//   localStorage.elora_assignments on success. This ensures backend data
+//   overwrites any stale offline-created records (from AssignmentCreateWizard)
+//   on the next successful fetch. Do NOT remove that localStorage.setItem call.
 
 export const updateAssignment = async (id: string, payload: any): Promise<any> => {
     const res = await fetch(`${API_BASE}/assignments/${id}`, {

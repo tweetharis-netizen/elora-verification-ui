@@ -1,0 +1,94 @@
+/**
+ * src/types/assignmentTypes.ts
+ *
+ * Canonical assignment record — the authoritative shape that BOTH creation
+ * flows (AssignmentCreateWizard and AssignmentStudioPage) must produce when
+ * publishing an assignment.
+ *
+ * IMPORTANT: Do NOT add database-level fields here unless they already exist
+ * in the backend schema. This file is the source of truth for the frontend
+ * payload shape only.
+ */
+
+/** The three supported assignment modes. */
+export type AssignmentMode = 'standard' | 'hybrid' | 'gamified';
+
+/**
+ * Canonical assignment record.
+ *
+ * Both creation flows MUST include every required field below before calling
+ * createAssignment() or writing to localStorage.elora_assignments.
+ *
+ * Optional fields are genuinely optional in the backend schema.
+ */
+export interface CanonicalAssignmentRecord {
+  // ── Identity ────────────────────────────────────────────────────────────
+  id: string;
+  title: string;
+  description: string;
+
+  // ── Class / Subject targeting ────────────────────────────────────────────
+  classId: string | null;
+  class_id: string | null;          // alias expected by backend
+  subjectName?: string;
+  topic?: string;
+
+  // ── Learning design ─────────────────────────────────────────────────────
+  learningObjectives?: string[];
+  difficulty?: string;
+
+  // ── Mode — THE canonical discriminant ────────────────────────────────────
+  /**
+   * Exactly one of: 'standard' | 'hybrid' | 'gamified'
+   *
+   * - standard  → structured question-only assignment
+   * - hybrid    → interactive artifact + reflection questions
+   * - gamified  → interactive educational game artifact
+   *
+   * This field MUST be set by every publish path. It is used by the student
+   * play route to determine which render path to use.
+   */
+  assignmentMode: AssignmentMode;
+
+  // ── Content ─────────────────────────────────────────────────────────────
+  /**
+   * Parsed question objects (GeneratedQuestion[]).
+   * Required for standard and hybrid modes.
+   * May be empty for pure gamified assignments.
+   */
+  questions: any[];
+
+  /**
+   * Self-contained HTML5 artifact string.
+   * Required for hybrid and gamified modes.
+   * Null/undefined for standard mode.
+   */
+  artifactHtml?: string | null;
+
+  // ── Grading / Rewards ────────────────────────────────────────────────────
+  reward_xp?: number;
+  reward_badge?: string;
+
+  // ── Lifecycle ────────────────────────────────────────────────────────────
+  dueDate: string | null;
+  status: string;
+  type?: string;
+  createdAt: string;
+  studentId?: string | null;
+}
+
+/**
+ * Minimum viable record for localStorage cache (offline / demo path).
+ * Must always include `assignmentMode` even when backend is unreachable.
+ */
+export type LocalAssignmentCacheRecord = Pick<
+  CanonicalAssignmentRecord,
+  | 'id'
+  | 'title'
+  | 'assignmentMode'
+  | 'questions'
+  | 'dueDate'
+  | 'status'
+  | 'createdAt'
+> &
+  Partial<CanonicalAssignmentRecord>;

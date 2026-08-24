@@ -236,6 +236,9 @@ export interface MentionedAssignment {
   [key: string]: any;
 }
 
+import type { AuthoritativeTimeContext, TimeOfDay } from '../timeContext.js';
+export type { AuthoritativeTimeContext, TimeOfDay };
+
 export type CopilotContextMeta = {
   isDemo?: boolean;
   isEphemeral?: boolean;
@@ -267,6 +270,7 @@ export type CopilotContextMeta = {
   };
   supportStyle?: string;
   mentionedAssignment?: MentionedAssignment | null;
+  timeContext?: AuthoritativeTimeContext;
 };
 
 export interface CopilotContextSummary {

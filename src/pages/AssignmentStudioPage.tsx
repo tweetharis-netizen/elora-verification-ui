@@ -4,8 +4,10 @@ import { AssignmentCanvas } from '../components/assignments/AssignmentCanvas';
 import { generateAssignmentQuestions, getTopicAwareFallbackQuestions, type GeneratedQuestion } from '../services/assignmentGenerator';
 import { createAssignment } from '../services/dataService';
 import { askElora } from '../services/askElora';
+import { getAuthoritativeTimeContext } from '../lib/timeContext';
 import { ArtifactContext, useArtifactState } from '../components/Copilot/CopilotShared';
 import { parseStudioStreamChunk } from '../lib/llm/studioStreamParser';
+import type { AssignmentMode } from '../types/assignmentTypes';
 
 import { useDemoMode } from '../hooks/useDemoMode';
 import { Sparkles, CheckCircle, Loader2 } from 'lucide-react';
@@ -150,7 +152,8 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 assignmentTargetClass: safeClassName,
                 assignmentLearningObjective: safeIntent,
                 assignmentRewardXp: rewardXpParam ? parseInt(rewardXpParam, 10) : undefined,
-                assignmentRewardBadge: rewardBadgeParam || undefined
+                assignmentRewardBadge: rewardBadgeParam || undefined,
+                timeContext: getAuthoritativeTimeContext(),
             },
             onChunk: (accumulated) => handleStreamUpdate(accumulated),
             onAssignmentGenerated: (assignment: any) => {
@@ -219,7 +222,8 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     assignmentTargetClass: safeClassName,
                     assignmentLearningObjective: safeIntent,
                     assignmentRewardXp: rewardXpParam ? parseInt(rewardXpParam, 10) : undefined,
-                    assignmentRewardBadge: rewardBadgeParam || undefined
+                    assignmentRewardBadge: rewardBadgeParam || undefined,
+                    timeContext: getAuthoritativeTimeContext(),
                 },
                 onChunk: (accumulated) => handleStreamUpdate(accumulated),
                 onAssignmentGenerated: (assignment: any) => {
@@ -271,9 +275,25 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
             
             const targetClassId = urlClassId || resolvedClassId || null;
             
+            // Capture the current artifact HTML (for hybrid / gamified modes)
+            const currentArtifactHtml = artifactState.activeArtifact || null;
+
+            const safeMode: AssignmentMode =
+                (activeAssignmentMode === 'gamified' ||
+                 activeAssignmentMode === 'hybrid' ||
+                 activeAssignmentMode === 'standard' ||
+                 activeAssignmentMode === 'questions')
+                    ? (activeAssignmentMode === 'questions' ? 'standard' : activeAssignmentMode as AssignmentMode)
+                    : 'standard';
+
             const payload = {
                 id: assignmentId,
                 title: publishData.title || 'Untitled Assignment',
+                // ── canonical mode field (Phase 7.1) ──────────────────────────
+                // Must be persisted so the student play route and Copilot know
+                // which render path to use.
+                assignmentMode: safeMode,
+                // ─────────────────────────────────────────────────────────────
                 class_id: targetClassId,
                 classId: targetClassId,
                 targetClassId: targetClassId,
@@ -282,9 +302,13 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 dueDate: new Date(Date.now() + 86400000).toISOString(),
                 status: 'not_started',
                 type: 'ASSIGNMENT',
-                gamePackId: 'practice-general',
+                // gamePackId intentionally omitted — it is unused by the student
+                // play route and was previously hardcoded to 'practice-general'.
                 description: publishData.description || '',
                 questions: publishData?.questions || [],
+                // Persist the artifact HTML for hybrid / gamified assignments
+                // so the student play route can render it without regeneration.
+                artifactHtml: (safeMode === 'hybrid' || safeMode === 'gamified') ? currentArtifactHtml : null,
                 reward_xp: rewardXpParam ? parseInt(rewardXpParam, 10) : 100,
                 reward_badge: rewardBadgeParam || 'Scholar',
                 createdAt: new Date().toISOString(),

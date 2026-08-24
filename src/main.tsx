@@ -8,6 +8,7 @@ import App from './App.tsx';
 import ErrorBoundary from './components/ErrorBoundary';
 import { initializeDeviceContext } from './lib/deviceContext';
 import './index.css';
+import 'katex/dist/katex.min.css';
 
 // Initialize device context detection (timezone, device type, etc.)
 // This must run before any API calls to ensure device headers are available

@@ -11,7 +11,7 @@ import { semanticRouter } from '../services/semanticRouter.js';
 import { getAiTelemetryStats } from '../llm/telemetry.js';
 import { getKnowledgeGraph } from '../services/memoryStore.js';
 import { memoryTools, handleMemoryToolCall } from '../lib/mcpMemoryBridge.js';
-import { initWorkspaceClient, handleWorkspaceToolCall } from '../lib/mcpWorkspaceBridge.js';
+import { initWorkspaceClient, handleWorkspaceToolCall, isWorkspaceInitialized, isGoogleWorkspaceConfigured, getActiveWorkspaceTools } from '../lib/mcpWorkspaceBridge.js';
 import { checkSemanticCache, setSemanticCache } from '../services/cacheService.js';
 
 const USER_ROLES: UserRole[] = ['teacher', 'student', 'parent'];
@@ -488,6 +488,14 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       systemContextPriorityBlock = `\n\n[IMMEDIATE ACTIVE SCREEN CONTEXT (HIGHEST PRIORITY)]: The user is currently looking at "${systemContextMatch[1]}". You MUST prioritize this active view context above older global chat history turns when formulating your response.`;
     }
 
+    const referrer = (req.headers.referer || req.headers.referrer || '') as string;
+    const isStudioRequest =
+      rawUseCase === 'assignment_studio' ||
+      req.params?.useCase === 'assignment_studio' ||
+      req.path?.includes('assignment_studio') ||
+      referrer.includes('/assignments/studio') ||
+      referrer.includes('assignment_studio');
+
     const personaPrefix = compileSystemPrompt({
       role: role as 'teacher' | 'student' | 'admin' | 'parent',
       userDisplayName: req.user?.name ?? 'User',
@@ -495,6 +503,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
         ? normalizedContext.subjectContext
         : undefined,
       deviceContext: req.deviceContext,
+      isStudio: isStudioRequest,
     }) + stateAwareness + documentContext + systemContextPriorityBlock;
     
     let knowledgeContext = "";
@@ -527,13 +536,6 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
     ];
 
     let finalUseCase = rawUseCase as UseCase;
-    const referrer = (req.headers.referer || req.headers.referrer || '') as string;
-    const isStudioRequest =
-      rawUseCase === 'assignment_studio' ||
-      req.params?.useCase === 'assignment_studio' ||
-      req.path?.includes('assignment_studio') ||
-      referrer.includes('/assignments/studio') ||
-      referrer.includes('assignment_studio');
 
     if (isStudioRequest || finalUseCase === 'assignment_studio') {
       finalUseCase = 'assignment_studio';
@@ -572,14 +574,48 @@ Call this function whenever the user completes a task, updates their score, or f
       finalTemperature = typeof temperature === 'number' ? temperature : 0.25;
     }
 
+    // ── Tool Scoping & Conditional Workspace Init ────────────────────────────
+    // Only pay the init cost when the request explicitly requires workspace functionality
+    // (e.g. workspace queries, Google Drive / Calendar mentions, or workspace flags).
+    // Eliminates unnecessary 5s MCP startup overhead and token pollution on standard chat requests.
+    const isWorkspaceRequest = Boolean(
+      (normalizedContext as any)?.isWorkspaceRequest === true ||
+      finalUseCase === 'rag_query' ||
+      /(@workspace|google\s*drive|drive\s*file|google\s*doc|google\s*sheet|calendar)/i.test(latestUserMsg) ||
+      (Array.isArray(normalizedMentions) && normalizedMentions.some((m: any) => m.type === 'file' || m.type === 'workspace'))
+    );
+
     let workspaceTools: any[] = [];
-    try {
-      const wsRes = await initWorkspaceClient();
-      workspaceTools = wsRes.tools || [];
-    } catch (wsErr) {
-      console.warn('[llm-controller] Non-blocking MCP workspace init skipped:', wsErr);
+    if (isWorkspaceRequest) {
+      if (isWorkspaceInitialized()) {
+        // Fast path: already running — grab cached tools
+        workspaceTools = getActiveWorkspaceTools();
+      } else if (isGoogleWorkspaceConfigured()) {
+        // Safe lazy init only when explicitly needed by this request
+        try {
+          const wsRes = await initWorkspaceClient();
+          workspaceTools = wsRes.tools || [];
+        } catch (wsErr) {
+          console.warn('[llm-controller] Non-blocking MCP workspace init skipped:', wsErr);
+        }
+      }
     }
-    const combinedTools = [...memoryTools, ...workspaceTools];
+
+    // Scoped tool set based on request type
+    let combinedTools: any[] = [];
+    if (isStudioRequest || finalUseCase === 'assignment_studio') {
+      // Studio requests return strict JSON only
+      combinedTools = [];
+    } else if (finalUseCase === 'artifact_canvas' || finalUseCase === 'generate_artifact' || finalUseCase === 'interactive_canvas') {
+      // Artifact/canvas requests generate visual code/simulations only
+      combinedTools = [];
+    } else if (isWorkspaceRequest) {
+      // Workspace queries get memory tools + workspace MCP tools
+      combinedTools = [...memoryTools, ...workspaceTools];
+    } else {
+      // Standard conversational requests get memory tools (no workspace overhead)
+      combinedTools = [...memoryTools];
+    }
 
     let generatedResponseText = '';
 

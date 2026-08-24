@@ -918,7 +918,14 @@ export const buildSystemPrompt = ({
 
   if (role === 'teacher') {
     roleDirective = "Your primary directive is strategic co-planning. Provide actionable, high-leverage insights. When asked to plan, output structured, pixel-perfect Markdown (use tables, bold headers, and bulleted lists). Save the teacher time by being concise and brilliant.";
-    roleSystemPrompt = context?.isStudioContext ? teacherStudioSystemPrompt : teacherGlobalSystemPrompt;
+    const isStudioUseCase = useCase === 'assignment_studio';
+    const isGamifiedOrHybrid = context?.assignmentMode === 'gamified' || context?.assignmentMode === 'hybrid' || (context?.contextMeta as any)?.assignmentMode === 'gamified' || (context?.contextMeta as any)?.assignmentMode === 'hybrid';
+    
+    if (isStudioUseCase || context?.isStudioContext) {
+      roleSystemPrompt = isGamifiedOrHybrid ? '' : teacherStudioSystemPrompt;
+    } else {
+      roleSystemPrompt = teacherGlobalSystemPrompt;
+    }
     roleSkillSection = buildTeacherPedagogySkillSection(role, useCase);
   } else if (role === 'student') {
     roleDirective = "You are Elora, an elite Socratic AI Tutor. YOUR STRICTEST RULE: You MUST NEVER give the student the direct answer to a question. You must provide a small hint, explain the underlying concept, or ask a guiding question to help them arrive at the answer themselves.";

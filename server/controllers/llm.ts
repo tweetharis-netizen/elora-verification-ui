@@ -488,6 +488,8 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       systemContextPriorityBlock = `\n\n[IMMEDIATE ACTIVE SCREEN CONTEXT (HIGHEST PRIORITY)]: The user is currently looking at "${systemContextMatch[1]}". You MUST prioritize this active view context above older global chat history turns when formulating your response.`;
     }
 
+    const assignmentMode = (normalizedContext as any)?.assignmentMode || req.body?.contextMeta?.assignmentMode || req.body?.assignmentMode || req.body?.context?.assignmentMode || 'standard';
+
     const referrer = (req.headers.referer || req.headers.referrer || '') as string;
     const isStudioRequest =
       rawUseCase === 'assignment_studio' ||
@@ -504,6 +506,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
         : undefined,
       deviceContext: req.deviceContext,
       isStudio: isStudioRequest,
+      assignmentMode: assignmentMode,
     }) + stateAwareness + documentContext + systemContextPriorityBlock;
     
     let knowledgeContext = "";
@@ -536,8 +539,6 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
     ];
 
     let finalUseCase = rawUseCase as UseCase;
-
-    const assignmentMode = (normalizedContext as any)?.assignmentMode || req.body?.contextMeta?.assignmentMode || req.body?.assignmentMode || req.body?.context?.assignmentMode || 'standard';
 
     if (isStudioRequest || finalUseCase === 'assignment_studio') {
       finalUseCase = 'assignment_studio';

@@ -42,6 +42,8 @@ console.log('=======================================================\n');
 console.log('📋 Test 1: Server and Router Contract Gating');
 
 const serverLlmController = readFileSync(join(ROOT, 'server/controllers/llm.ts'), 'utf-8');
+const promptEngineCode = readFileSync(join(ROOT, 'server/services/promptEngine.ts'), 'utf-8');
+const promptCode = readFileSync(join(ROOT, 'src/lib/llm/prompt.ts'), 'utf-8');
 const routerCode = readFileSync(join(ROOT, 'src/lib/llm/router.ts'), 'utf-8');
 const geminiProviderCode = readFileSync(join(ROOT, 'src/lib/llm/providers/gemini.ts'), 'utf-8');
 
@@ -50,6 +52,25 @@ testAssert(
   serverLlmController.includes("if (assignmentMode === 'standard' || assignmentMode === 'questions')") &&
   serverLlmController.includes("STRICT ASSIGNMENT STUDIO CONTRACT:"),
   'server/controllers/llm.ts: STRICT ASSIGNMENT STUDIO CONTRACT is gated to standard/questions mode only'
+);
+
+// Server controller must pass assignmentMode to compileSystemPrompt
+testAssert(
+  serverLlmController.includes("assignmentMode: assignmentMode") || serverLlmController.includes("assignmentMode,"),
+  'server/controllers/llm.ts: passes assignmentMode into compileSystemPrompt'
+);
+
+// Prompt engine must conditionally gate TEACHER_STUDIO_PROTOCOL to standard/questions mode only
+testAssert(
+  promptEngineCode.includes("isFlashcardOrStandardStudio") &&
+  promptEngineCode.includes("context.assignmentMode === 'standard' || context.assignmentMode === 'questions'"),
+  'server/services/promptEngine.ts: TEACHER_STUDIO_PROTOCOL is gated to standard/questions studio modes only'
+);
+
+// Prompt builder must not inject conflicting action payloads into gamified/hybrid studio requests
+testAssert(
+  promptCode.includes("isGamifiedOrHybrid ? '' : teacherStudioSystemPrompt"),
+  'src/lib/llm/prompt.ts: roleSystemPrompt for teacher studio is gated by gamified/hybrid modes'
 );
 
 // Router must conditionally gate responseMimeType

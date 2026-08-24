@@ -14,6 +14,7 @@ export interface UserContext {
   userDisplayName: string;
   deviceContext?: DeviceContext;
   isStudio?: boolean;
+  assignmentMode?: string | null;
 }
 
 export const TEACHER_STUDIO_PROTOCOL = `STRICT ASSIGNMENT STUDIO PROTOCOL: When a teacher requests an assignment, quiz, or interactive game (such as flashcards), you MUST NOT reply with conversational notes like "Generating your custom assignment...". You must output the structured JSON assignment payload immediately using the correct code fence (e.g., \`\`\`assignment-flashcards) so the UI renders it instantly without hanging. The block MUST be valid JSON in this exact format: { "title": "...", "cards": [ { "front": "...", "back": "..." } ] }. Do NOT wrap the JSON in any other text inside the fence. CRITICAL: You must return strictly valid JSON. ALL newlines inside string values MUST be escaped as \\n. DO NOT use raw line breaks, tabs, or unescaped control characters inside any JSON string.`;
@@ -133,7 +134,12 @@ Subject Context: ${context.subjectContext || 'General'}`;
   const deviceContextBlock = buildDeviceContextBlock(context.deviceContext);
   
   const selectedRoleInstruction = roleInstructions[context.role] || roleInstructions.student;
-  const studioBlock = (context.role === 'teacher' && context.isStudio) ? `\n\n${TEACHER_STUDIO_PROTOCOL}` : '';
+  const isFlashcardOrStandardStudio = (
+    context.role === 'teacher' &&
+    context.isStudio &&
+    (!context.assignmentMode || context.assignmentMode === 'standard' || context.assignmentMode === 'questions')
+  );
+  const studioBlock = isFlashcardOrStandardStudio ? `\n\n${TEACHER_STUDIO_PROTOCOL}` : '';
 
   return `${baseInstruction}${deviceContextBlock}\n\n${HIERARCHY_RULES}\n\n${selectedRoleInstruction}${studioBlock}\n\n${guardrailInstruction}`;
 }

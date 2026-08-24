@@ -87,6 +87,13 @@ testAssert(
   'src/lib/llm/providers/gemini.ts: isJsonRequested strictly respects responseMimeType'
 );
 
+// Gemini provider must normalize OpenAI tool objects to functionDeclarations
+testAssert(
+  geminiProviderCode.includes("const normalizeGeminiTools = (toolsInput: any[]): any[] =>") &&
+  geminiProviderCode.includes("item.type === 'function' && item.function"),
+  'src/lib/llm/providers/gemini.ts: properly normalizes OpenAI tool objects into functionDeclarations'
+);
+
 // ── 2. STANDARD / QUESTIONS MODE VERIFICATION ─────────────────────────────────
 console.log('\n📋 Test 2: Standard Assignment Generation & Parsing');
 

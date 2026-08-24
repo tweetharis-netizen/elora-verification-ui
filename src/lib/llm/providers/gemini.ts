@@ -94,16 +94,40 @@ const extractToolCalls = (payload: any): any[] | undefined => {
   return undefined;
 };
 
+const normalizeGeminiTools = (toolsInput: any[]): any[] => {
+  const declarations: any[] = [];
+
+  for (const item of toolsInput) {
+    if (!item) continue;
+    if (Array.isArray(item.functionDeclarations)) {
+      declarations.push(...item.functionDeclarations);
+    } else if (item.type === 'function' && item.function) {
+      declarations.push({
+        name: item.function.name,
+        description: item.function.description,
+        parameters: item.function.parameters,
+      });
+    } else if (item.name) {
+      declarations.push({
+        name: item.name,
+        description: item.description,
+        parameters: item.parameters,
+      });
+    }
+  }
+
+  return declarations.length > 0 ? [{ functionDeclarations: declarations }] : [];
+};
+
 export async function callGemini(args: ProviderCallArgs): Promise<LLMResponse> {
   const apiKey = readGeminiKey();
   const isStreaming = !!args.onChunk;
 
   let tools: any[] | undefined = undefined;
   if (args.tools && Array.isArray(args.tools) && args.tools.length > 0) {
-    if (args.tools[0]?.functionDeclarations) {
-      tools = args.tools;
-    } else {
-      tools = [{ functionDeclarations: args.tools }];
+    const normalized = normalizeGeminiTools(args.tools);
+    if (normalized.length > 0) {
+      tools = normalized;
     }
   }
 

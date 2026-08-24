@@ -183,7 +183,8 @@ const resolveModelForProvider = (
     }
     return (
       process.env.ELORA_GROQ_MODEL?.trim() ||
-      (complexity === 'reasoning' ? 'llama-3.3-70b-versatile' : 'llama-3.1-8b-instant')
+      process.env.GROQ_MODEL?.trim() ||
+      'llama-3.3-70b-versatile'
     );
   }
 

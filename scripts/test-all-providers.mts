@@ -36,10 +36,10 @@ async function runDiagnostics() {
   }
 
   // 2. Groq
-  console.log('2. Testing Groq (llama-3.1-8b-instant)...');
+  console.log('2. Testing Groq (llama-3.3-70b-versatile)...');
   try {
     const res = await callGroq({
-      model: 'llama-3.1-8b-instant',
+      model: 'llama-3.3-70b-versatile',
       messages: testMessages,
       temperature: 0.1,
       maxTokens: 50

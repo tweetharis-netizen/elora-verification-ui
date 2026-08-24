@@ -291,7 +291,7 @@ const callReviewer = async ({
   }
 
   const modelByProvider: Record<Exclude<ProviderName, 'cohere'>, string> = {
-    groq: process.env.ELORA_REVIEW_MODEL_GROQ?.trim() || 'llama-3.1-8b-instant',
+    groq: process.env.ELORA_REVIEW_MODEL_GROQ?.trim() || 'llama-3.3-70b-versatile',
     openrouter: process.env.ELORA_REVIEW_MODEL_OPENROUTER?.trim() || 'openai/gpt-4.1-mini',
     gemini: process.env.ELORA_REVIEW_MODEL_GEMINI?.trim() || 'gemini-2.5-flash',
     mock: 'mock-model',

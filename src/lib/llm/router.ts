@@ -1176,6 +1176,9 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
       }
     : undefined;
 
+  const assignmentMode = (normalizedContext as any)?.assignmentMode || (normalizedContext as any)?.contextMeta?.assignmentMode || 'standard';
+  const isJsonAssignment = useCase === 'assignment_studio' && (assignmentMode === 'standard' || assignmentMode === 'questions');
+
   try {
     const providerCaller = PROVIDER_CALLS[activeProvider] || PROVIDER_CALLS[config.provider];
     const callPrimary = () =>
@@ -1189,7 +1192,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
         onChunk: wrappedOnChunk,
         thinkingBudget: arguments[0].thinkingBudget,
         useCase,
-        responseMimeType: useCase === 'assignment_studio' ? 'application/json' : undefined,
+        responseMimeType: isJsonAssignment ? 'application/json' : undefined,
       });
 
     if (onChunk && activeProvider === 'groq') {
@@ -1312,7 +1315,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
           onChunk: wrappedOnChunk,
           thinkingBudget: arguments[0].thinkingBudget,
           useCase,
-          responseMimeType: useCase === 'assignment_studio' ? 'application/json' : undefined,
+          responseMimeType: isJsonAssignment ? 'application/json' : undefined,
         });
 
         activeProvider = fallback.provider;

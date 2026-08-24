@@ -537,12 +537,16 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
 
     let finalUseCase = rawUseCase as UseCase;
 
+    const assignmentMode = (normalizedContext as any)?.assignmentMode || req.body?.contextMeta?.assignmentMode || req.body?.assignmentMode || req.body?.context?.assignmentMode || 'standard';
+
     if (isStudioRequest || finalUseCase === 'assignment_studio') {
       finalUseCase = 'assignment_studio';
-      messagesWithPersona.push({
-        role: 'system',
-        content: `STRICT ASSIGNMENT STUDIO CONTRACT: You are generating an assignment. You MUST return ONLY a raw JSON object and absolutely NO conversational filler (e.g., "Here is your assignment..."). Do NOT output any introductory markdown preamble or conversational text outside of the JSON object. You MUST output valid JSON matching the exact schema: { "title": string, "description": string, "content": string, "questions": Array<{ "id": string, "questionText": string, "type": string, "options"?: string[], "correctAnswer"?: string }> }. CRITICAL: You must return strictly valid JSON. ALL newlines inside string values MUST be escaped as \\n. DO NOT use raw line breaks, tabs, or unescaped control characters inside any JSON string.`
-      });
+      if (assignmentMode === 'standard' || assignmentMode === 'questions') {
+        messagesWithPersona.push({
+          role: 'system',
+          content: `STRICT ASSIGNMENT STUDIO CONTRACT: You are generating an assignment. You MUST return ONLY a raw JSON object and absolutely NO conversational filler (e.g., "Here is your assignment..."). Do NOT output any introductory markdown preamble or conversational text outside of the JSON object. You MUST output valid JSON matching the exact schema: { "title": string, "description": string, "content": string, "questions": Array<{ "id": string, "questionText": string, "type": string, "options"?: string[], "correctAnswer"?: string }> }. CRITICAL: You must return strictly valid JSON. ALL newlines inside string values MUST be escaped as \\n. DO NOT use raw line breaks, tabs, or unescaped control characters inside any JSON string.`
+        });
+      }
     }
     
     // ── STEP 1: DYNAMIC INTENT ROUTING ──────────────────────────────────────

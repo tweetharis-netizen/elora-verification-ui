@@ -126,7 +126,7 @@ export async function callGemini(args: ProviderCallArgs): Promise<LLMResponse> {
       ? [{ role: 'user', parts: [{ text: '(start)' }] }, ...contents]
       : contents;
 
-    const isJsonRequested = args.responseMimeType === 'application/json' || args.useCase === 'assignment_studio';
+    const isJsonRequested = args.responseMimeType === 'application/json';
     const hasTools = !isJsonRequested && Array.isArray(tools) && tools.length > 0;
 
     const requestBody: Record<string, unknown> = {

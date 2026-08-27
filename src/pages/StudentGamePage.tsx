@@ -38,6 +38,8 @@ export default function StudentGamePage() {
     const [score, setScore] = useState(0);
     const [isFinished, setIsFinished] = useState(false);
     const [livesLeft, setLivesLeft] = useState(3);
+    const [retryAvailable, setRetryAvailable] = useState(false);
+    const [retryMessage, setRetryMessage] = useState<string | null>(null);
 
     const [sessionStartTime, setSessionStartTime] = useState<string>('');
     const [questionStartTime, setQuestionStartTime] = useState<number>(0);
@@ -150,9 +152,6 @@ export default function StudentGamePage() {
         fetchGame();
     }, [id, packId, searchParams]);
 
-    // Remove early returns so we always render the modal shell.
-    // DeepFocusAssignmentView will handle loading and empty states inside its Right Column.
-    
     const questions = gamePack?.questions || [];
     const question = questions[currentQuestionIndex];
     const isLastQuestion = questions.length > 0 && currentQuestionIndex === questions.length - 1;
@@ -173,27 +172,39 @@ export default function StudentGamePage() {
         if (!isOpenEnded && selectedOptionIndex === null) return;
         if (isOpenEnded && !openEndedAnswer.trim()) return;
 
-        setIsAnswerChecked(true);
         if (isOpenEnded) {
-            // For now, open-ended counts as correct
+            setIsAnswerChecked(true);
+            setRetryAvailable(false);
+            setRetryMessage(null);
+            setScore(prev => prev + 1);
+            return;
+        }
+
+        const selectedOption = question.options[selectedOptionIndex];
+        const isCorrect = 
+            (question.correctOptionIndex !== undefined && selectedOptionIndex === question.correctOptionIndex) || 
+            (question.correctAnswer !== undefined && selectedOption === question.correctAnswer) ||
+            (selectedOptionIndex === question.correctIndex);
+
+        if (isCorrect) {
+            setIsAnswerChecked(true);
+            setRetryAvailable(false);
+            setRetryMessage(null);
             setScore(prev => prev + 1);
         } else {
-            const selectedOption = question.options[selectedOptionIndex];
-            const isCorrect = 
-                (question.correctOptionIndex !== undefined && selectedOptionIndex === question.correctOptionIndex) || 
-                (question.correctAnswer !== undefined && selectedOption === question.correctAnswer) ||
-                (selectedOptionIndex === question.correctIndex);
-
-            if (isCorrect) {
-                setScore(prev => prev + 1);
+            if (!retryAvailable) {
+                setRetryAvailable(true);
+                setRetryMessage("Not quite. Try again — 1 attempt left.");
             } else {
+                setIsAnswerChecked(true);
+                setRetryAvailable(false);
+                setRetryMessage(null);
                 setLivesLeft(prev => Math.max(0, prev - 1));
             }
         }
     };
 
     const handleNext = async () => {
-        // Record QuestionResult
         const timeSpentSeconds = Math.round((Date.now() - questionStartTime) / 1000);
         const selectedOption = question?.options[selectedOptionIndex ?? 0];
         const isCorrect = isOpenEnded ? true : (
@@ -333,6 +344,8 @@ export default function StudentGamePage() {
             setSelectedOptionIndex(null);
             setOpenEndedAnswer('');
             setIsAnswerChecked(false);
+            setRetryAvailable(false);
+            setRetryMessage(null);
             setQuestionStartTime(Date.now());
         }
     };
@@ -353,6 +366,8 @@ export default function StudentGamePage() {
         setScore(0);
         setIsFinished(false);
         setLivesLeft(3);
+        setRetryAvailable(false);
+        setRetryMessage(null);
         setQuestionStartTime(Date.now());
     };
 
@@ -381,6 +396,8 @@ export default function StudentGamePage() {
                 assignmentMode={assignmentMode}
                 artifactHtml={artifactHtml}
                 assignmentId={assignmentId}
+                retryAvailable={retryAvailable}
+                retryMessage={retryMessage}
                 onTelemetrySync={(telemetry) => {
                     if (typeof telemetry?.score === 'number') {
                         setScore(telemetry.score);

@@ -654,7 +654,7 @@ Call this function whenever the user completes a task, updates their score, or f
         const { sqliteDb } = await import('../database.js');
         const { isValidUuid, normalizeUserId } = await import('../middleware/context.js');
 
-        const assignmentMode = req.body?.contextMeta?.assignmentMode || req.body?.assignmentMode || 'standard';
+        const assignmentMode = (normalizedContext as any)?.assignmentMode || req.body?.contextMeta?.assignmentMode || req.body?.assignmentMode || req.body?.context?.assignmentMode || 'standard';
         const rawClassId = req.body?.classId || req.body?.class_id || req.body?.targetClassId || req.body?.contextMeta?.selectedClassId || null;
         const classId = (rawClassId && isValidUuid(rawClassId)) ? rawClassId : null;
         const rawTeacherId = (req as any).user?.id || req.body?.teacherId || req.body?.teacher_id || 'teacher_1';

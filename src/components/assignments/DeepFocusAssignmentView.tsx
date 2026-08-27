@@ -54,6 +54,8 @@ export interface DeepFocusAssignmentViewProps {
   artifactHtml?: string | null;
   assignmentId?: string;
   onTelemetrySync?: (data: any) => void;
+  retryAvailable?: boolean;
+  retryMessage?: string | null;
 }
 
 interface ChatMessage {
@@ -90,6 +92,8 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
   artifactHtml = null,
   assignmentId,
   onTelemetrySync,
+  retryAvailable = false,
+  retryMessage = null,
 }) => {
   const safeQuestions = Array.isArray(questions) ? questions : [];
   // Use the passed question prop if valid, else derive from safeQuestions
@@ -240,11 +244,68 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
     setIsTyping(true);
 
     try {
-      const socraticPrompt = `
-[SYSTEM CONTEXT: You are a Socratic tutor assisting a student who is currently solving a multiple-choice question.
-QUESTION: "${currentQuestion?.text || currentQuestion?.prompt || ''}"
-OPTIONS: ${(currentQuestion?.choices || currentQuestion?.options || []).map((c: string, i: number) => `[Option ${i + 1}] ${c}`).join(', ')}
+      const qText = currentQuestion?.text || currentQuestion?.prompt || '';
+      const choices = currentQuestion?.choices || currentQuestion?.options || [];
+      const selectedIdx = currentQuestion?.selectedIndex;
+      const hasSelectedIdx = typeof selectedIdx === 'number' && selectedIdx >= 0 && selectedIdx < choices.length;
+      const selectedOptionText = hasSelectedIdx ? choices[selectedIdx] : null;
 
+      let attemptContext = '';
+      if (status === 'checked' && selectedOptionText) {
+        const isCorrect = (
+          (currentQuestion?.correctOptionIndex !== undefined && selectedIdx === currentQuestion.correctOptionIndex) ||
+          (currentQuestion?.correctAnswer !== undefined && selectedOptionText === currentQuestion.correctAnswer) ||
+          (currentQuestion?.correctIndex !== undefined && selectedIdx === currentQuestion.correctIndex)
+        );
+
+        if (!isCorrect) {
+          attemptContext = `
+STUDENT'S RECENT CHOICE:
+"${selectedOptionText}"
+
+STATUS:
+Incorrect
+
+INSTRUCTION:
+Address this specific misconception Socratically without revealing the correct answer.
+`.trim();
+        } else {
+          attemptContext = `
+STUDENT'S RECENT CHOICE:
+"${selectedOptionText}"
+
+STATUS:
+Correct (Student has confirmed this answer)
+`.trim();
+        }
+      } else if (retryAvailable && selectedOptionText) {
+        attemptContext = `
+STUDENT'S RECENT CHOICE:
+"${selectedOptionText}"
+
+STATUS:
+Incorrect (1 retry attempt remaining)
+
+INSTRUCTION:
+Address this specific misconception Socratically without revealing the correct answer.
+`.trim();
+      } else if (selectedOptionText) {
+        attemptContext = `
+STUDENT'S CURRENTLY SELECTED OPTION:
+"${selectedOptionText}" (Not yet checked)
+`.trim();
+      } else if (typeof textValue === 'string' && textValue.trim().length > 0) {
+        attemptContext = `
+STUDENT'S WRITTEN ANSWER:
+"${textValue.trim()}"
+`.trim();
+      }
+
+      const socraticPrompt = `
+[SYSTEM CONTEXT: You are a Socratic tutor assisting a student who is currently solving a question.
+QUESTION: "${qText}"
+${choices.length > 0 ? `OPTIONS: ${choices.map((c: string, i: number) => `[Option ${i + 1}] ${c}`).join(', ')}` : ''}
+${attemptContext ? `\n${attemptContext}\n` : ''}
 CRITICAL INSTRUCTIONS:
 1. STRICTLY FORBIDDEN: You must NEVER reveal the correct answer, correct option, correct option index, or give direct steps that solve the question for the student.
 2. ENFORCE SOCRATIC HINTING ONLY: Ask guiding questions, point out conceptual errors, or provide small conceptual hints to nudge the student to find the answer themselves.
@@ -561,6 +622,12 @@ Student message: "${messageText}"]
             </div>
           ) : (
             <div className="flex-1 overflow-y-auto p-8 flex flex-col">
+              {retryMessage && status !== 'checked' && (
+                <div className="mb-4 p-3.5 bg-amber-500/10 border border-amber-500/20 rounded-2xl text-xs font-medium text-amber-800 dark:text-amber-300 flex items-center justify-between animate-fadeIn">
+                  <span>{retryMessage}</span>
+                  <span className="text-[11px] text-amber-700/80 dark:text-amber-400">💡 Stuck? Ask Copilot for a Socratic hint</span>
+                </div>
+              )}
               <LibraryMCQ
                 question={currentQuestion?.text || currentQuestion?.prompt || ''}
                 options={currentQuestion?.choices || currentQuestion?.options || []}
@@ -612,7 +679,7 @@ Student message: "${messageText}"]
                   <button
                     onClick={status === 'checked' ? onNextQuestion : onCheckAnswer}
                     disabled={isParentSubmitting || (status !== 'checked' && currentQuestion?.selectedIndex == null && !textValue?.trim())}
-                    className="px-8 py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-full shadow-lg transition-transform hover:-translate-y-0.5 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2"
+                    className="px-8 py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-full shadow-lg transition-transform hover:-translate-y-0.5 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer"
                   >
                     {isParentSubmitting ? (
                       <>
@@ -623,6 +690,8 @@ Student message: "${messageText}"]
                         {currentQuestionIndex === safeTotalQuestions - 1 ? 'Finish & Submit →' : 'Next Question'}
                         {currentQuestionIndex !== safeTotalQuestions - 1 && <ArrowRight size={14} />}
                       </>
+                    ) : retryAvailable ? (
+                      'Try Again'
                     ) : (
                       'Check Answer'
                     )}

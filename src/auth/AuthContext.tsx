@@ -353,6 +353,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             localStorage.setItem('elora_selected_role', roleHint);
             localStorage.setItem('role', roleHint);
         }
+        localStorage.setItem('elora_oauth_redirect_pending', 'true');
         const { error } = await supabase.auth.signInWithOAuth({
             provider: 'google',
             options: {

@@ -196,7 +196,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return !!currentUser && !localStorage.getItem(LS_KEY);
     });
 
-    // ── Smooth Session Settlement: Minimum Hold Timer (2.0s) ───────────────────
+    // ── Smooth Session Settlement: Minimum Hold Timer (2.2s) ───────────────────
     const [minTimerDone, setMinTimerDone] = useState<boolean>(() => {
         return localStorage.getItem('elora_auth_bypass') === 'true';
     });
@@ -208,7 +208,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // AND Supabase has finished retrieving the user session & role.
     const isAuthLoading = !(minTimerDone && authSettled);
 
-    // Guaranteed minimum display timer to prevent jarring visual flickers
+    // Guaranteed minimum display timer (2.2s) to prevent jarring visual flickers
     useEffect(() => {
         if (localStorage.getItem('elora_auth_bypass') === 'true') {
             setMinTimerDone(true);
@@ -217,7 +217,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         const timer = setTimeout(() => {
             setMinTimerDone(true);
-        }, 2000);
+        }, 2200);
 
         return () => clearTimeout(timer);
     }, []);

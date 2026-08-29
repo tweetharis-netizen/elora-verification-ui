@@ -9,7 +9,7 @@ import { supabase } from './lib/supabase';
 // The selected role is passed to /verify via navigation state so VerifyPage can pre-fill it.
 export default function Signup() {
   const navigate = useNavigate();
-  const { googleSignIn } = useAuth();
+  const { googleSignIn, currentUser, isAuthLoading } = useAuth();
   const [selectedRole, setSelectedRole] = useState<UserRole>('teacher');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -18,11 +18,19 @@ export default function Signup() {
   const [showPassword, setShowPassword] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
+  // If user is already authenticated, redirect to their role dashboard
+  React.useEffect(() => {
+    if (!isAuthLoading && currentUser) {
+      const userRole = currentUser.role || 'teacher';
+      navigate(`/${userRole}/dashboard`, { replace: true });
+    }
+  }, [currentUser, isAuthLoading, navigate]);
+
   const handleGoogleSignIn = async () => {
     try {
       setIsGoogleLoading(true);
       setError('');
-      await googleSignIn();
+      await googleSignIn(selectedRole);
     } catch (err: any) {
       setIsGoogleLoading(false);
       setError(err.message || 'Google sign-up failed. Please try again.');

@@ -32,28 +32,27 @@ test('Role values are strictly constrained to teacher, student, parent, or null'
 });
 
 // ── Test 2: Dynamic dashboard path resolution
-test('Role routes map deterministically to dashboards or onboarding', () => {
+test('Role routes map deterministically to dashboards', () => {
     const resolveDashboard = (role: 'teacher' | 'student' | 'parent' | null | undefined): string => {
         if (role === 'teacher') return '/teacher/dashboard';
         if (role === 'student') return '/student/dashboard';
         if (role === 'parent') return '/parent/dashboard';
-        return '/onboarding';
+        return '/teacher/dashboard';
     };
 
     assert.strictEqual(resolveDashboard('teacher'), '/teacher/dashboard');
     assert.strictEqual(resolveDashboard('student'), '/student/dashboard');
     assert.strictEqual(resolveDashboard('parent'), '/parent/dashboard');
-    assert.strictEqual(resolveDashboard(null), '/onboarding');
-    assert.strictEqual(resolveDashboard(undefined), '/onboarding');
+    assert.strictEqual(resolveDashboard(null), '/teacher/dashboard');
+    assert.strictEqual(resolveDashboard(undefined), '/teacher/dashboard');
 });
 
 // ── Test 3: ProtectedRoute permission gate simulation
-test('ProtectedRoute permission gate handles allowedRole and unassigned role transitions', () => {
+test('ProtectedRoute permission gate handles allowedRole and direct role routing', () => {
     interface GateTestParams {
         currentUser: { id: string; role: 'teacher' | 'student' | 'parent' | null } | null;
         allowedRole?: 'teacher' | 'student' | 'parent';
         allowedRoles?: ('teacher' | 'student' | 'parent')[];
-        allowNoRole?: boolean;
         currentPath: string;
     }
 
@@ -61,20 +60,13 @@ test('ProtectedRoute permission gate handles allowedRole and unassigned role tra
         currentUser,
         allowedRole,
         allowedRoles,
-        allowNoRole,
-        currentPath,
     }: GateTestParams): { action: 'render' | 'redirect'; target?: string } => {
         if (!currentUser) return { action: 'redirect', target: '/login' };
-        if (!currentUser.role && !allowNoRole && currentPath !== '/onboarding') {
-            return { action: 'redirect', target: '/onboarding' };
-        }
 
+        const effectiveRole = currentUser.role || 'teacher';
         const permittedRoles = allowedRoles ? allowedRoles : allowedRole ? [allowedRole] : [];
-        if (permittedRoles.length > 0) {
-            if (!currentUser.role) return { action: 'redirect', target: '/onboarding' };
-            if (!permittedRoles.includes(currentUser.role)) {
-                return { action: 'redirect', target: `/${currentUser.role}/dashboard` };
-            }
+        if (permittedRoles.length > 0 && !permittedRoles.includes(effectiveRole)) {
+            return { action: 'redirect', target: `/${effectiveRole}/dashboard` };
         }
         return { action: 'render' };
     };
@@ -83,26 +75,6 @@ test('ProtectedRoute permission gate handles allowedRole and unassigned role tra
     assert.deepStrictEqual(
         evaluateGate({ currentUser: null, currentPath: '/teacher/dashboard' }),
         { action: 'redirect', target: '/login' }
-    );
-
-    // New Google OAuth user with null role accessing /teacher/dashboard -> redirect to /onboarding
-    assert.deepStrictEqual(
-        evaluateGate({
-            currentUser: { id: 'oauth_123', role: null },
-            allowedRole: 'teacher',
-            currentPath: '/teacher/dashboard',
-        }),
-        { action: 'redirect', target: '/onboarding' }
-    );
-
-    // New Google OAuth user with null role accessing /onboarding (allowNoRole=true) -> renders successfully
-    assert.deepStrictEqual(
-        evaluateGate({
-            currentUser: { id: 'oauth_123', role: null },
-            allowNoRole: true,
-            currentPath: '/onboarding',
-        }),
-        { action: 'render' }
     );
 
     // Student attempting to access /teacher/dashboard -> redirected to /student/dashboard

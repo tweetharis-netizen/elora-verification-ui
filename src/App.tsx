@@ -52,7 +52,6 @@ const ArticlesPage = lazy(() => import('./pages/ArticlesPage'));
 const ArticleDetailPage = lazy(() => import('./pages/ArticleDetailPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 const OAuthDashboard = lazy(() => import('./pages/OAuthDashboard'));
-const Onboarding = lazy(() => import('./pages/Onboarding'));
 
 const RouteLoadingFallback = () => (
   <div className="min-h-screen bg-elora-400 flex items-center justify-center">
@@ -1068,16 +1067,6 @@ export default function App() {
                 element={
                   <ProtectedRoute>
                     <OAuthDashboard />
-                  </ProtectedRoute>
-                }
-              />
-
-              {/* Role Selection Onboarding (Google OAuth & new users) */}
-              <Route
-                path="/onboarding"
-                element={
-                  <ProtectedRoute allowNoRole={true}>
-                    <Onboarding />
                   </ProtectedRoute>
                 }
               />

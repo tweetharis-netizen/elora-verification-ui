@@ -17,17 +17,16 @@ interface ProtectedRouteProps {
     children?: React.ReactNode;
     allowedRole?: UserRole;
     allowedRoles?: UserRole[];
-    allowNoRole?: boolean;
 }
 
-export default function ProtectedRoute({ children, allowedRole, allowedRoles, allowNoRole }: ProtectedRouteProps) {
+export default function ProtectedRoute({ children, allowedRole, allowedRoles }: ProtectedRouteProps) {
     // PITCH BYPASS: Let the user through if the local override is set
     if (localStorage.getItem('elora_auth_bypass') === 'true') {
         if (children) return <>{children}</>;
         return <Outlet />;
     }
 
-    const { currentUser, isVerified, isAuthLoading, role } = useAuth();
+    const { currentUser, isAuthLoading, role } = useAuth();
     const location = useLocation();
     const [hasSelectedRole, setHasSelectedRole] = useState(
         () => sessionStorage.getItem('elora_session_role_selected') === 'true'
@@ -72,10 +71,7 @@ export default function ProtectedRoute({ children, allowedRole, allowedRoles, al
         return <Navigate to="/login" state={{ from: location }} replace />;
     }
 
-    // If user has not selected a role yet and is trying to access a role-gated route, route to onboarding
-    if (!currentUser.role && !allowNoRole && location.pathname !== '/onboarding') {
-        return <Navigate to="/onboarding" replace />;
-    }
+    const effectiveRole: UserRole = role || currentUser.role || 'teacher';
 
     // Determine if the current role is permitted (supports both single allowedRole and allowedRoles array)
     const permittedRoles: UserRole[] = allowedRoles
@@ -84,18 +80,9 @@ export default function ProtectedRoute({ children, allowedRole, allowedRoles, al
         ? [allowedRole]
         : [];
 
-    if (permittedRoles.length > 0) {
-        if (!role) {
-            return <Navigate to="/onboarding" replace />;
-        }
-        if (!permittedRoles.includes(role)) {
-            // Unauthorized role for this route -> send to their correct dashboard
-            const knownRoles: UserRole[] = ['student', 'teacher', 'parent'];
-            if (knownRoles.includes(role)) {
-                return <Navigate to={`/${role}/dashboard`} replace />;
-            }
-            return <Navigate to="/onboarding" replace />;
-        }
+    if (permittedRoles.length > 0 && !permittedRoles.includes(effectiveRole)) {
+        // Unauthorized role for this route -> send to their correct dashboard
+        return <Navigate to={`/${effectiveRole}/dashboard`} replace />;
     }
 
     const content = children ? <>{children}</> : <Outlet />;

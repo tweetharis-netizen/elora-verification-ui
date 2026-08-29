@@ -125,8 +125,8 @@ export default function OAuthDashboard() {
     const displayName  = currentUser?.name ?? supabaseUser?.user_metadata?.full_name ?? 'Friend';
     const email        = currentUser?.email ?? supabaseUser?.email ?? '';
     const avatarUrl    = currentUser?.avatar_url ?? supabaseUser?.user_metadata?.avatar_url ?? '';
-    const userRole     = role;
-    const dashboardPath = userRole ? `/${userRole}/dashboard` : '/onboarding';
+    const userRole     = role || 'teacher';
+    const dashboardPath = `/${userRole}/dashboard`;
 
     const handleSignOut = async () => {
         setIsSigningOut(true);

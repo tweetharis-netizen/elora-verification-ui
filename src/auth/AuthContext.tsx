@@ -145,8 +145,9 @@ export interface AuthState {
     /**
      * Initiates Google OAuth sign-in via Supabase.
      * Redirects to Google's consent screen and returns to window.location.origin.
+     * Optionally takes a roleHint to pre-assign for new users.
      */
-    googleSignIn: () => Promise<void>;
+    googleSignIn: (roleHint?: UserRole) => Promise<void>;
     /**
      * @deprecated Use login() instead. Kept for backward compatibility
      * with any call-sites that still use mockVerify().
@@ -204,6 +205,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     /**
      * Hydrates the app's CurrentUser from a Supabase OAuth user object.
      * Intercepts database `profiles` table to check for an authoritative role.
+     * If no profile exists yet, uses the role selected on the login/signup screen.
      */
     async function _hydrateFromSupabaseUser(sbUser: SupabaseUser): Promise<CurrentUser> {
         const meta = sbUser.user_metadata ?? {};
@@ -214,9 +216,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // 1. Query Supabase profiles table for the authoritative role
         let resolvedRole: UserRole | null = await fetchUserProfileRole(sbUser.id);
 
-        // 2. Fallback to metadata if explicitly provided
+        // 2. Fallback to role from login/signup selection if newly signing up/logging in
+        if (!resolvedRole) {
+            const pendingRole = localStorage.getItem('elora_selected_role') as UserRole | null;
+            if (pendingRole && (pendingRole === 'teacher' || pendingRole === 'student' || pendingRole === 'parent')) {
+                resolvedRole = pendingRole;
+            }
+        }
+
+        // 3. Fallback to metadata if explicitly provided
         if (!resolvedRole && meta.role && (meta.role === 'teacher' || meta.role === 'student' || meta.role === 'parent')) {
             resolvedRole = meta.role as UserRole;
+        }
+
+        // 4. Fallback to existing localStorage role
+        if (!resolvedRole) {
+            const storedRole = localStorage.getItem('role') as UserRole | null;
+            if (storedRole && (storedRole === 'teacher' || storedRole === 'student' || storedRole === 'parent')) {
+                resolvedRole = storedRole;
+            }
+        }
+
+        // 5. Default fallback
+        if (!resolvedRole) {
+            resolvedRole = 'teacher';
+        }
+
+        // 6. Ensure profiles table is synced in Supabase
+        try {
+            await supabase
+                .from('profiles')
+                .upsert({
+                    id: sbUser.id,
+                    role: resolvedRole,
+                    full_name: fullName,
+                    avatar_url: avatarUrl,
+                    updated_at: new Date().toISOString(),
+                }, { onConflict: 'id' });
+        } catch (e) {
+            // Gracefully ignore offline/table errors
         }
 
         const oauthUser: CurrentUser = {
@@ -225,18 +263,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             email,
             avatar_url: avatarUrl,
             role: resolvedRole,
-            roles: resolvedRole ? [resolvedRole] : [],
+            roles: [resolvedRole],
             preferredName: fullName.split(' ')[0],
             assistantName: 'Elora',
         };
 
         setCurrentUser(oauthUser);
         localStorage.setItem(LS_KEY, JSON.stringify(oauthUser));
-        if (resolvedRole) {
-            localStorage.setItem('role', resolvedRole);
-        } else {
-            localStorage.removeItem('role');
-        }
+        localStorage.setItem('role', resolvedRole);
+        localStorage.removeItem('elora_selected_role');
         dsSetCurrentUser(oauthUser);
         setIsGuest(false);
         return oauthUser;
@@ -291,6 +326,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                     if (prev?.id.startsWith('oauth_')) {
                         localStorage.removeItem(LS_KEY);
                         localStorage.removeItem('role');
+                        localStorage.removeItem('elora_selected_role');
                         dsSetCurrentUser(null);
                         return null;
                     }
@@ -312,7 +348,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // ── Actions ────────────────────────────────────────────────────────────────
 
-    const googleSignIn = async (): Promise<void> => {
+    const googleSignIn = async (roleHint?: UserRole): Promise<void> => {
+        if (roleHint) {
+            localStorage.setItem('elora_selected_role', roleHint);
+            localStorage.setItem('role', roleHint);
+        }
         const { error } = await supabase.auth.signInWithOAuth({
             provider: 'google',
             options: {

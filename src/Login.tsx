@@ -170,14 +170,11 @@ export default function Login() {
     // ── Google OAuth loading state ──
     const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
-    // If user is already authenticated, redirect to role dashboard or onboarding
+    // If user is already authenticated, redirect to role dashboard
     useEffect(() => {
         if (!isAuthLoading && currentUser) {
-            if (currentUser.role) {
-                navigate(`/${currentUser.role}/dashboard`, { replace: true });
-            } else {
-                navigate('/onboarding', { replace: true });
-            }
+            const userRole = currentUser.role || 'teacher';
+            navigate(`/${userRole}/dashboard`, { replace: true });
         }
     }, [currentUser, isAuthLoading, navigate]);
 
@@ -185,7 +182,7 @@ export default function Login() {
         try {
             setIsGoogleLoading(true);
             setError('');
-            await googleSignIn();
+            await googleSignIn(selectedRole);
             // googleSignIn() triggers a full-page redirect to Google,
             // so the loading state only shows briefly before the redirect.
         } catch (err: any) {

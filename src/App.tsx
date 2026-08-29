@@ -54,6 +54,7 @@ const ArticlesPage = lazy(() => import('./pages/ArticlesPage'));
 const ArticleDetailPage = lazy(() => import('./pages/ArticleDetailPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 const OAuthDashboard = lazy(() => import('./pages/OAuthDashboard'));
+const AuthCallback = lazy(() => import('./pages/AuthCallback'));
 
 const RouteLoadingFallback = () => <LoadingScreen />;
 
@@ -960,27 +961,31 @@ export default function App() {
   // When user returns from Google OAuth or when OAuth completes:
   // If user is authenticated and lands on `/` (or has OAuth callback markers in URL),
   // immediately redirect them to their selected / existing role dashboard!
-  useEffect(() => {
-    const hash = window.location.hash;
-    const search = window.location.search;
-    const isOAuthReturn =
-      hash.includes('access_token=') ||
-      search.includes('code=') ||
-      localStorage.getItem('elora_oauth_redirect_pending') === 'true';
+  const isOAuthReturn =
+    typeof window !== 'undefined' &&
+    (window.location.hash.includes('access_token=') ||
+      window.location.search.includes('code=') ||
+      localStorage.getItem('elora_oauth_redirect_pending') === 'true');
 
+  useEffect(() => {
     if (!isAuthLoading && currentUser) {
       if (isOAuthReturn || (location.pathname === '/' && localStorage.getItem('elora_oauth_redirect_pending') === 'true')) {
         localStorage.removeItem('elora_oauth_redirect_pending');
         const targetRole = currentUser.role || (localStorage.getItem('role') as any) || 'teacher';
         
         // Clean URL hash/params
-        if (hash.includes('access_token=') || search.includes('code=')) {
+        if (window.location.hash.includes('access_token=') || window.location.search.includes('code=')) {
           window.history.replaceState(null, '', `/${targetRole}/dashboard`);
         }
         navigate(`/${targetRole}/dashboard`, { replace: true });
       }
     }
-  }, [currentUser, isAuthLoading, location.pathname, navigate]);
+  }, [currentUser, isAuthLoading, isOAuthReturn, location.pathname, navigate]);
+
+  // Prevent any flash of unauthenticated home page while Google OAuth resolves
+  if (isAuthLoading && (isOAuthReturn || location.pathname.startsWith('/auth/callback'))) {
+    return <LoadingScreen />;
+  }
 
   return (
     <ThemeProvider role={role}>
@@ -991,6 +996,7 @@ export default function App() {
             <Routes>
               {/* Public routes */}
               <Route path="/" element={<Home />} />
+              <Route path="/auth/callback" element={<AuthCallback />} />
               <Route path="/signup" element={<Signup />} />
               <Route path="/login" element={<Login />} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />

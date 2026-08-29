@@ -195,7 +195,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Init: guest if we have a user but nothing in storage
         return !!currentUser && !localStorage.getItem(LS_KEY);
     });
-    const [isAuthLoading, setIsAuthLoading] = useState<boolean>(true);
+
+    // ── Smooth Session Settlement: Minimum Hold Timer (2.0s) ───────────────────
+    const [minTimerDone, setMinTimerDone] = useState<boolean>(() => {
+        return localStorage.getItem('elora_auth_bypass') === 'true';
+    });
+    const [authSettled, setAuthSettled] = useState<boolean>(() => {
+        return localStorage.getItem('elora_auth_bypass') === 'true';
+    });
+
+    // Loading screen only unmounts when BOTH the minimum timer has elapsed
+    // AND Supabase has finished retrieving the user session & role.
+    const isAuthLoading = !(minTimerDone && authSettled);
+
+    // Guaranteed minimum display timer to prevent jarring visual flickers
+    useEffect(() => {
+        if (localStorage.getItem('elora_auth_bypass') === 'true') {
+            setMinTimerDone(true);
+            return;
+        }
+
+        const timer = setTimeout(() => {
+            setMinTimerDone(true);
+        }, 2000);
+
+        return () => clearTimeout(timer);
+    }, []);
 
     // On mount (and whenever currentUser changes), push the user into dataService
     // so all fetch helpers pick up the right headers automatically.
@@ -282,7 +307,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     useEffect(() => {
         // Pitch bypass: skip Supabase hydration entirely to avoid startup delays
         if (localStorage.getItem('elora_auth_bypass') === 'true') {
-            setIsAuthLoading(false);
+            setAuthSettled(true);
             return;
         }
 
@@ -302,7 +327,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 console.error('[AuthContext] getSession failed:', err);
             } finally {
                 if (isMounted) {
-                    setIsAuthLoading(false);
+                    setAuthSettled(true);
                 }
             }
         }
@@ -336,7 +361,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             }
 
             if (isMounted) {
-                setIsAuthLoading(false);
+                setAuthSettled(true);
             }
         });
 

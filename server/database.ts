@@ -95,11 +95,8 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
             total_xp INTEGER DEFAULT 0,
             current_rank TEXT DEFAULT 'Novice',
             timezone TEXT DEFAULT 'UTC',
-            device_type TEXT DEFAULT 'unknown',
-            country TEXT,
-            region TEXT,
-            locale TEXT DEFAULT 'en-US',
-            last_device_context_updated TIMESTAMP,
+            device_hash TEXT,
+            last_login_ip TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
           );
         `;

@@ -11,6 +11,7 @@
 
 import { Request, Response, NextFunction } from 'express';
 import { AuthRequest } from './auth.js';
+import { normalizeTimezone } from '../services/deviceContext.js';
 
 export interface DeviceContext {
     timezone: string;           // IANA timezone (e.g., 'America/New_York')
@@ -106,15 +107,8 @@ function timezoneToLocale(timezone: string): string {
  */
 export const deviceContextMiddleware = (req: AuthRequest, res: Response, next: NextFunction) => {
     try {
-        // 1. Get timezone from browser (primary source)
-        let timezone = (req.headers['x-timezone'] as string) || 'UTC';
-        
-        // 2. Validate timezone format (should be IANA format like America/New_York)
-        // If invalid, fallback to UTC
-        if (!/^[A-Z][a-z]+\/[A-Z][a-z_]+$/.test(timezone) && timezone !== 'UTC') {
-            console.warn(`[deviceContext] Invalid timezone format: ${timezone}, using UTC`);
-            timezone = 'UTC';
-        }
+        // 1. Get timezone from browser and validate format (defaults to UTC if missing/invalid)
+        const timezone = normalizeTimezone(req.headers['x-timezone'] as string);
         
         // 3. Get device type from User-Agent
         const userAgent = (req.headers['user-agent'] as string) || '';

@@ -4,6 +4,7 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import { sendVerificationEmail } from '../utils/emailService.js';
+import { generateDeviceHash, normalizeTimezone, updateDeviceContext } from '../services/deviceContext.js';
 
 const router = Router();
 
@@ -20,13 +21,21 @@ router.post('/signup', async (req: Request, res: Response) => {
         const password_hash = await bcrypt.hash(password, salt);
         const verification_token = crypto.randomBytes(32).toString('hex');
 
+        const userAgent = (req.headers['user-agent'] as string) || '';
+        const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0].trim() || req.ip || req.socket.remoteAddress || '';
+        const timezone = normalizeTimezone((req.headers['x-timezone'] as string) || req.body.timezone || 'UTC');
+        const device_hash = generateDeviceHash(userAgent, ip);
+
         const { error } = await supabase.from('users').insert({
             id,
             name,
             email,
             role,
             password_hash,
-            verification_token
+            verification_token,
+            timezone,
+            device_hash,
+            last_login_ip: ip || 'unknown',
         });
         
         if (error) {
@@ -58,6 +67,10 @@ router.post('/login', async (req: Request, res: Response) => {
     }
 
     try {
+        const userAgent = (req.headers['user-agent'] as string) || '';
+        const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0].trim() || req.ip || req.socket.remoteAddress || '';
+        const timezone = (req.headers['x-timezone'] as string) || req.body.timezone || 'UTC';
+
         // HARDCODED BYPASS FOR DEMO USERS
         const demoUsers: Record<string, any> = {
             'teacher@elora.com': { id: 'teacher_1', name: 'Ms. Sarah Jenkins', role: 'teacher', is_verified: 1 },
@@ -103,6 +116,15 @@ router.post('/login', async (req: Request, res: Response) => {
         if (!isMatch) {
             return res.status(401).json({ error: 'Invalid email or password' });
         }
+
+        // Asynchronously update device context in database with cryptographic hash (non-blocking)
+        updateDeviceContext(user.id, {
+            userAgent,
+            ipAddress: ip,
+            timezone,
+        }).catch((err) => {
+            console.warn('[Auth Login] Non-blocking device context update warning:', err);
+        });
 
         const token = jwt.sign({ id: user.id, role: user.role }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
         res.json({ id: user.id, name: user.name, email: user.email, role: user.role, token, is_verified: user.is_verified });

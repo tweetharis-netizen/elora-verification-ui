@@ -16,6 +16,9 @@ export interface Database {
           full_name: string
           avatar_url: string | null
           created_at: string
+          timezone?: string | null
+          device_hash?: string | null
+          last_login_ip?: string | null
         }
         Insert: {
           id: string
@@ -23,6 +26,9 @@ export interface Database {
           full_name: string
           avatar_url?: string | null
           created_at?: string
+          timezone?: string | null
+          device_hash?: string | null
+          last_login_ip?: string | null
         }
         Update: {
           id?: string
@@ -30,6 +36,9 @@ export interface Database {
           full_name?: string
           avatar_url?: string | null
           created_at?: string
+          timezone?: string | null
+          device_hash?: string | null
+          last_login_ip?: string | null
         }
       }
       classes: {

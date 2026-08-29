@@ -15,6 +15,8 @@ export interface User {
     trendVal?: string;
     childrenIds?: string[];
     timezone?: string;
+    deviceHash?: string;
+    lastLoginIp?: string;
     deviceType?: 'mobile' | 'tablet' | 'desktop' | 'unknown';
     country?: string;
     region?: string;

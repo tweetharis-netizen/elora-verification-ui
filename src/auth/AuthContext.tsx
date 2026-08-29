@@ -23,6 +23,7 @@ import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { setCurrentUser as dsSetCurrentUser, API_BASE } from '../services/dataService';
 import { isDemoUserId } from '../utils/demoContext';
 import { supabase } from '../lib/supabase';
+import { getTimezone } from '../lib/deviceContext';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -402,11 +403,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         let user: CurrentUser;
 
         if (data?.email && data?.password) {
+            const currentTz = getTimezone();
             // Real login: Send payload to backend
             const response = await fetch(`${API_BASE}/auth/login`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: data.email, password: data.password }),
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'x-timezone': currentTz,
+                },
+                body: JSON.stringify({ 
+                    email: data.email, 
+                    password: data.password,
+                    timezone: currentTz,
+                }),
             });
 
             if (!response.ok) {

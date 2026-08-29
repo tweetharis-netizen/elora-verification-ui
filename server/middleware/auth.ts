@@ -3,6 +3,7 @@ import { db, UserRole, User } from '../db.js';
 import { supabase } from '../supabase.js';
 import { normalizeUserId } from './context.js';
 import type { DeviceContext } from './deviceContext.js';
+import { updateDeviceContext } from '../services/deviceContext.js';
 
 export interface AuthRequest extends Request {
     user?: User;
@@ -36,14 +37,18 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
                         createdAt: user.created_at,
                         lastActive: new Date().toISOString(),
                         // Populate device context from user metadata if available
-                        timezone: user.user_metadata?.timezone || 'UTC',
-                        deviceType: user.user_metadata?.deviceType,
-                        locale: user.user_metadata?.locale || 'en-US',
+                        timezone: user.user_metadata?.timezone || req.deviceContext?.timezone || 'UTC',
+                        deviceType: user.user_metadata?.deviceType || req.deviceContext?.deviceType,
+                        locale: user.user_metadata?.locale || req.deviceContext?.locale || 'en-US',
                     } as any;
                     
-                    // Async: update device context in database (don't wait)
+                    // Async: update device context in database with cryptographic hash (non-blocking)
                     if (req.deviceContext) {
-                        updateUserDeviceContext(user.id, req.deviceContext).catch(err => 
+                        updateDeviceContext(user.id, {
+                            timezone: req.deviceContext.timezone,
+                            userAgent: req.deviceContext.userAgent,
+                            ipAddress: req.deviceContext.ipAddress,
+                        }).catch(err => 
                             console.warn('[Auth] Failed to update device context:', err)
                         );
                     }
@@ -75,6 +80,17 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
                 deviceType: req.deviceContext?.deviceType,
                 locale: req.deviceContext?.locale || 'en-US',
             } as any;
+
+            if (req.deviceContext && !isDemo) {
+                updateDeviceContext(normalizedId, {
+                    timezone: req.deviceContext.timezone,
+                    userAgent: req.deviceContext.userAgent,
+                    ipAddress: req.deviceContext.ipAddress,
+                }).catch(err => 
+                    console.warn('[Auth] Failed to update device context:', err)
+                );
+            }
+
             return next();
         }
 
@@ -87,46 +103,9 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
     }
 };
 
-/**
- * Update user's device context in the database (async, non-blocking)
- */
-async function updateUserDeviceContext(userId: string, deviceContext: DeviceContext): Promise<void> {
-    try {
-        // Import dynamically to avoid circular dependencies
-        const { sqliteDb } = await import('../database.js');
-        
-        const query = `
-            UPDATE users 
-            SET 
-                timezone = $1,
-                device_type = $2,
-                country = $3,
-                region = $4,
-                locale = $5,
-                last_device_context_updated = CURRENT_TIMESTAMP
-            WHERE id = $6
-        `;
-        
-        await sqliteDb.prepare(query).run(
-            deviceContext.timezone,
-            deviceContext.deviceType,
-            deviceContext.country || null,
-            deviceContext.region || null,
-            deviceContext.locale,
-            userId
-        );
-        
-        if (process.env.DEBUG_DEVICE_CONTEXT === 'true') {
-            console.log(`[Auth] Updated device context for user ${userId}`);
-        }
-    } catch (err) {
-        // Silently fail to avoid blocking auth flow
-        console.warn('[Auth] Error updating device context:', err);
-    }
-}
-
-// Re-export DeviceContext type
+// Re-export DeviceContext type & updater
 export type { DeviceContext } from './deviceContext.js';
+export { updateDeviceContext } from '../services/deviceContext.js';
 
 export const requireRole = (role: UserRole) => {
     return async (req: AuthRequest, res: Response, next: NextFunction) => {
@@ -134,3 +113,4 @@ export const requireRole = (role: UserRole) => {
         return next();
     };
 };
+

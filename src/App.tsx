@@ -51,6 +51,7 @@ const DocsPage = lazy(() => import('./pages/DocsPage'));
 const ArticlesPage = lazy(() => import('./pages/ArticlesPage'));
 const ArticleDetailPage = lazy(() => import('./pages/ArticleDetailPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
+const OAuthDashboard = lazy(() => import('./pages/OAuthDashboard'));
 
 const RouteLoadingFallback = () => (
   <div className="min-h-screen bg-elora-400 flex items-center justify-center">
@@ -1059,6 +1060,16 @@ export default function App() {
               <Route element={<ProtectedRoute />}>
                 <Route path="/internal/copilot-insights" element={<InternalCopilotInsightsPage />} />
               </Route>
+
+              {/* Google OAuth profile view — shown after OAuth redirect */}
+              <Route
+                path="/oauth-dashboard"
+                element={
+                  <ProtectedRoute>
+                    <OAuthDashboard />
+                  </ProtectedRoute>
+                }
+              />
 
               {/* Legacy /dashboard → teacher dashboard (backward compat) */}
               <Route path="/dashboard" element={<Navigate to="/teacher/dashboard" replace />} />

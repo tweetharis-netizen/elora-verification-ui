@@ -155,13 +155,15 @@ export const DemoAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const mockAuthValue = {
     currentUser,
+    supabaseUser: null,
     isAuthLoading: false,
     isVerified: true,
     isGuest: true,
     role: role,
     login: () => Promise.resolve(currentUser),
     updateProfile: () => {},
-    logout: () => {},
+    logout: () => Promise.resolve(),
+    googleSignIn: () => Promise.resolve(),
     mockVerify: () => {},
     switchRole: () => {},
   };

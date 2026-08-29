@@ -45,7 +45,26 @@ export default function ProtectedRoute({ children, allowedRole, allowedRoles }: 
     }
 
     if (isAuthLoading) {
-        return null;
+        return (
+            <div className="fixed inset-0 z-[200] flex items-center justify-center"
+                 style={{ background: '#0a0514' }}>
+                <div className="flex flex-col items-center gap-4">
+                    {/* Spinning teal ring */}
+                    <div
+                        className="w-10 h-10 rounded-full border-2 border-transparent animate-spin"
+                        style={{
+                            borderTopColor: '#14b8a6',
+                            borderRightColor: '#14b8a620',
+                        }}
+                        aria-hidden="true"
+                    />
+                    <span className="text-xs uppercase tracking-widest font-medium"
+                          style={{ color: '#14b8a680' }}>
+                        Verifying session
+                    </span>
+                </div>
+            </div>
+        );
     }
 
     if (!currentUser) {

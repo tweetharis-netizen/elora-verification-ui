@@ -3,6 +3,13 @@
 // Auth layer that maps role selector → demo backend user.
 // CurrentUser is persisted in localStorage so a page refresh keeps you logged in.
 // All API calls read headers from here via dataService.setCurrentUser().
+//
+// Google OAuth Extension:
+//   - googleSignIn() initiates the Supabase OAuth flow.
+//   - onAuthStateChange listener hydrates currentUser from Google user_metadata
+//     (email, full_name, avatar_url) on SIGNED_IN / TOKEN_REFRESHED events.
+//   - isAuthLoading stays true until the first onAuthStateChange fires, which
+//     prevents any flash of unauthenticated content on refresh.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, {
@@ -12,6 +19,7 @@ import React, {
     useEffect,
     ReactNode,
 } from 'react';
+import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { setCurrentUser as dsSetCurrentUser, API_BASE } from '../services/dataService';
 import { isDemoUserId } from '../utils/demoContext';
 import { supabase } from '../lib/supabase';
@@ -28,6 +36,8 @@ export interface CurrentUser {
     preferredName?: string;
     assistantName?: string;
     email?: string;
+    /** Google avatar URL, populated after OAuth sign-in */
+    avatar_url?: string;
 }
 
 // ── Demo user map ─────────────────────────────────────────────────────────────
@@ -76,6 +86,11 @@ function loadFromStorage(): CurrentUser | null {
 interface AuthState {
     /** The currently signed-in user, or null if not logged in. */
     currentUser: CurrentUser | null;
+    /**
+     * The raw Supabase user object, populated after Google OAuth sign-in.
+     * Null for email/password or demo sessions.
+     */
+    supabaseUser: SupabaseUser | null;
     /** True while auth state is hydrating on initial app load. */
     isAuthLoading: boolean;
     /** True when a user is logged in. Convenience alias for !!currentUser. */
@@ -95,7 +110,12 @@ interface AuthState {
     /** Switches the currently active role for users with multiple roles. */
     switchRole: (role: UserRole) => void;
     /** Signs out, clears storage and resets dataService headers. */
-    logout: () => void;
+    logout: () => Promise<void>;
+    /**
+     * Initiates Google OAuth sign-in via Supabase.
+     * Redirects to Google's consent screen and returns to window.location.origin.
+     */
+    googleSignIn: () => Promise<void>;
     /**
      * @deprecated Use login() instead. Kept for backward compatibility
      * with any call-sites that still use mockVerify().
@@ -114,7 +134,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const email = localStorage.getItem('elora_pitch_email') || 'tweetharis@gmail.com';
             let extractedName = email.split('@')[0];
             extractedName = extractedName.charAt(0).toUpperCase() + extractedName.slice(1);
-            
+
             const mockUser: CurrentUser = {
                 id: 'founder-bypass',
                 email: email,
@@ -122,7 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 roles: ['teacher', 'student', 'parent'],
                 name: extractedName,
                 preferredName: extractedName,
-                assistantName: 'Elora'
+                assistantName: 'Elora',
             } as any; // Cast as any because email/user_metadata aren't natively in CurrentUser but are helpful here
             dsSetCurrentUser(mockUser);
             return mockUser;
@@ -134,6 +154,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         dsSetCurrentUser(storedUser);
         return storedUser;
     });
+
+    const [supabaseUser, setSupabaseUser] = useState<SupabaseUser | null>(null);
+
     const [isGuest, setIsGuest] = useState<boolean>(() => {
         if (localStorage.getItem('elora_auth_bypass') === 'true') return true;
         // Init: guest if we have a user but nothing in storage
@@ -147,13 +170,107 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         dsSetCurrentUser(currentUser);
     }, [currentUser]);
 
-    // Explicit hydration boundary so routes can distinguish
-    // "auth unknown" from "not authenticated".
+    // ── Supabase Auth Listener ─────────────────────────────────────────────────
+    // This is the SINGLE source of truth for Supabase session state.
+    // getSession() is called once to bootstrap; onAuthStateChange handles all
+    // subsequent events including token refresh and OAuth callbacks.
     useEffect(() => {
-        supabase.auth.getSession().then(() => {
+        // Pitch bypass: skip Supabase hydration entirely to avoid startup delays
+        if (localStorage.getItem('elora_auth_bypass') === 'true') {
+            setIsAuthLoading(false);
+            return;
+        }
+
+        // Bootstrap: resolve the current session synchronously before first render
+        supabase.auth.getSession().then(({ data: { session } }) => {
+            if (session?.user) {
+                setSupabaseUser(session.user);
+                // Only hydrate currentUser from OAuth if there's no existing custom-auth user
+                const stored = loadFromStorage();
+                if (!stored) {
+                    _hydrateFromSupabaseUser(session.user);
+                }
+            }
+            // isAuthLoading is set to false by onAuthStateChange (see below),
+            // which fires immediately after getSession resolves.
+        });
+
+        // Subscribe to all future auth events
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+            if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+                if (session?.user) {
+                    setSupabaseUser(session.user);
+                    // Re-sync currentUser in case the token refreshed new metadata
+                    const stored = loadFromStorage();
+                    if (!stored || stored.id.startsWith('oauth_')) {
+                        _hydrateFromSupabaseUser(session.user);
+                    }
+                }
+            } else if (event === 'SIGNED_OUT') {
+                setSupabaseUser(null);
+                // Only clear currentUser if it was an OAuth session (not a custom-auth session)
+                setCurrentUser(prev => {
+                    if (prev?.id.startsWith('oauth_')) {
+                        localStorage.removeItem(LS_KEY);
+                        dsSetCurrentUser(null);
+                        return null;
+                    }
+                    return prev;
+                });
+            }
+
+            // isAuthLoading resolves after the first event, regardless of type
             setIsAuthLoading(false);
         });
+
+        return () => {
+            subscription.unsubscribe();
+        };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    /**
+     * Hydrates the app's CurrentUser from a Supabase OAuth user object.
+     * Extracts email, full_name, and avatar_url from user_metadata (Google format).
+     * Assigns a deterministic id prefixed with 'oauth_' to distinguish from custom-auth users.
+     */
+    function _hydrateFromSupabaseUser(sbUser: SupabaseUser) {
+        const meta = sbUser.user_metadata ?? {};
+        const email = sbUser.email ?? meta.email ?? '';
+        const fullName = meta.full_name ?? meta.name ?? email.split('@')[0] ?? 'User';
+        const avatarUrl = meta.avatar_url ?? meta.picture ?? '';
+
+        // Attempt to resolve a role from metadata (may be set by Supabase trigger)
+        const role: UserRole = (meta.role as UserRole) || 'teacher';
+
+        const oauthUser: CurrentUser = {
+            id: `oauth_${sbUser.id}`,
+            name: fullName,
+            email,
+            avatar_url: avatarUrl,
+            role,
+            roles: [role],
+            preferredName: fullName.split(' ')[0],
+            assistantName: 'Elora',
+        };
+
+        setCurrentUser(oauthUser);
+        localStorage.setItem(LS_KEY, JSON.stringify(oauthUser));
+        dsSetCurrentUser(oauthUser);
+        setIsGuest(false);
+    }
+
+    // ── Actions ────────────────────────────────────────────────────────────────
+
+    const googleSignIn = async (): Promise<void> => {
+        const { error } = await supabase.auth.signInWithOAuth({
+            provider: 'google',
+            options: {
+                redirectTo: window.location.origin,
+            },
+        });
+        if (error) throw new Error(error.message);
+    };
 
     const login = async (
         role: UserRole,
@@ -237,8 +354,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
     };
 
-    const logout = () => {
+    const logout = async () => {
+        // Sign out from Supabase if we have an active OAuth session
+        if (supabaseUser) {
+            await supabase.auth.signOut();
+        }
         setCurrentUser(null);
+        setSupabaseUser(null);
         setIsGuest(false);
         localStorage.removeItem(LS_KEY);
         localStorage.removeItem('role');
@@ -249,6 +371,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const value: AuthState = {
         currentUser,
+        supabaseUser,
         isAuthLoading,
         isVerified: currentUser !== null,
         isGuest: isGuest,
@@ -257,6 +380,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         updateProfile,
         switchRole,
         logout,
+        googleSignIn,
         // backward compat alias
         mockVerify: (role: UserRole) => {
             login(role, undefined, false);
@@ -281,7 +405,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 export function useAuth(): AuthState {
     const ctx = useContext(AuthContext);
     const isDemoRoute = typeof window !== 'undefined' && window.location.pathname.startsWith('/demo');
-    
+
     if (isDemoRoute) {
         const roleMatch = window.location.pathname.match(/^\/demo\/(teacher|student|parent)/);
         const role = (roleMatch?.[1] as UserRole) || 'teacher';
@@ -289,6 +413,7 @@ export function useAuth(): AuthState {
 
         return {
             currentUser: demoUser,
+            supabaseUser: null,
             isAuthLoading: false,
             isVerified: true,
             isGuest: true,
@@ -296,7 +421,8 @@ export function useAuth(): AuthState {
             login: () => Promise.resolve(demoUser),
             updateProfile: () => {},
             switchRole: () => {},
-            logout: () => {},
+            logout: () => Promise.resolve(),
+            googleSignIn: () => Promise.resolve(),
             mockVerify: () => {},
         };
     }

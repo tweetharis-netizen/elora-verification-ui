@@ -170,19 +170,61 @@ export function parseStudioStreamChunk(fullStreamText: string): StreamParseResul
 }
 
 export const injectLoopProtectors = (htmlCode: string): string => {
-  // 1. Inject the loop tracker registry at the top of the <script> tags
-  let protectedCode = htmlCode.replace(
-    /<script>/g,
-    `<script>\nwindow.__loopRegistry = {};\nwindow.__checkLoop = function(id) { if(!window.__loopRegistry[id]) window.__loopRegistry[id] = Date.now(); if(Date.now() - window.__loopRegistry[id] > 2000) { throw new Error("Infinite loop detected in AI code."); } };\n`
-  );
+  const loopProtectorPreamble = `<script id="__elora_loop_protector__">
+(function() {
+  if (window.__checkLoop) return;
+  window.__loopRegistry = {};
+  if (typeof window.requestAnimationFrame === 'function') {
+    var _origRAF = window.requestAnimationFrame;
+    window.requestAnimationFrame = function(cb) {
+      return _origRAF.call(window, function(timestamp) {
+        window.__loopRegistry = {};
+        return cb(timestamp);
+      });
+    };
+  }
+  if (typeof window.webkitRequestAnimationFrame === 'function') {
+    var _origWRAF = window.webkitRequestAnimationFrame;
+    window.webkitRequestAnimationFrame = function(cb) {
+      return _origWRAF.call(window, function(timestamp) {
+        window.__loopRegistry = {};
+        return cb(timestamp);
+      });
+    };
+  }
+  window.__checkLoop = function(id) {
+    var now = Date.now();
+    if (!window.__loopRegistry[id] || (now - window.__loopRegistry[id].last > 50)) {
+      window.__loopRegistry[id] = { start: now, last: now };
+    } else {
+      window.__loopRegistry[id].last = now;
+    }
+    if (now - window.__loopRegistry[id].start > 2000) {
+      throw new Error("Infinite loop detected in AI code.");
+    }
+  };
+})();
+</script>`;
 
-  // 2. Safely inject the check into \`while\` and \`for\` loops. 
+  let protectedCode = htmlCode;
+  if (!protectedCode.includes('__elora_loop_protector__')) {
+    if (protectedCode.match(/<head>/i)) {
+      protectedCode = protectedCode.replace(/(<head>)/i, `$1\n${loopProtectorPreamble}`);
+    } else if (protectedCode.match(/<html>/i)) {
+      protectedCode = protectedCode.replace(/(<html>)/i, `$1\n${loopProtectorPreamble}`);
+    } else if (protectedCode.match(/<script/i)) {
+      protectedCode = protectedCode.replace(/(<script\b[^>]*>)/i, `${loopProtectorPreamble}\n$1`);
+    } else {
+      protectedCode = loopProtectorPreamble + protectedCode;
+    }
+  }
+
   let loopId = 0;
   protectedCode = protectedCode.replace(
     /(while\s*\([^)]*\)\s*\{|for\s*\([^)]*\)\s*\{)/g,
     (match) => {
       loopId++;
-      return `${match}\n window.__checkLoop(${loopId});\n`;
+      return `${match}\n window.__checkLoop && window.__checkLoop(${loopId});\n`;
     }
   );
   return protectedCode;

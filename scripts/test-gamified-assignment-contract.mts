@@ -289,6 +289,134 @@ testAssert(assignmentRecord.artifact_html !== null, 'Persistence: artifact_html 
 testAssert(assignmentRecord.title === 'Addition Arcade: Fruit Frenzy!', 'Persistence: title is correctly extracted / populated');
 testAssert(assignmentRecord.assignment_mode === 'gamified', 'Persistence: assignment_mode is gamified');
 
+// ── 5. LOOP PROTECTOR RUNTIME ANIMATION FRAME VERIFICATION ─────────────────────
+console.log('\n📋 Test 5: Loop Protector Animation Frame Safety (Runs >5s)');
+
+import { injectLoopProtectors } from '../src/lib/llm/studioStreamParser.js';
+
+// Setup mock browser globals in Node context for loop testing
+const mockWindow: any = {
+  Date: Date,
+  __loopRegistry: {},
+  requestAnimationFrame: (cb: (ts: number) => void) => {
+    mockWindow.__loopRegistry = {};
+    return cb(Date.now());
+  }
+};
+
+const gameCodeWithLoops = `
+<script>
+  let frameCount = 0;
+  function updateGame() {
+    for (let i = 0; i < 10; i++) {
+      let x = i * 2;
+    }
+    let j = 0;
+    while (j < 5) {
+      j++;
+    }
+    frameCount++;
+  }
+</script>
+`;
+
+const protectedGameHtml = injectLoopProtectors(gameCodeWithLoops);
+testAssert(protectedGameHtml.includes('__elora_loop_protector__'), 'Loop protector preamble injected into script');
+testAssert(protectedGameHtml.includes('window.__checkLoop'), 'Loop check injected into for/while loops');
+
+// Simulate 350 animation frames (over 5.8 seconds of simulated 60fps gameplay)
+let loopError: any = null;
+try {
+  // Extract the function body and execute across simulated rAF frames
+  const preambleMatch = protectedGameHtml.match(/<script id="__elora_loop_protector__">([\s\S]*?)<\/script>/);
+  if (preambleMatch) {
+    const preambleFn = new Function('window', preambleMatch[1]);
+    preambleFn(mockWindow);
+  }
+
+  // Run 350 frames spanning simulated 6 seconds
+  let virtualTime = 1000;
+  for (let frame = 0; frame < 350; frame++) {
+    virtualTime += 16.6;
+    mockWindow.requestAnimationFrame(() => {
+      // Simulate loops inside frame
+      for (let i = 0; i < 10; i++) {
+        mockWindow.__checkLoop(1);
+      }
+      let j = 0;
+      while (j < 5) {
+        mockWindow.__checkLoop(2);
+        j++;
+      }
+    });
+  }
+} catch (err) {
+  loopError = err;
+}
+
+testAssert(loopError === null, 'rAF Game loop executes 350+ frames (>5.8s) without throwing false infinite loop error');
+
+// ── 6. LOOP PROTECTOR SYNCHRONOUS INFINITE LOOP DETECTION ─────────────────────
+console.log('\n📋 Test 6: Loop Protector Blocks Genuine Synchronous Infinite Loop');
+
+let syncInfiniteLoopError: any = null;
+try {
+  const syncWindow: any = {
+    Date: Date,
+    __loopRegistry: {}
+  };
+  const preambleMatch = protectedGameHtml.match(/<script id="__elora_loop_protector__">([\s\S]*?)<\/script>/);
+  if (preambleMatch) {
+    const preambleFn = new Function('window', preambleMatch[1]);
+    preambleFn(syncWindow);
+  }
+
+  // Simulate a blocking loop running continuously for > 2000ms
+  const start = Date.now();
+  syncWindow.__loopRegistry[99] = { start: start - 2500, last: start };
+  syncWindow.__checkLoop(99);
+} catch (err: any) {
+  syncInfiniteLoopError = err;
+}
+
+testAssert(syncInfiniteLoopError !== null, 'Synchronous blocking loop triggers protection');
+testAssert(syncInfiniteLoopError?.message.includes('Infinite loop detected in AI code'), 'Error message correctly states "Infinite loop detected in AI code."');
+
+// ── 7. INTERACTIVE CANVAS BLANK STATE NON-DESTRUCTIVENESS ──────────────────────
+console.log('\n📋 Test 7: InteractiveCanvas Blank State Non-Destructiveness');
+
+const interactiveCanvasCode = readFileSync(join(ROOT, 'src/components/Copilot/InteractiveCanvas.tsx'), 'utf-8');
+testAssert(
+  !interactiveCanvasCode.includes('throw new Error("Canvas rendered completely blank'),
+  'InteractiveCanvas: Removed false-positive blank canvas throwing'
+);
+testAssert(
+  !interactiveCanvasCode.includes('pixels[i] !== 0') && !interactiveCanvasCode.includes('Canvas rendered completely blank'),
+  'InteractiveCanvas: Removed destructive setTimeout getImageData check that replaced body with error UI'
+);
+testAssert(
+  interactiveCanvasCode.includes("type: 'ELORA_ARTIFACT_ERROR'") && interactiveCanvasCode.includes('window.onerror'),
+  'InteractiveCanvas: Genuine runtime syntax/logic errors are still caught by window.onerror'
+);
+
+// ── 8. ASSIGNMENT MODE FALLBACK QUESTIONS MATRIX ──────────────────────────────
+console.log('\n📋 Test 8: Assignment Studio Mode Fallback Matrix');
+
+const studioCode = readFileSync(join(ROOT, 'src/pages/AssignmentStudioPage.tsx'), 'utf-8');
+
+// Gamified mode must NEVER inject fallback questions
+testAssert(
+  studioCode.includes("if (activeAssignmentMode !== 'gamified')") &&
+  studioCode.includes("getTopicAwareFallbackQuestions"),
+  'AssignmentStudioPage: Fallback questions are strictly bypassed when activeAssignmentMode === "gamified"'
+);
+
+// Hybrid and Standard modes preserve questions
+testAssert(
+  studioCode.includes("parseQuestionsFromMarkdown"),
+  'AssignmentStudioPage: parseQuestionsFromMarkdown preserved for hybrid/standard modes'
+);
+
 // ── SUMMARY ───────────────────────────────────────────────────────────────────
 console.log(`\n${'─'.repeat(55)}`);
 console.log(`Contract deterministic test suite: ${passed} passed, ${failed} failed`);

@@ -170,21 +170,25 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 artifactState.setIsBuilding(false);
                 setIsSelfHealing(false);
                 setAutoRetryCount(0);
-                setQuestions((prev) => {
-                    if (prev.length === 0) {
-                        const fallback = parseQuestionsFromMarkdown(finalText);
-                        if (fallback.length > 0) return fallback;
-                        return getTopicAwareFallbackQuestions(safeIntent, 4);
-                    }
-                    return prev;
-                });
+                if (activeAssignmentMode !== 'gamified') {
+                    setQuestions((prev) => {
+                        if (prev.length === 0) {
+                            const fallback = parseQuestionsFromMarkdown(finalText);
+                            if (fallback.length > 0) return fallback;
+                            return getTopicAwareFallbackQuestions(safeIntent, 4);
+                        }
+                        return prev;
+                    });
+                }
                 setIsGenerating(false);
             }
         }).catch((err) => {
             console.error('[Studio] Initial generation error:', err);
             artifactState.setIsBuilding(false);
             setIsSelfHealing(false);
-            setQuestions(getTopicAwareFallbackQuestions(safeIntent, 4));
+            if (activeAssignmentMode !== 'gamified') {
+                setQuestions(getTopicAwareFallbackQuestions(safeIntent, 4));
+            }
             setIsGenerating(false);
         });
 
@@ -240,14 +244,16 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     artifactState.setIsBuilding(false);
                     setIsSelfHealing(false);
                     setAutoRetryCount(0);
-                    setQuestions((prev) => {
-                        if (prev.length === 0) {
-                            const fallback = parseQuestionsFromMarkdown(finalText);
-                            if (fallback.length > 0) return fallback;
-                            return getTopicAwareFallbackQuestions(safeIntent, 4);
-                        }
-                        return prev;
-                    });
+                    if (activeAssignmentMode !== 'gamified') {
+                        setQuestions((prev) => {
+                            if (prev.length === 0) {
+                                const fallback = parseQuestionsFromMarkdown(finalText);
+                                if (fallback.length > 0) return fallback;
+                                return getTopicAwareFallbackQuestions(safeIntent, 4);
+                            }
+                            return prev;
+                        });
+                    }
                 }
             }).catch((err) => {
                 console.error('[Studio] Self-healing generation error:', err);

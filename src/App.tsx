@@ -17,6 +17,8 @@ import { DemoTelemetryProvider } from './contexts/DemoTelemetryContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import { AssignmentProvider } from './contexts/AssignmentContext';
 
+import { LoadingScreen } from './components/LoadingScreen';
+
 // Layout shells
 import StudentShellLayout from './components/layout/StudentShellLayout';
 import ParentShellLayout from './components/layout/ParentShellLayout';
@@ -53,14 +55,7 @@ const ArticleDetailPage = lazy(() => import('./pages/ArticleDetailPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 const OAuthDashboard = lazy(() => import('./pages/OAuthDashboard'));
 
-const RouteLoadingFallback = () => (
-  <div className="min-h-screen bg-elora-400 flex items-center justify-center">
-    <div className="flex flex-col items-center gap-3">
-      <EloraLogo className="w-8 h-8 animate-pulse text-white/80" />
-      <span className="text-xs uppercase tracking-widest text-white/40 font-medium">Loading Elora...</span>
-    </div>
-  </div>
-);
+const RouteLoadingFallback = () => <LoadingScreen />;
 
 // ─── Homepage components ──────────────────────────────────────────────────────
 

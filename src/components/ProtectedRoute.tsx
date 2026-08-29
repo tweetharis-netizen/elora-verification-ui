@@ -12,6 +12,7 @@ import { RoleSelector } from './auth/RoleSelector';
 import { PrismNodeLoader } from './ui/PrismNodeLoader';
 import { useState, useEffect } from 'react';
 import { NotFoundPage } from '../pages/NotFoundPage';
+import { LoadingScreen } from './LoadingScreen';
 
 interface ProtectedRouteProps {
     children?: React.ReactNode;
@@ -45,26 +46,7 @@ export default function ProtectedRoute({ children, allowedRole, allowedRoles }: 
     }
 
     if (isAuthLoading) {
-        return (
-            <div className="fixed inset-0 z-[200] flex items-center justify-center"
-                 style={{ background: '#0a0514' }}>
-                <div className="flex flex-col items-center gap-4">
-                    {/* Spinning teal ring */}
-                    <div
-                        className="w-10 h-10 rounded-full border-2 border-transparent animate-spin"
-                        style={{
-                            borderTopColor: '#14b8a6',
-                            borderRightColor: 'rgba(20, 184, 166, 0.2)',
-                        }}
-                        aria-hidden="true"
-                    />
-                    <span className="text-xs uppercase tracking-widest font-medium"
-                          style={{ color: 'rgba(20, 184, 166, 0.6)' }}>
-                        Verifying session
-                    </span>
-                </div>
-            </div>
-        );
+        return <LoadingScreen />;
     }
 
     if (!currentUser) {

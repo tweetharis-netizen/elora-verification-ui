@@ -393,7 +393,7 @@ User request: "${userMsg}"`;
                         )}
                         
                         {/* Shimmer Skeleton Loader */}
-                        {isGenerating && questions.length === 0 && !artifactCtx?.activeArtifact && (
+                        {isGenerating && questions.length === 0 && (!artifactCtx?.activeArtifact || artifactCtx.activeArtifact.trim().length === 0) && (
                             <div className="animate-pulse space-y-6">
                                 {[1, 2, 3].map(i => (
                                     <div key={i} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8">
@@ -410,29 +410,37 @@ User request: "${userMsg}"`;
                         )}
                         
                         {/* Clean Canvas Stage Fallback */}
-                        {!isGenerating && questions.length === 0 && !artifactCtx?.activeArtifact && (
+                        {!isGenerating && questions.length === 0 && (!artifactCtx?.activeArtifact || artifactCtx.activeArtifact.trim().length === 0) && (
                             <div className="flex flex-col items-center justify-center p-12 bg-white border border-slate-200 rounded-2xl text-center shadow-sm">
-                                <h3 className="text-xl font-bold text-slate-800 mb-2">No Questions Rendered Yet</h3>
-                                <p className="text-sm text-slate-500 mb-6 max-w-md mx-auto">Copilot generated a conversational note. Click below to add your first question or prompt Copilot to generate structured questions.</p>
+                                <h3 className="text-xl font-bold text-slate-800 mb-2">
+                                    {assignmentMode === 'gamified' ? 'No Simulation Rendered Yet' : 'No Questions Rendered Yet'}
+                                </h3>
+                                <p className="text-sm text-slate-500 mb-6 max-w-md mx-auto">
+                                    {assignmentMode === 'gamified' 
+                                        ? 'Copilot generated an initial response. Click below to retry generating the interactive game.'
+                                        : 'Copilot generated a conversational note. Click below to add your first question or prompt Copilot to generate structured questions.'}
+                                </p>
                                 <div className="flex justify-center gap-4">
-                                    <button 
-                                        onClick={() => {
-                                            const newId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).substr(2, 9);
-                                            setQuestions([{
-                                                id: newId,
-                                                type: 'multiple_choice',
-                                                questionText: '',
-                                                rubricCriteria: '',
-                                                options: ['', '', '', ''],
-                                                correctOptionIndex: 0
-                                            } as any]);
-                                            setCurrentQuestionIndex(0);
-                                            setEditingQuestionId(newId);
-                                        }}
-                                        className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-medium hover:bg-slate-50 transition-colors"
-                                    >
-                                        + Add Question Manually
-                                    </button>
+                                    {assignmentMode !== 'gamified' && (
+                                        <button 
+                                            onClick={() => {
+                                                const newId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).substr(2, 9);
+                                                setQuestions([{
+                                                    id: newId,
+                                                    type: 'multiple_choice',
+                                                    questionText: '',
+                                                    rubricCriteria: '',
+                                                    options: ['', '', '', ''],
+                                                    correctOptionIndex: 0
+                                                } as any]);
+                                                setCurrentQuestionIndex(0);
+                                                setEditingQuestionId(newId);
+                                            }}
+                                            className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-medium hover:bg-slate-50 transition-colors"
+                                        >
+                                            + Add Question Manually
+                                        </button>
+                                    )}
                                     <button 
                                         onClick={() => window.location.reload()}
                                         className="px-5 py-2.5 rounded-xl bg-teal-50 text-teal-700 font-medium hover:bg-teal-100 transition-colors"
@@ -632,44 +640,48 @@ User request: "${userMsg}"`;
                             );
                         })()}
                         
-                        <div className="flex items-center justify-between mt-6">
-                            <button
-                                onClick={() => setCurrentQuestionIndex(Math.max(0, currentQuestionIndex - 1))}
-                                disabled={currentQuestionIndex === 0}
-                                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-zinc-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                Previous
-                            </button>
-                            <button
-                                onClick={() => setCurrentQuestionIndex(Math.min(questions.length - 1, currentQuestionIndex + 1))}
-                                disabled={currentQuestionIndex >= questions.length - 1}
-                                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-zinc-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                Next
-                            </button>
-                        </div>
-                        
-                        <button 
-                            onClick={() => {
-                                const newId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).substr(2, 9);
-                                setQuestions(prev => [
-                                    ...prev, 
-                                    {
-                                        id: newId,
-                                        type: 'multiple_choice',
-                                        questionText: '',
-                                        rubricCriteria: '',
-                                        options: ['', '', '', ''],
-                                        correctOptionIndex: 0
-                                    }
-                                ]);
-                                setCurrentQuestionIndex(questions.length);
-                                setEditingQuestionId(newId);
-                            }}
-                            className="w-full py-4 border-2 border-dashed border-slate-200 rounded-2xl text-sm font-semibold text-slate-400 hover:text-teal-600 hover:border-teal-200 hover:bg-teal-50/50 transition-colors flex items-center justify-center gap-2">
-                            <Type size={16} />
-                            Add another question
-                        </button>
+                        {assignmentMode !== 'gamified' && questions.length > 0 && (
+                            <>
+                                <div className="flex items-center justify-between mt-6">
+                                    <button
+                                        onClick={() => setCurrentQuestionIndex(Math.max(0, currentQuestionIndex - 1))}
+                                        disabled={currentQuestionIndex === 0}
+                                        className="px-4 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-zinc-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                        Previous
+                                    </button>
+                                    <button
+                                        onClick={() => setCurrentQuestionIndex(Math.min(questions.length - 1, currentQuestionIndex + 1))}
+                                        disabled={currentQuestionIndex >= questions.length - 1}
+                                        className="px-4 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-zinc-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                        Next
+                                    </button>
+                                </div>
+                                
+                                <button 
+                                    onClick={() => {
+                                        const newId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).substr(2, 9);
+                                        setQuestions(prev => [
+                                            ...prev, 
+                                            {
+                                                id: newId,
+                                                type: 'multiple_choice',
+                                                questionText: '',
+                                                rubricCriteria: '',
+                                                options: ['', '', '', ''],
+                                                correctOptionIndex: 0
+                                            }
+                                        ]);
+                                        setCurrentQuestionIndex(questions.length);
+                                        setEditingQuestionId(newId);
+                                    }}
+                                    className="w-full py-4 border-2 border-dashed border-slate-200 rounded-2xl text-sm font-semibold text-slate-400 hover:text-teal-600 hover:border-teal-200 hover:bg-teal-50/50 transition-colors flex items-center justify-center gap-2">
+                                    <Type size={16} />
+                                    Add another question
+                                </button>
+                            </>
+                        )}
 
                         {/* ML Feedback Widget */}
                         <div className="flex items-center gap-4 mt-6 p-4 bg-gray-50 rounded-xl border border-gray-100">

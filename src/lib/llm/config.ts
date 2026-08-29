@@ -18,6 +18,7 @@ export const USE_CASE_VALUES: UseCase[] = [
   'artifact_canvas',
   'rag_query',
   'assignment_studio',
+  'large_context_analysis',
 ];
 
 export const isUseCase = (value: unknown): value is UseCase => {
@@ -141,6 +142,21 @@ export const USE_CASE_CONFIG: Record<UseCase, UseCaseConfig> = {
     provider: 'gemini',
     model: 'gemini-2.5-flash',
     maxTokens: 8192,
+    temperature: 0.2,
+    topP: 0.9,
+  },
+  /**
+   * large_context_analysis — Moonshot AI primary route.
+   * Triggered when analysing large directories, entire codebases,
+   * or extensive API documentation in a single pass.
+   *
+   * Primary:  moonshot-v1-200k  (200 k-token context window)
+   * Fallback: kimi-k3           (frontier reasoning; see FALLBACK_CONFIG in router.ts)
+   */
+  large_context_analysis: {
+    provider: 'moonshot',
+    model: 'moonshot-v1-200k',
+    maxTokens: 16384,
     temperature: 0.2,
     topP: 0.9,
   },

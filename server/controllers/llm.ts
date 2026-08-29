@@ -152,6 +152,7 @@ const USE_CASE_SUGGESTIONS: Record<UseCase, string[]> = {
   interactive_canvas: [],
   artifact_canvas: [],
   assignment_studio: [],
+  large_context_analysis: [],
 };
 
 const extractLastUserMessage = (messages: LLMMessage[]): string => {
@@ -331,7 +332,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
 
       // Fire a silent heartbeat to satisfy any network proxies
       res.write(': heartbeat\n\n');
-      
+
       // Stream immediate visual status event to improve TTFT perception
       res.write(`data: ${JSON.stringify({ type: "status", message: "Analyzing..." })}\n\n`);
 
@@ -508,7 +509,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       isStudio: isStudioRequest,
       assignmentMode: assignmentMode,
     }) + stateAwareness + documentContext + systemContextPriorityBlock;
-    
+
     let knowledgeContext = "";
     try {
       const summary = await getKnowledgeGraph(resolvedUserId);
@@ -549,18 +550,18 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
         });
       }
     }
-    
+
     // ── STEP 1: DYNAMIC INTENT ROUTING ──────────────────────────────────────
     const latestUserMsg = sanitizedMessages.filter(m => m.role === 'user').pop()?.content || '';
-    
+
     const optimalModelConfig = determineOptimalModel(latestUserMsg, sanitizedMessages);
-    
+
     const hasGameIntent = /(game|simulation|interactive|canvas)/i.test(latestUserMsg);
-    
+
     if (hasGameIntent && ['teacher_chat', 'student_chat', 'parent_chat'].includes(finalUseCase)) {
       finalUseCase = 'artifact_canvas';
-      messagesWithPersona.push({ 
-        role: 'system', 
+      messagesWithPersona.push({
+        role: 'system',
         content: `[Hybrid_Assignment_Directive]: Respond strictly with an HTML artifact containing a tailwind-styled fluid canvas game or simulation. You must format your response wrapped inside an \`\`\`artifact ... \`\`\` block.
 
 TELEMETRY & SCORING: Your simulation MUST track the user's progress. You MUST inject this exact function to report data back to the platform:
@@ -574,7 +575,7 @@ Call this function whenever the user completes a task, updates their score, or f
     }
 
     let finalTemperature = typeof temperature === 'number' ? temperature : undefined;
-    
+
     if (finalUseCase === 'artifact_canvas' || finalUseCase === 'generate_artifact' || finalUseCase === 'interactive_canvas') {
       finalTemperature = typeof temperature === 'number' ? temperature : 0.25;
     }
@@ -795,10 +796,10 @@ Call this function whenever the user completes a task, updates their score, or f
 
     if (isStream) {
       const tools_used = result.toolCalls ? result.toolCalls.map((tc: any) => tc.functionCall?.name || tc.function?.name).filter(Boolean) : [];
-      res.write(`data: ${JSON.stringify({ 
-        final: true, 
-        reviewUsed: result.reviewUsed ?? false, 
-        reviewOutcome: result.reviewOutcome, 
+      res.write(`data: ${JSON.stringify({
+        final: true,
+        reviewUsed: result.reviewUsed ?? false,
+        reviewOutcome: result.reviewOutcome,
         reviewRemarks: result.reviewRemarks,
         assignment: savedAssignmentRecord,
         cognitive_telemetry: {

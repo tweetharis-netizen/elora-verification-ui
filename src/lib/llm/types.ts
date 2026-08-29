@@ -68,9 +68,11 @@ export type UseCase =
   | 'interactive_canvas'
   | 'artifact_canvas'
   | 'rag_query'
-  | 'assignment_studio';
+  | 'assignment_studio'
+  // Large-context analysis: routes to Moonshot AI moonshot-v1-200k / kimi-k3
+  | 'large_context_analysis';
 
-export type ProviderName = 'openrouter' | 'groq' | 'gemini' | 'cohere' | 'mock' | 'cerebras' | 'sambanova' | 'nvidia' | 'deepseek' | 'zai';
+export type ProviderName = 'openrouter' | 'groq' | 'gemini' | 'cohere' | 'mock' | 'cerebras' | 'sambanova' | 'nvidia' | 'deepseek' | 'zai' | 'moonshot';
 
 export type AssignmentMode = 'hybrid' | 'gamified' | 'questions' | 'standard';
 

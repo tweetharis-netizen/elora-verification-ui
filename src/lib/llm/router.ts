@@ -13,6 +13,7 @@ import { callSambaNova } from './providers/sambanova.js';
 import { callNvidia } from './providers/nvidia.js';
 import { callDeepSeek } from './providers/deepseek.js';
 import { callZai } from './providers/zai.js';
+import { callMoonshot } from './providers/moonshot.js';
 import { reviewStudentCopilotReply } from './studentReview.js';
 import type { StudentCopilotReviewContext } from './studentReview.js';
 import { getStudentMemory } from '../../server/memory/studentMemoryStore.js';
@@ -57,6 +58,7 @@ const PROVIDER_CALLS: Record<ProviderName, (args: ProviderCallArgs) => Promise<L
   nvidia: callNvidia,
   deepseek: callDeepSeek,
   zai: callZai,
+  moonshot: callMoonshot,
 };
 
 const FALLBACK_CONFIG: Partial<Record<UseCase, UseCaseConfig>> = {
@@ -137,6 +139,34 @@ const FALLBACK_CONFIG: Partial<Record<UseCase, UseCaseConfig>> = {
     temperature: 0.2,
     topP: 0.9,
   },
+  /**
+   * large_context_analysis fallback chain:
+   *   1. Primary  → moonshot-v1-200k  (config.ts)
+   *   2. Fallback → kimi-k3           (this entry — frontier reasoning, still Moonshot)
+   *   3. Final    → gemini-2.5-flash  (broad availability safety net)
+   *
+   * Rate-limit errors on Moonshot are classified as 'LLMQuotaExceededError'
+   * by the provider, so the router will automatically cascade to this entry.
+   */
+  large_context_analysis: {
+    provider: 'moonshot',
+    model: 'kimi-k3',
+    maxTokens: 8192,
+    temperature: 0.2,
+    topP: 0.9,
+  },
+};
+
+/**
+ * Secondary fallback for large_context_analysis if both Moonshot models
+ * are unavailable.  Gemini is the last-resort safety net.
+ */
+const LARGE_CONTEXT_GEMINI_FALLBACK: UseCaseConfig = {
+  provider: 'gemini',
+  model: 'gemini-2.5-flash',
+  maxTokens: 8192,
+  temperature: 0.2,
+  topP: 0.9,
 };
 
 const CRITICAL_RUNTIME_FALLBACK_USE_CASES = new Set<UseCase>([
@@ -1095,6 +1125,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
     if (p === 'nvidia') return !!(process.env.NVIDIA_API_KEY);
     if (p === 'deepseek') return !!(process.env.DEEPSEEK_API_KEY || process.env.ELORA_DEEPSEEK_API_KEY || process.env.ELORA_LLM_API_KEY);
     if (p === 'zai') return !!(process.env.ZAI_API_KEY || process.env.ELORA_ZAI_API_KEY || process.env.ELORA_LLM_API_KEY);
+    if (p === 'moonshot') return !!(process.env.MOONSHOT_API_KEY);
     return false;
   };
 
@@ -1109,10 +1140,15 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
     nvidia: 'meta/llama-3.3-70b-instruct',
     deepseek: 'deepseek-chat',
     zai: 'glm-5.2',
+    // Moonshot AI: default to kimi-k3 in general rotation;
+    // large_context_analysis always overrides this to moonshot-v1-200k via config.ts
+    moonshot: 'kimi-k3',
   };
 
   const isStandardChat = ['teacher_chat', 'student_chat', 'parent_chat'].includes(useCase);
   const isInteractiveCanvas = ['generate_artifact', 'interactive_canvas', 'content_generation', 'artifact_canvas'].includes(useCase);
+  /** Large-context analysis: routed exclusively through Moonshot AI first. */
+  const isLargeContextAnalysis = useCase === 'large_context_analysis';
 
   if (isStandardChat) {
     defaultModels.groq = 'llama-3.3-70b-versatile'; // Force Expressway model
@@ -1128,12 +1164,19 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
     ? Math.max(config.maxTokens ?? CANVAS_MIN_TOKENS, CANVAS_MIN_TOKENS)
     : (isStandardChat ? 1024 : config.maxTokens);
 
-  let providerExecutionOrder: ProviderName[] = ['gemini', 'groq', 'nvidia', 'sambanova', 'cohere', 'deepseek', 'zai', 'openrouter', 'cerebras'];
+  // ── PROVIDER EXECUTION ORDER ──────────────────────────────────────────────────
+  // large_context_analysis leads with Moonshot (200k window) then falls back to
+  // kimi-k3 (via FALLBACK_CONFIG) and finally to gemini (LARGE_CONTEXT_GEMINI_FALLBACK).
+  // All other paths follow the standard priority ordering.
+  let providerExecutionOrder: ProviderName[] = ['gemini', 'groq', 'nvidia', 'sambanova', 'cohere', 'deepseek', 'zai', 'moonshot', 'openrouter', 'cerebras'];
 
   if (isStandardChat) {
     providerExecutionOrder = ['gemini', 'groq', 'nvidia', 'sambanova', 'deepseek', 'zai', 'openrouter', 'cerebras'];
   } else if (isInteractiveCanvas) {
     providerExecutionOrder = ['gemini', 'groq', 'nvidia', 'sambanova', 'cohere', 'deepseek', 'zai', 'openrouter', 'cerebras'];
+  } else if (isLargeContextAnalysis) {
+    // Moonshot leads; gemini is the last-resort safety net.
+    providerExecutionOrder = ['moonshot', 'gemini'];
   }
 
   let availableProviders = providerExecutionOrder.filter(hasKey);
@@ -1258,6 +1301,11 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
       }));
     } else if (FALLBACK_CONFIG[useCase]) {
       fallbackChain.push(FALLBACK_CONFIG[useCase]!);
+      // For large_context_analysis: after kimi-k3 (FALLBACK_CONFIG), add gemini as
+      // the final safety net so the user always gets a response.
+      if (useCase === 'large_context_analysis') {
+        fallbackChain.push(LARGE_CONTEXT_GEMINI_FALLBACK);
+      }
     }
 
     const canUseFallback =

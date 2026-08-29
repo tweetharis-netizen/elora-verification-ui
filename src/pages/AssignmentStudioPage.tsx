@@ -157,7 +157,15 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
             },
             onChunk: (accumulated) => handleStreamUpdate(accumulated),
             onAssignmentGenerated: (assignment: any) => {
-                if (assignment && assignment.questions) {
+                if (!assignment) return;
+
+                const artifactHtml = assignment.artifact_html || assignment.artifactHtml;
+                if (artifactHtml && typeof artifactHtml === 'string' && artifactHtml.trim().length > 0) {
+                    artifactState.setActiveArtifact(artifactHtml);
+                    artifactState.setIsBuilding(false);
+                }
+
+                if (assignment.questions) {
                     const parsedQuestions = typeof assignment.questions === 'string'
                         ? JSON.parse(assignment.questions)
                         : assignment.questions;
@@ -170,6 +178,14 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 artifactState.setIsBuilding(false);
                 setIsSelfHealing(false);
                 setAutoRetryCount(0);
+
+                if (!artifactState.activeArtifact) {
+                    const { artifactCode } = parseStudioStreamChunk(finalText);
+                    if (artifactCode) {
+                        artifactState.setActiveArtifact(artifactCode);
+                    }
+                }
+
                 if (activeAssignmentMode !== 'gamified') {
                     setQuestions((prev) => {
                         if (prev.length === 0) {
@@ -231,7 +247,15 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 },
                 onChunk: (accumulated) => handleStreamUpdate(accumulated),
                 onAssignmentGenerated: (assignment: any) => {
-                    if (assignment && assignment.questions) {
+                    if (!assignment) return;
+
+                    const artifactHtml = assignment.artifact_html || assignment.artifactHtml;
+                    if (artifactHtml && typeof artifactHtml === 'string' && artifactHtml.trim().length > 0) {
+                        artifactState.setActiveArtifact(artifactHtml);
+                        artifactState.setIsBuilding(false);
+                    }
+
+                    if (assignment.questions) {
                         const parsedQuestions = typeof assignment.questions === 'string'
                             ? JSON.parse(assignment.questions)
                             : assignment.questions;
@@ -244,6 +268,14 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     artifactState.setIsBuilding(false);
                     setIsSelfHealing(false);
                     setAutoRetryCount(0);
+
+                    if (!artifactState.activeArtifact) {
+                        const { artifactCode } = parseStudioStreamChunk(finalText);
+                        if (artifactCode) {
+                            artifactState.setActiveArtifact(artifactCode);
+                        }
+                    }
+
                     if (activeAssignmentMode !== 'gamified') {
                         setQuestions((prev) => {
                             if (prev.length === 0) {
@@ -372,7 +404,11 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                                 <div className="flex flex-col">
                                     <h3 className="text-xl font-bold text-slate-800 mb-2">Publish to Classroom</h3>
                                     <p className="text-slate-600 mb-6 text-sm">
-                                        You are about to publish <span className="font-semibold">{publishData?.questions.length}</span> question{publishData?.questions.length !== 1 ? 's' : ''} to <span className="font-semibold text-teal-700">{safeClassName}</span>.
+                                        {activeAssignmentMode === 'gamified' ? (
+                                            <>You are about to publish an <span className="font-semibold text-teal-700">interactive gamified arcade assignment</span> to <span className="font-semibold text-teal-700">{safeClassName}</span>.</>
+                                        ) : (
+                                            <>You are about to publish <span className="font-semibold">{publishData?.questions.length}</span> question{publishData?.questions.length !== 1 ? 's' : ''} to <span className="font-semibold text-teal-700">{safeClassName}</span>.</>
+                                        )}
                                     </p>
                                     
                                     <div className="flex gap-3 justify-end mt-2">

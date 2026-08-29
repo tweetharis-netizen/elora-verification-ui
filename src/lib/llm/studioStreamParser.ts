@@ -27,7 +27,7 @@ export interface StreamParseResult {
 export function extractArtifact(text: string): string | null {
   if (!text) return null;
 
-  // Regex captures ```artifact or ```html blocks anywhere in the text
+  // 1. Regex captures ```artifact or ```html blocks anywhere in the text
   const artifactRegex = /```(?:artifact|html)\s*([\s\S]*?)(?:```|$)/i;
   const match = text.match(artifactRegex);
 
@@ -42,6 +42,15 @@ export function extractArtifact(text: string): string | null {
     ) {
       return injectErrorBoundary(code);
     }
+  }
+
+  // 2. Direct HTML fallback (e.g. raw HTML from final SSE payload or unfenced model output)
+  const trimmed = text.trim();
+  if (
+    (trimmed.startsWith('<!DOCTYPE html') || trimmed.startsWith('<html') || trimmed.includes('<canvas')) &&
+    (trimmed.includes('getContext') || trimmed.includes('requestAnimationFrame') || trimmed.includes('<script') || trimmed.includes('window.onload'))
+  ) {
+    return injectErrorBoundary(trimmed);
   }
 
   return null;

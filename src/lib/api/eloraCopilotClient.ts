@@ -259,10 +259,24 @@ export async function callEloraCopilot(params: {
               return flushFinalBuffer();
             }
 
-            let cleanText = dataStr.replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();
-
+            let parsed: any = null;
             try {
-              const parsed = JSON.parse(cleanText);
+              parsed = JSON.parse(dataStr);
+            } catch {
+              const cleanText = dataStr.replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();
+              try {
+                parsed = JSON.parse(cleanText);
+              } catch (e) {
+                // FALLBACK: If JSON fails to parse (e.g. mid-stream or broken format),
+                // do NOT blank the UI. Output the raw text as the primary response.
+                if (cleanText && cleanText !== '[DONE]') {
+                  accumulatedText += cleanText;
+                  flushChunk(accumulatedText);
+                }
+              }
+            }
+
+            if (parsed) {
               const textChunk = parsed.primaryResponse || parsed.chunk || parsed.content || parsed.text || '';
               
               if (textChunk && typeof textChunk === 'string') {
@@ -276,13 +290,6 @@ export async function callEloraCopilot(params: {
 
               if (parsed.final && parsed.cognitive_telemetry && params.onTelemetry) {
                 params.onTelemetry(parsed.cognitive_telemetry);
-              }
-            } catch (e) {
-              // FALLBACK: If JSON fails to parse (e.g. mid-stream or broken format),
-              // do NOT blank the UI. Output the raw text as the primary response.
-              if (cleanText && cleanText !== '[DONE]') {
-                accumulatedText += cleanText;
-                flushChunk(accumulatedText);
               }
             }
           }

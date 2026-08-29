@@ -31,7 +31,7 @@ export type UserRole = 'teacher' | 'student' | 'parent';
 export interface CurrentUser {
     id: string;
     name: string;
-    role: UserRole;
+    role: UserRole | null;
     roles?: UserRole[];
     preferredName?: string;
     assistantName?: string;
@@ -81,9 +81,38 @@ function loadFromStorage(): CurrentUser | null {
     }
 }
 
+// ── Database Interceptor Helper ───────────────────────────────────────────────
+
+/**
+ * Queries the Supabase `profiles` table for the user's assigned role.
+ * Returns null if the profile doesn't exist yet or has no role set.
+ */
+async function fetchUserProfileRole(userId: string): Promise<UserRole | null> {
+    try {
+        const { data, error } = await supabase
+            .from('profiles')
+            .select('role')
+            .eq('id', userId)
+            .single();
+
+        if (error) {
+            // Note: PGRST116 (0 rows) or table not yet created returns null cleanly
+            return null;
+        }
+
+        if (data?.role && (data.role === 'teacher' || data.role === 'student' || data.role === 'parent')) {
+            return data.role as UserRole;
+        }
+        return null;
+    } catch (e) {
+        console.warn('[AuthContext] Failed to query profiles table for role:', e);
+        return null;
+    }
+}
+
 // ── Context ───────────────────────────────────────────────────────────────────
 
-interface AuthState {
+export interface AuthState {
     /** The currently signed-in user, or null if not logged in. */
     currentUser: CurrentUser | null;
     /**
@@ -97,7 +126,7 @@ interface AuthState {
     isVerified: boolean;
     /** True if the user is in a temporary "guest/demo" session (not persisted). */
     isGuest: boolean;
-    /** The current user's role (null when not logged in). */
+    /** The current user's role (null when not logged in or during onboarding). */
     role: UserRole | null;
     /**
      * Signs in as one of the three demo users matching the given role or via backend credentials.
@@ -105,6 +134,8 @@ interface AuthState {
      * Pass persist=false for temporary/demo logins that shouldn't affect localStorage.
      */
     login: (role: UserRole, data?: Partial<CurrentUser> & { email?: string; password?: string }, persist?: boolean) => Promise<CurrentUser>;
+    /** Sets and persists the user's role (e.g. from onboarding view) to Supabase profiles and local state. */
+    setRole: (role: UserRole) => Promise<void>;
     /** Updates the current user profile (e.g. preferredName, assistantName). */
     updateProfile: (data: Partial<CurrentUser>) => void;
     /** Switches the currently active role for users with multiple roles. */
@@ -143,7 +174,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 name: extractedName,
                 preferredName: extractedName,
                 assistantName: 'Elora',
-            } as any; // Cast as any because email/user_metadata aren't natively in CurrentUser but are helpful here
+            } as any;
             dsSetCurrentUser(mockUser);
             return mockUser;
         }
@@ -170,10 +201,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         dsSetCurrentUser(currentUser);
     }, [currentUser]);
 
+    /**
+     * Hydrates the app's CurrentUser from a Supabase OAuth user object.
+     * Intercepts database `profiles` table to check for an authoritative role.
+     */
+    async function _hydrateFromSupabaseUser(sbUser: SupabaseUser): Promise<CurrentUser> {
+        const meta = sbUser.user_metadata ?? {};
+        const email = sbUser.email ?? meta.email ?? '';
+        const fullName = meta.full_name ?? meta.name ?? email.split('@')[0] ?? 'User';
+        const avatarUrl = meta.avatar_url ?? meta.picture ?? '';
+
+        // 1. Query Supabase profiles table for the authoritative role
+        let resolvedRole: UserRole | null = await fetchUserProfileRole(sbUser.id);
+
+        // 2. Fallback to metadata if explicitly provided
+        if (!resolvedRole && meta.role && (meta.role === 'teacher' || meta.role === 'student' || meta.role === 'parent')) {
+            resolvedRole = meta.role as UserRole;
+        }
+
+        const oauthUser: CurrentUser = {
+            id: `oauth_${sbUser.id}`,
+            name: fullName,
+            email,
+            avatar_url: avatarUrl,
+            role: resolvedRole,
+            roles: resolvedRole ? [resolvedRole] : [],
+            preferredName: fullName.split(' ')[0],
+            assistantName: 'Elora',
+        };
+
+        setCurrentUser(oauthUser);
+        localStorage.setItem(LS_KEY, JSON.stringify(oauthUser));
+        if (resolvedRole) {
+            localStorage.setItem('role', resolvedRole);
+        } else {
+            localStorage.removeItem('role');
+        }
+        dsSetCurrentUser(oauthUser);
+        setIsGuest(false);
+        return oauthUser;
+    }
+
     // ── Supabase Auth Listener ─────────────────────────────────────────────────
-    // This is the SINGLE source of truth for Supabase session state.
-    // getSession() is called once to bootstrap; onAuthStateChange handles all
-    // subsequent events including token refresh and OAuth callbacks.
     useEffect(() => {
         // Pitch bypass: skip Supabase hydration entirely to avoid startup delays
         if (localStorage.getItem('elora_auth_bypass') === 'true') {
@@ -181,37 +250,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             return;
         }
 
-        // Bootstrap: resolve the current session synchronously before first render
-        supabase.auth.getSession().then(({ data: { session } }) => {
-            if (session?.user) {
-                setSupabaseUser(session.user);
-                // Only hydrate currentUser from OAuth if there's no existing custom-auth user
-                const stored = loadFromStorage();
-                if (!stored) {
-                    _hydrateFromSupabaseUser(session.user);
+        let isMounted = true;
+
+        async function initAuth() {
+            try {
+                const { data: { session } } = await supabase.auth.getSession();
+                if (session?.user && isMounted) {
+                    setSupabaseUser(session.user);
+                    const stored = loadFromStorage();
+                    if (!stored || stored.id.startsWith('oauth_') || !stored.role) {
+                        await _hydrateFromSupabaseUser(session.user);
+                    }
+                }
+            } catch (err) {
+                console.error('[AuthContext] getSession failed:', err);
+            } finally {
+                if (isMounted) {
+                    setIsAuthLoading(false);
                 }
             }
-            // isAuthLoading is set to false by onAuthStateChange (see below),
-            // which fires immediately after getSession resolves.
-        });
+        }
+
+        initAuth();
 
         // Subscribe to all future auth events
-        const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+        const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+            if (!isMounted) return;
+
             if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
                 if (session?.user) {
                     setSupabaseUser(session.user);
-                    // Re-sync currentUser in case the token refreshed new metadata
                     const stored = loadFromStorage();
-                    if (!stored || stored.id.startsWith('oauth_')) {
-                        _hydrateFromSupabaseUser(session.user);
+                    if (!stored || stored.id.startsWith('oauth_') || !stored.role) {
+                        await _hydrateFromSupabaseUser(session.user);
                     }
                 }
             } else if (event === 'SIGNED_OUT') {
                 setSupabaseUser(null);
-                // Only clear currentUser if it was an OAuth session (not a custom-auth session)
                 setCurrentUser(prev => {
                     if (prev?.id.startsWith('oauth_')) {
                         localStorage.removeItem(LS_KEY);
+                        localStorage.removeItem('role');
                         dsSetCurrentUser(null);
                         return null;
                     }
@@ -219,46 +298,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 });
             }
 
-            // isAuthLoading resolves after the first event, regardless of type
-            setIsAuthLoading(false);
+            if (isMounted) {
+                setIsAuthLoading(false);
+            }
         });
 
         return () => {
+            isMounted = false;
             subscription.unsubscribe();
         };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
-
-    /**
-     * Hydrates the app's CurrentUser from a Supabase OAuth user object.
-     * Extracts email, full_name, and avatar_url from user_metadata (Google format).
-     * Assigns a deterministic id prefixed with 'oauth_' to distinguish from custom-auth users.
-     */
-    function _hydrateFromSupabaseUser(sbUser: SupabaseUser) {
-        const meta = sbUser.user_metadata ?? {};
-        const email = sbUser.email ?? meta.email ?? '';
-        const fullName = meta.full_name ?? meta.name ?? email.split('@')[0] ?? 'User';
-        const avatarUrl = meta.avatar_url ?? meta.picture ?? '';
-
-        // Attempt to resolve a role from metadata (may be set by Supabase trigger)
-        const role: UserRole = (meta.role as UserRole) || 'teacher';
-
-        const oauthUser: CurrentUser = {
-            id: `oauth_${sbUser.id}`,
-            name: fullName,
-            email,
-            avatar_url: avatarUrl,
-            role,
-            roles: [role],
-            preferredName: fullName.split(' ')[0],
-            assistantName: 'Elora',
-        };
-
-        setCurrentUser(oauthUser);
-        localStorage.setItem(LS_KEY, JSON.stringify(oauthUser));
-        dsSetCurrentUser(oauthUser);
-        setIsGuest(false);
-    }
 
     // ── Actions ────────────────────────────────────────────────────────────────
 
@@ -270,6 +320,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             },
         });
         if (error) throw new Error(error.message);
+    };
+
+    const setRole = async (newRole: UserRole): Promise<void> => {
+        if (supabaseUser) {
+            try {
+                await supabase
+                    .from('profiles')
+                    .upsert({
+                        id: supabaseUser.id,
+                        role: newRole,
+                        full_name: currentUser?.name || supabaseUser.user_metadata?.full_name || 'User',
+                        avatar_url: currentUser?.avatar_url || supabaseUser.user_metadata?.avatar_url || '',
+                        updated_at: new Date().toISOString(),
+                    }, { onConflict: 'id' });
+            } catch (e) {
+                console.warn('[AuthContext] Failed to upsert profile in Supabase:', e);
+            }
+        }
+
+        setCurrentUser((prev) => {
+            if (!prev) return prev;
+            const updated: CurrentUser = {
+                ...prev,
+                role: newRole,
+                roles: Array.from(new Set([...(prev.roles || []), newRole])),
+            };
+            localStorage.setItem(LS_KEY, JSON.stringify(updated));
+            localStorage.setItem('role', newRole);
+            dsSetCurrentUser(updated);
+            return updated;
+        });
     };
 
     const login = async (
@@ -328,6 +409,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Demo pages use persist=false to avoid polluting localStorage with demo credentials.
         if (persist) {
             localStorage.setItem(LS_KEY, JSON.stringify(user));
+            if (user.role) {
+                localStorage.setItem('role', user.role);
+            }
         }
 
         dsSetCurrentUser(user);
@@ -350,6 +434,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (!prev.roles?.includes(newRole)) return prev;
             const next = { ...prev, role: newRole };
             localStorage.setItem(LS_KEY, JSON.stringify(next));
+            localStorage.setItem('role', newRole);
             return next;
         });
     };
@@ -377,11 +462,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isGuest: isGuest,
         role: currentUser?.role ?? null,
         login,
+        setRole,
         updateProfile,
         switchRole,
         logout,
         googleSignIn,
-        // backward compat alias
         mockVerify: (role: UserRole) => {
             login(role, undefined, false);
         },
@@ -419,6 +504,7 @@ export function useAuth(): AuthState {
             isGuest: true,
             role: role,
             login: () => Promise.resolve(demoUser),
+            setRole: () => Promise.resolve(),
             updateProfile: () => {},
             switchRole: () => {},
             logout: () => Promise.resolve(),

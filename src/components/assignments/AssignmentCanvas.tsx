@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import TextareaAutosize from 'react-textarea-autosize';
 import type { GeneratedQuestion } from '../../services/assignmentGenerator';
 import { callEloraCopilot } from '../../lib/api/eloraCopilotClient';
+import { parseStudioStreamChunk } from '../../lib/llm/studioStreamParser';
 import * as dataService from '../../services/dataService';
 import { useAuth } from '../../auth/AuthContext';
 import { LibraryMCQ } from '../ui/LibraryMCQ';
@@ -46,6 +47,12 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     const [title, setTitle] = useState(intent || 'Untitled Assignment');
     const [description, setDescription] = useState('');
     const [questions, setQuestions] = useState<GeneratedQuestion[]>(initialQuestions);
+
+    useEffect(() => {
+        if (Array.isArray(initialQuestions)) {
+            setQuestions(initialQuestions);
+        }
+    }, [initialQuestions]);
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
     const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
     const [isMutatingQuestionId, setIsMutatingQuestionId] = useState<string | null | 'all'>(null);
@@ -300,6 +307,13 @@ User request: "${userMsg}"`;
                         })));
                     }
                 }
+
+                // Extract artifact if Copilot returned or modified game code
+                const { artifactCode } = parseStudioStreamChunk(res);
+                if (artifactCode && artifactCode.trim().length > 0 && artifactCtx) {
+                    artifactCtx.setActiveArtifact(artifactCode);
+                    artifactCtx.setIsBuilding(false);
+                }
             } catch (err) {
                 console.error("LLM Raw Response Failed to Parse:", res);
                 console.error("Parse Error Details:", err);
@@ -394,19 +408,29 @@ User request: "${userMsg}"`;
                         
                         {/* Shimmer Skeleton Loader */}
                         {isGenerating && questions.length === 0 && (!artifactCtx?.activeArtifact || artifactCtx.activeArtifact.trim().length === 0) && (
-                            <div className="animate-pulse space-y-6">
-                                {[1, 2, 3].map(i => (
-                                    <div key={i} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8">
-                                        <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-1/4 mb-4" />
-                                        <div className="h-6 bg-slate-200 dark:bg-slate-800 rounded w-3/4 mb-6" />
-                                        <div className="space-y-3">
-                                            <div className="h-12 bg-slate-100 dark:bg-slate-800/50 rounded-xl w-full" />
-                                            <div className="h-12 bg-slate-100 dark:bg-slate-800/50 rounded-xl w-full" />
-                                            <div className="h-12 bg-slate-100 dark:bg-slate-800/50 rounded-xl w-full" />
-                                        </div>
+                            assignmentMode === 'gamified' ? (
+                                <div className="animate-pulse w-full rounded-2xl border border-slate-800 bg-slate-900/50 aspect-video min-h-[380px] max-h-[600px] flex flex-col items-center justify-center p-8 text-center">
+                                    <div className="w-12 h-12 rounded-full bg-slate-800 mb-4 flex items-center justify-center">
+                                        <Sparkles className="w-6 h-6 text-teal-400 animate-spin" />
                                     </div>
-                                ))}
-                            </div>
+                                    <div className="h-5 bg-slate-800 rounded w-48 mb-3" />
+                                    <div className="h-3 bg-slate-800/60 rounded w-64" />
+                                </div>
+                            ) : (
+                                <div className="animate-pulse space-y-6">
+                                    {[1, 2, 3].map(i => (
+                                        <div key={i} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8">
+                                            <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-1/4 mb-4" />
+                                            <div className="h-6 bg-slate-200 dark:bg-slate-800 rounded w-3/4 mb-6" />
+                                            <div className="space-y-3">
+                                                <div className="h-12 bg-slate-100 dark:bg-slate-800/50 rounded-xl w-full" />
+                                                <div className="h-12 bg-slate-100 dark:bg-slate-800/50 rounded-xl w-full" />
+                                                <div className="h-12 bg-slate-100 dark:bg-slate-800/50 rounded-xl w-full" />
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )
                         )}
                         
                         {/* Clean Canvas Stage Fallback */}
@@ -452,6 +476,7 @@ User request: "${userMsg}"`;
                         )}
                         
                         {(() => {
+                            if (assignmentMode === 'gamified' && questions.length === 0) return null;
                             const activeIndex = Math.min(currentQuestionIndex, questions.length - 1);
                             const q = questions[activeIndex];
                             if (!q) return null;

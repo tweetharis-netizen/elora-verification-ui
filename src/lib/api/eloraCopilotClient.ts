@@ -200,7 +200,26 @@ export async function callEloraCopilot(params: {
         hasFlushedFinal = true;
 
         if (buffer.trim().length > 0) {
-          accumulatedText += buffer.replace(/^data:\s*/, '').replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();
+          const dataLine = buffer.trim();
+          if (dataLine.startsWith('data: ')) {
+            const dataStr = dataLine.slice(6).trim();
+            if (dataStr !== '[DONE]') {
+              try {
+                const parsed = JSON.parse(dataStr);
+                if (parsed.assignment && params.onAssignmentGenerated) {
+                  params.onAssignmentGenerated(parsed.assignment);
+                }
+                const textChunk = parsed.primaryResponse || parsed.chunk || parsed.content || parsed.text || '';
+                if (textChunk && typeof textChunk === 'string') {
+                  accumulatedText += textChunk;
+                }
+              } catch {
+                accumulatedText += dataStr.replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();
+              }
+            }
+          } else {
+            accumulatedText += buffer.replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();
+          }
           buffer = '';
         }
 

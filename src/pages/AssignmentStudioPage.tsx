@@ -65,6 +65,12 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     const rewardBadgeParam = searchParams.get('reward_badge');
     
     const artifactState = useArtifactState();
+    const artifactStateRef = React.useRef(artifactState);
+    artifactStateRef.current = artifactState;
+
+    useEffect(() => {
+        artifactStateRef.current = artifactState;
+    }, [artifactState]);
 
     let resolvedClassName = targetClass;
     let resolvedSubjectName = 'General Subject';
@@ -129,9 +135,9 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
             currentText = fullText;
             const { artifactCode, questions: parsedQuestions } = parseStudioStreamChunk(fullText);
 
-            if (artifactCode !== undefined && artifactCode !== null) {
-                artifactState.setActiveArtifact(artifactCode);
-                if (!artifactState.isBuilding) artifactState.setIsBuilding(true);
+            if (artifactCode !== undefined && artifactCode !== null && artifactCode.trim().length > 0) {
+                artifactStateRef.current.setActiveArtifact(artifactCode);
+                if (!artifactStateRef.current.isBuilding) artifactStateRef.current.setIsBuilding(true);
             }
 
             if (parsedQuestions && parsedQuestions.length > 0) {
@@ -160,31 +166,38 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 if (!assignment) return;
 
                 const artifactHtml = assignment.artifact_html || assignment.artifactHtml;
-                if (artifactHtml && typeof artifactHtml === 'string' && artifactHtml.trim().length > 0) {
-                    artifactState.setActiveArtifact(artifactHtml);
-                    artifactState.setIsBuilding(false);
+                if (typeof artifactHtml === 'string' && artifactHtml.trim().length > 0) {
+                    artifactStateRef.current.setActiveArtifact(artifactHtml);
+                    artifactStateRef.current.setIsBuilding(false);
                 }
 
                 if (assignment.questions) {
-                    const parsedQuestions = typeof assignment.questions === 'string'
-                        ? JSON.parse(assignment.questions)
-                        : assignment.questions;
-                    if (Array.isArray(parsedQuestions) && parsedQuestions.length > 0) {
-                        setQuestions(parsedQuestions as any);
+                    try {
+                        const parsedQuestions = typeof assignment.questions === 'string'
+                            ? JSON.parse(assignment.questions)
+                            : assignment.questions;
+                        if (Array.isArray(parsedQuestions)) {
+                            setQuestions(parsedQuestions as any);
+                        }
+                    } catch {
+                        // Do not crash generation because questions are malformed.
+                        // Preserve artifact rendering.
                     }
                 }
             },
             onComplete: (finalText) => {
-                artifactState.setIsBuilding(false);
-                setIsSelfHealing(false);
-                setAutoRetryCount(0);
+                const currentArtifact = artifactStateRef.current.activeArtifact;
 
-                if (!artifactState.activeArtifact) {
+                if (!currentArtifact || !currentArtifact.trim()) {
                     const { artifactCode } = parseStudioStreamChunk(finalText);
-                    if (artifactCode) {
-                        artifactState.setActiveArtifact(artifactCode);
+                    if (artifactCode && artifactCode.trim().length > 0) {
+                        artifactStateRef.current.setActiveArtifact(artifactCode);
                     }
                 }
+
+                artifactStateRef.current.setIsBuilding(false);
+                setIsSelfHealing(false);
+                setAutoRetryCount(0);
 
                 if (activeAssignmentMode !== 'gamified') {
                     setQuestions((prev) => {
@@ -200,7 +213,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
             }
         }).catch((err) => {
             console.error('[Studio] Initial generation error:', err);
-            artifactState.setIsBuilding(false);
+            artifactStateRef.current.setIsBuilding(false);
             setIsSelfHealing(false);
             if (activeAssignmentMode !== 'gamified') {
                 setQuestions(getTopicAwareFallbackQuestions(safeIntent, 4));
@@ -220,9 +233,9 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
             const handleStreamUpdate = (fullText: string) => {
                 currentText = fullText;
                 const { artifactCode, questions: parsedQuestions } = parseStudioStreamChunk(fullText);
-                if (artifactCode !== undefined && artifactCode !== null) {
-                    artifactState.setActiveArtifact(artifactCode);
-                    if (!artifactState.isBuilding) artifactState.setIsBuilding(true);
+                if (artifactCode !== undefined && artifactCode !== null && artifactCode.trim().length > 0) {
+                    artifactStateRef.current.setActiveArtifact(artifactCode);
+                    if (!artifactStateRef.current.isBuilding) artifactStateRef.current.setIsBuilding(true);
                 }
                 if (parsedQuestions && parsedQuestions.length > 0) {
                     setQuestions(parsedQuestions as any);
@@ -250,31 +263,38 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     if (!assignment) return;
 
                     const artifactHtml = assignment.artifact_html || assignment.artifactHtml;
-                    if (artifactHtml && typeof artifactHtml === 'string' && artifactHtml.trim().length > 0) {
-                        artifactState.setActiveArtifact(artifactHtml);
-                        artifactState.setIsBuilding(false);
+                    if (typeof artifactHtml === 'string' && artifactHtml.trim().length > 0) {
+                        artifactStateRef.current.setActiveArtifact(artifactHtml);
+                        artifactStateRef.current.setIsBuilding(false);
                     }
 
                     if (assignment.questions) {
-                        const parsedQuestions = typeof assignment.questions === 'string'
-                            ? JSON.parse(assignment.questions)
-                            : assignment.questions;
-                        if (Array.isArray(parsedQuestions) && parsedQuestions.length > 0) {
-                            setQuestions(parsedQuestions as any);
+                        try {
+                            const parsedQuestions = typeof assignment.questions === 'string'
+                                ? JSON.parse(assignment.questions)
+                                : assignment.questions;
+                            if (Array.isArray(parsedQuestions)) {
+                                setQuestions(parsedQuestions as any);
+                            }
+                        } catch {
+                            // Do not crash generation because questions are malformed.
+                            // Preserve artifact rendering.
                         }
                     }
                 },
                 onComplete: (finalText) => {
-                    artifactState.setIsBuilding(false);
-                    setIsSelfHealing(false);
-                    setAutoRetryCount(0);
+                    const currentArtifact = artifactStateRef.current.activeArtifact;
 
-                    if (!artifactState.activeArtifact) {
+                    if (!currentArtifact || !currentArtifact.trim()) {
                         const { artifactCode } = parseStudioStreamChunk(finalText);
-                        if (artifactCode) {
-                            artifactState.setActiveArtifact(artifactCode);
+                        if (artifactCode && artifactCode.trim().length > 0) {
+                            artifactStateRef.current.setActiveArtifact(artifactCode);
                         }
                     }
+
+                    artifactStateRef.current.setIsBuilding(false);
+                    setIsSelfHealing(false);
+                    setAutoRetryCount(0);
 
                     if (activeAssignmentMode !== 'gamified') {
                         setQuestions((prev) => {
@@ -289,7 +309,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 }
             }).catch((err) => {
                 console.error('[Studio] Self-healing generation error:', err);
-                artifactState.setIsBuilding(false);
+                artifactStateRef.current.setIsBuilding(false);
                 setIsSelfHealing(false);
             });
         }
@@ -314,7 +334,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
             const targetClassId = urlClassId || resolvedClassId || null;
             
             // Capture the current artifact HTML (for hybrid / gamified modes)
-            const currentArtifactHtml = artifactState.activeArtifact || null;
+            const currentArtifactHtml = artifactStateRef.current.activeArtifact || artifactState.activeArtifact || null;
 
             const safeMode: AssignmentMode =
                 (activeAssignmentMode === 'gamified' ||

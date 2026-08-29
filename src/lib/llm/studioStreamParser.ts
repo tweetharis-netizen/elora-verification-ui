@@ -38,13 +38,44 @@ export function extractArtifact(text: string): string | null {
       code.includes('<!DOCTYPE') ||
       code.includes('<html') ||
       code.includes('window.onload') ||
-      code.includes('getContext')
+      code.includes('getContext') ||
+      code.includes('<script')
     ) {
       return injectErrorBoundary(code);
     }
   }
 
-  // 2. Direct HTML fallback (e.g. raw HTML from final SSE payload or unfenced model output)
+  // 2. Direct <!DOCTYPE html> document extraction (fenced or unfenced)
+  const doctypeMatch = text.match(/<!DOCTYPE\s+html[\s\S]*?(?:<\/html>|$)/i);
+  if (doctypeMatch && doctypeMatch[0]) {
+    const code = doctypeMatch[0].trim();
+    if (
+      code.includes('<canvas') ||
+      code.includes('getContext') ||
+      code.includes('requestAnimationFrame') ||
+      code.includes('<script') ||
+      code.includes('window.onload')
+    ) {
+      return injectErrorBoundary(code);
+    }
+  }
+
+  // 3. Direct <html document extraction
+  const htmlDocMatch = text.match(/<html[\s\S]*?(?:<\/html>|$)/i);
+  if (htmlDocMatch && htmlDocMatch[0]) {
+    const code = htmlDocMatch[0].trim();
+    if (
+      code.includes('<canvas') ||
+      code.includes('getContext') ||
+      code.includes('requestAnimationFrame') ||
+      code.includes('<script') ||
+      code.includes('window.onload')
+    ) {
+      return injectErrorBoundary(code);
+    }
+  }
+
+  // 4. Canvas document fallback
   const trimmed = text.trim();
   if (
     (trimmed.startsWith('<!DOCTYPE html') || trimmed.startsWith('<html') || trimmed.includes('<canvas')) &&

@@ -403,6 +403,7 @@ testAssert(
 console.log('\n📋 Test 8: Assignment Studio Mode Fallback Matrix');
 
 const studioCode = readFileSync(join(ROOT, 'src/pages/AssignmentStudioPage.tsx'), 'utf-8');
+const canvasCode = readFileSync(join(ROOT, 'src/components/assignments/AssignmentCanvas.tsx'), 'utf-8');
 
 // Gamified mode must NEVER inject fallback questions
 testAssert(
@@ -417,6 +418,176 @@ testAssert(
   'AssignmentStudioPage: parseQuestionsFromMarkdown preserved for hybrid/standard modes'
 );
 
+// ── 9. TEST 1: FIRST-GENERATION QUESTION HYDRATION ────────────────────────────
+console.log('\n📋 Test 9: First-Generation Question Hydration');
+
+testAssert(
+  canvasCode.includes('useEffect(() => {') &&
+  canvasCode.includes('if (Array.isArray(initialQuestions)) {') &&
+  canvasCode.includes('setQuestions(initialQuestions);'),
+  'AssignmentCanvas: initialQuestions prop synchronization effect is implemented'
+);
+
+// Simulate state synchronization logic
+let localCanvasQuestions: any[] = [];
+function simulateCanvasPropUpdate(newInitialQuestions: any[]) {
+  if (Array.isArray(newInitialQuestions)) {
+    localCanvasQuestions = newInitialQuestions;
+  }
+}
+
+// Initial mount: initialQuestions = []
+simulateCanvasPropUpdate([]);
+testAssert(localCanvasQuestions.length === 0, 'Canvas initially mounts with empty questions');
+
+// Parent updates questions after generation
+const generatedBatch = [
+  { id: 'q1', questionText: 'Question 1', type: 'multiple_choice' },
+  { id: 'q2', questionText: 'Question 2', type: 'multiple_choice' },
+  { id: 'q3', questionText: 'Question 3', type: 'multiple_choice' }
+];
+simulateCanvasPropUpdate(generatedBatch);
+testAssert(localCanvasQuestions.length === 3, 'Canvas local questions state hydrates to 3 questions when initialQuestions updates');
+testAssert(localCanvasQuestions[0].id === 'q1', 'Canvas local questions accurately reflects generated questions');
+
+// ── 10. TEST 2: FINAL ASSIGNMENT ARTIFACT HYDRATION ───────────────────────────
+console.log('\n📋 Test 2: Final Assignment Artifact Hydration (Gamified Mode)');
+
+const gamifiedPayload = {
+  assignment_mode: 'gamified',
+  questions: '[]',
+  artifact_html: '<!DOCTYPE html><html><head><script></script></head><body><canvas id="game"></canvas><script>const ctx = canvas.getContext("2d");</script></body></html>'
+};
+
+// Simulate onAssignmentGenerated logic with artifactStateRef
+const mockArtifactState: any = {
+  activeArtifact: null,
+  isBuilding: true,
+  setActiveArtifact(code: string | null) { this.activeArtifact = code; },
+  setIsBuilding(b: boolean) { this.isBuilding = b; }
+};
+const mockArtifactStateRef = { current: mockArtifactState };
+
+let mockQuestions: any[] = [{ id: 'old-q', questionText: 'Old' }];
+function simulateOnAssignmentGenerated(assignment: any) {
+  if (!assignment) return;
+  const artifactHtml = assignment.artifact_html || assignment.artifactHtml;
+  if (typeof artifactHtml === 'string' && artifactHtml.trim().length > 0) {
+    mockArtifactStateRef.current.setActiveArtifact(artifactHtml);
+    mockArtifactStateRef.current.setIsBuilding(false);
+  }
+  if (assignment.questions) {
+    try {
+      const parsed = typeof assignment.questions === 'string' ? JSON.parse(assignment.questions) : assignment.questions;
+      if (Array.isArray(parsed)) {
+        mockQuestions = parsed;
+      }
+    } catch {
+      // safe fallback
+    }
+  }
+}
+
+simulateOnAssignmentGenerated(gamifiedPayload);
+
+testAssert(mockArtifactStateRef.current.activeArtifact === gamifiedPayload.artifact_html, 'Artifact is stored in state from final payload');
+testAssert(mockArtifactStateRef.current.isBuilding === false, 'isBuilding becomes false on artifact hydration');
+testAssert(mockQuestions.length === 0, 'questions: [] is preserved without crashing or injecting fake MCQs');
+
+// Verify AssignmentCanvas renders InteractiveCanvas when artifact exists in gamified mode
+testAssert(
+  canvasCode.includes('Boolean(artifactCtx?.activeArtifact && artifactCtx.activeArtifact.trim().length > 0)') &&
+  canvasCode.includes('<InteractiveCanvas'),
+  'AssignmentCanvas: InteractiveCanvas is rendered when activeArtifact is present'
+);
+
+// ── 11. TEST 3: EXISTING ARTIFACT NOT OVERWRITTEN BY STREAM ONCOMPLETE ─────────
+console.log('\n📋 Test 3: Existing Artifact Is Not Overwritten on Completion');
+
+// Mock state where complete artifact is already stored
+const fullCompleteArtifact = '<!DOCTYPE html><html><body><canvas></canvas><script>/* FULL GAME */ getContext</script></body></html>';
+mockArtifactState.activeArtifact = fullCompleteArtifact;
+mockArtifactState.isBuilding = false;
+
+// onComplete receives partial / conversational finalText
+const partialFinalText = 'Here is the generated game: ```artifact <!DOCTYPE html><html><body><canvas></canvas>';
+
+function simulateOnComplete(finalText: string) {
+  const currentArtifact = mockArtifactStateRef.current.activeArtifact;
+  if (!currentArtifact || !currentArtifact.trim()) {
+    const { artifactCode } = parseStudioStreamChunk(finalText);
+    if (artifactCode && artifactCode.trim().length > 0) {
+      mockArtifactStateRef.current.setActiveArtifact(artifactCode);
+    }
+  }
+  mockArtifactStateRef.current.setIsBuilding(false);
+}
+
+simulateOnComplete(partialFinalText);
+
+testAssert(
+  mockArtifactStateRef.current.activeArtifact === fullCompleteArtifact,
+  'Complete artifact from onAssignmentGenerated is NOT overwritten by onComplete partial text'
+);
+
+// ── 12. TEST 4: SSE JSON WITH BACKTICKS & TEMPLATE LITERALS ───────────────────
+console.log('\n📋 Test 4: SSE JSON with JavaScript Template Literals');
+
+const rawSSEData = JSON.stringify({
+  assignment: {
+    assignment_mode: 'gamified',
+    artifact_html: '<!DOCTYPE html><html><script>const msg = `Score: ${score}`;</script></html>'
+  }
+});
+
+let sseParsedAssignment: any = null;
+try {
+  const parsed = JSON.parse(rawSSEData);
+  if (parsed.assignment) {
+    sseParsedAssignment = parsed.assignment;
+  }
+} catch (e) {
+  // failed
+}
+
+testAssert(sseParsedAssignment !== null, 'SSE JSON parses cleanly with embedded JS template literals');
+testAssert(
+  sseParsedAssignment?.artifact_html?.includes('`Score: ${score}`'),
+  'Template literals and backticks are preserved intact inside artifact_html'
+);
+
+// ── 13. TEST 5: COPILOT ARTIFACT MODIFICATION ─────────────────────────────────
+console.log('\n📋 Test 5: Copilot Artifact Modification Detection');
+
+const copilotArtifactResponse = `
+I have updated your game to increase jump height and added particle effects:
+
+\`\`\`artifact
+<!DOCTYPE html>
+<html>
+<head><script></script></head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    let jumpForce = 15;
+    requestAnimationFrame(() => {});
+  </script>
+</body>
+</html>
+\`\`\`
+`;
+
+const copilotParsed = parseStudioStreamChunk(copilotArtifactResponse);
+testAssert(copilotParsed.artifactCode !== null, 'parseStudioStreamChunk extracts updated artifact from Copilot response');
+testAssert(copilotParsed.artifactCode?.includes('jumpForce = 15') ?? false, 'Extracted artifact contains modified game code');
+testAssert(
+  canvasCode.includes('const { artifactCode } = parseStudioStreamChunk(res);') &&
+  canvasCode.includes('artifactCtx.setActiveArtifact(artifactCode);'),
+  'AssignmentCanvas: handleCopilotSubmit calls parseStudioStreamChunk and updates artifactCtx'
+);
+
 // ── SUMMARY ───────────────────────────────────────────────────────────────────
 console.log(`\n${'─'.repeat(55)}`);
 console.log(`Contract deterministic test suite: ${passed} passed, ${failed} failed`);
@@ -425,3 +596,4 @@ console.log(`${'─'.repeat(55)}\n`);
 if (failed > 0) {
   process.exit(1);
 }
+

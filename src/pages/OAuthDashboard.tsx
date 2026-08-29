@@ -91,7 +91,18 @@ const ROLE_COLORS: Record<string, { bg: string; text: string; border: string }> 
     parent:   { bg: 'rgba(245,158,11,0.12)',  text: '#fbbf24', border: 'rgba(245,158,11,0.25)' },
 };
 
-const RoleBadge = ({ role }: { role: string }) => {
+const RoleBadge = ({ role }: { role: string | null }) => {
+    if (!role) {
+        return (
+            <span
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-widest"
+                style={{ background: 'rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.15)' }}
+            >
+                <ShieldCheck size={11} />
+                Pending Role
+            </span>
+        );
+    }
     const colors = ROLE_COLORS[role] ?? ROLE_COLORS.teacher;
     return (
         <span
@@ -114,8 +125,8 @@ export default function OAuthDashboard() {
     const displayName  = currentUser?.name ?? supabaseUser?.user_metadata?.full_name ?? 'Friend';
     const email        = currentUser?.email ?? supabaseUser?.email ?? '';
     const avatarUrl    = currentUser?.avatar_url ?? supabaseUser?.user_metadata?.avatar_url ?? '';
-    const userRole     = role ?? 'teacher';
-    const dashboardPath = `/${userRole}/dashboard`;
+    const userRole     = role;
+    const dashboardPath = userRole ? `/${userRole}/dashboard` : '/onboarding';
 
     const handleSignOut = async () => {
         setIsSigningOut(true);

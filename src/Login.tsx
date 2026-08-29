@@ -149,7 +149,7 @@ function PrismGate() {
 // to the correct dashboard (no real verification step needed for demo accounts).
 export default function Login() {
     const navigate = useNavigate();
-    const { login, googleSignIn } = useAuth();
+    const { login, googleSignIn, currentUser, isAuthLoading } = useAuth();
     const location = useLocation();
     const prefilledRole = (location.state as { role?: UserRole } | null)?.role ?? 'teacher';
     const [selectedRole, setSelectedRole] = useState<UserRole>(prefilledRole);
@@ -169,6 +169,17 @@ export default function Login() {
     const [isAuthenticating, setIsAuthenticating] = useState(false);
     // ── Google OAuth loading state ──
     const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+
+    // If user is already authenticated, redirect to role dashboard or onboarding
+    useEffect(() => {
+        if (!isAuthLoading && currentUser) {
+            if (currentUser.role) {
+                navigate(`/${currentUser.role}/dashboard`, { replace: true });
+            } else {
+                navigate('/onboarding', { replace: true });
+            }
+        }
+    }, [currentUser, isAuthLoading, navigate]);
 
     const handleGoogleSignIn = async () => {
         try {

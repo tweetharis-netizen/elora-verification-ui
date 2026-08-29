@@ -654,7 +654,6 @@ Call this function whenever the user completes a task, updates their score, or f
         const { sqliteDb } = await import('../database.js');
         const { isValidUuid, normalizeUserId } = await import('../middleware/context.js');
 
-        const assignmentMode = (normalizedContext as any)?.assignmentMode || req.body?.contextMeta?.assignmentMode || req.body?.assignmentMode || req.body?.context?.assignmentMode || 'standard';
         const rawClassId = req.body?.classId || req.body?.class_id || req.body?.targetClassId || req.body?.contextMeta?.selectedClassId || null;
         const classId = (rawClassId && isValidUuid(rawClassId)) ? rawClassId : null;
         const rawTeacherId = (req as any).user?.id || req.body?.teacherId || req.body?.teacher_id || 'teacher_1';
@@ -665,11 +664,12 @@ Call this function whenever the user completes a task, updates their score, or f
         let questions: any[] = [];
         let title: string = req.body?.title || 'Studio Generated Assignment';
         let description: string = '';
+        const textWithoutArtifact = finalCachedText.replace(/```(?:artifact|html)\s*[\s\S]*?(?:```|$)/gi, '').trim();
 
         if (assignmentMode === 'gamified') {
           // Gamified mode: extract HTML5 Canvas artifact, questions are optional
           artifactHtml = extractArtifact(finalCachedText);
-          const parsed = sanitizeAndParseJson(finalCachedText, null);
+          const parsed = sanitizeAndParseJson(textWithoutArtifact || finalCachedText, null);
           if (parsed && typeof parsed === 'object') {
             if (parsed.title) title = parsed.title;
             if (parsed.description) description = parsed.description;
@@ -686,7 +686,7 @@ Call this function whenever the user completes a task, updates their score, or f
           // Hybrid mode: extract both simulation artifact and companion questions
           artifactHtml = extractArtifact(finalCachedText);
           questions = extractQuestions(finalCachedText);
-          const parsed = sanitizeAndParseJson(finalCachedText, null);
+          const parsed = sanitizeAndParseJson(textWithoutArtifact || finalCachedText, null);
           if (parsed && typeof parsed === 'object') {
             if (parsed.title) title = parsed.title;
             if (parsed.description) description = parsed.description;

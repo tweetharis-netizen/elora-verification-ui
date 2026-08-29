@@ -2,19 +2,32 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
-import { UserRole } from './auth/AuthContext';
+import { useAuth, UserRole } from './auth/AuthContext';
 import { supabase } from './lib/supabase';
 
 // Signup no longer receives setIsAuthenticated – auth state is managed by AuthContext.
 // The selected role is passed to /verify via navigation state so VerifyPage can pre-fill it.
 export default function Signup() {
   const navigate = useNavigate();
+  const { googleSignIn } = useAuth();
   const [selectedRole, setSelectedRole] = useState<UserRole>('teacher');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+
+  const handleGoogleSignIn = async () => {
+    try {
+      setIsGoogleLoading(true);
+      setError('');
+      await googleSignIn();
+    } catch (err: any) {
+      setIsGoogleLoading(false);
+      setError(err.message || 'Google sign-up failed. Please try again.');
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -120,6 +133,51 @@ export default function Signup() {
                     </div>
                   </label>
                 ))}
+              </div>
+            </div>
+
+            {/* ── Google OAuth Button ── */}
+            <div className="space-y-4">
+              <button
+                type="button"
+                id="google-signup-btn"
+                onClick={handleGoogleSignIn}
+                disabled={isGoogleLoading}
+                className="group relative flex w-full items-center justify-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-medium text-gray-700 shadow-sm transition-all duration-200 hover:border-gray-300 hover:bg-gray-50 hover:-translate-y-px hover:shadow-md active:translate-y-0 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0"
+                aria-label="Continue with Google"
+              >
+                {isGoogleLoading ? (
+                  <svg
+                    className="h-5 w-5 animate-spin"
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                ) : (
+                  <svg
+                    className="h-5 w-5 flex-shrink-0"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 488 512"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M488 261.8C488 403.3 391.1 504 248 504 110.8 504 0 393.2 0 256S110.8 8 248 8c66.8 0 123 24.5 166.3 64.9l-67.5 64.9C258.5 52.6 94.3 116.6 94.3 256c0 86.5 69.1 156.6 153.7 156.6 98.2 0 135-70.4 140.8-106.9H248v-85.3h236.1c2.3 12.7 3.9 24.9 3.9 41.4z"
+                      fill="#4285F4"
+                    />
+                  </svg>
+                )}
+                <span>{isGoogleLoading ? 'Redirecting to Google…' : 'Continue with Google'}</span>
+              </button>
+
+              {/* ── Visual divider ── */}
+              <div className="flex items-center gap-3">
+                <div className="flex-1 h-px bg-gray-200" />
+                <span className="text-xs font-medium text-gray-400 uppercase tracking-wider">or sign up with email</span>
+                <div className="flex-1 h-px bg-gray-200" />
               </div>
             </div>
 

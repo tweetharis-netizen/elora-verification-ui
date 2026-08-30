@@ -303,6 +303,80 @@ console.log('\n📋 Test 11: Copilot Capability Copy & Contextual Chips');
   );
 }
 
+// ── 12. SAFE MARKDOWN RENDERING INTEGRATION ──────────────────────────────────
+console.log('\n📋 Test 12: Safe Markdown Rendering in Studio Copilot');
+{
+  const studioCanvasSource = readFileSync(
+    resolve(ROOT, 'src/components/assignments/AssignmentCanvas.tsx'),
+    'utf-8'
+  );
+
+  testAssert(
+    studioCanvasSource.includes('import ReactMarkdown from \'react-markdown\';') &&
+    studioCanvasSource.includes('import remarkGfm from \'remark-gfm\';'),
+    'AssignmentCanvas imports ReactMarkdown and remarkGfm'
+  );
+
+  testAssert(
+    studioCanvasSource.includes('<ReactMarkdown') &&
+    studioCanvasSource.includes('remarkPlugins={[remarkGfm]}'),
+    'AssignmentCanvas renders assistant messages via ReactMarkdown with GFM plugin'
+  );
+
+  testAssert(
+    studioCanvasSource.includes('strong: ({ children }) => <strong className="font-bold') &&
+    studioCanvasSource.includes('ul: ({ children }) => <ul className="list-disc') &&
+    studioCanvasSource.includes('code: ({ children }) => <code className="bg-slate-200/70'),
+    'AssignmentCanvas formats bold, lists, and inline code with safe custom typography'
+  );
+}
+
+// ── 13. VISUAL GAME UPDATE CONFIRMATION BADGE ─────────────────────────────────
+console.log('\n📋 Test 13: Visual Game Update Confirmation Badge');
+{
+  const studioCanvasSource = readFileSync(
+    resolve(ROOT, 'src/components/assignments/AssignmentCanvas.tsx'),
+    'utf-8'
+  );
+
+  testAssert(
+    studioCanvasSource.includes('m.gameUpdated && (') &&
+    studioCanvasSource.includes('Interactive game updated'),
+    'AssignmentCanvas conditionally renders inline visual game update confirmation badge'
+  );
+
+  testAssert(
+    studioCanvasSource.includes('gameUpdated: boolean') ||
+    studioCanvasSource.includes('gameUpdated?: boolean'),
+    'CopilotChatMessage type supports gameUpdated flag'
+  );
+}
+
+// ── 14. DETERMINISTIC INTENT ENGINE INTEGRATION ──────────────────────────────
+console.log('\n📋 Test 14: Deterministic Copilot Intent Engine Integration');
+{
+  const studioCanvasSource = readFileSync(
+    resolve(ROOT, 'src/components/assignments/AssignmentCanvas.tsx'),
+    'utf-8'
+  );
+
+  testAssert(
+    studioCanvasSource.includes('classifyStudioCopilotIntent') &&
+    studioCanvasSource.includes('buildStudioCopilotSystemPrompt'),
+    'AssignmentCanvas imports and uses classifyStudioCopilotIntent and buildStudioCopilotSystemPrompt'
+  );
+
+  testAssert(
+    studioCanvasSource.includes('const intentDecision = classifyStudioCopilotIntent(userMsg'),
+    'handleCopilotSubmit classifies intent deterministically before building system prompt'
+  );
+
+  testAssert(
+    studioCanvasSource.includes('intentDecision.requiresArtifactUpdate && extractedArtifact'),
+    'handleCopilotSubmit gates artifact update strictly on intentDecision.requiresArtifactUpdate'
+  );
+}
+
 // ── SUMMARY ───────────────────────────────────────────────────────────────────
 console.log(`\n${'─'.repeat(55)}`);
 console.log(`Studio Copilot UX test suite: ${passed} passed, ${failed} failed`);

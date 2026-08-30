@@ -2,6 +2,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Sparkles, ArrowLeft, Send, Play, Type, Settings2, GripVertical, CheckCircle2, ChevronRight, Check, Pencil, ThumbsUp, ThumbsDown, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import TextareaAutosize from 'react-textarea-autosize';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import type { GeneratedQuestion } from '../../services/assignmentGenerator';
 import { callEloraCopilot } from '../../lib/api/eloraCopilotClient';
 import { parseStudioStreamChunk, extractArtifact } from '../../lib/llm/studioStreamParser';
@@ -12,6 +14,19 @@ import { useArtifact } from '../Copilot/CopilotShared';
 import { InteractiveCanvas } from '../Copilot/InteractiveCanvas';
 import { API_BASE } from '../../config/api';
 import { buildGamifiedAssignmentPrompt } from '../../lib/llm/gamifiedPrompt';
+import { selectGameArchetype } from '../../lib/llm/gamifiedGameArchetypes';
+import {
+    classifyStudioCopilotIntent,
+    buildStudioCopilotSystemPrompt,
+    type StudioCopilotIntentDecision,
+} from '../../lib/llm/studioCopilotIntent';
+
+export interface CopilotChatMessage {
+    role: 'user' | 'assistant';
+    content: string;
+    options?: string[];
+    gameUpdated?: boolean;
+}
 
 interface AssignmentCanvasProps {
     intent: string;
@@ -57,7 +72,7 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
     const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
     const [isMutatingQuestionId, setIsMutatingQuestionId] = useState<string | null | 'all'>(null);
-    const [messages, setMessages] = useState<{ role: 'user' | 'assistant', content: string, options?: string[] }[]>([]);
+    const [messages, setMessages] = useState<CopilotChatMessage[]>([]);
     const [input, setInput] = useState('');
     const [isTyping, setIsTyping] = useState(false);
     const [isCopilotOpen, setIsCopilotOpen] = useState(true);
@@ -128,6 +143,20 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
         setMessages(prev => [...prev, { role: 'user', content: userMsg }]);
         setIsTyping(true);
 
+        // Classify intent deterministically
+        const archetypeDecision = selectGameArchetype({
+            learningObjective: assignmentObjective || intent,
+            targetClass: assignmentTargetClass || className,
+        });
+
+        const intentDecision = classifyStudioCopilotIntent(userMsg, {
+            assignmentMode,
+            hasActiveArtifact: Boolean(artifactCtx?.activeArtifact),
+            currentArchetype: archetypeDecision.archetype,
+            learningObjective: assignmentObjective || intent,
+            targetClass: assignmentTargetClass || className,
+        });
+
         // Build mode-specific directive prefix for the system prompt
         const modeContext = [
             assignmentTargetClass ? `Target Class: "${assignmentTargetClass}"` : (className ? `Target Class: "${className}"` : ''),
@@ -145,6 +174,9 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
                 rewardXp: assignmentRewardXp,
                 rewardBadge: assignmentRewardBadge,
                 isModification: true,
+                archetypeDecision: intentDecision.intent === 'mechanic_change' && intentDecision.requestedArchetype
+                    ? selectGameArchetype({ learningObjective: userMsg })
+                    : archetypeDecision,
             });
         } else if (assignmentMode === 'hybrid') {
             modeDirective = `\n<Hybrid_Assignment_Directive>\nHYBRID MODE: ${modeContext}\nGenerate BOTH: (1) an interactive HTML5 simulation in a \`\`\`artifact block, then (2) 3-4 reflection questions referencing what the student experienced in the simulation. Clearly label section "## 📝 Reflection Questions".\n</Hybrid_Assignment_Directive>\n`;
@@ -156,39 +188,17 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
             let systemPrompt = '';
             if (activeQuestionId) {
                 const targetQ = questions.find(q => q.id === activeQuestionId);
-                systemPrompt = modeDirective + `You are a Socratic Teaching Assistant. You must return a strict JSON object with this exact schema:
-{
-  "reply": "Conversational text asking for clarification or confirming the change.",
-  "suggestedOptions": ["Option 1", "Option 2"],
-  "updatedQuestions": [
-    {
-      "id": "string",
-      "type": "string ('multiple_choice' or 'open_ended')",
-      "questionText": "string",
-      "options": ["Option A", "Option B", "Option C", "Option D"], // ONLY include if type is 'multiple_choice'. Exactly 4 plausible choices.
-      "correctOptionIndex": 0, // ONLY include if type is 'multiple_choice'. The 0-based index of the correct option.
-      "hint": "string (Socratic hint guiding the student with a nudge/question, without giving away the answer)",
-      "rubricCriteria": "string (standard answer/criteria)",
-      "rubric": "string (comprehensive grading rubric for open-ended questions)"
-    }
-  ] // ONLY include this if mutating the canvas. Otherwise empty array [].
-}
-If the user's prompt is vague, ask for clarification (e.g. target audience, difficulty).
-
-AGENCY EXECUTOR: You are not just a chatbot; you are an Agent. If the user asks you to 'add 3 open-ended questions' or 'make this harder', you MUST ACT ON THEIR BEHALF. Generate the new questions or modify the existing ones, and return the ENTIRE updated list of questions in the updatedQuestions JSON array property.
-
-STRICT ADHERENCE: You MUST read and execute every detail of the user's request. If they specify a number of questions, a specific scenario, or a difficulty, you must follow it flawlessly.
-ACADEMIC RIGOR: Every mutated answer key or rubric must be 100% factually accurate, logically sound, and appropriate for the Target Class. No hallucinations.
-When suggesting modifications, ensure your suggestions make logical pedagogical sense. Do not suggest bizarre or unrelated refinements.
-Handle and mutate open-ended questions properly without accidentally converting them into multiple-choice unless explicitly asked.
-
-Target Class: "${className}"
-Original Intent: "${intent}"
-
-Target Question (ID: ${activeQuestionId}): 
-${JSON.stringify(targetQ, null, 2)}
-
-User request: "${userMsg}"`;
+                systemPrompt = modeDirective + '\n' + buildStudioCopilotSystemPrompt({
+                    intentDecision,
+                    assignmentMode,
+                    targetClass: className,
+                    learningObjective: intent,
+                    activeArtifact: artifactCtx?.activeArtifact || null,
+                    currentQuestions: questions,
+                    activeQuestionId,
+                    archetypeDecision,
+                    userMessage: userMsg,
+                }) + `\nTarget Question (ID: ${activeQuestionId}):\n${JSON.stringify(targetQ, null, 2)}`;
                 setIsMutatingQuestionId(activeQuestionId);
             } else if (assignmentMode === 'gamified') {
                 systemPrompt = modeDirective + `\nYou are ELORA Copilot in Assignment Studio for Gamified Arcade Mode.
@@ -205,42 +215,30 @@ Target Class: "${className}"
 Original Objective: "${assignmentObjective || intent}"
 Current Artifact Loaded: ${Boolean(artifactCtx?.activeArtifact)}
 
-User request: "${userMsg}"`;
-                setIsMutatingQuestionId('all');
+${buildStudioCopilotSystemPrompt({
+    intentDecision,
+    assignmentMode,
+    targetClass: className,
+    learningObjective: assignmentObjective || intent,
+    activeArtifact: artifactCtx?.activeArtifact || null,
+    currentQuestions: questions,
+    activeQuestionId: null,
+    archetypeDecision,
+    userMessage: userMsg,
+})}`;
+                setIsMutatingQuestionId(intentDecision.requiresArtifactUpdate ? 'all' : null);
             } else {
-                systemPrompt = modeDirective + `You are a Socratic Teaching Assistant. You must return a strict JSON object with this exact schema:
-{
-  "reply": "Conversational text asking for clarification or confirming the change.",
-  "suggestedOptions": ["Option 1", "Option 2"],
-  "updatedQuestions": [
-    {
-      "id": "string",
-      "type": "string ('multiple_choice' or 'open_ended')",
-      "questionText": "string",
-      "options": ["Option A", "Option B", "Option C", "Option D"], // ONLY include if type is 'multiple_choice'. Exactly 4 plausible choices.
-      "correctOptionIndex": 0, // ONLY include if type is 'multiple_choice'. The 0-based index of the correct option.
-      "hint": "string (Socratic hint guiding the student with a nudge/question, without giving away the answer)",
-      "rubricCriteria": "string (standard answer/criteria)",
-      "rubric": "string (comprehensive grading rubric for open-ended questions)"
-    }
-  ] // ONLY include this if mutating the canvas. Otherwise empty array [].
-}
-If the user's prompt is vague, ask for clarification (e.g. target audience, difficulty).
-
-AGENCY EXECUTOR: You are not just a chatbot; you are an Agent. If the user asks you to 'add 3 open-ended questions' or 'make this harder', you MUST ACT ON THEIR BEHALF. Generate the new questions or modify the existing ones, and return the ENTIRE updated list of questions in the updatedQuestions JSON array property.
-
-STRICT ADHERENCE: You MUST read and execute every detail of the user's request. If they specify a number of questions, a specific scenario, or a difficulty, you must follow it flawlessly.
-ACADEMIC RIGOR: Every mutated answer key or rubric must be 100% factually accurate, logically sound, and appropriate for the Target Class. No hallucinations.
-When suggesting modifications, ensure your suggestions make logical pedagogical sense. Do not suggest bizarre or unrelated refinements.
-Handle and mutate open-ended questions properly without accidentally converting them into multiple-choice unless explicitly asked.
-
-Target Class: "${className}"
-Original Intent: "${intent}"
-
-Current Questions: 
-${JSON.stringify(questions, null, 2)}
-
-User request: "${userMsg}"`;
+                systemPrompt = modeDirective + '\n' + buildStudioCopilotSystemPrompt({
+                    intentDecision,
+                    assignmentMode,
+                    targetClass: className,
+                    learningObjective: intent,
+                    activeArtifact: null,
+                    currentQuestions: questions,
+                    activeQuestionId: null,
+                    archetypeDecision,
+                    userMessage: userMsg,
+                });
                 setIsMutatingQuestionId('all');
             }
 
@@ -282,7 +280,6 @@ User request: "${userMsg}"`;
                            endIndex = cleaned.lastIndexOf('}');
                         } else {
                            // Search backwards from the end for the array closing bracket, avoiding trailing markdown lists like [Action 1]
-                           // A safer fallback is just regex matching the array structure or searching backwards.
                            endIndex = cleaned.lastIndexOf(']');
                            while (endIndex > 0 && cleaned.substring(endIndex - 15, endIndex + 1).includes('Action')) {
                                endIndex = cleaned.lastIndexOf(']', endIndex - 1);
@@ -296,7 +293,6 @@ User request: "${userMsg}"`;
                         const parsed = JSON.parse(cleaned.substring(startIndex, endIndex + 1));
                         return Array.isArray(parsed) ? { updatedQuestions: parsed } : parsed;
                     } catch (e) {
-                        console.warn("Failed to parse LLM JSON. Returning safe fallback.");
                         return {
                             reply: rawText || "I couldn't quite parse that update into structured questions, but I'm ready to help! Could you try rephrasing what you'd like changed?",
                             updatedQuestions: []
@@ -312,26 +308,47 @@ User request: "${userMsg}"`;
                     ? artifactCode
                     : extractArtifact(res);
 
-                if (artifactCode && artifactCode.trim().length > 0 && artifactCtx) {
+                // Phase 10 Gate: Only apply artifact update when the intent requires it AND valid artifact code is present
+                let gameUpdated = false;
+                if (intentDecision.requiresArtifactUpdate && artifactCode && artifactCode.trim().length > 0 && artifactCtx) {
                     artifactCtx.setActiveArtifact(artifactCode);
                     artifactCtx.setIsBuilding(false);
-                } else if (extractedArtifact && extractedArtifact.trim().length > 0 && artifactCtx) {
+                    gameUpdated = true;
+                } else if (intentDecision.requiresArtifactUpdate && extractedArtifact && extractedArtifact.trim().length > 0 && artifactCtx) {
                     artifactCtx.setActiveArtifact(extractedArtifact);
                     artifactCtx.setIsBuilding(false);
+                    gameUpdated = true;
                 }
-                
-                if (parsed.reply && !parsed.reply.includes('```artifact')) {
-                    setMessages(prev => [...prev, { role: 'assistant', content: parsed.reply, options: parsed.suggestedOptions || [] }]);
-                } else if (extractedArtifact && extractedArtifact.trim().length > 0) {
+
+                let replyContent = parsed.reply || '';
+                if (replyContent.includes('```artifact')) {
+                    replyContent = replyContent.replace(/```artifact[\s\S]*?```/gi, '').trim();
+                }
+
+                if (replyContent.length > 0) {
+                    setMessages(prev => [...prev, {
+                        role: 'assistant',
+                        content: replyContent,
+                        options: parsed.suggestedOptions || (assignmentMode === 'gamified'
+                            ? ['Make the game harder', 'Add lives', 'Change scoring', 'Change the game mechanic']
+                            : ['Make this easier', 'Add more challenge', 'Improve the explanation', 'Add hints']),
+                        gameUpdated,
+                    }]);
+                } else if (gameUpdated) {
                     setMessages(prev => [...prev, {
                         role: 'assistant',
                         content: "I've updated the interactive game with your requested adjustments! 🎮",
                         options: (assignmentMode === 'gamified'
-                            ? ['Make the game harder', 'Simplify gameplay', 'Change scoring system']
-                            : ['Make questions harder', 'Add real-world examples'])
+                            ? ['Make the game harder', 'Add lives', 'Change scoring', 'Change the game mechanic']
+                            : ['Make this easier', 'Add more challenge', 'Improve the explanation', 'Add hints']),
+                        gameUpdated: true,
                     }]);
                 } else {
-                    setMessages(prev => [...prev, { role: 'assistant', content: "I've updated the canvas for you! ✨ What else should we tweak?", options: parsed.suggestedOptions || [] }]);
+                    setMessages(prev => [...prev, {
+                        role: 'assistant',
+                        content: "I've updated the canvas for you! ✨ What else should we tweak?",
+                        options: parsed.suggestedOptions || []
+                    }]);
                 }
                 
                 if (parsed.updatedQuestions && Array.isArray(parsed.updatedQuestions) && parsed.updatedQuestions.length > 0) {
@@ -780,8 +797,10 @@ User request: "${userMsg}"`;
                                 <Sparkles className={`w-4 h-4 ${theme.icons}`} />
                             </div>
                             <div>
-                                <h3 className="text-sm font-bold text-slate-800 leading-tight">Elora Copilot</h3>
-                                <p className={`text-[10px] font-semibold uppercase tracking-wider ${theme.headerText}`}>Assignment Studio</p>
+                                <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100 leading-tight">ELORA Copilot</h3>
+                                <p className={`text-[10px] font-semibold uppercase tracking-wider ${theme.headerText}`}>
+                                    {assignmentMode === 'gamified' ? 'Assignment & Game Editor' : 'Assignment Studio'}
+                                </p>
                             </div>
                         </div>
                         <button
@@ -877,7 +896,35 @@ User request: "${userMsg}"`;
                                             ? `${theme.userBubble} rounded-br-sm border-transparent` 
                                             : `${theme.aiBubble} rounded-bl-sm`
                                         }`}>
-                                            <p className="text-sm leading-relaxed">{m.content}</p>
+                                            {m.gameUpdated && (
+                                                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/40 border border-teal-200/80 dark:border-teal-800/60 px-2.5 py-1 rounded-lg w-fit shadow-xs mb-2">
+                                                    <CheckCircle2 size={13} className="text-teal-600 dark:text-teal-400" />
+                                                    <span>✓ Interactive game updated</span>
+                                                </div>
+                                            )}
+                                            {m.role === 'user' ? (
+                                                <p className="text-sm leading-relaxed whitespace-pre-wrap">{m.content}</p>
+                                            ) : (
+                                                <div className="text-sm leading-relaxed">
+                                                    <ReactMarkdown
+                                                        remarkPlugins={[remarkGfm]}
+                                                        components={{
+                                                            p: ({ children }) => <p className="text-sm leading-relaxed mb-2 last:mb-0 text-slate-700 dark:text-slate-200">{children}</p>,
+                                                            strong: ({ children }) => <strong className="font-bold text-slate-900 dark:text-white">{children}</strong>,
+                                                            em: ({ children }) => <em className="italic">{children}</em>,
+                                                            ul: ({ children }) => <ul className="list-disc list-outside pl-4 space-y-1 text-sm text-slate-700 dark:text-slate-200 mb-2">{children}</ul>,
+                                                            ol: ({ children }) => <ol className="list-decimal list-outside pl-4 space-y-1 text-sm text-slate-700 dark:text-slate-200 mb-2">{children}</ol>,
+                                                            li: ({ children }) => <li className="text-sm leading-snug">{children}</li>,
+                                                            h1: ({ children }) => <h4 className="font-bold text-sm text-slate-900 dark:text-white mt-2 mb-1 first:mt-0">{children}</h4>,
+                                                            h2: ({ children }) => <h4 className="font-bold text-sm text-slate-900 dark:text-white mt-2 mb-1 first:mt-0">{children}</h4>,
+                                                            h3: ({ children }) => <h5 className="font-bold text-xs uppercase tracking-wider text-slate-800 dark:text-slate-200 mt-2 mb-1 first:mt-0">{children}</h5>,
+                                                            code: ({ children }) => <code className="bg-slate-200/70 dark:bg-slate-800 text-teal-800 dark:text-teal-300 px-1.5 py-0.5 rounded text-xs font-mono">{children}</code>,
+                                                        }}
+                                                    >
+                                                        {m.content}
+                                                    </ReactMarkdown>
+                                                </div>
+                                            )}
                                         </div>
                                     
                                         {m.options && m.options.length > 0 && (
@@ -966,6 +1013,9 @@ User request: "${userMsg}"`;
                                 : assignmentMode === 'gamified'
                                     ? [
                                         'Make the game harder',
+                                        'Add lives',
+                                        'Change scoring',
+                                        'Change the game mechanic',
                                         'Simplify gameplay',
                                         'Change scoring system',
                                         'Add a timer',
@@ -975,6 +1025,10 @@ User request: "${userMsg}"`;
                                         'Improve feedback after mistakes'
                                       ]
                                     : [
+                                        'Make this easier',
+                                        'Add more challenge',
+                                        'Improve the explanation',
+                                        'Add hints',
                                         'Make questions harder',
                                         'Simplify explanations',
                                         'Add real-world examples',

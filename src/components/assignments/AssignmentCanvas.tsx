@@ -603,6 +603,7 @@ ${buildStudioCopilotSystemPrompt({
                                                  <div role="radiogroup" aria-label="Answer choices edit mode">
                                                      {(q.options || ['', '', '', '']).map((opt, optIdx) => {
                                                          const isCorrect = q.correctOptionIndex === optIdx;
+                                                         const optString = typeof opt === 'string' ? opt : (opt && typeof opt === 'object' ? ((opt as any).text || (opt as any).label || (opt as any).value || '') : String(opt || ''));
                                                          return (
                                                              <div 
                                                                  key={optIdx} 
@@ -626,7 +627,7 @@ ${buildStudioCopilotSystemPrompt({
                                                                  <div className="flex-1 flex items-center gap-3">
                                                                      <input
                                                                          type="text"
-                                                                         value={opt}
+                                                                         value={optString}
                                                                          onChange={(e) => {
                                                                              const newOptions = [...(q.options || ['', '', '', ''])];
                                                                              newOptions[optIdx] = e.target.value;
@@ -666,7 +667,15 @@ ${buildStudioCopilotSystemPrompt({
                                                  {/* Correct Answer badge */}
                                                  <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4 mt-4 flex items-center gap-2 text-emerald-700 font-medium text-sm">
                                                      <CheckCircle2 className="text-emerald-600" size={16}/>
-                                                     <span>Correct Answer: {q.options ? q.options[q.correctOptionIndex ?? 0] : ''}</span>
+                                                     <span>
+                                                         Correct Answer: {
+                                                             q.options && q.options[q.correctOptionIndex ?? 0] !== undefined
+                                                                 ? (typeof q.options[q.correctOptionIndex ?? 0] === 'string'
+                                                                     ? q.options[q.correctOptionIndex ?? 0]
+                                                                     : ((q.options[q.correctOptionIndex ?? 0] as any)?.text || (q.options[q.correctOptionIndex ?? 0] as any)?.label || (q.options[q.correctOptionIndex ?? 0] as any)?.value || ''))
+                                                                 : (q.correctAnswer || '')
+                                                         }
+                                                     </span>
                                                  </div>
                                              </div>
                                         ) : (
@@ -699,7 +708,15 @@ ${buildStudioCopilotSystemPrompt({
                                                />
                                                <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4 mt-4 flex items-center gap-2 text-emerald-700 font-medium text-sm">
                                                    <CheckCircle2 className="text-emerald-600" size={16}/>
-                                                   <span>Correct Answer: {q.options ? q.options[q.correctOptionIndex ?? 0] : ''}</span>
+                                                   <span>
+                                                       Correct Answer: {
+                                                           q.options && q.options[q.correctOptionIndex ?? 0] !== undefined
+                                                               ? (typeof q.options[q.correctOptionIndex ?? 0] === 'string'
+                                                                   ? q.options[q.correctOptionIndex ?? 0]
+                                                                   : ((q.options[q.correctOptionIndex ?? 0] as any)?.text || (q.options[q.correctOptionIndex ?? 0] as any)?.label || (q.options[q.correctOptionIndex ?? 0] as any)?.value || ''))
+                                                               : (q.correctAnswer || '')
+                                                       }
+                                                   </span>
                                                </div>
                                            </div>
                                        ) : (

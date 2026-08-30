@@ -10,7 +10,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useState } from 'react';
-import { Lightbulb, Sparkles, Pencil, CheckCircle2 } from 'lucide-react';
+import { Lightbulb, Pencil, CheckCircle2 } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -19,15 +19,15 @@ export type LibraryMCQStatus = 'idle' | 'answering' | 'checked';
 
 export interface LibraryMCQProps {
   /** The question stem to display */
-  question: string;
+  question?: string;
   /** Ordered list of answer options */
-  options: string[];
+  options?: string[];
   /** Called when the user selects an option (passes the 0-based index) */
-  onSelect: (index: number) => void;
+  onSelect?: (index: number) => void;
   /** Currently selected option index (null = nothing selected) */
   selectedIndex?: number | null;
   /** Currently selected option index (fallback for backward compatibility) */
-  currentStep?: number | null;
+  currentStep?: number | string | null;
   /**
    * Role-based accent color.
    * - 'teacher' → Teacher Assignment Studio (Teal)
@@ -68,9 +68,9 @@ export interface LibraryMCQProps {
 
   // ─── Progress Tracking Header ──────────────────────────────────────────────
   /** Total number of steps / questions in the quiz */
-  totalSteps?: number;
+  totalSteps?: number | string;
   /** Current progress percentage */
-  progressPercentage?: number;
+  progressPercentage?: number | string;
   /** If true, renders without the card container's borders, padding, background, and shadow */
   borderless?: boolean;
   
@@ -85,6 +85,52 @@ export interface LibraryMCQProps {
   correctAnswer?: string;
   explanation?: string;
   reasoning?: string;
+}
+
+// ─── Defensive Helpers ───────────────────────────────────────────────────────
+
+/** Safely extracts a displayable string from any primitive, object, or nullish value */
+export function safeExtractString(val: unknown): string {
+  if (typeof val === 'string') return val;
+  if (val == null) return '';
+  if (typeof val === 'number' || typeof val === 'boolean') return String(val);
+  if (typeof val === 'object') {
+    const obj = val as Record<string, unknown>;
+    if (typeof obj.text === 'string') return obj.text;
+    if (typeof obj.prompt === 'string') return obj.prompt;
+    if (typeof obj.questionText === 'string') return obj.questionText;
+    if (typeof obj.question === 'string') return obj.question;
+    if (typeof obj.label === 'string' && typeof obj.value === 'string') return `${obj.label}: ${obj.value}`;
+    if (typeof obj.value === 'string') return obj.value;
+    if (typeof obj.label === 'string') return obj.label;
+    if (typeof obj.content === 'string') return obj.content;
+    if (typeof obj.title === 'string') return obj.title;
+    if (typeof obj.hint === 'string') return obj.hint;
+    if (typeof obj.explanation === 'string') return obj.explanation;
+    if (typeof obj.reasoning === 'string') return obj.reasoning;
+    if (typeof (obj as any).toString === 'function') {
+      const str = (obj as any).toString();
+      if (str !== '[object Object]') return str;
+    }
+  }
+  return '';
+}
+
+/** Safely normalizes raw options (array of strings/objects, key-value maps, etc.) into clean string[] */
+export function safeNormalizeOptions(rawOptions: unknown): string[] {
+  if (!rawOptions) return [];
+  if (Array.isArray(rawOptions)) {
+    return rawOptions
+      .map(safeExtractString)
+      .filter((opt) => opt !== undefined && opt !== null);
+  }
+  if (typeof rawOptions === 'object') {
+    return Object.values(rawOptions as Record<string, unknown>).map(safeExtractString);
+  }
+  if (typeof rawOptions === 'string') {
+    return [rawOptions];
+  }
+  return [];
 }
 
 // ─── Color Theme Map ──────────────────────────────────────────────────────────
@@ -153,16 +199,15 @@ const THEME = {
   },
 } as const;
 
-// ─── Component ────────────────────────────────────────────────────────────────
-
 // ─── Markdown Utility ────────────────────────────────────────────────────────
-const renderMarkdownBold = (text: string) => {
-  if (!text) return null;
+const renderMarkdownBold = (rawText: unknown) => {
+  const text = safeExtractString(rawText);
+  if (!text || !text.trim()) return null;
   const parts = text.split(/(\*\*.*?\*\*)/g);
   return parts.map((part, i) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length >= 4) {
       return (
-        <span key={i} className="font-bold text-slate-900">
+        <span key={i} className="font-bold text-slate-900 dark:text-white">
           {part.slice(2, -2)}
         </span>
       );
@@ -200,37 +245,58 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
   const t = THEME[accentColor];
   const isChecked = status === 'checked';
 
+  // Defensive sanitization of all incoming data boundaries
+  const safeOptions = safeNormalizeOptions(options);
+  const safeQuestion = safeExtractString(question);
+  const safeHint = safeExtractString(hint);
+  const safeExplanation = safeExtractString(explanation);
+  const safeReasoning = safeExtractString(reasoning);
+  const safeCorrectAnswer = safeExtractString(correctAnswer);
+
   // Fallback for backwards compatibility if totalSteps is not present
-  const activeSelectedIndex = selectedIndex !== undefined ? selectedIndex : (totalSteps === undefined ? currentStep : null);
+  const activeSelectedIndex = selectedIndex !== undefined ? selectedIndex : (totalSteps === undefined ? (typeof currentStep === 'number' ? currentStep : null) : null);
 
   // Student-side local reveal toggle
   const [hintRevealed, setHintRevealed] = useState(false);
 
-  // Safely check both the index and the literal string for display and formatting
+  // Safely compute correct option index with range validation
   const actualCorrectIndex = (() => {
-    if (correctOptionIndex !== undefined) return correctOptionIndex;
-    if (correctIndex !== undefined) return correctIndex;
-    if (correctAnswer !== undefined && options) {
-      const idx = options.indexOf(correctAnswer);
+    if (typeof correctOptionIndex === 'number' && !isNaN(correctOptionIndex) && correctOptionIndex >= 0) {
+      return correctOptionIndex;
+    }
+    if (typeof correctIndex === 'number' && !isNaN(correctIndex) && correctIndex >= 0) {
+      return correctIndex;
+    }
+    if (safeCorrectAnswer && safeOptions.length > 0) {
+      const idx = safeOptions.indexOf(safeCorrectAnswer);
       if (idx !== -1) return idx;
     }
     return 0;
   })();
 
+  // Safely extract string for correct text label
   const correctText = (() => {
-    if (correctOptionIndex !== undefined && options && options[correctOptionIndex] !== undefined) {
-      return options[correctOptionIndex];
+    if (typeof correctOptionIndex === 'number' && safeOptions[correctOptionIndex] !== undefined) {
+      return safeOptions[correctOptionIndex];
     }
-    if (correctAnswer !== undefined) {
-      return correctAnswer;
+    if (safeCorrectAnswer) {
+      return safeCorrectAnswer;
     }
-    if (correctIndex !== undefined && options && options[correctIndex] !== undefined) {
-      return options[correctIndex];
+    if (typeof correctIndex === 'number' && safeOptions[correctIndex] !== undefined) {
+      return safeOptions[correctIndex];
     }
-    return options && options[0] ? options[0] : '';
+    return safeOptions.length > 0 ? safeOptions[0] : '';
   })();
 
-  const hintText = hint || explanation || reasoning || "No hint available for this question.";
+  const hintText = safeHint || safeExplanation || safeReasoning || "No hint available for this question.";
+
+  // Safe percentage parsing
+  const numericProgress = typeof progressPercentage === 'number' 
+    ? progressPercentage 
+    : typeof progressPercentage === 'string' 
+    ? parseFloat(progressPercentage) 
+    : undefined;
+  const isProgressValid = numericProgress !== undefined && !isNaN(numericProgress);
 
   // ─── Option styling helpers ──────────────────────────────────────────────────
 
@@ -269,44 +335,44 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
         <>
           <div className="flex justify-between items-center mb-2">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-              QUESTION {currentStep} OF {totalSteps}
+              QUESTION {safeExtractString(currentStep)} OF {safeExtractString(totalSteps)}
             </span>
             <div className="flex items-center gap-1.5">
-              {progressPercentage !== undefined && (
+              {isProgressValid && (
                 <span className="text-xs font-bold text-slate-400">
-                  {Math.round(progressPercentage)}%
+                  {Math.round(numericProgress)}%
                 </span>
               )}
               {isAuthoring && <Pencil size={14} className="text-slate-400" />}
             </div>
           </div>
-          {progressPercentage !== undefined && (
+          {isProgressValid && (
             <div className="w-full h-2 bg-slate-100 rounded-full mb-6">
               <div
                 className={`h-2 rounded-full ${accentColor === 'teal' ? 'bg-teal-500' : 'bg-[#68507B]'}`}
-                style={{ width: Math.round(progressPercentage) + '%' }}
-                />
+                style={{ width: Math.round(numericProgress) + '%' }}
+              />
             </div>
           )}
         </>
       )}
 
       {/* Question text */}
-      {question && (
+      {safeQuestion && (
         <p className="text-2xl font-medium text-slate-700 mb-6">
-          {renderMarkdownBold(question)}
+          {renderMarkdownBold(safeQuestion)}
         </p>
       )}
 
       {/* Options list or Textarea for open-ended */}
-      {options && options.length > 0 ? (
+      {safeOptions.length > 0 ? (
         <div role="radiogroup" aria-label="Answer choices">
-          {options.map((opt, idx) => (
+          {safeOptions.map((opt, idx) => (
             <button
               key={idx}
               role="radio"
               aria-checked={activeSelectedIndex === idx}
-              onClick={() => !disabled && !isChecked && onSelect(idx)}
+              onClick={() => !disabled && !isChecked && onSelect && onSelect(idx)}
               disabled={disabled || isChecked}
               className={`w-full text-left ${resolveOptionClass(idx)}`}
             >
@@ -330,9 +396,9 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
             </button>
           ))}
         </div>
-      ) : (
+      ) : !isAuthoring && (textValue !== undefined || onTextChange !== undefined) ? (
         <textarea
-          value={textValue || ''}
+          value={safeExtractString(textValue)}
           onChange={(e) => onTextChange?.(e.target.value)}
           disabled={disabled || isChecked}
           placeholder="Type your answer here..."
@@ -342,7 +408,7 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
               : 'focus:ring-[#68507B]/50 focus:border-[#68507B]'
           } ${disabled ? 'opacity-70 bg-slate-50 cursor-not-allowed' : ''}`}
         />
-      )}
+      ) : null}
 
       {/* ─── Hint section ──────────────────────────────────────────────────────── */}
       <div className="mt-4">
@@ -354,14 +420,14 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
               Hint for students
             </label>
             <textarea
-              value={hint}
+              value={safeHint}
               onChange={(e) => onHintChange?.(e.target.value)}
               rows={2}
               placeholder="Write a Socratic hint that nudges without revealing the answer…"
               className={t.hintTextarea}
             />
           </div>
-        ) : (hint || explanation || reasoning) ? (
+        ) : (safeHint || safeExplanation || safeReasoning) ? (
           /* ── Student consumption mode: toggle button + reveal panel ─────────── */
           <div>
             <button
@@ -385,7 +451,7 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
       {isChecked && correctText && (
         <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4 mt-4 flex items-center gap-2 text-emerald-700 font-medium">
           <CheckCircle2 className="text-emerald-600" size={16} />
-          <span>Correct Answer: {correctText}</span>
+          <span>{`Correct Answer: ${correctText}`}</span>
         </div>
       )}
     </div>

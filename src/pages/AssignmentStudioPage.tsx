@@ -104,7 +104,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     const safeSubjectName = resolvedSubjectName;
 
     const [questions, setQuestions] = useState<GeneratedQuestion[]>(generatedQuestions || []);
-    const [isGenerating, setIsGenerating] = useState(!generatedQuestions || generatedQuestions.length === 0);
+    const [isGenerating, setIsGenerating] = useState(Boolean(topic) && (!generatedQuestions || generatedQuestions.length === 0));
     const [isPublishing, setIsPublishing] = useState(false);
     
     const [showPublishModal, setShowPublishModal] = useState(false);

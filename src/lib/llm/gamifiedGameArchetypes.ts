@@ -456,7 +456,11 @@ export function formatArchetypePromptSection(
   const def = decision.archetypeDefinition;
 
   const refinementNote = isModification
-    ? `\nREFINEMENT NOTE:\nThis game is built on the "${def.name}" archetype. Preserve the primary mechanic ("${decision.primaryPlayerVerb}") unless the teacher explicitly requests a mechanic change.`
+    ? `\nREFINEMENT NOTE:\nThis game is built on the "${def.name}" archetype. Preserve the primary mechanic ("${decision.primaryPlayerVerb}") unless the teacher explicitly requests a mechanic change.
+REFINEMENT GUIDELINES:
+- Normal content refinement: Preserve the "${def.name}" archetype and primary mechanic ("${decision.primaryPlayerVerb}").
+- Gameplay tuning (e.g., difficulty, scoring, rewards, lives, timer, penalties, feedback, pacing): Preserve the dominant mechanic ("${decision.primaryPlayerVerb}"), but modify gameplay parameters and rules accordingly in the artifact.
+- Explicit mechanic change: If the teacher explicitly requests a different mechanic or archetype (e.g., sorting, matching, timeline, simulation, building, drag-and-drop), adopt the requested archetype and primary mechanic.`
     : '';
 
   return `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

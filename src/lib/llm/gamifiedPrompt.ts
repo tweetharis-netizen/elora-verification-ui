@@ -321,14 +321,17 @@ FORBIDDEN:
 - Do NOT output conversational filler, introductions, or markdown explanations before or after the \`\`\`artifact code block.
 - Output ONLY the \`\`\`artifact ... \`\`\` block.`;
 
-// ── CONVERSATIONAL REFINEMENT RULES ─────────────────────────────────────────
 export const GAMIFIED_REFINEMENT_RULES = `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 CONVERSATIONAL GAME REFINEMENT & TAILORING RULES
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 If the user requests modifications or adjustments to an existing game:
 1. You MUST output a complete, updated HTML5 Canvas \`\`\`artifact block containing the full updated source code.
 2. DO NOT output partial diffs or conversational suggestions without the full artifact.
-3. Preserve the core educational mechanic, telemetry bridge, and responsive canvas scaling while incorporating the requested adjustments.`;
+3. Preserve the core educational mechanic, telemetry bridge, and responsive canvas scaling while incorporating the requested adjustments.
+4. GAMEPLAY REFINEMENT DISTINCTIONS:
+   - Normal content edits: preserve the existing game archetype and dominant mechanic.
+   - Gameplay tuning (e.g., make harder/easier, adjust scoring, change lives, add/remove timers, soften penalties, refine feedback): preserve dominant mechanic while modifying the underlying gameplay parameters, rules, and logic in the artifact.
+   - Explicit mechanic changes (e.g., change to sorting, matching, timeline, or simulation): adopt the requested archetype/mechanic and generate the corresponding complete updated artifact.`;
 
 /**
  * Builds the complete prompt-first gamified assignment generation prompt directive.

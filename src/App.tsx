@@ -557,7 +557,7 @@ const FAQSection = () => {
         </div>
 
         {/* FAQ Grid */}
-        <div className="grid md:grid-cols-2 gap-4 mb-20">
+        <div className="grid md:grid-cols-2 gap-4 mb-20 items-start">
           {faqs.map((faq, i) => (
             <FAQItem key={i} question={faq.question} answer={faq.answer} index={i} />
           ))}

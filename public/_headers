@@ -1,0 +1,8 @@
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=(), display-capture=(), payment=(), usb=(), autoplay=(), accelerometer=(), gyroscope=(), magnetometer=()
+  X-XSS-Protection: 1; mode=block
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' challenges.cloudflare.com https://challenges.cloudflare.com https://us-assets.i.posthog.com https://eu-assets.i.posthog.com https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; frame-src 'self' blob: data: challenges.cloudflare.com https://challenges.cloudflare.com https://www.youtube.com https://www.youtube-nocookie.com; connect-src 'self' https://e-lora.dev https://www.e-lora.dev https://elora-shbe.onrender.com https://elora-verification-ui.vercel.app https://*.supabase.co wss://*.supabase.co https://*.posthog.com https://us.i.posthog.com https://eu.i.posthog.com https://challenges.cloudflare.com https://*.cloudflare.com https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.cohere.com https://integrate.api.nvidia.com https://api.deepseek.com https://api.sambanova.ai https://api.cerebras.ai https://api.plugsky.com https://api.edenai.run https://api.z.ai https://api.moonshot.ai; img-src 'self' data: blob: https://*.supabase.co https://img.youtube.com https://i.ytimg.com https://*.googleusercontent.com https://*.unsplash.com https://images.unsplash.com; worker-src 'self' blob:; media-src 'self' blob: data:;

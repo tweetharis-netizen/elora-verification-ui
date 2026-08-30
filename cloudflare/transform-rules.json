@@ -1,0 +1,31 @@
+{
+  "name": "Strip Server & Fingerprint Headers",
+  "description": "Cloudflare Transform Rule (HTTP Response Header Modification) to remove Server and backend signature headers globally.",
+  "expression": "true",
+  "rules": [
+    {
+      "action": "remove",
+      "name": "server"
+    },
+    {
+      "action": "remove",
+      "name": "Server"
+    },
+    {
+      "action": "remove",
+      "name": "x-powered-by"
+    },
+    {
+      "action": "remove",
+      "name": "X-Powered-By"
+    },
+    {
+      "action": "remove",
+      "name": "x-render-origin-server"
+    },
+    {
+      "action": "remove",
+      "name": "x-vercel-id"
+    }
+  ]
+}

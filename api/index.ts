@@ -47,8 +47,21 @@ app.disable('x-powered-by');
 // ── Server Header Stripping & Permissions-Policy Middleware ──────────────────
 app.use((_req, res, next) => {
     res.removeHeader('Server');
+    res.removeHeader('server');
     res.removeHeader('X-Powered-By');
     res.removeHeader('x-powered-by');
+    res.removeHeader('X-Render-Origin-Server');
+
+    const originalWriteHead = res.writeHead.bind(res);
+    res.writeHead = function (statusCode: number, ...args: any[]) {
+        res.removeHeader('Server');
+        res.removeHeader('server');
+        res.removeHeader('X-Powered-By');
+        res.removeHeader('x-powered-by');
+        res.removeHeader('X-Render-Origin-Server');
+        return (originalWriteHead as any)(statusCode, ...args);
+    };
+
     res.setHeader(
         'Permissions-Policy',
         'camera=(), microphone=(), geolocation=(), interest-cohort=(), display-capture=(), payment=(), usb=(), autoplay=(), accelerometer=(), gyroscope=(), magnetometer=()'

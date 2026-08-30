@@ -8,10 +8,13 @@
  *    HSTS, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, and CSP).
  * 2. Permissions-Policy restricts sensitive APIs (camera, microphone, geolocation,
  *    interest-cohort, display-capture, etc.).
- * 3. Server technology disclosure headers (Server, X-Powered-By) are stripped.
+ * 3. Server technology disclosure headers (Server, X-Powered-By, X-Render-Origin-Server)
+ *    are stripped via middleware & writeHead interceptors.
  * 4. Third-party integrations (PostHog, Cloudflare Turnstile, YouTube, Supabase,
  *    Google Fonts, Unsplash) remain explicitly allowed in CSP.
  * 5. server/index.ts and api/index.ts configurations are synchronized.
+ * 6. Cloudflare Transform Rules and Edge Worker configs exist and are valid.
+ * 7. public/_headers is defined for edge static deployments.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -101,6 +104,8 @@ const serverContent = fs.readFileSync(serverIndexPath, 'utf8');
 assert(serverContent.includes("app.disable('x-powered-by')"), 'server/index.ts disables X-Powered-By');
 assert(serverContent.includes("res.removeHeader('Server')"), 'server/index.ts strips Server response header');
 assert(serverContent.includes("res.removeHeader('X-Powered-By')"), 'server/index.ts strips X-Powered-By header');
+assert(serverContent.includes("res.removeHeader('X-Render-Origin-Server')"), 'server/index.ts strips X-Render-Origin-Server header');
+assert(serverContent.includes('res.writeHead = function'), 'server/index.ts intercepts res.writeHead');
 assert(serverContent.includes("'Permissions-Policy'"), 'server/index.ts sets Permissions-Policy header');
 assert(serverContent.includes('strict-origin-when-cross-origin'), 'server/index.ts sets Referrer-Policy');
 assert(serverContent.includes('hidePoweredBy: true'), 'server/index.ts enables Helmet hidePoweredBy');
@@ -116,11 +121,38 @@ const apiContent = fs.readFileSync(apiIndexPath, 'utf8');
 assert(apiContent.includes("app.disable('x-powered-by')"), 'api/index.ts disables X-Powered-By');
 assert(apiContent.includes("res.removeHeader('Server')"), 'api/index.ts strips Server response header');
 assert(apiContent.includes("res.removeHeader('X-Powered-By')"), 'api/index.ts strips X-Powered-By header');
+assert(apiContent.includes("res.removeHeader('X-Render-Origin-Server')"), 'api/index.ts strips X-Render-Origin-Server header');
+assert(apiContent.includes('res.writeHead = function'), 'api/index.ts intercepts res.writeHead');
 assert(apiContent.includes("'Permissions-Policy'"), 'api/index.ts sets Permissions-Policy header');
 assert(apiContent.includes('hidePoweredBy: true'), 'api/index.ts enables Helmet hidePoweredBy');
 
-// ── Test 4: Regression Invariants & Rewrites ─────────────────────────────────
-console.log('\n📋 Test 4: Regression Invariants & Rewrites');
+// ── Test 4: Cloudflare Edge Artifacts & Static Headers ───────────────────────
+console.log('\n📋 Test 4: Cloudflare Edge Artifacts & Static Headers');
+const publicHeadersPath = path.resolve('public/_headers');
+assert(fs.existsSync(publicHeadersPath), 'public/_headers exists');
+const publicHeadersContent = fs.readFileSync(publicHeadersPath, 'utf8');
+assert(publicHeadersContent.includes('Strict-Transport-Security:'), 'public/_headers sets HSTS');
+assert(publicHeadersContent.includes('Permissions-Policy:'), 'public/_headers sets Permissions-Policy');
+assert(publicHeadersContent.includes('X-Content-Type-Options: nosniff'), 'public/_headers sets X-Content-Type-Options');
+
+const cfRulesPath = path.resolve('cloudflare/transform-rules.json');
+assert(fs.existsSync(cfRulesPath), 'cloudflare/transform-rules.json exists');
+const cfRulesContent = fs.readFileSync(cfRulesPath, 'utf8');
+const cfRulesJson = JSON.parse(cfRulesContent);
+assert(Array.isArray(cfRulesJson.rules), 'cloudflare/transform-rules.json defines rules array');
+assert(cfRulesJson.rules.some((r: any) => r.name.toLowerCase() === 'server' && r.action === 'remove'), 'Cloudflare transform rule removes Server header');
+
+const cfWorkerPath = path.resolve('cloudflare/edge-worker.js');
+assert(fs.existsSync(cfWorkerPath), 'cloudflare/edge-worker.js exists');
+const cfWorkerContent = fs.readFileSync(cfWorkerPath, 'utf8');
+assert(cfWorkerContent.includes("newHeaders.delete('server')"), 'Cloudflare worker deletes server header');
+assert(cfWorkerContent.includes("newHeaders.delete('Server')"), 'Cloudflare worker deletes Server header');
+
+const cfGuidePath = path.resolve('cloudflare/CLOUDFLARE_SECURITY_GUIDE.md');
+assert(fs.existsSync(cfGuidePath), 'cloudflare/CLOUDFLARE_SECURITY_GUIDE.md exists');
+
+// ── Test 5: Regression Invariants & Rewrites ─────────────────────────────────
+console.log('\n📋 Test 5: Regression Invariants & Rewrites');
 assert(Array.isArray(vercelJson.rewrites), 'vercel.json maintains SPA and API rewrites');
 const apiRewrite = vercelJson.rewrites?.find((r: any) => r.source === '/api/(.*)');
 assert(Boolean(apiRewrite), 'API rewrite /api/(.*) -> /api/index is preserved');

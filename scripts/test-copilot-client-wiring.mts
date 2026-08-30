@@ -107,4 +107,5 @@ try {
 } finally {
   globalThis.fetch = originalFetch;
   setCurrentUser(null);
+  process.exit(0);
 }

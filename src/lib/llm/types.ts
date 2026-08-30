@@ -72,7 +72,7 @@ export type UseCase =
   // Large-context analysis: routes to Moonshot AI moonshot-v1-200k / kimi-k3
   | 'large_context_analysis';
 
-export type ProviderName = 'openrouter' | 'groq' | 'gemini' | 'cohere' | 'mock' | 'cerebras' | 'sambanova' | 'nvidia' | 'deepseek' | 'zai' | 'moonshot';
+export type ProviderName = 'openrouter' | 'groq' | 'gemini' | 'cohere' | 'mock' | 'cerebras' | 'sambanova' | 'nvidia' | 'deepseek' | 'zai' | 'moonshot' | 'plugsky' | 'edenai';
 
 export type AssignmentMode = 'hybrid' | 'gamified' | 'questions' | 'standard';
 

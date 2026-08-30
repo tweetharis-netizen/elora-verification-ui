@@ -14,6 +14,8 @@ import { callNvidia } from './providers/nvidia.js';
 import { callDeepSeek } from './providers/deepseek.js';
 import { callZai } from './providers/zai.js';
 import { callMoonshot } from './providers/moonshot.js';
+import { callPlugsky } from './providers/plugsky.js';
+import { callEdenAi } from './providers/edenai.js';
 import { reviewStudentCopilotReply } from './studentReview.js';
 import type { StudentCopilotReviewContext } from './studentReview.js';
 import { getStudentMemory } from '../../server/memory/studentMemoryStore.js';
@@ -59,6 +61,8 @@ const PROVIDER_CALLS: Record<ProviderName, (args: ProviderCallArgs) => Promise<L
   deepseek: callDeepSeek,
   zai: callZai,
   moonshot: callMoonshot,
+  plugsky: callPlugsky,
+  edenai: callEdenAi,
 };
 
 const FALLBACK_CONFIG: Partial<Record<UseCase, UseCaseConfig>> = {
@@ -958,6 +962,9 @@ export async function llmRouter({
   tools,
   onChunk,
   temperature,
+  model,
+  provider,
+  thinkingBudget,
 }: {
   role: UserRole;
   useCase: UseCase;
@@ -1110,14 +1117,16 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
     return trimContextMessages(fullMessages, 8, 2500);
   };
 
-  let activeProvider = arguments[0].provider || config.provider;
-  let activeModel = arguments[0].model || config.model;
+  let activeProvider = provider || config.provider;
+  let activeModel = model || config.model;
 
   // Dynamic provider selection if primary lacks API key in process.env
   const hasKey = (p: ProviderName): boolean => {
     if (typeof process === 'undefined' || !process.env) return true;
     if (p === 'gemini') return !!(process.env.GEMINI_API_KEY || process.env.ELORA_GEMINI_API_KEY || process.env.ELORA_LLM_API_KEY || process.env.ELORA_LLM_GEMINI_API_KEY);
     if (p === 'groq') return !isGroqInCooldown() && !!(process.env.GROQ_API_KEY || process.env.ELORA_GROQ_API_KEY || process.env.ELORA_LLM_API_KEY || process.env.ELORA_LLM_GROQ_API_KEY);
+    if (p === 'plugsky') return !!(process.env.PLUGSKY_API_KEY || process.env.ELORA_PLUGSKY_API_KEY || process.env.ELORA_LLM_API_KEY || process.env.ELORA_LLM_PLUGSKY_API_KEY);
+    if (p === 'edenai') return !!(process.env.EDENAI_API_KEY || process.env.ELORA_EDENAI_API_KEY || process.env.ELORA_LLM_API_KEY || process.env.ELORA_LLM_EDENAI_API_KEY);
     if (p === 'cerebras') return !!(process.env.CEREBRAS_API_KEY || process.env.ELORA_CEREBRAS_API_KEY || process.env.ELORA_LLM_API_KEY);
     if (p === 'sambanova') return !!(process.env.SAMBANOVA_API_KEY || process.env.ELORA_SAMBANOVA_API_KEY || process.env.ELORA_LLM_API_KEY);
     if (p === 'openrouter') return !!(process.env.OPENROUTER_API_KEY || process.env.ELORA_OPENROUTER_API_KEY || process.env.ELORA_LLM_API_KEY || process.env.ELORA_LLM_OPENROUTER_API_KEY || process.env.OPENAI_API_KEY);
@@ -1132,6 +1141,8 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
   const defaultModels: Record<ProviderName, string> = {
     gemini: 'gemini-2.5-flash',
     groq: 'llama-3.3-70b-versatile',
+    plugsky: process.env.PLUGSKY_MODEL?.trim() || process.env.ELORA_PLUGSKY_MODEL?.trim() || 'plugsky-pro',
+    edenai: process.env.EDENAI_MODEL?.trim() || process.env.ELORA_EDENAI_MODEL?.trim() || 'google/gemma-2-9b-it',
     cerebras: 'llama-3.3-70b',
     sambanova: 'Meta-Llama-3.3-70B-Instruct',
     openrouter: 'openai/gpt-4.1-mini',
@@ -1168,12 +1179,12 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
   // large_context_analysis leads with Moonshot (200k window) then falls back to
   // kimi-k3 (via FALLBACK_CONFIG) and finally to gemini (LARGE_CONTEXT_GEMINI_FALLBACK).
   // All other paths follow the standard priority ordering.
-  let providerExecutionOrder: ProviderName[] = ['gemini', 'groq', 'nvidia', 'sambanova', 'cohere', 'deepseek', 'zai', 'moonshot', 'openrouter', 'cerebras'];
+  let providerExecutionOrder: ProviderName[] = ['gemini', 'groq', 'plugsky', 'edenai', 'nvidia', 'sambanova', 'cohere', 'deepseek', 'zai', 'moonshot', 'openrouter', 'cerebras'];
 
   if (isStandardChat) {
-    providerExecutionOrder = ['gemini', 'groq', 'nvidia', 'sambanova', 'deepseek', 'zai', 'openrouter', 'cerebras'];
+    providerExecutionOrder = ['gemini', 'groq', 'plugsky', 'edenai', 'nvidia', 'sambanova', 'deepseek', 'zai', 'openrouter', 'cerebras'];
   } else if (isInteractiveCanvas) {
-    providerExecutionOrder = ['gemini', 'groq', 'nvidia', 'sambanova', 'cohere', 'deepseek', 'zai', 'openrouter', 'cerebras'];
+    providerExecutionOrder = ['gemini', 'groq', 'plugsky', 'edenai', 'nvidia', 'sambanova', 'cohere', 'deepseek', 'zai', 'openrouter', 'cerebras'];
   } else if (isLargeContextAnalysis) {
     // Moonshot leads; gemini is the last-resort safety net.
     providerExecutionOrder = ['moonshot', 'gemini'];
@@ -1233,7 +1244,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
         topP: config.topP,
         tools: effectiveTools,
         onChunk: wrappedOnChunk,
-        thinkingBudget: arguments[0].thinkingBudget,
+        thinkingBudget: thinkingBudget,
         useCase,
         responseMimeType: isJsonAssignment ? 'application/json' : undefined,
       });
@@ -1299,7 +1310,9 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
         temperature: config.temperature,
         topP: config.topP,
       }));
-    } else if (FALLBACK_CONFIG[useCase]) {
+    }
+    
+    if (fallbackChain.length === 0 && FALLBACK_CONFIG[useCase]) {
       fallbackChain.push(FALLBACK_CONFIG[useCase]!);
       // For large_context_analysis: after kimi-k3 (FALLBACK_CONFIG), add gemini as
       // the final safety net so the user always gets a response.
@@ -1361,7 +1374,7 @@ You are asked to analyze up to 50 provided sources. Return three sections: Conne
           topP: fallback.topP || config.topP,
           tools: effectiveTools,
           onChunk: wrappedOnChunk,
-          thinkingBudget: arguments[0].thinkingBudget,
+          thinkingBudget: thinkingBudget,
           useCase,
           responseMimeType: isJsonAssignment ? 'application/json' : undefined,
         });

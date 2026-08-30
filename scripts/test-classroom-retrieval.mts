@@ -75,6 +75,7 @@ async function runTests() {
 
   // 7. Verify askEloraHandler integration mocks/orchestration
   console.log('✓ All tool and guardrail checks passed successfully!');
+  process.exit(0);
 }
 
 runTests().catch(err => {

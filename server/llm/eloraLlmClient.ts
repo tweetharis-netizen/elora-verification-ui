@@ -35,7 +35,7 @@ export type EloraLlmCallOptions = {
   responseSchema?: any;
 };
 
-type EloraLlmProvider = 'openai' | 'openrouter' | 'gemini' | 'groq' | 'cerebras' | 'mock';
+type EloraLlmProvider = 'openai' | 'openrouter' | 'gemini' | 'groq' | 'cerebras' | 'plugsky' | 'edenai' | 'mock';
 type RealEloraLlmProvider = Exclude<EloraLlmProvider, 'mock'>;
 
 type AgentModelDefaults = {
@@ -103,6 +103,8 @@ const toRealProvider = (value: string): RealEloraLlmProvider | undefined => {
   if (value === 'openai') return 'openai';
   if (value === 'openrouter') return 'openrouter';
   if (value === 'groq') return 'groq';
+  if (value === 'plugsky') return 'plugsky';
+  if (value === 'edenai') return 'edenai';
   return undefined;
 };
 
@@ -195,6 +197,20 @@ const resolveModelForProvider = (
     return process.env.ELORA_OPENROUTER_MODEL?.trim() || 'openai/gpt-4.1-mini';
   }
 
+  if (provider === 'plugsky') {
+    if (configuredModel) {
+      return configuredModel;
+    }
+    return process.env.ELORA_PLUGSKY_MODEL?.trim() || process.env.PLUGSKY_MODEL?.trim() || 'plugsky-pro';
+  }
+
+  if (provider === 'edenai') {
+    if (configuredModel) {
+      return configuredModel;
+    }
+    return process.env.ELORA_EDENAI_MODEL?.trim() || process.env.EDENAI_MODEL?.trim() || 'google/gemma-2-9b-it';
+  }
+
   if (
     configuredModel &&
     (configuredModel.toLowerCase().includes('gpt') ||
@@ -209,6 +225,24 @@ const resolveModelForProvider = (
 const resolveApiKey = (provider: RealEloraLlmProvider): string => {
   const common = process.env.ELORA_LLM_API_KEY?.trim();
   if (common) return common;
+
+  if (provider === 'edenai') {
+    return (
+      process.env.EDENAI_API_KEY?.trim() ||
+      process.env.ELORA_EDENAI_API_KEY?.trim() ||
+      process.env.ELORA_LLM_EDENAI_API_KEY?.trim() ||
+      ''
+    );
+  }
+
+  if (provider === 'plugsky') {
+    return (
+      process.env.PLUGSKY_API_KEY?.trim() ||
+      process.env.ELORA_PLUGSKY_API_KEY?.trim() ||
+      process.env.ELORA_LLM_PLUGSKY_API_KEY?.trim() ||
+      ''
+    );
+  }
 
   if (provider === 'cerebras') {
     return (
@@ -254,10 +288,26 @@ const resolveApiKey = (provider: RealEloraLlmProvider): string => {
   );
 };
 
-const resolveOpenAiCompatibleBaseUrl = (provider: 'openai' | 'openrouter' | 'groq' | 'cerebras'): string => {
+const resolveOpenAiCompatibleBaseUrl = (provider: 'openai' | 'openrouter' | 'groq' | 'cerebras' | 'plugsky' | 'edenai'): string => {
   const customBaseUrl = process.env.ELORA_LLM_BASE_URL?.trim();
   if (customBaseUrl) return customBaseUrl;
 
+  if (provider === 'edenai') {
+    let baseUrl = process.env.EDENAI_BASE_URL?.trim() || 'https://api.edenai.run/v3';
+    if (baseUrl.includes('[')) {
+      const match = baseUrl.match(/\((https?:\/\/[^)]+)\)/) || baseUrl.match(/https?:\/\/[^\s\]]+/);
+      if (match) baseUrl = match[1] || match[0];
+    }
+    return baseUrl.replace(/\/chat\/completions\/?$/, '').replace(/\/+$/, '');
+  }
+  if (provider === 'plugsky') {
+    let baseUrl = process.env.PLUGSKY_BASE_URL?.trim() || 'https://api.plugsky.com/v1';
+    if (baseUrl.includes('[')) {
+      const match = baseUrl.match(/\((https?:\/\/[^)]+)\)/) || baseUrl.match(/https?:\/\/[^\s\]]+/);
+      if (match) baseUrl = match[1] || match[0];
+    }
+    return baseUrl.replace(/\/chat\/completions\/?$/, '').replace(/\/+$/, '');
+  }
   if (provider === 'cerebras') return 'https://api.cerebras.ai/v1';
   if (provider === 'openrouter') return 'https://openrouter.ai/api/v1';
   if (provider === 'groq') return 'https://api.groq.com/openai/v1';
@@ -385,7 +435,7 @@ const callOpenAiCompatible = async ({
   temperature,
   maxTokens,
 }: {
-  provider: 'openai' | 'openrouter' | 'groq' | 'cerebras';
+  provider: 'openai' | 'openrouter' | 'groq' | 'cerebras' | 'plugsky' | 'edenai';
   model: string;
   apiKey: string;
   messages: Array<{ role: EloraMessageRole; content: string }>;
@@ -781,8 +831,10 @@ async function executeCallModel(options: EloraLlmCallOptions): Promise<string> {
   const hasGroq = !!resolveApiKey('groq');
   const hasOpenRouter = !!resolveApiKey('openrouter');
   const hasOpenAi = !!resolveApiKey('openai');
+  const hasPlugsky = !!resolveApiKey('plugsky');
+  const hasEdenAi = !!resolveApiKey('edenai');
 
-  if (!hasCerebras && !hasGemini && !hasGroq && !hasOpenRouter && !hasOpenAi) {
+  if (!hasCerebras && !hasGemini && !hasGroq && !hasOpenRouter && !hasOpenAi && !hasPlugsky && !hasEdenAi) {
     console.warn('[MOCK MODE] All AI API keys are missing. Returning offline data.');
     return callMock({ agentName: options.agentName });
   }
@@ -792,10 +844,10 @@ async function executeCallModel(options: EloraLlmCallOptions): Promise<string> {
 
   let candidates: RealEloraLlmProvider[];
   if (estimatedTokens <= 5000) {
-    candidates = ['gemini', 'groq', preferredProvider, 'openrouter', 'openai', 'cerebras'];
+    candidates = ['gemini', 'groq', 'plugsky', 'edenai', preferredProvider, 'openrouter', 'openai', 'cerebras'];
   } else {
     console.info(`[elora-llm-client] Pre-flight token check: ${estimatedTokens} estimated tokens exceeds 5000 token threshold. Bypassing Groq to eliminate 413 TPM latency.`);
-    candidates = ['gemini', preferredProvider, 'openrouter', 'openai', 'cerebras'];
+    candidates = ['gemini', 'plugsky', 'edenai', preferredProvider, 'openrouter', 'openai', 'cerebras'];
   }
 
   let providerOrder: RealEloraLlmProvider[] = Array.from(new Set<RealEloraLlmProvider>(candidates)).filter(
@@ -828,7 +880,7 @@ async function executeCallModel(options: EloraLlmCallOptions): Promise<string> {
         result = await callGemini({ model, apiKey, messages, temperature, maxTokens, agentName: options.agentName, audioData: options.audioData, responseSchema: options.responseSchema });
       } else {
         result = await callOpenAiCompatible({
-          provider: provider as 'openai' | 'openrouter' | 'groq' | 'cerebras',
+          provider: provider as 'openai' | 'openrouter' | 'groq' | 'cerebras' | 'plugsky' | 'edenai',
           model,
           apiKey,
           messages,
@@ -924,8 +976,10 @@ async function* _streamModelResponseInner(
   const hasGroq = !!resolveApiKey('groq');
   const hasOpenRouter = !!resolveApiKey('openrouter');
   const hasOpenAi = !!resolveApiKey('openai');
+  const hasPlugsky = !!resolveApiKey('plugsky');
+  const hasEdenAi = !!resolveApiKey('edenai');
 
-  if (!hasGemini && !hasGroq && !hasOpenRouter && !hasOpenAi) {
+  if (!hasGemini && !hasGroq && !hasOpenRouter && !hasOpenAi && !hasPlugsky && !hasEdenAi) {
     console.warn('[MOCK MODE] All AI API keys are missing. Returning offline data.');
     const mockOutput = callMock({ agentName });
     const chunks = mockOutput.match(/.{1,4}/g) || [mockOutput];
@@ -942,10 +996,10 @@ async function* _streamModelResponseInner(
 
   let candidates: RealEloraLlmProvider[];
   if (estimatedTokens <= 5000) {
-    candidates = ['gemini', 'groq', preferredProvider, 'openrouter', 'openai', 'cerebras'];
+    candidates = ['gemini', 'groq', 'plugsky', 'edenai', preferredProvider, 'openrouter', 'openai', 'cerebras'];
   } else {
     console.info(`[elora-llm-client] Pre-flight token check (stream): ${estimatedTokens} estimated tokens exceeds 5000 token threshold. Bypassing Groq to eliminate 413 TPM latency.`);
-    candidates = ['gemini', preferredProvider, 'openrouter', 'openai', 'cerebras'];
+    candidates = ['gemini', 'plugsky', 'edenai', preferredProvider, 'openrouter', 'openai', 'cerebras'];
   }
 
   let providerOrder: RealEloraLlmProvider[] = Array.from(new Set<RealEloraLlmProvider>(candidates)).filter(

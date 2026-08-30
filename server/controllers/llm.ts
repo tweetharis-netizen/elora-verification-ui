@@ -22,9 +22,16 @@ export const getLlmStatusHandler = async (_req: Request, res: Response): Promise
   const availableProviders: string[] = [];
   if (env.GROQ_API_KEY || env.ELORA_GROQ_API_KEY || env.ELORA_LLM_GROQ_API_KEY) availableProviders.push('groq');
   if (env.GEMINI_API_KEY || env.ELORA_GEMINI_API_KEY || env.ELORA_LLM_GEMINI_API_KEY) availableProviders.push('gemini');
+  if (env.PLUGSKY_API_KEY || env.ELORA_PLUGSKY_API_KEY || env.ELORA_LLM_PLUGSKY_API_KEY) availableProviders.push('plugsky');
+  if (env.EDENAI_API_KEY || env.ELORA_EDENAI_API_KEY || env.ELORA_LLM_EDENAI_API_KEY) availableProviders.push('edenai');
   if (env.OPENROUTER_API_KEY || env.ELORA_OPENROUTER_API_KEY || env.ELORA_LLM_OPENROUTER_API_KEY || env.OPENAI_API_KEY) availableProviders.push('openrouter');
   if (env.COHERE_API_KEY || env.ELORA_COHERE_API_KEY) availableProviders.push('cohere');
   if (env.NVIDIA_API_KEY || env.ELORA_NVIDIA_API_KEY || env.ELORA_LLM_NVIDIA_API_KEY) availableProviders.push('nvidia');
+  if (env.CEREBRAS_API_KEY || env.ELORA_CEREBRAS_API_KEY || env.ELORA_LLM_API_KEY) availableProviders.push('cerebras');
+  if (env.SAMBANOVA_API_KEY || env.ELORA_SAMBANOVA_API_KEY || env.ELORA_LLM_API_KEY) availableProviders.push('sambanova');
+  if (env.DEEPSEEK_API_KEY || env.ELORA_DEEPSEEK_API_KEY || env.ELORA_LLM_API_KEY) availableProviders.push('deepseek');
+  if (env.ZAI_API_KEY || env.ELORA_ZAI_API_KEY || env.ELORA_LLM_API_KEY) availableProviders.push('zai');
+  if (env.MOONSHOT_API_KEY) availableProviders.push('moonshot');
 
   const hasKeys = availableProviders.length > 0 || !!env.ELORA_LLM_API_KEY || !!env.API_KEY;
 

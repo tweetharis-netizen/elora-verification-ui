@@ -16,6 +16,21 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { extractArtifact, extractQuestions, parseStudioStreamChunk } from '../src/lib/llm/studioStreamParser.js';
 import { sanitizeAndParseJson } from '../server/llm/jsonSanitizer.js';
+import {
+  buildGamifiedAssignmentPrompt,
+  GAMIFIED_ROLE,
+  GAMIFIED_MISSION,
+  GAMIFIED_DESIGN_PROCESS,
+  GAMIFIED_EDUCATIONAL_INTEGRATION,
+  GAMIFIED_ANTI_VIBECODING_RULES,
+  GAMIFIED_VISUAL_SYSTEM,
+  GAMIFIED_READABILITY_ACCESSIBILITY,
+  GAMIFIED_HUD_AND_START_SCREEN,
+  GAMIFIED_GAMEPLAY_FEEDBACK,
+  GAMIFIED_TECHNICAL_CONTRACT,
+  GAMIFIED_SELF_CHECK,
+  GAMIFIED_OUTPUT_FORMAT,
+} from '../src/lib/llm/gamifiedPrompt.js';
 
 const ROOT = process.cwd();
 const PASS = '\x1b[32m✓\x1b[0m';
@@ -586,6 +601,250 @@ testAssert(
   canvasCode.includes('const { artifactCode } = parseStudioStreamChunk(res);') &&
   canvasCode.includes('artifactCtx.setActiveArtifact(artifactCode);'),
   'AssignmentCanvas: handleCopilotSubmit calls parseStudioStreamChunk and updates artifactCtx'
+);
+
+// ── 14. TEST 6: PROMPT-FIRST GAMIFIED GENERATION QUALITY CONTRACT ─────────────
+console.log('\n📋 Test 14: Prompt-First Gamified Generation Quality & Anti-Vibecoding Contract');
+
+const compiledPrompt = buildGamifiedAssignmentPrompt({
+  targetClass: 'Sec 2 Science',
+  learningObjective: 'Photosynthesis light-dependent reactions',
+  rewardXp: 150,
+  rewardBadge: 'Botanist Pioneer',
+  dueDate: '2026-09-15',
+  relativeDueDate: 'in 2 weeks'
+});
+
+// A. Role and Mission Architecture
+testAssert(
+  compiledPrompt.includes('expert educational game designer and frontend game developer'),
+  'Prompt Architecture: Establishes professional educational game designer persona'
+);
+testAssert(
+  compiledPrompt.includes('small, polished educational game designed intentionally around one learning objective'),
+  'Prompt Architecture: Enforces intentional single-objective game standard'
+);
+
+// B. Silent Internal Planning / Design Phase
+testAssert(
+  compiledPrompt.includes('MANDATORY INTERNAL DESIGN PROCESS (SILENT PLANNING)') &&
+  compiledPrompt.includes('CORE PLAYER VERB') &&
+  compiledPrompt.includes('CORE GAMEPLAY LOOP') &&
+  compiledPrompt.includes('DO NOT output your planning, thinking, or design notes'),
+  'Silent Design Phase: Mandates internal reasoning through verb, loop, win/loss, and progression without leaking chain-of-thought'
+);
+
+// C. Educational Mechanic Integration
+testAssert(
+  compiledPrompt.includes('EDUCATIONAL MECHANIC INTEGRATION (CRITICAL REQUIREMENT)') &&
+  compiledPrompt.includes('FORBIDDEN: Do NOT build a generic arcade game with a quiz popup glued on top') &&
+  compiledPrompt.includes('If removing the educational content leaves a working generic arcade game, the mechanic is disconnected'),
+  'Educational Integration: Enforces learning objective as core mechanic (forbids quiz overlays on arcade games)'
+);
+
+// D. Anti-Vibecoding Constraints
+testAssert(
+  compiledPrompt.includes('ANTI-VIBECODING DESIGN RULES') &&
+  compiledPrompt.includes('DO NOT use excessive glassmorphism') &&
+  compiledPrompt.includes('DO NOT use random neon colors') &&
+  compiledPrompt.includes('DO NOT apply gradients to every single card') &&
+  compiledPrompt.includes('DO NOT use rounded rectangle cards for every UI element') &&
+  compiledPrompt.includes('DO NOT default to cyberpunk aesthetics, neon arcade tropes, or dark navy'),
+  'Anti-Vibecoding: Explicitly forbids excessive glassmorphism, random neon, universal rounded cards, and arbitrary dark themes'
+);
+
+// E. Thematic Coherence from Subject
+testAssert(
+  compiledPrompt.includes('Math puzzles: Clean geometric visual system') &&
+  compiledPrompt.includes('Biology/Ecosystems: Natural shapes and a restrained, organic palette') &&
+  compiledPrompt.includes('History/Humanities: Editorial, archival, or narrative visual language') &&
+  compiledPrompt.includes('Physics/Chemistry: Functional laboratory interface'),
+  'Thematic Coherence: Visual theme must emerge from educational topic rather than generic arcade tropes'
+);
+
+// F. Visual Hierarchy and HUD Constraints
+testAssert(
+  compiledPrompt.includes('LEVEL 1 (PRIMARY): The current learning challenge') &&
+  compiledPrompt.includes('LEVEL 2 (SECONDARY): Progress, score, or lives') &&
+  compiledPrompt.includes('LEVEL 3 (TERTIARY): Instructions'),
+  'Visual Hierarchy: Enforces 3-level visual hierarchy prioritizing the learning challenge'
+);
+testAssert(
+  compiledPrompt.includes('Maximum 3 persistent HUD items') &&
+  compiledPrompt.includes('Do NOT build a cluttered dashboard inside the game'),
+  'HUD Rules: Limits persistent HUD items to 3 and bans in-game dashboards'
+);
+
+// G. 5-Second Start Screen
+testAssert(
+  compiledPrompt.includes('START SCREEN (< 5-SECOND ONBOARDING)') &&
+  compiledPrompt.includes('One-sentence objective') &&
+  compiledPrompt.includes('Prominent [ Start ] action button'),
+  'Start Screen: Mandates instant (<5s) onboarding with one-sentence objective and direct action'
+);
+
+// H. Readability and Accessibility Standards
+testAssert(
+  compiledPrompt.includes('Body text & instructions: ~16px or larger') &&
+  compiledPrompt.includes('Important game prompts: ~20px or larger') &&
+  compiledPrompt.includes('Primary challenge / question / problem: ~24px or larger') &&
+  compiledPrompt.includes('NEVER rely solely on color (green=correct, red=wrong) to communicate correctness'),
+  'Readability: Enforces strict font scale (16px/20px/24px), contrast, and non-color-only feedback'
+);
+
+// I. Technical Contract & Fluid Scaling
+testAssert(
+  compiledPrompt.includes('<!DOCTYPE html>') &&
+  compiledPrompt.includes('FLUID RESPONSIVENESS') &&
+  compiledPrompt.includes('emitEloraTelemetry') &&
+  compiledPrompt.includes('START (title + short instructions + Start button) → PLAYING') &&
+  compiledPrompt.includes('requestAnimationFrame'),
+  'Technical Contract: Mandates single self-contained artifact, responsive resize scaling, state machine, and telemetry'
+);
+
+// J. Silent Self-Validation Checklist
+testAssert(
+  compiledPrompt.includes('SILENT QUALITY SELF-CHECK (BEFORE OUTPUTTING)') &&
+  compiledPrompt.includes('GAMEPLAY:') &&
+  compiledPrompt.includes('EDUCATIONAL:') &&
+  compiledPrompt.includes('VISUAL DESIGN:') &&
+  compiledPrompt.includes('READABILITY:') &&
+  compiledPrompt.includes('TECHNICAL:'),
+  'Self-Validation: Mandates multi-point quality self-check before output'
+);
+
+// K. Direct Output Format
+testAssert(
+  compiledPrompt.includes('OUTPUT FORMAT MANDATE (STRICT)') &&
+  compiledPrompt.includes('Do NOT output conversational filler, introductions, or markdown explanations'),
+  'Output Format: Direct artifact output without conversational commentary'
+);
+
+// ── 15. TEST 15: GAMIFIED ARTIFACT QUALITY PIPELINE CONTRACT ───────────────────
+console.log('\n📋 Test 15: Gamified Artifact Quality Pipeline & Gatekeeping Contract');
+
+import {
+  validateGamifiedArtifact,
+  buildArtifactRepairPrompt,
+  QUALITY_THRESHOLD_REPAIR,
+  MAX_AUTOMATIC_REPAIR_ATTEMPTS,
+  type GamifiedArtifactQualityReport,
+} from '../src/lib/llm/gamifiedArtifactQuality.js';
+
+// A. Valid artifact quality evaluation
+const validGameSample = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Balance Scale Equations</title>
+  <style>
+    body { margin: 0; background: #0f172a; color: #f1f5f9; font-size: 16px; overflow: hidden; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+  </style>
+</head>
+<body>
+  <div id="hud" style="position: absolute; top: 16px; left: 16px; pointer-events: none;">
+    <span style="font-size: 20px;">Score: <span id="scoreVal">0</span></span>
+  </div>
+  <canvas id="scaleCanvas"></canvas>
+  <script>
+    const canvas = document.getElementById('scaleCanvas');
+    const ctx = canvas.getContext('2d');
+    const STATE = { START: 'start', PLAYING: 'playing', GAMEOVER: 'gameover' };
+    let gameState = STATE.START;
+    let score = 0;
+    const problems = [{ eq: '2x + 4 = 10', target: 3 }];
+    let currentIdx = 0;
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function emitEloraTelemetry(score, maxScore, isComplete, customEventName) {
+      window.parent.postMessage({ type: 'ELORA_TELEMETRY', payload: { score, maxScore, isComplete, customEventName } }, '*');
+    }
+
+    function checkAnswer(val) {
+      const isCorrect = val === problems[currentIdx].target;
+      if (isCorrect) {
+        score += 10;
+        emitEloraTelemetry(score, 10, true, 'CORRECT');
+        gameState = STATE.GAMEOVER;
+      }
+    }
+
+    function resetGame() {
+      score = 0;
+      currentIdx = 0;
+      gameState = STATE.PLAYING;
+    }
+
+    canvas.addEventListener('pointerdown', () => {
+      if (gameState === STATE.START) resetGame();
+      else if (gameState === STATE.PLAYING) checkAnswer(3);
+      else if (gameState === STATE.GAMEOVER) resetGame();
+    });
+
+    function gameLoop() {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      if (gameState === STATE.START) {
+        ctx.fillStyle = '#10b981';
+        ctx.font = 'bold 28px system-ui';
+        ctx.fillText('Balance Scale: Solve for X', canvas.width / 2, canvas.height / 2);
+      }
+      requestAnimationFrame(gameLoop);
+    }
+    gameLoop();
+  </script>
+</body>
+</html>`;
+
+const contractReport = validateGamifiedArtifact(validGameSample, {
+  learningObjective: 'Solving 2-step linear equations',
+  subject: 'Algebra',
+  targetClass: 'Sec 2 Math'
+});
+
+testAssert(contractReport.valid === true, 'Quality Pipeline: Valid game artifact passes quality gatekeeper');
+testAssert(contractReport.score >= QUALITY_THRESHOLD_REPAIR, `Quality Pipeline: Valid game score (${contractReport.score}) exceeds threshold (${QUALITY_THRESHOLD_REPAIR})`);
+testAssert(MAX_AUTOMATIC_REPAIR_ATTEMPTS === 1, 'Quality Pipeline: MAX_AUTOMATIC_REPAIR_ATTEMPTS is strictly 1 (no infinite loops)');
+
+// B. Broken artifact quality evaluation + repair generation
+const brokenGameSample = `<!DOCTYPE html>
+<html>
+<body>
+  <h1>Fake Math Game</h1>
+  <p>Read chapter 4 and answer.</p>
+</body>
+</html>`;
+
+const brokenReport = validateGamifiedArtifact(brokenGameSample, {
+  learningObjective: 'Chemical bonds',
+  subject: 'Chemistry'
+});
+
+testAssert(brokenReport.valid === false, 'Quality Pipeline: Incomplete static page fails quality gatekeeper');
+testAssert(brokenReport.blockingIssues.length > 0, 'Quality Pipeline: Incomplete artifact flags blocking issues');
+testAssert(typeof brokenReport.repairPrompt === 'string', 'Quality Pipeline: Automated repair prompt generated for failed artifact');
+testAssert(brokenReport.repairPrompt?.includes('```artifact') ?? false, 'Quality Pipeline: Repair prompt enforces ```artifact code block output');
+testAssert(brokenReport.repairPrompt?.includes('Chemical bonds') ?? false, 'Quality Pipeline: Repair prompt preserves learning objective');
+
+// C. Studio Page integration audit
+const studioSource = readFileSync(join(ROOT, 'src/pages/AssignmentStudioPage.tsx'), 'utf-8');
+testAssert(
+  studioSource.includes('validateGamifiedArtifact') &&
+  studioSource.includes('buildArtifactRepairPrompt') &&
+  studioSource.includes("activeAssignmentMode === 'gamified'"),
+  'AssignmentStudioPage: Quality validation and repair pipeline integrated into gamified mode lifecycle'
+);
+testAssert(
+  studioSource.includes('[telemetry:gamified_artifact_quality]'),
+  'AssignmentStudioPage: Quality telemetry logging is instrumented'
 );
 
 // ── SUMMARY ───────────────────────────────────────────────────────────────────

@@ -13,6 +13,9 @@ import { useDemoMode } from '../hooks/useDemoMode';
 import { Sparkles, CheckCircle, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
+import { validateGamifiedArtifact, buildArtifactRepairPrompt, type GamifiedArtifactValidationContext } from '../lib/llm/gamifiedArtifactQuality';
+import { extractArtifact } from '../lib/llm/studioStreamParser';
+
 const parseQuestionsFromMarkdown = (text: string): GeneratedQuestion[] => {
     const questions: GeneratedQuestion[] = [];
     const qRegex = /(?:^|\n)(?:\d+\.|Q\d+:|Question \d+:)\s*([^\n]+)([\s\S]*?)(?=(?:\n(?:\d+\.|Q\d+:|Question \d+:))|$)/gi;
@@ -122,7 +125,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
 
         let modePrefix = '';
         if (activeAssignmentMode === 'gamified') {
-            modePrefix = 'CRITICAL REQUIREMENT: You MUST generate a 100% interactive visual HTML5 Canvas game/simulation inside a ```artifact code block. Do NOT return text forms. ';
+            modePrefix = 'CRITICAL REQUIREMENT: Execute silent internal game design, then generate a polished, self-contained educational game inside a ```artifact code block where the learning objective is the core gameplay mechanic. ';
         } else if (activeAssignmentMode === 'hybrid') {
             modePrefix = 'CRITICAL REQUIREMENT: You MUST start your response with an executable HTML5 Canvas visual simulation game inside a ```artifact code block, followed by 3-4 reflection questions below it. ';
         }
@@ -185,14 +188,123 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     }
                 }
             },
-            onComplete: (finalText) => {
-                const currentArtifact = artifactStateRef.current.activeArtifact;
+            onComplete: async (finalText) => {
+                let currentArtifact = artifactStateRef.current.activeArtifact;
 
                 if (!currentArtifact || !currentArtifact.trim()) {
                     const { artifactCode } = parseStudioStreamChunk(finalText);
                     if (artifactCode && artifactCode.trim().length > 0) {
+                        currentArtifact = artifactCode;
                         artifactStateRef.current.setActiveArtifact(artifactCode);
                     }
+                }
+
+                // ── GAMIFIED ARTIFACT QUALITY PIPELINE ───────────────────────
+                if (activeAssignmentMode === 'gamified' && currentArtifact && currentArtifact.trim().length > 0) {
+                    const validationStartTime = Date.now();
+                    const validationContext: GamifiedArtifactValidationContext = {
+                        learningObjective: safeIntent,
+                        subject: safeSubjectName,
+                        targetClass: safeClassName,
+                        topic: safeIntent,
+                        assignmentMode: 'gamified'
+                    };
+
+                    const report = validateGamifiedArtifact(currentArtifact, validationContext);
+                    console.log(`[Gamified Quality Validation] Initial Score: ${report.score}/100, Valid: ${report.valid}, Blocking: ${report.blockingIssues.length}, Warnings: ${report.warnings.length}`);
+
+                    if (report.valid) {
+                        artifactStateRef.current.setActiveArtifact(currentArtifact);
+                        artifactStateRef.current.setIsBuilding(false);
+                        setIsSelfHealing(false);
+                        setAutoRetryCount(0);
+                        setIsGenerating(false);
+
+                        console.info('[telemetry:gamified_artifact_quality]', {
+                            type: 'gamified_artifact_quality',
+                            initialScore: report.score,
+                            finalScore: report.score,
+                            repairUsed: false,
+                            blockingIssueCount: report.blockingIssues.length,
+                            warningCount: report.warnings.length,
+                            durationMs: Date.now() - validationStartTime,
+                            attempt: 1,
+                            issues: report.warnings.map(w => w.id)
+                        });
+                        return;
+                    }
+
+                    // Artifact failed quality checks: trigger single structured repair generation pass
+                    console.warn('[Gamified Quality Gate] Artifact failed contract. Triggering 1-pass repair...');
+                    const repairPrompt = report.repairPrompt || buildArtifactRepairPrompt(currentArtifact, report, validationContext);
+
+                    try {
+                        await askElora({
+                            message: repairPrompt,
+                            role: 'teacher',
+                            useCase: 'assignment_studio',
+                            contextMeta: {
+                                assignmentMode: activeAssignmentMode,
+                                selectedClassName: safeClassName,
+                                selectedSubject: safeSubjectName,
+                                assignmentTargetClass: safeClassName,
+                                assignmentLearningObjective: safeIntent,
+                                assignmentRewardXp: rewardXpParam ? parseInt(rewardXpParam, 10) : undefined,
+                                assignmentRewardBadge: rewardBadgeParam || undefined,
+                                timeContext: getAuthoritativeTimeContext(),
+                            },
+                            onChunk: (accumulated) => handleStreamUpdate(accumulated),
+                            onAssignmentGenerated: (repairedAssignment: any) => {
+                                if (repairedAssignment) {
+                                    const repairedHtml = repairedAssignment.artifact_html || repairedAssignment.artifactHtml;
+                                    if (typeof repairedHtml === 'string' && repairedHtml.trim().length > 0) {
+                                        artifactStateRef.current.setActiveArtifact(repairedHtml);
+                                    }
+                                }
+                            },
+                            onComplete: (repairFinalText) => {
+                                const repairedArtifact = extractArtifact(repairFinalText) || parseStudioStreamChunk(repairFinalText).artifactCode;
+                                let chosenArtifact = currentArtifact;
+                                let finalReport = report;
+
+                                if (repairedArtifact && repairedArtifact.trim().length > 0) {
+                                    const repairReport = validateGamifiedArtifact(repairedArtifact, validationContext);
+                                    console.log(`[Gamified Quality Validation] Repair Attempt 2 Score: ${repairReport.score}/100, Valid: ${repairReport.valid}`);
+
+                                    if (repairReport.valid || repairReport.score >= report.score) {
+                                        chosenArtifact = repairedArtifact;
+                                        finalReport = repairReport;
+                                    }
+                                }
+
+                                artifactStateRef.current.setActiveArtifact(chosenArtifact);
+                                artifactStateRef.current.setIsBuilding(false);
+                                setIsSelfHealing(false);
+                                setAutoRetryCount(0);
+                                setIsGenerating(false);
+
+                                console.info('[telemetry:gamified_artifact_quality]', {
+                                    type: 'gamified_artifact_quality',
+                                    initialScore: report.score,
+                                    finalScore: finalReport.score,
+                                    repairUsed: true,
+                                    blockingIssueCount: finalReport.blockingIssues.length,
+                                    warningCount: finalReport.warnings.length,
+                                    durationMs: Date.now() - validationStartTime,
+                                    attempt: 2,
+                                    issues: [...report.blockingIssues, ...report.warnings, ...finalReport.blockingIssues, ...finalReport.warnings].map(i => i.id)
+                                });
+                            }
+                        });
+                    } catch (repairErr) {
+                        console.error('[Studio] Quality repair error:', repairErr);
+                        artifactStateRef.current.setActiveArtifact(currentArtifact);
+                        artifactStateRef.current.setIsBuilding(false);
+                        setIsSelfHealing(false);
+                        setAutoRetryCount(0);
+                        setIsGenerating(false);
+                    }
+                    return;
                 }
 
                 artifactStateRef.current.setIsBuilding(false);

@@ -5,6 +5,8 @@ import { callNvidia } from './providers/nvidia.js';
 import { callDeepSeek } from './providers/deepseek.js';
 import { callZai } from './providers/zai.js';
 import { callMoonshot } from './providers/moonshot.js';
+import { callPlugsky } from './providers/plugsky.js';
+import { callEdenAi } from './providers/edenai.js';
 import { sanitizeAndParseJson } from './jsonSanitizer.js';
 import type { LLMMessage, ProviderName, UseCase, UserRole } from './types.js';
 
@@ -302,6 +304,8 @@ const callReviewer = async ({
     deepseek: process.env.ELORA_REVIEW_MODEL_DEEPSEEK?.trim() || 'deepseek-chat',
     zai: process.env.ELORA_REVIEW_MODEL_ZAI?.trim() || 'glm-5.2',
     moonshot: process.env.ELORA_REVIEW_MODEL_MOONSHOT?.trim() || 'moonshot-v1-auto',
+    plugsky: process.env.ELORA_REVIEW_MODEL_PLUGSKY?.trim() || process.env.PLUGSKY_MODEL?.trim() || 'plugsky-pro',
+    edenai: process.env.ELORA_REVIEW_MODEL_EDENAI?.trim() || process.env.EDENAI_MODEL?.trim() || 'google/gemma-2-9b-it',
   };
 
   const messages = buildReviewMessages({ candidateReply, context });
@@ -322,7 +326,11 @@ const callReviewer = async ({
               ? await callZai({ model, messages, temperature, maxTokens })
               : provider === 'moonshot'
                 ? await callMoonshot({ model, messages, temperature, maxTokens })
-                : await callGemini({ model, messages, temperature, maxTokens });
+                : provider === 'plugsky'
+                  ? await callPlugsky({ model, messages, temperature, maxTokens })
+                  : provider === 'edenai'
+                    ? await callEdenAi({ model, messages, temperature, maxTokens })
+                    : await callGemini({ model, messages, temperature, maxTokens });
 
   const verdict = parseVerdict(response.content);
   if (!verdict) {

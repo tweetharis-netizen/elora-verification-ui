@@ -218,3 +218,4 @@ const malformedParsed = parseConversationSummary(null as any);
 assert.ok(malformedParsed && Array.isArray(malformedParsed.importantFacts), 'Malformed parse should return empty structure safely');
 
 console.log('✅ ALL Phase 6.3 Rolling Conversation Memory Tests PASSED successfully!');
+process.exit(0);

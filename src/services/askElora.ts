@@ -6,6 +6,7 @@ import { normalizeReferenceMentions, parseReferenceMentions } from '../lib/menti
 import type { ReferenceMention, CopilotFileAttachment, MentionedAssignment, AuthoritativeTimeContext } from '../lib/llm/types';
 import { getAuthoritativeTimeContext, formatRelativeDueDate } from '../lib/timeContext';
 import { retrieveRelevantMemory, storeInteraction } from './memoryVault';
+import { buildGamifiedAssignmentPrompt } from '../lib/llm/gamifiedPrompt';
 
 // DIAGNOSTIC LOG & ASYNC KEY DETECTION PIPELINE
 let cachedServerKeyStatus: boolean | null = null;
@@ -736,46 +737,16 @@ INTERACTIVITY RULES:
       assignmentDueDate ? `Due Date: "${assignmentDueDate}"${relativeDue ? ` (${relativeDue})` : ''}` : '',
     ].filter(Boolean).join('\n');
 
+    // Injects <Gamified_Assignment_Directive> for prompt-first game generation architecture
     if (assignmentMode === 'gamified') {
-      systemPrompt += `
-<Gamified_Assignment_Directive>
-CRITICAL OUTPUT MANDATE (NON-NEGOTIABLE):
-1. MUST output a complete executable HTML5 Canvas game inside a \`\`\`artifact ... \`\`\` block.
-2. Keep any conversational response to 1-2 brief sentences.
-FLUID RESPONSIVENESS: You MUST NOT hardcode absolute pixel dimensions for the \`<canvas>\`. You MUST use \`ResizeObserver\` or \`window.addEventListener('resize')\` to dynamically scale the canvas and its internal rendering logic to 100% of the parent container's width/height.
-DEPENDENCY INJECTION: Do not invent complex physics or math engines from scratch. You are explicitly authorized to use modern CDN script tags (e.g., \`matter.js\` for physics, \`chart.js\` for graphs, \`gsap\` for animation) in the \`<head>\` to ensure mathematical stability and premium visuals.
-
-FORMATTING MANDATE:
-You MUST open your code block with the exact tag: \`\`\`artifact
-DO NOT use \`\`\`html or \`\`\`javascript. Use ONLY \`\`\`artifact at the start of the code block.
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-GAMIFIED ASSIGNMENT GENERATION MODE (MANDATORY)
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-ASSIGNMENT CONTEXT:
-${assignmentContext}
-
-YOU MUST generate a 100% visual, interactive HTML5 Canvas arcade game or simulation that teaches the learning objective above.
-
-STRICT RULES FOR GAMIFIED MODE:
-1. MANDATORY ARTIFACT: Output MUST contain a single complete \`\`\`artifact block with a full, self-contained HTML5 game.
-2. FORBIDDEN: NEVER generate plain HTML text forms (<input type="text">, <input type="number">, raw submit buttons). A text box is NOT a game.
-3. REQUIRED GAME STATES: Implement explicit states — START (title + instructions overlay), PLAYING (active game loop + HUD), GAMEOVER (final score + RESTART overlay).
-4. REQUIRED HUD: Live score counter, streak multiplier, timer or lives. Render as absolutely-positioned HTML/CSS overlay (pointer-events-none on container, pointer-events-auto on buttons).
-5. REQUIRED VISUAL FX: Particle explosion bursts on correct answers/hits. Glowing trail effects on moving entities.
-6. MANDATORY THEME: Dark slate background (#0f172a), glassmorphism panels (rgba(15,23,42,0.8), backdrop-filter: blur(12px)), vibrant neon accents (emerald #10b981, indigo #6366f1, pink #ec4899).
-7. CONTROLS: Support BOTH pointer/touch events (pointerdown/pointermove/pointerup) AND keyboard (arrow keys, WASD, spacebar). Always call e.preventDefault() on Arrow/Space keydown.
-8. SINGLE FILE: ALL HTML, CSS, and Vanilla JS inside exactly ONE \`\`\`artifact block. No separate code fences.
-9. Educational content from the learning objective MUST be embedded directly in the game mechanics — not as a pre-game text wall.
-
-CONVERSATIONAL GAME REFINEMENT & TAILORING RULES:
-- If the user requests modifications to an existing game or simulation (e.g., "add a timer", "change theme to space", "make it harder", "add sound effects", "adjust for Sec 3 math"):
-  1. You MUST generate a complete, fully updated HTML5 Canvas \`\`\`artifact block containing the full modified source code.
-  2. DO NOT respond with text-only suggestions or code snippets. Always output the complete executable HTML5 artifact so the Canvas drawer instantly updates live.
-  3. Preserve all existing mechanics (score HUD, touch handlers, completion postMessage bridge) while integrating the requested additions.
-</Gamified_Assignment_Directive>
-`;
+      systemPrompt += buildGamifiedAssignmentPrompt({
+        targetClass: assignmentClass,
+        learningObjective: assignmentObjective,
+        rewardXp: rewardXp,
+        rewardBadge: rewardBadge,
+        dueDate: assignmentDueDate,
+        relativeDueDate: relativeDue,
+      });
     } else if (assignmentMode === 'hybrid') {
       systemPrompt += `
 <Hybrid_Assignment_Directive>

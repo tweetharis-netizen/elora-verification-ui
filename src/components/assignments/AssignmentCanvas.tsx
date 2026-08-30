@@ -11,6 +11,7 @@ import { LibraryMCQ } from '../ui/LibraryMCQ';
 import { useArtifact } from '../Copilot/CopilotShared';
 import { InteractiveCanvas } from '../Copilot/InteractiveCanvas';
 import { API_BASE } from '../../config/api';
+import { buildGamifiedAssignmentPrompt } from '../../lib/llm/gamifiedPrompt';
 
 interface AssignmentCanvasProps {
     intent: string;
@@ -120,10 +121,15 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     useEffect(() => {
         if (isGenerating) {
             setMessages([
-                { role: 'assistant', content: '⚡ Generating your custom assignment & interactive simulation...' as any }
+                {
+                    role: 'assistant',
+                    content: (assignmentMode === 'gamified'
+                        ? '🎮 Designing your learning game...'
+                        : '⚡ Generating your custom assignment & interactive simulation...') as any
+                }
             ]);
         }
-    }, [isGenerating]);
+    }, [isGenerating, assignmentMode]);
 
     const handleCopilotSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -144,7 +150,13 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
 
         let modeDirective = '';
         if (assignmentMode === 'gamified') {
-            modeDirective = `\n<Gamified_Assignment_Directive>\nGAMIFIED MODE: ${modeContext}\nGenerate a 100% visual HTML5 Canvas arcade game teaching the learning objective. FORBIDDEN: plain text input forms. REQUIRED: START/PLAYING/GAMEOVER states, score HUD, particle FX, dark slate theme (#0f172a). Wrap everything in a single \`\`\`artifact block.\n</Gamified_Assignment_Directive>\n`;
+            modeDirective = buildGamifiedAssignmentPrompt({
+                targetClass: assignmentTargetClass || className,
+                learningObjective: assignmentObjective || intent,
+                rewardXp: assignmentRewardXp,
+                rewardBadge: assignmentRewardBadge,
+                isModification: true,
+            });
         } else if (assignmentMode === 'hybrid') {
             modeDirective = `\n<Hybrid_Assignment_Directive>\nHYBRID MODE: ${modeContext}\nGenerate BOTH: (1) an interactive HTML5 simulation in a \`\`\`artifact block, then (2) 3-4 reflection questions referencing what the student experienced in the simulation. Clearly label section "## 📝 Reflection Questions".\n</Hybrid_Assignment_Directive>\n`;
         } else if (assignmentMode === 'questions' || assignmentMode === 'standard') {

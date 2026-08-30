@@ -5,13 +5,8 @@
 // ────────────────────────────────────────────────────────────────────────────
 
 import React from 'react';
-import { Navigate, Outlet, useLocation, Link } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth, UserRole } from '../auth/AuthContext';
-import { Lock, Loader2 } from 'lucide-react';
-import { RoleSelector } from './auth/RoleSelector';
-import { PrismNodeLoader } from './ui/PrismNodeLoader';
-import { useState, useEffect } from 'react';
-import { NotFoundPage } from '../pages/NotFoundPage';
 import { LoadingScreen } from './LoadingScreen';
 
 interface ProtectedRouteProps {
@@ -29,16 +24,6 @@ export default function ProtectedRoute({ children, allowedRole, allowedRoles }: 
 
     const { currentUser, isAuthLoading, role } = useAuth();
     const location = useLocation();
-    const [hasSelectedRole, setHasSelectedRole] = useState(
-        () => sessionStorage.getItem('elora_session_role_selected') === 'true'
-    );
-
-    const needsRoleSelection = !hasSelectedRole;
-
-    const handleRoleSelect = (selectedRole: UserRole) => {
-        sessionStorage.setItem('elora_session_role_selected', 'true');
-        setHasSelectedRole(true);
-    };
 
     if (location.pathname.startsWith('/demo')) {
         if (children) return <>{children}</>;
@@ -60,9 +45,8 @@ export default function ProtectedRoute({ children, allowedRole, allowedRoles }: 
             ? currentUser.role
             : null;
 
-    // Intercept with role selection screen if role has not been confirmed for this session or is missing
-    if (!effectiveRole || needsRoleSelection) {
-        return <RoleSelector onSelect={handleRoleSelect} />;
+    if (!effectiveRole) {
+        return <Navigate to="/login" state={{ from: location }} replace />;
     }
 
     // Determine if the current role is permitted (supports both single allowedRole and allowedRoles array)

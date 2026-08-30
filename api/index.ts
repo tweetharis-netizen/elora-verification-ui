@@ -41,23 +41,72 @@ const app = express();
 // Trust the first proxy in Vercel to get the real client IP for rate limiting
 app.set('trust proxy', 1);
 
+// Suppress server technology disclosure
+app.disable('x-powered-by');
+
+// ── Server Header Stripping & Permissions-Policy Middleware ──────────────────
+app.use((_req, res, next) => {
+    res.removeHeader('Server');
+    res.removeHeader('X-Powered-By');
+    res.removeHeader('x-powered-by');
+    res.setHeader(
+        'Permissions-Policy',
+        'camera=(), microphone=(), geolocation=(), interest-cohort=(), display-capture=(), payment=(), usb=(), autoplay=(), accelerometer=(), gyroscope=(), magnetometer=()'
+    );
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    next();
+});
+
 // ── HTTP Security Headers ─────────────────────────────────────────────────────
-// Helmet sets X-Frame-Options, HSTS, CSP, XSS-Filter and more.
+// Helmet sets X-Frame-Options, HSTS, CSP, XSS-Filter, nosniff and more.
 app.use(helmet({
     crossOriginEmbedderPolicy: false,
     crossOriginResourcePolicy: { policy: 'cross-origin' },
     crossOriginOpenerPolicy: false,
+    hsts: {
+        maxAge: 31536000,
+        includeSubDomains: true,
+        preload: true,
+    },
+    noSniff: true,
+    frameguard: { action: 'sameorigin' },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    hidePoweredBy: true,
+    xssFilter: true,
     contentSecurityPolicy: {
         directives: {
             defaultSrc: ["'self'"],
             scriptSrc: [
                 "'self'",
                 "'unsafe-inline'",
+                "'unsafe-eval'",
                 'challenges.cloudflare.com',
+                'https://challenges.cloudflare.com',
                 'https://us-assets.i.posthog.com',
                 'https://eu-assets.i.posthog.com',
+                'https://cdn.tailwindcss.com',
             ],
-            frameSrc: ["'self'", 'challenges.cloudflare.com', 'https://challenges.cloudflare.com', 'https://www.youtube.com', 'https://www.youtube-nocookie.com'],
+            styleSrc: [
+                "'self'",
+                "'unsafe-inline'",
+                'https://fonts.googleapis.com',
+            ],
+            fontSrc: [
+                "'self'",
+                'data:',
+                'https://fonts.gstatic.com',
+            ],
+            frameSrc: [
+                "'self'",
+                'blob:',
+                'data:',
+                'challenges.cloudflare.com',
+                'https://challenges.cloudflare.com',
+                'https://www.youtube.com',
+                'https://www.youtube-nocookie.com',
+            ],
             connectSrc: [
                 "'self'",
                 'https://e-lora.dev',
@@ -74,10 +123,35 @@ app.use(helmet({
                 // Cloudflare Turnstile
                 'https://challenges.cloudflare.com',
                 'https://*.cloudflare.com',
+                // Direct LLM APIs
+                'https://generativelanguage.googleapis.com',
+                'https://api.groq.com',
+                'https://openrouter.ai',
+                'https://api.cohere.com',
+                'https://integrate.api.nvidia.com',
+                'https://api.deepseek.com',
+                'https://api.sambanova.ai',
+                'https://api.cerebras.ai',
+                'https://api.plugsky.com',
+                'https://api.edenai.run',
+                'https://api.z.ai',
+                'https://api.moonshot.ai',
             ],
-            imgSrc: ["'self'", 'data:', 'blob:', 'https://*.supabase.co', 'https://img.youtube.com', 'https://i.ytimg.com', 'https://*.googleusercontent.com', 'https://*.unsplash.com'],
-        }
-    }
+            imgSrc: [
+                "'self'",
+                'data:',
+                'blob:',
+                'https://*.supabase.co',
+                'https://img.youtube.com',
+                'https://i.ytimg.com',
+                'https://*.googleusercontent.com',
+                'https://*.unsplash.com',
+                'https://images.unsplash.com',
+            ],
+            workerSrc: ["'self'", 'blob:'],
+            mediaSrc: ["'self'", 'blob:', 'data:'],
+        },
+    },
 }));
 
 // ── CORS ─────────────────────────────────────────────────────────────────────

@@ -526,6 +526,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         localStorage.removeItem('role');
         localStorage.removeItem('elora_auth_bypass');
         localStorage.removeItem('elora_pitch_role');
+        sessionStorage.removeItem('elora_session_role_selected');
         dsSetCurrentUser(null);
     };
 

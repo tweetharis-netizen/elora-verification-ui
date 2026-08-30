@@ -33,9 +33,9 @@ export default function ProtectedRoute({ children, allowedRole, allowedRoles }: 
         () => sessionStorage.getItem('elora_session_role_selected') === 'true'
     );
 
-    const needsRoleSelection = !!currentUser?.roles && currentUser.roles.length > 1 && !hasSelectedRole;
+    const needsRoleSelection = !hasSelectedRole;
 
-    const handleRoleSelect = () => {
+    const handleRoleSelect = (selectedRole: UserRole) => {
         sessionStorage.setItem('elora_session_role_selected', 'true');
         setHasSelectedRole(true);
     };
@@ -51,6 +51,11 @@ export default function ProtectedRoute({ children, allowedRole, allowedRoles }: 
 
     if (!currentUser) {
         return <Navigate to="/login" state={{ from: location }} replace />;
+    }
+
+    // Intercept with role selection screen if role has not been confirmed for this session
+    if (needsRoleSelection) {
+        return <RoleSelector onSelect={handleRoleSelect} />;
     }
 
     const effectiveRole: UserRole = role || currentUser.role || 'teacher';
@@ -69,12 +74,5 @@ export default function ProtectedRoute({ children, allowedRole, allowedRoles }: 
 
     const content = children ? <>{children}</> : <Outlet />;
 
-    return (
-        <>
-            {content}
-            {needsRoleSelection && (
-                <RoleSelector onSelect={handleRoleSelect} />
-            )}
-        </>
-    );
+    return <>{content}</>;
 }

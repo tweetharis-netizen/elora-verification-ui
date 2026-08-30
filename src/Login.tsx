@@ -170,18 +170,13 @@ export default function Login() {
     // ── Google OAuth loading state ──
     const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
-    // If user is already authenticated, redirect to role dashboard
-    useEffect(() => {
-        if (!isAuthLoading && currentUser) {
-            const userRole = currentUser.role || 'teacher';
-            navigate(`/${userRole}/dashboard`, { replace: true });
-        }
-    }, [currentUser, isAuthLoading, navigate]);
-
     const handleGoogleSignIn = async () => {
         try {
             setIsGoogleLoading(true);
             setError('');
+            localStorage.setItem('elora_selected_role', selectedRole);
+            localStorage.setItem('role', selectedRole);
+            sessionStorage.setItem('elora_session_role_selected', 'true');
             await googleSignIn(selectedRole);
             // googleSignIn() triggers a full-page redirect to Google,
             // so the loading state only shows briefly before the redirect.
@@ -255,6 +250,7 @@ export default function Login() {
             
             localStorage.setItem('elora_auth_bypass', 'true');
             localStorage.setItem('elora_pitch_role', targetDashboard); // Force the context to recognize the new role
+            sessionStorage.setItem('elora_session_role_selected', 'true');
             
             const bypassedName = displayNameFromEmail(email);
             const bypassedId = buildUserIdFromEmail(userRole, email);
@@ -298,6 +294,7 @@ export default function Login() {
                 // Sync the bypass state so AuthContext doesn't conflict
                 localStorage.setItem('elora_auth_bypass', 'true');
                 localStorage.setItem('elora_pitch_role', targetDashboard);
+                sessionStorage.setItem('elora_session_role_selected', 'true');
 
                 // Manually inject session into localStorage to bypass AuthContext/ProtectedRoute server requests
                 localStorage.setItem('elora_current_user', JSON.stringify(userObj));
@@ -333,6 +330,7 @@ export default function Login() {
             // Clear any lingering pitch bypass state to avoid AuthContext conflicts
             localStorage.removeItem('elora_auth_bypass');
             localStorage.setItem('elora_pitch_role', targetDashboard); // Just in case, keep it synced
+            sessionStorage.setItem('elora_session_role_selected', 'true');
             
             await login(userRole, {
                 id: user.id,

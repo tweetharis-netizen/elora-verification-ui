@@ -395,10 +395,6 @@ User request: "${userMsg}"`;
                             NOT gated on isGenerating so the iframe updates progressively. */}
                         {Boolean(artifactCtx?.activeArtifact && artifactCtx.activeArtifact.trim().length > 0) && (
                             <div className="w-full max-w-full overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 aspect-video min-h-[380px] max-h-[600px] flex flex-col relative">
-                                <div className="absolute top-4 right-4 flex items-center gap-2 bg-emerald-500/20 text-emerald-400 text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-full border border-emerald-500/30 backdrop-blur-md z-10">
-                                    <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                                    Score Bridge Active
-                                </div>
                                 {telemetryBadge && (
                                     <div className="absolute top-4 left-4 flex items-center gap-2 bg-indigo-600/90 text-white text-xs font-semibold px-3.5 py-1.5 rounded-full border border-indigo-400/30 shadow-lg backdrop-blur-md z-20 animate-bounce">
                                         {telemetryBadge}

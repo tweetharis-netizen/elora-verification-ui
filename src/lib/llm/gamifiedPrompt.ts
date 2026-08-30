@@ -14,14 +14,39 @@
  * 8. Output Format: Pure artifact with no conversational preamble or wrap-up
  */
 
+import {
+  selectGameArchetype,
+  formatArchetypePromptSection,
+  getGameArchetypeDefinition,
+  GAME_ARCHETYPES,
+  type GameArchetypeId,
+  type GameArchetypeDefinition,
+  type GameArchetypeDecision,
+  type GameArchetypeContext,
+} from './gamifiedGameArchetypes';
+
+export {
+  selectGameArchetype,
+  formatArchetypePromptSection,
+  getGameArchetypeDefinition,
+  GAME_ARCHETYPES,
+  type GameArchetypeId,
+  type GameArchetypeDefinition,
+  type GameArchetypeDecision,
+  type GameArchetypeContext,
+};
+
 export interface GamifiedPromptContext {
   targetClass?: string;
   learningObjective?: string;
+  subject?: string;
+  topic?: string;
   rewardXp?: number;
   rewardBadge?: string;
   dueDate?: string;
   relativeDueDate?: string;
   isModification?: boolean;
+  archetypeDecision?: GameArchetypeDecision;
 }
 
 // ── 1. ROLE ──────────────────────────────────────────────────────────────────
@@ -189,7 +214,52 @@ function emitEloraTelemetry(score, maxScore, isComplete, customEventName) {
 }
 \`\`\``;
 
-// ── 11. QUALITY SELF-CHECK (SILENT VALIDATION) ──────────────────────────────
+// ── 11. SIMPLICITY PRINCIPLES (COMPACT GAME DESIGN CONSTRAINTS) ─────────────
+export const GAMIFIED_SIMPLICITY_PRINCIPLES = `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SIMPLICITY PRINCIPLES (CORE DESIGN CONSTRAINTS)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Prefer the smallest complete game that creates a satisfying learning loop.
+Prefer a small polished interaction over a large feature-rich game.
+Do not add mechanics merely to make the game feel more game-like.
+
+GAME DESIGN PRIORITIES:
+1. One learning objective.
+2. One dominant player action.
+3. One obvious feedback loop.
+4. One visible progression path.
+5. Start interacting quickly.
+6. Wrong answers should teach or allow recovery.
+7. Remove features that do not improve learning or gameplay.
+
+RULES:
+1. ONE CORE MECHANIC: The player learns through one dominant interaction. Choose one verb (select, drag, sort, match, sequence, place, classify) and execute it with polish. Do NOT combine multiple unrelated mechanics.
+
+2. FAST START: The student should understand how to begin within seconds. Onboarding = Game Title + one-sentence objective + one action instruction + Start button. Nothing more.
+
+3. LEARNING DRIVES GAMEPLAY: The academic task must directly affect progress, score, movement, or win conditions. Answering the educational challenge IS the game action.
+
+4. SHORT FEEDBACK LOOP: Every meaningful action must produce understandable immediate feedback. Correct → visible progress. Wrong → non-punishing explanation and retry opportunity. No silent actions.
+
+5. FINITE COMPLETION: The game must have one clear success state the student can reach.
+
+6. SIMPLE PROGRESSION: Use only enough progression to sustain engagement (problem advancement, difficulty increase, or a finite challenge set). Do NOT add progression systems for their own sake.
+
+7. MINIMAL UI: Every persistent HUD element must justify its existence. Maximum 3 HUD items. Remove anything that does not directly support the learning mechanic.
+
+8. NO FEATURE BLOAT: Do NOT add:
+   - shops or purchase systems
+   - multiple currency types (XP, coins, gems, diamonds)
+   - badge systems or achievement walls
+   - inventory systems
+   - multiple game modes or settings panels
+   - streak or daily challenge systems
+   unless one of these IS the educational mechanic itself.
+
+9. RECOVERABLE FAILURE: Wrong answers should not trigger immediate permanent game over or harsh progress wipes without feedback. Allow retries.
+
+10. SELF-QUESTION (SILENT): Before outputting, silently ask: "Could this game be simpler without reducing its educational or engagement value?" If yes — simplify it. Do not expose this reasoning.`;
+
+// ── 12. QUALITY SELF-CHECK (SILENT VALIDATION) ──────────────────────────────
 export const GAMIFIED_SELF_CHECK = `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 SILENT QUALITY SELF-CHECK (BEFORE OUTPUTTING)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -198,7 +268,8 @@ Before emitting the final artifact, silently verify each check:
 ✓ EDUCATIONAL: Does the learning task directly control gameplay? Would removing the educational task break the game? (If no, redesign!)
 ✓ VISUAL DESIGN: Is there a coherent palette? Are all AI vibecoding clichés (neon glow, excessive glassmorphism, random cards) eliminated?
 ✓ READABILITY: Is all text >= 16px (prompts >= 20px, challenges >= 24px) with high contrast against the background?
-✓ TECHNICAL: Does the game initialize reliably, respond to inputs, scale fluidly, and provide a clear win/completion state?`;
+✓ TECHNICAL: Does the game initialize reliably, respond to inputs, scale fluidly, and provide a clear win/completion state?
+✓ SIMPLICITY: Could this game be simpler without reducing learning value or engagement? If yes, simplify it before outputting.`;
 
 // ── 12. OUTPUT FORMAT MANDATE ───────────────────────────────────────────────
 export const GAMIFIED_OUTPUT_FORMAT = `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -246,6 +317,7 @@ export function buildGamifiedAssignmentPrompt(context: GamifiedPromptContext = {
   const contextLines = [
     context.targetClass ? `Target Class: "${context.targetClass}"` : '',
     context.learningObjective ? `Learning Objective: "${context.learningObjective}"` : '',
+    context.subject ? `Subject: "${context.subject}"` : '',
     context.rewardXp ? `XP Reward: ${context.rewardXp} XP` : '',
     context.rewardBadge ? `Completion Badge: ${context.rewardBadge}` : '',
     context.dueDate ? `Due Date: "${context.dueDate}"${context.relativeDueDate ? ` (${context.relativeDueDate})` : ''}` : '',
@@ -255,12 +327,25 @@ export function buildGamifiedAssignmentPrompt(context: GamifiedPromptContext = {
     ? `\nASSIGNMENT CONTEXT:\n${contextLines}\n`
     : '';
 
+  const archetypeDecision =
+    context.archetypeDecision ||
+    selectGameArchetype({
+      learningObjective: context.learningObjective,
+      subject: context.subject,
+      topic: context.topic,
+      targetClass: context.targetClass,
+    });
+
+  const archetypeSection = formatArchetypePromptSection(archetypeDecision, context.isModification);
+
   return `
 <Gamified_Assignment_Directive>
 ${GAMIFIED_ROLE}
 
 ${GAMIFIED_MISSION}
 ${contextSection}
+${archetypeSection}
+
 ${GAMIFIED_DESIGN_PROCESS}
 
 ${GAMIFIED_EDUCATIONAL_INTEGRATION}
@@ -274,6 +359,8 @@ ${GAMIFIED_READABILITY_ACCESSIBILITY}
 ${GAMIFIED_HUD_AND_START_SCREEN}
 
 ${GAMIFIED_GAMEPLAY_FEEDBACK}
+
+${GAMIFIED_SIMPLICITY_PRINCIPLES}
 
 ${GAMIFIED_TECHNICAL_CONTRACT}
 

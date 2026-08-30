@@ -14,7 +14,13 @@
  * - Layer E: Readability & Responsive Design (15 pts Readability + 10 pts Responsive)
  * - Layer F: Accessibility & Usability (10 pts)
  * - Layer G: Technical Safety (5 pts)
+ *
+ * Also integrates the Game Design Evaluator (separate module):
+ * - Layer H: Game Design Quality (separate 0-100 score, blockers merged into validity)
  */
+
+import { evaluateGameDesign, type GameDesignReport } from './gamifiedGameDesignEvaluator';
+export type { GameDesignReport } from './gamifiedGameDesignEvaluator';
 
 export type QualityCategory =
   | 'structure'
@@ -117,6 +123,8 @@ export interface GamifiedArtifactQualityReport {
   passedChecks: string[];
   metrics: ArtifactQualityMetrics;
   repairPrompt?: string;
+  /** Game design evaluation result (separate 0-100 score). Blockers from this report are merged into valid. */
+  gameDesignReport?: GameDesignReport;
 }
 
 export interface GamifiedArtifactQualityTelemetry {
@@ -941,8 +949,18 @@ export function validateGamifiedArtifact(
 
   const finalScore = Math.round(Math.max(0, Math.min(100, weightedScore)));
 
-  // Critical rule: A high numeric score CANNOT override blocking issues
-  const valid = blockingIssues.length === 0 && finalScore >= QUALITY_THRESHOLD_REPAIR;
+  // ── LAYER H: GAME DESIGN EVALUATION ─────────────────────────────────────
+  // Runs the deterministic game design evaluator (separate from structural/technical checks).
+  // This catches: mechanic clarity, feedback loop, win condition, cognitive load, etc.
+  // Blockers from game design are merged into the validity decision.
+  const gameDesignReport = evaluateGameDesign(rawHtml, context);
+  const hasGameDesignBlockers = gameDesignReport.blockers.length > 0;
+
+  // Critical rule: A high numeric score CANNOT override blocking issues (including game design)
+  const valid =
+    blockingIssues.length === 0 &&
+    !hasGameDesignBlockers &&
+    finalScore >= QUALITY_THRESHOLD_REPAIR;
 
   const metrics: ArtifactQualityMetrics = {
     htmlLength: rawHtml.length,
@@ -1002,6 +1020,7 @@ export function validateGamifiedArtifact(
     warnings,
     passedChecks,
     metrics,
+    gameDesignReport,
   };
 
   if (!valid) {
@@ -1029,12 +1048,31 @@ export function buildArtifactRepairPrompt(
     ...qualityReport.warnings.map((issue) => ({ ...issue, prefix: '[WARNING]' })),
   ];
 
-  const issueBullets = allIssues
-    .map(
-      (issue, index) =>
-        `${index + 1}. ${issue.prefix} [${issue.id}] ${issue.message}\n   Recommendation: ${issue.recommendation}`
-    )
-    .join('\n\n');
+  // Format structural/technical issues in ISSUE/FIX style for clarity.
+  const issueBullets = allIssues.length > 0
+    ? allIssues
+        .map(
+          (issue, index) =>
+            `${index + 1}. ISSUE: ${issue.prefix} [${issue.id}] ${issue.message}\n   FIX: ${issue.recommendation}`
+        )
+        .join('\n\n')
+    : '1. ISSUE: [BLOCKING] Ensure a complete, interactive, self-contained educational game is produced.\n   FIX: Implement a full HTML5 game with event listeners, game state machine, and educational mechanic.';
+
+  // Format game design issues (if any) in the same ISSUE/FIX style.
+  const gd = qualityReport.gameDesignReport;
+  const gameDesignBullets: string[] = [];
+  if (gd) {
+    const gdIssues = [
+      ...gd.blockers.map((i) => ({ ...i, prefix: '[BLOCKING]' })),
+      ...gd.issues.map((i) => ({ ...i, prefix: '[DESIGN ISSUE]' })),
+    ];
+    for (const issue of gdIssues) {
+      gameDesignBullets.push(`ISSUE: ${issue.prefix} [${issue.id}] ${issue.message}\n   FIX: ${issue.recommendation}`);
+    }
+  }
+  const gameDesignSection = gameDesignBullets.length > 0
+    ? `\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nGAME DESIGN FIXES:\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n${gameDesignBullets.join('\n\n')}\n`
+    : '';
 
   const contextItems = [
     generationContext?.targetClass ? `Target Class: "${generationContext.targetClass}"` : '',
@@ -1044,31 +1082,47 @@ export function buildArtifactRepairPrompt(
     .filter(Boolean)
     .join('\n');
 
-  return `Your generated educational game artifact failed the automated quality contract (Quality Score: ${qualityReport.score}/100, Valid: false).
+  return `Your generated educational game artifact failed the automated quality contract (Quality Score: ${qualityReport.score}/100, Game Design Score: ${gd?.score ?? 'N/A'}/100, Valid: false).
 
 You MUST return a COMPLETE, fully functional replacement HTML artifact enclosed inside a single \`\`\`artifact code block.
+
+Repair principle: "The simplest change that fixes the issue is preferred."
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PRESERVE (DO NOT CHANGE THESE):
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+${contextItems || '- The original educational learning objective.'}
+- The existing working core mechanic (if one exists and functions correctly).
+- Functioning gameplay logic and educational interactions.
+- Valid responsiveness and accessibility.
+- The learning objective as the core interaction mechanic.
+- Single self-contained HTML document starting with <!DOCTYPE html>.
+- emitEloraTelemetry(score, maxScore, isComplete, customEventName).
+- 3 explicit states: START → PLAYING → GAMEOVER/COMPLETE with RESTART.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ONLY CHANGE:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Fix ONLY the specific issues identified below. Do not touch anything else.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 REQUIRED FIXES:
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-${issueBullets || '1. [BLOCKING] Ensure a complete, interactive, self-contained educational game is produced.'}
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-PRESERVE THESE CONSTRAINTS:
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-${contextItems || '- Keep the original educational learning objective at the core of gameplay.'}
-- The learning objective MUST be the core interaction mechanic (not a disconnected quiz overlay).
-- Single, self-contained HTML document starting with <!DOCTYPE html>.
-- Fluid responsive canvas scaling via window.addEventListener('resize').
-- Include emitEloraTelemetry(score, maxScore, isComplete, customEventName).
-- 3 explicit states: START (<5-sec onboarding) → PLAYING → GAMEOVER / COMPLETE with RESTART option.
-
+${issueBullets}${gameDesignSection}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 DO NOT:
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-- DO NOT add generic dashboard cards, XP/Coin counters, or HUD clutter.
-- DO NOT add excessive neon glow, text shadows, or heavy backdrop blur.
-- DO NOT output partial diffs or conversational commentary before or after the code block.
+- DO NOT rewrite the entire game or replace the core mechanic without necessity.
+- DO NOT add unrelated features, extra screens, or unnecessary HUD elements.
+- DO NOT combine multiple unrelated interaction systems (focus on ONE dominant mechanic).
+- DO NOT add pre-game character/difficulty selection or multi-step tutorials.
+- DO NOT add: shops | currencies | XP systems | coin counters | gem systems | badge systems | streak counters | achievement systems | inventories.
+- DO NOT turn the artifact into a multi-panel dashboard.
+- DO NOT make failure harsh or unrecoverable (allow retry and provide helpful feedback).
+- DO NOT add excessive neon glow, glassmorphism, or heavy backdrop blur to mask gameplay problems.
+- DO NOT make the game more complex than necessary to fix the issues.
+- DO NOT add more complexity than the simplest change that solves the problem.
+- DO NOT output conversational commentary or explanations before or after the code block.
 
 OUTPUT ONLY:
 \`\`\`artifact

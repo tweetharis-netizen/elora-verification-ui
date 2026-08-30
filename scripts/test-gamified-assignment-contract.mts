@@ -720,6 +720,36 @@ testAssert(
   'Output Format: Direct artifact output without conversational commentary'
 );
 
+// L. Game Design Blueprint / Archetype Selection Layer
+testAssert(
+  compiledPrompt.includes('GAME DESIGN BLUEPRINT (RECOMMENDED ARCHETYPE)') &&
+  compiledPrompt.includes('Selected Archetype:') &&
+  compiledPrompt.includes('Cognitive Action:') &&
+  compiledPrompt.includes('Primary Player Verb:') &&
+  compiledPrompt.includes('Recommended Game Loop:') &&
+  compiledPrompt.includes('DESIGN DIRECTIVE:'),
+  'Archetype Selection Layer: Gamified prompt includes deterministic Game Design Blueprint'
+);
+
+// M. Specific Archetype Selection in Prompt Compilation
+const sortPrompt = buildGamifiedAssignmentPrompt({
+  learningObjective: 'Classify animals as vertebrates or invertebrates',
+  subject: 'Biology'
+});
+testAssert(
+  sortPrompt.includes('Selected Archetype: Sort & Classify') &&
+  sortPrompt.includes('Primary Player Verb: Sort'),
+  'Archetype Selection Layer: Classification objective correctly generates Sort & Classify blueprint in prompt'
+);
+
+// N. Standard & Hybrid Mode Isolation
+const askEloraSource = readFileSync(join(ROOT, 'src/services/askElora.ts'), 'utf-8');
+testAssert(
+  !askEloraSource.includes('<Standard_Assignment_Directive>\nGAME DESIGN BLUEPRINT') &&
+  !askEloraSource.includes('<Hybrid_Assignment_Directive>\nGAME DESIGN BLUEPRINT'),
+  'Mode Isolation: Standard and Hybrid directives do NOT receive gamified Game Design Blueprint'
+);
+
 // ── 15. TEST 15: GAMIFIED ARTIFACT QUALITY PIPELINE CONTRACT ───────────────────
 console.log('\n📋 Test 15: Gamified Artifact Quality Pipeline & Gatekeeping Contract');
 

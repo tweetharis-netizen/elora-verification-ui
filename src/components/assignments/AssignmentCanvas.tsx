@@ -153,6 +153,7 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
             modeDirective = buildGamifiedAssignmentPrompt({
                 targetClass: assignmentTargetClass || className,
                 learningObjective: assignmentObjective || intent,
+                topic: assignmentObjective || intent,
                 rewardXp: assignmentRewardXp,
                 rewardBadge: assignmentRewardBadge,
                 isModification: true,

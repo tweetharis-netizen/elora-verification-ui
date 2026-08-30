@@ -724,6 +724,7 @@ INTERACTIVITY RULES:
     const assignmentMode = options.contextMeta.assignmentMode;
     const assignmentClass = options.contextMeta.assignmentTargetClass || options.contextMeta.selectedClassName || 'the class';
     const assignmentObjective = options.contextMeta.assignmentLearningObjective || '';
+    const assignmentSubject = options.contextMeta.selectedSubject || '';
     const rewardXp = options.contextMeta.assignmentRewardXp;
     const rewardBadge = options.contextMeta.assignmentRewardBadge;
     const assignmentDueDate = options.contextMeta.assignmentDueDate;
@@ -732,6 +733,7 @@ INTERACTIVITY RULES:
     const assignmentContext = [
       assignmentClass ? `Target Class: "${assignmentClass}"` : '',
       assignmentObjective ? `Learning Objective: "${assignmentObjective}"` : '',
+      assignmentSubject ? `Subject: "${assignmentSubject}"` : '',
       rewardXp ? `XP Reward: ${rewardXp} XP` : '',
       rewardBadge ? `Completion Badge: ${rewardBadge}` : '',
       assignmentDueDate ? `Due Date: "${assignmentDueDate}"${relativeDue ? ` (${relativeDue})` : ''}` : '',
@@ -742,6 +744,8 @@ INTERACTIVITY RULES:
       systemPrompt += buildGamifiedAssignmentPrompt({
         targetClass: assignmentClass,
         learningObjective: assignmentObjective,
+        subject: assignmentSubject,
+        topic: assignmentObjective,
         rewardXp: rewardXp,
         rewardBadge: rewardBadge,
         dueDate: assignmentDueDate,

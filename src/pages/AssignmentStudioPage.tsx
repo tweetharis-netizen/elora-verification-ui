@@ -269,11 +269,31 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
 
                                 if (repairedArtifact && repairedArtifact.trim().length > 0) {
                                     const repairReport = validateGamifiedArtifact(repairedArtifact, validationContext);
-                                    console.log(`[Gamified Quality Validation] Repair Attempt 2 Score: ${repairReport.score}/100, Valid: ${repairReport.valid}`);
+                                    console.log(`[Gamified Quality Validation] Repair Attempt 2 Score: ${repairReport.score}/100, GD Score: ${repairReport.gameDesignReport?.score ?? 'N/A'}/100, Valid: ${repairReport.valid}`);
 
-                                    if (repairReport.valid || repairReport.score >= report.score) {
+                                    // Artifact selection priority:
+                                    // 1. Prefer artifact with fewer total blockers (structural + game design).
+                                    // 2. If blocker counts are equal, prefer higher combined score (+5 margin favors original on ties).
+                                    // 3. If very close, prefer original to avoid unnecessary rewrites.
+                                    const originalBlockers =
+                                        report.blockingIssues.length + (report.gameDesignReport?.blockers.length ?? 0);
+                                    const repairedBlockers =
+                                        repairReport.blockingIssues.length + (repairReport.gameDesignReport?.blockers.length ?? 0);
+                                    const combinedOriginal =
+                                        report.score + (report.gameDesignReport?.score ?? 50);
+                                    const combinedRepaired =
+                                        repairReport.score + (repairReport.gameDesignReport?.score ?? 50);
+
+                                    const repairedIsBetter =
+                                        repairedBlockers < originalBlockers ||
+                                        (repairedBlockers === originalBlockers && combinedRepaired > combinedOriginal + 5);
+
+                                    if (repairedIsBetter) {
                                         chosenArtifact = repairedArtifact;
                                         finalReport = repairReport;
+                                        console.log('[Gamified Quality Validation] Repaired artifact selected (fewer blockers or meaningfully higher score).');
+                                    } else {
+                                        console.log('[Gamified Quality Validation] Original artifact retained (repair did not improve blockers or combined score sufficiently).');
                                     }
                                 }
 

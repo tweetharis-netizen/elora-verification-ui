@@ -971,13 +971,21 @@ export default function App() {
     if (!isAuthLoading && currentUser) {
       if (isOAuthReturn || (location.pathname === '/' && localStorage.getItem('elora_oauth_redirect_pending') === 'true')) {
         localStorage.removeItem('elora_oauth_redirect_pending');
-        const targetRole = currentUser.role || (localStorage.getItem('role') as any) || 'teacher';
-        
-        // Clean URL hash/params
-        if (window.location.hash.includes('access_token=') || window.location.search.includes('code=')) {
-          window.history.replaceState(null, '', `/${targetRole}/dashboard`);
+        const targetRole = (currentUser.role && (currentUser.role === 'teacher' || currentUser.role === 'student' || currentUser.role === 'parent'))
+          ? currentUser.role
+          : ((localStorage.getItem('role') as any) && ['teacher', 'student', 'parent'].includes(localStorage.getItem('role') as string))
+          ? (localStorage.getItem('role') as any)
+          : null;
+
+        if (targetRole) {
+          // Clean URL hash/params
+          if (window.location.hash.includes('access_token=') || window.location.search.includes('code=')) {
+            window.history.replaceState(null, '', `/${targetRole}/dashboard`);
+          }
+          navigate(`/${targetRole}/dashboard`, { replace: true });
+        } else {
+          navigate('/login', { replace: true, state: { needsRoleSelection: true } });
         }
-        navigate(`/${targetRole}/dashboard`, { replace: true });
       }
     }
   }, [currentUser, isAuthLoading, isOAuthReturn, location.pathname, navigate]);

@@ -15,9 +15,17 @@ export const AuthCallback: React.FC = () => {
     useEffect(() => {
         if (!isAuthLoading) {
             if (currentUser) {
-                const targetRole = currentUser.role || (localStorage.getItem('role') as any) || 'teacher';
+                const targetRole = (currentUser.role && (currentUser.role === 'teacher' || currentUser.role === 'student' || currentUser.role === 'parent'))
+                    ? currentUser.role
+                    : ((localStorage.getItem('role') as any) && ['teacher', 'student', 'parent'].includes(localStorage.getItem('role') as string))
+                    ? (localStorage.getItem('role') as any)
+                    : null;
                 localStorage.removeItem('elora_oauth_redirect_pending');
-                navigate(`/${targetRole}/dashboard`, { replace: true });
+                if (targetRole) {
+                    navigate(`/${targetRole}/dashboard`, { replace: true });
+                } else {
+                    navigate('/login', { replace: true, state: { needsRoleSelection: true } });
+                }
             } else {
                 navigate('/login', { replace: true });
             }

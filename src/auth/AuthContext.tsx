@@ -239,48 +239,55 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const fullName = meta.full_name ?? meta.name ?? email.split('@')[0] ?? 'User';
         const avatarUrl = meta.avatar_url ?? meta.picture ?? '';
 
-        // 1. Query Supabase profiles table for the authoritative role
-        let resolvedRole: UserRole | null = await fetchUserProfileRole(sbUser.id);
+        // 1. Query Supabase profiles table for the authoritative persisted role
+        const profileRole: UserRole | null = await fetchUserProfileRole(sbUser.id);
+        let resolvedRole: UserRole | null = null;
 
-        // 2. Fallback to role from login/signup selection if newly signing up/logging in
-        if (!resolvedRole) {
-            const pendingRole = localStorage.getItem('elora_selected_role') as UserRole | null;
+        if (profileRole && (profileRole === 'teacher' || profileRole === 'student' || profileRole === 'parent')) {
+            // Authoritative DB role takes highest precedence: never overwritten by stale pending selection
+            resolvedRole = profileRole;
+            localStorage.removeItem('elora_selected_role');
+            sessionStorage.removeItem('pending_signup_role');
+        } else {
+            // 2. New user without existing DB role: retrieve explicit role selected prior to OAuth redirect
+            const pendingRole = (sessionStorage.getItem('pending_signup_role') || localStorage.getItem('elora_selected_role')) as UserRole | null;
             if (pendingRole && (pendingRole === 'teacher' || pendingRole === 'student' || pendingRole === 'parent')) {
                 resolvedRole = pendingRole;
+            } else if (meta.role && (meta.role === 'teacher' || meta.role === 'student' || meta.role === 'parent')) {
+                // 3. Fallback to metadata if explicitly provided
+                resolvedRole = meta.role as UserRole;
+            } else {
+                // 4. Fallback to existing localStorage role if valid
+                const storedRole = localStorage.getItem('role') as UserRole | null;
+                if (storedRole && (storedRole === 'teacher' || storedRole === 'student' || storedRole === 'parent')) {
+                    resolvedRole = storedRole;
+                }
             }
         }
 
-        // 3. Fallback to metadata if explicitly provided
-        if (!resolvedRole && meta.role && (meta.role === 'teacher' || meta.role === 'student' || meta.role === 'parent')) {
-            resolvedRole = meta.role as UserRole;
-        }
-
-        // 4. Fallback to existing localStorage role
-        if (!resolvedRole) {
-            const storedRole = localStorage.getItem('role') as UserRole | null;
-            if (storedRole && (storedRole === 'teacher' || storedRole === 'student' || storedRole === 'parent')) {
-                resolvedRole = storedRole;
+        // 5. If a valid role was resolved, sync to profiles table in Supabase & clear pending state
+        if (resolvedRole) {
+            try {
+                await supabase
+                    .from('profiles')
+                    .upsert({
+                        id: sbUser.id,
+                        role: resolvedRole,
+                        full_name: fullName,
+                        avatar_url: avatarUrl,
+                        updated_at: new Date().toISOString(),
+                    }, { onConflict: 'id' });
+            } catch (e) {
+                // Gracefully ignore offline/table errors
             }
-        }
-
-        // 5. Default fallback
-        if (!resolvedRole) {
-            resolvedRole = 'teacher';
-        }
-
-        // 6. Ensure profiles table is synced in Supabase
-        try {
-            await supabase
-                .from('profiles')
-                .upsert({
-                    id: sbUser.id,
-                    role: resolvedRole,
-                    full_name: fullName,
-                    avatar_url: avatarUrl,
-                    updated_at: new Date().toISOString(),
-                }, { onConflict: 'id' });
-        } catch (e) {
-            // Gracefully ignore offline/table errors
+            localStorage.setItem('role', resolvedRole);
+            localStorage.removeItem('elora_selected_role');
+            sessionStorage.removeItem('pending_signup_role');
+        } else {
+            // Missing/unresolved role: do NOT default to 'teacher' or 'student'
+            localStorage.removeItem('role');
+            localStorage.removeItem('elora_selected_role');
+            sessionStorage.removeItem('pending_signup_role');
         }
 
         const oauthUser: CurrentUser = {
@@ -289,15 +296,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             email,
             avatar_url: avatarUrl,
             role: resolvedRole,
-            roles: [resolvedRole],
+            roles: resolvedRole ? [resolvedRole] : [],
             preferredName: fullName.split(' ')[0],
             assistantName: 'Elora',
         };
 
         setCurrentUser(oauthUser);
         localStorage.setItem(LS_KEY, JSON.stringify(oauthUser));
-        localStorage.setItem('role', resolvedRole);
-        localStorage.removeItem('elora_selected_role');
         dsSetCurrentUser(oauthUser);
         setIsGuest(false);
         return oauthUser;
@@ -353,6 +358,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                         localStorage.removeItem(LS_KEY);
                         localStorage.removeItem('role');
                         localStorage.removeItem('elora_selected_role');
+                        sessionStorage.removeItem('pending_signup_role');
                         dsSetCurrentUser(null);
                         return null;
                     }
@@ -375,8 +381,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // ── Actions ────────────────────────────────────────────────────────────────
 
     const googleSignIn = async (roleHint?: UserRole): Promise<void> => {
-        if (roleHint) {
+        if (roleHint && (roleHint === 'teacher' || roleHint === 'student' || roleHint === 'parent')) {
             localStorage.setItem('elora_selected_role', roleHint);
+            sessionStorage.setItem('pending_signup_role', roleHint);
             localStorage.setItem('role', roleHint);
         }
         localStorage.setItem('elora_oauth_redirect_pending', 'true');

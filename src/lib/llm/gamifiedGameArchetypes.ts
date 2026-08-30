@@ -63,7 +63,7 @@ export const GAME_ARCHETYPES: Record<GameArchetypeId, GameArchetypeDefinition> =
     name: 'Quick Select Challenge',
     primaryPlayerVerb: 'Choose',
     cognitiveAction: 'Identify / Compare',
-    coreLoop: 'Observe challenge → Evaluate options → Select correct choice → Immediate feedback → Next challenge',
+    coreLoop: 'Player observes prompt → selects answer → correct = reward + progress → incorrect = feedback + recoverable consequence → next challenge → completion',
     bestFor: 'Multiple choice, identification, comparison, recognition, true/false, choosing the correct answer',
     typicalMechanics: 'Buttons, clickable cards, visual option selection, speed-choice rounds',
     promptGuidance:
@@ -74,7 +74,7 @@ export const GAME_ARCHETYPES: Record<GameArchetypeId, GameArchetypeDefinition> =
     name: 'Sort & Classify',
     primaryPlayerVerb: 'Sort',
     cognitiveAction: 'Classify',
-    coreLoop: 'Observe item → Determine category → Place item into bucket/zone → Immediate feedback → Continue',
+    coreLoop: 'Observe item → choose category → correct = reward + progress → incorrect = feedback + item/state consequence → continue → completion',
     bestFor: 'Categorization, grouping, classification, distinguishing concepts (e.g. living/nonliving, noun/verb, vertebrate/invertebrate)',
     typicalMechanics: 'Drag and drop cards into categories, click-to-bucket sorting, lane sorting',
     promptGuidance:
@@ -85,7 +85,7 @@ export const GAME_ARCHETYPES: Record<GameArchetypeId, GameArchetypeDefinition> =
     name: 'Match & Connect',
     primaryPlayerVerb: 'Match',
     cognitiveAction: 'Match',
-    coreLoop: 'Observe items → Find relationship → Connect/match pairs → Immediate feedback → Progress',
+    coreLoop: 'Select item → select matching item → correct pair locks + reward → incorrect pair resets + feedback → continue → completion',
     bestFor: 'Vocabulary definitions, term/concept relationships, symbol/meaning, cause/effect pairs',
     typicalMechanics: 'Pair selection, clicking cards to link, connecting nodes, memory match',
     promptGuidance:
@@ -96,7 +96,7 @@ export const GAME_ARCHETYPES: Record<GameArchetypeId, GameArchetypeDefinition> =
     name: 'Sequence Builder',
     primaryPlayerVerb: 'Order',
     cognitiveAction: 'Sequence',
-    coreLoop: 'Observe items/steps → Determine correct order → Arrange into sequence → Validate → Progress',
+    coreLoop: 'Arrange steps → validate placement/order → correct = progress → incorrect = feedback/reset/retry → complete sequence',
     bestFor: 'Ordering events, procedural steps, scientific processes, life cycles, algorithmic steps',
     typicalMechanics: 'Drag-to-slot ordering, step arrangement buttons, reorderable list',
     promptGuidance:
@@ -107,7 +107,7 @@ export const GAME_ARCHETYPES: Record<GameArchetypeId, GameArchetypeDefinition> =
     name: 'Timeline Order',
     primaryPlayerVerb: 'Place',
     cognitiveAction: 'Sequence (Chronological)',
-    coreLoop: 'Observe historical event/epoch → Determine position → Place on timeline → Immediate feedback → Progress',
+    coreLoop: 'Place event → validate chronological position → reward/progress or recoverable correction → completion',
     bestFor: 'History, chronological reasoning, developmental stages, sequence of historical events',
     typicalMechanics: 'Timeline placement, chronological card sorting, era/year positioning',
     promptGuidance:
@@ -118,7 +118,7 @@ export const GAME_ARCHETYPES: Record<GameArchetypeId, GameArchetypeDefinition> =
     name: 'Target Challenge',
     primaryPlayerVerb: 'Solve',
     cognitiveAction: 'Calculate / Solve',
-    coreLoop: 'Read challenge → Solve problem → Act / Enter value / Select target → Immediate feedback → Next target',
+    coreLoop: 'Solve problem → correct = points/progress → incorrect = small consequence + retry → completion',
     bestFor: 'Arithmetic, algebra, equation solving, estimation, calculations, numerical reasoning',
     typicalMechanics: 'Calculating solutions, aiming at the correct numerical answer, direct numeric/symbolic input',
     promptGuidance:
@@ -129,7 +129,7 @@ export const GAME_ARCHETYPES: Record<GameArchetypeId, GameArchetypeDefinition> =
     name: 'Construct & Complete',
     primaryPlayerVerb: 'Build',
     cognitiveAction: 'Construct / Assemble',
-    coreLoop: 'Observe incomplete structure → Choose correct component → Place component → Structure progresses → Complete',
+    coreLoop: 'Assemble components → validate construction → correct = lock component/progress → incorrect = feedback + recoverable state → completion',
     bestFor: 'Sentence construction, molecule building, equation completion, diagram labeling, grammar building',
     typicalMechanics: 'Slotting components into place, choosing missing parts to complete structures, assembling pieces',
     promptGuidance:
@@ -140,7 +140,7 @@ export const GAME_ARCHETYPES: Record<GameArchetypeId, GameArchetypeDefinition> =
     name: 'Interactive Simulation',
     primaryPlayerVerb: 'Adjust',
     cognitiveAction: 'Experiment / Predict',
-    coreLoop: 'Change variable → Observe result → Learn relationship → Solve challenge',
+    coreLoop: 'Adjust variables → observe outcome → predict/interpret → validate understanding → feedback → experiment continues',
     bestFor: 'Cause-and-effect systems, experimenting with variables, physical/chemical/ecological relationships',
     typicalMechanics: 'Sliders, parameter adjustments, real-time observable physical or system reactions',
     promptGuidance:
@@ -470,5 +470,6 @@ Dominant Mechanic: ${def.typicalMechanics}
 
 DESIGN DIRECTIVE:
 ${def.promptGuidance}
-Use this archetype as the dominant interaction mechanic. Focus the gameplay loop tightly around "${decision.primaryPlayerVerb}". Do NOT combine multiple competing interaction paradigms unless they directly serve the learning objective.${refinementNote}`;
+Use this archetype as the dominant interaction mechanic. Focus the gameplay loop tightly around "${decision.primaryPlayerVerb}". Do NOT combine multiple competing interaction paradigms unless they directly serve the learning objective.
+Use the recommended gameplay loop for the selected archetype. Do not mechanically apply score penalties when the learning interaction is exploratory.${refinementNote}`;
 }

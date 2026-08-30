@@ -196,6 +196,26 @@ ANIMATION WITH PURPOSE:
 - AVOID constant floating motion, excessive pulsing, or shaking.
 - Respect reduced motion where practical.`;
 
+// ── 9B. GAMEPLAY LOGIC & CONSEQUENCE DIRECTIVE ─────────────────────────────
+export const GAMIFIED_GAMEPLAY_LOGIC = `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+GAMEPLAY LOGIC & MEANINGFUL CONSEQUENCES (MANDATORY)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Implement intentional, recoverable gameplay consequence and reward logic:
+1. ONE DOMINANT MECHANIC: Focus the game tightly around the primary player action for the chosen archetype.
+2. REAL EDUCATIONAL EVALUATION: Evaluate player answers through explicit educational checking logic.
+3. VISIBLE CORRECT PROGRESS/REWARD: Correct actions must produce visible progress, score increment, or milestone reward.
+4. MEANINGFUL INCORRECT FEEDBACK: Incorrect actions must deliver clear, instructional feedback explaining the misconception.
+5. RECOVERABLE CONSEQUENCE: Where appropriate, wrong actions have recoverable consequences (e.g. state reset, progress hold, life decrement, streak reset, or time penalty).
+6. NO HARSH FAILURE: A single mistake must NEVER trigger an immediate, irreversible GAME OVER without recovery.
+7. RETRY & ADAPTATION: Students must always have a path to retry, learn from mistakes, and continue.
+8. CLEAR COMPLETION: Provide an unambiguous win/completion state when the learning challenge is finished.
+9. CONNECTED REWARDS: Keep score and rewards strictly connected to actual gameplay actions—never purely decorative.
+10. NO DECORATIVE CURRENCIES: Avoid fake XP/coin/gem stores or floating reward inflation.
+
+ARCHETYPE-AWARE GAMEPLAY LOOP:
+Use the recommended gameplay loop for the selected archetype.
+Do not mechanically apply score penalties when the learning interaction is exploratory (e.g. interactive simulations).`;
+
 // ── 10. TECHNICAL CONTRACT & TELEMETRY ──────────────────────────────────────
 export const GAMIFIED_TECHNICAL_CONTRACT = `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 TECHNICAL CONTRACT & TELEMETRY
@@ -359,6 +379,8 @@ ${GAMIFIED_READABILITY_ACCESSIBILITY}
 ${GAMIFIED_HUD_AND_START_SCREEN}
 
 ${GAMIFIED_GAMEPLAY_FEEDBACK}
+
+${GAMIFIED_GAMEPLAY_LOGIC}
 
 ${GAMIFIED_SIMPLICITY_PRINCIPLES}
 

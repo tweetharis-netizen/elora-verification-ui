@@ -20,7 +20,7 @@
  */
 
 import { evaluateGameDesign, type GameDesignReport } from './gamifiedGameDesignEvaluator';
-export type { GameDesignReport } from './gamifiedGameDesignEvaluator';
+export type { GameDesignReport, GameDesignMetrics, GameplayLogicMetrics, ConsequenceType } from './gamifiedGameDesignEvaluator';
 
 export type QualityCategory =
   | 'structure'

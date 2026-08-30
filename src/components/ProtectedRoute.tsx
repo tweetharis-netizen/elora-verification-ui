@@ -53,12 +53,17 @@ export default function ProtectedRoute({ children, allowedRole, allowedRoles }: 
         return <Navigate to="/login" state={{ from: location }} replace />;
     }
 
-    // Intercept with role selection screen if role has not been confirmed for this session
-    if (needsRoleSelection) {
+    const effectiveRole: UserRole | null =
+        role && (role === 'teacher' || role === 'student' || role === 'parent')
+            ? role
+            : currentUser.role && (currentUser.role === 'teacher' || currentUser.role === 'student' || currentUser.role === 'parent')
+            ? currentUser.role
+            : null;
+
+    // Intercept with role selection screen if role has not been confirmed for this session or is missing
+    if (!effectiveRole || needsRoleSelection) {
         return <RoleSelector onSelect={handleRoleSelect} />;
     }
-
-    const effectiveRole: UserRole = role || currentUser.role || 'teacher';
 
     // Determine if the current role is permitted (supports both single allowedRole and allowedRoles array)
     const permittedRoles: UserRole[] = allowedRoles

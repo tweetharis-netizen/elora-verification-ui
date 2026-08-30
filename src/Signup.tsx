@@ -20,9 +20,8 @@ export default function Signup() {
 
   // If user is already authenticated, redirect to their role dashboard
   React.useEffect(() => {
-    if (!isAuthLoading && currentUser) {
-      const userRole = currentUser.role || 'teacher';
-      navigate(`/${userRole}/dashboard`, { replace: true });
+    if (!isAuthLoading && currentUser && currentUser.role && ['teacher', 'student', 'parent'].includes(currentUser.role)) {
+      navigate(`/${currentUser.role}/dashboard`, { replace: true });
     }
   }, [currentUser, isAuthLoading, navigate]);
 

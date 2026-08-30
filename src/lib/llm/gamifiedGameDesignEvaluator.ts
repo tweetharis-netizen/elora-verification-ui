@@ -54,6 +54,25 @@ export interface GameDesignIssue {
   recommendation: string;
 }
 
+export type ConsequenceType =
+  | 'score_penalty'
+  | 'lives'
+  | 'combo_reset'
+  | 'time_penalty'
+  | 'progress_block'
+  | 'state_reset';
+
+export interface GameplayLogicMetrics {
+  hasCorrectReward: boolean;
+  hasIncorrectFeedback: boolean;
+  hasIncorrectConsequence: boolean;
+  hasRecoverableFailure: boolean;
+  hasProgressionState: boolean;
+  hasCompletionState: boolean;
+  consequenceTypes: ConsequenceType[];
+  gameplayLoopComplete: boolean;
+}
+
 export interface GameDesignMetrics {
   // Mechanic
   buttonCount: number;
@@ -98,6 +117,9 @@ export interface GameDesignMetrics {
   stateCount: number;
   hasOvercomplicatedStateMachine: boolean;
   hasExcessiveDashboardUI: boolean;
+
+  // Gameplay Logic & Consequence Architecture
+  gameplayLogic: GameplayLogicMetrics;
 }
 
 export interface GameDesignReport {
@@ -150,7 +172,8 @@ function extractScriptContent(html: string): string {
   while ((match = scriptRegex.exec(html)) !== null) {
     if (match[1]) parts.push(match[1]);
   }
-  return parts.join('\n');
+  const rawCode = parts.join('\n');
+  return rawCode.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
 }
 
 /**
@@ -289,11 +312,12 @@ function detectQuizPopupPattern(scriptLower: string): boolean {
  */
 function detectDirectEducationalMechanic(scriptLower: string): boolean {
   const hasEvaluation =
-    /\b(checkanswer|validateanswer|checkspelling|iscorrect|correctanswer|selectedvalue\s*===|val\s*===|ans\s*===|input\s*===|answer\s*===|answers\[|words\[|selected\s*===|zone\s*===|category\s*===|bucket\s*===)\b/.test(scriptLower);
+    /\b(checkanswer|validateanswer|checkspelling|iscorrect|isright|correctanswer|checkmatch|placeword|validate|verify|evaluatesolution)\b/i.test(scriptLower) ||
+    /(?:selectedvalue|val|ans|input|answer|selected|zone|category|bucket|idx)\s*===|answers\[|words\[|questions\[|problems\[|cards\[/i.test(scriptLower);
   const hasProgressOnEval =
-    /(score\s*\+=|score\+\+|points\s*\+=|currentidx\+\+|currentindex\+\+|idx\+\+|sorted\+\+|matched\+\+|correct\+\+|nextquestion\(\)|advancestage\(\)|level\+\+|round\+\+)/.test(scriptLower);
+    /(?:score\s*\+=|score\+\+|points\s*\+=|currentidx\+\+|currentindex\+\+|idx\+\+|sorted\+\+|matched\+\+|solved\+\+|correct\+\+|nextquestion\(\)|advancestage\(\)|level\+\+|round\+\+|streak\+\+|streak\s*\+=)/i.test(scriptLower);
   const hasEducationalData =
-    /\b(problems|questions|challenges|vocab|equations|cards|items|levels|answers|words)\s*[=:=\[]/.test(scriptLower);
+    /\b(problems|questions|challenges|vocab|equations|cards|items|levels|answers|words|sequence)\s*[=:=\[]/i.test(scriptLower);
 
   return (hasEvaluation && hasProgressOnEval) || (hasEducationalData && hasProgressOnEval);
 }
@@ -494,6 +518,61 @@ function detectExcessiveDashboardUI(html: string, scriptLower: string): boolean 
   return matchedKeywords >= 3 && (totalContainers >= 3 || countButtons(html) > BUTTON_WARN_THRESHOLD);
 }
 
+/**
+ * Detects specific consequence types applied on incorrect action.
+ */
+function detectConsequenceTypes(scriptLower: string, rawHtml: string): ConsequenceType[] {
+  const consequences: ConsequenceType[] = [];
+
+  // 1. Score penalty: score -=, score--, score = Math.max(0, score - X)
+  const hasScorePenalty = /(?:score|points)\s*(?:-=|--|=\s*(?:Math\.max\(\s*0\s*,)?\s*(?:score|points)\s*-\s*\d+)/i.test(scriptLower);
+  if (hasScorePenalty) consequences.push('score_penalty');
+
+  // 2. Lives / Health reduction: lives--, lives -= 1, health -=, hearts--, attemptsRemaining--
+  const hasLives = /(?:lives|health|hearts|attemptsremaining|attempts|chances)\s*(?:-=|--|=\s*(?:lives|health|hearts|attemptsremaining|attempts|chances)\s*-\s*\d+)/i.test(scriptLower);
+  if (hasLives) consequences.push('lives');
+
+  // 3. Combo / Streak reset: streak = 0, combo = 0, multiplier = 1
+  const hasComboReset = /(?:streak|combo|multiplier)\s*=\s*(?:0|1)\b/i.test(scriptLower);
+  if (hasComboReset) consequences.push('combo_reset');
+
+  // 4. Time penalty: timeLeft -= 5, timer -= 10
+  const hasTimePenalty = /(?:timeleft|timer|time)\s*(?:-=|=\s*(?:Math\.max\(\s*0\s*,)?\s*(?:timeleft|timer|time)\s*-\s*\d+)/i.test(scriptLower);
+  if (hasTimePenalty) consequences.push('time_penalty');
+
+  // 5. State reset: clearing selected pairs, resetting active cards, reverting position
+  const hasStateReset =
+    /(?:selecteditems|selected|activepair|activecard|card1|firstcard|draggedelement|currentselection)\s*=\s*(?:\[\]|null|undefined|""|false)|(?:resetcard|revertposition|unflip|returntooriginal|resetselection|clearselection|deselectall|clearpair)\s*\(/i.test(scriptLower);
+  if (hasStateReset) consequences.push('state_reset');
+
+  // 6. Progress block: incorrect answer prevents advancing (progress stays locked until corrected)
+  // E.g., feedback given on error without advancing index, or canProceed = false, shake, or retry required
+  const hasWrongFeedback = /\b(wrong|incorrect|tryagain|try\s*again|notquite|not\s*quite|oops|sorry|mistaken|wronganswer|iscorrect\s*=\s*false|invalid|error|miss)\b/i.test(scriptLower);
+  const hasAdvancementInCorrectOnly =
+    /(?:if\s*\([^)]*(?:iscorrect|correct|isright)[^)]*\)\s*\{[^}]*(?:currentidx\+\+|currentindex\+\+|idx\+\+|sorted\+\+|matched\+\+|solved\+\+|nextquestion|nextproblem)[^}]*\})/i.test(scriptLower);
+  const hasExplicitBlock =
+    /\b(canproceed\s*=\s*false|disabled\s*=\s*true|shake|blocked|mustcorrect|requirescorrection)\b/i.test(scriptLower);
+
+  if ((hasWrongFeedback && (hasAdvancementInCorrectOnly || hasExplicitBlock)) || (!hasScorePenalty && !hasLives && !hasComboReset && !hasTimePenalty && !hasStateReset && hasWrongFeedback)) {
+    consequences.push('progress_block');
+  }
+
+  return Array.from(new Set(consequences));
+}
+
+function buildEmptyGameplayLogic(): GameplayLogicMetrics {
+  return {
+    hasCorrectReward: false,
+    hasIncorrectFeedback: false,
+    hasIncorrectConsequence: false,
+    hasRecoverableFailure: false,
+    hasProgressionState: false,
+    hasCompletionState: false,
+    consequenceTypes: [],
+    gameplayLoopComplete: false,
+  };
+}
+
 // ── MAIN EVALUATOR ────────────────────────────────────────────────────────────
 
 /**
@@ -544,14 +623,27 @@ export function evaluateGameDesign(
   const hasCompetingInteractionSystems = interactionFamilyCount >= 3;
   const hasSevereMechanicOverload = interactionFamilyCount >= 5;
 
+  const hasScoreIncrease =
+    /(?:score|points|stars|xp)\s*(?:\+=|\+\+|=\s*(?:score|points|stars|xp)\s*\+\s*\d+)|setscore\(/i.test(lowerScript);
+  const hasStreakIncrease = /(?:streak|combo|multiplier)\s*(?:\+=|\+\+)/i.test(lowerScript);
+  const hasRewardFeedback =
+    /\b(correct|nicejob|nice\s*job|welldone|well\s*done|excellent|great|perfect|rightanswer|awesome|bravo|bingo|yay|success)\b/i.test(lowerScript);
+
+  const isSimulation =
+    /\b(simulation|simulator|variables?|slider|parameter|observe|experiment|inspect|adjust|optics|wave|physics|model)\b/i.test(lowerScript) ||
+    /\b(simulation|simulator|slider|experiment)\b/i.test(lowerHtml);
+
+  const consequenceTypes = detectConsequenceTypes(lowerScript, rawHtml);
+  const hasIncorrectConsequence = consequenceTypes.length > 0;
+
   const hasCorrectFeedback =
-    /\b(correct|nicejob|welldone|excellent|great|perfect|rightanswer)\b/i.test(lowerScript) ||
-    /(score\s*\+=|score\+\+|points\s*\+=)/.test(lowerScript);
+    hasRewardFeedback || hasScoreIncrease || hasStreakIncrease || isSimulation;
 
   const hasWrongFeedback =
-    /\b(wrong|incorrect|tryagain|try\s*again|notquite|oops|sorry|mistaken|wronganswer|iscorrect\s*=\s*false)\b/i.test(lowerScript);
+    /\b(wrong|incorrect|tryagain|try\s*again|notquite|not\s*quite|oops|sorry|mistaken|wronganswer|iscorrect\s*=\s*false|invalid|error|miss)\b/i.test(lowerScript) ||
+    consequenceTypes.length > 0;
 
-  const hasFeedbackLoop = hasCorrectFeedback || hasWrongFeedback;
+  const hasFeedbackLoop = hasCorrectFeedback || hasWrongFeedback || consequenceTypes.length > 0 || isSimulation;
 
   const hasProblemAdvancement =
     /(currentidx\+\+|currentindex\+\+|questionidx\+\+|problemindex\+\+|problemidx\+\+|nextquestion\(\)|nextproblem\(\)|idx\+\+)/i.test(lowerScript);
@@ -578,6 +670,13 @@ export function evaluateGameDesign(
 
   const hasHarshFailureNoRecovery = detectHarshFailureNoRecovery(lowerScript);
 
+  const hasProgressionIncrement = hasActualProgressionState || hasProblemAdvancement || hasLevelProgression;
+  const hasCorrectReward = hasScoreIncrease || hasProgressionIncrement || hasStreakIncrease || hasRewardFeedback;
+  const hasIncorrectFeedback = hasWrongFeedback;
+  const hasProgressionState = hasActualProgressionState || hasProblemAdvancement || hasLevelProgression || hasFiniteCompletionCheck;
+  const hasCompletionState = hasVisibleWinCondition;
+  const hasRecoverableFailure = hasFailureRecovery || (!hasHarshFailureNoRecovery && (hasWrongFeedback || isSimulation));
+
   const excessiveInstructions = hasExcessiveInstructionText(rawHtml);
   const multiStepOnboarding = hasMultiStepOnboarding(rawHtml, lowerScript);
   const hasPreGameConfigBloat = detectPreGameConfigBloat(lowerHtml, lowerScript);
@@ -597,6 +696,24 @@ export function evaluateGameDesign(
 
   const hasAnyInteraction =
     /addeventlistener|onclick|onpointerdown|ontouchstart|ondragstart|ondrop|ondragover|onchange|onkeydown|onkeyup|oninput/i.test(rawHtml);
+
+  const gameplayLoopComplete =
+    hasAnyInteraction &&
+    (hasCorrectReward || hasProgressionState) &&
+    (hasWrongFeedback || consequenceTypes.length > 0 || isSimulation) &&
+    hasCompletionState &&
+    hasRecoverableFailure;
+
+  const gameplayLogic: GameplayLogicMetrics = {
+    hasCorrectReward,
+    hasIncorrectFeedback,
+    hasIncorrectConsequence,
+    hasRecoverableFailure,
+    hasProgressionState,
+    hasCompletionState,
+    consequenceTypes,
+    gameplayLoopComplete,
+  };
 
   if (!hasAnyInteraction) {
     blockers.push({
@@ -689,7 +806,9 @@ export function evaluateGameDesign(
   let educationalScore = 100;
 
   const hasAnyEduContent =
-    /\b(checkanswer|validate|checkspelling|iscorrect|correctanswer|problems|questions|challenges|vocab|equations|words|answer\s*===|input\s*===|solution|answers\[|words\[|selected\s*===|category\s*===|zone\s*===|bucket\s*===)\b/.test(lowerScript);
+    /\b(checkanswer|validate|checkspelling|iscorrect|isright|correctanswer|problems|questions|challenges|vocab|equations|words|word|sentence|phrase|solution|solve|solved|sorted|match|matches|matched|checkmatch|checkorder|placeword|fraction|math|formula|term|definition|target|variable|simulate|simulation|slider|parameter)\b/i.test(lowerScript) ||
+    /(?:answer|input|solution|selected|category|zone|bucket|item|card|word)\s*===|answers\[|words\[|questions\[|problems\[|cards\[/i.test(lowerScript) ||
+    /\b(fraction|math|science|physics|chemistry|biology|history|reading|grammar|vocabulary|words|word|sentence|order|sequence|match|solve|question|problem|equation|simulation|slider)\b/i.test(rawHtml);
 
   if (hasAnyInteraction && !hasAnyEduContent) {
     blockers.push({
@@ -759,6 +878,18 @@ export function evaluateGameDesign(
     }
   }
 
+  // Check: Correct actions advance but offer no visible reward or score
+  if ((hasActualProgressionState || hasProblemAdvancement) && !hasScoreIncrease && !hasRewardFeedback && !hasStreakIncrease && hasAnyInteraction) {
+    issues.push({
+      id: 'GD_NO_CORRECT_ACTION_REWARD',
+      severity: 'minor',
+      category: 'feedback_loop',
+      message: 'Correct actions advance progression but provide no visible reward, points, or positive confirmation signal.',
+      recommendation: 'Provide visible positive feedback, points increment, or confirmation when a student answers correctly.',
+    });
+    feedbackScore -= 10;
+  }
+
   feedbackScore = Math.max(0, Math.min(100, feedbackScore));
 
   // ── SECTION D: PROGRESSION (10 pts) ───────────────────────────────────────
@@ -818,6 +949,13 @@ export function evaluateGameDesign(
   let failureRecoveryScore = 100;
 
   if (hasHarshFailureNoRecovery && hasAnyInteraction) {
+    blockers.push({
+      id: 'GD_HARSH_FAILURE_NO_RECOVERY',
+      severity: 'critical',
+      category: 'failure_recovery',
+      message: 'Harsh failure pattern detected: a single incorrect action immediately causes terminal GAME OVER with no retry or recovery path.',
+      recommendation: 'Allow students to learn from mistakes: provide corrective feedback, allow retry, or preserve ability to continue the learning journey.',
+    });
     issues.push({
       id: 'GD_HARSH_FAILURE_NO_RECOVERY',
       severity: 'major',
@@ -843,6 +981,18 @@ export function evaluateGameDesign(
 
   if (!hasWrongFeedback && hasAnyInteraction) {
     failureRecoveryScore = Math.min(failureRecoveryScore, 60);
+  }
+
+  // Check: Meaningful consequences for mistakes (where not an exploratory simulation)
+  if (hasAnyInteraction && !hasIncorrectFeedback && consequenceTypes.length === 0 && !isSimulation) {
+    issues.push({
+      id: 'GD_NO_MEANINGFUL_INCORRECT_CONSEQUENCE',
+      severity: 'minor',
+      category: 'failure_recovery',
+      message: 'Incorrect actions provide feedback but have no meaningful gameplay consequence.',
+      recommendation: 'Add a recoverable consequence for incorrect actions, such as a state reset, combo reset, lives decrement, score penalty, or holding progression until corrected.',
+    });
+    failureRecoveryScore -= 10;
   }
 
   failureRecoveryScore = Math.max(0, Math.min(100, failureRecoveryScore));
@@ -912,6 +1062,20 @@ export function evaluateGameDesign(
       recommendation: 'Remove reward systems that do not directly serve the educational mechanic. A score counter that reflects educational progress is sufficient. Avoid shops, currencies, and achievement systems unless they ARE the mechanic.',
     });
     cognitiveLoadScore -= 20;
+  }
+
+  // Check: Decorative score/reward UI that is never updated in logic
+  const hasVisualRewardUi =
+    /(?:id|class)=["'](?:score|points|coins|gems|stars|xp)["']|(?:score|points|coins|xp)\s*:\s*<\w+/i.test(rawHtml);
+  if (hasVisualRewardUi && !hasScoreIncrease && hasAnyInteraction) {
+    issues.push({
+      id: 'GD_DECORATIVE_REWARD_SYSTEM',
+      severity: 'major',
+      category: 'cognitive_load',
+      message: 'Score or reward system exists visually in the user interface but is never meaningfully updated by gameplay.',
+      recommendation: 'Ensure score, points, or rewards are actively updated when the student performs correct gameplay actions, or remove decorative counters.',
+    });
+    cognitiveLoadScore -= 15;
   }
 
   if (hasOvercomplicatedStateMachine) {
@@ -998,6 +1162,7 @@ export function evaluateGameDesign(
     stateCount,
     hasOvercomplicatedStateMachine,
     hasExcessiveDashboardUI,
+    gameplayLogic,
   };
 
   return {
@@ -1047,5 +1212,6 @@ function buildEmptyMetrics(): GameDesignMetrics {
     stateCount: 0,
     hasOvercomplicatedStateMachine: false,
     hasExcessiveDashboardUI: false,
+    gameplayLogic: buildEmptyGameplayLogic(),
   };
 }

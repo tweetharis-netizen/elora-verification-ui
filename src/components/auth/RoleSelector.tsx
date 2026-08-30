@@ -70,7 +70,7 @@ export function RoleSelector({ onSelect }: RoleSelectorProps) {
     };
 
     const displayName = currentUser?.name?.split(' ')[0] || 'there';
-    const currentActiveRole = activeRole || currentUser?.role || 'teacher';
+    const currentActiveRole = activeRole || currentUser?.role || null;
 
     return (
         <div className="fixed inset-0 z-[100] bg-neutral-950/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">

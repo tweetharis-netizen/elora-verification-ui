@@ -2,6 +2,7 @@ import React, { useRef, useState, useEffect } from 'react';
 import { Copy, RotateCcw, Maximize2, X, Sparkles, Check, Minimize2, Download } from 'lucide-react';
 import { useArtifact } from './CopilotShared';
 import { injectLoopProtectors } from '../../lib/llm/studioStreamParser';
+import { EloraBuilderAnimation } from '../assignments/EloraBuilderAnimation';
 
 export type InteractiveCanvasProps = {
     code: string | null;
@@ -330,38 +331,10 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = (props) => {
 
             {/* Iframe content */}
             <div className="flex-1 w-full bg-slate-50 relative min-h-0 touch-none select-none">
-                {/* ── ASSEMBLING SKELETON OVERLAY ──────────────────────────────────────
-                     Shown while the LLM is streaming and the code is not yet
-                     structurally complete. Prevents broken partial JS execution. */}
-                {isAssembling ? (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-900/95 backdrop-blur-sm z-20">
-                        {/* Animated grid skeleton */}
-                        <div className="w-full max-w-sm px-6 space-y-3 mb-8">
-                            <div className="h-3 bg-slate-700/80 rounded-full animate-pulse w-3/4 mx-auto" />
-                            <div className="h-3 bg-slate-700/60 rounded-full animate-pulse w-full" />
-                            <div className="h-3 bg-slate-700/40 rounded-full animate-pulse w-5/6" />
-                            <div className="h-16 bg-slate-800/80 rounded-xl animate-pulse w-full mt-2" />
-                            <div className="h-3 bg-slate-700/40 rounded-full animate-pulse w-2/3" />
-                            <div className="h-3 bg-slate-700/40 rounded-full animate-pulse w-full" />
-                        </div>
-                        {/* Status badge */}
-                        <div className="flex items-center gap-3 bg-teal-900/80 border border-teal-500/40 px-6 py-3 rounded-2xl shadow-lg shadow-teal-900/30">
-                            <div className="relative">
-                                <div className="w-3 h-3 rounded-full bg-teal-400 animate-ping absolute inset-0" />
-                                <div className="w-3 h-3 rounded-full bg-teal-400" />
-                            </div>
-                            <span className="text-sm font-semibold text-teal-200 tracking-wide">
-                                ✦ Elora is assembling your interactive app...
-                            </span>
-                        </div>
-                        <p className="mt-3 text-xs text-slate-500">Waiting for complete code before launching sandbox</p>
-                    </div>
-                ) : (isBuilding && !srcDoc) ? (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/80 backdrop-blur-sm z-10">
-                        <div className="flex items-center gap-3 bg-teal-50 px-6 py-3 rounded-full border border-teal-100 shadow-sm mb-4">
-                            <div className="w-4 h-4 rounded-full bg-teal-500 animate-ping"></div>
-                            <span className="text-sm font-medium text-teal-800">✨ Elora is building your interactive app...</span>
-                        </div>
+                {/* Stickman Animation Box: Shown while streaming / building and the code is assembling */}
+                {(isAssembling || (isBuilding && !srcDoc)) ? (
+                    <div className="absolute inset-0 flex items-center justify-center bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm z-20 p-4">
+                        <EloraBuilderAnimation assignmentMode="gamified" />
                     </div>
                 ) : !srcDoc ? (
                     <div className="absolute inset-0 flex items-center justify-center text-slate-400">

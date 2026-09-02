@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { generateGame, askEloraHandler } from '../controllers/ai.js';
+import { postGenerateAssignmentActionsHandler } from '../controllers/copilotActions.controller.js';
 import { isMissionBuilderEnabled } from '../config/featureFlags.js';
 import { curriculumStandards, skills, classSkillMastery } from '../db.js';
 import type { MissionType, DifficultyTier } from '../../src/components/assignments/assignmentWizardTypes.js';
@@ -11,6 +12,10 @@ const router = Router();
 // POST /api/ai/generate-game
 // Restricted to teachers
 router.post('/generate-game', requireAuth, requireRole('teacher'), generateGame);
+
+// POST /api/ai/assignment-actions
+// Generate structured assignment actions with strict teacher authentication & ownership checks
+router.post('/assignment-actions', requireAuth, requireRole('teacher'), postGenerateAssignmentActionsHandler);
 
 // POST /api/ai/ask
 router.post('/ask', requireAuth, askEloraHandler);

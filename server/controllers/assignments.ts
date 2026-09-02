@@ -93,9 +93,12 @@ export const getAssignments = async (req: AuthRequest, res: Response) => {
     })() : undefined,
     assignmentMode: r.assignment_mode || 'standard',
     artifactHtml: r.artifact_html || null,
+    revision: Number(r.revision ?? 1),
+    updatedAt: r.updated_at || r.created_at || new Date().toISOString(),
   }));
 
   res.json(result);
+
 };
 
 import { evaluateSubmission } from '../services/aiGradingService.js';
@@ -274,12 +277,15 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   console.log("🚨 INCOMING CREATE PAYLOAD:", JSON.stringify(req.body).substring(0, 500));
 
   try {
-    const teacherId = req.user?.id || req.body?.teacher_id || req.body?.teacherId || 'teacher_1';
+    const authenticatedUserId = req.user?.id;
+    const finalTeacherId = normalizeUserId(authenticatedUserId);
+    if (!finalTeacherId) {
+      return res.status(401).json({ error: 'Authentication required. Missing teacher ID.' });
+    }
+    const teacherId = finalTeacherId;
     const dueDate = req.body?.dueDate || req.body?.due_date || null;
     const {
       id: reqId,
-      teacherId: bodyTeacherId,
-      teacher_id,
       classId,
       class_id,
       targetClassId,
@@ -319,11 +325,6 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
     const classIdToSave = class_id || classId || targetClassId || req.body?.classroomId || req.body?.class_id || req.body?.classId || null;
     const resolvedClassId = (classIdToSave && isValidUuid(classIdToSave)) ? classIdToSave : null;
     const resolvedSubject = subject || subjectName;
-    const rawTeacherId = teacher_id || bodyTeacherId || (req.user && req.user.id);
-    const finalTeacherId = normalizeUserId(rawTeacherId);
-    if (!finalTeacherId) {
-      return res.status(401).json({ error: 'Authentication required. Missing teacher ID.' });
-    }
     const finalTitle = title || 'Untitled Assignment';
     const finalDueDate = dueDate || new Date(Date.now() + 86400000).toISOString();
     const finalStatus = reqStatus || 'draft';
@@ -358,42 +359,42 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
           gamePackId,
           title: finalTitle,
           description,
-          questions: parsedQuestions,
-        subject: resolvedSubject,
-        level,
-        estimatedDurationMinutes,
-        sourceMaterial,
-          dueDate,
-        isPublished,
+          questions: typeof questions === 'string' ? questions : (questions || []),
+          subject: typeof resolvedSubject === 'string' ? resolvedSubject : undefined,
+          level: typeof level === 'string' ? level : undefined,
+          estimatedDurationMinutes: typeof estimatedDurationMinutes === 'number' ? estimatedDurationMinutes : undefined,
+          sourceMaterial: typeof sourceMaterial === 'string' ? sourceMaterial : undefined,
+          dueDate: finalDueDate,
+          isPublished,
+          status: isPublished ? 'published' : 'draft',
+          statusLabel: isPublished ? 'DUE SOON' : 'DRAFT',
           createdAt: new Date().toISOString(),
-        status: isPublished ? 'warning' : 'info',
-        statusLabel: isPublished ? 'DUE SOON' : 'DRAFT',
-        missionType: missionType || undefined,
-        difficulty: difficulty || undefined,
-        reward: reward || undefined,
-        standardIds: standardIds || undefined,
-        assignmentMode: finalAssignmentMode,
-        artifactHtml: finalArtifactHtml,
+          updatedAt: new Date().toISOString(),
+          revision: 1,
+          missionType: typeof missionType === 'string' ? missionType : undefined,
+          difficulty: typeof difficulty === 'string' ? difficulty : undefined,
+          reward: finalRewardXp ? {
+            xp: finalRewardXp,
+            badge: finalRewardBadge || undefined,
+            label: reward && typeof reward.label === 'string' ? reward.label : undefined,
+          } : undefined,
+          standardIds: Array.isArray(standardIds) ? standardIds : undefined,
+          assignmentMode: finalAssignmentMode as any,
+          artifactHtml: finalArtifactHtml,
       };
 
       db.assignments.push(newAssignment);
 
-      const enrolledStudents = db.enrollments.filter(e => e.classroomId === resolvedClassId && e.status === 'active');
-      const classroom = db.classes.find(c => c.id === resolvedClassId);
-      const studentIds = new Set<string>();
-
-      enrolledStudents.forEach(e => studentIds.add(e.studentId));
-      if (classroom && classroom.studentIds) {
-        classroom.studentIds.forEach(id => studentIds.add(id));
-      }
-
-      if (isPublished) {
-        studentIds.forEach(studentId => {
-          if (studentId !== 'dummy_id') {
+      // Seed student attempts in demo DB if published
+      if (isPublished && resolvedClassId) {
+        const studentIds = new Set<string>();
+        db.enrollments.forEach(e => {
+          if (e.classroomId === resolvedClassId && !studentIds.has(e.studentId)) {
+            studentIds.add(e.studentId);
             const attempt: AssignmentAttempt = {
-              id: `aa_${Date.now()}_${studentId}`,
+              id: `att_${Date.now()}_${e.studentId}`,
               assignmentId: newAssignment.id,
-              studentId,
+              studentId: e.studentId,
               status: 'not_started',
               updatedAt: new Date().toISOString()
             };
@@ -418,8 +419,8 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
     const insertAssignment = sqliteDb.prepare(`
       INSERT INTO assignments 
         (id, class_id, teacher_id, title, description, game_pack_id, subject, level, estimated_duration_minutes, source_material, due_date, status,
-         mission_type, difficulty, reward_xp, reward_badge, reward_label, standard_ids, assignment_mode, artifact_html, questions, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+         mission_type, difficulty, reward_xp, reward_badge, reward_label, standard_ids, assignment_mode, artifact_html, questions, revision, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
     `);
 
     const insertObjective = sqliteDb.prepare(`
@@ -629,7 +630,10 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
           return [];
         }
       })() : undefined,
+      revision: Number(assignment.revision ?? 1),
+      updatedAt: assignment.updated_at || assignment.created_at || new Date().toISOString(),
     });
+
   } catch (error: any) {
     console.error('[Assignment Gen FATAL ERROR]:', error);
     console.error('[Assignment Generation/Insert Error]:', error);

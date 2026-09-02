@@ -577,8 +577,10 @@ export default function AssignmentCreateWizard({
   const suggestObjectivesInFlightRef = useRef(false);
   const suggestTasksInFlightRef = useRef(false);
   const reviewFeedbackInFlightRef = useRef(false);
+  const isSubmittingAssignmentRef = useRef(false);
 
   const classMap = useMemo(() => {
+
     return new Map(classes.map((classOption) => [classOption.id, classOption]));
   }, [classes]);
 
@@ -1434,60 +1436,63 @@ export default function AssignmentCreateWizard({
   };
 
   const handleCreateAssignment = async (mode: 'draft' | 'publish') => {
+    if (isSubmittingAssignmentRef.current || submitMode !== 'idle') return;
+    isSubmittingAssignmentRef.current = true;
+
     setReviewError(null);
     setReviewNotice(null);
     setPendingUploadState(null);
 
-    const fullValidation = validateAllSteps(wizardState);
-    setErrors(fullValidation.fieldErrors.basics);
-    setObjectiveErrors(fullValidation.fieldErrors.objectives);
-    setTaskErrors(fullValidation.fieldErrors.tasks);
-
-    if (!fullValidation.isValid) {
-      const invalidStepLabel =
-        fullValidation.firstInvalidStep === 1
-          ? 'Basics'
-          : fullValidation.firstInvalidStep === 2
-            ? 'Objectives'
-            : fullValidation.firstInvalidStep === 3
-              ? 'Tasks'
-              : null;
-
-      setReviewError(
-        invalidStepLabel
-          ? `Please fix the ${invalidStepLabel} step before creating this assignment.`
-          : 'Please fix the highlighted fields before creating this assignment.',
-      );
-
-      if (fullValidation.firstInvalidObjectiveId) {
-        setFocusObjectiveId(fullValidation.firstInvalidObjectiveId);
-      }
-      if (fullValidation.firstInvalidTaskId) {
-        setFocusTaskId(fullValidation.firstInvalidTaskId);
-      }
-      return;
-    }
-
-    const basePayload = buildCreatePayload(mode === 'publish');
-    if (!basePayload) {
-      setCurrentStep(1);
-      setErrors((prev) => ({ ...prev, classId: 'Please select a class before creating this assignment.' }));
-      setReviewError('Please select a class before creating this assignment.');
-      return;
-    }
-
-    const payload = {
-      ...basePayload,
-      class_id: basePayload.classId,
-      classId: basePayload.classId,
-      title: basePayload.title || 'Untitled Assignment',
-      description: basePayload.description || '',
-      questions: basePayload.tasks,
-    };
-
-    setSubmitMode(mode);
-
     try {
+      const fullValidation = validateAllSteps(wizardState);
+      setErrors(fullValidation.fieldErrors.basics);
+      setObjectiveErrors(fullValidation.fieldErrors.objectives);
+      setTaskErrors(fullValidation.fieldErrors.tasks);
+
+      if (!fullValidation.isValid) {
+        const invalidStepLabel =
+          fullValidation.firstInvalidStep === 1
+            ? 'Basics'
+            : fullValidation.firstInvalidStep === 2
+              ? 'Objectives'
+              : fullValidation.firstInvalidStep === 3
+                ? 'Tasks'
+                : null;
+
+        setReviewError(
+          invalidStepLabel
+            ? `Please fix the ${invalidStepLabel} step before creating this assignment.`
+            : 'Please fix the highlighted fields before creating this assignment.',
+        );
+
+        if (fullValidation.firstInvalidObjectiveId) {
+          setFocusObjectiveId(fullValidation.firstInvalidObjectiveId);
+        }
+        if (fullValidation.firstInvalidTaskId) {
+          setFocusTaskId(fullValidation.firstInvalidTaskId);
+        }
+        return;
+      }
+
+      const basePayload = buildCreatePayload(mode === 'publish');
+      if (!basePayload) {
+        setCurrentStep(1);
+        setErrors((prev) => ({ ...prev, classId: 'Please select a class before creating this assignment.' }));
+        setReviewError('Please select a class before creating this assignment.');
+        return;
+      }
+
+      const payload = {
+        ...basePayload,
+        class_id: basePayload.classId,
+        classId: basePayload.classId,
+        title: basePayload.title || 'Untitled Assignment',
+        description: basePayload.description || '',
+        questions: basePayload.tasks,
+      };
+
+      setSubmitMode(mode);
+
       console.log("🚨 REAL FRONTEND SENDING:", payload);
       // ── OFFLINE PATH: bypass backend, write directly to localStorage ────────
       // WARNING: Assignments created here will NOT be visible to students in the
@@ -1523,9 +1528,11 @@ export default function AssignmentCreateWizard({
     } catch (error) {
       setReviewError(error instanceof Error ? error.message : 'Failed to create assignment. Please try again.');
     } finally {
+      isSubmittingAssignmentRef.current = false;
       setSubmitMode('idle');
     }
   };
+
 
   const handleRetryUploads = async () => {
     if (!pendingUploadState) return;

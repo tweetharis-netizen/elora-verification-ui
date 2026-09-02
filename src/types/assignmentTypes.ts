@@ -73,9 +73,74 @@ export interface CanonicalAssignmentRecord {
   dueDate: string | null;
   status: string;
   type?: string;
+  revision?: number;
+  updatedAt?: string;
   createdAt: string;
   studentId?: string | null;
 }
+
+/**
+ * Metadata for tracking assignment revision / versioning.
+ */
+export interface AssignmentRevisionMetadata {
+  id: string;
+  revision: number;
+  updatedAt?: string;
+}
+
+/**
+ * Structured details returned when an update encounters HTTP 409 Conflict.
+ */
+export interface AssignmentVersionConflict {
+  id: string;
+  clientRevision: number;
+  currentServerRevision: number;
+  currentServerUpdatedAt?: string;
+  serverAssignment?: any;
+}
+
+/**
+ * Result of an assignment update attempt.
+ */
+export interface AssignmentUpdateResult {
+  success: boolean;
+  data?: any;
+  revision?: number;
+  conflict?: AssignmentVersionConflict;
+}
+
+/**
+ * Payload for updating an existing teacher assignment with expected revision.
+ */
+export interface UpdateTeacherAssignmentPayload {
+  id?: string;
+  teacherId?: string;
+  teacher_id?: string;
+  title?: string;
+  description?: string;
+  dueDate?: string | null;
+  due_date?: string | null;
+  questions?: any[];
+  rubric?: any;
+  artifactHtml?: string | null;
+  artifact_html?: string | null;
+  assignmentMode?: AssignmentMode;
+  assignment_mode?: AssignmentMode;
+  reward_xp?: number;
+  reward_badge?: string;
+  expectedRevision: number;
+  expected_revision?: number;
+}
+
+
+/**
+ * User action choices when resolving a 409 Conflict.
+ */
+export type AssignmentConflictResolutionAction =
+  | 'reload_latest'
+  | 'overwrite_server'
+  | 'save_as_new_branch'
+  | 'keep_local_draft';
 
 /**
  * Minimum viable record for localStorage cache (offline / demo path).
@@ -92,3 +157,4 @@ export type LocalAssignmentCacheRecord = Pick<
   | 'createdAt'
 > &
   Partial<CanonicalAssignmentRecord>;
+

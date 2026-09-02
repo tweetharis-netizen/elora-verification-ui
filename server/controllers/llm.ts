@@ -664,8 +664,8 @@ Call this function whenever the user completes a task, updates their score, or f
 
         const rawClassId = req.body?.classId || req.body?.class_id || req.body?.targetClassId || req.body?.contextMeta?.selectedClassId || null;
         const classId = (rawClassId && isValidUuid(rawClassId)) ? rawClassId : null;
-        const rawTeacherId = (req as any).user?.id || req.body?.teacherId || req.body?.teacher_id || 'teacher_1';
-        const teacherId = normalizeUserId(rawTeacherId) || 'teacher_1';
+        const rawTeacherId = (req as any).user?.id;
+        const teacherId = normalizeUserId(rawTeacherId);
 
         let parsedAssignment: any = null;
         let artifactHtml: string | null = null;

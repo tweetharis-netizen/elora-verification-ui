@@ -1697,8 +1697,12 @@ Return ONLY a valid JSON object with the following keys:
             rawClassId = null;
           }
           const classId = (rawClassId && isValidUuid(rawClassId)) ? rawClassId : null;
-          const rawTeacherId = authUser.id || req.body?.teacherId || req.body?.teacher_id || 'teacher_1';
-          const teacherId = normalizeUserId(rawTeacherId) || 'teacher_1';
+          const rawTeacherId = authUser.id || (req as any).user?.id;
+          const teacherId = normalizeUserId(rawTeacherId);
+          if (!teacherId) {
+            res.status(401).json({ error: 'Authentication required. Missing teacher ID.' });
+            return;
+          }
           
           const assignmentId = (parsedAssignment.id && isValidUuid(parsedAssignment.id)) ? parsedAssignment.id : randomUUID();
           

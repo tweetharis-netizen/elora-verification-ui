@@ -1,4 +1,5 @@
 import { callEloraCopilot } from '../lib/api/eloraCopilotClient';
+import { normalizeGeneratedQuestions } from '../utils/questionNormalizer';
 
 export interface GeneratedQuestion {
   id: string; // A unique identifier (e.g., crypto.randomUUID() or Date.now())
@@ -394,18 +395,7 @@ The JSON array must contain objects where each object strictly matches this JSON
       return getTopicAwareFallbackQuestions(topic, 4);
     }
     
-    // Ensure shape matching
-    return parsed.map((q: any, index: number) => ({
-      id: q?.id || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString() + index),
-      type: q?.type || 'multiple_choice',
-      questionText: q?.questionText || q?.question || 'Failed to parse question text.',
-      reasoning: q?.reasoning || '',
-      options: q?.options || ["Option 1", "Option 2"],
-      correctOptionIndex: typeof q?.correctOptionIndex === 'number' ? q.correctOptionIndex : (q?.correctAnswer && q?.options ? Math.max(0, q.options.indexOf(q.correctAnswer)) : 0),
-      hint: q?.hint || '',
-      rubricCriteria: q?.rubricCriteria || 'Failed to parse rubric criteria.',
-      rubric: q?.rubric,
-    }));
+    return normalizeGeneratedQuestions(parsed);
   } catch (error) {
     console.error('API Fetch or Parsing Failed in generateAssignmentQuestions:');
     console.error(error);

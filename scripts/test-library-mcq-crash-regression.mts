@@ -213,6 +213,40 @@ try {
   assert(false, `Crashed in open-ended student mode: ${e.message}`);
 }
 
+// ── Test 11: Stringified JSON Array in Options Prop ───────────────────────────
+console.log('\n📋 Test 11: Stringified JSON Array in Options Prop');
+try {
+  const html = renderToString(
+    React.createElement(LibraryMCQ, {
+      question: 'Which of the following is correct?',
+      options: '["Option One", "Option Two", "Option Three"]' as any,
+      onSelect: () => {},
+      isAuthoring: true,
+      role: 'teacher',
+    })
+  );
+  assert(html.includes('Option One') && html.includes('Option Two'), 'Successfully unpacked and rendered stringified JSON options array');
+} catch (e: any) {
+  assert(false, `Crashed with stringified JSON options array: ${e.message}`);
+}
+
+// ── Test 12: Empty & Whitespace-only Options Filtering ─────────────────────────
+console.log('\n📋 Test 12: Empty & Whitespace-only Options Filtering');
+try {
+  const html = renderToString(
+    React.createElement(LibraryMCQ, {
+      question: 'Testing empty options filtering',
+      options: ['Valid Option A', '', '   ', 'Valid Option B', null, undefined] as any,
+      onSelect: () => {},
+      isAuthoring: true,
+      role: 'teacher',
+    })
+  );
+  assert(html.includes('Valid Option A') && html.includes('Valid Option B'), 'Rendered valid options while safely filtering out blanks');
+} catch (e: any) {
+  assert(false, `Crashed filtering empty/whitespace options: ${e.message}`);
+}
+
 // ── SUMMARY ────────────────────────────────────────────────────────────────────
 console.log('\n────────────────────────────────────────────────────────────');
 console.log(`LibraryMCQ Crash Defense suite: ${passed} passed, ${failed} failed`);
@@ -223,3 +257,4 @@ if (failed > 0) {
 } else {
   process.exit(0);
 }
+

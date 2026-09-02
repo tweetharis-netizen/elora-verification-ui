@@ -1,5 +1,7 @@
-export function getDailyBriefing(role: 'teacher' | 'student' | 'parent', userName: string = 'Haris') {
-  const effectiveName = userName && userName.trim() ? userName.trim() : 'Haris';
+export function getDailyBriefing(role: 'teacher' | 'student' | 'parent', userName?: string) {
+  const cleanName = userName && userName.trim() ? userName.trim() : '';
+  const defaultRoleName = role === 'teacher' ? 'Teacher' : role === 'student' ? 'Student' : 'Parent';
+  const effectiveName = cleanName || defaultRoleName;
   const today = new Date().toLocaleDateString('en-SG', { weekday: 'long', month: 'short', day: 'numeric' });
   
   switch (role) {

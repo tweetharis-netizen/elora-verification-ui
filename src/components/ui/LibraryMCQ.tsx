@@ -116,19 +116,32 @@ export function safeExtractString(val: unknown): string {
   return '';
 }
 
-/** Safely normalizes raw options (array of strings/objects, key-value maps, etc.) into clean string[] */
+/** Safely normalizes raw options (array of strings/objects, key-value maps, stringified JSON arrays, etc.) into clean string[] */
 export function safeNormalizeOptions(rawOptions: unknown): string[] {
   if (!rawOptions) return [];
   if (Array.isArray(rawOptions)) {
     return rawOptions
       .map(safeExtractString)
-      .filter((opt) => opt !== undefined && opt !== null);
-  }
-  if (typeof rawOptions === 'object') {
-    return Object.values(rawOptions as Record<string, unknown>).map(safeExtractString);
+      .filter((opt) => typeof opt === 'string' && opt.trim().length > 0);
   }
   if (typeof rawOptions === 'string') {
-    return [rawOptions];
+    const trimmed = rawOptions.trim();
+    if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          return safeNormalizeOptions(parsed);
+        }
+      } catch {
+        // Fall back to treating as a standard single-string option
+      }
+    }
+    return trimmed.length > 0 ? [trimmed] : [];
+  }
+  if (typeof rawOptions === 'object') {
+    return Object.values(rawOptions as Record<string, unknown>)
+      .map(safeExtractString)
+      .filter((opt) => typeof opt === 'string' && opt.trim().length > 0);
   }
   return [];
 }

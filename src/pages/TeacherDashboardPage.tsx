@@ -73,6 +73,7 @@ import { DashboardSectionHeader } from '../components/ui/DashboardSectionHeader'
 import { RoadmapPreview } from '../components/ui/RoadmapPreview';
 import DashboardGreeting from '../components/DashboardGreeting';
 import { getDailyBriefing } from '../utils/dailyBriefing';
+import { getUserGreetingName } from '../utils/userGreeting';
 import { ClassSelector } from '../components/classroom/ClassSelector';
 import { getRoleSidebarTheme, type RoleSidebarTheme } from '../lib/roleTheme';
 import { supabase } from '../lib/supabase';
@@ -508,13 +509,12 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     const assignmentsPath = isDemo ? '/teacher/demo/assignments' : '/teacher/assignments';
     const canUseDashboardHashSections = !forcedClassroomMode && (props.activeTab === undefined || props.activeTab === 'dashboard' || props.activeTab === 'work');
     const currentRole: 'teacher' = 'teacher';
-    const fallbackName = isDemo ? 'Guest' : (currentUser?.preferredName ?? currentUser?.name ?? 'Teacher');
+    const fallbackName = isDemo ? 'Dr. Elizabeth' : (currentUser?.preferredName ?? currentUser?.name ?? 'Teacher');
 
     // ── Real data state ──
     const [teacherName, setTeacherName] = useState<string>(() => {
         if (isDemo) return "Dr. Elizabeth";
-        const settings = loadSettings(currentRole);
-        return settings.displayName || fallbackName;
+        return getUserGreetingName(currentUser, currentRole, fallbackName);
     });
 
     useEffect(() => {
@@ -523,21 +523,23 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
             return;
         }
 
-        const settings = loadSettings(currentRole);
-        setTeacherName(settings.displayName || fallbackName);
-    }, [currentRole, fallbackName, isDemo]);
+        setTeacherName(getUserGreetingName(currentUser, currentRole, fallbackName));
+    }, [currentRole, currentUser, fallbackName, isDemo]);
 
     React.useEffect(() => {
         const onSettings = (e: Event) => {
             const ev = e as CustomEvent;
             const detail = ev.detail as any;
-            if (detail && detail.role === 'teacher' && typeof detail.displayName === 'string') {
-                setTeacherName(detail.displayName || fallbackName);
+            if (detail && detail.role === 'teacher') {
+                const updated = typeof detail.displayName === 'string' && detail.displayName.trim()
+                    ? detail.displayName.trim()
+                    : getUserGreetingName(currentUser, currentRole, fallbackName);
+                setTeacherName(updated);
             }
         };
         window.addEventListener('elora-settings-updated', onSettings as EventListener);
         return () => window.removeEventListener('elora-settings-updated', onSettings as EventListener);
-    }, [fallbackName]);
+    }, [currentRole, currentUser, fallbackName]);
     const displayName = teacherName;
     const [stats, setStats] = useState<dataService.TeacherStat[]>([]);
     const [liveMetrics, setLiveMetrics] = useState<any>(null);

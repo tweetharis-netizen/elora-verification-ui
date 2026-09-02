@@ -147,15 +147,26 @@ export function extractQuestions(text: string): ParsedQuestion[] {
   try {
     const parsed = JSON.parse(jsonRaw);
     if (Array.isArray(parsed)) {
-      return parsed.map((q: any, idx: number) => ({
-        id: q.id || `q-stream-${idx}-${(q.questionText || '').slice(0, 8)}`,
-        questionText: q.questionText || q.question || 'Untitled Question',
-        type: q.type || 'multiple_choice',
-        options: Array.isArray(q.options) ? q.options : [],
-        correctAnswer: q.correctAnswer || q.answer || '',
-        reasoning: q.reasoning || '',
-        points: q.points || 10,
-      }));
+      return parsed.map((q: any, idx: number) => {
+        const id = q?.id ? String(q.id) : `q-stream-${idx}-${(q?.questionText ? String(q.questionText) : '').slice(0, 8)}`;
+        const questionText = q?.questionText || q?.question || q?.prompt || q?.text || 'Untitled Question';
+        const type = q?.type || 'multiple_choice';
+        const options = Array.isArray(q?.options)
+          ? q.options.map((opt: any) => (typeof opt === 'string' ? opt : opt?.text || opt?.value || String(opt || ''))).filter((o: string) => o.trim().length > 0)
+          : [];
+        const correctAnswer = typeof q?.correctAnswer === 'string' ? q.correctAnswer : (typeof q?.answer === 'string' ? q.answer : '');
+        const reasoning = typeof q?.reasoning === 'string' ? q.reasoning : (typeof q?.explanation === 'string' ? q.explanation : '');
+        const points = typeof q?.points === 'number' && Number.isFinite(q.points) ? q.points : 10;
+        return {
+          id,
+          questionText: typeof questionText === 'string' ? questionText : String(questionText),
+          type: type === 'open_ended' || type === 'short_answer' ? type : 'multiple_choice',
+          options,
+          correctAnswer,
+          reasoning,
+          points,
+        };
+      });
     }
   } catch (_err) {
     // Partial JSON during streaming; fail silently until full chunk arrives

@@ -299,6 +299,11 @@ export const CopilotInputBar: React.FC<{
         if (fileInputRef.current) fileInputRef.current.value = '';
         if (e.target) e.target.value = '';
 
+        if (onFileAttach) {
+            onFileAttach(file);
+            return;
+        }
+
         if (file.name.toLowerCase().endsWith('.pdf') || file.name.toLowerCase().endsWith('.txt')) {
             uploadDocument(file);
         } else {
@@ -341,7 +346,9 @@ export const CopilotInputBar: React.FC<{
 
             const file = e.dataTransfer?.files?.[0];
             if (file) {
-                if (file.name.toLowerCase().endsWith('.pdf') || file.name.toLowerCase().endsWith('.txt')) {
+                if (onFileAttach) {
+                    onFileAttach(file);
+                } else if (file.name.toLowerCase().endsWith('.pdf') || file.name.toLowerCase().endsWith('.txt')) {
                     uploadDocument(file);
                 } else {
                     setLocalError("Only PDF and TXT files are supported for indexing");
@@ -483,19 +490,20 @@ export const CopilotInputBar: React.FC<{
                         {files.map((file) => (
                             <div 
                                 key={file.id}
-                                className="group/file flex items-center gap-2 pl-2 pr-1 py-1 rounded-lg bg-slate-50 dark:bg-[var(--elora-surface-alt)] border border-slate-100 dark:border-[var(--elora-border-subtle)] hover:border-slate-200 dark:hover:border-[#14b8a6] transition-all shadow-sm"
+                                className="group/file flex items-center gap-2 pl-2 pr-1 py-1 rounded-lg bg-slate-50 dark:bg-[var(--elora-surface-alt)] border border-slate-100 dark:border-[var(--elora-border-subtle)] hover:border-slate-200 dark:hover:border-[#14b8a6] transition-all shadow-sm max-w-full min-w-0"
                             >
                                 {file.type === 'image' ? (
-                                    <ImageIcon size={14} className="text-slate-400 dark:text-[var(--elora-text-muted)]" />
+                                    <ImageIcon size={14} className="text-slate-400 dark:text-[var(--elora-text-muted)] shrink-0" />
                                 ) : (
-                                    <FileText size={14} className="text-slate-400 dark:text-[var(--elora-text-muted)]" />
+                                    <FileText size={14} className="text-slate-400 dark:text-[var(--elora-text-muted)] shrink-0" />
                                 )}
-                                <span className="text-[11px] font-bold text-slate-600 dark:text-[var(--elora-text-secondary)] max-w-[120px] truncate">
+                                <span className="text-[11px] font-bold text-slate-600 dark:text-[var(--elora-text-secondary)] max-w-[180px] min-w-0 truncate" title={file.name}>
                                     {file.name}
                                 </span>
                                 <button
+                                    type="button"
                                     onClick={() => onFileRemove?.(file.id)}
-                                    className="p-1 rounded-md text-slate-300 dark:text-[var(--elora-text-muted)] hover:text-slate-600 dark:hover:text-[var(--elora-text-strong)] hover:bg-slate-200/50 dark:hover:bg-[var(--elora-border-subtle)] transition-all"
+                                    className="p-1 rounded-md text-slate-300 dark:text-[var(--elora-text-muted)] hover:text-slate-600 dark:hover:text-[var(--elora-text-strong)] hover:bg-slate-200/50 dark:hover:bg-[var(--elora-border-subtle)] transition-all shrink-0"
                                 >
                                     <X size={12} strokeWidth={3} />
                                 </button>
@@ -531,7 +539,7 @@ export const CopilotInputBar: React.FC<{
                         )}
                     </div>
                     <div 
-                        className="absolute inset-0 pl-12 py-4 text-base font-medium whitespace-pre-wrap break-words w-full pr-24 pointer-events-none"
+                        className="absolute inset-0 pl-12 py-4 text-base font-medium whitespace-pre-wrap break-words w-full pr-36 pointer-events-none"
                         style={{ fontFamily: 'inherit', lineHeight: 'inherit' }}
                     >
                         {renderHighlights()}
@@ -576,7 +584,7 @@ export const CopilotInputBar: React.FC<{
                             }
                         }}
                         placeholder={dynamicPlaceholder}
-                        className="w-full bg-transparent pl-12 py-4 text-base font-medium outline-none pr-32 resize-none min-h-[56px] max-h-32 z-10 placeholder:text-slate-500 dark:placeholder:text-[var(--elora-text-secondary)]"
+                        className="w-full bg-transparent pl-12 py-4 text-base font-medium outline-none pr-36 resize-none min-h-[56px] max-h-32 z-10 placeholder:text-slate-500 dark:placeholder:text-[var(--elora-text-secondary)]"
                         rows={1}
                         style={{ 
                             color: hasMentions ? 'transparent' : 'var(--elora-text-strong, #1e293b)', 
@@ -734,7 +742,7 @@ export const CopilotInputBar: React.FC<{
                     ref={fileInputRef} 
                     onChange={handleFileChange} 
                     className="hidden" 
-                    accept=".pdf,.txt"
+                    accept=".pdf,.txt,.docx,.png,.jpg,.jpeg,.webp"
                 />
 
                 {hasMentions && microcopy && (

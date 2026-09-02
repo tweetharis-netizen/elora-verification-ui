@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { randomUUID } from 'crypto';
 import { db } from '../database.js';
 import { isValidUuid, normalizeUserId } from '../middleware/context.js';
+import { requireAuth, type AuthRequest } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -10,7 +11,7 @@ router.get('/', async (req, res) => {
     try {
         const { classId, role, studentId, userId } = req.query as { classId?: string; role?: string; studentId?: string; userId?: string };
         const userRole = role || (req as any).user?.role;
-        const effectiveUserId = userId || studentId || (req as any).user?.id || 'student_1';
+        const effectiveUserId = (req as any).user?.id || userId || studentId || 'student_1';
 
         if (userRole === 'student') {
             // STEP 2: Self-Healing Stream Engine for Students
@@ -64,7 +65,9 @@ router.get('/', async (req, res) => {
                 return {
                     ...row,
                     questions: parsedQuestions,
-                    rubric: parsedRubric
+                    rubric: parsedRubric,
+                    revision: Number(row.revision ?? 1),
+                    updatedAt: row.updated_at || row.created_at || new Date().toISOString()
                 };
             });
 
@@ -86,7 +89,9 @@ router.get('/', async (req, res) => {
             }
             return {
                 ...row,
-                questions: parsedQuestions
+                questions: parsedQuestions,
+                revision: Number(row.revision ?? 1),
+                updatedAt: row.updated_at || row.created_at || new Date().toISOString()
             };
         });
         res.status(200).json({ success: true, data: assignments });
@@ -117,7 +122,9 @@ router.get('/:id', async (req, res) => {
         
         const result = {
             ...assignment,
-            questions: parsedQuestions
+            questions: parsedQuestions,
+            revision: Number(assignment.revision ?? 1),
+            updatedAt: assignment.updated_at || assignment.created_at || new Date().toISOString()
         };
         
         res.status(200).json({ success: true, data: result });
@@ -128,26 +135,32 @@ router.get('/:id', async (req, res) => {
 });
 
 // POST / - Create a new assignment
-router.post('/', async (req, res) => {
+router.post('/', requireAuth, async (req: AuthRequest, res) => {
     console.log('[Assignment Gen] 1. Request received');
     try {
         const dueDate = req.body.dueDate || req.body.due_date || null;
-        const { teacher_id, teacherId, title, description, rubric, class_id, classId, targetClassId, classroomId, questions, reward_xp, rewardXp, reward_badge, rewardBadge, reward } = req.body;
-        const id = randomUUID();
-        const classIdToSave = class_id || classId || targetClassId || classroomId || req.body.class_id || req.body.classId || null;
+        const { title, description, rubric, class_id, classId, targetClassId, classroomId, questions, reward_xp, rewardXp, reward_badge, rewardBadge, reward, assignment_mode, assignmentMode, artifact_html, artifactHtml } = req.body;
+        const id = req.body.id || randomUUID();
+        const classIdToSave = class_id || classId || targetClassId || classroomId || null;
         const finalClassId = (classIdToSave && isValidUuid(classIdToSave)) ? classIdToSave : null;
-        const rawTeacherId = teacher_id || teacherId || (req as any).user?.id;
-        const finalTeacherId = normalizeUserId(rawTeacherId);
-        if (!finalTeacherId) {
-            return res.status(401).json({ error: 'Authentication required. Missing teacher ID.' });
+
+        // AUTHORIZATION SOURCE OF TRUTH:
+        // Teacher ID is derived strictly from the authenticated server identity (req.user).
+        // Any teacher_id or teacherId supplied in request body / params is ignored.
+        const authenticatedUserId = req.user?.id;
+        if (!authenticatedUserId) {
+            return res.status(401).json({ success: false, error: 'Authentication required. Missing teacher ID.' });
         }
+        const finalTeacherId = normalizeUserId(authenticatedUserId);
         const finalTitle = title || 'Untitled Assignment';
         const finalDueDate = dueDate || new Date(Date.now() + 86400000).toISOString();
+        const finalMode = assignment_mode || assignmentMode || 'standard';
+        const finalArtifact = artifact_html || artifactHtml || null;
         
         const finalRewardXp = reward_xp ?? rewardXp ?? (reward && typeof reward.xp === 'number' ? reward.xp : 100);
         const finalRewardBadge = reward_badge ?? rewardBadge ?? (reward && typeof reward.badge === 'string' ? reward.badge : 'Scholar');
         
-        console.log('[Assignment Gen] 2. LLM response received');
+        console.log('[Assignment Gen] 2. Parsing questions payload');
         let parsedQuestions = questions;
         if (typeof questions === 'string') {
             try {
@@ -179,14 +192,20 @@ router.post('/', async (req, res) => {
         }
         
         await db.run(
-            `INSERT INTO assignments (id, teacher_id, title, description, rubric, due_date, class_id, questions, reward_xp, reward_badge, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'published')`,
-            id, finalTeacherId, finalTitle, description, rubric, finalDueDate, finalClassId, typeof parsedQuestions === 'string' ? parsedQuestions : JSON.stringify(parsedQuestions || []), finalRewardXp, finalRewardBadge
+            `INSERT INTO assignments (id, teacher_id, title, description, rubric, due_date, class_id, questions, reward_xp, reward_badge, status, assignment_mode, artifact_html, revision, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'published', ?, ?, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+            id, finalTeacherId, finalTitle, description, rubric, finalDueDate, finalClassId, typeof parsedQuestions === 'string' ? parsedQuestions : JSON.stringify(parsedQuestions || []), finalRewardXp, finalRewardBadge, finalMode, finalArtifact
         );
 
         console.log('[Assignment Gen] 4. DB Insert successful');
         
         const newAssignment = await db.get(`SELECT * FROM assignments WHERE id = ?`, id);
-        res.status(201).json({ success: true, data: newAssignment });
+        const result = {
+            ...newAssignment,
+            questions: parsedQuestions,
+            revision: 1,
+            updatedAt: newAssignment?.updated_at || newAssignment?.created_at || new Date().toISOString()
+        };
+        res.status(201).json({ success: true, data: result, revision: 1 });
     } catch (error: any) {
         console.error('[Assignment Gen FATAL ERROR]:', error);
         console.error('[Assignment Generation/Insert Error]:', error);
@@ -195,34 +214,213 @@ router.post('/', async (req, res) => {
     }
 });
 
-// PUT /:id - Update an existing assignment
-router.put('/:id', async (req, res) => {
+// PUT /:id - Update an existing assignment with optimistic concurrency control
+router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
     try {
         const { id } = req.params;
-        const { teacher_id, title, description, rubric, due_date } = req.body;
-        
-        await db.run(
-            `UPDATE assignments SET teacher_id = ?, title = ?, description = ?, rubric = ?, due_date = ? WHERE id = ?`,
-            teacher_id, title, description, rubric, due_date, id
-        );
-        
-        const updatedAssignment = await db.get(`SELECT * FROM assignments WHERE id = ?`, id);
-        if (!updatedAssignment) {
+        const {
+            title,
+            description,
+            rubric,
+            due_date,
+            dueDate,
+            questions,
+            artifact_html,
+            artifactHtml,
+            assignment_mode,
+            assignmentMode,
+            expectedRevision,
+            expected_revision,
+        } = req.body;
+
+        // AUTHORIZATION SOURCE OF TRUTH:
+        // Teacher ID is derived strictly from the authenticated server identity (req.user).
+        // Any teacher_id or teacherId supplied in request body / params is ignored.
+        const authenticatedUserId = req.user?.id;
+        if (!authenticatedUserId) {
+            return res.status(401).json({ success: false, error: 'Authentication required. Missing teacher ID.' });
+        }
+        const finalTeacherId = normalizeUserId(authenticatedUserId);
+
+        const effectiveDueDate = due_date || dueDate;
+        const effectiveArtifactHtml = artifact_html ?? artifactHtml;
+        const effectiveAssignmentMode = assignment_mode || assignmentMode;
+        const reqRevision = expectedRevision !== undefined ? expectedRevision : expected_revision;
+
+        // 1. Enforce expectedRevision requirement (No public force bypass allowed)
+        if (
+            reqRevision === undefined ||
+            reqRevision === null ||
+            typeof Number(reqRevision) !== 'number' ||
+            isNaN(Number(reqRevision)) ||
+            Number(reqRevision) < 1
+        ) {
+            return res.status(400).json({
+                success: false,
+                error: 'BAD_REQUEST',
+                message: 'expectedRevision is required for optimistic concurrency control.'
+            });
+        }
+        const clientRevision = Number(reqRevision);
+
+        // 2. Pre-check assignment existence & teacher authorization
+        const existing = await db.get(`SELECT id, revision, updated_at, created_at, teacher_id, title FROM assignments WHERE id = ?`, id);
+        if (!existing) {
             return res.status(404).json({ success: false, error: 'Assignment not found' });
         }
-        
-        res.status(200).json({ success: true, data: updatedAssignment });
+
+        if (existing.teacher_id && existing.teacher_id !== finalTeacherId) {
+            return res.status(403).json({
+                success: false,
+                error: 'FORBIDDEN',
+                message: 'Forbidden: You do not have permission to modify another teacher\'s assignment.'
+            });
+        }
+
+        const currentServerRevision = Number(existing.revision ?? 1);
+
+        // Pre-check revision conflict (early rejection optimization before DB lock)
+        if (clientRevision !== currentServerRevision) {
+            return res.status(409).json({
+                success: false,
+                error: 'CONFLICT',
+                message: `Assignment update conflict: client expected revision ${clientRevision}, but current server revision is ${currentServerRevision}.`,
+                conflict: {
+                    id,
+                    clientRevision,
+                    currentServerRevision,
+                    currentServerUpdatedAt: existing.updated_at || existing.created_at || new Date().toISOString()
+                }
+            });
+        }
+
+        // 3. Format questions & rubric JSON
+        let formattedQuestions: string | null = null;
+        if (questions !== undefined) {
+            formattedQuestions = typeof questions === 'string' ? questions : JSON.stringify(questions);
+        }
+
+        let formattedRubric: string | null = null;
+        if (rubric !== undefined) {
+            formattedRubric = typeof rubric === 'object' ? JSON.stringify(rubric) : rubric;
+        }
+
+        // 4. Atomic conditional update at query level:
+        // Database update itself is the sole concurrency authority.
+        const updateResult = await db.run(`
+            UPDATE assignments
+            SET title = COALESCE(?, title),
+                description = COALESCE(?, description),
+                rubric = COALESCE(?, rubric),
+                due_date = COALESCE(?, due_date),
+                questions = COALESCE(?, questions),
+                artifact_html = COALESCE(?, artifact_html),
+                assignment_mode = COALESCE(?, assignment_mode),
+                revision = COALESCE(revision, 1) + 1,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = ? AND teacher_id = ? AND (revision = ? OR (revision IS NULL AND ? = 1))
+        `,
+            title !== undefined ? title : null,
+            description !== undefined ? description : null,
+            formattedRubric,
+            effectiveDueDate || null,
+            formattedQuestions,
+            effectiveArtifactHtml !== undefined ? effectiveArtifactHtml : null,
+            effectiveAssignmentMode || null,
+            id,
+            finalTeacherId,
+            clientRevision,
+            clientRevision
+        );
+
+        // 5. Verify affected-row semantics: If changes === 0, race condition or auth error occurred
+        if (!updateResult || (typeof updateResult.changes === 'number' && updateResult.changes === 0)) {
+            const refreshed = await db.get(`SELECT id, teacher_id, revision, updated_at, created_at FROM assignments WHERE id = ?`, id);
+            if (!refreshed) {
+                return res.status(404).json({ success: false, error: 'Assignment not found' });
+            }
+            if (refreshed.teacher_id && refreshed.teacher_id !== finalTeacherId) {
+                return res.status(403).json({
+                    success: false,
+                    error: 'FORBIDDEN',
+                    message: 'Forbidden: You do not have permission to modify another teacher\'s assignment.'
+                });
+            }
+            const latestRev = Number(refreshed.revision ?? (currentServerRevision + 1));
+            return res.status(409).json({
+                success: false,
+                error: 'CONFLICT',
+                message: `Assignment update conflict: concurrency collision. Server revision is now ${latestRev}.`,
+                conflict: {
+                    id,
+                    clientRevision,
+                    currentServerRevision: latestRev,
+                    currentServerUpdatedAt: refreshed.updated_at || refreshed.created_at || new Date().toISOString()
+                }
+            });
+        }
+
+        const updatedAssignment = await db.get(`SELECT * FROM assignments WHERE id = ?`, id);
+        let parsedQuestions = [];
+        try {
+            if (updatedAssignment?.questions) {
+                parsedQuestions = typeof updatedAssignment.questions === 'string' ? JSON.parse(updatedAssignment.questions) : updatedAssignment.questions;
+            }
+        } catch {
+            parsedQuestions = [];
+        }
+
+        const resultData = {
+            ...updatedAssignment,
+            questions: parsedQuestions,
+            revision: Number(updatedAssignment?.revision ?? (currentServerRevision + 1)),
+            updatedAt: updatedAssignment?.updated_at || new Date().toISOString(),
+        };
+
+        res.status(200).json({
+            success: true,
+            data: resultData,
+            revision: resultData.revision
+        });
     } catch (error: any) {
         console.error('[DB] Error updating assignment:', error);
         res.status(500).json({ success: false, error: 'Internal server error updating assignment' });
     }
 });
 
-// DELETE /:id - Delete an assignment by ID
-router.delete('/:id', async (req, res) => {
+
+// DELETE /:id - Delete an assignment by ID (strictly enforces ownership)
+router.delete('/:id', requireAuth, async (req: AuthRequest, res) => {
     try {
         const { id } = req.params;
-        await db.run(`DELETE FROM assignments WHERE id = ?`, id);
+        const authenticatedUserId = req.user?.id;
+        if (!authenticatedUserId) {
+            return res.status(401).json({ success: false, error: 'Authentication required. Missing teacher ID.' });
+        }
+        const finalTeacherId = normalizeUserId(authenticatedUserId);
+
+        const existing = await db.get(`SELECT id, teacher_id FROM assignments WHERE id = ?`, id);
+        if (!existing) {
+            return res.status(404).json({ success: false, error: 'Assignment not found' });
+        }
+
+        if (existing.teacher_id && existing.teacher_id !== finalTeacherId) {
+            return res.status(403).json({
+                success: false,
+                error: 'FORBIDDEN',
+                message: 'Forbidden: You do not have permission to delete another teacher\'s assignment.'
+            });
+        }
+
+        const deleteResult = await db.run(`DELETE FROM assignments WHERE id = ? AND teacher_id = ?`, id, finalTeacherId);
+        if (deleteResult && typeof deleteResult.changes === 'number' && deleteResult.changes === 0) {
+            return res.status(403).json({
+                success: false,
+                error: 'FORBIDDEN',
+                message: 'Forbidden: You do not have permission to delete another teacher\'s assignment.'
+            });
+        }
+
         res.status(200).json({ success: true, message: 'Assignment deleted successfully' });
     } catch (error: any) {
         console.error('[DB] Error deleting assignment:', error);
@@ -231,3 +429,4 @@ router.delete('/:id', async (req, res) => {
 });
 
 export default router;
+

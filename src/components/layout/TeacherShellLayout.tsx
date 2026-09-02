@@ -90,6 +90,8 @@ export default function TeacherShellLayout() {
   const [isSignOutOpen, setIsSignOutOpen] = useState(false);
   const { theme } = useEloraTheme();
   const isTeacherCopilotFullMode = pathname.includes('/copilot');
+  const isTeacherStudioMode = pathname.includes('/studio');
+  const isFullHeightPage = isTeacherCopilotFullMode || isTeacherStudioMode;
   const isDemoMode = pathname.includes('/demo');
   const { showToast } = useToast();
 
@@ -316,7 +318,7 @@ export default function TeacherShellLayout() {
 
       {useMemo(() => (
         <main
-          className={`flex-1 flex min-h-0 flex-col overflow-hidden ${isTeacherCopilotFullMode ? 'h-screen' : 'min-h-screen'}`}
+          className={`flex-1 flex min-h-0 flex-col overflow-hidden ${isFullHeightPage ? 'h-screen' : 'min-h-screen'}`}
           style={{ backgroundColor: theme.appBgMuted }}
         >
           <DashboardHeader
@@ -326,11 +328,11 @@ export default function TeacherShellLayout() {
             avatarInitials={initials || 'T'}
             onMobileMenuToggle={() => setIsMobileMenuOpen(true)}
           />
-          <div className={`flex-1 min-h-0 overflow-y-auto transition-opacity duration-300 ease-out motion-safe:animate-in motion-safe:fade-in ${isTeacherCopilotFullMode ? 'overflow-hidden' : ''}`}>
+          <div className={`flex-1 min-h-0 overflow-y-auto transition-opacity duration-300 ease-out motion-safe:animate-in motion-safe:fade-in ${isFullHeightPage ? 'overflow-hidden' : ''}`}>
             <Outlet />
           </div>
         </main>
-      ), [isTeacherCopilotFullMode, theme.appBgMuted, displayName, initials, setIsMobileMenuOpen])}
+      ), [isFullHeightPage, theme.appBgMuted, displayName, initials, setIsMobileMenuOpen])}
 
       <SignOutModal isOpen={isSignOutOpen} onClose={() => setIsSignOutOpen(false)} />
       

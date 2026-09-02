@@ -16,14 +16,15 @@ interface DashboardGreetingProps {
  * or role-aware briefing titles with consistent bold typography.
  */
 const DashboardGreeting: React.FC<DashboardGreetingProps> = ({ 
-    displayName = 'Haris', 
+    displayName, 
     title,
     subtext, 
     textColor = 'text-white',
     className = "",
     subtextClass = "opacity-90"
 }) => {
-    const greeting = title || `${buildUnifiedGreeting(displayName)}!`;
+    const cleanName = displayName?.trim();
+    const greeting = title || `${buildUnifiedGreeting(cleanName)}!`;
     
     return (
         <div className={`flex flex-col gap-1 ${className}`}>

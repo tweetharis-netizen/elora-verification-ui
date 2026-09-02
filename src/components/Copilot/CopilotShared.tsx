@@ -1016,8 +1016,8 @@ export const CopilotLayout: React.FC<{
                 </aside>}
 
                 {/* --- Main Content Area --- */}
-                <div className="flex-1 flex justify-center bg-[#F8FAFC] dark:bg-[var(--elora-chat-canvas)] min-h-0 relative overflow-hidden transition-colors duration-500">
-                    <div className={`flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden w-full ${contentMaxWidth || ''}`}>
+                <div className="flex-1 flex justify-center bg-[#F8FAFC] dark:bg-[var(--elora-chat-canvas)] min-w-0 min-h-0 w-full max-w-full relative overflow-hidden transition-colors duration-500">
+                    <div className={`flex-1 flex flex-col md:flex-row min-w-0 min-h-0 overflow-hidden w-full max-w-full ${contentMaxWidth || ''}`}>
                         {/* Left Column (Context Sidebar - "Library") */}
                         {!hideContextSidebar && (
                             <div className={sidebarClassName || "hidden md:flex w-[300px] sidebar-editorial flex-col shrink-0 overflow-hidden"}>

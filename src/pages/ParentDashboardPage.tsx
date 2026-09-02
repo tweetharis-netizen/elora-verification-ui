@@ -60,6 +60,7 @@ import { SignOutModal } from '../components/auth/SignOutModal';
 import { AssignmentRow } from '../components/assignments/AssignmentRow';
 import DashboardGreeting from '../components/DashboardGreeting';
 import { getDailyBriefing } from '../utils/dailyBriefing';
+import { getUserGreetingName } from '../utils/userGreeting';
 import { Link } from 'react-router-dom';
 import { SectionSkeleton, SectionEmpty, SectionError } from '../components/ui/SectionStates';
 import { DashboardTour } from '../components/DashboardTour';
@@ -682,34 +683,35 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
 
     const { currentUser, login, logout } = useAuth();
     const currentRole: 'parent' = 'parent';
-    const fallbackName = isDemo ? 'Guest' : (currentUser?.preferredName ?? currentUser?.name ?? 'Parent');
+    const fallbackName = isDemo ? 'Mr. Lee' : (currentUser?.preferredName ?? currentUser?.name ?? 'Parent');
     const [parentName, setParentName] = useState<string>(() => {
-        if (isDemo) return 'Shaik Haris';
-        const settings = loadSettings(currentRole);
-        return settings.displayName || fallbackName;
+        if (isDemo) return 'Mr. Lee';
+        return getUserGreetingName(currentUser, currentRole, fallbackName);
     });
     const parentId = currentUser?.role === 'parent' ? currentUser.id : 'parent_1';
 
     React.useEffect(() => {
         if (isDemo) {
-            setParentName('Shaik Haris');
+            setParentName('Mr. Lee');
             return;
         }
 
-        const settings = loadSettings(currentRole);
-        setParentName(settings.displayName || fallbackName);
-    }, [currentRole, fallbackName, isDemo]);
+        setParentName(getUserGreetingName(currentUser, currentRole, fallbackName));
+    }, [currentRole, currentUser, fallbackName, isDemo]);
 
     React.useEffect(() => {
         const onSettings = (event: Event) => {
             const detail = (event as CustomEvent).detail as { role?: string; displayName?: string } | undefined;
             if (!detail || detail.role !== currentRole) return;
-            setParentName(detail.displayName || fallbackName);
+            const updated = typeof detail.displayName === 'string' && detail.displayName.trim()
+                ? detail.displayName.trim()
+                : getUserGreetingName(currentUser, currentRole, fallbackName);
+            setParentName(updated);
         };
 
         window.addEventListener('elora-settings-updated', onSettings as EventListener);
         return () => window.removeEventListener('elora-settings-updated', onSettings as EventListener);
-    }, [currentRole, fallbackName]);
+    }, [currentRole, currentUser, fallbackName]);
 
     React.useEffect(() => {
         const hash = location.hash.replace('#', '').toLowerCase();

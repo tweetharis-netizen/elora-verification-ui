@@ -1974,6 +1974,22 @@ export const getPrismQuests = async (): Promise<PrismQuest[]> => {
     });
 };
 
+import {
+  AssignmentVersionConflict,
+  AssignmentUpdateResult,
+  UpdateTeacherAssignmentPayload,
+} from '../types/assignmentTypes';
+import { assignmentSyncService } from './assignmentSyncService';
+
+export class AssignmentConflictError extends Error {
+  readonly conflict: AssignmentVersionConflict;
+  constructor(message: string, conflict: AssignmentVersionConflict) {
+    super(message);
+    this.name = 'AssignmentConflictError';
+    this.conflict = conflict;
+  }
+}
+
 export const createAssignment = async (assignmentPayload: any): Promise<any> => {
     const selectedClassId = assignmentPayload.class_id || assignmentPayload.classId || assignmentPayload.targetClassId || assignmentPayload.classroomId || null;
     const payload = {
@@ -1994,16 +2010,35 @@ export const createAssignment = async (assignmentPayload: any): Promise<any> => 
         const msg = errJson.details || errJson.error || 'Failed to create assignment';
         throw new Error(msg);
     }
-    return res.json();
+    const json = await res.json();
+    const created = json.data || json;
+    const revision = Number(created?.revision ?? 1);
+    if (created?.id) {
+        assignmentSyncService.broadcastAssignmentSaved(created.id, revision);
+    }
+    return json;
 };
 
-// BACKEND PRECEDENCE RULE (Phase 7.1 Fix #5):
-//   getStudentAssignments() always writes the backend response to
-//   localStorage.elora_assignments on success. This ensures backend data
-//   overwrites any stale offline-created records (from AssignmentCreateWizard)
-//   on the next successful fetch. Do NOT remove that localStorage.setItem call.
+// ── OPTIMISTIC CONCURRENCY CONTROL ARCHITECTURE ──────────────────────────────
+// Assignment Creation:
+//   Assignments start with revision 1 on initial creation (POST /api/assignments).
+//
+// Assignment Modification (Optimistic Concurrency Control):
+//   Updates (PUT /api/assignments/:id) include expectedRevision.
+//   The database atomically increments revision = COALESCE(revision, 1) + 1
+//   matching WHERE id = ? AND revision = ?.
+//   If a concurrent edit updated the record, HTTP 409 Conflict is returned
+//   with structured details (clientRevision vs currentServerRevision).
+//   The client catches AssignmentConflictError and offers reload / fork / overwrite options.
+//
+// Multi-Tab Coordination:
+//   assignmentSyncService broadcasts new revisions via BroadcastChannel and storage events
+//   to immediately alert other open tabs before uncommitted overwrites occur.
 
-export const updateAssignment = async (id: string, payload: any): Promise<any> => {
+export const updateAssignment = async (
+    id: string,
+    payload: UpdateTeacherAssignmentPayload
+): Promise<AssignmentUpdateResult> => {
     const res = await fetch(`${API_BASE}/assignments/${id}`, {
         method: 'PUT',
         headers: {
@@ -2012,8 +2047,46 @@ export const updateAssignment = async (id: string, payload: any): Promise<any> =
         },
         body: JSON.stringify(payload)
     });
-    if (!res.ok) throw new Error('Failed to update assignment');
-    return res.json();
+
+    if (res.status === 409) {
+        const errJson = await res.json().catch(() => ({}));
+        const conflictData: AssignmentVersionConflict = errJson.conflict || {
+            id,
+            clientRevision: payload.expectedRevision ?? payload.expected_revision ?? 1,
+            currentServerRevision: (payload.expectedRevision ?? payload.expected_revision ?? 1) + 1,
+            currentServerUpdatedAt: new Date().toISOString()
+        };
+        const errorMsg = errJson.message || `Assignment update conflict: client revision ${conflictData.clientRevision} is stale (server is on revision ${conflictData.currentServerRevision}).`;
+        throw new AssignmentConflictError(errorMsg, conflictData);
+    }
+
+    if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || errJson.details || 'Failed to update assignment');
+    }
+
+    const json = await res.json();
+    const updated = json.data || json;
+    const newRevision = Number(updated?.revision ?? json.revision ?? 1);
+    assignmentSyncService.broadcastAssignmentSaved(id, newRevision);
+
+    return {
+        success: true,
+        data: updated,
+        revision: newRevision
+    };
+};
+
+export const getAssignmentById = async (id: string): Promise<any> => {
+    const res = await fetch(`${API_BASE}/assignments/${id}`, {
+        headers: authHeaders()
+    });
+    if (!res.ok) {
+        if (res.status === 404) throw new Error('Assignment not found');
+        throw new Error('Failed to fetch assignment details');
+    }
+    const json = await res.json();
+    return json.data || json;
 };
 
 export const deleteAssignment = async (id: string): Promise<any> => {
@@ -2024,6 +2097,7 @@ export const deleteAssignment = async (id: string): Promise<any> => {
     if (!res.ok) throw new Error('Failed to delete assignment');
     return res.json();
 };
+
 
 export const getAssignments = async (role: string, targetId?: string): Promise<any[]> => {
     try {
@@ -2051,6 +2125,7 @@ export const getAssignments = async (role: string, targetId?: string): Promise<a
         return [];
     }
 };
+
 
 /**
  * Fetch assignments linked to a specific class from the real database.

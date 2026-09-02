@@ -66,6 +66,8 @@ export interface Assignment {
     dueDate: string;
     isPublished: boolean;
     createdAt: string;
+    updatedAt?: string;
+    revision?: number;
     status?: string;
     statusLabel?: string;
     count?: string;
@@ -80,6 +82,7 @@ export interface Assignment {
     assignmentMode?: 'standard' | 'hybrid' | 'gamified' | 'questions';
     artifactHtml?: string | null;
 }
+
 
 export interface Enrollment {
     id: string;

@@ -62,6 +62,7 @@ import {
 import MotivationBanner from '../components/MotivationBanner';
 import DashboardGreeting from '../components/DashboardGreeting';
 import { getDailyBriefing } from '../utils/dailyBriefing';
+import { getUserGreetingName } from '../utils/userGreeting';
 import { useAuth } from '../auth/AuthContext';
 import * as dataService from '../services/dataService';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
@@ -353,11 +354,10 @@ export default function StudentDashboardPage({
     const INITIAL_VISIBLE_COUNT = 3;
 
     const currentRole: 'student' = 'student';
-    const fallbackName = isDemo ? 'Guest' : (currentUser?.preferredName ?? currentUser?.name ?? 'Student');
+    const fallbackName = isDemo ? 'Jordan' : (currentUser?.preferredName ?? currentUser?.name ?? 'Student');
     const [displayName, setDisplayName] = useState<string>(() => {
         if (isDemo) return 'Jordan';
-        const settings = loadSettings(currentRole);
-        return settings.displayName || fallbackName;
+        return getUserGreetingName(currentUser, currentRole, fallbackName);
     });
 
     useEffect(() => {
@@ -366,20 +366,22 @@ export default function StudentDashboardPage({
             return;
         }
 
-        const settings = loadSettings(currentRole);
-        setDisplayName(settings.displayName || fallbackName);
-    }, [currentRole, fallbackName, isDemo]);
+        setDisplayName(getUserGreetingName(currentUser, currentRole, fallbackName));
+    }, [currentRole, currentUser, fallbackName, isDemo]);
 
     useEffect(() => {
         const onSettings = (event: Event) => {
             const detail = (event as CustomEvent).detail as { role?: string; displayName?: string } | undefined;
             if (!detail || detail.role !== currentRole) return;
-            setDisplayName(detail.displayName || fallbackName);
+            const updated = typeof detail.displayName === 'string' && detail.displayName.trim()
+                ? detail.displayName.trim()
+                : getUserGreetingName(currentUser, currentRole, fallbackName);
+            setDisplayName(updated);
         };
 
         window.addEventListener('elora-settings-updated', onSettings as EventListener);
         return () => window.removeEventListener('elora-settings-updated', onSettings as EventListener);
-    }, [currentRole, fallbackName]);
+    }, [currentRole, currentUser, fallbackName]);
 
     // ── Student Copilot Handlers ──
     const getStudentAssignmentsList = () => {

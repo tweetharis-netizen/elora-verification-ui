@@ -1,17 +1,24 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AssignmentCanvas } from '../components/assignments/AssignmentCanvas';
 import { generateAssignmentQuestions, getTopicAwareFallbackQuestions, type GeneratedQuestion } from '../services/assignmentGenerator';
-import { createAssignment } from '../services/dataService';
+import { normalizeGeneratedQuestions } from '../utils/questionNormalizer';
+import { createAssignment, updateAssignment, getAssignmentById, AssignmentConflictError } from '../services/dataService';
 import { askElora } from '../services/askElora';
 import { getAuthoritativeTimeContext } from '../lib/timeContext';
 import { ArtifactContext, useArtifactState } from '../components/Copilot/CopilotShared';
 import { parseStudioStreamChunk } from '../lib/llm/studioStreamParser';
-import type { AssignmentMode } from '../types/assignmentTypes';
+import type { AssignmentMode, AssignmentVersionConflict } from '../types/assignmentTypes';
+import type { AssignmentEditProposal } from '../services/copilotAssignmentTypes';
+import { assignmentDraftService } from '../services/assignmentDraftService';
+import { assignmentSyncService } from '../services/assignmentSyncService';
+import { safeStorage } from '../utils/safeStorage';
+import { useAuth } from '../auth/AuthContext';
 
 import { useDemoMode } from '../hooks/useDemoMode';
-import { Sparkles, CheckCircle, Loader2 } from 'lucide-react';
+import { Sparkles, CheckCircle, Loader2, AlertTriangle, RefreshCw, GitFork, X } from 'lucide-react';
 import toast from 'react-hot-toast';
+
 
 import { validateGamifiedArtifact, buildArtifactRepairPrompt, type GamifiedArtifactValidationContext } from '../lib/llm/gamifiedArtifactQuality';
 import { extractArtifact } from '../lib/llm/studioStreamParser';
@@ -51,6 +58,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     const location = useLocation();
     const navigate = useNavigate();
     const isDemo = useDemoMode();
+    const { currentUser } = useAuth();
 
     const [searchParams] = useSearchParams();
 
@@ -80,23 +88,25 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     let resolvedClassId = urlClassId || classIdParam || 'general';
 
     try {
-        const rawClasses = localStorage.getItem('elora_classes');
+        const rawClasses = safeStorage.getItem('elora_classes');
         if (rawClasses) {
             const classes = JSON.parse(rawClasses);
-            const matchedClass = classes.find((c: any) => 
-                (urlClassId && c.id === urlClassId) || 
-                (targetClass && c.name.toLowerCase() === targetClass.toLowerCase()) ||
-                (classIdParam && c.id === classIdParam) || 
-                (classIdParam && c.name.toLowerCase() === classIdParam.toLowerCase())
-            );
-            if (matchedClass) {
-                resolvedClassName = matchedClass.name;
-                resolvedSubjectName = matchedClass.subject || 'General Subject';
-                resolvedClassId = matchedClass.id;
+            if (Array.isArray(classes)) {
+                const matchedClass = classes.find((c: any) => 
+                    (urlClassId && c.id === urlClassId) || 
+                    (targetClass && typeof c.name === 'string' && c.name.toLowerCase() === targetClass.toLowerCase()) ||
+                    (classIdParam && c.id === classIdParam) || 
+                    (classIdParam && typeof c.name === 'string' && c.name.toLowerCase() === classIdParam.toLowerCase())
+                );
+                if (matchedClass) {
+                    resolvedClassName = matchedClass.name;
+                    resolvedSubjectName = matchedClass.subject || 'General Subject';
+                    resolvedClassId = matchedClass.id;
+                }
             }
         }
     } catch (e) {
-        console.error('Failed to parse elora_classes from localStorage', e);
+        console.warn('Failed to parse elora_classes from localStorage', e);
     }
 
     const safeIntent = topic;
@@ -107,21 +117,129 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     const [isGenerating, setIsGenerating] = useState(Boolean(topic) && (!generatedQuestions || generatedQuestions.length === 0));
     const [isPublishing, setIsPublishing] = useState(false);
     
+    // OCC and multi-tab state
+    const [activeAssignmentId, setActiveAssignmentId] = useState<string | null>(null);
+    const [baseRevision, setBaseRevision] = useState<number>(1);
+    const [conflictNotice, setConflictNotice] = useState<AssignmentVersionConflict | null>(null);
+    const [staleTabWarning, setStaleTabWarning] = useState<{ revision: number } | null>(null);
+    const [showOverwriteConfirm, setShowOverwriteConfirm] = useState(false);
+    const [isFetchingServerState, setIsFetchingServerState] = useState(false);
+    const [pendingCopilotProposal, setPendingCopilotProposal] = useState<AssignmentEditProposal | null>(null);
+
     const [showPublishModal, setShowPublishModal] = useState(false);
+
     const [publishSuccess, setPublishSuccess] = useState(false);
     const [publishData, setPublishData] = useState<{questions: GeneratedQuestion[], title: string, description: string} | null>(null);
 
     const [autoRetryCount, setAutoRetryCount] = useState(0);
     const [isSelfHealing, setIsSelfHealing] = useState(false);
 
+    // Concurrency locking & cancellation refs
+    const isPublishingLockRef = useRef(false);
     const hasAutoGenerated = React.useRef(false);
+    const activeAbortControllerRef = useRef<AbortController | null>(null);
+    const generationSessionIdRef = useRef(0);
+    const initialDraftCheckedRef = useRef(false);
 
+    // Unmount cleanup: cancel any active generation immediately
+    useEffect(() => {
+        return () => {
+            if (activeAbortControllerRef.current) {
+                activeAbortControllerRef.current.abort();
+                activeAbortControllerRef.current = null;
+            }
+        };
+    }, []);
+
+    // ── MULTI-TAB SYNCHRONIZATION ───────────────────────────────────────────
+    useEffect(() => {
+        const unsubscribe = assignmentSyncService.subscribe((event) => {
+            if (activeAssignmentId && event.id === activeAssignmentId && event.revision > baseRevision) {
+                setStaleTabWarning({ revision: event.revision });
+            }
+        });
+        return unsubscribe;
+    }, [activeAssignmentId, baseRevision]);
+
+    // ── UNSAVED DRAFT RECOVERY ON MOUNT ─────────────────────────────────────
+    useEffect(() => {
+        if (initialDraftCheckedRef.current) return;
+        initialDraftCheckedRef.current = true;
+
+        if (!generatedQuestions || generatedQuestions.length === 0) {
+            const savedDraft = assignmentDraftService.loadDraft({
+                userId: currentUser?.id,
+                classId: resolvedClassId,
+                topic: safeIntent,
+            });
+
+            if (savedDraft) {
+                if (savedDraft.assignmentId) {
+                    setActiveAssignmentId(savedDraft.assignmentId);
+                }
+                if (typeof savedDraft.baseRevision === 'number') {
+                    setBaseRevision(savedDraft.baseRevision);
+                }
+                if (Array.isArray(savedDraft.questions) && savedDraft.questions.length > 0) {
+                    setQuestions(savedDraft.questions);
+                    hasAutoGenerated.current = true;
+                    setIsGenerating(false);
+                }
+                if (savedDraft.artifactHtml && savedDraft.artifactHtml.trim().length > 0) {
+                    artifactStateRef.current.setActiveArtifact(savedDraft.artifactHtml);
+                    hasAutoGenerated.current = true;
+                    setIsGenerating(false);
+                }
+                toast.success('Restored unsaved assignment draft ✨');
+            }
+        }
+    }, [currentUser?.id, resolvedClassId, safeIntent, generatedQuestions]);
+
+    // ── DEBOUNCED LOCAL DRAFT PERSISTENCE ───────────────────────────────────
+    useEffect(() => {
+        if (isGenerating || isSelfHealing) return;
+        const currentArtifact = artifactState.activeArtifact || null;
+        if (questions.length === 0 && !currentArtifact) return;
+
+        const timer = setTimeout(() => {
+            assignmentDraftService.saveDraft({
+                draftId: `draft-${resolvedClassId}-${safeIntent}`,
+                assignmentId: activeAssignmentId,
+                baseRevision: baseRevision,
+                userId: currentUser?.id || null,
+                targetClassId: resolvedClassId,
+                className: safeClassName,
+                subjectName: safeSubjectName,
+                topic: safeIntent,
+                title: publishData?.title || safeIntent || 'Untitled Assignment',
+                description: publishData?.description || '',
+                questions: questions,
+                artifactHtml: currentArtifact,
+                assignmentMode: (activeAssignmentMode as AssignmentMode) || 'standard',
+                rewardXp: rewardXpParam ? parseInt(rewardXpParam, 10) : undefined,
+                rewardBadge: rewardBadgeParam || undefined,
+            });
+        }, 800);
+
+        return () => clearTimeout(timer);
+    }, [questions, artifactState.activeArtifact, isGenerating, isSelfHealing, currentUser?.id, resolvedClassId, safeClassName, safeSubjectName, safeIntent, publishData, activeAssignmentMode, rewardXpParam, rewardBadgeParam, activeAssignmentId, baseRevision]);
+
+    // ── AUTO GENERATION PIPELINE ───────────────────────────────────────────
     useEffect(() => {
         if (!topic || hasAutoGenerated.current) return;
+
         if (generatedQuestions && generatedQuestions.length > 0) return;
         
         hasAutoGenerated.current = true;
         setIsGenerating(true);
+
+        // Abort previous in-flight generation if any, and initialize new controller + session
+        if (activeAbortControllerRef.current) {
+            activeAbortControllerRef.current.abort();
+        }
+        const controller = new AbortController();
+        activeAbortControllerRef.current = controller;
+        const sessionId = ++generationSessionIdRef.current;
 
         let modePrefix = '';
         if (activeAssignmentMode === 'gamified') {
@@ -135,6 +253,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
         let currentText = '';
 
         const handleStreamUpdate = (fullText: string) => {
+            if (generationSessionIdRef.current !== sessionId) return;
             currentText = fullText;
             const { artifactCode, questions: parsedQuestions } = parseStudioStreamChunk(fullText);
 
@@ -144,12 +263,10 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
             }
 
             if (parsedQuestions && parsedQuestions.length > 0) {
-                setQuestions(parsedQuestions as any);
+                setQuestions(prev => normalizeGeneratedQuestions(parsedQuestions, prev));
             }
         };
 
-        // Fire and forget without an AbortController so Strict Mode unmounting
-        // doesn't assassinate the request before the component remounts.
         askElora({
             message: userPrompt,
             role: 'teacher',
@@ -164,9 +281,10 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 assignmentRewardBadge: rewardBadgeParam || undefined,
                 timeContext: getAuthoritativeTimeContext(),
             },
+            signal: controller.signal,
             onChunk: (accumulated) => handleStreamUpdate(accumulated),
             onAssignmentGenerated: (assignment: any) => {
-                if (!assignment) return;
+                if (generationSessionIdRef.current !== sessionId || !assignment) return;
 
                 const artifactHtml = assignment.artifact_html || assignment.artifactHtml;
                 if (typeof artifactHtml === 'string' && artifactHtml.trim().length > 0) {
@@ -180,7 +298,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                             ? JSON.parse(assignment.questions)
                             : assignment.questions;
                         if (Array.isArray(parsedQuestions)) {
-                            setQuestions(parsedQuestions as any);
+                            setQuestions(prev => normalizeGeneratedQuestions(parsedQuestions, prev));
                         }
                     } catch {
                         // Do not crash generation because questions are malformed.
@@ -189,6 +307,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 }
             },
             onComplete: async (finalText) => {
+                if (generationSessionIdRef.current !== sessionId) return;
                 let currentArtifact = artifactStateRef.current.activeArtifact;
 
                 if (!currentArtifact || !currentArtifact.trim()) {
@@ -253,16 +372,17 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                                 assignmentRewardBadge: rewardBadgeParam || undefined,
                                 timeContext: getAuthoritativeTimeContext(),
                             },
+                            signal: controller.signal,
                             onChunk: (accumulated) => handleStreamUpdate(accumulated),
                             onAssignmentGenerated: (repairedAssignment: any) => {
-                                if (repairedAssignment) {
-                                    const repairedHtml = repairedAssignment.artifact_html || repairedAssignment.artifactHtml;
-                                    if (typeof repairedHtml === 'string' && repairedHtml.trim().length > 0) {
-                                        artifactStateRef.current.setActiveArtifact(repairedHtml);
-                                    }
+                                if (generationSessionIdRef.current !== sessionId || !repairedAssignment) return;
+                                const repairedHtml = repairedAssignment.artifact_html || repairedAssignment.artifactHtml;
+                                if (typeof repairedHtml === 'string' && repairedHtml.trim().length > 0) {
+                                    artifactStateRef.current.setActiveArtifact(repairedHtml);
                                 }
                             },
                             onComplete: (repairFinalText) => {
+                                if (generationSessionIdRef.current !== sessionId) return;
                                 const repairedArtifact = extractArtifact(repairFinalText) || parseStudioStreamChunk(repairFinalText).artifactCode;
                                 let chosenArtifact = currentArtifact;
                                 let finalReport = report;
@@ -271,10 +391,6 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                                     const repairReport = validateGamifiedArtifact(repairedArtifact, validationContext);
                                     console.log(`[Gamified Quality Validation] Repair Attempt 2 Score: ${repairReport.score}/100, GD Score: ${repairReport.gameDesignReport?.score ?? 'N/A'}/100, Valid: ${repairReport.valid}`);
 
-                                    // Artifact selection priority:
-                                    // 1. Prefer artifact with fewer total blockers (structural + game design).
-                                    // 2. If blocker counts are equal, prefer higher combined score (+5 margin favors original on ties).
-                                    // 3. If very close, prefer original to avoid unnecessary rewrites.
                                     const originalBlockers =
                                         report.blockingIssues.length + (report.gameDesignReport?.blockers.length ?? 0);
                                     const repairedBlockers =
@@ -291,9 +407,9 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                                     if (repairedIsBetter) {
                                         chosenArtifact = repairedArtifact;
                                         finalReport = repairReport;
-                                        console.log('[Gamified Quality Validation] Repaired artifact selected (fewer blockers or meaningfully higher score).');
+                                        console.log('[Gamified Quality Validation] Repaired artifact selected.');
                                     } else {
-                                        console.log('[Gamified Quality Validation] Original artifact retained (repair did not improve blockers or combined score sufficiently).');
+                                        console.log('[Gamified Quality Validation] Original artifact retained.');
                                     }
                                 }
 
@@ -317,6 +433,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                             }
                         });
                     } catch (repairErr) {
+                        if (generationSessionIdRef.current !== sessionId) return;
                         console.error('[Studio] Quality repair error:', repairErr);
                         artifactStateRef.current.setActiveArtifact(currentArtifact);
                         artifactStateRef.current.setIsBuilding(false);
@@ -344,6 +461,11 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 setIsGenerating(false);
             }
         }).catch((err) => {
+            if (generationSessionIdRef.current !== sessionId) return;
+            if (err?.name === 'AbortError' || controller.signal.aborted) {
+                console.log('[Studio] Generation aborted cleanly.');
+                return;
+            }
             console.error('[Studio] Initial generation error:', err);
             artifactStateRef.current.setIsBuilding(false);
             setIsSelfHealing(false);
@@ -352,8 +474,6 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
             }
             setIsGenerating(false);
         });
-
-        // NO cleanup function returning abort() here!
     }, [topic, targetClass, activeAssignmentMode]);
 
     const handleArtifactError = (errorPayload: { msg: string, line: any, stack: string }) => {
@@ -361,8 +481,16 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
             setIsSelfHealing(true);
             setAutoRetryCount(prev => prev + 1);
 
+            if (activeAbortControllerRef.current) {
+                activeAbortControllerRef.current.abort();
+            }
+            const controller = new AbortController();
+            activeAbortControllerRef.current = controller;
+            const sessionId = ++generationSessionIdRef.current;
+
             let currentText = '';
             const handleStreamUpdate = (fullText: string) => {
+                if (generationSessionIdRef.current !== sessionId) return;
                 currentText = fullText;
                 const { artifactCode, questions: parsedQuestions } = parseStudioStreamChunk(fullText);
                 if (artifactCode !== undefined && artifactCode !== null && artifactCode.trim().length > 0) {
@@ -370,7 +498,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     if (!artifactStateRef.current.isBuilding) artifactStateRef.current.setIsBuilding(true);
                 }
                 if (parsedQuestions && parsedQuestions.length > 0) {
-                    setQuestions(parsedQuestions as any);
+                    setQuestions(prev => normalizeGeneratedQuestions(parsedQuestions, prev));
                 }
             };
 
@@ -390,9 +518,10 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     assignmentRewardBadge: rewardBadgeParam || undefined,
                     timeContext: getAuthoritativeTimeContext(),
                 },
+                signal: controller.signal,
                 onChunk: (accumulated) => handleStreamUpdate(accumulated),
                 onAssignmentGenerated: (assignment: any) => {
-                    if (!assignment) return;
+                    if (generationSessionIdRef.current !== sessionId || !assignment) return;
 
                     const artifactHtml = assignment.artifact_html || assignment.artifactHtml;
                     if (typeof artifactHtml === 'string' && artifactHtml.trim().length > 0) {
@@ -406,15 +535,15 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                                 ? JSON.parse(assignment.questions)
                                 : assignment.questions;
                             if (Array.isArray(parsedQuestions)) {
-                                setQuestions(parsedQuestions as any);
+                                setQuestions(prev => normalizeGeneratedQuestions(parsedQuestions, prev));
                             }
                         } catch {
                             // Do not crash generation because questions are malformed.
-                            // Preserve artifact rendering.
                         }
                     }
                 },
                 onComplete: (finalText) => {
+                    if (generationSessionIdRef.current !== sessionId) return;
                     const currentArtifact = artifactStateRef.current.activeArtifact;
 
                     if (!currentArtifact || !currentArtifact.trim()) {
@@ -432,7 +561,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                         setQuestions((prev) => {
                             if (prev.length === 0) {
                                 const fallback = parseQuestionsFromMarkdown(finalText);
-                                if (fallback.length > 0) return fallback;
+                                if (fallback.length > 0) return normalizeGeneratedQuestions(fallback);
                                 return getTopicAwareFallbackQuestions(safeIntent, 4);
                             }
                             return prev;
@@ -440,6 +569,8 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     }
                 }
             }).catch((err) => {
+                if (generationSessionIdRef.current !== sessionId) return;
+                if (err?.name === 'AbortError' || controller.signal.aborted) return;
                 console.error('[Studio] Self-healing generation error:', err);
                 artifactStateRef.current.setIsBuilding(false);
                 setIsSelfHealing(false);
@@ -452,20 +583,24 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     };
 
     const handlePublish = (finalQuestions: GeneratedQuestion[], finalTitle: string, finalDescription: string) => {
+        if (isPublishingLockRef.current || isPublishing || isGenerating || isSelfHealing) {
+            toast.error('Please wait for generation or current publish to finish.');
+            return;
+        }
         setPublishData({ questions: finalQuestions, title: finalTitle, description: finalDescription });
         setShowPublishModal(true);
     };
 
-    const executePublish = async () => {
-        try {
-            if (!publishData) return;
-            setIsPublishing(true);
+    const executePublish = async (overrideExpectedRevision?: number, forceNewRecord = false) => {
+        // 1. Synchronous mutex check
+        if (isPublishingLockRef.current || isPublishing || isGenerating || isSelfHealing || !publishData) {
+            return;
+        }
+        isPublishingLockRef.current = true;
+        setIsPublishing(true);
 
-            const assignmentId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-            
+        try {
             const targetClassId = urlClassId || resolvedClassId || null;
-            
-            // Capture the current artifact HTML (for hybrid / gamified modes)
             const currentArtifactHtml = artifactStateRef.current.activeArtifact || artifactState.activeArtifact || null;
 
             const safeMode: AssignmentMode =
@@ -477,13 +612,8 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     : 'standard';
 
             const payload = {
-                id: assignmentId,
                 title: publishData.title || 'Untitled Assignment',
-                // ── canonical mode field (Phase 7.1) ──────────────────────────
-                // Must be persisted so the student play route and Copilot know
-                // which render path to use.
                 assignmentMode: safeMode,
-                // ─────────────────────────────────────────────────────────────
                 class_id: targetClassId,
                 classId: targetClassId,
                 targetClassId: targetClassId,
@@ -492,12 +622,8 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 dueDate: new Date(Date.now() + 86400000).toISOString(),
                 status: 'not_started',
                 type: 'ASSIGNMENT',
-                // gamePackId intentionally omitted — it is unused by the student
-                // play route and was previously hardcoded to 'practice-general'.
                 description: publishData.description || '',
                 questions: publishData?.questions || [],
-                // Persist the artifact HTML for hybrid / gamified assignments
-                // so the student play route can render it without regeneration.
                 artifactHtml: (safeMode === 'hybrid' || safeMode === 'gamified') ? currentArtifactHtml : null,
                 reward_xp: rewardXpParam ? parseInt(rewardXpParam, 10) : 100,
                 reward_badge: rewardBadgeParam || 'Scholar',
@@ -506,27 +632,149 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
             
             console.log("🚨 REAL FRONTEND SENDING:", payload);
 
-            await createAssignment(payload);
+            if (activeAssignmentId && !forceNewRecord) {
+                const expectedRev = overrideExpectedRevision !== undefined ? overrideExpectedRevision : baseRevision;
+                const updateRes = await updateAssignment(activeAssignmentId, {
+                    ...payload,
+                    expectedRevision: expectedRev,
+                });
+                if (updateRes.revision) {
+                    setBaseRevision(updateRes.revision);
+                }
+            } else {
+                const newId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+                const createRes = await createAssignment({
+                    ...payload,
+                    id: newId,
+                });
+                const createdData = createRes?.data || createRes;
+                if (createdData?.id) {
+                    setActiveAssignmentId(createdData.id);
+                    setBaseRevision(Number(createdData.revision ?? 1));
+                }
+            }
+
+            // Clear draft ONLY upon confirmed successful backend save
+            assignmentDraftService.clearDraft({
+                userId: currentUser?.id,
+                classId: resolvedClassId,
+                topic: safeIntent,
+            });
 
             // UI polish delay
             await new Promise(resolve => setTimeout(resolve, 800));
 
-            setIsPublishing(false);
             setPublishSuccess(true);
 
             setTimeout(() => {
                 navigate(isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');
             }, 600);
         } catch (error: any) {
+            console.error("🚨 PUBLISH FAILED:", error);
+            if (error instanceof AssignmentConflictError) {
+                setShowPublishModal(false);
+                setConflictNotice(error.conflict);
+                toast.error("Version conflict detected. Another session modified this assignment.");
+            } else {
+                toast.error("Failed to publish assignment: " + (error?.message || "Please check your connection and retry."));
+            }
+        } finally {
+            isPublishingLockRef.current = false;
             setIsPublishing(false);
-            console.error("🚨 PUBLISH CRASH:", error);
-            alert("Publish failed to send! Error: " + (error.message || JSON.stringify(error)));
         }
+    };
+
+    const handleReloadLatest = async () => {
+        const targetId = activeAssignmentId || conflictNotice?.id;
+        if (!targetId) return;
+        try {
+            const latest = await getAssignmentById(targetId);
+            if (latest) {
+                if (Array.isArray(latest.questions)) {
+                    setQuestions(latest.questions);
+                }
+                if (latest.artifactHtml) {
+                    artifactStateRef.current.setActiveArtifact(latest.artifactHtml);
+                }
+                const newRev = Number(latest.revision ?? (conflictNotice?.currentServerRevision ?? (baseRevision + 1)));
+                setBaseRevision(newRev);
+                setConflictNotice(null);
+                setStaleTabWarning(null);
+                toast.success(`Loaded latest version from server (Rev ${newRev}) ✨`);
+            }
+        } catch (e: any) {
+            toast.error('Failed to load latest assignment: ' + e?.message);
+        }
+    };
+
+    const handlePromptOverwriteServer = async () => {
+        const targetId = activeAssignmentId || conflictNotice?.id;
+        if (!targetId) return;
+        setIsFetchingServerState(true);
+        try {
+            const latest = await getAssignmentById(targetId);
+            const freshRev = Number(latest?.revision ?? (conflictNotice?.currentServerRevision ?? 1));
+            setConflictNotice(prev => prev ? { ...prev, currentServerRevision: freshRev } : null);
+            setShowOverwriteConfirm(true);
+        } catch (e: any) {
+            toast.error('Failed to query current server state: ' + e?.message);
+        } finally {
+            setIsFetchingServerState(false);
+        }
+    };
+
+    const handleConfirmOverwriteServer = () => {
+        if (!conflictNotice) return;
+        const targetRev = conflictNotice.currentServerRevision;
+        setBaseRevision(targetRev);
+        setShowOverwriteConfirm(false);
+        setConflictNotice(null);
+        setStaleTabWarning(null);
+        setShowPublishModal(false);
+        setTimeout(() => {
+            executePublish(targetRev);
+        }, 50);
+    };
+
+    const handleSaveAsFork = () => {
+        setActiveAssignmentId(null);
+        setBaseRevision(1);
+        setConflictNotice(null);
+        setStaleTabWarning(null);
+        setShowPublishModal(false);
+        setTimeout(() => {
+            executePublish(undefined, true);
+        }, 50);
     };
 
     return (
         <ArtifactContext.Provider value={artifactState}>
-            <div className={`min-h-screen bg-slate-50 ${embeddedInShell ? 'pt-0' : ''}`}>
+            <div className={`h-full flex flex-col min-h-0 bg-slate-50 ${embeddedInShell ? 'pt-0' : ''}`}>
+                {staleTabWarning && (
+                    <div className="bg-amber-50 border-b border-amber-200 px-4 py-2.5 flex items-center justify-between text-xs text-amber-800 animate-fadeIn">
+                        <div className="flex items-center gap-2">
+                            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                            <span>
+                                <strong>Warning:</strong> This assignment was updated in another tab (Revision {staleTabWarning.revision}). Your local edits are preserved.
+                            </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <button
+                                onClick={handleReloadLatest}
+                                className="px-2.5 py-1 bg-amber-100 hover:bg-amber-200 text-amber-900 rounded font-medium transition-colors"
+                            >
+                                Reload Latest
+                            </button>
+                            <button
+                                onClick={() => setStaleTabWarning(null)}
+                                className="p-1 text-amber-600 hover:text-amber-800 rounded"
+                            >
+                                <X className="w-3.5 h-3.5" />
+                            </button>
+                        </div>
+                    </div>
+                )}
+
                 <AssignmentCanvas
                     intent={safeIntent}
                     className={safeClassName}
@@ -541,6 +789,8 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     assignmentRewardXp={rewardXpParam ? parseInt(rewardXpParam, 10) : undefined}
                     assignmentRewardBadge={rewardBadgeParam || undefined}
                     onArtifactError={handleArtifactError}
+                    pendingCopilotProposal={pendingCopilotProposal}
+                    onPendingProposalChange={setPendingCopilotProposal}
                 />
                 
                 {showPublishModal && (
@@ -572,7 +822,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                                             Cancel
                                         </button>
                                         <button 
-                                            onClick={executePublish}
+                                            onClick={() => executePublish()}
                                             disabled={isPublishing}
                                             className="px-5 py-2 rounded-xl bg-teal-500 hover:bg-teal-600 text-white font-medium shadow-md shadow-teal-500/20 transition-all flex items-center gap-2 disabled:opacity-80"
                                         >
@@ -591,7 +841,140 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                         </div>
                     </div>
                 )}
+
+                {/* ── CONFLICT RESOLUTION MODAL ── */}
+                {conflictNotice && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 animate-fadeIn">
+                        <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-lg border border-amber-200 flex flex-col gap-4">
+                            {showOverwriteConfirm ? (
+                                <div className="flex flex-col gap-4 animate-fadeIn">
+                                    <div className="flex items-start gap-3">
+                                        <div className="p-3 bg-rose-100 text-rose-700 rounded-xl shrink-0">
+                                            <AlertTriangle className="w-6 h-6" />
+                                        </div>
+                                        <div className="flex-1">
+                                            <h3 className="text-lg font-bold text-slate-900">Confirm Overwrite (Destructive)</h3>
+                                            <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                                                This action will permanently replace all questions, instructions, and interactive artifacts on the remote server with your local copy. Any edits made by another session will be overwritten.
+                                            </p>
+                                            <div className="bg-rose-50 border border-rose-200 rounded-lg p-2.5 mt-3 text-xs text-rose-900 space-y-1">
+                                                <div className="flex justify-between">
+                                                    <span>Target remote revision to overwrite:</span>
+                                                    <span className="font-mono font-bold">Rev {conflictNotice.currentServerRevision}</span>
+                                                </div>
+                                                <div className="flex justify-between">
+                                                    <span>New resulting server revision:</span>
+                                                    <span className="font-mono font-bold text-rose-700">Rev {conflictNotice.currentServerRevision + 1}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex gap-3 justify-end pt-2">
+                                        <button
+                                            onClick={() => setShowOverwriteConfirm(false)}
+                                            className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 text-xs font-medium transition-colors"
+                                        >
+                                            Back to Options
+                                        </button>
+                                        <button
+                                            onClick={handleConfirmOverwriteServer}
+                                            className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-md shadow-rose-500/20 transition-all flex items-center gap-1.5"
+                                        >
+                                            <AlertTriangle className="w-3.5 h-3.5" />
+                                            Confirm & Overwrite Server
+                                        </button>
+                                    </div>
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="flex items-start gap-3">
+                                        <div className="p-3 bg-amber-100 text-amber-700 rounded-xl shrink-0">
+                                            <AlertTriangle className="w-6 h-6" />
+                                        </div>
+                                        <div className="flex-1">
+                                            <h3 className="text-lg font-bold text-slate-900">Version Conflict (HTTP 409)</h3>
+                                            <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                                                This assignment has been modified by another browser tab or teacher session. Your local edits are safely preserved in memory and draft storage.
+                                            </p>
+                                            <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 mt-3 text-xs text-slate-700 space-y-1">
+                                                <div className="flex justify-between">
+                                                    <span className="text-slate-500">Your local base revision:</span>
+                                                    <span className="font-mono font-bold text-slate-800">Rev {conflictNotice.clientRevision}</span>
+                                                </div>
+                                                <div className="flex justify-between">
+                                                    <span className="text-slate-500">Current server revision:</span>
+                                                    <span className="font-mono font-bold text-teal-700">Rev {conflictNotice.currentServerRevision}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="text-xs font-medium text-slate-700">Choose how to proceed:</div>
+
+                                    <div className="grid grid-cols-1 gap-2.5">
+                                        <button
+                                            onClick={handleReloadLatest}
+                                            className="flex items-center justify-between p-3 rounded-xl border border-teal-200 bg-teal-50/60 hover:bg-teal-100/70 text-teal-900 transition-colors text-left group"
+                                        >
+                                            <div className="flex items-center gap-2.5">
+                                                <RefreshCw className="w-4 h-4 text-teal-600 group-hover:rotate-180 transition-transform duration-300 shrink-0" />
+                                                <div>
+                                                    <div className="text-xs font-semibold text-teal-900">Reload Latest Server Version</div>
+                                                    <div className="text-[11px] text-teal-700">Discard local draft and load newest server edits (Rev {conflictNotice.currentServerRevision})</div>
+                                                </div>
+                                            </div>
+                                        </button>
+
+                                        <button
+                                            onClick={handlePromptOverwriteServer}
+                                            disabled={isFetchingServerState}
+                                            className="flex items-center justify-between p-3 rounded-xl border border-amber-200 bg-amber-50/60 hover:bg-amber-100/70 text-amber-900 transition-colors text-left disabled:opacity-50"
+                                        >
+                                            <div className="flex items-center gap-2.5">
+                                                {isFetchingServerState ? (
+                                                    <Loader2 className="w-4 h-4 text-amber-600 animate-spin shrink-0" />
+                                                ) : (
+                                                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                                                )}
+                                                <div>
+                                                    <div className="text-xs font-semibold text-amber-900">Overwrite Server with My Local Changes</div>
+                                                    <div className="text-[11px] text-amber-700">Verify latest server revision and explicitly confirm replacement</div>
+                                                </div>
+                                            </div>
+                                        </button>
+
+                                        <button
+                                            onClick={handleSaveAsFork}
+                                            className="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 transition-colors text-left"
+                                        >
+                                            <div className="flex items-center gap-2.5">
+                                                <GitFork className="w-4 h-4 text-indigo-600 shrink-0" />
+                                                <div>
+                                                    <div className="text-xs font-semibold text-slate-900">Save as New Assignment (Fork)</div>
+                                                    <div className="text-[11px] text-slate-600">Preserve both versions by creating a separate new assignment copy</div>
+                                                </div>
+                                            </div>
+                                        </button>
+                                    </div>
+
+                                    <div className="flex justify-end pt-2">
+                                        <button
+                                            onClick={() => setConflictNotice(null)}
+                                            className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 text-xs font-medium transition-colors"
+                                        >
+                                            Keep Local Draft & Close
+                                        </button>
+                                    </div>
+                                </>
+                            )}
+                        </div>
+                    </div>
+                )}
             </div>
         </ArtifactContext.Provider>
     );
 }
+
+
+

@@ -54,11 +54,30 @@ const OurStoryPage = () => {
     }
     canonical.setAttribute('href', 'https://e-lora.dev/our-story');
 
+    // AEO: FAQPage schema
+    const faqScript = document.createElement('script');
+    faqScript.type = 'application/ld+json';
+    faqScript.id = 'elora-faq-schema';
+    faqScript.text = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: [{
+        '@type': 'Question',
+        name: 'How does Elora handle interactive assignments?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Elora uses AI to provide real-time feedback on student assignments, integrating directly into role-based dashboards for educators.',
+        },
+      }],
+    });
+    document.head.appendChild(faqScript);
+
     return () => {
       document.title = 'Elora EdTech | Intelligent Educational Platform';
       if (canonical && originalCanonical) {
         canonical.setAttribute('href', originalCanonical);
       }
+      document.getElementById('elora-faq-schema')?.remove();
     };
   }, []);
 

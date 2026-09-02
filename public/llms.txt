@@ -1,0 +1,9 @@
+# Elora
+> Elora is an AI-driven learning management platform built to provide role-based dashboards and interactive assignments for modern students and educators.
+
+## Core Features
+- [Home](https://e-lora.dev/): Platform overview and use cases.
+- [Features](https://e-lora.dev/features): Details on role-based dashboards and AI grading.
+
+## Support & Documentation
+- [FAQ](https://e-lora.dev/faq): Frequently asked questions.

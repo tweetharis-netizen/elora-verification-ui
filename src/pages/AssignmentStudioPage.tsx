@@ -782,7 +782,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     onBack={handleBack}
                     onPublish={handlePublish}
                     isPublishing={isPublishing}
-                    isGenerating={isGenerating}
+                    isGenerating={isGenerating || isSelfHealing}
                     assignmentMode={activeAssignmentMode as 'hybrid' | 'gamified' | 'questions' | 'standard'}
                     assignmentTargetClass={resolvedClassName}
                     assignmentObjective={topic}

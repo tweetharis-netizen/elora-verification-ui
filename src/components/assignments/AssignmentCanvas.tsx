@@ -958,57 +958,118 @@ ${buildStudioCopilotSystemPrompt({
                             </div>
                         )}
                         
-                        {/* Line-Art Builder Animation on Generation Loading */}
-                        {isGenerating && questions.length === 0 && (!artifactCtx?.activeArtifact || artifactCtx.activeArtifact.trim().length === 0) && (
-                            <div className="py-4">
+                        {/* Line-Art Builder Animation on Generation Loading — stays locked on screen until generation is 100% complete */}
+                        {isGenerating ? (
+                            <div className="py-8 animate-in fade-in duration-300">
                                 <EloraBuilderAnimation assignmentMode={assignmentMode} />
                             </div>
-                        )}
-                        
-                        {/* Clean Canvas Stage Fallback */}
-                        {!isGenerating && questions.length === 0 && (!artifactCtx?.activeArtifact || artifactCtx.activeArtifact.trim().length === 0) && (
-                            <div className="flex flex-col items-center justify-center p-12 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl text-center shadow-xs">
-                                <div className="w-12 h-12 rounded-2xl bg-teal-50 dark:bg-teal-950/50 flex items-center justify-center mb-3">
-                                    <Sparkles className="w-6 h-6 text-teal-600 dark:text-teal-400" />
-                                </div>
-                                <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-1.5">
-                                    {assignmentMode === 'gamified' ? 'No Simulation Rendered Yet' : 'No Questions Rendered Yet'}
-                                </h3>
-                                <p className="text-xs text-slate-500 dark:text-slate-400 mb-6 max-w-md mx-auto leading-relaxed">
-                                    {assignmentMode === 'gamified' 
-                                        ? 'Copilot generated an initial response. Click below to retry generating the interactive game.'
-                                        : 'Copilot generated a conversational note. Click below to add your first question or prompt Copilot to generate structured questions.'}
-                                </p>
-                                <div className="flex justify-center gap-3">
-                                    {assignmentMode !== 'gamified' && (
-                                        <button 
-                                            onClick={() => {
-                                                const newId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).substr(2, 9);
-                                                setQuestions([{
-                                                    id: newId,
-                                                    type: 'multiple_choice',
-                                                    questionText: '',
-                                                    rubricCriteria: '',
-                                                    options: ['', '', '', ''],
-                                                    correctOptionIndex: 0
-                                                } as any]);
-                                                setCurrentQuestionIndex(0);
-                                                setEditingQuestionId(newId);
-                                            }}
-                                            className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                        ) : (
+                            <>
+                                {/* Minimized Game Resume Banner */}
+                                {Boolean(artifactCtx?.activeArtifact && artifactCtx.activeArtifact.trim().length > 0) && isCanvasMinimized && (
+                                    <div className="flex items-center justify-between p-3.5 px-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-2xs transition-all duration-200 animate-in fade-in zoom-in-95 motion-reduce:animate-none">
+                                        <div className="flex items-center gap-3">
+                                            <div className="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950/60 flex items-center justify-center text-teal-600 dark:text-teal-400 text-sm shrink-0 border border-teal-100 dark:border-teal-900/60">
+                                                🎮
+                                            </div>
+                                            <div>
+                                                <div className="text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                                                    <span>Interactive Game Minimized</span>
+                                                    <span className="text-[10px] text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/80 border border-teal-200 dark:border-teal-800/80 px-1.5 py-0.2 rounded font-medium">Ready to play</span>
+                                                </div>
+                                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                                    The game canvas is tucked away. Your questions and edits are fully accessible below.
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsCanvasMinimized(false)}
+                                            aria-label="Resume game"
+                                            title="Resume game"
+                                            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-semibold transition-all shadow-2xs hover:shadow-xs active:scale-95 cursor-pointer focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-offset-2 shrink-0"
                                         >
-                                            + Add Question Manually
+                                            <span>🎮</span>
+                                            <span>Resume Game</span>
                                         </button>
-                                    )}
-                                    <button 
-                                        onClick={() => window.location.reload()}
-                                        className="px-4 py-2 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 text-xs font-semibold hover:bg-teal-100 dark:hover:bg-teal-900/50 border border-teal-200/60 dark:border-teal-800/60 transition-colors cursor-pointer"
+                                    </div>
+                                )}
+
+                                {/* Interactive Game Card */}
+                                {Boolean(artifactCtx?.activeArtifact && artifactCtx.activeArtifact.trim().length > 0) && (
+                                    <div 
+                                        className={`w-full max-w-full rounded-2xl border border-slate-800 bg-slate-950 flex flex-col relative transition-all duration-200 ease-out motion-reduce:transition-none ${
+                                            isCanvasMinimized
+                                                ? 'h-0 max-h-0 min-h-0 opacity-0 scale-95 overflow-hidden border-transparent pointer-events-none -my-3'
+                                                : 'aspect-video min-h-[380px] max-h-[600px] opacity-100 scale-100 overflow-hidden shadow-md'
+                                        }`}
+                                        aria-hidden={isCanvasMinimized}
                                     >
-                                        ⚡ Retry Auto-Generation
-                                    </button>
-                                </div>
-                            </div>
-                        )}
+                                        {telemetryBadge && !isCanvasMinimized && (
+                                            <div className="absolute top-4 left-4 flex items-center gap-2 bg-indigo-600/90 text-white text-xs font-semibold px-3.5 py-1.5 rounded-full border border-indigo-400/30 shadow-lg backdrop-blur-md z-20 animate-bounce">
+                                                {telemetryBadge}
+                                            </div>
+                                        )}
+                                        <div className="flex-1 relative w-full h-full min-h-0">
+                                            <InteractiveCanvas
+                                                code={artifactCtx.activeArtifact}
+                                                isOpen={true}
+                                                isBuilding={artifactCtx.isBuilding}
+                                                onClose={() => setIsCanvasMinimized(true)}
+                                                closeLabel="Minimize game"
+                                                title="🎮 Play Test Game"
+                                                onArtifactError={onArtifactError}
+                                                isTracked={true}
+                                                onTelemetrySync={handleTelemetrySync}
+                                            />
+                                        </div>
+                                    </div>
+                                )}
+                                
+                                {/* Clean Canvas Stage Fallback */}
+                                {questions.length === 0 && (!artifactCtx?.activeArtifact || artifactCtx.activeArtifact.trim().length === 0) && (
+                                    <div className="flex flex-col items-center justify-center p-12 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl text-center shadow-xs">
+                                        <div className="w-12 h-12 rounded-2xl bg-teal-50 dark:bg-teal-950/50 flex items-center justify-center mb-3">
+                                            <Sparkles className="w-6 h-6 text-teal-600 dark:text-teal-400" />
+                                        </div>
+                                        <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-1.5">
+                                            {assignmentMode === 'gamified' ? 'No Simulation Rendered Yet' : 'No Questions Rendered Yet'}
+                                        </h3>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400 mb-6 max-w-md mx-auto leading-relaxed">
+                                            {assignmentMode === 'gamified' 
+                                                ? 'Copilot generated an initial response. Click below to retry generating the interactive game.'
+                                                : 'Copilot generated a conversational note. Click below to add your first question or prompt Copilot to generate structured questions.'}
+                                        </p>
+                                        <div className="flex justify-center gap-3">
+                                            {assignmentMode !== 'gamified' && (
+                                                <button 
+                                                    onClick={() => {
+                                                        const newId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).substr(2, 9);
+                                                        setQuestions([{
+                                                            id: newId,
+                                                            type: 'multiple_choice',
+                                                            questionText: '',
+                                                            rubricCriteria: '',
+                                                            options: ['', '', '', ''],
+                                                            correctOptionIndex: 0
+                                                        } as any]);
+                                                        setCurrentQuestionIndex(0);
+                                                        setEditingQuestionId(newId);
+                                                    }}
+                                                    className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                                                >
+                                                    + Add Question Manually
+                                                </button>
+                                            )}
+                                            <button 
+                                                onClick={() => window.location.reload()}
+                                                className="px-4 py-2 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 text-xs font-semibold hover:bg-teal-100 dark:hover:bg-teal-900/50 border border-teal-200/60 dark:border-teal-800/60 transition-colors cursor-pointer"
+                                            >
+                                                ⚡ Retry Auto-Generation
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
                         
                         {(() => {
                             if (assignmentMode === 'gamified' && questions.length === 0) return null;
@@ -1285,6 +1346,8 @@ ${buildStudioCopilotSystemPrompt({
                             <ThumbsDown className="w-4 h-4"/>
                           </button>
                         </div>
+                            </>
+                        )}
                     </div>
                 </div>
             </div>
@@ -1345,7 +1408,7 @@ ${buildStudioCopilotSystemPrompt({
                     </div>
 
                     {/* Contextual Question Bar */}
-                    {activeQuestionIndex >= 0 && (
+                    {activeQuestionIndex >= 0 && !isGenerating && (
                         <div className="px-5 py-2.5 bg-teal-50/90 dark:bg-teal-950/50 border-b border-teal-100 dark:border-teal-900/60 flex items-center justify-between text-xs text-teal-900 dark:text-teal-200 animate-in fade-in duration-200">
                             <div className="flex items-center gap-2">
                                 <Sparkles size={13} className="text-teal-600 dark:text-teal-400 shrink-0" />

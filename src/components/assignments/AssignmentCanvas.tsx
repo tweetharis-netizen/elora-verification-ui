@@ -1001,7 +1001,7 @@ ${buildStudioCopilotSystemPrompt({
                                         className={`w-full max-w-full rounded-2xl border border-slate-800 bg-slate-950 flex flex-col relative transition-all duration-200 ease-out motion-reduce:transition-none ${
                                             isCanvasMinimized
                                                 ? 'h-0 max-h-0 min-h-0 opacity-0 scale-95 overflow-hidden border-transparent pointer-events-none -my-3'
-                                                : 'aspect-video min-h-[380px] max-h-[600px] opacity-100 scale-100 overflow-hidden shadow-md'
+                                                : 'aspect-video min-h-[380px] max-h-[600px] opacity-100 overflow-hidden shadow-md'
                                         }`}
                                         aria-hidden={isCanvasMinimized}
                                     >

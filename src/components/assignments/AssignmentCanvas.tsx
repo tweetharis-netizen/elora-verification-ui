@@ -45,6 +45,9 @@ import { buildAssignmentCopilotContext, serializeAssignmentCopilotContext } from
 import { validateCopilotAssignmentResponse } from '../../services/copilotAssignmentResponseValidator';
 import { createAssignmentEditProposal } from '../../services/copilotAssignmentProposalService';
 import { generateAssignmentActions } from '../../services/copilotAssignmentActionGenerationService';
+import { resolveNluIntent } from '../../services/copilotNluIntentResolver';
+import { runAssignmentFeedback } from '../../services/copilotAssignmentFeedbackService';
+import { getContextualSuggestions } from '../../services/copilotContextualSuggestionService';
 import { describeAssignmentActions } from '../../services/assignmentActionDescriptionService';
 import { getActionPreviewTags, computeActionPreviewMetrics } from '../../services/copilotActionPreviewService';
 import { createHistoryEntry, pushHistory, popHistory, canUndo } from '../../services/copilotHistoryService';
@@ -247,6 +250,7 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     const [input, setInput] = useState('');
     const [isTyping, setIsTyping] = useState(false);
     const [isCopilotOpen, setIsCopilotOpen] = useState(true);
+    const [isCanvasMinimized, setIsCanvasMinimized] = useState(false);
     const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
     const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -462,10 +466,10 @@ ${buildStudioCopilotSystemPrompt({
                 setIsMutatingQuestionId('all');
             }
 
-            const copilotIntent = detectCopilotIntent(userMsg);
-            
-            // Phase C: If intent is ASSIGNMENT_EDIT and not in gamified arcade mode, use structured action generator
-            if (copilotIntent === 'ASSIGNMENT_EDIT' && assignmentMode !== 'gamified') {
+            // ── Phase C: NLU-Driven Routing ─────────────────────────────────────
+            // Gamified mode still uses the legacy archetype-driven pipeline for artifact generation.
+            // Standard / questions / hybrid modes go through the new NLU router.
+            if (assignmentMode !== 'gamified') {
                 const assignmentContext = buildAssignmentCopilotContext({
                     title,
                     description,
@@ -475,65 +479,150 @@ ${buildStudioCopilotSystemPrompt({
                     assignmentMode: assignmentMode as any,
                 });
 
-                const genResult = await generateAssignmentActions({
+                const activeQuestionPosition = activeQuestionId
+                    ? questions.findIndex(q => q.id === activeQuestionId) + 1
+                    : null;
+
+                // Step 1: NLU intent resolution (fast LLM call)
+                const nluResolution = await resolveNluIntent({
                     message: userMsg,
                     context: assignmentContext,
+                    activeQuestionPosition: activeQuestionPosition || null,
                     signal: controller.signal,
                 });
 
                 if (copilotSessionIdRef.current !== sessionId) return;
+                if (controller.signal.aborted) return;
 
-                if (genResult.success && genResult.response) {
-                    if (genResult.response.actions && genResult.response.actions.length > 0) {
-                        const currentSnapshot = {
-                            id: null,
-                            title,
-                            description,
-                            questions,
-                            subject: className,
-                            subjectName: className,
-                            assignmentMode: (assignmentMode as any) || 'standard',
-                            revision: 1,
-                            createdAt: new Date().toISOString(),
-                            dueDate: null,
-                            status: 'draft',
-                        };
-                        const proposalResult = createAssignmentEditProposal(currentSnapshot as any, genResult.response);
-                        if (proposalResult.success === true) {
-                            setProposal(proposalResult.proposal);
-                            setMessages(prev => [...prev, {
-                                role: 'assistant',
-                                content: genResult.response?.summary || "I've drafted the requested modifications for your review below! ✨",
-                                options: ['Make it more challenging', 'Add another question', 'Tweak the wording', 'Simplify choices'],
-                            }]);
-                            return; // Proposal staged for teacher approval; do not directly mutate state
+                // Step 2: Route on resolution
+                if (nluResolution.status === 'clarification_needed') {
+                    // Show clarification UI — do NOT mutate state
+                    setMessages(prev => [...prev, {
+                        role: 'assistant',
+                        content: nluResolution.question,
+                        options: nluResolution.chips,
+                    }]);
+                    return;
+                }
+
+                if (nluResolution.status === 'unsupported') {
+                    setMessages(prev => [...prev, {
+                        role: 'assistant',
+                        content: nluResolution.explanation,
+                        options: ['Make questions harder', 'Add explanations', 'Review my assignment'],
+                    }]);
+                    return;
+                }
+
+                if (nluResolution.status === 'analysis') {
+                    // Route to the feedback service
+                    const currentSnapshot = {
+                        id: null,
+                        title,
+                        description,
+                        questions,
+                        subject: className,
+                        subjectName: className,
+                        assignmentMode: (assignmentMode as any) || 'standard',
+                        revision: 1,
+                        createdAt: new Date().toISOString(),
+                        dueDate: null,
+                        status: 'draft',
+                    };
+
+                    const feedbackResult = await runAssignmentFeedback({
+                        message: userMsg,
+                        context: assignmentContext,
+                        analysisType: nluResolution.analysisType,
+                        currentSnapshot: currentSnapshot as any,
+                        signal: controller.signal,
+                    });
+
+                    if (copilotSessionIdRef.current !== sessionId) return;
+                    if (controller.signal.aborted) return;
+
+                    if (feedbackResult.proposal) {
+                        setProposal(feedbackResult.proposal);
+                    }
+
+                    setMessages(prev => [...prev, {
+                        role: 'assistant',
+                        content: feedbackResult.narrativeMessage,
+                        options: feedbackResult.suggestedChips || ['Make specific changes', 'Add explanations', 'Balance the difficulty'],
+                    }]);
+                    return;
+                }
+
+                if (nluResolution.status === 'chat') {
+                    // Fall through to generic LLM conversation (handled below)
+                } else {
+                    // status === 'edit' — route to structured action generator
+                    const nluInterpretation = nluResolution.status === 'edit' && nluResolution.confidence !== 'high'
+                        ? nluResolution.interpretation
+                        : undefined;
+
+                    const genResult = await generateAssignmentActions({
+                        message: userMsg,
+                        context: assignmentContext,
+                        signal: controller.signal,
+                        nluInterpretation,
+                        activeQuestionPosition: activeQuestionPosition || null,
+                    });
+
+                    if (copilotSessionIdRef.current !== sessionId) return;
+
+                    if (genResult.success && genResult.response) {
+                        if (genResult.response.actions && genResult.response.actions.length > 0) {
+                            const currentSnapshot = {
+                                id: null,
+                                title,
+                                description,
+                                questions,
+                                subject: className,
+                                subjectName: className,
+                                assignmentMode: (assignmentMode as any) || 'standard',
+                                revision: 1,
+                                createdAt: new Date().toISOString(),
+                                dueDate: null,
+                                status: 'draft',
+                            };
+                            const proposalResult = createAssignmentEditProposal(currentSnapshot as any, genResult.response);
+                            if (proposalResult.success === true) {
+                                setProposal(proposalResult.proposal);
+                                setMessages(prev => [...prev, {
+                                    role: 'assistant',
+                                    content: genResult.response?.summary || "I've drafted the requested modifications for your review below! ✨",
+                                    options: ['Make it more challenging', 'Add another question', 'Tweak the wording', 'Simplify choices'],
+                                }]);
+                                return; // Proposal staged for teacher approval; do not directly mutate state
+                            } else {
+                                setLastFailedPrompt(userMsg);
+                                setMessages(prev => [...prev, {
+                                    role: 'assistant',
+                                    content: `I couldn't safely apply those modifications: ${proposalResult.error.message}`,
+                                    isError: true,
+                                }]);
+                                return;
+                            }
                         } else {
-                            setLastFailedPrompt(userMsg);
+                            // Clarification or conversational answer from action generator
                             setMessages(prev => [...prev, {
                                 role: 'assistant',
-                                content: `I couldn't safely apply those modifications: ${proposalResult.error.message}`,
-                                isError: true,
+                                content: genResult.clarificationMessage || genResult.response?.message || genResult.response?.summary || "Which part of the assignment would you like to modify?",
+                                options: ['Make question 1 easier', 'Make question 2 easier', 'Add another question', 'Review my assignment'],
                             }]);
                             return;
                         }
-                    } else {
-                        // Clarification or conversational answer
+                    } else if (!genResult.success) {
+                        if (controller.signal.aborted) return;
+                        setLastFailedPrompt(userMsg);
                         setMessages(prev => [...prev, {
                             role: 'assistant',
-                            content: genResult.clarificationMessage || genResult.response?.message || genResult.response?.summary || "Which part of the assignment would you like to modify?",
-                            options: ['Make question 1 easier', 'Make question 2 easier', 'Add another question', 'Cancel'],
+                            content: genResult.error?.message || "Couldn't complete that change. Your assignment hasn't been modified.",
+                            isError: true,
                         }]);
                         return;
                     }
-                } else if (!genResult.success) {
-                    if (controller.signal.aborted) return;
-                    setLastFailedPrompt(userMsg);
-                    setMessages(prev => [...prev, {
-                        role: 'assistant',
-                        content: genResult.error?.message || "Couldn't complete that change. Your assignment hasn't been modified.",
-                        isError: true,
-                    }]);
-                    return;
                 }
             }
 
@@ -641,10 +730,12 @@ ${buildStudioCopilotSystemPrompt({
                 if (intentDecision.requiresArtifactUpdate && artifactCode && artifactCode.trim().length > 0 && artifactCtx) {
                     artifactCtx.setActiveArtifact(artifactCode);
                     artifactCtx.setIsBuilding(false);
+                    setIsCanvasMinimized(false);
                     gameUpdated = true;
                 } else if (intentDecision.requiresArtifactUpdate && extractedArtifact && extractedArtifact.trim().length > 0 && artifactCtx) {
                     artifactCtx.setActiveArtifact(extractedArtifact);
                     artifactCtx.setIsBuilding(false);
+                    setIsCanvasMinimized(false);
                     gameUpdated = true;
                 }
 
@@ -755,6 +846,19 @@ ${buildStudioCopilotSystemPrompt({
                         </div>
                     </div>
                     <div className="flex items-center gap-3">
+                        {/* Minimized Game Header Launcher */}
+                        {Boolean(artifactCtx?.activeArtifact && artifactCtx.activeArtifact.trim().length > 0) && isCanvasMinimized && (
+                            <button
+                                type="button"
+                                onClick={() => setIsCanvasMinimized(false)}
+                                aria-label="Resume game"
+                                title="Resume game"
+                                className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50 hover:bg-teal-100/90 dark:bg-teal-950/60 dark:hover:bg-teal-900/60 text-teal-800 dark:text-teal-200 transition-all shadow-2xs hover:shadow-xs active:scale-95 cursor-pointer focus:outline-none focus:ring-2 focus:ring-teal-500"
+                            >
+                                <span className="text-sm">🎮</span>
+                                <span>Resume Game</span>
+                            </button>
+                        )}
                         {/* Compact, refined Elora Header Control */}
                         {!isCopilotOpen && (
                             <button
@@ -793,10 +897,47 @@ ${buildStudioCopilotSystemPrompt({
                 {/* Canvas Body */}
                 <div className="flex-1 overflow-y-auto p-8 relative bg-slate-50 dark:bg-slate-950">
                     <div className="max-w-3xl mx-auto space-y-6 pb-20">
+                        {/* Minimized Game Resume Banner */}
+                        {Boolean(artifactCtx?.activeArtifact && artifactCtx.activeArtifact.trim().length > 0) && isCanvasMinimized && (
+                            <div className="flex items-center justify-between p-3.5 px-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-2xs transition-all duration-200 animate-in fade-in zoom-in-95 motion-reduce:animate-none">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950/60 flex items-center justify-center text-teal-600 dark:text-teal-400 text-sm shrink-0 border border-teal-100 dark:border-teal-900/60">
+                                        🎮
+                                    </div>
+                                    <div>
+                                        <div className="text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                                            <span>Interactive Game Minimized</span>
+                                            <span className="text-[10px] text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/80 border border-teal-200 dark:border-teal-800/80 px-1.5 py-0.2 rounded font-medium">Ready to play</span>
+                                        </div>
+                                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                            The game canvas is tucked away. Your questions and edits are fully accessible below.
+                                        </div>
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setIsCanvasMinimized(false)}
+                                    aria-label="Resume game"
+                                    title="Resume game"
+                                    className="flex items-center gap-1.5 px-3.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-semibold transition-all shadow-2xs hover:shadow-xs active:scale-95 cursor-pointer focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-offset-2 shrink-0"
+                                >
+                                    <span>🎮</span>
+                                    <span>Resume Game</span>
+                                </button>
+                            </div>
+                        )}
+
                         {/* Interactive Game Card — mounts immediately as stream chunks arrive */}
                         {Boolean(artifactCtx?.activeArtifact && artifactCtx.activeArtifact.trim().length > 0) && (
-                            <div className="w-full max-w-full overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 aspect-video min-h-[380px] max-h-[600px] flex flex-col relative">
-                                {telemetryBadge && (
+                            <div 
+                                className={`w-full max-w-full rounded-2xl border border-slate-800 bg-slate-950 flex flex-col relative transition-all duration-200 ease-out motion-reduce:transition-none ${
+                                    isCanvasMinimized
+                                        ? 'h-0 max-h-0 min-h-0 opacity-0 scale-95 overflow-hidden border-transparent pointer-events-none -my-3'
+                                        : 'aspect-video min-h-[380px] max-h-[600px] opacity-100 scale-100 overflow-hidden shadow-md'
+                                }`}
+                                aria-hidden={isCanvasMinimized}
+                            >
+                                {telemetryBadge && !isCanvasMinimized && (
                                     <div className="absolute top-4 left-4 flex items-center gap-2 bg-indigo-600/90 text-white text-xs font-semibold px-3.5 py-1.5 rounded-full border border-indigo-400/30 shadow-lg backdrop-blur-md z-20 animate-bounce">
                                         {telemetryBadge}
                                     </div>
@@ -806,7 +947,8 @@ ${buildStudioCopilotSystemPrompt({
                                         code={artifactCtx.activeArtifact}
                                         isOpen={true}
                                         isBuilding={artifactCtx.isBuilding}
-                                        onClose={() => {}}
+                                        onClose={() => setIsCanvasMinimized(true)}
+                                        closeLabel="Minimize game"
                                         title="🎮 Play Test Game"
                                         onArtifactError={onArtifactError}
                                         isTracked={true}
@@ -1244,7 +1386,7 @@ ${buildStudioCopilotSystemPrompt({
                             </div>
                         )}
 
-                        {/* Empty/Intro State: Calm, Focused & Contextual */}
+                        {/* Empty/Intro State: Open-Ended — invites natural language */}
                         {messages.length === 0 && !isGenerating && (
                             <div className="p-4 bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 rounded-2xl animate-in fade-in duration-200 space-y-3">
                                 <div className="flex items-center gap-2.5">
@@ -1253,47 +1395,41 @@ ${buildStudioCopilotSystemPrompt({
                                     </div>
                                     <div>
                                         <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-100">
-                                            Ask ELORA to improve this assignment
+                                            Tell Elora what you'd like changed
                                         </h4>
                                         <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
-                                            Improve this assignment or adjust the interactive experience.
+                                            Describe any change in plain language.
                                         </p>
                                     </div>
                                 </div>
 
                                 <div className="pt-2 border-t border-slate-200/60 dark:border-slate-800/80 space-y-1.5 text-[11px]">
                                     <div className="font-semibold text-slate-600 dark:text-slate-300 text-[10px] uppercase tracking-wider">
-                                        You can ask me to:
+                                        Examples:
                                     </div>
-                                    <ul className="space-y-1 text-slate-600 dark:text-slate-400 leading-normal">
-                                        <li className="flex items-center gap-1.5">
-                                            <span className="w-1 h-1 rounded-full bg-teal-500 shrink-0" />
-                                            <span>simplify or increase difficulty</span>
-                                        </li>
-                                        <li className="flex items-center gap-1.5">
-                                            <span className="w-1 h-1 rounded-full bg-teal-500 shrink-0" />
-                                            <span>improve questions or explanations</span>
-                                        </li>
-                                        <li className="flex items-center gap-1.5">
-                                            <span className="w-1 h-1 rounded-full bg-teal-500 shrink-0" />
-                                            <span>change the learning focus</span>
-                                        </li>
-                                        <li className="flex items-center gap-1.5">
-                                            <span className="w-1 h-1 rounded-full bg-teal-500 shrink-0" />
-                                            <span>adjust the game mechanics</span>
-                                        </li>
-                                        <li className="flex items-center gap-1.5">
-                                            <span className="w-1 h-1 rounded-full bg-teal-500 shrink-0" />
-                                            <span>change scoring, feedback, timing, or rules</span>
-                                        </li>
-                                        <li className="flex items-center gap-1.5">
-                                            <span className="w-1 h-1 rounded-full bg-teal-500 shrink-0" />
-                                            <span>make the interactive experience simpler or more challenging</span>
-                                        </li>
+                                    <ul className="space-y-1.5 text-slate-600 dark:text-slate-400 leading-normal">
+                                        {[
+                                            assignmentMode === 'gamified' ? 'Make the game harder' : `Make question 2 easier`,
+                                            'Add 3 more questions about this topic',
+                                            'Make the distractors less obvious',
+                                            assignmentMode === 'gamified' ? 'Change to a drag and drop game' : 'Review my assignment and find weak spots',
+                                        ].map((ex, idx) => (
+                                            <li key={idx} className="flex items-center gap-1.5">
+                                                <span className="w-1 h-1 rounded-full bg-teal-500 shrink-0" />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => submitPromptText(ex)}
+                                                    className="text-left hover:text-teal-600 dark:hover:text-teal-400 transition-colors cursor-pointer"
+                                                >
+                                                    "{ex}"
+                                                </button>
+                                            </li>
+                                        ))}
                                     </ul>
                                 </div>
                             </div>
                         )}
+
 
                         {/* Conversational Message Stream */}
                         {messages.map((m, i) => {
@@ -1410,6 +1546,13 @@ ${buildStudioCopilotSystemPrompt({
                                 <p className="text-xs text-slate-700 dark:text-slate-200 font-medium mb-2 leading-relaxed">
                                     {activeProposal.summary}
                                 </p>
+                                {/* Interpretation field: shown when Elora made a reasonable assumption about the request */}
+                                {activeProposal.interpretation && (
+                                    <div className="flex items-start gap-1.5 mb-2 px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 rounded-xl text-[11px] text-slate-500 dark:text-slate-400">
+                                        <HelpCircle className="w-3 h-3 shrink-0 mt-0.5 text-slate-400" />
+                                        <span>I interpreted this as: <em>{activeProposal.interpretation}</em></span>
+                                    </div>
+                                )}
                                 {(() => {
                                     const metrics = activeProposal.previewMetrics || computeActionPreviewMetrics(activeProposal.actions, questions);
                                     const tags = getActionPreviewTags(metrics);
@@ -1473,8 +1616,8 @@ ${buildStudioCopilotSystemPrompt({
                                     }
                                 }}
                                 placeholder={activeQuestionIndex >= 0 
-                                    ? `Ask Elora about Question ${activeQuestionIndex + 1}...` 
-                                    : "Ask Elora to tweak this assignment..."
+                                    ? `Tell Elora what to change about Question ${activeQuestionIndex + 1}...` 
+                                    : "Tell Elora what you'd like changed..."
                                 }
                                 className="w-full bg-transparent border-none focus:outline-none focus:ring-0 resize-none text-xs px-2.5 py-1.5 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 max-h-24 min-h-[36px]"
                                 rows={1}
@@ -1489,35 +1632,21 @@ ${buildStudioCopilotSystemPrompt({
                             </button>
                         </form>
 
-                        {/* Contextual Quick Suggestion Chips */}
+                        {/* Contextual Quick Suggestion Chips — derived from current assignment state */}
                         <div className="mt-2.5 flex flex-wrap gap-1.5">
-                            {(activeQuestionIndex >= 0
-                                ? [
-                                    `Make Q${activeQuestionIndex + 1} easier`, 
-                                    `Make Q${activeQuestionIndex + 1} harder`, 
-                                    `Improve wording on Q${activeQuestionIndex + 1}`, 
-                                    `Improve distractors on Q${activeQuestionIndex + 1}`,
-                                    `Add real-world context to Q${activeQuestionIndex + 1}`,
-                                    `Create similar question to Q${activeQuestionIndex + 1}`
-                                  ]
-                                : assignmentMode === 'gamified'
-                                    ? [
-                                        'Make the game harder',
-                                        'Simplify gameplay',
-                                        'Change scoring system',
-                                        'Turn this into a sorting game',
-                                        'Add timer and lives',
-                                        'Change interaction to drag and drop'
-                                      ]
-                                    : [
-                                        'Make this easier',
-                                        'Make questions harder',
-                                        'Simplify explanations',
-                                        'Add real-world examples',
-                                        'Improve the explanation',
-                                        'Add hints'
-                                      ]
-                            ).map(chip => (
+                            {getContextualSuggestions({
+                                context: buildAssignmentCopilotContext({
+                                    title,
+                                    description,
+                                    questions,
+                                    subject: className,
+                                    level: assignmentTargetClass,
+                                    assignmentMode: assignmentMode as any,
+                                }),
+                                activeQuestionPosition: activeQuestionIndex >= 0 ? activeQuestionIndex + 1 : null,
+                                assignmentMode,
+                                maxChips: 6,
+                            }).map(chip => (
                                 <button
                                     key={chip}
                                     type="button"

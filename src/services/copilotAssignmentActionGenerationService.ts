@@ -26,6 +26,10 @@ export interface GenerateAssignmentActionsInput {
   context: AssignmentCopilotContext;
   assignmentId?: string | null;
   signal?: AbortSignal;
+  /** Optional: NLU resolver interpretation to surface in the proposal and pass to the prompt */
+  nluInterpretation?: string;
+  /** Optional: 1-based position of the question the teacher is currently working with */
+  activeQuestionPosition?: number | null;
   customLlmCaller?: (payload: { systemPrompt: string; userPrompt: string; signal?: AbortSignal }) => Promise<string>;
 }
 
@@ -47,7 +51,7 @@ export interface GenerateAssignmentActionsResult {
 export async function generateAssignmentActions(
   input: GenerateAssignmentActionsInput
 ): Promise<GenerateAssignmentActionsResult> {
-  const { message, context, signal, customLlmCaller } = input;
+  const { message, context, signal, customLlmCaller, nluInterpretation, activeQuestionPosition } = input;
 
   if (!message || typeof message !== 'string' || message.trim().length === 0) {
     return {
@@ -69,10 +73,12 @@ export async function generateAssignmentActions(
     };
   }
 
-  // 1. Build prompt payload
+  // 1. Build prompt payload (with NLU context if available)
   const { systemPrompt, userPrompt } = buildCopilotAssignmentPrompt({
     teacherMessage: message.trim(),
     context,
+    nluInterpretation,
+    activeQuestionPosition,
   });
 
   // 2. Call LLM
@@ -133,6 +139,7 @@ export async function generateAssignmentActions(
         mode: 'ASSIGNMENT_EDIT',
         summary: parsedData.summary || 'I need a bit more detail before modifying the assignment.',
         message: parsedData.message || parsedData.summary || 'I need a bit more detail before modifying the assignment.',
+        interpretation: nluInterpretation || parsedData.interpretation,
         actions: [],
         requiresConfirmation: false,
       },
@@ -176,6 +183,10 @@ export async function generateAssignmentActions(
 
   return {
     success: true,
-    response: validationResult.data,
+    response: {
+      ...validationResult.data,
+      // Carry forward the NLU interpretation for display in the proposal UI
+      interpretation: nluInterpretation || validationResult.data.interpretation,
+    },
   };
 }

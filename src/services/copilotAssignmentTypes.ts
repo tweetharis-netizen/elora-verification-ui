@@ -24,6 +24,8 @@ export interface CopilotAssignmentEditResponse {
   intent?: CopilotIntent;
   summary: string;
   message?: string;
+  /** Optional: how Elora interpreted the request (shown in UI at medium confidence) */
+  interpretation?: string;
   actions: AssignmentAction[];
   confidence?: number;
   requiresConfirmation: boolean;
@@ -36,6 +38,7 @@ export interface CopilotAssignmentActionResponse {
   intent?: CopilotIntent;
   message?: string;
   summary: string;
+  interpretation?: string;
   actions: AssignmentAction[];
   requiresConfirmation: boolean;
   requiresHighImpactConfirmation?: boolean;
@@ -65,6 +68,26 @@ export interface AssignmentCopilotContext {
   assignmentMode?: string;
   questions: GeneratedQuestion[];
   rubric?: unknown;
+  /** Optional: learning objectives for the assignment */
+  learningObjectives?: string[];
+  /** Optional: topic / intent string */
+  topic?: string;
+  /** Optional: estimated duration in minutes */
+  estimatedDurationMinutes?: number;
+  /** Optional: difficulty distribution summary */
+  difficultyDistribution?: {
+    easy: number;
+    medium: number;
+    hard: number;
+    unknown: number;
+  };
+  /** Optional: question-level flags for richer analysis */
+  questionFlags?: {
+    missingExplanations: number;
+    missingAnswers: number;
+    multipleChoiceCount: number;
+    openEndedCount: number;
+  };
 }
 
 /** In-memory proposal presented to teacher for review and approval */
@@ -72,6 +95,8 @@ export interface AssignmentEditProposal {
   id: string;
   createdAt: number;
   summary: string;
+  /** Optional: how Elora interpreted the request */
+  interpretation?: string;
   actions: AssignmentAction[];
   before: CanonicalAssignmentRecord;
   after: CanonicalAssignmentRecord;
@@ -119,3 +144,59 @@ export type AssignmentEditProposalResult =
         details?: unknown;
       };
     };
+
+// ── NLU Intent Resolution ─────────────────────────────────────────────────────
+
+/**
+ * Discriminated union returned by the NLU intent resolver.
+ * Drives routing in the Copilot submit pipeline.
+ */
+export type NluIntentResolution =
+  | {
+      /** Clear edit request with sufficient context to generate actions. */
+      status: 'edit';
+      /** 'high': route immediately. 'medium': route + show interpretation. 'low': ask for clarification. */
+      confidence: 'high' | 'medium' | 'low';
+      /** Optional: what Elora understood (surfaced in proposal at medium confidence) */
+      interpretation?: string;
+    }
+  | {
+      /** Request is ambiguous — need more information before acting. */
+      status: 'clarification_needed';
+      /** The question to ask the teacher. */
+      question: string;
+      /** 2–4 contextual chips to pre-fill the input. */
+      chips: string[];
+    }
+  | {
+      /** Teacher wants to review / analyse the assignment (not edit). */
+      status: 'analysis';
+      /** Specific type of analysis requested. */
+      analysisType: 'review' | 'find_weak' | 'check_coverage' | 'general';
+    }
+  | {
+      /** Request maps to something Elora cannot do from Copilot. */
+      status: 'unsupported';
+      /** Graceful explanation of the limitation + what Elora CAN do. */
+      explanation: string;
+    }
+  | {
+      /** General pedagogical conversation — no assignment mutation. */
+      status: 'chat';
+    };
+
+// ── Feedback / Analysis Path ──────────────────────────────────────────────────
+
+/**
+ * Result from the assignment feedback / analysis service.
+ * narrativeMessage is always present; proposal is only present when the
+ * analysis produces actionable, safe-to-propose improvements.
+ */
+export interface CopilotFeedbackResult {
+  /** Human-readable narrative response to show in the chat stream. */
+  narrativeMessage: string;
+  /** Optional: structured proposal if the analysis found actionable improvements. */
+  proposal?: AssignmentEditProposal;
+  /** Optional: quick-action chips to offer after the narrative. */
+  suggestedChips?: string[];
+}

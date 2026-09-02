@@ -56,6 +56,47 @@ export function buildAssignmentCopilotContext(
   const title = asgn.title ? String(asgn.title) : undefined;
   const description = asgn.description ? String(asgn.description) : undefined;
   const rubric = asgn.rubric || asgn.rubricCriteria || undefined;
+  const topic = asgn.topic ? String(asgn.topic) : undefined;
+  const learningObjectives = Array.isArray(asgn.learningObjectives)
+    ? asgn.learningObjectives.map(String)
+    : undefined;
+
+  // Estimate duration: ~2 min per MCQ, ~5 min per open-ended
+  let estimatedDurationMinutes: number | undefined;
+  if (clonedQuestions.length > 0) {
+    const totalMins = clonedQuestions.reduce((acc, q) => {
+      const isMcq = q.type === 'multiple_choice' || q.type === 'mcq' || (Array.isArray(q.options) && q.options.length > 0);
+      return acc + (isMcq ? 2 : 5);
+    }, 0);
+    estimatedDurationMinutes = totalMins;
+  }
+
+  // Build difficulty distribution from question-level metadata if available
+  const difficultyMap = { easy: 0, medium: 0, hard: 0, unknown: 0 };
+  for (const q of clonedQuestions) {
+    const diff = (q as any).difficulty ? String((q as any).difficulty).toLowerCase() : '';
+    if (diff === 'easy' || diff === 'simple' || diff === 'low') difficultyMap.easy++;
+    else if (diff === 'medium' || diff === 'moderate' || diff === 'intermediate') difficultyMap.medium++;
+    else if (diff === 'hard' || diff === 'difficult' || diff === 'challenging' || diff === 'high') difficultyMap.hard++;
+    else difficultyMap.unknown++;
+  }
+  const difficultyDistribution = clonedQuestions.length > 0 ? difficultyMap : undefined;
+
+  // Build question flags
+  let missingExplanations = 0;
+  let missingAnswers = 0;
+  let multipleChoiceCount = 0;
+  let openEndedCount = 0;
+  for (const q of clonedQuestions) {
+    const isMcq = q.type === 'multiple_choice' || q.type === 'mcq' || (Array.isArray(q.options) && q.options.length > 0);
+    if (isMcq) multipleChoiceCount++;
+    else openEndedCount++;
+    if (!q.reasoning && !q.hint && !q.rubricCriteria) missingExplanations++;
+    if (!q.correctAnswer && q.correctOptionIndex === undefined) missingAnswers++;
+  }
+  const questionFlags = clonedQuestions.length > 0
+    ? { missingExplanations, missingAnswers, multipleChoiceCount, openEndedCount }
+    : undefined;
 
   return {
     assignmentId: asgn.id ? String(asgn.id) : null,
@@ -66,6 +107,11 @@ export function buildAssignmentCopilotContext(
     assignmentMode,
     questions: clonedQuestions,
     rubric,
+    learningObjectives,
+    topic,
+    estimatedDurationMinutes,
+    difficultyDistribution,
+    questionFlags,
   };
 }
 
@@ -83,7 +129,31 @@ export function serializeAssignmentCopilotContext(context: AssignmentCopilotCont
   if (context.subject) lines.push(`Subject: ${context.subject}`);
   if (context.level) lines.push(`Level / Grade: ${context.level}`);
   if (context.assignmentMode) lines.push(`Mode: ${context.assignmentMode}`);
+  if (context.topic) lines.push(`Topic: ${context.topic}`);
+  if (context.learningObjectives && context.learningObjectives.length > 0) {
+    lines.push(`Learning Objectives: ${context.learningObjectives.join(' | ')}`);
+  }
   lines.push(`Total Questions: ${context.questions.length}`);
+  if (context.estimatedDurationMinutes) {
+    lines.push(`Estimated Duration: ~${context.estimatedDurationMinutes} minutes`);
+  }
+
+  if (context.difficultyDistribution && context.questions.length > 0) {
+    const d = context.difficultyDistribution;
+    const parts: string[] = [];
+    if (d.easy > 0) parts.push(`${d.easy} easy`);
+    if (d.medium > 0) parts.push(`${d.medium} medium`);
+    if (d.hard > 0) parts.push(`${d.hard} hard`);
+    if (d.unknown > 0) parts.push(`${d.unknown} unclassified`);
+    if (parts.length > 0) lines.push(`Difficulty Distribution: ${parts.join(', ')}`);
+  }
+
+  if (context.questionFlags && context.questions.length > 0) {
+    const f = context.questionFlags;
+    lines.push(`Question Types: ${f.multipleChoiceCount} MCQ, ${f.openEndedCount} open-ended`);
+    if (f.missingExplanations > 0) lines.push(`Questions without explanations/hints: ${f.missingExplanations}`);
+    if (f.missingAnswers > 0) lines.push(`Questions without correct answers: ${f.missingAnswers}`);
+  }
 
   if (context.rubric) {
     if (typeof context.rubric === 'string') {

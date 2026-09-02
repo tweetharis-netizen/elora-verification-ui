@@ -18,6 +18,7 @@ export type InteractiveCanvasProps = {
     onArtifactError?: (errorPayload: { msg: string, line: any, stack: string }) => void;
     onTelemetrySync?: (data: { score: number, maxScore: number, isComplete: boolean, customEventName?: string }) => void;
     title?: string;
+    closeLabel?: string;
 };
 
 export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = (props) => {
@@ -33,6 +34,7 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = (props) => {
         onArtifactError,
         onTelemetrySync,
         title = 'Interactive Learning Canvas',
+        closeLabel = 'Minimize game',
     } = props;
     const iframeRef = useRef<HTMLIFrameElement>(null);
     const [isCopied, setIsCopied] = useState(false);
@@ -316,9 +318,9 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = (props) => {
                           e.stopPropagation();
                           if (onClose) onClose();
                         }}
-                        className="p-1.5 text-slate-300 hover:text-white bg-slate-800/80 hover:bg-slate-700 border border-slate-700/60 rounded-lg transition-all flex items-center justify-center shadow-sm active:scale-95"
-                        title="Close Canvas (Esc)"
-                        aria-label="Close Canvas"
+                        className="p-1.5 text-slate-300 hover:text-white bg-slate-800/80 hover:bg-slate-700 border border-slate-700/60 rounded-lg transition-all flex items-center justify-center shadow-xs active:scale-95 cursor-pointer focus:outline-none focus:ring-2 focus:ring-teal-400"
+                        title={`${closeLabel} (Esc)`}
+                        aria-label={closeLabel}
                       >
                         <X className="w-4 h-4 stroke-[2.5]"/>
                       </button>

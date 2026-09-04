@@ -20,6 +20,7 @@ export type InteractiveCanvasProps = {
     onTelemetrySync?: (data: { score: number, maxScore: number, isComplete: boolean, customEventName?: string }) => void;
     title?: string;
     closeLabel?: string;
+    onMaximizeToggle?: (isMaximized: boolean) => void;
 };
 
 export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = (props) => {
@@ -36,6 +37,7 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = (props) => {
         onTelemetrySync,
         title = 'Interactive Learning Canvas',
         closeLabel = 'Minimize game',
+        onMaximizeToggle,
     } = props;
     const iframeRef = useRef<HTMLIFrameElement>(null);
     const [isCopied, setIsCopied] = useState(false);
@@ -128,12 +130,17 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = (props) => {
                 
                 e.preventDefault();
                 e.stopPropagation();
+                if (isMaximized) {
+                    setIsMaximized(false);
+                    if (onMaximizeToggle) onMaximizeToggle(false);
+                    return;
+                }
                 onClose();
             }
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [isOpen, onClose]);
+    }, [isOpen, onClose, isMaximized, onMaximizeToggle]);
 
     useEffect(() => {
         if (!displayCode) {
@@ -241,7 +248,11 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = (props) => {
         }
     };
 
-    const toggleMaximize = () => setIsMaximized(!isMaximized);
+    const toggleMaximize = () => {
+        const nextState = !isMaximized;
+        setIsMaximized(nextState);
+        if (onMaximizeToggle) onMaximizeToggle(nextState);
+    };
 
     const containerClasses = isMaximized
         ? 'fixed inset-4 z-[9999] bg-white/95 backdrop-blur-md rounded-2xl border border-slate-200/90 shadow-2xl overflow-hidden flex flex-col transition-all duration-300 ease-in-out'

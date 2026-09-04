@@ -267,23 +267,39 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     const [isCopilotOpen, setIsCopilotOpen] = useState(true);
     const artifactCtx = useArtifact();
     const [isCanvasMinimized, setIsCanvasMinimized] = useState(false);
+    // Track if any game is currently in fullscreen expansion mode so outer card constraints are released
+    const [maximizedGameId, setMaximizedGameId] = useState<string | null>(null);
     // Per-instance game state: map of gameId -> { isMinimized: boolean, isClosed?: boolean }
     // Critical architecture: Each game instance has its own independent state. We NEVER use a single shared boolean to manage multiple game instances.
     const [gameStates, setGameStates] = useState<Record<string, { isMinimized: boolean; isClosed?: boolean }>>({});
 
     const effectiveGames = useMemo<GameInstance[]>(() => {
+        let list: GameInstance[] = [];
         if (customGames && customGames.length > 0) {
-            return customGames;
-        }
-        if (artifactCtx?.activeArtifact && artifactCtx.activeArtifact.trim().length > 0) {
-            return [{
+            list = customGames;
+        } else if (artifactCtx?.activeArtifact && artifactCtx.activeArtifact.trim().length > 0) {
+            list = [{
                 id: 'primary-game',
                 title: '🎮 Play Test Game',
                 code: artifactCtx.activeArtifact,
                 isBuilding: artifactCtx.isBuilding
             }];
         }
-        return [];
+
+        // Strict deduplication: ensure no duplicate game IDs or duplicate code bodies are ever rendered
+        const seenIds = new Set<string>();
+        const seenCodes = new Set<string>();
+        return list.filter(game => {
+            if (!game || !game.code || !game.code.trim()) return false;
+            const codeNorm = game.code.trim();
+            const idNorm = (game.id || '').trim();
+            if ((idNorm && seenIds.has(idNorm)) || seenCodes.has(codeNorm)) {
+                return false;
+            }
+            if (idNorm) seenIds.add(idNorm);
+            seenCodes.add(codeNorm);
+            return true;
+        });
     }, [customGames, artifactCtx?.activeArtifact, artifactCtx?.isBuilding]);
 
     const isGameMinimized = (gameId: string): boolean => {
@@ -301,6 +317,9 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     };
 
     const handleMinimizeGame = (gameId: string) => {
+        if (maximizedGameId === gameId) {
+            setMaximizedGameId(null);
+        }
         setGameStates(prev => ({
             ...prev,
             [gameId]: { ...(prev[gameId] || {}), isMinimized: true }
@@ -323,6 +342,9 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     };
 
     const handleCloseGame = (gameId: string) => {
+        if (maximizedGameId === gameId) {
+            setMaximizedGameId(null);
+        }
         setGameStates(prev => ({
             ...prev,
             [gameId]: { ...(prev[gameId] || {}), isMinimized: true, isClosed: true }
@@ -1082,7 +1104,9 @@ ${buildStudioCopilotSystemPrompt({
                                                 className={`w-full max-w-full rounded-2xl border border-slate-800 bg-slate-950 flex flex-col relative transition-all duration-200 ease-out motion-reduce:transition-none ${
                                                     isMinimized
                                                         ? 'h-0 max-h-0 min-h-0 opacity-0 scale-95 overflow-hidden border-transparent pointer-events-none -my-3'
-                                                        : 'aspect-video min-h-[380px] max-h-[600px] opacity-100 scale-100 overflow-hidden shadow-md'
+                                                        : maximizedGameId === game.id
+                                                        ? 'aspect-video min-h-[380px] max-h-[600px] opacity-100 shadow-md'
+                                                        : 'aspect-video min-h-[380px] max-h-[600px] opacity-100 overflow-hidden shadow-md'
                                                 }`}
                                                 aria-hidden={isMinimized}
                                             >
@@ -1104,6 +1128,7 @@ ${buildStudioCopilotSystemPrompt({
                                                         onArtifactError={onArtifactError}
                                                         isTracked={true}
                                                         onTelemetrySync={handleTelemetrySync}
+                                                        onMaximizeToggle={(isMax) => setMaximizedGameId(isMax ? game.id : null)}
                                                     />
                                                 </div>
                                             </div>

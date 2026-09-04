@@ -200,6 +200,85 @@ console.log('\n⚡ Test 4: Synchronous Artifact Ref Tracking');
   );
 }
 
+// ── 5. FULLSCREEN EXPANSION & CONTAINING BLOCK VERIFICATION ─────────────────
+console.log('\n🖥️ Test 5: Fullscreen Expansion & Containing Block Verification');
+{
+  testAssert(
+    !canvasSource.includes('scale-100'),
+    'AssignmentCanvas does NOT use scale-100 on game card (prevents trapping position: fixed modal in CSS containing block)'
+  );
+
+  testAssert(
+    canvasSource.includes('const [maximizedGameId, setMaximizedGameId] = useState<string | null>(null);'),
+    'AssignmentCanvas tracks maximizedGameId to dynamically adjust card container constraints during fullscreen'
+  );
+
+  testAssert(
+    interactiveCanvasSource.includes('onMaximizeToggle?: (isMaximized: boolean) => void;'),
+    'InteractiveCanvas supports onMaximizeToggle callback in props'
+  );
+
+  testAssert(
+    interactiveCanvasSource.includes('if (isMaximized) {') &&
+    interactiveCanvasSource.includes('setIsMaximized(false);') &&
+    interactiveCanvasSource.includes('if (onMaximizeToggle) onMaximizeToggle(false);'),
+    'Pressing Escape in InteractiveCanvas restores size when maximized rather than dismissing the game'
+  );
+
+  testAssert(
+    canvasSource.includes('onMaximizeToggle={(isMax) => setMaximizedGameId(isMax ? game.id : null)}'),
+    'AssignmentCanvas wires onMaximizeToggle to update maximizedGameId state'
+  );
+}
+
+// ── 6. STRICT GAME DEDUPLICATION VERIFICATION ───────────────────────────────
+console.log('\n🛡️ Test 6: Strict Game Deduplication Architecture');
+{
+  testAssert(
+    canvasSource.includes('const seenIds = new Set<string>();') &&
+    canvasSource.includes('const seenCodes = new Set<string>();'),
+    'effectiveGames implements strict deduplication using seenIds and seenCodes sets'
+  );
+
+  // Simulate deduplication logic
+  const mockGames = [
+    { id: 'g1', title: 'Fraction Explorer', code: '<canvas id="g1"></canvas>' },
+    { id: 'g1', title: 'Fraction Explorer Duplicate ID', code: '<canvas id="g1-alt"></canvas>' },
+    { id: 'g2', title: 'Fraction Explorer Duplicate Code', code: '<canvas id="g1"></canvas>' },
+    { id: 'g3', title: 'Space Math', code: '<canvas id="space"></canvas>' },
+  ];
+
+  const seenIds = new Set<string>();
+  const seenCodes = new Set<string>();
+  const deduplicated = mockGames.filter(game => {
+    if (!game || !game.code || !game.code.trim()) return false;
+    const codeNorm = game.code.trim();
+    const idNorm = (game.id || '').trim();
+    if ((idNorm && seenIds.has(idNorm)) || seenCodes.has(codeNorm)) {
+      return false;
+    }
+    if (idNorm) seenIds.add(idNorm);
+    seenCodes.add(codeNorm);
+    return true;
+  });
+
+  testAssert(
+    deduplicated.length === 2 && deduplicated[0].id === 'g1' && deduplicated[1].id === 'g3',
+    `Deduplication correctly filtered 4 raw games down to 2 unique games (got ${deduplicated.length})`
+  );
+
+  testAssert(
+    studioPageSource.includes('const isGenerationInProgressRef = useRef(false);'),
+    'AssignmentStudioPage guards against duplicate auto-generation calls using isGenerationInProgressRef'
+  );
+
+  testAssert(
+    studioPageSource.includes('if (assignment.id) {') &&
+    studioPageSource.includes('setActiveAssignmentId(assignment.id);'),
+    'AssignmentStudioPage updates activeAssignmentId on onAssignmentGenerated to prevent duplicate DB assignment records'
+  );
+}
+
 // ── SUMMARY ─────────────────────────────────────────────────────────────────
 console.log(`\n${'─'.repeat(55)}`);
 console.log(`Multi-Game Lifecycle test suite: ${passed} passed, ${failed} failed`);

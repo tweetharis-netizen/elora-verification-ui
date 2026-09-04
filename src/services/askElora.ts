@@ -97,6 +97,7 @@ export interface AskEloraOptions {
     childAssignments?: any[];
     childClasses?: any[];
     mentionedAssignment?: MentionedAssignment | null;
+    assignmentId?: string | null;
     assignmentMode?: 'hybrid' | 'gamified' | 'questions' | 'standard' | null;
     assignmentTargetClass?: string | null;
     assignmentLearningObjective?: string | null;

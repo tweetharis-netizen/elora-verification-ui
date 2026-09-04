@@ -273,6 +273,8 @@ export type CopilotContextMeta = {
   supportStyle?: string;
   mentionedAssignment?: MentionedAssignment | null;
   timeContext?: AuthoritativeTimeContext;
+  assignmentId?: string;
+  assignmentMode?: string;
 };
 
 export interface CopilotContextSummary {

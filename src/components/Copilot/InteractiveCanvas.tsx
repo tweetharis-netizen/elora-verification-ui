@@ -57,7 +57,12 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = (props) => {
     const activeVersionId = artifactCtx?.activeVersionId || 1;
     const setActiveVersionId = artifactCtx?.setActiveVersionId || (() => {});
     
-    const displayCode = versions.find(v => v.id === activeVersionId)?.code || code;
+    // Prioritize direct code prop unless a specific past version has been actively selected
+    const activeVersion = versions.find(v => v.id === activeVersionId);
+    const hasPastVersionSelected = Boolean(activeVersion && versions.length > 1 && activeVersionId !== versions[versions.length - 1]?.id);
+    const displayCode = (hasPastVersionSelected && activeVersion?.code)
+        ? activeVersion.code
+        : (code && code.trim().length > 0 ? code : (activeVersion?.code || code));
 
     useEffect(() => {
         if (!isStreaming && !isBuilding) {

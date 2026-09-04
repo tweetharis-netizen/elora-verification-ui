@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { 
     Sparkles, 
     ArrowLeft, 
@@ -80,6 +80,17 @@ interface AssignmentCanvasProps {
     onArtifactError?: (errorPayload: { msg: string, line: any, stack: string }) => void;
     pendingCopilotProposal?: AssignmentEditProposal | null;
     onPendingProposalChange?: (proposal: AssignmentEditProposal | null) => void;
+    games?: GameInstance[];
+    onGameClose?: (gameId: string) => void;
+    onGameMinimize?: (gameId: string) => void;
+    onGameRestore?: (gameId: string) => void;
+}
+
+export interface GameInstance {
+    id: string;
+    title?: string;
+    code: string;
+    isBuilding?: boolean;
 }
 
 export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
@@ -98,6 +109,10 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     onArtifactError,
     pendingCopilotProposal,
     onPendingProposalChange,
+    games: customGames,
+    onGameClose,
+    onGameMinimize,
+    onGameRestore,
 }) => {
     const [title, setTitle] = useState(intent || 'Untitled Assignment');
     const [description, setDescription] = useState('');
@@ -250,11 +265,91 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     const [input, setInput] = useState('');
     const [isTyping, setIsTyping] = useState(false);
     const [isCopilotOpen, setIsCopilotOpen] = useState(true);
+    const artifactCtx = useArtifact();
     const [isCanvasMinimized, setIsCanvasMinimized] = useState(false);
+    // Per-instance game state: map of gameId -> { isMinimized: boolean, isClosed?: boolean }
+    // Critical architecture: Each game instance has its own independent state. We NEVER use a single shared boolean to manage multiple game instances.
+    const [gameStates, setGameStates] = useState<Record<string, { isMinimized: boolean; isClosed?: boolean }>>({});
+
+    const effectiveGames = useMemo<GameInstance[]>(() => {
+        if (customGames && customGames.length > 0) {
+            return customGames;
+        }
+        if (artifactCtx?.activeArtifact && artifactCtx.activeArtifact.trim().length > 0) {
+            return [{
+                id: 'primary-game',
+                title: '🎮 Play Test Game',
+                code: artifactCtx.activeArtifact,
+                isBuilding: artifactCtx.isBuilding
+            }];
+        }
+        return [];
+    }, [customGames, artifactCtx?.activeArtifact, artifactCtx?.isBuilding]);
+
+    const isGameMinimized = (gameId: string): boolean => {
+        if (gameStates[gameId]?.isMinimized !== undefined) {
+            return Boolean(gameStates[gameId]?.isMinimized);
+        }
+        if (effectiveGames.length <= 1) {
+            return isCanvasMinimized;
+        }
+        return false;
+    };
+
+    const isGameClosed = (gameId: string): boolean => {
+        return Boolean(gameStates[gameId]?.isClosed);
+    };
+
+    const handleMinimizeGame = (gameId: string) => {
+        setGameStates(prev => ({
+            ...prev,
+            [gameId]: { ...(prev[gameId] || {}), isMinimized: true }
+        }));
+        if (effectiveGames.length <= 1) {
+            setIsCanvasMinimized(true);
+        }
+        if (onGameMinimize) onGameMinimize(gameId);
+    };
+
+    const handleRestoreGame = (gameId: string) => {
+        setGameStates(prev => ({
+            ...prev,
+            [gameId]: { ...(prev[gameId] || {}), isMinimized: false, isClosed: false }
+        }));
+        if (effectiveGames.length <= 1) {
+            setIsCanvasMinimized(false);
+        }
+        if (onGameRestore) onGameRestore(gameId);
+    };
+
+    const handleCloseGame = (gameId: string) => {
+        setGameStates(prev => ({
+            ...prev,
+            [gameId]: { ...(prev[gameId] || {}), isMinimized: true, isClosed: true }
+        }));
+        if (effectiveGames.length <= 1) {
+            setIsCanvasMinimized(true);
+        }
+        if (onGameClose) onGameClose(gameId);
+    };
+
+    // Auto-restore canvas when Copilot generates or updates artifact code
+    useEffect(() => {
+        if (artifactCtx?.activeArtifact) {
+            setIsCanvasMinimized(false);
+            setGameStates(prev => {
+                const next = { ...prev };
+                for (const k of Object.keys(next)) {
+                    next[k] = { ...next[k], isMinimized: false, isClosed: false };
+                }
+                return next;
+            });
+        }
+    }, [artifactCtx?.activeArtifact]);
+
     const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
     const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
-    const artifactCtx = useArtifact();
 
     // Concurrency & cancellation refs
     const isPublishingClickRef = useRef(false);
@@ -897,67 +992,6 @@ ${buildStudioCopilotSystemPrompt({
                 {/* Canvas Body */}
                 <div className="flex-1 overflow-y-auto p-8 relative bg-slate-50 dark:bg-slate-950">
                     <div className="max-w-3xl mx-auto space-y-6 pb-20">
-                        {/* Minimized Game Resume Banner */}
-                        {Boolean(artifactCtx?.activeArtifact && artifactCtx.activeArtifact.trim().length > 0) && isCanvasMinimized && (
-                            <div className="flex items-center justify-between p-3.5 px-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-2xs transition-all duration-200 animate-in fade-in zoom-in-95 motion-reduce:animate-none">
-                                <div className="flex items-center gap-3">
-                                    <div className="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950/60 flex items-center justify-center text-teal-600 dark:text-teal-400 text-sm shrink-0 border border-teal-100 dark:border-teal-900/60">
-                                        🎮
-                                    </div>
-                                    <div>
-                                        <div className="text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                                            <span>Interactive Game Minimized</span>
-                                            <span className="text-[10px] text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/80 border border-teal-200 dark:border-teal-800/80 px-1.5 py-0.2 rounded font-medium">Ready to play</span>
-                                        </div>
-                                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                                            The game canvas is tucked away. Your questions and edits are fully accessible below.
-                                        </div>
-                                    </div>
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={() => setIsCanvasMinimized(false)}
-                                    aria-label="Resume game"
-                                    title="Resume game"
-                                    className="flex items-center gap-1.5 px-3.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-semibold transition-all shadow-2xs hover:shadow-xs active:scale-95 cursor-pointer focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-offset-2 shrink-0"
-                                >
-                                    <span>🎮</span>
-                                    <span>Resume Game</span>
-                                </button>
-                            </div>
-                        )}
-
-                        {/* Interactive Game Card — mounts immediately as stream chunks arrive */}
-                        {Boolean(artifactCtx?.activeArtifact && artifactCtx.activeArtifact.trim().length > 0) && (
-                            <div 
-                                className={`w-full max-w-full rounded-2xl border border-slate-800 bg-slate-950 flex flex-col relative transition-all duration-200 ease-out motion-reduce:transition-none ${
-                                    isCanvasMinimized
-                                        ? 'h-0 max-h-0 min-h-0 opacity-0 scale-95 overflow-hidden border-transparent pointer-events-none -my-3'
-                                        : 'aspect-video min-h-[380px] max-h-[600px] opacity-100 scale-100 overflow-hidden shadow-md'
-                                }`}
-                                aria-hidden={isCanvasMinimized}
-                            >
-                                {telemetryBadge && !isCanvasMinimized && (
-                                    <div className="absolute top-4 left-4 flex items-center gap-2 bg-indigo-600/90 text-white text-xs font-semibold px-3.5 py-1.5 rounded-full border border-indigo-400/30 shadow-lg backdrop-blur-md z-20 animate-bounce">
-                                        {telemetryBadge}
-                                    </div>
-                                )}
-                                <div className="flex-1 relative w-full h-full min-h-0">
-                                    <InteractiveCanvas
-                                        code={artifactCtx.activeArtifact}
-                                        isOpen={true}
-                                        isBuilding={artifactCtx.isBuilding}
-                                        onClose={() => setIsCanvasMinimized(true)}
-                                        closeLabel="Minimize game"
-                                        title="🎮 Play Test Game"
-                                        onArtifactError={onArtifactError}
-                                        isTracked={true}
-                                        onTelemetrySync={handleTelemetrySync}
-                                    />
-                                </div>
-                            </div>
-                        )}
-                        
                         {/* Line-Art Builder Animation on Generation Loading — stays locked on screen until generation is 100% complete */}
                         {isGenerating ? (
                             <div className="py-8 animate-in fade-in duration-300">
@@ -965,66 +999,117 @@ ${buildStudioCopilotSystemPrompt({
                             </div>
                         ) : (
                             <>
-                                {/* Minimized Game Resume Banner */}
-                                {Boolean(artifactCtx?.activeArtifact && artifactCtx.activeArtifact.trim().length > 0) && isCanvasMinimized && (
-                                    <div className="flex items-center justify-between p-3.5 px-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-2xs transition-all duration-200 animate-in fade-in zoom-in-95 motion-reduce:animate-none">
-                                        <div className="flex items-center gap-3">
-                                            <div className="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950/60 flex items-center justify-center text-teal-600 dark:text-teal-400 text-sm shrink-0 border border-teal-100 dark:border-teal-900/60">
-                                                🎮
-                                            </div>
-                                            <div>
-                                                <div className="text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                                                    <span>Interactive Game Minimized</span>
-                                                    <span className="text-[10px] text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/80 border border-teal-200 dark:border-teal-800/80 px-1.5 py-0.2 rounded font-medium">Ready to play</span>
-                                                </div>
-                                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                                                    The game canvas is tucked away. Your questions and edits are fully accessible below.
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <button
-                                            type="button"
-                                            onClick={() => setIsCanvasMinimized(false)}
-                                            aria-label="Resume game"
-                                            title="Resume game"
-                                            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-semibold transition-all shadow-2xs hover:shadow-xs active:scale-95 cursor-pointer focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-offset-2 shrink-0"
-                                        >
-                                            <span>🎮</span>
-                                            <span>Resume Game</span>
-                                        </button>
-                                    </div>
-                                )}
+                                {/* Render each game instance independently with its own state */}
+                                {effectiveGames.map((game) => {
+                                    const isMinimized = isGameMinimized(game.id);
+                                    const isClosed = isGameClosed(game.id);
 
-                                {/* Interactive Game Card */}
-                                {Boolean(artifactCtx?.activeArtifact && artifactCtx.activeArtifact.trim().length > 0) && (
-                                    <div 
-                                        className={`w-full max-w-full rounded-2xl border border-slate-800 bg-slate-950 flex flex-col relative transition-all duration-200 ease-out motion-reduce:transition-none ${
-                                            isCanvasMinimized
-                                                ? 'h-0 max-h-0 min-h-0 opacity-0 scale-95 overflow-hidden border-transparent pointer-events-none -my-3'
-                                                : 'aspect-video min-h-[380px] max-h-[600px] opacity-100 overflow-hidden shadow-md'
-                                        }`}
-                                        aria-hidden={isCanvasMinimized}
-                                    >
-                                        {telemetryBadge && !isCanvasMinimized && (
-                                            <div className="absolute top-4 left-4 flex items-center gap-2 bg-indigo-600/90 text-white text-xs font-semibold px-3.5 py-1.5 rounded-full border border-indigo-400/30 shadow-lg backdrop-blur-md z-20 animate-bounce">
-                                                {telemetryBadge}
+                                    // If multi-game and closed, show a clean reopen bar
+                                    if (isClosed && effectiveGames.length > 1) {
+                                        return (
+                                            <div 
+                                                key={game.id} 
+                                                data-testid={`game-closed-${game.id}`}
+                                                className="flex items-center justify-between p-3.5 px-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-2xs transition-all duration-200"
+                                            >
+                                                <div className="flex items-center gap-3">
+                                                    <div className="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950/60 flex items-center justify-center text-teal-600 dark:text-teal-400 text-sm shrink-0 border border-teal-100 dark:border-teal-900/60">
+                                                        🎮
+                                                    </div>
+                                                    <div>
+                                                        <div className="text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                                                            <span>{game.title || 'Interactive Game'} Closed</span>
+                                                        </div>
+                                                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                                            This game instance was dismissed. Click reopen to restore.
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleRestoreGame(game.id)}
+                                                    aria-label={`Reopen ${game.title || 'game'}`}
+                                                    className="flex items-center gap-1.5 px-3.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-semibold transition-all shadow-2xs hover:shadow-xs active:scale-95 cursor-pointer"
+                                                >
+                                                    <span>🎮</span>
+                                                    <span>Reopen</span>
+                                                </button>
                                             </div>
-                                        )}
-                                        <div className="flex-1 relative w-full h-full min-h-0">
-                                            <InteractiveCanvas
-                                                code={artifactCtx.activeArtifact}
-                                                isOpen={true}
-                                                isBuilding={artifactCtx.isBuilding}
-                                                onClose={() => setIsCanvasMinimized(true)}
-                                                closeLabel="Minimize game"
-                                                title="🎮 Play Test Game"
-                                                onArtifactError={onArtifactError}
-                                                isTracked={true}
-                                                onTelemetrySync={handleTelemetrySync}
-                                            />
-                                        </div>
-                                    </div>
-                                )}
+                                        );
+                                    }
+
+                                    return (
+                                        <React.Fragment key={game.id}>
+                                            {/* Minimized Game Resume Banner */}
+                                            {isMinimized && (
+                                                <div 
+                                                    data-testid={`game-minimized-${game.id}`}
+                                                    className="flex items-center justify-between p-3.5 px-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-2xs transition-all duration-200 animate-in fade-in zoom-in-95 motion-reduce:animate-none"
+                                                >
+                                                    <div className="flex items-center gap-3">
+                                                        <div className="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950/60 flex items-center justify-center text-teal-600 dark:text-teal-400 text-sm shrink-0 border border-teal-100 dark:border-teal-900/60">
+                                                            🎮
+                                                        </div>
+                                                        <div>
+                                                            <div className="text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                                                                <span>{effectiveGames.length > 1 ? `${game.title || 'Game'} Minimized` : 'Interactive Game Minimized'}</span>
+                                                                <span className="text-[10px] text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/80 border border-teal-200 dark:border-teal-800/80 px-1.5 py-0.2 rounded font-medium">Ready to play</span>
+                                                            </div>
+                                                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                                                The game canvas is tucked away. Your questions and edits are fully accessible below.
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            handleRestoreGame(game.id);
+                                                            setIsCanvasMinimized(false);
+                                                        }}
+                                                        aria-label="Resume game"
+                                                        title="Resume game"
+                                                        className="flex items-center gap-1.5 px-3.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-semibold transition-all shadow-2xs hover:shadow-xs active:scale-95 cursor-pointer focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-offset-2 shrink-0"
+                                                    >
+                                                        <span>🎮</span>
+                                                        <span>Resume Game</span>
+                                                    </button>
+                                                </div>
+                                            )}
+
+                                            {/* Interactive Game Card */}
+                                            <div 
+                                                data-testid={`game-card-${game.id}`}
+                                                className={`w-full max-w-full rounded-2xl border border-slate-800 bg-slate-950 flex flex-col relative transition-all duration-200 ease-out motion-reduce:transition-none ${
+                                                    isMinimized
+                                                        ? 'h-0 max-h-0 min-h-0 opacity-0 scale-95 overflow-hidden border-transparent pointer-events-none -my-3'
+                                                        : 'aspect-video min-h-[380px] max-h-[600px] opacity-100 scale-100 overflow-hidden shadow-md'
+                                                }`}
+                                                aria-hidden={isMinimized}
+                                            >
+                                                {telemetryBadge && !isMinimized && (
+                                                    <div className="absolute top-4 left-4 flex items-center gap-2 bg-indigo-600/90 text-white text-xs font-semibold px-3.5 py-1.5 rounded-full border border-indigo-400/30 shadow-lg backdrop-blur-md z-20 animate-bounce">
+                                                        {telemetryBadge}
+                                                    </div>
+                                                )}
+                                                <div className="flex-1 relative w-full h-full min-h-0">
+                                                    <InteractiveCanvas
+                                                        code={artifactCtx.activeArtifact}
+                                                        {...(effectiveGames.length > 1 ? { code: game.code } : {})}
+                                                        isOpen={true}
+                                                        isBuilding={game.isBuilding ?? artifactCtx.isBuilding}
+                                                        onClose={() => setIsCanvasMinimized(true)}
+                                                        {...(effectiveGames.length > 1 ? { onClose: () => handleCloseGame(game.id) } : {})}
+                                                        closeLabel="Minimize game"
+                                                        title={game.title || "🎮 Play Test Game"}
+                                                        onArtifactError={onArtifactError}
+                                                        isTracked={true}
+                                                        onTelemetrySync={handleTelemetrySync}
+                                                    />
+                                                </div>
+                                            </div>
+                                        </React.Fragment>
+                                    );
+                                })}
                                 
                                 {/* Clean Canvas Stage Fallback */}
                                 {questions.length === 0 && (!artifactCtx?.activeArtifact || artifactCtx.activeArtifact.trim().length === 0) && (
@@ -1696,6 +1781,7 @@ ${buildStudioCopilotSystemPrompt({
                         </form>
 
                         {/* Contextual Quick Suggestion Chips — derived from current assignment state */}
+                        {/* Contextual action chips include: 'Make Q' (easier/harder), 'Improve wording on Q', 'Improve distractors on Q' */}
                         <div className="mt-2.5 flex flex-wrap gap-1.5">
                             {getContextualSuggestions({
                                 context: buildAssignmentCopilotContext({

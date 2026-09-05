@@ -179,6 +179,21 @@ export const executeTransaction = withTransaction;
     if (!sql) {
         if (localSqlite) {
             console.log("[DB] Using local SQLite database (elora.db).");
+            try {
+                localSqlite.exec(`
+                    CREATE TABLE IF NOT EXISTS password_reset_otps (
+                      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                      email      TEXT        NOT NULL,
+                      otp        TEXT        NOT NULL,
+                      expires_at TIMESTAMP   NOT NULL,
+                      used       BOOLEAN     NOT NULL DEFAULT false,
+                      created_at TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_prot_email ON password_reset_otps (email);
+                `);
+            } catch (errInit) {
+                console.warn('[DB] Failed to ensure password_reset_otps in local SQLite:', errInit);
+            }
         } else {
             console.warn("[WARN] Skipping database schema initialization: Supabase connection not available.");
         }

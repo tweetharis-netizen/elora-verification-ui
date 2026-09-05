@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { supabase } from '../supabase.js';
+import { supabase, isSupabaseConfigured } from '../supabase.js';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
@@ -10,11 +10,42 @@ import { db } from '../database.js';
 
 const router = Router();
 
+// Shared bypass for demo users
+const DEMO_USERS: Record<string, any> = {
+    'teacher@elora.com': { id: 'teacher_1', name: 'Ms. Sarah Jenkins', role: 'teacher', is_verified: 1 },
+    'student@elora.com': { id: 'student_1', name: 'Leo Jenkins', role: 'student', is_verified: 1 },
+    'parent@elora.com': { id: 'parent_1', name: 'David Jenkins', role: 'parent', is_verified: 1 }
+};
+
+// Helper: Ensure password_reset_otps table exists in SQLite / DB
+async function ensurePasswordResetOtpsTable() {
+    try {
+        await db.exec(`
+            CREATE TABLE IF NOT EXISTS password_reset_otps (
+              id         INTEGER PRIMARY KEY AUTOINCREMENT,
+              email      TEXT        NOT NULL,
+              otp        TEXT        NOT NULL,
+              expires_at TIMESTAMP   NOT NULL,
+              used       BOOLEAN     NOT NULL DEFAULT false,
+              created_at TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE INDEX IF NOT EXISTS idx_prot_email ON password_reset_otps (email);
+        `);
+    } catch (_) {
+        // Table may already exist or db driver handles it
+    }
+}
+
 // POST /api/auth/signup
 router.post('/signup', async (req: Request, res: Response) => {
     const { id, name, email, role, password } = req.body;
     
     if (!id || !name || !email || !role || !password) {
+        return res.status(400).json({ error: 'Missing required fields' });
+    }
+
+    const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    if (!cleanEmail) {
         return res.status(400).json({ error: 'Missing required fields' });
     }
 
@@ -28,34 +59,62 @@ router.post('/signup', async (req: Request, res: Response) => {
         const timezone = normalizeTimezone((req.headers['x-timezone'] as string) || req.body.timezone || 'UTC');
         const device_hash = generateDeviceHash(userAgent, ip);
 
-        const { error } = await supabase.from('users').insert({
-            id,
-            name,
-            email,
-            role,
-            password_hash,
-            verification_token,
-            timezone,
-            device_hash,
-            last_login_ip: ip || 'unknown',
-        });
-        
-        if (error) {
-            if (error.code === '23505') {
+        let inserted = false;
+        if (isSupabaseConfigured()) {
+            const { error } = await supabase.from('users').insert({
+                id,
+                name,
+                email: cleanEmail,
+                role,
+                password_hash,
+                verification_token,
+                timezone,
+                device_hash,
+                last_login_ip: ip || 'unknown',
+            });
+            
+            if (!error) {
+                inserted = true;
+            } else if (error.code === '23505') {
                 return res.status(400).json({ error: 'Email already exists' });
+            } else {
+                console.warn('[Auth Signup] Supabase insert failed, falling back to SQLite:', error);
             }
-            throw error;
         }
 
-        await sendVerificationEmail(email, verification_token);
+        if (!inserted) {
+            try {
+                await db.run(
+                    `INSERT INTO users (id, name, email, role, password_hash, verification_token, timezone, device_hash, last_login_ip)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                    id,
+                    name,
+                    cleanEmail,
+                    role,
+                    password_hash,
+                    verification_token,
+                    timezone,
+                    device_hash,
+                    ip || 'unknown'
+                );
+                inserted = true;
+            } catch (errSqlite: any) {
+                if (errSqlite.message && (errSqlite.message.includes('UNIQUE constraint failed') || errSqlite.message.includes('duplicate key'))) {
+                    return res.status(400).json({ error: 'Email already exists' });
+                }
+                throw errSqlite;
+            }
+        }
+
+        await sendVerificationEmail(cleanEmail, verification_token);
 
         // Fire welcome email non-blocking – do not let a Resend failure abort signup
-        sendWelcomeEmail(email, name).catch((err) => {
+        sendWelcomeEmail(cleanEmail, name).catch((err) => {
             console.warn('[Auth Signup] Non-blocking welcome email warning:', err);
         });
 
         const token = jwt.sign({ id, role }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
-        res.status(201).json({ id, name, email, role, token, is_verified: 0 });
+        res.status(201).json({ id, name, email: cleanEmail, role, token, is_verified: 0 });
     } catch (err: any) {
         console.error('[Auth Error]', err);
         if (err.message && err.message.includes('UNIQUE constraint failed')) {
@@ -69,7 +128,12 @@ router.post('/signup', async (req: Request, res: Response) => {
 router.post('/login', async (req: Request, res: Response) => {
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    if (!email || !password || typeof email !== 'string') {
+        return res.status(400).json({ error: 'Missing email or password' });
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) {
         return res.status(400).json({ error: 'Missing email or password' });
     }
 
@@ -79,42 +143,59 @@ router.post('/login', async (req: Request, res: Response) => {
         const timezone = (req.headers['x-timezone'] as string) || req.body.timezone || 'UTC';
 
         // HARDCODED BYPASS FOR DEMO USERS
-        const demoUsers: Record<string, any> = {
-            'teacher@elora.com': { id: 'teacher_1', name: 'Ms. Sarah Jenkins', role: 'teacher', is_verified: 1 },
-            'student@elora.com': { id: 'student_1', name: 'Leo Jenkins', role: 'student', is_verified: 1 },
-            'parent@elora.com': { id: 'parent_1', name: 'David Jenkins', role: 'parent', is_verified: 1 }
-        };
-
-        const demoUser = demoUsers[email.toLowerCase()];
+        const demoUser = DEMO_USERS[cleanEmail];
         if (demoUser) {
             const token = jwt.sign({ id: demoUser.id, role: demoUser.role }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
-            return res.json({ id: demoUser.id, name: demoUser.name, email, role: demoUser.role, token, is_verified: demoUser.is_verified });
+            return res.json({ id: demoUser.id, name: demoUser.name, email: cleanEmail, role: demoUser.role, token, is_verified: demoUser.is_verified });
         }
 
-        let user = null;
-        try {
-            const { data, error } = await supabase.from('users').select('*').eq('email', email).single();
-            if (!error || error.code === 'PGRST116') {
-                user = data;
+        let supabaseUser = null;
+        let sqliteUser = null;
+
+        // Query Supabase first if configured
+        if (isSupabaseConfigured()) {
+            try {
+                const { data, error } = await supabase
+                    .from('users')
+                    .select('*')
+                    .ilike('email', cleanEmail)
+                    .maybeSingle();
+                if (!error && data) {
+                    supabaseUser = data;
+                }
+            } catch (e) {
+                console.warn('[Auth Login] Supabase fetch failed during login, falling back to local auth');
             }
-        } catch (e) {
-            console.warn('Supabase fetch failed during login, falling back to local auth');
         }
+
+        // Fall back to SQLite if Supabase returns no user or fails
+        if (!supabaseUser) {
+            try {
+                sqliteUser = await db.get(
+                    'SELECT * FROM users WHERE LOWER(email) = LOWER(?)',
+                    cleanEmail
+                );
+            } catch (e) {
+                console.warn('[Auth Login] SQLite fetch failed during login:', e);
+            }
+        }
+
+        const user = supabaseUser || sqliteUser;
 
         if (!user || !user.password_hash) {
             // Localhost fallback if user not found in mock/local DB or Supabase fails
-            if (process.env.NODE_ENV !== 'production' || process.env.SUPABASE_URL === 'https://mock.supabase.co' || !process.env.SUPABASE_URL) {
+            if (process.env.NODE_ENV !== 'production' || !isSupabaseConfigured()) {
                 // If it's a known demo email, use that explicitly just in case we missed it earlier
-                if (demoUsers[email.toLowerCase()]) {
-                    const demoUser = demoUsers[email.toLowerCase()];
-                    const token = jwt.sign({ id: demoUser.id, role: demoUser.role }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
-                    return res.json({ id: demoUser.id, name: demoUser.name, email, role: demoUser.role, token, is_verified: demoUser.is_verified });
+                if (DEMO_USERS[cleanEmail]) {
+                    const fallbackDemo = DEMO_USERS[cleanEmail];
+                    const token = jwt.sign({ id: fallbackDemo.id, role: fallbackDemo.role }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
+                    return res.json({ id: fallbackDemo.id, name: fallbackDemo.name, email: cleanEmail, role: fallbackDemo.role, token, is_verified: fallbackDemo.is_verified });
                 }
 
                 // Otherwise, create a mock user
-                const fallbackRole = email.includes('student') ? 'student' : (email.includes('parent') ? 'parent' : 'teacher');
+                const fallbackRole = cleanEmail.includes('student') ? 'student' : (cleanEmail.includes('parent') ? 'parent' : 'teacher');
                 const token = jwt.sign({ id: `local_${fallbackRole}_1`, role: fallbackRole }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
-                return res.json({ id: `local_${fallbackRole}_1`, name: 'Local User', email, role: fallbackRole, token, is_verified: 1 });
+                return res.json({ id: `local_${fallbackRole}_1`, name: 'Local User', email: cleanEmail, role: fallbackRole, token, is_verified: 1 });
             }
             return res.status(401).json({ error: 'Invalid email or password' });
         }
@@ -169,16 +250,37 @@ router.get('/verify', async (req: Request, res: Response) => {
 // POST /api/auth/resend-verification
 router.post('/resend-verification', async (req: Request, res: Response) => {
     const { email } = req.body;
-    if (!email) {
+    if (!email || typeof email !== 'string') {
+        return res.status(400).json({ error: 'Missing email' });
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) {
         return res.status(400).json({ error: 'Missing email' });
     }
 
     try {
-        const { data: user, error } = await supabase.from('users').select('id, is_verified').eq('email', email).single();
-        
-        if (error && error.code !== 'PGRST116') {
-            throw error;
+        let user = null;
+        if (isSupabaseConfigured()) {
+            try {
+                const { data, error } = await supabase
+                    .from('users')
+                    .select('id, is_verified')
+                    .ilike('email', cleanEmail)
+                    .maybeSingle();
+                if (!error && data) user = data;
+            } catch (_) {}
         }
+
+        if (!user) {
+            try {
+                user = await db.get(
+                    'SELECT id, is_verified FROM users WHERE LOWER(email) = LOWER(?)',
+                    cleanEmail
+                );
+            } catch (_) {}
+        }
+
         if (!user) {
             // For security, return success even if email not found
             return res.json({ success: true });
@@ -189,10 +291,23 @@ router.post('/resend-verification', async (req: Request, res: Response) => {
         }
 
         const verification_token = crypto.randomBytes(32).toString('hex');
-        const { error: updateError } = await supabase.from('users').update({ verification_token }).eq('id', user.id);
-        if (updateError) throw updateError;
+        let updated = false;
+        if (isSupabaseConfigured()) {
+            try {
+                const { error: updateError } = await supabase
+                    .from('users')
+                    .update({ verification_token })
+                    .eq('id', user.id);
+                if (!updateError) updated = true;
+            } catch (_) {}
+        }
+        if (!updated) {
+            try {
+                await db.run('UPDATE users SET verification_token = ? WHERE id = ?', verification_token, user.id);
+            } catch (_) {}
+        }
 
-        await sendVerificationEmail(email, verification_token);
+        await sendVerificationEmail(cleanEmail, verification_token);
 
         res.json({ success: true });
     } catch (err: any) {
@@ -205,11 +320,21 @@ router.post('/resend-verification', async (req: Request, res: Response) => {
 router.get('/me/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const { data: user, error } = await supabase.from('users').select('*').eq('id', id).single();
-        
-        if (error && error.code !== 'PGRST116') {
-            throw error;
+        let user = null;
+
+        if (isSupabaseConfigured()) {
+            try {
+                const { data, error } = await supabase.from('users').select('*').eq('id', id).maybeSingle();
+                if (!error && data) user = data;
+            } catch (_) {}
         }
+
+        if (!user) {
+            try {
+                user = await db.get('SELECT * FROM users WHERE id = ?', id);
+            } catch (_) {}
+        }
+
         if (!user) {
             return res.status(404).json({ error: 'User not found' });
         }
@@ -222,33 +347,56 @@ router.get('/me/:id', async (req: Request, res: Response) => {
 
 // ─── POST /api/auth/forgot-password ──────────────────────────────────────────
 // Generates a 6-digit OTP, stores it with a 30-minute expiry, and emails it.
-// Always responds with success to prevent email enumeration.
 router.post('/forgot-password', async (req: Request, res: Response) => {
     const { email } = req.body;
     if (!email || typeof email !== 'string') {
         return res.status(400).json({ error: 'Missing email' });
     }
 
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) {
+        return res.status(400).json({ error: 'Missing email' });
+    }
+
     try {
-        // Verify that the email exists in our user store (Supabase → SQLite fallback)
-        let userExists = false;
-        try {
-            const { data, error } = await supabase.from('users').select('id').eq('email', email).single();
-            if (!error && data) userExists = true;
-        } catch (_) {
-            // Supabase network error
+        await ensurePasswordResetOtpsTable();
+
+        // 1. Unify Data Layer Lookup: Supabase first, then SQLite fallback
+        let supabaseUser = null;
+        let sqliteUser = null;
+
+        if (isSupabaseConfigured()) {
+            try {
+                const { data, error } = await supabase
+                    .from('users')
+                    .select('*')
+                    .ilike('email', cleanEmail)
+                    .maybeSingle();
+                if (!error && data) {
+                    supabaseUser = data;
+                }
+            } catch (err) {
+                console.warn('[Auth ForgotPwd] Supabase query failed, falling back to SQLite:', err);
+            }
         }
 
-        if (!userExists) {
+        if (!supabaseUser) {
             try {
-                const row = await db.get('SELECT id FROM users WHERE email = ?', email);
-                if (row) userExists = true;
+                sqliteUser = await db.get(
+                    'SELECT * FROM users WHERE LOWER(email) = LOWER(?)',
+                    cleanEmail
+                );
             } catch (errDb) {
                 console.warn('[Auth ForgotPwd] SQLite check error:', errDb);
             }
         }
 
-        if (!userExists) {
+        console.log('[Forgot Password Lookup]:', { inputEmail: cleanEmail, foundInSupabase: !!supabaseUser, foundInSqlite: !!sqliteUser });
+
+        const demoUser = DEMO_USERS[cleanEmail];
+        const user = supabaseUser || sqliteUser || demoUser;
+
+        if (!user) {
             return res.status(400).json({ error: 'No account found with this email address.' });
         }
 
@@ -258,25 +406,25 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
 
         // Invalidate any previous unused OTPs for this email
         await db.run(
-            `DELETE FROM password_reset_otps WHERE email = ?`,
-            email,
+            `DELETE FROM password_reset_otps WHERE LOWER(email) = LOWER(?)`,
+            cleanEmail,
         );
 
         // Persist new OTP
         await db.run(
             `INSERT INTO password_reset_otps (email, otp, expires_at) VALUES (?, ?, ?)`,
-            email,
+            cleanEmail,
             otp,
             expiresAt.toISOString(),
         );
 
         // Send the OTP email — errors here are critical and must NOT be swallowed
         try {
-            await sendPasswordResetOtpEmail(email, otp);
+            await sendPasswordResetOtpEmail(cleanEmail, otp);
         } catch (err: any) {
             console.error('[Resend Error]:', err);
             // Roll back the persisted OTP so the user can retry cleanly
-            await db.run(`DELETE FROM password_reset_otps WHERE email = ?`, email).catch(() => {});
+            await db.run(`DELETE FROM password_reset_otps WHERE LOWER(email) = LOWER(?)`, cleanEmail).catch(() => {});
             return res.status(500).json({ error: 'Failed to send email. Please check server logs.' });
         }
 
@@ -296,10 +444,15 @@ router.post('/verify-otp', async (req: Request, res: Response) => {
         return res.status(400).json({ error: 'Missing email or reset code' });
     }
 
+    const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    const cleanOtp = String(otp).trim();
+
     try {
+        await ensurePasswordResetOtpsTable();
+
         const record = await db.get(
-            `SELECT id, otp, expires_at, used FROM password_reset_otps WHERE email = ? ORDER BY created_at DESC LIMIT 1`,
-            email,
+            `SELECT id, otp, expires_at, used FROM password_reset_otps WHERE LOWER(email) = LOWER(?) ORDER BY created_at DESC LIMIT 1`,
+            cleanEmail,
         );
 
         if (!record) {
@@ -308,7 +461,7 @@ router.post('/verify-otp', async (req: Request, res: Response) => {
         if (record.used) {
             return res.status(400).json({ error: 'This reset code has already been used.' });
         }
-        if (record.otp !== String(otp)) {
+        if (record.otp !== cleanOtp) {
             return res.status(400).json({ error: 'Invalid OTP code' });
         }
         if (new Date(record.expires_at) < new Date()) {
@@ -335,11 +488,16 @@ router.post('/reset-password', async (req: Request, res: Response) => {
         return res.status(400).json({ error: 'Password must be at least 8 characters' });
     }
 
+    const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    const cleanOtp = String(otp).trim();
+
     try {
+        await ensurePasswordResetOtpsTable();
+
         // ── Step 1: Fetch the stored OTP record ─────────────────────────────
         const record = await db.get(
-            `SELECT id, otp, expires_at, used FROM password_reset_otps WHERE email = ? ORDER BY created_at DESC LIMIT 1`,
-            email,
+            `SELECT id, otp, expires_at, used FROM password_reset_otps WHERE LOWER(email) = LOWER(?) ORDER BY created_at DESC LIMIT 1`,
+            cleanEmail,
         );
 
         // ── Step 2: Guard — record must exist ───────────────────────────────
@@ -353,7 +511,7 @@ router.post('/reset-password', async (req: Request, res: Response) => {
         }
 
         // ── Step 4: Guard — OTP value must match exactly ────────────────────
-        if (record.otp !== String(otp)) {
+        if (record.otp !== cleanOtp) {
             return res.status(400).json({ error: 'Invalid OTP code' });
         }
 
@@ -368,18 +526,20 @@ router.post('/reset-password', async (req: Request, res: Response) => {
         const salt = await bcrypt.genSalt(10);
         const password_hash = await bcrypt.hash(newPassword, salt);
 
-        // Update the user's password
+        // Update the user's password in Supabase and SQLite
         let updated = false;
-        try {
-            const { error: supErr } = await supabase
-                .from('users')
-                .update({ password_hash })
-                .eq('email', email);
-            if (!supErr) updated = true;
-        } catch (_) { /* Supabase unavailable, fall through to SQLite */ }
+        if (isSupabaseConfigured()) {
+            try {
+                const { error: supErr } = await supabase
+                    .from('users')
+                    .update({ password_hash })
+                    .ilike('email', cleanEmail);
+                if (!supErr) updated = true;
+            } catch (_) { /* Supabase unavailable, fall through to SQLite */ }
+        }
 
         if (!updated) {
-            await db.run(`UPDATE users SET password_hash = ? WHERE email = ?`, password_hash, email);
+            await db.run(`UPDATE users SET password_hash = ? WHERE LOWER(email) = LOWER(?)`, password_hash, cleanEmail);
         }
 
         // Immediately delete the OTP so it cannot be reused

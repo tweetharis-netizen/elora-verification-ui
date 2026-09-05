@@ -15,7 +15,7 @@
 
 import { Resend } from 'resend';
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+const resend = new Resend(process.env.RESEND_API_KEY || 're_mock_dev_key');
 
 /** Sender address – swap to your verified domain in production */
 const FROM_ADDRESS =
@@ -213,6 +213,10 @@ export const sendWelcomeEmail = async (
     toEmail: string,
     userName: string,
 ): Promise<void> => {
+    if (!process.env.RESEND_API_KEY || process.env.RESEND_API_KEY === 're_mock_dev_key') {
+        console.log(`[Dev Mailer] Simulated welcome email for ${toEmail} (${userName})`);
+        return;
+    }
     const html = htmlWrapper(welcomeBody(userName));
     try {
         const { error } = await resend.emails.send({
@@ -241,6 +245,10 @@ export const sendPasswordResetOtpEmail = async (
     toEmail: string,
     otp: string,
 ): Promise<void> => {
+    if (!process.env.RESEND_API_KEY || process.env.RESEND_API_KEY === 're_mock_dev_key') {
+        console.log(`[Dev Mailer] Simulated OTP password reset code for ${toEmail}: ${otp}`);
+        return;
+    }
     const html = htmlWrapper(otpBody(otp));
     try {
         const { error } = await resend.emails.send({

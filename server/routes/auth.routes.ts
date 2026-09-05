@@ -378,6 +378,23 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
             } catch (err) {
                 console.warn('[Auth ForgotPwd] Supabase query failed, falling back to SQLite:', err);
             }
+
+            // Fallback to Supabase Admin API if public.users returned null
+            if (!supabaseUser) {
+                try {
+                    const { data: authData, error: adminErr } = await supabase.auth.admin.listUsers();
+                    if (!adminErr && authData?.users) {
+                        const authMatch = (authData.users as any[]).find(
+                            (u: any) => u.email && u.email.trim().toLowerCase() === cleanEmail
+                        );
+                        if (authMatch) {
+                            supabaseUser = authMatch;
+                        }
+                    }
+                } catch (adminErr) {
+                    console.warn('[Auth ForgotPwd] Supabase Admin API listUsers failed:', adminErr);
+                }
+            }
         }
 
         if (!supabaseUser) {
@@ -536,6 +553,22 @@ router.post('/reset-password', async (req: Request, res: Response) => {
                     .ilike('email', cleanEmail);
                 if (!supErr) updated = true;
             } catch (_) { /* Supabase unavailable, fall through to SQLite */ }
+
+            // Also update in auth.users if present
+            try {
+                const { data: authData } = await supabase.auth.admin.listUsers();
+                const matchedAuthUser = ((authData?.users || []) as any[]).find(
+                    (u: any) => u.email && u.email.trim().toLowerCase() === cleanEmail
+                );
+                if (matchedAuthUser) {
+                    await supabase.auth.admin.updateUserById(matchedAuthUser.id, {
+                        password: newPassword,
+                    });
+                    updated = true;
+                }
+            } catch (adminUpdateErr) {
+                console.warn('[Auth ResetPwd] Supabase Admin API password update warning:', adminUpdateErr);
+            }
         }
 
         if (!updated) {

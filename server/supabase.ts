@@ -7,7 +7,7 @@ dotenv.config();
 dotenv.config({ path: path.join(process.cwd(), '.env.local'), override: true });
 
 const supabaseUrl = process.env.SUPABASE_URL || 'https://mock.supabase.co';
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || 'mock-key';
+const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY || 'mock-key';
 
 export const isSupabaseConfigured = (): boolean => {
     const url = process.env.SUPABASE_URL;

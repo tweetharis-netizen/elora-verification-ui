@@ -1,8 +1,12 @@
 import postgres from 'postgres';
+import Database from 'better-sqlite3';
+import path from 'path';
 
 export const DEMO_USER_IDS = new Set(['teacher_1', 'student_1', 'parent_1']);
 
 let sql: any;
+let localSqlite: any = null;
+
 try {
     const connectionString = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL;
     if (!connectionString) {
@@ -15,6 +19,13 @@ try {
     });
 } catch (error) {
     console.warn("[WARN] Failed to initialize Supabase connection:", error);
+    try {
+        localSqlite = new Database(path.resolve(process.cwd(), 'elora.db'));
+        localSqlite.pragma('journal_mode = WAL');
+        console.log('[DB] Fallback: using local SQLite database (elora.db)');
+    } catch (e) {
+        console.warn('[WARN] Failed to initialize local SQLite database:', e);
+    }
 }
 
 function polyfillResult(res: any) {
@@ -39,15 +50,48 @@ export const sqliteDb = {
         const mappedQuery = mapParams(query);
         return {
             get: (...params: any[]): any => {
-                if (!sql) return Promise.reject(new Error("Database not initialized (missing SUPABASE_URL)"));
+                if (!sql) {
+                    if (localSqlite) {
+                        try {
+                            const res = localSqlite.prepare(query).get(...params);
+                            return Promise.resolve(res);
+                        } catch (e) {
+                            return Promise.reject(e);
+                        }
+                    }
+                    return Promise.reject(new Error("Database not initialized (missing SUPABASE_URL)"));
+                }
                 return sql.unsafe(mappedQuery, params as any).then((res: any) => res[0]);
             },
             all: (...params: any[]): any => {
-                if (!sql) return Promise.reject(new Error("Database not initialized (missing SUPABASE_URL)"));
+                if (!sql) {
+                    if (localSqlite) {
+                        try {
+                            const res = localSqlite.prepare(query).all(...params);
+                            return Promise.resolve(polyfillResult(res));
+                        } catch (e) {
+                            return Promise.reject(e);
+                        }
+                    }
+                    return Promise.reject(new Error("Database not initialized (missing SUPABASE_URL)"));
+                }
                 return sql.unsafe(mappedQuery, params as any).then((res: any) => polyfillResult(res));
             },
             run: (...params: any[]): any => {
-                if (!sql) return Promise.reject(new Error("Database not initialized (missing SUPABASE_URL)"));
+                if (!sql) {
+                    if (localSqlite) {
+                        try {
+                            const result = localSqlite.prepare(query).run(...params);
+                            return Promise.resolve({
+                                changes: result.changes,
+                                lastInsertRowid: result.lastInsertRowid
+                            });
+                        } catch (e) {
+                            return Promise.reject(e);
+                        }
+                    }
+                    return Promise.reject(new Error("Database not initialized (missing SUPABASE_URL)"));
+                }
                 return sql.unsafe(mappedQuery, params as any).then((result: any) => ({
                     changes: typeof result?.count === 'number' ? result.count : (Array.isArray(result) ? result.length : 0),
                     lastInsertRowid: null
@@ -57,7 +101,16 @@ export const sqliteDb = {
         };
     },
     exec: (...params: any[]): any => {
-        if (!sql) return Promise.reject(new Error("Database not initialized (missing SUPABASE_URL)"));
+        if (!sql) {
+            if (localSqlite) {
+                try {
+                    return Promise.resolve(localSqlite.exec(params[0]));
+                } catch (e) {
+                    return Promise.reject(e);
+                }
+            }
+            return Promise.reject(new Error("Database not initialized (missing SUPABASE_URL)"));
+        }
         const query = params[0];
         const translated = translateSql(query);
         return sql.unsafe(translated);
@@ -83,7 +136,11 @@ export const executeTransaction = db.transaction((fn: (...args: any[]) => any) =
 // Initialize Database Schema via versioned migrations
 (async () => {
     if (!sql) {
-        console.warn("[WARN] Skipping database schema initialization: Supabase connection not available.");
+        if (localSqlite) {
+            console.log("[DB] Using local SQLite database (elora.db).");
+        } else {
+            console.warn("[WARN] Skipping database schema initialization: Supabase connection not available.");
+        }
         return;
     }
     try {

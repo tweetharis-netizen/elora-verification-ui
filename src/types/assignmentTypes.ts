@@ -127,6 +127,9 @@ export interface UpdateTeacherAssignmentPayload {
   assignmentMode?: AssignmentMode;
   assignment_mode?: AssignmentMode;
   status?: 'draft' | 'published';
+  classId?: string | null;
+  class_id?: string | null;
+  targetClassId?: string | null;
   reward_xp?: number;
   reward_badge?: string;
   expectedRevision: number;

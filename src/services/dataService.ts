@@ -2094,8 +2094,80 @@ export const deleteAssignment = async (id: string): Promise<any> => {
         method: 'DELETE',
         headers: authHeaders()
     });
-    if (!res.ok) throw new Error('Failed to delete assignment');
+    if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || errJson.details || 'Failed to delete assignment');
+    }
     return res.json();
+};
+
+export const bulkDeleteAssignments = async (ids: string[]): Promise<any> => {
+    if (!ids || ids.length === 0) return { success: true, deletedCount: 0 };
+    try {
+        const res = await fetch(`${API_BASE}/assignments/bulk-delete`, {
+            method: 'POST',
+            headers: {
+                ...authHeaders(),
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ ids })
+        });
+        if (res.ok) {
+            return await res.json();
+        }
+    } catch (e) {
+        console.warn('[dataService] bulk-delete endpoint error, falling back to individual deletes:', e);
+    }
+
+    // Fallback: delete sequentially if bulk endpoint fails or is unsupported
+    let deletedCount = 0;
+    for (const id of ids) {
+        try {
+            await deleteAssignment(id);
+            deletedCount++;
+        } catch (err) {
+            console.warn('[dataService] Individual delete fallback failed for id:', id, err);
+        }
+    }
+    return { success: true, deletedCount };
+};
+
+export const renameAssignment = async (
+    id: string,
+    newTitle: string,
+    expectedRevision: number
+): Promise<AssignmentUpdateResult> => {
+    return updateAssignment(id, {
+        title: newTitle.trim(),
+        expectedRevision,
+    });
+};
+
+export const duplicateAssignment = async (id: string): Promise<any> => {
+    const existing = await getAssignmentById(id);
+    if (!existing) throw new Error('Original assignment not found');
+
+    let questions = existing.questions;
+    if (typeof questions === 'string') {
+        try { questions = JSON.parse(questions); } catch { questions = []; }
+    }
+
+    const duplicatePayload = {
+        title: `${existing.title || 'Untitled Assignment'} (Copy)`,
+        description: existing.description || '',
+        assignmentMode: existing.assignment_mode || existing.assignmentMode || 'standard',
+        artifactHtml: existing.artifact_html || existing.artifactHtml || null,
+        class_id: existing.class_id || existing.classId || null,
+        classId: existing.class_id || existing.classId || null,
+        targetClassId: existing.class_id || existing.classId || null,
+        dueDate: existing.due_date || existing.dueDate || new Date(Date.now() + 86400000).toISOString(),
+        status: 'draft',
+        questions: Array.isArray(questions) ? questions : [],
+        reward_xp: existing.reward_xp ?? 100,
+        reward_badge: existing.reward_badge ?? 'Scholar',
+    };
+
+    return createAssignment(duplicatePayload);
 };
 
 

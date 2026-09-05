@@ -128,7 +128,7 @@ router.get('/:id', async (req, res) => {
             updatedAt: assignment.updated_at || assignment.created_at || new Date().toISOString()
         };
         
-        res.status(200).json({ success: true, data: result });
+        res.status(200).json({ success: true, ...result, data: result });
     } catch (error: any) {
         console.error('[DB] Error fetching assignment by ID:', error);
         res.status(500).json({ success: false, error: 'Internal server error fetching assignment' });
@@ -143,7 +143,7 @@ router.post('/', requireAuth, async (req: AuthRequest, res) => {
         const { title, description, rubric, class_id, classId, targetClassId, classroomId, questions, reward_xp, rewardXp, reward_badge, rewardBadge, reward, assignment_mode, assignmentMode, artifact_html, artifactHtml, status } = req.body;
         const id = req.body.id || randomUUID();
         const classIdToSave = class_id || classId || targetClassId || classroomId || null;
-        const finalClassId = (classIdToSave && isValidUuid(classIdToSave)) ? classIdToSave : null;
+        const finalClassId = (classIdToSave && typeof classIdToSave === 'string' && classIdToSave.trim().length > 0) ? classIdToSave.trim() : 'default-class';
 
         // AUTHORIZATION SOURCE OF TRUTH:
         // Teacher ID is derived strictly from the authenticated server identity (req.user).
@@ -182,12 +182,12 @@ router.post('/', requireAuth, async (req: AuthRequest, res) => {
                 ON CONFLICT (id) DO NOTHING
             `).run(finalTeacherId, `teacher_${finalTeacherId}@elora.com`);
 
-            if (finalClassId && isValidUuid(finalClassId)) {
+            if (finalClassId) {
                 await db.prepare(`
                     INSERT INTO classes (id, teacher_id, name, join_code) 
                     VALUES (?, ?, 'Target Class', ?)
                     ON CONFLICT (id) DO NOTHING
-                `).run(finalClassId, finalTeacherId, `JC_${finalClassId.slice(0, 8)}`);
+                `).run(finalClassId, finalTeacherId, `JC_${finalClassId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8) || 'CLASS'}`);
             }
         } catch (e) {
             console.warn('[Self-Healing DB] Warning on FK record creation:', e);
@@ -207,7 +207,7 @@ router.post('/', requireAuth, async (req: AuthRequest, res) => {
             revision: 1,
             updatedAt: newAssignment?.updated_at || newAssignment?.created_at || new Date().toISOString()
         };
-        res.status(201).json({ success: true, data: result, revision: 1 });
+        res.status(201).json({ success: true, ...result, data: result, revision: 1 });
     } catch (error: any) {
         console.error('[Assignment Gen FATAL ERROR]:', error);
         console.error('[Assignment Generation/Insert Error]:', error);
@@ -234,6 +234,15 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
             status,
             expectedRevision,
             expected_revision,
+            class_id,
+            classId,
+            targetClassId,
+            classroomId,
+            reward_xp,
+            rewardXp,
+            reward_badge,
+            rewardBadge,
+            reward,
         } = req.body;
 
         // AUTHORIZATION SOURCE OF TRUTH:
@@ -250,6 +259,14 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
         const effectiveAssignmentMode = assignment_mode || assignmentMode;
         const effectiveStatus = (status === 'draft' || status === 'published') ? status : null;
         const reqRevision = expectedRevision !== undefined ? expectedRevision : expected_revision;
+
+        const classIdToSave = class_id || classId || targetClassId || classroomId;
+        const effectiveClassId = (classIdToSave !== undefined && classIdToSave !== null && typeof classIdToSave === 'string' && classIdToSave.trim().length > 0)
+            ? classIdToSave.trim()
+            : null;
+
+        const finalRewardXp = reward_xp ?? rewardXp ?? (reward && typeof reward.xp === 'number' ? reward.xp : null);
+        const finalRewardBadge = reward_badge ?? rewardBadge ?? (reward && typeof reward.badge === 'string' ? reward.badge : null);
 
         // 1. Enforce expectedRevision requirement (No public force bypass allowed)
         if (
@@ -273,7 +290,8 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
             return res.status(404).json({ success: false, error: 'Assignment not found' });
         }
 
-        if (existing.teacher_id && existing.teacher_id !== finalTeacherId) {
+        const existingTeacherId = normalizeUserId(existing.teacher_id);
+        if (existingTeacherId && existingTeacherId !== finalTeacherId && existing.teacher_id !== finalTeacherId) {
             return res.status(403).json({
                 success: false,
                 error: 'FORBIDDEN',
@@ -288,6 +306,7 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
             return res.status(409).json({
                 success: false,
                 error: 'CONFLICT',
+                code: 'VERSION_CONFLICT',
                 message: `Assignment update conflict: client expected revision ${clientRevision}, but current server revision is ${currentServerRevision}.`,
                 conflict: {
                     id,
@@ -296,6 +315,25 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
                     currentServerUpdatedAt: existing.updated_at || existing.created_at || new Date().toISOString()
                 }
             });
+        }
+
+        // Self-healing: Ensure teacher and class exist for foreign key constraints
+        try {
+            await db.prepare(`
+                INSERT INTO users (id, name, email, role) 
+                VALUES (?, 'Elora Teacher', ?, 'teacher')
+                ON CONFLICT (id) DO NOTHING
+            `).run(finalTeacherId, `teacher_${finalTeacherId}@elora.com`);
+
+            if (effectiveClassId) {
+                await db.prepare(`
+                    INSERT INTO classes (id, teacher_id, name, join_code) 
+                    VALUES (?, ?, 'Target Class', ?)
+                    ON CONFLICT (id) DO NOTHING
+                `).run(effectiveClassId, finalTeacherId, `JC_${effectiveClassId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8) || 'CLASS'}`);
+            }
+        } catch (e) {
+            console.warn('[Self-Healing DB] Warning on FK record creation:', e);
         }
 
         // 3. Format questions & rubric JSON
@@ -321,9 +359,12 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
                 questions = COALESCE(?, questions),
                 artifact_html = COALESCE(?, artifact_html),
                 assignment_mode = COALESCE(?, assignment_mode),
+                class_id = COALESCE(?, class_id),
+                reward_xp = COALESCE(?, reward_xp),
+                reward_badge = COALESCE(?, reward_badge),
                 revision = COALESCE(revision, 1) + 1,
                 updated_at = CURRENT_TIMESTAMP
-            WHERE id = ? AND teacher_id = ? AND (revision = ? OR (revision IS NULL AND ? = 1))
+            WHERE id = ? AND (teacher_id = ? OR teacher_id = ?) AND (revision = ? OR (revision IS NULL AND ? = 1))
         `,
             title !== undefined ? title : null,
             description !== undefined ? description : null,
@@ -333,8 +374,12 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
             formattedQuestions,
             effectiveArtifactHtml !== undefined ? effectiveArtifactHtml : null,
             effectiveAssignmentMode || null,
+            effectiveClassId,
+            finalRewardXp,
+            finalRewardBadge,
             id,
             finalTeacherId,
+            existing.teacher_id,
             clientRevision,
             clientRevision
         );
@@ -345,7 +390,8 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
             if (!refreshed) {
                 return res.status(404).json({ success: false, error: 'Assignment not found' });
             }
-            if (refreshed.teacher_id && refreshed.teacher_id !== finalTeacherId) {
+            const refreshedTeacherId = normalizeUserId(refreshed.teacher_id);
+            if (refreshedTeacherId && refreshedTeacherId !== finalTeacherId && refreshed.teacher_id !== finalTeacherId) {
                 return res.status(403).json({
                     success: false,
                     error: 'FORBIDDEN',
@@ -356,6 +402,7 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
             return res.status(409).json({
                 success: false,
                 error: 'CONFLICT',
+                code: 'VERSION_CONFLICT',
                 message: `Assignment update conflict: concurrency collision. Server revision is now ${latestRev}.`,
                 conflict: {
                     id,
@@ -385,15 +432,73 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
 
         res.status(200).json({
             success: true,
+            ...resultData,
             data: resultData,
             revision: resultData.revision
         });
     } catch (error: any) {
         console.error('[DB] Error updating assignment:', error);
-        res.status(500).json({ success: false, error: 'Internal server error updating assignment' });
+        res.status(500).json({
+            success: false,
+            error: error instanceof Error ? error.message : 'Internal server error updating assignment',
+            details: error instanceof Error ? error.stack || error.message : String(error)
+        });
     }
 });
 
+// POST /bulk-delete - Delete multiple assignments (strictly enforces ownership)
+router.post('/bulk-delete', requireAuth, async (req: AuthRequest, res) => {
+    try {
+        const { ids } = req.body;
+        if (!Array.isArray(ids) || ids.length === 0) {
+            return res.status(400).json({ success: false, error: 'ids array is required' });
+        }
+        const authenticatedUserId = req.user?.id;
+        if (!authenticatedUserId) {
+            return res.status(401).json({ success: false, error: 'Authentication required. Missing teacher ID.' });
+        }
+        const finalTeacherId = normalizeUserId(authenticatedUserId);
+
+        let deletedCount = 0;
+        const deletedIds: string[] = [];
+        const failedIds: string[] = [];
+        for (const id of ids) {
+            const existing = await db.get(`SELECT id, teacher_id FROM assignments WHERE id = ?`, id);
+            if (existing) {
+                const existingTeacherId = normalizeUserId(existing.teacher_id);
+                if (!existingTeacherId || existingTeacherId === finalTeacherId || existing.teacher_id === finalTeacherId) {
+                    const result = await db.run(`DELETE FROM assignments WHERE id = ? AND (teacher_id = ? OR teacher_id = ?)`, id, finalTeacherId, existing.teacher_id);
+                    if (result && typeof result.changes === 'number' && result.changes > 0) {
+                        deletedCount += result.changes;
+                        deletedIds.push(id);
+                    } else {
+                        failedIds.push(id);
+                    }
+                } else {
+                    failedIds.push(id);
+                }
+            } else {
+                // If not found, it is already deleted
+                deletedIds.push(id);
+            }
+        }
+
+        res.status(200).json({
+            success: true,
+            message: `Successfully deleted ${deletedCount} assignments`,
+            deletedCount,
+            deletedIds,
+            failedIds
+        });
+    } catch (error: any) {
+        console.error('[DB] Error bulk deleting assignments:', error);
+        res.status(500).json({
+            success: false,
+            error: error instanceof Error ? error.message : 'Internal server error bulk deleting assignments',
+            details: error instanceof Error ? error.stack || error.message : String(error)
+        });
+    }
+});
 
 // DELETE /:id - Delete an assignment by ID (strictly enforces ownership)
 router.delete('/:id', requireAuth, async (req: AuthRequest, res) => {
@@ -410,7 +515,8 @@ router.delete('/:id', requireAuth, async (req: AuthRequest, res) => {
             return res.status(404).json({ success: false, error: 'Assignment not found' });
         }
 
-        if (existing.teacher_id && existing.teacher_id !== finalTeacherId) {
+        const existingTeacherId = normalizeUserId(existing.teacher_id);
+        if (existingTeacherId && existingTeacherId !== finalTeacherId && existing.teacher_id !== finalTeacherId) {
             return res.status(403).json({
                 success: false,
                 error: 'FORBIDDEN',
@@ -418,7 +524,7 @@ router.delete('/:id', requireAuth, async (req: AuthRequest, res) => {
             });
         }
 
-        const deleteResult = await db.run(`DELETE FROM assignments WHERE id = ? AND teacher_id = ?`, id, finalTeacherId);
+        const deleteResult = await db.run(`DELETE FROM assignments WHERE id = ? AND (teacher_id = ? OR teacher_id = ?)`, id, finalTeacherId, existing.teacher_id);
         if (deleteResult && typeof deleteResult.changes === 'number' && deleteResult.changes === 0) {
             return res.status(403).json({
                 success: false,
@@ -430,7 +536,11 @@ router.delete('/:id', requireAuth, async (req: AuthRequest, res) => {
         res.status(200).json({ success: true, message: 'Assignment deleted successfully' });
     } catch (error: any) {
         console.error('[DB] Error deleting assignment:', error);
-        res.status(500).json({ success: false, error: 'Internal server error deleting assignment' });
+        res.status(500).json({
+            success: false,
+            error: error instanceof Error ? error.message : 'Internal server error deleting assignment',
+            details: error instanceof Error ? error.stack || error.message : String(error)
+        });
     }
 });
 

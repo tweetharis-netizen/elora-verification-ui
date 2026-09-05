@@ -20,7 +20,7 @@ import { globalRateLimiter, aiRateLimiter, waitlistRateLimiter, sanitizeInputs }
 
 import teacherRoutes from '../server/routes/teacher.routes.js';
 import classesRoutes from '../server/routes/classes.routes.js';
-import assignmentsRoutes from '../server/routes/assignments.routes.js';
+import assignmentsRoutes from '../server/routes/assignments.js';
 import studentsRoutes from '../server/routes/students.routes.js';
 import parentsRoutes from '../server/routes/parents.routes.js';
 import aiRoutes from '../server/routes/ai.routes.js';

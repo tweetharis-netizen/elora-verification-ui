@@ -11,12 +11,26 @@ import {
   ExternalLink, 
   X,
   RefreshCw,
-  BookOpen
+  BookOpen,
+  MoreVertical,
+  Trash2,
+  Edit3,
+  Copy,
+  CheckSquare,
+  Square,
+  MinusSquare,
 } from 'lucide-react';
-import { getAssignments } from '../services/dataService';
+import { motion, AnimatePresence } from 'motion/react';
+import toast from 'react-hot-toast';
+import { 
+  getAssignments, 
+  deleteAssignment, 
+  bulkDeleteAssignments, 
+  renameAssignment, 
+  duplicateAssignment 
+} from '../services/dataService';
 import { useDemoMode } from '../hooks/useDemoMode';
 import { safeStorage } from '../utils/safeStorage';
-import { demoClassroomAssignments } from '../demo/demoTeacherScenarioA';
 
 export type EloraRole = 'teacher' | 'student' | 'parent';
 
@@ -31,6 +45,9 @@ export interface DocumentItem {
   questionCount?: number;
   assignmentMode?: 'hybrid' | 'gamified' | 'standard' | 'questions';
   hasArtifact?: boolean;
+  revision?: number;
+  draftStorageKey?: string;
+  teacherId?: string;
 }
 
 // ── Role Color Tokens (Matching SignOutModal.tsx exactly) ─────────────────────
@@ -114,6 +131,41 @@ export default function DocsPage() {
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'draft' | 'published'>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
+  // Selection & Management State
+  const [selectedDocIds, setSelectedDocIds] = useState<Set<string>>(new Set());
+  const [openMenuDocId, setOpenMenuDocId] = useState<string | null>(null);
+
+  // Delete Modal State
+  const [deleteModalConfig, setDeleteModalConfig] = useState<{
+    isOpen: boolean;
+    mode: 'single' | 'bulk';
+    targetDoc?: DocumentItem;
+    targetCount?: number;
+  }>({ isOpen: false, mode: 'single' });
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  // Rename Modal State
+  const [renameModalConfig, setRenameModalConfig] = useState<{
+    isOpen: boolean;
+    doc: DocumentItem | null;
+    newTitle: string;
+  }>({ isOpen: false, doc: null, newTitle: '' });
+  const [isRenaming, setIsRenaming] = useState(false);
+
+  // Duplicate Loading State
+  const [isDuplicatingId, setIsDuplicatingId] = useState<string | null>(null);
+
+  // Close overflow menus when clicking anywhere outside
+  useEffect(() => {
+    const handleWindowClick = () => {
+      setOpenMenuDocId(null);
+    };
+    if (openMenuDocId) {
+      window.addEventListener('click', handleWindowClick);
+      return () => window.removeEventListener('click', handleWindowClick);
+    }
+  }, [openMenuDocId]);
+
   // ── Load Documents ───────────────────────────────────────────────────────────
   const fetchDocuments = async () => {
     setIsLoading(true);
@@ -149,6 +201,8 @@ export default function DocsPage() {
             questionCount: Array.isArray(questions) ? questions.length : undefined,
             assignmentMode: row.assignment_mode || row.assignmentMode || (hasArtifact ? 'hybrid' : 'standard'),
             hasArtifact,
+            revision: row.revision !== undefined ? Number(row.revision) : 1,
+            teacherId: row.teacher_id || row.teacherId,
           });
         });
       }
@@ -175,6 +229,8 @@ export default function DocsPage() {
                     questionCount: Array.isArray(draftData.questions) ? draftData.questions.length : undefined,
                     assignmentMode: draftData.assignmentMode || 'hybrid',
                     hasArtifact: Boolean(draftData.artifactHtml),
+                    revision: 1,
+                    draftStorageKey: key,
                   });
                 }
               }
@@ -199,6 +255,7 @@ export default function DocsPage() {
             questionCount: 4,
             assignmentMode: 'hybrid',
             hasArtifact: true,
+            revision: 1,
           },
           {
             id: 'cls-assignment-2',
@@ -211,6 +268,7 @@ export default function DocsPage() {
             questionCount: 6,
             assignmentMode: 'standard',
             hasArtifact: false,
+            revision: 1,
           },
           {
             id: 'draft-demo-1',
@@ -223,6 +281,7 @@ export default function DocsPage() {
             questionCount: 3,
             assignmentMode: 'gamified',
             hasArtifact: true,
+            revision: 1,
           }
         );
       }
@@ -276,6 +335,42 @@ export default function DocsPage() {
     return result;
   }, [documents, selectedFilter, searchQuery]);
 
+  // ── Selection Handlers ──────────────────────────────────────────────────────
+  const isAllFilteredSelected = filteredDocuments.length > 0 && filteredDocuments.every(d => selectedDocIds.has(d.id));
+  const isSomeFilteredSelected = filteredDocuments.some(d => selectedDocIds.has(d.id)) && !isAllFilteredSelected;
+
+  const handleToggleSelectDoc = (id: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    setSelectedDocIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleToggleSelectAll = () => {
+    if (isAllFilteredSelected) {
+      // Deselect all filtered
+      setSelectedDocIds(prev => {
+        const next = new Set(prev);
+        filteredDocuments.forEach(d => next.delete(d.id));
+        return next;
+      });
+    } else {
+      // Select all filtered
+      setSelectedDocIds(prev => {
+        const next = new Set(prev);
+        filteredDocuments.forEach(d => next.add(d.id));
+        return next;
+      });
+    }
+  };
+
+  const handleClearSelection = () => {
+    setSelectedDocIds(new Set());
+  };
+
   // ── Open / Reopen Action ────────────────────────────────────────────────────
   const handleOpenDocument = (doc: DocumentItem) => {
     if (inferredRole === 'teacher') {
@@ -292,6 +387,156 @@ export default function DocsPage() {
   const handleCreateNew = () => {
     const studioPath = isDemo ? '/teacher/demo/assignments/studio' : '/teacher/assignments/studio';
     navigate(studioPath);
+  };
+
+  // ── Duplicate Action ────────────────────────────────────────────────────────
+  const handleDuplicate = async (doc: DocumentItem) => {
+    setIsDuplicatingId(doc.id);
+    try {
+      const isLocalOnly = doc.id.startsWith('local-draft-') || doc.id.startsWith('draft-demo-') || doc.id.startsWith('cls-assignment-');
+      if (isLocalOnly) {
+        // Clone local draft
+        const newId = `local-draft-${Date.now()}`;
+        const newDoc: DocumentItem = {
+          ...doc,
+          id: newId,
+          title: `${doc.title} (Copy)`,
+          status: 'draft',
+          updatedAt: Date.now(),
+        };
+        if (doc.draftStorageKey) {
+          const original = safeStorage.getJson<any>(doc.draftStorageKey, {});
+          safeStorage.setJson(`elora_assignment_draft_${newId}`, {
+            ...original,
+            assignmentId: newId,
+            title: `${doc.title} (Copy)`,
+            updatedAt: Date.now(),
+          });
+        }
+        setDocuments(prev => [newDoc, ...prev]);
+        toast.success('Draft duplicated');
+      } else {
+        await duplicateAssignment(doc.id);
+        toast.success('Assignment duplicated');
+        await fetchDocuments();
+      }
+    } catch (err: any) {
+      console.error('[DocsPage] Error duplicating assignment:', err);
+      toast.error(err.message || 'Failed to duplicate assignment');
+    } finally {
+      setIsDuplicatingId(null);
+    }
+  };
+
+  // ── Confirm Rename Action ───────────────────────────────────────────────────
+  const handleConfirmRename = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const doc = renameModalConfig.doc;
+    const trimmedTitle = renameModalConfig.newTitle.trim();
+    if (!doc || !trimmedTitle) return;
+
+    setIsRenaming(true);
+    try {
+      const isLocalOnly = doc.id.startsWith('local-draft-') || doc.id.startsWith('draft-demo-') || doc.id.startsWith('cls-assignment-');
+      if (isLocalOnly) {
+        if (doc.draftStorageKey) {
+          const cur = safeStorage.getJson<any>(doc.draftStorageKey, {});
+          cur.title = trimmedTitle;
+          cur.updatedAt = Date.now();
+          safeStorage.setJson(doc.draftStorageKey, cur);
+        }
+        setDocuments(prev => prev.map(d => d.id === doc.id ? { ...d, title: trimmedTitle, updatedAt: Date.now() } : d));
+        toast.success('Draft renamed');
+      } else {
+        const res = await renameAssignment(doc.id, trimmedTitle, doc.revision || 1);
+        setDocuments(prev => prev.map(d => d.id === doc.id ? { ...d, title: trimmedTitle, revision: res.revision, updatedAt: Date.now() } : d));
+        toast.success('Assignment renamed');
+      }
+      setRenameModalConfig({ isOpen: false, doc: null, newTitle: '' });
+    } catch (err: any) {
+      console.error('[DocsPage] Error renaming assignment:', err);
+      toast.error(err.message || 'Failed to rename assignment');
+    } finally {
+      setIsRenaming(false);
+    }
+  };
+
+  // ── Confirm Delete Action ───────────────────────────────────────────────────
+  const handleConfirmDelete = async () => {
+    setIsDeleting(true);
+    try {
+      if (deleteModalConfig.mode === 'single') {
+        const doc = deleteModalConfig.targetDoc;
+        if (!doc) return;
+
+        const isLocalOnly = doc.id.startsWith('local-draft-') || doc.id.startsWith('draft-demo-') || doc.id.startsWith('cls-assignment-');
+        if (isLocalOnly) {
+          if (doc.draftStorageKey) {
+            safeStorage.removeItem(doc.draftStorageKey);
+          }
+          safeStorage.removeItem(`elora_assignment_draft_${doc.id}`);
+          setDocuments(prev => prev.filter(d => d.id !== doc.id));
+          setSelectedDocIds(prev => {
+            const next = new Set(prev);
+            next.delete(doc.id);
+            return next;
+          });
+          toast.success('Draft deleted');
+        } else {
+          // Server authoritative
+          await deleteAssignment(doc.id);
+          safeStorage.removeItem(`elora_assignment_draft_${doc.id}`);
+          setDocuments(prev => prev.filter(d => d.id !== doc.id));
+          setSelectedDocIds(prev => {
+            const next = new Set(prev);
+            next.delete(doc.id);
+            return next;
+          });
+          toast.success('Assignment deleted');
+        }
+      } else {
+        // Bulk delete
+        const targetIds = Array.from(selectedDocIds);
+        const localIds = targetIds.filter(id => id.startsWith('draft-demo-') || id.startsWith('cls-assignment-') || id.startsWith('local-draft-'));
+        const serverIds = targetIds.filter(id => !localIds.includes(id));
+
+        const confirmedDeletedIds: string[] = [...localIds];
+
+        if (serverIds.length > 0) {
+          const res = await bulkDeleteAssignments(serverIds);
+          if (Array.isArray(res.deletedIds)) {
+            confirmedDeletedIds.push(...res.deletedIds);
+          }
+          if (res.failedIds && res.failedIds.length > 0) {
+            toast.error(`Could not delete ${res.failedIds.length} item(s)`);
+          }
+        }
+
+        // Clean local drafts
+        confirmedDeletedIds.forEach(id => {
+          safeStorage.removeItem(`elora_assignment_draft_${id}`);
+        });
+
+        // Server authoritative: update documents list only with confirmed deleted items
+        setDocuments(prev => prev.filter(d => !confirmedDeletedIds.includes(d.id)));
+        setSelectedDocIds(prev => {
+          const next = new Set(prev);
+          confirmedDeletedIds.forEach(id => next.delete(id));
+          return next;
+        });
+
+        if (confirmedDeletedIds.length > 0) {
+          toast.success(`${confirmedDeletedIds.length} document${confirmedDeletedIds.length > 1 ? 's' : ''} deleted`);
+        }
+      }
+
+      setDeleteModalConfig({ isOpen: false, mode: 'single' });
+    } catch (err: any) {
+      console.error('[DocsPage] Error deleting:', err);
+      toast.error(err.message || 'Failed to delete');
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   return (
@@ -333,7 +578,7 @@ export default function DocsPage() {
       </div>
 
       {/* ── Workspace Body ──────────────────────────────────────────────────── */}
-      <div className="max-w-6xl mx-auto w-full px-4 sm:px-8 py-6 flex-1 flex flex-col">
+      <div className="max-w-6xl mx-auto w-full px-4 sm:px-8 py-6 flex-1 flex flex-col relative pb-28">
         
         {/* ── Filter Tabs & Search Controls ─────────────────────────────────── */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#EAE7DD]">
@@ -473,7 +718,23 @@ export default function DocsPage() {
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-[#EAE7DD] bg-slate-50/60 text-[11px] font-bold text-slate-500 tracking-wider uppercase">
-                      <th className="py-3.5 px-5">Document</th>
+                      <th className="py-3.5 pl-5 pr-2 w-10">
+                        <button
+                          type="button"
+                          onClick={handleToggleSelectAll}
+                          className="p-1 rounded text-slate-400 hover:text-slate-600 focus:outline-none transition-colors"
+                          title={isAllFilteredSelected ? "Deselect all" : "Select all"}
+                        >
+                          {isAllFilteredSelected ? (
+                            <CheckSquare className={`w-4 h-4 ${theme.accentText}`} />
+                          ) : isSomeFilteredSelected ? (
+                            <MinusSquare className={`w-4 h-4 ${theme.accentText}`} />
+                          ) : (
+                            <Square className="w-4 h-4" />
+                          )}
+                        </button>
+                      </th>
+                      <th className="py-3.5 px-4">Document</th>
                       <th className="py-3.5 px-4">Status</th>
                       <th className="py-3.5 px-4">Mode & Content</th>
                       <th className="py-3.5 px-4">Class</th>
@@ -484,14 +745,33 @@ export default function DocsPage() {
                   <tbody className="divide-y divide-[#EAE7DD] text-xs">
                     {filteredDocuments.map((doc) => {
                       const isDraft = doc.status === 'draft';
+                      const isSelected = selectedDocIds.has(doc.id);
                       return (
                         <tr 
                           key={doc.id}
                           onClick={() => handleOpenDocument(doc)}
-                          className={`group cursor-pointer transition-colors ${theme.hoverBg}`}
+                          className={`group cursor-pointer transition-colors ${
+                            isSelected ? 'bg-slate-50/80' : theme.hoverBg
+                          }`}
                         >
+                          {/* Selection Checkbox */}
+                          <td className="py-4 pl-5 pr-2 w-10" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              onClick={(e) => handleToggleSelectDoc(doc.id, e)}
+                              className="p-1 rounded text-slate-400 hover:text-slate-600 focus:outline-none transition-colors"
+                              title={isSelected ? "Deselect" : "Select"}
+                            >
+                              {isSelected ? (
+                                <CheckSquare className={`w-4 h-4 ${theme.accentText}`} />
+                              ) : (
+                                <Square className="w-4 h-4 hover:text-slate-500" />
+                              )}
+                            </button>
+                          </td>
+
                           {/* Title & Mode Icon */}
-                          <td className="py-4 px-5">
+                          <td className="py-4 px-4">
                             <div className="flex items-center gap-3">
                               <div className={`p-2 rounded-xl shrink-0 ${theme.badgeBg} ${theme.badgeText}`}>
                                 {doc.assignmentMode === 'gamified' ? (
@@ -559,23 +839,110 @@ export default function DocsPage() {
                             </div>
                           </td>
 
-                          {/* Action Button */}
-                          <td className="py-4 px-5 text-right whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleOpenDocument(doc);
-                              }}
-                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
-                                isDraft 
-                                  ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50' 
-                                  : `${theme.badgeBg} ${theme.badgeBorder} ${theme.badgeText} hover:opacity-90`
-                              }`}
-                            >
-                              <span>{inferredRole === 'teacher' ? 'Open in Studio' : 'Open'}</span>
-                              <ExternalLink className="w-3 h-3" />
-                            </button>
+                          {/* Action Button & Overflow Menu */}
+                          <td className="py-4 px-5 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                            <div className="relative inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleOpenDocument(doc);
+                                }}
+                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
+                                  isDraft 
+                                    ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50' 
+                                    : `${theme.badgeBg} ${theme.badgeBorder} ${theme.badgeText} hover:opacity-90`
+                                }`}
+                              >
+                                <span>{inferredRole === 'teacher' ? 'Open in Studio' : 'Open'}</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </button>
+
+                              {/* Overflow Menu Button */}
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setOpenMenuDocId(openMenuDocId === doc.id ? null : doc.id);
+                                }}
+                                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
+                                title="More actions"
+                              >
+                                <MoreVertical className="w-4 h-4" />
+                              </button>
+
+                              {/* Overflow Dropdown */}
+                              {openMenuDocId === doc.id && (
+                                <div className="absolute right-0 top-full mt-1.5 w-44 bg-white rounded-xl shadow-[0_12px_32px_-4px_rgba(40,25,61,0.18)] border border-[#EAE7DD] py-1.5 z-30 text-xs text-left animate-in fade-in zoom-in-95">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenMenuDocId(null);
+                                      handleOpenDocument(doc);
+                                    }}
+                                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-slate-700 hover:bg-slate-50 font-medium transition-colors"
+                                  >
+                                    <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
+                                    <span>Open</span>
+                                  </button>
+
+                                  {inferredRole === 'teacher' && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setOpenMenuDocId(null);
+                                          setRenameModalConfig({
+                                            isOpen: true,
+                                            doc,
+                                            newTitle: doc.title,
+                                          });
+                                        }}
+                                        className="w-full px-3.5 py-2 flex items-center gap-2.5 text-slate-700 hover:bg-slate-50 font-medium transition-colors"
+                                      >
+                                        <Edit3 className="w-3.5 h-3.5 text-slate-400" />
+                                        <span>Rename</span>
+                                      </button>
+
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setOpenMenuDocId(null);
+                                          handleDuplicate(doc);
+                                        }}
+                                        disabled={isDuplicatingId === doc.id}
+                                        className="w-full px-3.5 py-2 flex items-center gap-2.5 text-slate-700 hover:bg-slate-50 font-medium transition-colors disabled:opacity-50"
+                                      >
+                                        {isDuplicatingId === doc.id ? (
+                                          <RefreshCw className="w-3.5 h-3.5 text-slate-400 animate-spin" />
+                                        ) : (
+                                          <Copy className="w-3.5 h-3.5 text-slate-400" />
+                                        )}
+                                        <span>Duplicate</span>
+                                      </button>
+                                    </>
+                                  )}
+
+                                  <div className="my-1 border-t border-slate-100" />
+
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenMenuDocId(null);
+                                      setDeleteModalConfig({
+                                        isOpen: true,
+                                        mode: 'single',
+                                        targetDoc: doc,
+                                      });
+                                    }}
+                                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-rose-600 hover:bg-rose-50 font-medium transition-colors"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                                    <span>Delete</span>
+                                  </button>
+                                </div>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -588,14 +955,30 @@ export default function DocsPage() {
               <div className="md:hidden divide-y divide-[#EAE7DD]">
                 {filteredDocuments.map((doc) => {
                   const isDraft = doc.status === 'draft';
+                  const isSelected = selectedDocIds.has(doc.id);
                   return (
                     <div 
                       key={doc.id}
                       onClick={() => handleOpenDocument(doc)}
-                      className="p-4 active:bg-slate-50 transition-colors cursor-pointer flex flex-col gap-3"
+                      className={`p-4 active:bg-slate-50 transition-colors cursor-pointer flex flex-col gap-3 relative ${
+                        isSelected ? 'bg-slate-50/80' : ''
+                      }`}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-2.5 min-w-0">
+                          {/* Checkbox */}
+                          <button
+                            type="button"
+                            onClick={(e) => handleToggleSelectDoc(doc.id, e)}
+                            className="p-1 rounded text-slate-400 hover:text-slate-600 focus:outline-none shrink-0"
+                          >
+                            {isSelected ? (
+                              <CheckSquare className={`w-4 h-4 ${theme.accentText}`} />
+                            ) : (
+                              <Square className="w-4 h-4" />
+                            )}
+                          </button>
+
                           <div className={`p-2 rounded-xl shrink-0 ${theme.badgeBg} ${theme.badgeText}`}>
                             {doc.assignmentMode === 'gamified' ? (
                               <Gamepad2 className="w-4 h-4" />
@@ -615,18 +998,91 @@ export default function DocsPage() {
                           </div>
                         </div>
 
-                        {/* Status */}
-                        {isDraft ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/60 shrink-0">
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                            Draft
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60 shrink-0">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                            Published
-                          </span>
-                        )}
+                        {/* Status & Overflow */}
+                        <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                          {isDraft ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/60">
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                              Draft
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                              Published
+                            </span>
+                          )}
+
+                          <div className="relative">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setOpenMenuDocId(openMenuDocId === doc.id ? null : doc.id);
+                              }}
+                              className="p-1 text-slate-400 hover:text-slate-700 rounded-lg"
+                            >
+                              <MoreVertical className="w-4 h-4" />
+                            </button>
+
+                            {openMenuDocId === doc.id && (
+                              <div className="absolute right-0 top-full mt-1.5 w-40 bg-white rounded-xl shadow-xl border border-[#EAE7DD] py-1.5 z-30 text-xs text-left">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenMenuDocId(null);
+                                    handleOpenDocument(doc);
+                                  }}
+                                  className="w-full px-3 py-2 flex items-center gap-2 text-slate-700 hover:bg-slate-50 font-medium"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
+                                  <span>Open</span>
+                                </button>
+                                {inferredRole === 'teacher' && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenMenuDocId(null);
+                                        setRenameModalConfig({ isOpen: true, doc, newTitle: doc.title });
+                                      }}
+                                      className="w-full px-3 py-2 flex items-center gap-2 text-slate-700 hover:bg-slate-50 font-medium"
+                                    >
+                                      <Edit3 className="w-3.5 h-3.5 text-slate-400" />
+                                      <span>Rename</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenMenuDocId(null);
+                                        handleDuplicate(doc);
+                                      }}
+                                      className="w-full px-3 py-2 flex items-center gap-2 text-slate-700 hover:bg-slate-50 font-medium"
+                                    >
+                                      <Copy className="w-3.5 h-3.5 text-slate-400" />
+                                      <span>Duplicate</span>
+                                    </button>
+                                  </>
+                                )}
+                                <div className="my-1 border-t border-slate-100" />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenMenuDocId(null);
+                                    setDeleteModalConfig({
+                                      isOpen: true,
+                                      mode: 'single',
+                                      targetDoc: doc,
+                                    });
+                                  }}
+                                  className="w-full px-3 py-2 flex items-center gap-2 text-rose-600 hover:bg-rose-50 font-medium"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                                  <span>Delete</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
                       </div>
 
                       <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
@@ -651,6 +1107,209 @@ export default function DocsPage() {
           )}
         </div>
       </div>
+
+      {/* ── Contextual Bulk Action Toolbar ──────────────────────────────────── */}
+      <AnimatePresence>
+        {selectedDocIds.size > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 24 }}
+            transition={{ duration: 0.18, ease: 'easeOut' }}
+            className="fixed bottom-6 inset-x-0 mx-auto max-w-md z-40 px-4 pointer-events-none"
+          >
+            <div className="bg-white/95 backdrop-blur-md border border-[#EAE7DD] shadow-[0_20px_50px_-10px_rgba(40,25,61,0.22)] rounded-2xl p-2.5 sm:p-3 flex items-center justify-between gap-3 pointer-events-auto">
+              <div className="flex items-center gap-2.5 pl-2">
+                <div className={`w-2.5 h-2.5 rounded-full ${theme.topBarBg}`} />
+                <span className="text-xs font-bold text-slate-800">
+                  {selectedDocIds.size} document{selectedDocIds.size > 1 ? 's' : ''} selected
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleClearSelection}
+                  className="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors"
+                >
+                  Clear
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeleteModalConfig({
+                      isOpen: true,
+                      mode: 'bulk',
+                      targetCount: selectedDocIds.size,
+                    });
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all hover:-translate-y-0.5 active:translate-y-0"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete ({selectedDocIds.size})</span>
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ── Polished Delete Confirmation Modal (SignOutModal Style) ─────────── */}
+      <AnimatePresence>
+        {deleteModalConfig.isOpen && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => !isDeleting && setDeleteModalConfig({ isOpen: false, mode: 'single' })}
+              className="absolute inset-0 bg-[#28193D]/40 backdrop-blur-md"
+            />
+
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="relative w-full max-w-md overflow-hidden bg-white rounded-2xl shadow-[0_32px_64px_-16px_rgba(40,25,61,0.25)] border border-[#EAE7DD]"
+            >
+              {/* Top color bar matching role */}
+              <div className={`h-2 w-full ${theme.topBarBg}`} />
+
+              <div className="absolute top-6 right-4 z-10">
+                <button
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={() => setDeleteModalConfig({ isOpen: false, mode: 'single' })}
+                  className="p-2 bg-slate-50 hover:bg-slate-100 rounded-full text-slate-400 hover:text-slate-600 transition-all disabled:opacity-50"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              <div className="p-8 pb-10">
+                <div className="flex flex-col items-center text-center">
+                  <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-6 shadow-sm border border-rose-100 bg-rose-50">
+                    <Trash2 size={32} className="text-rose-600" />
+                  </div>
+                  
+                  <h2 className="text-2xl font-bold text-slate-800 mb-3 tracking-tight">
+                    {deleteModalConfig.mode === 'single'
+                      ? `Delete "${deleteModalConfig.targetDoc?.title || 'document'}"?`
+                      : `Delete ${deleteModalConfig.targetCount} documents?`}
+                  </h2>
+                  <p className="text-slate-500 font-medium mb-8 leading-relaxed max-w-[300px] text-sm">
+                    {deleteModalConfig.mode === 'single'
+                      ? 'This document will be permanently deleted. This action cannot be undone.'
+                      : `All ${deleteModalConfig.targetCount} selected documents will be permanently deleted. This action cannot be undone.`}
+                  </p>
+
+                  <div className="flex flex-col gap-3 w-full">
+                    <button
+                      type="button"
+                      disabled={isDeleting}
+                      onClick={handleConfirmDelete}
+                      className="w-full py-3.5 px-4 rounded-xl text-white font-bold text-[15px] bg-rose-600 hover:bg-rose-700 shadow-sm transition-all hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-60 flex items-center justify-center gap-2"
+                    >
+                      {isDeleting && <RefreshCw className="w-4 h-4 animate-spin" />}
+                      <span>{isDeleting ? 'Deleting...' : 'Delete Permanently'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isDeleting}
+                      onClick={() => setDeleteModalConfig({ isOpen: false, mode: 'single' })}
+                      className="w-full py-3.5 px-4 rounded-xl text-slate-600 font-bold text-[15px] hover:bg-slate-50 border border-slate-200 transition-all disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ── Polished Rename Modal (SignOutModal Style) ───────────────────────── */}
+      <AnimatePresence>
+        {renameModalConfig.isOpen && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => !isRenaming && setRenameModalConfig({ isOpen: false, doc: null, newTitle: '' })}
+              className="absolute inset-0 bg-[#28193D]/40 backdrop-blur-md"
+            />
+
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="relative w-full max-w-md overflow-hidden bg-white rounded-2xl shadow-[0_32px_64px_-16px_rgba(40,25,61,0.25)] border border-[#EAE7DD]"
+            >
+              {/* Top color bar matching role */}
+              <div className={`h-2 w-full ${theme.topBarBg}`} />
+
+              <div className="absolute top-6 right-4 z-10">
+                <button
+                  type="button"
+                  disabled={isRenaming}
+                  onClick={() => setRenameModalConfig({ isOpen: false, doc: null, newTitle: '' })}
+                  className="p-2 bg-slate-50 hover:bg-slate-100 rounded-full text-slate-400 hover:text-slate-600 transition-all disabled:opacity-50"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              <div className="p-8 pb-10">
+                <div className="flex flex-col items-center text-center">
+                  <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mb-6 shadow-sm border border-slate-100 ${theme.badgeBg}`}>
+                    <Edit3 size={28} className={theme.accentText} />
+                  </div>
+                  
+                  <h2 className="text-2xl font-bold text-slate-800 mb-2 tracking-tight">
+                    Rename document
+                  </h2>
+                  <p className="text-slate-500 font-medium mb-6 text-sm">
+                    Enter a new title for this assignment.
+                  </p>
+
+                  <form onSubmit={handleConfirmRename} className="w-full flex flex-col gap-4">
+                    <input
+                      type="text"
+                      autoFocus
+                      value={renameModalConfig.newTitle}
+                      onChange={(e) => setRenameModalConfig(prev => ({ ...prev, newTitle: e.target.value }))}
+                      placeholder="Assignment title"
+                      className="w-full px-4 py-3 bg-slate-50/70 border border-[#EAE7DD] rounded-xl text-sm font-semibold text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-slate-400 transition-all"
+                    />
+
+                    <div className="flex flex-col gap-3 w-full mt-2">
+                      <button
+                        type="submit"
+                        disabled={isRenaming || !renameModalConfig.newTitle.trim()}
+                        className={`w-full py-3.5 px-4 rounded-xl text-white font-bold text-[15px] shadow-sm transition-all hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-60 flex items-center justify-center gap-2 ${theme.primaryBtn}`}
+                      >
+                        {isRenaming && <RefreshCw className="w-4 h-4 animate-spin" />}
+                        <span>{isRenaming ? 'Saving...' : 'Save Title'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isRenaming}
+                        onClick={() => setRenameModalConfig({ isOpen: false, doc: null, newTitle: '' })}
+                        className="w-full py-3.5 px-4 rounded-xl text-slate-600 font-bold text-[15px] hover:bg-slate-50 border border-slate-200 transition-all disabled:opacity-50"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

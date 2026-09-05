@@ -126,6 +126,7 @@ export interface UpdateTeacherAssignmentPayload {
   artifact_html?: string | null;
   assignmentMode?: AssignmentMode;
   assignment_mode?: AssignmentMode;
+  status?: 'draft' | 'published';
   reward_xp?: number;
   reward_badge?: string;
   expectedRevision: number;

@@ -15,6 +15,7 @@ import { useEloraTheme } from '@/theme/ThemeProvider';
 import { SignOutModal } from '@/components/auth/SignOutModal';
 import { GlobalCopilot } from './GlobalCopilot';
 import { useToast } from '@/components/ui/Toast';
+import { getUserGreetingName } from '@/utils/userGreeting';
 
 type NavItemConfig = {
   id: string;
@@ -150,12 +151,8 @@ export default function StudentShellLayout() {
         id: 'documents',
         label: 'Documents',
         icon: Folder,
-        to: '#',
-        isActive: () => false,
-        onClick: (e: React.MouseEvent) => {
-          e.preventDefault();
-          showToast('Documents module coming soon');
-        }
+        to: isDemo ? '/student/demo/docs' : '/student/docs',
+        isActive: (p) => p === (isDemo ? '/student/demo/docs' : '/student/docs') || p.endsWith('/docs'),
       },
       {
         id: 'reports',
@@ -176,8 +173,7 @@ export default function StudentShellLayout() {
 
   const [displayNameState, setDisplayNameState] = React.useState<string>(() => {
     if (isDemo) return demoStudentName;
-    const ss = settingsService.getSettings('student');
-    return ss.displayName || (currentUser?.preferredName ?? currentUser?.name ?? 'Student');
+    return getUserGreetingName(currentUser, 'student', 'Student');
   });
   React.useEffect(() => {
     const onSettings = (e: Event) => {

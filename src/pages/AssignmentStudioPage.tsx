@@ -18,6 +18,7 @@ import { useAuth } from '../auth/AuthContext';
 import { useDemoMode } from '../hooks/useDemoMode';
 import { Sparkles, CheckCircle, Loader2, AlertTriangle, RefreshCw, GitFork, X } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { AssignmentSaveExitModal } from '../components/assignments/AssignmentSaveExitModal';
 
 
 import { validateGamifiedArtifact, buildArtifactRepairPrompt, type GamifiedArtifactValidationContext } from '../lib/llm/gamifiedArtifactQuality';
@@ -63,6 +64,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     const [searchParams] = useSearchParams();
 
     // Fallback order: URL searchParams FIRST, then location.state
+    const requestedAssignmentId = searchParams.get('assignmentId') || searchParams.get('id') || location.state?.assignmentId || null;
     const topic = searchParams.get('topic') || location.state?.topic || location.state?.learningObjective || location.state?.intent || 'General Practice';
     const targetClass = searchParams.get('className') || searchParams.get('class') || location.state?.targetClass || location.state?.className || 'General Class';
     const activeAssignmentMode = searchParams.get('assignmentMode') || searchParams.get('mode') || location.state?.assignmentMode || location.state?.mode || 'hybrid';
@@ -114,7 +116,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     const safeSubjectName = resolvedSubjectName;
 
     const [questions, setQuestions] = useState<GeneratedQuestion[]>(generatedQuestions || []);
-    const [isGenerating, setIsGenerating] = useState(Boolean(topic) && (!generatedQuestions || generatedQuestions.length === 0));
+    const [isGenerating, setIsGenerating] = useState(Boolean(topic) && (!generatedQuestions || generatedQuestions.length === 0) && !requestedAssignmentId);
     const [isPublishing, setIsPublishing] = useState(false);
     
     // OCC and multi-tab state
@@ -127,6 +129,20 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     const [pendingCopilotProposal, setPendingCopilotProposal] = useState<AssignmentEditProposal | null>(null);
 
     const [showPublishModal, setShowPublishModal] = useState(false);
+    const [showSaveExitModal, setShowSaveExitModal] = useState(false);
+    const [isSavingExit, setIsSavingExit] = useState(false);
+    const [loadedInitialTitle, setLoadedInitialTitle] = useState<string | null>(null);
+    const [loadedInitialDescription, setLoadedInitialDescription] = useState<string | null>(null);
+
+    const savedBaselineRef = useRef<{
+        title: string;
+        description: string;
+        questions: GeneratedQuestion[];
+        artifactHtml: string | null;
+    } | null>(null);
+    const currentAssignmentStatusRef = useRef<'draft' | 'published'>('draft');
+    const exitPendingDataRef = useRef<{ questions: GeneratedQuestion[]; title: string; description: string } | null>(null);
+    const assignmentLoadedRef = useRef(false);
 
     const [publishSuccess, setPublishSuccess] = useState(false);
     const [publishData, setPublishData] = useState<{questions: GeneratedQuestion[], title: string, description: string} | null>(null);
@@ -167,7 +183,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
 
     // ── UNSAVED DRAFT RECOVERY ON MOUNT ─────────────────────────────────────
     useEffect(() => {
-        if (initialDraftCheckedRef.current) return;
+        if (initialDraftCheckedRef.current || requestedAssignmentId) return;
         initialDraftCheckedRef.current = true;
 
         if (!generatedQuestions || generatedQuestions.length === 0) {
@@ -198,7 +214,66 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 toast.success('Restored unsaved assignment draft ✨');
             }
         }
-    }, [currentUser?.id, resolvedClassId, safeIntent, generatedQuestions]);
+    }, [currentUser?.id, resolvedClassId, safeIntent, generatedQuestions, requestedAssignmentId]);
+
+    // ── REOPEN EXISTING ASSIGNMENT ON MOUNT ─────────────────────────────────
+    useEffect(() => {
+        if (!requestedAssignmentId || assignmentLoadedRef.current) return;
+        assignmentLoadedRef.current = true;
+
+        async function loadExistingAssignment() {
+            try {
+                const assignment = await getAssignmentById(requestedAssignmentId!);
+                if (!assignment) return;
+
+                if (assignment.id) {
+                    setActiveAssignmentId(assignment.id);
+                }
+                if (typeof assignment.revision === 'number') {
+                    setBaseRevision(assignment.revision);
+                }
+                currentAssignmentStatusRef.current = assignment.status === 'published' ? 'published' : 'draft';
+
+                let parsedQuestions: GeneratedQuestion[] = [];
+                if (assignment.questions) {
+                    parsedQuestions = typeof assignment.questions === 'string'
+                        ? JSON.parse(assignment.questions)
+                        : assignment.questions;
+                    if (Array.isArray(parsedQuestions)) {
+                        setQuestions(parsedQuestions);
+                    }
+                }
+
+                const artifactHtml = assignment.artifactHtml || assignment.artifact_html || null;
+                if (typeof artifactHtml === 'string' && artifactHtml.trim().length > 0) {
+                    latestArtifactRef.current = artifactHtml;
+                    artifactStateRef.current.setActiveArtifact(artifactHtml);
+                }
+
+                if (assignment.title) {
+                    setLoadedInitialTitle(assignment.title);
+                }
+                if (assignment.description) {
+                    setLoadedInitialDescription(assignment.description);
+                }
+
+                savedBaselineRef.current = {
+                    title: assignment.title || '',
+                    description: assignment.description || '',
+                    questions: Array.isArray(parsedQuestions) ? parsedQuestions : [],
+                    artifactHtml: artifactHtml || null,
+                };
+
+                hasAutoGenerated.current = true;
+                setIsGenerating(false);
+            } catch (err: any) {
+                console.error('Failed to load existing assignment:', err);
+                toast.error('Could not load assignment details');
+            }
+        }
+
+        loadExistingAssignment();
+    }, [requestedAssignmentId]);
 
     // ── DEBOUNCED LOCAL DRAFT PERSISTENCE ───────────────────────────────────
     useEffect(() => {
@@ -231,7 +306,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
 
     // ── AUTO GENERATION PIPELINE ───────────────────────────────────────────
     useEffect(() => {
-        if (!topic || hasAutoGenerated.current || isGenerationInProgressRef.current) return;
+        if (!topic || hasAutoGenerated.current || isGenerationInProgressRef.current || requestedAssignmentId) return;
 
         if (generatedQuestions && generatedQuestions.length > 0) return;
         
@@ -625,8 +700,146 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
         });
     };
 
-    const handleBack = () => {
+    const checkIsDirty = (current?: { questions: GeneratedQuestion[]; title: string; description: string }) => {
+        const curQuestions = current?.questions ?? questions;
+        const curTitle = current?.title ?? (loadedInitialTitle || safeIntent || '');
+        const curDescription = current?.description ?? (loadedInitialDescription || '');
+        const curArtifact = latestArtifactRef.current || artifactStateRef.current.activeArtifact || artifactState.activeArtifact || null;
+
+        // If never saved to server yet
+        if (!savedBaselineRef.current) {
+            const hasContent = curQuestions.length > 0 || Boolean(curArtifact && curArtifact.trim().length > 0);
+            return hasContent;
+        }
+
+        const base = savedBaselineRef.current;
+        if (base.title.trim() !== curTitle.trim()) return true;
+        if (base.description.trim() !== curDescription.trim()) return true;
+        if ((base.artifactHtml || '').trim() !== (curArtifact || '').trim()) return true;
+
+        if (base.questions.length !== curQuestions.length) return true;
+        if (JSON.stringify(base.questions) !== JSON.stringify(curQuestions)) return true;
+
+        return false;
+    };
+
+    // Beforeunload browser listener
+    useEffect(() => {
+        const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+            if (checkIsDirty()) {
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        };
+        window.addEventListener('beforeunload', handleBeforeUnload);
+        return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+    }, [questions, artifactState.activeArtifact, loadedInitialTitle, loadedInitialDescription]);
+
+    const handleBack = (currentData?: { questions: GeneratedQuestion[]; title: string; description: string }) => {
+        if (currentData) {
+            exitPendingDataRef.current = currentData;
+        }
+        const dirty = checkIsDirty(currentData);
+        if (dirty) {
+            setShowSaveExitModal(true);
+        } else {
+            navigate(isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');
+        }
+    };
+
+    const handleSaveAndExit = async () => {
+        if (isSavingExit || isPublishingLockRef.current) return;
+        setIsSavingExit(true);
+
+        try {
+            const dataToSave = exitPendingDataRef.current || {
+                questions,
+                title: loadedInitialTitle || safeIntent || 'Untitled Assignment',
+                description: loadedInitialDescription || '',
+            };
+            const currentArtifactHtml = latestArtifactRef.current || artifactStateRef.current.activeArtifact || artifactState.activeArtifact || null;
+            const targetClassId = urlClassId || resolvedClassId || null;
+
+            const safeMode: AssignmentMode =
+                (activeAssignmentMode === 'gamified' ||
+                 activeAssignmentMode === 'hybrid' ||
+                 activeAssignmentMode === 'standard' ||
+                 activeAssignmentMode === 'questions')
+                    ? (activeAssignmentMode === 'questions' ? 'standard' : activeAssignmentMode as AssignmentMode)
+                    : 'standard';
+
+            const payload = {
+                title: dataToSave.title || 'Untitled Assignment',
+                assignmentMode: safeMode,
+                class_id: targetClassId,
+                classId: targetClassId,
+                targetClassId: targetClassId,
+                subjectName: safeSubjectName,
+                studentId: studentIdParam || null,
+                dueDate: new Date(Date.now() + 86400000).toISOString(),
+                status: (currentAssignmentStatusRef.current || 'draft') as 'draft' | 'published',
+                type: 'ASSIGNMENT',
+                description: dataToSave.description || '',
+                questions: dataToSave.questions || [],
+                artifactHtml: (safeMode === 'hybrid' || safeMode === 'gamified') ? currentArtifactHtml : null,
+                reward_xp: rewardXpParam ? parseInt(rewardXpParam, 10) : 100,
+                reward_badge: rewardBadgeParam || 'Scholar',
+                createdAt: new Date().toISOString(),
+            };
+
+            if (activeAssignmentId) {
+                const updateRes = await updateAssignment(activeAssignmentId, {
+                    ...payload,
+                    expectedRevision: baseRevision,
+                });
+                if (updateRes.revision) {
+                    setBaseRevision(updateRes.revision);
+                }
+            } else {
+                const newId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+                const createRes = await createAssignment({
+                    ...payload,
+                    id: newId,
+                });
+                const createdData = createRes?.data || createRes;
+                if (createdData?.id) {
+                    setActiveAssignmentId(createdData.id);
+                    setBaseRevision(Number(createdData.revision ?? 1));
+                }
+            }
+
+            savedBaselineRef.current = {
+                title: payload.title,
+                description: payload.description,
+                questions: payload.questions,
+                artifactHtml: payload.artifactHtml,
+            };
+
+            // Clear local draft upon successful backend save
+            assignmentDraftService.clearDraft({
+                userId: currentUser?.id,
+                classId: resolvedClassId,
+                topic: safeIntent,
+            });
+
+            toast.success('Assignment saved ✨');
+            setShowSaveExitModal(false);
+            navigate(isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');
+        } catch (error: any) {
+            console.error("Save & Exit failed:", error);
+            toast.error("Failed to save assignment: " + (error?.message || "Please check your connection and retry."));
+        } finally {
+            setIsSavingExit(false);
+        }
+    };
+
+    const handleDontSave = () => {
+        setShowSaveExitModal(false);
         navigate(isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');
+    };
+
+    const handleCancelExit = () => {
+        setShowSaveExitModal(false);
     };
 
     const handlePublish = (finalQuestions: GeneratedQuestion[], finalTitle: string, finalDescription: string) => {
@@ -667,7 +880,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 subjectName: safeSubjectName,
                 studentId: studentIdParam || null,
                 dueDate: new Date(Date.now() + 86400000).toISOString(),
-                status: 'not_started',
+                status: 'published' as const,
                 type: 'ASSIGNMENT',
                 description: publishData.description || '',
                 questions: publishData?.questions || [],
@@ -826,6 +1039,8 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     intent={safeIntent}
                     className={safeClassName}
                     initialQuestions={questions}
+                    initialTitle={loadedInitialTitle || undefined}
+                    initialDescription={loadedInitialDescription || undefined}
                     onBack={handleBack}
                     onPublish={handlePublish}
                     isPublishing={isPublishing}
@@ -838,6 +1053,15 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     onArtifactError={handleArtifactError}
                     pendingCopilotProposal={pendingCopilotProposal}
                     onPendingProposalChange={setPendingCopilotProposal}
+                />
+
+                <AssignmentSaveExitModal
+                    isOpen={showSaveExitModal}
+                    isSaving={isSavingExit}
+                    role="teacher"
+                    onSaveAndExit={handleSaveAndExit}
+                    onDontSave={handleDontSave}
+                    onCancel={handleCancelExit}
                 />
                 
                 {showPublishModal && (

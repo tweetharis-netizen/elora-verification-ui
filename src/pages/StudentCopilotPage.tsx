@@ -22,6 +22,7 @@ import {
     demoStudentClasses,
     demoStudentName,
 } from '../demo/demoStudentScenarioA';
+import { getUserGreetingName } from '../utils/userGreeting';
 import * as dataService from '../services/dataService';
 import {
     CopilotLayout,
@@ -205,6 +206,29 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const isDemo = useDemoMode();
     const showAuthGate = !isDemo && shouldGateCopilotAccess({ isVerified, isGuest });
     const [isSidebarOpen, setIsSidebarOpen] = useSidebarState(true);
+
+    const [studentDisplayName, setStudentDisplayName] = useState<string>(() => {
+        if (isDemo) return demoStudentName;
+        return getUserGreetingName(currentUser, 'student', 'Student');
+    });
+
+    useEffect(() => {
+        if (isDemo) {
+            setStudentDisplayName(demoStudentName);
+            return;
+        }
+        setStudentDisplayName(getUserGreetingName(currentUser, 'student', 'Student'));
+    }, [currentUser, isDemo]);
+
+    useEffect(() => {
+        const onSettings = (event: Event) => {
+            const detail = (event as CustomEvent).detail as { role?: string; displayName?: string } | undefined;
+            if (!detail || detail.role !== 'student') return;
+            setStudentDisplayName(detail.displayName || (isDemo ? demoStudentName : 'Student'));
+        };
+        window.addEventListener('elora-settings-updated', onSettings as EventListener);
+        return () => window.removeEventListener('elora-settings-updated', onSettings as EventListener);
+    }, [isDemo]);
 
     type StudentCopilotNavState = {
         source?: string;
@@ -1182,7 +1206,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                             <div className="flex-1 flex items-center justify-center">
                                                 <CopilotEmptyState
                                                     themeColor={activeThemeColor}
-                                                    userName={currentUser?.name}
+                                                    userName={studentDisplayName}
                                                     title={
                                                         isEphemeral
                                                             ? 'Ghost Session active. Chat history will not be saved.'

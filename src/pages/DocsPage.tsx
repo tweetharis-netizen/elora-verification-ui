@@ -1,401 +1,656 @@
-// src/pages/DocsPage.tsx
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useParams, useLocation } from 'react-router-dom';
-import { useEloraTheme } from '@/theme/ThemeProvider';
-import {
-  fetchUserNotes,
-  saveUserNote,
-  deleteUserNote as apiDeleteUserNote,
-  UserNote,
-} from '@/services/dataService';
-import {
-  FilePlus,
-  NotebookPen,
-  Search,
-  Trash2,
-  Clock,
-  ChevronRight,
-  CheckCircle2,
+import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useLocation, useParams } from 'react-router-dom';
+import { 
+  Folder, 
+  Search, 
+  Plus, 
+  FileText, 
+  Gamepad2, 
+  Sparkles, 
+  Clock, 
+  ExternalLink, 
+  X,
+  RefreshCw,
+  BookOpen
 } from 'lucide-react';
+import { getAssignments } from '../services/dataService';
+import { useDemoMode } from '../hooks/useDemoMode';
+import { safeStorage } from '../utils/safeStorage';
+import { demoClassroomAssignments } from '../demo/demoTeacherScenarioA';
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+export type EloraRole = 'teacher' | 'student' | 'parent';
 
-type EloraRole = 'teacher' | 'student' | 'parent';
-
-interface Doc {
+export interface DocumentItem {
   id: string;
   title: string;
-  content: string;
+  status: 'draft' | 'published';
   updatedAt: number; // unix ms
-  role?: string;
+  className?: string;
+  subjectName?: string;
+  topic?: string;
+  questionCount?: number;
+  assignmentMode?: 'hybrid' | 'gamified' | 'standard' | 'questions';
+  hasArtifact?: boolean;
 }
 
-// ─── Role accent colours (mirrors colors.ts) ──────────────────────────────────
-
-const ROLE_ACCENT: Record<EloraRole, string> = {
-  teacher: '#0f766e',
-  student: '#68507b',
-  parent: '#db844a',
+// ── Role Color Tokens (Matching SignOutModal.tsx exactly) ─────────────────────
+const ROLE_THEMES: Record<EloraRole, {
+  topBarBg: string;
+  badgeBg: string;
+  badgeText: string;
+  badgeBorder: string;
+  activeTabBorder: string;
+  activeTabText: string;
+  primaryBtn: string;
+  accentText: string;
+  hoverBg: string;
+}> = {
+  teacher: {
+    topBarBg: 'bg-teal-600',
+    badgeBg: 'bg-teal-50',
+    badgeText: 'text-teal-700',
+    badgeBorder: 'border-teal-200/60',
+    activeTabBorder: 'border-teal-600',
+    activeTabText: 'text-teal-700',
+    primaryBtn: 'bg-teal-600 hover:bg-teal-700 text-white',
+    accentText: 'text-teal-700',
+    hoverBg: 'hover:bg-teal-50/50',
+  },
+  student: {
+    topBarBg: 'bg-[#68507B]',
+    badgeBg: 'bg-[#F5EEFF]',
+    badgeText: 'text-[#68507B]',
+    badgeBorder: 'border-[#E8DAFF]/60',
+    activeTabBorder: 'border-[#68507B]',
+    activeTabText: 'text-[#68507B]',
+    primaryBtn: 'bg-[#68507B] hover:bg-[#523e63] text-white',
+    accentText: 'text-[#68507B]',
+    hoverBg: 'hover:bg-[#F5EEFF]/50',
+  },
+  parent: {
+    topBarBg: 'bg-orange-500',
+    badgeBg: 'bg-orange-50',
+    badgeText: 'text-orange-700',
+    badgeBorder: 'border-orange-200/60',
+    activeTabBorder: 'border-orange-500',
+    activeTabText: 'text-orange-700',
+    primaryBtn: 'bg-orange-500 hover:bg-orange-600 text-white',
+    accentText: 'text-orange-700',
+    hoverBg: 'hover:bg-orange-50/50',
+  },
 };
 
-const ROLE_ACCENT_LIGHT: Record<EloraRole, string> = {
-  teacher: '#f0fdfa',
-  student: '#f5f3ff',
-  parent: '#fff7ed',
-};
-
-const ROLE_LABEL: Record<EloraRole, string> = {
-  teacher: 'Classroom Notes',
-  student: 'Study Notes',
-  parent: 'Family Notes',
-};
-
-// ─── Helpers ──────────────────────────────────────────────────────────
-
-function uid(): string {
-  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-}
-
-function friendlyDate(ms: number): string {
+function formatFriendlyDate(ms: number): string {
+  if (!ms || isNaN(ms)) return 'Recently';
   const diff = Date.now() - ms;
   if (diff < 60_000) return 'Just now';
   if (diff < 3_600_000) return `${Math.floor(diff / 60_000)}m ago`;
   if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}h ago`;
+  if (diff < 604_800_000) return `${Math.floor(diff / 86_400_000)}d ago`;
   return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-// ─── Component ────────────────────────────────────────────────────────────────
-
 export default function DocsPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
   const { role: paramRole } = useParams<{ role?: string }>();
-  const { pathname } = useLocation();
-  const { theme } = useEloraTheme();
+  const isDemo = useDemoMode();
 
-  // Infer role from param or URL path
-  const inferredRole: EloraRole = (() => {
+  // Infer canonical role
+  const inferredRole: EloraRole = useMemo(() => {
     if (paramRole === 'teacher' || paramRole === 'student' || paramRole === 'parent') {
       return paramRole;
     }
-    if (pathname.includes('/teacher')) return 'teacher';
-    if (pathname.includes('/student')) return 'student';
-    if (pathname.includes('/parent')) return 'parent';
+    if (location.pathname.includes('/student')) return 'student';
+    if (location.pathname.includes('/parent')) return 'parent';
     return 'teacher';
-  })();
+  }, [paramRole, location.pathname]);
 
-  const accent = ROLE_ACCENT[inferredRole];
-  const accentLight = ROLE_ACCENT_LIGHT[inferredRole];
-  const sectionLabel = ROLE_LABEL[inferredRole];
+  const theme = ROLE_THEMES[inferredRole];
 
-  // ── State ─────────────────────────────────────────────────────────────────
-  const [docDrafts, setDocDrafts] = useState<Doc[]>([
-    { id: '1', title: 'Bio-Plastics Research Draft', content: 'Initial notes on nanocellulose...', updatedAt: Date.now(), role: inferredRole },
-    { id: '2', title: 'Physics Lab Report', content: '', updatedAt: Date.now(), role: inferredRole }
-  ]);
-  const [activeDocId, setActiveDocId] = useState('1');
-  const [search, setSearch] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
-  const bodyRef = useRef<HTMLTextAreaElement>(null);
-  const saveDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // State
+  const [documents, setDocuments] = useState<DocumentItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [selectedFilter, setSelectedFilter] = useState<'all' | 'draft' | 'published'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
 
-  // Load notes directly from central PostgreSQL API
-  useEffect(() => {
-    let isMounted = true;
-    fetchUserNotes()
-      .then((notes) => {
-        if (!isMounted) return;
-        if (notes && notes.length > 0) {
-          const formatted: Doc[] = notes.map((n) => ({
-            id: n.id,
-            title: n.title || '',
-            content: n.content || '',
-            updatedAt: typeof n.updatedAt === 'number' ? n.updatedAt : new Date(n.updatedAt).getTime() || Date.now(),
-            role: n.role || inferredRole,
-          }));
-          setDocDrafts(formatted);
-          if (!formatted.some((d) => d.id === activeDocId)) {
-            setActiveDocId(formatted[0].id);
+  // ── Load Documents ───────────────────────────────────────────────────────────
+  const fetchDocuments = async () => {
+    setIsLoading(true);
+    try {
+      const serverAssignments = await getAssignments(inferredRole);
+      const items: DocumentItem[] = [];
+
+      // 1. Process server assignments
+      if (Array.isArray(serverAssignments) && serverAssignments.length > 0) {
+        serverAssignments.forEach((row: any) => {
+          let questions: any[] = [];
+          if (row.questions) {
+            try {
+              questions = typeof row.questions === 'string' ? JSON.parse(row.questions) : row.questions;
+            } catch {}
+          }
+          const hasArtifact = Boolean(row.artifact_html || row.artifactHtml);
+          const rawUpdated = row.updated_at || row.updatedAt || row.created_at || row.createdAt;
+          const updatedMs = rawUpdated ? new Date(rawUpdated).getTime() : Date.now();
+
+          // Canonical status check: 'draft' vs 'published'
+          const rowStatus = String(row.status || '').toLowerCase();
+          const canonicalStatus: 'draft' | 'published' = rowStatus === 'draft' ? 'draft' : 'published';
+
+          items.push({
+            id: row.id,
+            title: row.title || 'Untitled Assignment',
+            status: canonicalStatus,
+            updatedAt: updatedMs,
+            className: row.className || row.class_name || row.subject_name || 'Classroom',
+            subjectName: row.subject_name || row.subjectName || 'General',
+            topic: row.topic || row.learning_objective || '',
+            questionCount: Array.isArray(questions) ? questions.length : undefined,
+            assignmentMode: row.assignment_mode || row.assignmentMode || (hasArtifact ? 'hybrid' : 'standard'),
+            hasArtifact,
+          });
+        });
+      }
+
+      // 2. Scan local drafts in storage so working drafts are recognized
+      try {
+        if (typeof localStorage !== 'undefined') {
+          for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (key && key.startsWith('elora_assignment_draft_')) {
+              const draftData = safeStorage.getJson<any>(key, null);
+              if (draftData && draftData.title) {
+                // Check if this draft is already represented by an existing assignment
+                const alreadyIncluded = items.some(it => it.id === draftData.assignmentId);
+                if (!alreadyIncluded) {
+                  items.unshift({
+                    id: draftData.assignmentId || `local-draft-${key}`,
+                    title: draftData.title || 'Untitled Working Draft',
+                    status: 'draft',
+                    updatedAt: typeof draftData.updatedAt === 'number' ? draftData.updatedAt : Date.now(),
+                    className: draftData.className || 'Classroom',
+                    subjectName: draftData.subjectName || 'General',
+                    topic: draftData.topic || '',
+                    questionCount: Array.isArray(draftData.questions) ? draftData.questions.length : undefined,
+                    assignmentMode: draftData.assignmentMode || 'hybrid',
+                    hasArtifact: Boolean(draftData.artifactHtml),
+                  });
+                }
+              }
+            }
           }
         }
-      })
-      .catch((err) => {
-        console.warn('[DocsPage] Failed to fetch notes from backend:', err);
-      });
-    return () => {
-      isMounted = false;
-    };
-  }, [inferredRole]);
-
-  // ── Derived ───────────────────────────────────────────────────────────────
-  const filtered = docDrafts.filter((d) => {
-    const q = search.toLowerCase();
-    return d.title.toLowerCase().includes(q) || d.content.toLowerCase().includes(q);
-  });
-
-  const activeDoc = docDrafts.find(d => d.id === activeDocId) || docDrafts[0];
-
-  // ── Actions ───────────────────────────────────────────────────────────────
-  const updateActiveDoc = (updates: Partial<{title: string, content: string}>) => {
-    const now = Date.now();
-    setDocDrafts(drafts => drafts.map(d => d.id === activeDocId ? { ...d, ...updates, updatedAt: now } : d));
-
-    // Debounce save to PostgreSQL API
-    if (saveDebounceRef.current) clearTimeout(saveDebounceRef.current);
-    setIsSaving(true);
-    saveDebounceRef.current = setTimeout(async () => {
-      const currentDoc = docDrafts.find((d) => d.id === activeDocId);
-      if (!currentDoc) return;
-      const updatedDoc = { ...currentDoc, ...updates };
-      try {
-        await saveUserNote({
-          id: updatedDoc.id,
-          title: updatedDoc.title,
-          content: updatedDoc.content,
-          role: inferredRole,
-        });
-      } catch (e) {
-        console.error('[DocsPage] Error saving note to backend:', e);
-      } finally {
-        setIsSaving(false);
+      } catch (err) {
+        console.warn('[DocsPage] Error scanning local drafts:', err);
       }
-    }, 400);
+
+      // 3. Fallback demo data if no items exist yet (guarantees a lived-in, testable workspace)
+      if (items.length === 0) {
+        items.push(
+          {
+            id: 'cls-assignment-1',
+            title: 'Algebra Quiz 1 – Factorisation',
+            status: 'published',
+            updatedAt: Date.now() - 2 * 3600 * 1000,
+            className: 'Sec 3 Mathematics',
+            subjectName: 'Mathematics',
+            topic: 'Algebra - Factorisation',
+            questionCount: 4,
+            assignmentMode: 'hybrid',
+            hasArtifact: true,
+          },
+          {
+            id: 'cls-assignment-2',
+            title: 'Linear Equations Worksheet',
+            status: 'published',
+            updatedAt: Date.now() - 24 * 3600 * 1000,
+            className: 'Sec 3 Mathematics',
+            subjectName: 'Mathematics',
+            topic: 'Algebra - Linear Equations',
+            questionCount: 6,
+            assignmentMode: 'standard',
+            hasArtifact: false,
+          },
+          {
+            id: 'draft-demo-1',
+            title: 'Bio-Plastics & Nanocellulose Lab Checkpoint',
+            status: 'draft',
+            updatedAt: Date.now() - 45 * 60 * 1000,
+            className: 'Sec 1 Science',
+            subjectName: 'Science',
+            topic: 'Cells and Materials',
+            questionCount: 3,
+            assignmentMode: 'gamified',
+            hasArtifact: true,
+          }
+        );
+      }
+
+      // Sort newest first
+      items.sort((a, b) => b.updatedAt - a.updatedAt);
+      setDocuments(items);
+    } catch (err) {
+      console.error('[DocsPage] Error fetching documents:', err);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const createDoc = useCallback(() => {
-    const newDoc: Doc = {
-      id: uid(),
-      title: '',
-      content: '',
-      updatedAt: Date.now(),
-      role: inferredRole,
-    };
-    setDocDrafts((prev) => [newDoc, ...prev]);
-    setActiveDocId(newDoc.id);
-
-    // Save immediately to backend PostgreSQL
-    saveUserNote({
-      id: newDoc.id,
-      title: '',
-      content: '',
-      role: inferredRole,
-    }).catch((e) => console.error('[DocsPage] Error creating note in backend:', e));
-
-    setTimeout(() => {
-      const titleEl = document.getElementById('doc-title-input') as HTMLInputElement | null;
-      titleEl?.focus();
-    }, 50);
+  useEffect(() => {
+    fetchDocuments();
   }, [inferredRole]);
 
-  const deleteDoc = useCallback(
-    (id: string) => {
-      setDocDrafts((prev) => {
-        const next = prev.filter((d) => d.id !== id);
-        if (activeDocId === id) {
-          setActiveDocId(next[0]?.id ?? '');
-        }
-        return next;
-      });
+  // ── Tab & Search Filtering ──────────────────────────────────────────────────
+  const counts = useMemo(() => {
+    const drafts = documents.filter(d => d.status === 'draft').length;
+    const published = documents.filter(d => d.status === 'published').length;
+    return {
+      all: documents.length,
+      draft: drafts,
+      published: published,
+    };
+  }, [documents]);
 
-      apiDeleteUserNote(id).catch((e) => console.error('[DocsPage] Error deleting note from backend:', e));
-    },
-    [activeDocId]
-  );
+  const filteredDocuments = useMemo(() => {
+    let result = documents;
 
-  // Auto-grow textarea
-  useEffect(() => {
-    if (bodyRef.current) {
-      bodyRef.current.style.height = 'auto';
-      bodyRef.current.style.height = `${bodyRef.current.scrollHeight}px`;
+    // Filter tab
+    if (selectedFilter === 'draft') {
+      result = result.filter(d => d.status === 'draft');
+    } else if (selectedFilter === 'published') {
+      result = result.filter(d => d.status === 'published');
     }
-  }, [activeDoc?.content]);
 
-  // ── Empty state when no docs ──────────────────────────────────────────────
-  const isEmpty = docDrafts.length === 0;
+    // Search query
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      result = result.filter(d => 
+        d.title.toLowerCase().includes(q) ||
+        (d.className && d.className.toLowerCase().includes(q)) ||
+        (d.subjectName && d.subjectName.toLowerCase().includes(q)) ||
+        (d.topic && d.topic.toLowerCase().includes(q))
+      );
+    }
+
+    return result;
+  }, [documents, selectedFilter, searchQuery]);
+
+  // ── Open / Reopen Action ────────────────────────────────────────────────────
+  const handleOpenDocument = (doc: DocumentItem) => {
+    if (inferredRole === 'teacher') {
+      // Reopen assignment in Assignment Studio
+      const studioPath = isDemo ? '/teacher/demo/assignments/studio' : '/teacher/assignments/studio';
+      navigate(`${studioPath}?assignmentId=${encodeURIComponent(doc.id)}&topic=${encodeURIComponent(doc.topic || doc.title)}`);
+    } else if (inferredRole === 'student') {
+      navigate(`/student/assignments/${encodeURIComponent(doc.id)}`);
+    } else {
+      navigate('/parent/child/demo-child/class/1');
+    }
+  };
+
+  const handleCreateNew = () => {
+    const studioPath = isDemo ? '/teacher/demo/assignments/studio' : '/teacher/assignments/studio';
+    navigate(studioPath);
+  };
 
   return (
-    <div
-      className="flex h-full w-full overflow-hidden"
-      style={{ backgroundColor: theme.appBg, color: theme.textPrimary }}
-    >
-      {/* ─── Left Pane: Document List ─────────────────────────────────────── */}
-      <aside
-        className="flex w-64 flex-none flex-col border-r overflow-hidden"
-        style={{ borderColor: theme.borderSubtle, backgroundColor: theme.appBgMuted }}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 pt-5 pb-3">
-          <div className="flex items-center gap-2">
-            <NotebookPen size={16} style={{ color: accent }} />
-            <span className="text-[11px] font-bold uppercase tracking-widest" style={{ color: accent }}>
-              {sectionLabel}
-            </span>
+    <div className="flex-1 min-h-screen bg-[#FBF9F5] text-slate-800 flex flex-col">
+      {/* ── Top Header ──────────────────────────────────────────────────────── */}
+      <div className="border-b border-[#EAE7DD] bg-white px-6 py-6 sm:px-8">
+        <div className="max-w-6xl mx-auto flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex items-center gap-2.5">
+              <div className={`p-2 rounded-xl ${theme.badgeBg} ${theme.badgeText}`}>
+                <Folder className="w-5 h-5" />
+              </div>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                Documents
+              </h1>
+            </div>
+            <p className="text-sm text-slate-500 mt-1">
+              {inferredRole === 'teacher' 
+                ? 'Manage assignment drafts, published materials, and interactive simulations.'
+                : inferredRole === 'student'
+                ? 'Review practice missions, assigned coursework, and study activities.'
+                : 'Track learning materials and classwork assigned to your child.'}
+            </p>
           </div>
-          <button
-            onClick={createDoc}
-            title="New document"
-            className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:opacity-80"
-            style={{ backgroundColor: accent + '18', color: accent }}
-          >
-            <FilePlus size={14} />
-          </button>
-        </div>
 
-        {/* Search */}
-        <div className="px-3 pb-3">
-          <div
-            className="flex items-center gap-2 rounded-xl border px-3 py-2 text-sm"
-            style={{ borderColor: theme.borderSubtle, backgroundColor: theme.cardBg }}
-          >
-            <Search size={13} style={{ color: theme.textMuted }} className="shrink-0" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search docs…"
-              className="flex-1 bg-transparent text-[13px] outline-none placeholder:text-slate-400"
-              style={{ color: theme.textPrimary }}
-            />
-          </div>
-        </div>
-
-        {/* Doc list */}
-        <div className="flex-1 overflow-y-auto space-y-0.5 px-2 pb-4 custom-scrollbar no-scrollbar">
-          {isEmpty && (
-            <div className="mt-8 flex flex-col items-center gap-2 px-4 text-center">
-              <NotebookPen size={28} style={{ color: accent + '60' }} />
-              <p className="text-[12px] font-medium" style={{ color: theme.textMuted }}>
-                No notes yet. Create your first one!
-              </p>
+          {inferredRole === 'teacher' && (
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={handleCreateNew}
+                className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm shadow-sm transition-all hover:-translate-y-0.5 active:translate-y-0 ${theme.primaryBtn}`}
+              >
+                <Plus className="w-4 h-4" />
+                <span>New Assignment</span>
+              </button>
             </div>
           )}
-
-          {filtered.map((doc) => {
-            const isActive = doc.id === activeDocId;
-            return (
-              <div
-                key={doc.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => setActiveDocId(doc.id)}
-                onKeyDown={(e) => e.key === 'Enter' && setActiveDocId(doc.id)}
-                className="group relative flex cursor-pointer flex-col gap-0.5 rounded-xl px-3 py-2.5 transition-all duration-150 select-none"
-                style={
-                  isActive
-                    ? { backgroundColor: accentLight, borderLeft: `3px solid ${accent}` }
-                    : { borderLeft: '3px solid transparent' }
-                }
-              >
-                <div className="flex items-center justify-between">
-                  <span
-                    className="truncate text-[13px] font-semibold leading-snug"
-                    style={{ color: isActive ? accent : theme.textPrimary }}
-                  >
-                    {doc.title || 'Untitled'}
-                  </span>
-                  <button
-                    onClick={(e) => { e.stopPropagation(); deleteDoc(doc.id); }}
-                    title="Delete"
-                    className="ml-1 shrink-0 rounded p-0.5 opacity-0 transition-opacity group-hover:opacity-100 hover:text-rose-500"
-                  >
-                    <Trash2 size={12} />
-                  </button>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Clock size={10} style={{ color: theme.textMuted }} />
-                  <span className="text-[11px]" style={{ color: theme.textMuted }}>
-                    {friendlyDate(doc.updatedAt)}
-                  </span>
-                  {isActive && (
-                    <ChevronRight size={10} style={{ color: accent }} className="ml-auto" />
-                  )}
-                </div>
-                {/* Body preview */}
-                {!isActive && doc.content && (
-                  <p
-                    className="mt-0.5 truncate text-[11px] leading-relaxed"
-                    style={{ color: theme.textMuted }}
-                  >
-                    {doc.content.slice(0, 60)}
-                  </p>
-                )}
-              </div>
-            );
-          })}
         </div>
-      </aside>
+      </div>
 
-      {/* ─── Right Pane: Editor ───────────────────────────────────────────── */}
-      <main className="flex flex-1 flex-col overflow-y-auto custom-scrollbar relative">
-        {/* Saved Indicator */}
-        <div className="absolute top-6 right-8 z-10 flex items-center justify-end">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full">
-            <CheckCircle2 className="w-3.5 h-3.5"/> {isSaving ? 'Saving to Database...' : 'Synced to Database'}
-          </div>
-        </div>
-        {activeDoc ? (
-          <div className="mx-auto w-full max-w-3xl px-8 pt-14 pb-24">
-            {/* Title */}
-            <input
-              id="doc-title-input"
-              type="text"
-              value={activeDoc.title}
-              onChange={(e) => updateActiveDoc({ title: e.target.value })}
-              placeholder="Untitled"
-              className="mb-6 w-full bg-transparent text-4xl font-bold leading-tight outline-none placeholder:text-slate-300"
-              style={{ color: theme.textPrimary }}
-            />
-
-            {/* Divider */}
-            <div
-              className="mb-6 h-px w-16 rounded-full"
-              style={{ backgroundColor: accent + '50' }}
-            />
-
-            {/* Body */}
-            <textarea
-              ref={bodyRef}
-              key={activeDoc.id}
-              value={activeDoc.content}
-              onChange={(e) => {
-                updateActiveDoc({ content: e.target.value });
-                // auto-grow
-                e.target.style.height = 'auto';
-                e.target.style.height = `${e.target.scrollHeight}px`;
-              }}
-              placeholder="Start writing…"
-              className="w-full resize-none bg-transparent text-[17px] leading-[1.75] outline-none placeholder:text-slate-300"
-              style={{
-                color: theme.textSecondary,
-                minHeight: '420px',
-              }}
-            />
-          </div>
-        ) : (
-          /* Empty editor placeholder */
-          <div className="flex flex-1 flex-col items-center justify-center gap-5 text-center px-8">
-            <div
-              className="flex h-20 w-20 items-center justify-center rounded-3xl shadow-lg"
-              style={{ backgroundColor: accentLight, color: accent }}
-            >
-              <NotebookPen size={36} />
-            </div>
-            <div>
-              <h2 className="text-2xl font-bold mb-2" style={{ color: theme.textPrimary }}>
-                Your workspace is empty
-              </h2>
-              <p className="text-base max-w-sm" style={{ color: theme.textMuted }}>
-                Create your first note to start capturing ideas, lesson plans, or reminders.
-              </p>
-            </div>
+      {/* ── Workspace Body ──────────────────────────────────────────────────── */}
+      <div className="max-w-6xl mx-auto w-full px-4 sm:px-8 py-6 flex-1 flex flex-col">
+        
+        {/* ── Filter Tabs & Search Controls ─────────────────────────────────── */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#EAE7DD]">
+          {/* Segmented Filter Tabs */}
+          <div className="flex items-center gap-1.5 p-1 bg-white border border-[#EAE7DD] rounded-xl shadow-xs self-start">
             <button
-              onClick={createDoc}
-              className="mt-2 flex items-center gap-2 rounded-2xl px-6 py-3 text-sm font-semibold text-white shadow-md transition-all duration-200 hover:opacity-90 hover:shadow-lg active:scale-95"
-              style={{ backgroundColor: accent }}
+              type="button"
+              onClick={() => setSelectedFilter('all')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-2 ${
+                selectedFilter === 'all'
+                  ? `${theme.badgeBg} ${theme.badgeText}`
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
             >
-              <FilePlus size={16} />
-              Create first note
+              <span>All</span>
+              <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
+                selectedFilter === 'all' ? 'bg-white shadow-xs' : 'bg-slate-100 text-slate-600'
+              }`}>
+                {counts.all}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSelectedFilter('draft')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-2 ${
+                selectedFilter === 'draft'
+                  ? `${theme.badgeBg} ${theme.badgeText}`
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              <span>Drafts</span>
+              <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
+                selectedFilter === 'draft' ? 'bg-white shadow-xs' : 'bg-slate-100 text-slate-600'
+              }`}>
+                {counts.draft}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSelectedFilter('published')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-2 ${
+                selectedFilter === 'published'
+                  ? `${theme.badgeBg} ${theme.badgeText}`
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              <span>Published</span>
+              <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
+                selectedFilter === 'published' ? 'bg-white shadow-xs' : 'bg-slate-100 text-slate-600'
+              }`}>
+                {counts.published}
+              </span>
             </button>
           </div>
-        )}
-      </main>
+
+          {/* Search Input & Refresh */}
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-72">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search assignments or topics..."
+                className="w-full pl-9 pr-8 py-2 bg-white border border-[#EAE7DD] rounded-xl text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 transition-colors shadow-xs"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={fetchDocuments}
+              title="Refresh documents"
+              className="p-2 text-slate-500 hover:text-slate-800 hover:bg-white border border-[#EAE7DD] rounded-xl transition-colors shadow-xs shrink-0"
+            >
+              <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
+        </div>
+
+        {/* ── Document Workspace Content ────────────────────────────────────── */}
+        <div className="mt-6 flex-1">
+          {isLoading ? (
+            <div className="flex flex-col items-center justify-center py-20 text-slate-400 gap-3">
+              <RefreshCw className="w-6 h-6 animate-spin" />
+              <p className="text-xs font-medium">Loading documents...</p>
+            </div>
+          ) : filteredDocuments.length === 0 ? (
+            /* ── Quiet, Purposeful Empty State ── */
+            <div className="bg-white border border-[#EAE7DD] rounded-2xl p-12 text-center flex flex-col items-center justify-center max-w-lg mx-auto mt-8 shadow-xs">
+              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center mb-4 ${theme.badgeBg} ${theme.badgeText}`}>
+                <Folder className="w-6 h-6" />
+              </div>
+              <h3 className="text-base font-bold text-slate-800 mb-1.5">
+                {searchQuery 
+                  ? 'No matching documents found' 
+                  : selectedFilter === 'draft' 
+                  ? 'No drafts saved' 
+                  : selectedFilter === 'published' 
+                  ? 'No published assignments' 
+                  : 'No documents yet'}
+              </h3>
+              <p className="text-xs text-slate-500 max-w-sm mb-6 leading-relaxed">
+                {searchQuery
+                  ? `No documents matched "${searchQuery}". Try adjusting your keywords.`
+                  : inferredRole === 'teacher'
+                  ? 'Assignments created or saved in Assignment Studio will appear here automatically.'
+                  : 'Course materials and assignments will be listed here once assigned by the teacher.'}
+              </p>
+
+              {inferredRole === 'teacher' && !searchQuery && (
+                <button
+                  type="button"
+                  onClick={handleCreateNew}
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold shadow-xs transition-all ${theme.primaryBtn}`}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Create Assignment</span>
+                </button>
+              )}
+            </div>
+          ) : (
+            /* ── Structured Document Table / Card View ── */
+            <div className="bg-white border border-[#EAE7DD] rounded-2xl shadow-xs overflow-hidden">
+              {/* Desktop / Tablet Table View */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#EAE7DD] bg-slate-50/60 text-[11px] font-bold text-slate-500 tracking-wider uppercase">
+                      <th className="py-3.5 px-5">Document</th>
+                      <th className="py-3.5 px-4">Status</th>
+                      <th className="py-3.5 px-4">Mode & Content</th>
+                      <th className="py-3.5 px-4">Class</th>
+                      <th className="py-3.5 px-4">Last Updated</th>
+                      <th className="py-3.5 px-5 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#EAE7DD] text-xs">
+                    {filteredDocuments.map((doc) => {
+                      const isDraft = doc.status === 'draft';
+                      return (
+                        <tr 
+                          key={doc.id}
+                          onClick={() => handleOpenDocument(doc)}
+                          className={`group cursor-pointer transition-colors ${theme.hoverBg}`}
+                        >
+                          {/* Title & Mode Icon */}
+                          <td className="py-4 px-5">
+                            <div className="flex items-center gap-3">
+                              <div className={`p-2 rounded-xl shrink-0 ${theme.badgeBg} ${theme.badgeText}`}>
+                                {doc.assignmentMode === 'gamified' ? (
+                                  <Gamepad2 className="w-4 h-4" />
+                                ) : doc.hasArtifact ? (
+                                  <Sparkles className="w-4 h-4" />
+                                ) : (
+                                  <FileText className="w-4 h-4" />
+                                )}
+                              </div>
+                              <div className="min-w-0 max-w-sm">
+                                <div className="font-bold text-slate-900 group-hover:text-slate-950 truncate">
+                                  {doc.title}
+                                </div>
+                                {doc.topic && (
+                                  <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                                    {doc.topic}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* Status Badge */}
+                          <td className="py-4 px-4 whitespace-nowrap">
+                            {isDraft ? (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/60">
+                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                                Draft
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                                Published
+                              </span>
+                            )}
+                          </td>
+
+                          {/* Question Count / Content */}
+                          <td className="py-4 px-4 whitespace-nowrap">
+                            <div className="flex items-center gap-1.5 text-slate-600">
+                              {doc.questionCount !== undefined && doc.questionCount > 0 ? (
+                                <span>{doc.questionCount} Questions</span>
+                              ) : doc.hasArtifact ? (
+                                <span>Interactive Simulation</span>
+                              ) : (
+                                <span className="text-slate-400">—</span>
+                              )}
+                            </div>
+                          </td>
+
+                          {/* Class / Subject */}
+                          <td className="py-4 px-4 whitespace-nowrap">
+                            <div className="flex items-center gap-1.5 text-slate-700 font-medium">
+                              <BookOpen className="w-3.5 h-3.5 text-slate-400" />
+                              <span className="truncate max-w-[140px]">{doc.className}</span>
+                            </div>
+                          </td>
+
+                          {/* Last Updated */}
+                          <td className="py-4 px-4 whitespace-nowrap text-slate-500">
+                            <div className="flex items-center gap-1.5">
+                              <Clock className="w-3.5 h-3.5 text-slate-400" />
+                              <span>{formatFriendlyDate(doc.updatedAt)}</span>
+                            </div>
+                          </td>
+
+                          {/* Action Button */}
+                          <td className="py-4 px-5 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleOpenDocument(doc);
+                              }}
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
+                                isDraft 
+                                  ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50' 
+                                  : `${theme.badgeBg} ${theme.badgeBorder} ${theme.badgeText} hover:opacity-90`
+                              }`}
+                            >
+                              <span>{inferredRole === 'teacher' ? 'Open in Studio' : 'Open'}</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Card List View */}
+              <div className="md:hidden divide-y divide-[#EAE7DD]">
+                {filteredDocuments.map((doc) => {
+                  const isDraft = doc.status === 'draft';
+                  return (
+                    <div 
+                      key={doc.id}
+                      onClick={() => handleOpenDocument(doc)}
+                      className="p-4 active:bg-slate-50 transition-colors cursor-pointer flex flex-col gap-3"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className={`p-2 rounded-xl shrink-0 ${theme.badgeBg} ${theme.badgeText}`}>
+                            {doc.assignmentMode === 'gamified' ? (
+                              <Gamepad2 className="w-4 h-4" />
+                            ) : doc.hasArtifact ? (
+                              <Sparkles className="w-4 h-4" />
+                            ) : (
+                              <FileText className="w-4 h-4" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-bold text-sm text-slate-900 truncate">
+                              {doc.title}
+                            </div>
+                            <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                              {doc.className}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Status */}
+                        {isDraft ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/60 shrink-0">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                            Draft
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60 shrink-0">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                            Published
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
+                        <div className="flex items-center gap-2">
+                          <Clock className="w-3.5 h-3.5 text-slate-400" />
+                          <span>{formatFriendlyDate(doc.updatedAt)}</span>
+                        </div>
+
+                        <span className="font-semibold text-slate-600">
+                          {doc.questionCount !== undefined && doc.questionCount > 0 
+                            ? `${doc.questionCount} Questions` 
+                            : doc.hasArtifact 
+                            ? 'Simulation' 
+                            : 'Standard'}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

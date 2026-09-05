@@ -15,6 +15,7 @@ import { settingsService } from '@/services/settingsService';
 import { useEloraTheme } from '@/theme/ThemeProvider';
 import { GlobalCopilot } from './GlobalCopilot';
 import { useToast } from '@/components/ui/Toast';
+import { getUserGreetingName } from '@/utils/userGreeting';
 
 type NavItemConfig = {
   id: string;
@@ -115,6 +116,7 @@ export default function TeacherShellLayout() {
     const copilot = isDemo ? '/teacher/demo/copilot' : '/teacher/copilot';
     const reports = isDemo ? '/teacher/demo#reports' : '/teacher/dashboard#reports';
     const calendar = isDemo ? '/teacher/demo/calendar' : '/teacher/calendar';
+    const docs = isDemo ? '/teacher/demo/docs' : '/teacher/docs';
 
     return [
       {
@@ -149,12 +151,8 @@ export default function TeacherShellLayout() {
         id: 'documents',
         label: 'Documents',
         icon: Folder,
-        to: '#',
-        isActive: () => false,
-        onClick: (e: React.MouseEvent) => {
-          e.preventDefault();
-          showToast('Documents module coming soon');
-        }
+        to: docs,
+        isActive: (p) => p === docs || p.endsWith('/docs'),
       },
       {
         id: 'copilot',
@@ -193,8 +191,7 @@ export default function TeacherShellLayout() {
 
   const [displayNameState, setDisplayNameState] = React.useState<string>(() => {
     if (isDemo) return demoTeacherName;
-    const ss = settingsService.getSettings('teacher');
-    return ss.displayName || (currentUser?.preferredName ?? currentUser?.name ?? 'Teacher');
+    return getUserGreetingName(currentUser, 'teacher', 'Teacher');
   });
   React.useEffect(() => {
     const onSettings = (e: Event) => {

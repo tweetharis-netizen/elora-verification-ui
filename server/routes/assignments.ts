@@ -91,6 +91,7 @@ router.get('/', async (req, res) => {
                 ...row,
                 questions: parsedQuestions,
                 revision: Number(row.revision ?? 1),
+                status: row.status || 'published',
                 updatedAt: row.updated_at || row.created_at || new Date().toISOString()
             };
         });
@@ -139,7 +140,7 @@ router.post('/', requireAuth, async (req: AuthRequest, res) => {
     console.log('[Assignment Gen] 1. Request received');
     try {
         const dueDate = req.body.dueDate || req.body.due_date || null;
-        const { title, description, rubric, class_id, classId, targetClassId, classroomId, questions, reward_xp, rewardXp, reward_badge, rewardBadge, reward, assignment_mode, assignmentMode, artifact_html, artifactHtml } = req.body;
+        const { title, description, rubric, class_id, classId, targetClassId, classroomId, questions, reward_xp, rewardXp, reward_badge, rewardBadge, reward, assignment_mode, assignmentMode, artifact_html, artifactHtml, status } = req.body;
         const id = req.body.id || randomUUID();
         const classIdToSave = class_id || classId || targetClassId || classroomId || null;
         const finalClassId = (classIdToSave && isValidUuid(classIdToSave)) ? classIdToSave : null;
@@ -156,6 +157,7 @@ router.post('/', requireAuth, async (req: AuthRequest, res) => {
         const finalDueDate = dueDate || new Date(Date.now() + 86400000).toISOString();
         const finalMode = assignment_mode || assignmentMode || 'standard';
         const finalArtifact = artifact_html || artifactHtml || null;
+        const finalStatus = (status === 'draft' || status === 'published') ? status : (req.body.status || 'published');
         
         const finalRewardXp = reward_xp ?? rewardXp ?? (reward && typeof reward.xp === 'number' ? reward.xp : 100);
         const finalRewardBadge = reward_badge ?? rewardBadge ?? (reward && typeof reward.badge === 'string' ? reward.badge : 'Scholar');
@@ -192,8 +194,8 @@ router.post('/', requireAuth, async (req: AuthRequest, res) => {
         }
         
         await db.run(
-            `INSERT INTO assignments (id, teacher_id, title, description, rubric, due_date, class_id, questions, reward_xp, reward_badge, status, assignment_mode, artifact_html, revision, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'published', ?, ?, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-            id, finalTeacherId, finalTitle, description, rubric, finalDueDate, finalClassId, typeof parsedQuestions === 'string' ? parsedQuestions : JSON.stringify(parsedQuestions || []), finalRewardXp, finalRewardBadge, finalMode, finalArtifact
+            `INSERT INTO assignments (id, teacher_id, title, description, rubric, due_date, class_id, questions, reward_xp, reward_badge, status, assignment_mode, artifact_html, revision, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+            id, finalTeacherId, finalTitle, description, rubric, finalDueDate, finalClassId, typeof parsedQuestions === 'string' ? parsedQuestions : JSON.stringify(parsedQuestions || []), finalRewardXp, finalRewardBadge, finalStatus, finalMode, finalArtifact
         );
 
         console.log('[Assignment Gen] 4. DB Insert successful');
@@ -229,6 +231,7 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
             artifactHtml,
             assignment_mode,
             assignmentMode,
+            status,
             expectedRevision,
             expected_revision,
         } = req.body;
@@ -245,6 +248,7 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
         const effectiveDueDate = due_date || dueDate;
         const effectiveArtifactHtml = artifact_html ?? artifactHtml;
         const effectiveAssignmentMode = assignment_mode || assignmentMode;
+        const effectiveStatus = (status === 'draft' || status === 'published') ? status : null;
         const reqRevision = expectedRevision !== undefined ? expectedRevision : expected_revision;
 
         // 1. Enforce expectedRevision requirement (No public force bypass allowed)
@@ -311,6 +315,7 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
             UPDATE assignments
             SET title = COALESCE(?, title),
                 description = COALESCE(?, description),
+                status = COALESCE(?, status),
                 rubric = COALESCE(?, rubric),
                 due_date = COALESCE(?, due_date),
                 questions = COALESCE(?, questions),
@@ -322,6 +327,7 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
         `,
             title !== undefined ? title : null,
             description !== undefined ? description : null,
+            effectiveStatus,
             formattedRubric,
             effectiveDueDate || null,
             formattedQuestions,

@@ -1049,6 +1049,8 @@ export default function App() {
                   <Route path="settings" element={<SettingsPage role="teacher" />} />
                   <Route path="reports" element={<Navigate to="dashboard#reports" replace />} />
                   <Route path="docs" element={<DocsPage />} />
+                  <Route path="demo/docs" element={<DocsPage />} />
+                  <Route path="demo/assignments/studio" element={<AssignmentStudioPage embeddedInShell />} />
                 </Route>
               </Route>
 
@@ -1078,6 +1080,7 @@ export default function App() {
                   <Route path="demo/calendar" element={<CalendarWorkspacePage role="student" embeddedInShell />} />
                   <Route path="demo/library" element={<LibraryPage role="student" embeddedInShell />} />
                   <Route path="demo/settings" element={<SettingsPage role="student" />} />
+                  <Route path="demo/docs" element={<DocsPage />} />
                 </Route>
               </Route>
 
@@ -1091,6 +1094,7 @@ export default function App() {
                   <Route path="library" element={<LibraryPage role="parent" embeddedInShell />} />
                   <Route path="settings" element={<SettingsPage role="parent" />} />
                   <Route path="docs" element={<DocsPage />} />
+                  <Route path="demo/docs" element={<DocsPage />} />
                 </Route>
               </Route>
 

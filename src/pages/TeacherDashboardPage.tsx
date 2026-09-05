@@ -74,6 +74,7 @@ import { RoadmapPreview } from '../components/ui/RoadmapPreview';
 import DashboardGreeting from '../components/DashboardGreeting';
 import { getDailyBriefing } from '../utils/dailyBriefing';
 import { getUserGreetingName } from '../utils/userGreeting';
+import { demoTeacherName } from '../demo/demoTeacherScenarioA';
 import { ClassSelector } from '../components/classroom/ClassSelector';
 import { getRoleSidebarTheme, type RoleSidebarTheme } from '../lib/roleTheme';
 import { supabase } from '../lib/supabase';
@@ -509,17 +510,17 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     const assignmentsPath = isDemo ? '/teacher/demo/assignments' : '/teacher/assignments';
     const canUseDashboardHashSections = !forcedClassroomMode && (props.activeTab === undefined || props.activeTab === 'dashboard' || props.activeTab === 'work');
     const currentRole: 'teacher' = 'teacher';
-    const fallbackName = isDemo ? 'Dr. Elizabeth' : (currentUser?.preferredName ?? currentUser?.name ?? 'Teacher');
+    const fallbackName = isDemo ? demoTeacherName : (currentUser?.preferredName ?? currentUser?.name ?? 'Teacher');
 
     // ── Real data state ──
     const [teacherName, setTeacherName] = useState<string>(() => {
-        if (isDemo) return "Dr. Elizabeth";
+        if (isDemo) return demoTeacherName;
         return getUserGreetingName(currentUser, currentRole, fallbackName);
     });
 
     useEffect(() => {
         if (isDemo) {
-            setTeacherName("Dr. Elizabeth");
+            setTeacherName(demoTeacherName);
             return;
         }
 

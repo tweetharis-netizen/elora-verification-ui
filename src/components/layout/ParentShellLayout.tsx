@@ -8,6 +8,8 @@ import { shouldGateCopilotAccess } from '@/hooks/useAuthGate';
 import { getRoleSidebarTheme, type RoleSidebarTheme } from '@/lib/roleTheme';
 import { DashboardHeader } from '@/components/DashboardHeader';
 import { settingsService } from '@/services/settingsService';
+import { demoParentName } from '@/demo/demoParentScenarioA';
+import { getUserGreetingName } from '@/utils/userGreeting';
 import { EloraLogo } from '@/components/EloraLogo';
 import { AuthGate } from '@/components/auth/AuthGate';
 import { SignOutModal } from '@/components/auth/SignOutModal';
@@ -145,12 +147,8 @@ export default function ParentShellLayout() {
         id: 'documents',
         label: 'Documents',
         icon: Folder,
-        to: '#',
-        isActive: () => false,
-        onClick: (e: React.MouseEvent) => {
-          e.preventDefault();
-          showToast('Documents module coming soon');
-        }
+        to: isDemo ? '/parent/demo/docs' : '/parent/docs',
+        isActive: (p) => p === (isDemo ? '/parent/demo/docs' : '/parent/docs') || p.endsWith('/docs'),
       },
       {
         id: 'messages',
@@ -170,9 +168,8 @@ export default function ParentShellLayout() {
   }, [dashboardPath, isDemo]);
 
   const [parentNameState, setParentNameState] = React.useState<string>(() => {
-    if (isDemo) return 'Shaik Haris';
-    const ss = settingsService.getSettings('parent');
-    return ss.displayName || (currentUser?.preferredName ?? currentUser?.name ?? 'Parent');
+    if (isDemo) return demoParentName;
+    return getUserGreetingName(currentUser, 'parent', 'Parent');
   });
   React.useEffect(() => {
     const onSettings = (e: Event) => {

@@ -10,6 +10,10 @@ import { MobileNav } from './MobileNav';
 import { navigationConfig, type EloraRole } from '@/config/navigation';
 import { useEloraTheme } from '@/theme/ThemeProvider';
 import { GlobalCopilot } from './GlobalCopilot';
+import { getUserGreetingName } from '@/utils/userGreeting';
+import { demoTeacherName } from '@/demo/demoTeacherScenarioA';
+import { demoStudentName } from '@/demo/demoStudentScenarioA';
+import { demoParentName } from '@/demo/demoParentScenarioA';
 
 interface AppShellProps {
   role: EloraRole;
@@ -27,9 +31,10 @@ export function AppShell({ role, searchPlaceholder, showCopilot }: AppShellProps
   const { theme } = useEloraTheme();
 
   // Derive user info
-  const userName = isDemo 
-    ? (role === 'teacher' ? 'Dr. Elizabeth' : role === 'student' ? 'Alex Rivers' : 'Shaik Haris')
-    : (currentUser?.preferredName ?? currentUser?.name ?? 'User');
+  const demoFallback = role === 'teacher' ? demoTeacherName : role === 'student' ? demoStudentName : demoParentName;
+  const userName = isDemo
+    ? demoFallback
+    : getUserGreetingName(currentUser, role, currentUser?.preferredName ?? currentUser?.name ?? 'User');
 
   const roleLabel = role.toUpperCase();
   const navItems = navigationConfig[role];

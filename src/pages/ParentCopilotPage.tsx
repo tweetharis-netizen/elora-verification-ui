@@ -39,6 +39,7 @@ import * as dataService from '../services/dataService';
 import { demoChildren as scenarioChildren, demoChildSummary, demoParentName } from '../demo/demoParentScenarioA';
 import { useParentChildren } from '../hooks/useParentChildren';
 import { loadSettings } from '../services/settingsService';
+import { getUserGreetingName } from '../utils/userGreeting';
 import type { UseCase, CopilotFileAttachment } from '../lib/llm/types';
 import { uploadCopilotFile } from '../services/fileUploadService';
 import { isParentSkillsEnabled } from '../lib/config/featureFlags';
@@ -99,21 +100,19 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
 
     const currentRole: 'parent' = 'parent';
-    const fallbackName = currentUser?.preferredName ?? currentUser?.name ?? 'Parent';
+    const fallbackName = isDemo ? demoParentName : (currentUser?.preferredName ?? currentUser?.name ?? 'Parent');
     const [parentDisplayName, setParentDisplayName] = useState<string>(() => {
-        if (isDemo) return 'Guest';
-        const settings = loadSettings(currentRole);
-        return settings.displayName || fallbackName;
+        if (isDemo) return demoParentName;
+        return getUserGreetingName(currentUser, currentRole, fallbackName);
     });
 
     useEffect(() => {
         if (isDemo) {
-            setParentDisplayName('Guest');
+            setParentDisplayName(demoParentName);
             return;
         }
-        const settings = loadSettings(currentRole);
-        setParentDisplayName(settings.displayName || fallbackName);
-    }, [currentRole, fallbackName, isDemo]);
+        setParentDisplayName(getUserGreetingName(currentUser, currentRole, fallbackName));
+    }, [currentRole, fallbackName, isDemo, currentUser]);
 
     useEffect(() => {
         const onSettings = (event: Event) => {

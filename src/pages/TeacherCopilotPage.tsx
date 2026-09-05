@@ -9,6 +9,7 @@ import { useDemoMode } from '../hooks/useDemoMode';
 import { shouldGateCopilotAccess } from '../hooks/useAuthGate';
 import { DemoBanner } from '../components/DemoBanner';
 import { demoTeacherName, demoInsights } from '../demo/demoTeacherScenarioA';
+import { getUserGreetingName } from '../utils/userGreeting';
 import * as dataService from '../services/dataService';
 import {
     CopilotLayout,
@@ -200,7 +201,29 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         ? (navState.preferredClassId ?? null)
         : null;
 
-    const displayName = isDemo ? 'Guest' : (currentUser?.name || 'Teacher');
+    const [teacherDisplayName, setTeacherDisplayName] = useState<string>(() => {
+        if (isDemo) return demoTeacherName;
+        return getUserGreetingName(currentUser, 'teacher', 'Teacher');
+    });
+
+    useEffect(() => {
+        if (isDemo) {
+            setTeacherDisplayName(demoTeacherName);
+            return;
+        }
+        setTeacherDisplayName(getUserGreetingName(currentUser, 'teacher', 'Teacher'));
+    }, [currentUser, isDemo]);
+
+    useEffect(() => {
+        const onSettings = (event: Event) => {
+            const detail = (event as CustomEvent).detail as { role?: string; displayName?: string } | undefined;
+            if (!detail || detail.role !== 'teacher') return;
+            setTeacherDisplayName(detail.displayName || (isDemo ? demoTeacherName : 'Teacher'));
+        };
+        window.addEventListener('elora-settings-updated', onSettings as EventListener);
+        return () => window.removeEventListener('elora-settings-updated', onSettings as EventListener);
+    }, [isDemo]);
+    const displayName = teacherDisplayName;
     const showAuthGate = !isDemo && shouldGateCopilotAccess({ isVerified, isGuest });
 
     // ── Core chat state ──

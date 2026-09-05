@@ -67,7 +67,9 @@ interface AssignmentCanvasProps {
     intent: string;
     className: string;
     initialQuestions: GeneratedQuestion[];
-    onBack: () => void;
+    initialTitle?: string;
+    initialDescription?: string;
+    onBack: (currentData?: { questions: GeneratedQuestion[], title: string, description: string }) => void;
     onPublish: (questions: GeneratedQuestion[], title: string, description: string) => void;
     isPublishing?: boolean;
     isGenerating?: boolean;
@@ -97,6 +99,8 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     intent,
     className,
     initialQuestions,
+    initialTitle,
+    initialDescription,
     onBack,
     onPublish,
     isPublishing = false,
@@ -114,9 +118,21 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     onGameMinimize,
     onGameRestore,
 }) => {
-    const [title, setTitle] = useState(intent || 'Untitled Assignment');
-    const [description, setDescription] = useState('');
+    const [title, setTitle] = useState(initialTitle || intent || 'Untitled Assignment');
+    const [description, setDescription] = useState(initialDescription || '');
     const [questions, setQuestions] = useState<GeneratedQuestion[]>(initialQuestions);
+
+    useEffect(() => {
+        if (initialTitle) {
+            setTitle(initialTitle);
+        }
+    }, [initialTitle]);
+
+    useEffect(() => {
+        if (initialDescription !== undefined) {
+            setDescription(initialDescription);
+        }
+    }, [initialDescription]);
 
     const [localProposal, setLocalProposal] = useState<AssignmentEditProposal | null>(null);
     const [undoHistory, setUndoHistory] = useState<AssignmentEditHistoryEntry[]>([]);
@@ -938,7 +954,12 @@ ${buildStudioCopilotSystemPrompt({
                 {/* Hero Header */}
                 <div className="h-16 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-6 flex items-center justify-between sticky top-0 z-10 shrink-0 shadow-xs">
                     <div className="flex items-center gap-4">
-                        <button onClick={onBack} className="p-2 -ml-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <button 
+                            type="button"
+                            onClick={() => onBack({ questions, title, description })} 
+                            className="p-2 -ml-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                            aria-label="Back"
+                        >
                             <ArrowLeft size={18} />
                         </button>
                         <div className="flex flex-col">

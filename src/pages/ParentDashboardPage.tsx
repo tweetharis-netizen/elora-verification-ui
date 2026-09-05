@@ -75,7 +75,8 @@ import { getRoleSidebarTheme, type RoleSidebarTheme } from '../lib/roleTheme';
 import { loadSettings } from '../services/settingsService';
 import {
     demoChildren,
-    demoChildSummary
+    demoChildSummary,
+    demoParentName
 } from '../demo/demoParentScenarioA';
 import { ClassSummaryCard } from '../components/ClassSummaryCard';
 import { AssignmentFilterBar, StatusFilterOption, TypeFilterOption } from '../components/assignments/AssignmentFilterBar';
@@ -683,16 +684,16 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
 
     const { currentUser, login, logout } = useAuth();
     const currentRole: 'parent' = 'parent';
-    const fallbackName = isDemo ? 'Mr. Lee' : (currentUser?.preferredName ?? currentUser?.name ?? 'Parent');
+    const fallbackName = isDemo ? demoParentName : (currentUser?.preferredName ?? currentUser?.name ?? 'Parent');
     const [parentName, setParentName] = useState<string>(() => {
-        if (isDemo) return 'Mr. Lee';
+        if (isDemo) return demoParentName;
         return getUserGreetingName(currentUser, currentRole, fallbackName);
     });
     const parentId = currentUser?.role === 'parent' ? currentUser.id : 'parent_1';
 
     React.useEffect(() => {
         if (isDemo) {
-            setParentName('Mr. Lee');
+            setParentName(demoParentName);
             return;
         }
 

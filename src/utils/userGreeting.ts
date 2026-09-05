@@ -63,5 +63,11 @@ export function getUserGreetingName(
     return cleanFallback;
   }
 
-  return 'there';
+  return ROLE_DEFAULT_FALLBACKS[effectiveRole] || 'there';
 }
+
+export const ROLE_DEFAULT_FALLBACKS: Record<UserRole, string> = {
+  teacher: 'Teacher',
+  student: 'Student',
+  parent: 'Parent',
+};

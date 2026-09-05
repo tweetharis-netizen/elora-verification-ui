@@ -45,6 +45,10 @@ const mapParams = (query: string) => {
     return translated.replace(/\?/g, () => `$${i++}`);
 }
 
+import { AsyncLocalStorage } from 'node:async_hooks';
+
+const txStorage = new AsyncLocalStorage<any>();
+
 export const sqliteDb = {
     prepare: (query: string) => {
         const mappedQuery = mapParams(query);
@@ -61,7 +65,8 @@ export const sqliteDb = {
                     }
                     return Promise.reject(new Error("Database not initialized (missing SUPABASE_URL)"));
                 }
-                return sql.unsafe(mappedQuery, params as any).then((res: any) => res[0]);
+                const client = txStorage.getStore() || sql;
+                return client.unsafe(mappedQuery, params as any).then((res: any) => res[0]);
             },
             all: (...params: any[]): any => {
                 if (!sql) {
@@ -75,7 +80,8 @@ export const sqliteDb = {
                     }
                     return Promise.reject(new Error("Database not initialized (missing SUPABASE_URL)"));
                 }
-                return sql.unsafe(mappedQuery, params as any).then((res: any) => polyfillResult(res));
+                const client = txStorage.getStore() || sql;
+                return client.unsafe(mappedQuery, params as any).then((res: any) => polyfillResult(res));
             },
             run: (...params: any[]): any => {
                 if (!sql) {
@@ -92,12 +98,12 @@ export const sqliteDb = {
                     }
                     return Promise.reject(new Error("Database not initialized (missing SUPABASE_URL)"));
                 }
-                return sql.unsafe(mappedQuery, params as any).then((result: any) => ({
+                const client = txStorage.getStore() || sql;
+                return client.unsafe(mappedQuery, params as any).then((result: any) => ({
                     changes: typeof result?.count === 'number' ? result.count : (Array.isArray(result) ? result.length : 0),
                     lastInsertRowid: null
                 }));
             }
-
         };
     },
     exec: (...params: any[]): any => {
@@ -113,13 +119,48 @@ export const sqliteDb = {
         }
         const query = params[0];
         const translated = translateSql(query);
-        return sql.unsafe(translated);
+        const client = txStorage.getStore() || sql;
+        return client.unsafe(translated);
     },
     transaction: (fn: any) => {
         return async (...args: any[]) => {
-            return await fn(...args);
+            return await withTransaction(() => fn(...args));
         };
     }
+};
+
+export const withTransaction = async <T>(fn: () => Promise<T> | T): Promise<T> => {
+    if (!sql) {
+        if (localSqlite) {
+            const alreadyInTx = Boolean(localSqlite.inTransaction);
+            if (alreadyInTx) {
+                return await fn();
+            }
+            localSqlite.exec('BEGIN IMMEDIATE');
+            try {
+                const res = await fn();
+                if (localSqlite.inTransaction) {
+                    localSqlite.exec('COMMIT');
+                }
+                return res;
+            } catch (err) {
+                if (localSqlite.inTransaction) {
+                    try {
+                        localSqlite.exec('ROLLBACK');
+                    } catch {}
+                }
+                throw err;
+            }
+        }
+        return await fn();
+    }
+    const currentTx = txStorage.getStore();
+    if (currentTx) {
+        return await fn();
+    }
+    return await sql.begin(async (tx: any) => {
+        return await txStorage.run(tx, () => fn());
+    });
 };
 
 export const db = {
@@ -131,7 +172,7 @@ export const db = {
     run: (query: string, ...params: any[]): any => sqliteDb.prepare(query).run(...params),
 };
 
-export const executeTransaction = db.transaction((fn: (...args: any[]) => any) => fn());
+export const executeTransaction = withTransaction;
 
 // Initialize Database Schema via versioned migrations
 (async () => {

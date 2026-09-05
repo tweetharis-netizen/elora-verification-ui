@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { randomUUID } from 'crypto';
-import { db } from '../database.js';
+import { db, withTransaction } from '../database.js';
 import { isValidUuid, normalizeUserId } from '../middleware/context.js';
 import { requireAuth, type AuthRequest } from '../middleware/auth.js';
 
@@ -446,55 +446,110 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
     }
 });
 
-// POST /bulk-delete - Delete multiple assignments (strictly enforces ownership)
+async function safeRun(query: string, ...params: any[]) {
+    try {
+        await db.run(query, ...params);
+    } catch (err: any) {
+        const msg = err?.message || String(err);
+        if (msg.includes('no such table') || msg.includes('does not exist') || msg.includes('no such column')) {
+            return;
+        }
+        throw err;
+    }
+}
+
+// Helper to safely cascade-delete all related records across both SQLite and Postgres
+async function cascadeDeleteAssignmentRecords(id: string) {
+    // 1. Unlink game sessions (preserves student game play history while avoiding FK constraints)
+    await safeRun(`UPDATE game_sessions SET assignment_id = NULL WHERE assignment_id = ?`, id);
+    // 2. Cascade delete submission answers for submissions linked to this assignment (if table exists)
+    await safeRun(`DELETE FROM submission_answers WHERE submission_id IN (SELECT id FROM submissions WHERE assignment_id = ?)`, id);
+    // 3. Delete submissions (if table exists)
+    await safeRun(`DELETE FROM submissions WHERE assignment_id = ?`, id);
+    // 4. Delete student attempts (if table exists)
+    await safeRun(`DELETE FROM assignment_attempts WHERE assignment_id = ?`, id);
+    // 5. Delete task-objective junctions (if table exists)
+    await safeRun(`DELETE FROM assignment_task_objectives WHERE assignment_id = ?`, id);
+    // 6. Delete tasks (if table exists)
+    await safeRun(`DELETE FROM assignment_tasks WHERE assignment_id = ?`, id);
+    // 7. Delete objectives (if table exists)
+    await safeRun(`DELETE FROM assignment_objectives WHERE assignment_id = ?`, id);
+    // 8. Delete attachments (if table exists)
+    await safeRun(`DELETE FROM assignment_attachments WHERE assignment_id = ?`, id);
+    // 9. Delete assignment record itself
+    return await db.run(`DELETE FROM assignments WHERE id = ?`, id);
+}
+
+// POST /bulk-delete - Delete multiple assignments (strictly enforces ownership atomically)
 router.post('/bulk-delete', requireAuth, async (req: AuthRequest, res) => {
     try {
         const { ids } = req.body;
         if (!Array.isArray(ids) || ids.length === 0) {
-            return res.status(400).json({ success: false, error: 'ids array is required' });
+            return res.status(400).json({
+                success: false,
+                error: 'BAD_REQUEST',
+                message: 'ids array is required and must not be empty'
+            });
         }
         const authenticatedUserId = req.user?.id;
         if (!authenticatedUserId) {
-            return res.status(401).json({ success: false, error: 'Authentication required. Missing teacher ID.' });
+            return res.status(401).json({
+                success: false,
+                error: 'UNAUTHORIZED',
+                message: 'Authentication required. Missing teacher ID.'
+            });
         }
         const finalTeacherId = normalizeUserId(authenticatedUserId);
 
-        let deletedCount = 0;
+        const uniqueIds = Array.from(new Set(ids.filter(id => typeof id === 'string' && id.trim()).map(id => id.trim())));
         const deletedIds: string[] = [];
         const failedIds: string[] = [];
-        for (const id of ids) {
+        const errors: Array<{ id: string; error: string; message: string }> = [];
+        const toDeleteIds: string[] = [];
+
+        for (const id of uniqueIds) {
             const existing = await db.get(`SELECT id, teacher_id FROM assignments WHERE id = ?`, id);
-            if (existing) {
-                const existingTeacherId = normalizeUserId(existing.teacher_id);
-                if (!existingTeacherId || existingTeacherId === finalTeacherId || existing.teacher_id === finalTeacherId) {
-                    const result = await db.run(`DELETE FROM assignments WHERE id = ? AND (teacher_id = ? OR teacher_id = ?)`, id, finalTeacherId, existing.teacher_id);
-                    if (result && typeof result.changes === 'number' && result.changes > 0) {
-                        deletedCount += result.changes;
-                        deletedIds.push(id);
-                    } else {
-                        failedIds.push(id);
-                    }
-                } else {
-                    failedIds.push(id);
-                }
-            } else {
-                // If not found, it is already deleted
+            if (!existing) {
+                // If not found, it is already deleted or never existed. Count as removed so UI stays clean.
                 deletedIds.push(id);
+                continue;
+            }
+            const existingTeacherId = normalizeUserId(existing.teacher_id);
+            if (existingTeacherId && existingTeacherId !== finalTeacherId && existing.teacher_id !== finalTeacherId) {
+                failedIds.push(id);
+                errors.push({
+                    id,
+                    error: 'FORBIDDEN',
+                    message: "Forbidden: You do not have permission to delete another teacher's assignment."
+                });
+            } else {
+                toDeleteIds.push(id);
             }
         }
 
-        res.status(200).json({
+        if (toDeleteIds.length > 0) {
+            await withTransaction(async () => {
+                for (const id of toDeleteIds) {
+                    await cascadeDeleteAssignmentRecords(id);
+                }
+            });
+            deletedIds.push(...toDeleteIds);
+        }
+
+        return res.status(200).json({
             success: true,
-            message: `Successfully deleted ${deletedCount} assignments`,
-            deletedCount,
+            message: `Successfully processed deletion for ${deletedIds.length} assignment(s)`,
+            deletedCount: deletedIds.length,
             deletedIds,
-            failedIds
+            failedIds,
+            errors: errors.length > 0 ? errors : undefined
         });
     } catch (error: any) {
         console.error('[DB] Error bulk deleting assignments:', error);
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
-            error: error instanceof Error ? error.message : 'Internal server error bulk deleting assignments',
+            error: 'DATABASE_ERROR',
+            message: error instanceof Error ? error.message : 'Internal server error bulk deleting assignments',
             details: error instanceof Error ? error.stack || error.message : String(error)
         });
     }
@@ -506,13 +561,23 @@ router.delete('/:id', requireAuth, async (req: AuthRequest, res) => {
         const { id } = req.params;
         const authenticatedUserId = req.user?.id;
         if (!authenticatedUserId) {
-            return res.status(401).json({ success: false, error: 'Authentication required. Missing teacher ID.' });
+            return res.status(401).json({
+                success: false,
+                error: 'UNAUTHORIZED',
+                message: 'Authentication required. Missing teacher ID.'
+            });
         }
         const finalTeacherId = normalizeUserId(authenticatedUserId);
 
         const existing = await db.get(`SELECT id, teacher_id FROM assignments WHERE id = ?`, id);
         if (!existing) {
-            return res.status(404).json({ success: false, error: 'Assignment not found' });
+            return res.status(404).json({
+                success: false,
+                error: 'NOT_FOUND',
+                message: 'Assignment not found or already deleted',
+                alreadyDeleted: true,
+                id
+            });
         }
 
         const existingTeacherId = normalizeUserId(existing.teacher_id);
@@ -520,25 +585,25 @@ router.delete('/:id', requireAuth, async (req: AuthRequest, res) => {
             return res.status(403).json({
                 success: false,
                 error: 'FORBIDDEN',
-                message: 'Forbidden: You do not have permission to delete another teacher\'s assignment.'
+                message: "Forbidden: You do not have permission to delete another teacher's assignment."
             });
         }
 
-        const deleteResult = await db.run(`DELETE FROM assignments WHERE id = ? AND (teacher_id = ? OR teacher_id = ?)`, id, finalTeacherId, existing.teacher_id);
-        if (deleteResult && typeof deleteResult.changes === 'number' && deleteResult.changes === 0) {
-            return res.status(403).json({
-                success: false,
-                error: 'FORBIDDEN',
-                message: 'Forbidden: You do not have permission to delete another teacher\'s assignment.'
-            });
-        }
+        await withTransaction(async () => {
+            await cascadeDeleteAssignmentRecords(id);
+        });
 
-        res.status(200).json({ success: true, message: 'Assignment deleted successfully' });
+        return res.status(200).json({
+            success: true,
+            message: 'Assignment deleted successfully',
+            id
+        });
     } catch (error: any) {
         console.error('[DB] Error deleting assignment:', error);
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
-            error: error instanceof Error ? error.message : 'Internal server error deleting assignment',
+            error: 'DATABASE_ERROR',
+            message: error instanceof Error ? error.message : 'Internal server error deleting assignment',
             details: error instanceof Error ? error.stack || error.message : String(error)
         });
     }

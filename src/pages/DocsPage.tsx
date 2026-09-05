@@ -140,6 +140,7 @@ export default function DocsPage() {
     isOpen: boolean;
     mode: 'single' | 'bulk';
     targetDoc?: DocumentItem;
+    targetDocIds?: string[];
     targetCount?: number;
     isAllInView?: boolean;
     filterAtOpen?: 'all' | 'draft' | 'published';
@@ -559,6 +560,7 @@ export default function DocsPage() {
 
   // ── Confirm Delete Action ───────────────────────────────────────────────────
   const handleConfirmDelete = async () => {
+    if (isDeleting) return;
     setIsDeleting(true);
     try {
       if (deleteModalConfig.mode === 'single') {
@@ -567,10 +569,14 @@ export default function DocsPage() {
 
         const isLocalOnly = doc.id.startsWith('local-draft-') || doc.id.startsWith('draft-demo-') || doc.id.startsWith('cls-assignment-');
         if (isLocalOnly) {
-          if (doc.draftStorageKey) {
-            safeStorage.removeItem(doc.draftStorageKey);
+          try {
+            if (doc.draftStorageKey) {
+              safeStorage.removeItem(doc.draftStorageKey);
+            }
+            safeStorage.removeItem(`elora_assignment_draft_${doc.id}`);
+          } catch (storageErr) {
+            console.warn('[DocsPage] Error cleaning local draft storage:', storageErr);
           }
-          safeStorage.removeItem(`elora_assignment_draft_${doc.id}`);
           setDocuments(prev => prev.filter(d => d.id !== doc.id));
           setSelectedDocIds(prev => {
             const next = new Set(prev);
@@ -579,20 +585,36 @@ export default function DocsPage() {
           });
           toast.success('Draft deleted');
         } else {
-          // Server authoritative
-          await deleteAssignment(doc.id);
-          safeStorage.removeItem(`elora_assignment_draft_${doc.id}`);
-          setDocuments(prev => prev.filter(d => d.id !== doc.id));
-          setSelectedDocIds(prev => {
-            const next = new Set(prev);
-            next.delete(doc.id);
-            return next;
-          });
-          toast.success('Assignment deleted');
+          // Server authoritative: call deleteAssignment first
+          const deleteRes = await deleteAssignment(doc.id);
+
+          // Local storage cleanup must NEVER fail the server deletion flow
+          try {
+            if (doc.draftStorageKey) {
+              safeStorage.removeItem(doc.draftStorageKey);
+            }
+            safeStorage.removeItem(`elora_assignment_draft_${doc.id}`);
+          } catch (storageErr) {
+            console.warn('[DocsPage] Error removing local storage item:', storageErr);
+          }
+
+          // UI updates only after server confirms deletion (or confirmed already deleted)
+          if (deleteRes?.success) {
+            setDocuments(prev => prev.filter(d => d.id !== doc.id));
+            setSelectedDocIds(prev => {
+              const next = new Set(prev);
+              next.delete(doc.id);
+              return next;
+            });
+            toast.success(deleteRes.alreadyDeleted ? 'Document removed' : 'Assignment deleted');
+          }
         }
       } else {
-        // Bulk delete
-        const targetIds = Array.from(selectedDocIds);
+        // Bulk delete: use snapshot of target IDs to avoid search/filter race conditions
+        const targetIds = deleteModalConfig.targetDocIds && deleteModalConfig.targetDocIds.length > 0
+          ? deleteModalConfig.targetDocIds
+          : Array.from(selectedDocIds);
+
         const localIds = targetIds.filter(id => id.startsWith('draft-demo-') || id.startsWith('cls-assignment-') || id.startsWith('local-draft-'));
         const serverIds = targetIds.filter(id => !localIds.includes(id));
 
@@ -608,9 +630,13 @@ export default function DocsPage() {
           }
         }
 
-        // Clean local drafts
+        // Clean local drafts safely without letting storage errors abort state updates
         confirmedDeletedIds.forEach(id => {
-          safeStorage.removeItem(`elora_assignment_draft_${id}`);
+          try {
+            safeStorage.removeItem(`elora_assignment_draft_${id}`);
+          } catch (storageErr) {
+            console.warn('[DocsPage] Error removing local storage item in bulk delete:', storageErr);
+          }
         });
 
         // Server authoritative: update documents list only with confirmed deleted items
@@ -1029,6 +1055,7 @@ export default function DocsPage() {
                                         isOpen: true,
                                         mode: 'single',
                                         targetDoc: doc,
+                                        targetDocIds: [doc.id],
                                       });
                                     }}
                                     className="w-full px-3.5 py-2 flex items-center gap-2.5 text-rose-600 hover:bg-rose-50 font-medium transition-colors"
@@ -1190,6 +1217,7 @@ export default function DocsPage() {
                                       isOpen: true,
                                       mode: 'single',
                                       targetDoc: doc,
+                                      targetDocIds: [doc.id],
                                     });
                                   }}
                                   className="w-full px-3 py-2 flex items-center gap-2 text-rose-600 hover:bg-rose-50 font-medium"
@@ -1261,6 +1289,7 @@ export default function DocsPage() {
                       isOpen: true,
                       mode: 'bulk',
                       targetCount: selectedDocIds.size,
+                      targetDocIds: Array.from(selectedDocIds),
                       isAllInView: isAllFilteredSelected,
                       filterAtOpen: selectedFilter,
                       searchAtOpen: searchQuery.trim(),

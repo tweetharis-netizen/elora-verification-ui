@@ -2089,20 +2089,50 @@ export const getAssignmentById = async (id: string): Promise<any> => {
     return json.data || json;
 };
 
-export const deleteAssignment = async (id: string): Promise<any> => {
+export const deleteAssignment = async (id: string): Promise<{
+    success: boolean;
+    alreadyDeleted?: boolean;
+    id: string;
+    message?: string;
+}> => {
     const res = await fetch(`${API_BASE}/assignments/${id}`, {
         method: 'DELETE',
         headers: authHeaders()
     });
     if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.error || errJson.details || 'Failed to delete assignment');
+        // If the assignment was already deleted (404 / NOT_FOUND), treat as idempotent success
+        // so UI state can safely clear the stale document without throwing a confusing error.
+        if (res.status === 404 || errJson.error === 'NOT_FOUND' || errJson.alreadyDeleted) {
+            return {
+                success: true,
+                alreadyDeleted: true,
+                id,
+                message: errJson.message || 'Assignment already deleted or not found'
+            };
+        }
+        const err = new Error(errJson.message || errJson.error || errJson.details || 'Failed to delete assignment');
+        (err as any).status = res.status;
+        (err as any).code = errJson.error;
+        (err as any).details = errJson;
+        throw err;
     }
-    return res.json();
+    const data = await res.json().catch(() => ({}));
+    return {
+        success: true,
+        id,
+        ...data
+    };
 };
 
-export const bulkDeleteAssignments = async (ids: string[]): Promise<any> => {
-    if (!ids || ids.length === 0) return { success: true, deletedCount: 0 };
+export const bulkDeleteAssignments = async (ids: string[]): Promise<{
+    success: boolean;
+    deletedCount: number;
+    deletedIds: string[];
+    failedIds: string[];
+    errors?: Array<{ id: string; error: string; message: string }>;
+}> => {
+    if (!ids || ids.length === 0) return { success: true, deletedCount: 0, deletedIds: [], failedIds: [] };
     try {
         const res = await fetch(`${API_BASE}/assignments/bulk-delete`, {
             method: 'POST',
@@ -2113,23 +2143,47 @@ export const bulkDeleteAssignments = async (ids: string[]): Promise<any> => {
             body: JSON.stringify({ ids })
         });
         if (res.ok) {
-            return await res.json();
+            const data = await res.json();
+            return {
+                success: true,
+                deletedCount: typeof data.deletedCount === 'number' ? data.deletedCount : (data.deletedIds?.length ?? 0),
+                deletedIds: Array.isArray(data.deletedIds) ? data.deletedIds : [],
+                failedIds: Array.isArray(data.failedIds) ? data.failedIds : [],
+                errors: Array.isArray(data.errors) ? data.errors : []
+            };
         }
-    } catch (e) {
+        // If 401 or 403, do not fallback to individual delete — propagate error directly
+        if (res.status === 401 || res.status === 403) {
+            const errJson = await res.json().catch(() => ({}));
+            const err = new Error(errJson.message || errJson.error || 'Unauthorized to bulk delete assignments');
+            (err as any).status = res.status;
+            (err as any).code = errJson.error;
+            throw err;
+        }
+    } catch (e: any) {
+        if (e?.status === 401 || e?.status === 403) throw e;
         console.warn('[dataService] bulk-delete endpoint error, falling back to individual deletes:', e);
     }
 
-    // Fallback: delete sequentially if bulk endpoint fails or is unsupported
+    // Fallback: delete sequentially if bulk endpoint fails with 5xx or network issue
     let deletedCount = 0;
+    const deletedIds: string[] = [];
+    const failedIds: string[] = [];
     for (const id of ids) {
         try {
-            await deleteAssignment(id);
-            deletedCount++;
+            const result = await deleteAssignment(id);
+            if (result?.success) {
+                deletedCount++;
+                deletedIds.push(id);
+            } else {
+                failedIds.push(id);
+            }
         } catch (err) {
             console.warn('[dataService] Individual delete fallback failed for id:', id, err);
+            failedIds.push(id);
         }
     }
-    return { success: true, deletedCount };
+    return { success: true, deletedCount, deletedIds, failedIds };
 };
 
 export const renameAssignment = async (

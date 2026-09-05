@@ -967,12 +967,23 @@ ${buildStudioCopilotSystemPrompt({
                         {Boolean(artifactCtx?.activeArtifact && artifactCtx.activeArtifact.trim().length > 0) && isCanvasMinimized && (
                             <button
                                 type="button"
-                                onClick={() => setIsCanvasMinimized(false)}
+                                onClick={() => {
+                                    setIsCanvasMinimized(false);
+                                    setMaximizedGameId(null);
+                                    setGameStates(prev => {
+                                        const next = { ...prev };
+                                        for (const k of Object.keys(next)) {
+                                            next[k] = { ...next[k], isMinimized: false, isClosed: false };
+                                        }
+                                        return next;
+                                    });
+                                }}
                                 aria-label="Resume game"
                                 title="Resume game"
-                                className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50 hover:bg-teal-100/90 dark:bg-teal-950/60 dark:hover:bg-teal-900/60 text-teal-800 dark:text-teal-200 transition-all shadow-2xs hover:shadow-xs active:scale-95 cursor-pointer focus:outline-none focus:ring-2 focus:ring-teal-500"
+                                className="flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-xl border border-teal-200/80 dark:border-teal-800/80 bg-teal-50/90 hover:bg-teal-100 dark:bg-teal-950/70 dark:hover:bg-teal-900/70 text-teal-800 dark:text-teal-200 transition-all shadow-2xs hover:shadow-xs active:scale-95 cursor-pointer focus:outline-none focus:ring-2 focus:ring-teal-500"
                             >
-                                <span className="text-sm">🎮</span>
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                <span className="text-xs">🎮</span>
                                 <span>Resume Game</span>
                             </button>
                         )}
@@ -1066,20 +1077,20 @@ ${buildStudioCopilotSystemPrompt({
                                             {isMinimized && (
                                                 <div 
                                                     data-testid={`game-minimized-${game.id}`}
-                                                    className="flex items-center justify-between p-3.5 px-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-2xs transition-all duration-200 animate-in fade-in zoom-in-95 motion-reduce:animate-none"
+                                                    className="group flex items-center justify-between p-2.5 px-4 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-teal-200/80 dark:border-teal-800/60 hover:border-teal-400 dark:hover:border-teal-600 rounded-2xl shadow-2xs hover:shadow-xs transition-all duration-300 animate-in fade-in zoom-in-95 motion-reduce:animate-none"
                                                 >
-                                                    <div className="flex items-center gap-3">
-                                                        <div className="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950/60 flex items-center justify-center text-teal-600 dark:text-teal-400 text-sm shrink-0 border border-teal-100 dark:border-teal-900/60">
+                                                    <div className="flex items-center gap-3 min-w-0">
+                                                        <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-teal-500/15 to-emerald-500/15 dark:from-teal-500/25 dark:to-emerald-500/25 flex items-center justify-center text-teal-600 dark:text-teal-300 text-sm shrink-0 border border-teal-200/60 dark:border-teal-700/60 shadow-2xs group-hover:scale-105 transition-transform">
                                                             🎮
                                                         </div>
-                                                        <div>
-                                                            <div className="text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                                                                <span>{effectiveGames.length > 1 ? `${game.title || 'Game'} Minimized` : 'Interactive Game Minimized'}</span>
-                                                                <span className="text-[10px] text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/80 border border-teal-200 dark:border-teal-800/80 px-1.5 py-0.2 rounded font-medium">Ready to play</span>
-                                                            </div>
-                                                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                                                                The game canvas is tucked away. Your questions and edits are fully accessible below.
-                                                            </div>
+                                                        <div className="flex items-center gap-2.5 min-w-0">
+                                                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate tracking-tight">
+                                                                {effectiveGames.length > 1 ? `${game.title || 'Game'} Minimized` : (game.title ? `${game.title}` : 'Interactive Game Minimized')}
+                                                            </span>
+                                                            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200/80 dark:border-emerald-800/70 px-2 py-0.5 rounded-full shrink-0">
+                                                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                                                <span>Ready to play</span>
+                                                            </span>
                                                         </div>
                                                     </div>
                                                     <button
@@ -1090,9 +1101,9 @@ ${buildStudioCopilotSystemPrompt({
                                                         }}
                                                         aria-label="Resume game"
                                                         title="Resume game"
-                                                        className="flex items-center gap-1.5 px-3.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-semibold transition-all shadow-2xs hover:shadow-xs active:scale-95 cursor-pointer focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-offset-2 shrink-0"
+                                                        className="flex items-center gap-1.5 px-3.5 py-1.5 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white rounded-xl text-xs font-semibold transition-all shadow-2xs hover:shadow-xs active:scale-95 cursor-pointer focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-offset-2 shrink-0 ml-3"
                                                     >
-                                                        <span>🎮</span>
+                                                        <Play className="w-3.5 h-3.5 fill-current" />
                                                         <span>Resume Game</span>
                                                     </button>
                                                 </div>
@@ -1121,7 +1132,10 @@ ${buildStudioCopilotSystemPrompt({
                                                         {...(effectiveGames.length > 1 ? { code: game.code } : {})}
                                                         isOpen={true}
                                                         isBuilding={game.isBuilding ?? artifactCtx.isBuilding}
-                                                        onClose={() => setIsCanvasMinimized(true)}
+                                                        onClose={() => {
+                                                            setIsCanvasMinimized(true);
+                                                            handleMinimizeGame(game.id);
+                                                        }}
                                                         {...(effectiveGames.length > 1 ? { onClose: () => handleCloseGame(game.id) } : {})}
                                                         closeLabel="Minimize game"
                                                         title={game.title || "🎮 Play Test Game"}

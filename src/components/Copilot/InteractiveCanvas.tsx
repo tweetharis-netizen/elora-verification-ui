@@ -120,6 +120,25 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = (props) => {
       return () => window.removeEventListener('message', handleGameMessage);
     }, [onAssignmentComplete]);
 
+    const handleClose = (e?: React.MouseEvent) => {
+        if (e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        if (isMaximized) {
+            setIsMaximized(false);
+            if (onMaximizeToggle) onMaximizeToggle(false);
+        }
+        if (onClose) onClose();
+    };
+
+    useEffect(() => {
+        if (!isOpen && isMaximized) {
+            setIsMaximized(false);
+            if (onMaximizeToggle) onMaximizeToggle(false);
+        }
+    }, [isOpen, isMaximized, onMaximizeToggle]);
+
     useEffect(() => {
         if (!isOpen) return;
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -135,7 +154,7 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = (props) => {
                     if (onMaximizeToggle) onMaximizeToggle(false);
                     return;
                 }
-                onClose();
+                if (onClose) onClose();
             }
         };
         window.addEventListener('keydown', handleKeyDown);
@@ -330,11 +349,7 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = (props) => {
                     <div className="w-px h-4 bg-slate-200 mx-1"></div>
                     <div className="flex items-center space-x-1.5 flex-shrink-0 ml-auto pl-2">
                       <button
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          if (onClose) onClose();
-                        }}
+                        onClick={handleClose}
                         className="p-1.5 text-slate-300 hover:text-white bg-slate-800/80 hover:bg-slate-700 border border-slate-700/60 rounded-lg transition-all flex items-center justify-center shadow-xs active:scale-95 cursor-pointer focus:outline-none focus:ring-2 focus:ring-teal-400"
                         title={`${closeLabel} (Esc)`}
                         aria-label={closeLabel}

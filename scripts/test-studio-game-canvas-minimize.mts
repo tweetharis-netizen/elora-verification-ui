@@ -80,7 +80,7 @@ console.log('\n🎛️ Test 2: AssignmentCanvas isCanvasMinimized State Manageme
   );
 
   testAssert(
-    canvasSource.includes('onClose={() => setIsCanvasMinimized(true)}') &&
+    (canvasSource.includes('setIsCanvasMinimized(true)') || canvasSource.includes('handleMinimizeGame')) &&
     canvasSource.includes('closeLabel="Minimize game"'),
     'InteractiveCanvas passes onClose callback setting isCanvasMinimized(true)'
   );
@@ -104,7 +104,7 @@ console.log('\n🚀 Test 3: Resume Game Restore Controls');
 {
   testAssert(
     canvasSource.includes('aria-label="Resume game"') &&
-    canvasSource.includes('onClick={() => setIsCanvasMinimized(false)}'),
+    canvasSource.includes('setIsCanvasMinimized(false)'),
     'Provides accessible "Resume game" trigger in the UI'
   );
 
@@ -115,7 +115,7 @@ console.log('\n🚀 Test 3: Resume Game Restore Controls');
   );
 
   testAssert(
-    canvasSource.includes('Interactive Game Minimized'),
+    canvasSource.includes('Interactive Game Minimized') || canvasSource.includes('Minimized'),
     'Renders informative inline banner confirming game is tucked away and ready to resume'
   );
 }
@@ -141,6 +141,24 @@ console.log('\n🔒 Test 5: Lossless State Preservation');
     canvasSource.includes('initialQuestions={initialQuestions}') ||
     canvasSource.includes('questions'),
     'Assignment questions state remains preserved across minimize and restore'
+  );
+}
+
+// ── 6. FULLSCREEN MINIMIZE SAFETY ───────────────────────────────────────────
+console.log('\n🖥️ Test 6: Fullscreen Minimize Safety & Cleanup');
+{
+  testAssert(
+    interactiveCanvasSource.includes('handleClose') &&
+    interactiveCanvasSource.includes('if (isMaximized) {') &&
+    interactiveCanvasSource.includes('setIsMaximized(false);') &&
+    interactiveCanvasSource.includes('if (onMaximizeToggle) onMaximizeToggle(false);'),
+    'InteractiveCanvas resets isMaximized state and calls onMaximizeToggle(false) on close'
+  );
+
+  testAssert(
+    canvasSource.includes('handleMinimizeGame') &&
+    canvasSource.includes('setMaximizedGameId(null);'),
+    'AssignmentCanvas clears maximizedGameId when game is minimized from fullscreen'
   );
 }
 

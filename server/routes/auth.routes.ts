@@ -4,7 +4,9 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import { sendVerificationEmail } from '../utils/emailService.js';
+import { sendWelcomeEmail, sendPasswordResetOtpEmail } from '../utils/resendService.js';
 import { generateDeviceHash, normalizeTimezone, updateDeviceContext } from '../services/deviceContext.js';
+import { db } from '../database.js';
 
 const router = Router();
 
@@ -44,8 +46,13 @@ router.post('/signup', async (req: Request, res: Response) => {
             }
             throw error;
         }
-        
+
         await sendVerificationEmail(email, verification_token);
+
+        // Fire welcome email non-blocking – do not let a Resend failure abort signup
+        sendWelcomeEmail(email, name).catch((err) => {
+            console.warn('[Auth Signup] Non-blocking welcome email warning:', err);
+        });
 
         const token = jwt.sign({ id, role }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
         res.status(201).json({ id, name, email, role, token, is_verified: 0 });
@@ -209,6 +216,126 @@ router.get('/me/:id', async (req: Request, res: Response) => {
         res.json(user);
     } catch (err: any) {
         console.error('[Auth Error]', err);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+// ─── POST /api/auth/forgot-password ──────────────────────────────────────────
+// Generates a 6-digit OTP, stores it with a 30-minute expiry, and emails it.
+// Always responds with success to prevent email enumeration.
+router.post('/forgot-password', async (req: Request, res: Response) => {
+    const { email } = req.body;
+    if (!email || typeof email !== 'string') {
+        return res.status(400).json({ error: 'Missing email' });
+    }
+
+    try {
+        // Verify that the email exists in our user store (Supabase → SQLite fallback)
+        let userExists = false;
+        try {
+            const { data, error } = await supabase.from('users').select('id').eq('email', email).single();
+            if (!error && data) userExists = true;
+        } catch (_) {
+            // Supabase unavailable – attempt local SQLite
+            try {
+                const row = await db.get('SELECT id FROM users WHERE email = ?', email);
+                if (row) userExists = true;
+            } catch (__) {
+                console.warn('[Auth ForgotPwd] Could not verify user existence');
+            }
+        }
+
+        if (!userExists) {
+            // Security: return success even if email not found (prevent enumeration)
+            return res.json({ success: true });
+        }
+
+        // Generate 6-digit OTP
+        const otp = String(Math.floor(100000 + Math.random() * 900000));
+        const expiresAt = new Date(Date.now() + 30 * 60 * 1000); // 30 minutes from now
+
+        // Invalidate any previous unused OTPs for this email
+        await db.run(
+            `DELETE FROM password_reset_otps WHERE email = ?`,
+            email,
+        );
+
+        // Persist new OTP
+        await db.run(
+            `INSERT INTO password_reset_otps (email, otp, expires_at) VALUES (?, ?, ?)`,
+            email,
+            otp,
+            expiresAt.toISOString(),
+        );
+
+        await sendPasswordResetOtpEmail(email, otp);
+
+        res.json({ success: true });
+    } catch (err: any) {
+        console.error('[Auth ForgotPwd] Error:', err);
+        // Still return success to prevent enumeration
+        res.json({ success: true });
+    }
+});
+
+// ─── POST /api/auth/reset-password ───────────────────────────────────────────
+// Verifies the OTP, hashes the new password, updates the user, deletes the OTP.
+router.post('/reset-password', async (req: Request, res: Response) => {
+    const { email, otp, newPassword } = req.body;
+
+    if (!email || !otp || !newPassword) {
+        return res.status(400).json({ error: 'Missing email, otp, or newPassword' });
+    }
+    if (typeof newPassword !== 'string' || newPassword.length < 8) {
+        return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    }
+
+    try {
+        // Fetch the stored OTP record
+        const record = await db.get(
+            `SELECT id, otp, expires_at, used FROM password_reset_otps WHERE email = ? ORDER BY created_at DESC LIMIT 1`,
+            email,
+        );
+
+        if (!record) {
+            return res.status(400).json({ error: 'No reset code found for this email. Please request a new one.' });
+        }
+        if (record.used) {
+            return res.status(400).json({ error: 'This reset code has already been used.' });
+        }
+        if (record.otp !== String(otp)) {
+            return res.status(400).json({ error: 'Invalid reset code.' });
+        }
+        if (new Date(record.expires_at) < new Date()) {
+            // Clean up expired record
+            await db.run(`DELETE FROM password_reset_otps WHERE id = ?`, record.id);
+            return res.status(400).json({ error: 'Reset code has expired. Please request a new one.' });
+        }
+
+        // Hash the new password
+        const salt = await bcrypt.genSalt(10);
+        const password_hash = await bcrypt.hash(newPassword, salt);
+
+        // Update the user's password
+        let updated = false;
+        try {
+            const { error: supErr } = await supabase
+                .from('users')
+                .update({ password_hash })
+                .eq('email', email);
+            if (!supErr) updated = true;
+        } catch (_) { /* Supabase unavailable, fall through to SQLite */ }
+
+        if (!updated) {
+            await db.run(`UPDATE users SET password_hash = ? WHERE email = ?`, password_hash, email);
+        }
+
+        // Immediately delete the OTP so it cannot be reused
+        await db.run(`DELETE FROM password_reset_otps WHERE id = ?`, record.id);
+
+        res.json({ success: true, message: 'Password updated successfully.' });
+    } catch (err: any) {
+        console.error('[Auth ResetPwd] Error:', err);
         res.status(500).json({ error: 'Internal server error' });
     }
 });

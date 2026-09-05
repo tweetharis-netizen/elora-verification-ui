@@ -393,6 +393,17 @@ ALTER TABLE assignments ADD COLUMN IF NOT EXISTS revision INTEGER NOT NULL DEFAU
     '003_assignment_updated_at': `
 ALTER TABLE assignments ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
 `,
+    '004_password_reset_otps': `
+CREATE TABLE IF NOT EXISTS password_reset_otps (
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  email     TEXT        NOT NULL,
+  otp       TEXT        NOT NULL,
+  expires_at TIMESTAMP  NOT NULL,
+  used      BOOLEAN     NOT NULL DEFAULT false,
+  created_at TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_prot_email ON password_reset_otps (email);
+`,
 };
 
 /**

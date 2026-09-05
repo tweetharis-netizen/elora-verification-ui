@@ -58,8 +58,7 @@ const htmlWrapper = (bodyContent: string): string => `<!DOCTYPE html>
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td style="background-color:${C.headerBg};padding:32px 40px 24px;text-align:center;border-bottom:1px solid ${C.border};">
-                    <!-- TODO: Replace the src below with your live, absolute logo URL before deploying -->
-                    <img src="https://e-lora.dev/elora-logo-email.png" alt="Elora" width="120" height="auto"
+                    <img src="https://e-lora.dev/logo-elora-email.svg" alt="Elora" width="120" height="120"
                       style="display:block;margin:0 auto;max-width:120px;border:0;" />
                   </td>
                 </tr>

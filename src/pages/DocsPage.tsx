@@ -141,6 +141,9 @@ export default function DocsPage() {
     mode: 'single' | 'bulk';
     targetDoc?: DocumentItem;
     targetCount?: number;
+    isAllInView?: boolean;
+    filterAtOpen?: 'all' | 'draft' | 'published';
+    searchAtOpen?: string;
   }>({ isOpen: false, mode: 'single' });
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -335,6 +338,24 @@ export default function DocsPage() {
     return result;
   }, [documents, selectedFilter, searchQuery]);
 
+  // Prune any selected doc IDs that are no longer present in filteredDocuments (e.g. filtered out by search)
+  useEffect(() => {
+    setSelectedDocIds(prev => {
+      if (prev.size === 0) return prev;
+      const visibleIds = new Set(filteredDocuments.map(d => d.id));
+      let hasHidden = false;
+      const next = new Set<string>();
+      prev.forEach(id => {
+        if (visibleIds.has(id)) {
+          next.add(id);
+        } else {
+          hasHidden = true;
+        }
+      });
+      return hasHidden ? next : prev;
+    });
+  }, [filteredDocuments]);
+
   // ── Selection Handlers ──────────────────────────────────────────────────────
   const isAllFilteredSelected = filteredDocuments.length > 0 && filteredDocuments.every(d => selectedDocIds.has(d.id));
   const isSomeFilteredSelected = filteredDocuments.some(d => selectedDocIds.has(d.id)) && !isAllFilteredSelected;
@@ -351,25 +372,100 @@ export default function DocsPage() {
 
   const handleToggleSelectAll = () => {
     if (isAllFilteredSelected) {
-      // Deselect all filtered
-      setSelectedDocIds(prev => {
-        const next = new Set(prev);
-        filteredDocuments.forEach(d => next.delete(d.id));
-        return next;
-      });
+      // Deselect all
+      setSelectedDocIds(new Set());
     } else {
-      // Select all filtered
-      setSelectedDocIds(prev => {
-        const next = new Set(prev);
-        filteredDocuments.forEach(d => next.add(d.id));
-        return next;
-      });
+      // Select all currently visible/filtered results
+      setSelectedDocIds(new Set(filteredDocuments.map(d => d.id)));
     }
   };
 
   const handleClearSelection = () => {
     setSelectedDocIds(new Set());
   };
+
+  const handleSelectFilter = (filter: 'all' | 'draft' | 'published') => {
+    setSelectedFilter(filter);
+    setSelectedDocIds(new Set());
+  };
+
+  // ── Delete Confirmation Content ─────────────────────────────────────────────
+  const deleteModalInfo = useMemo(() => {
+    if (deleteModalConfig.mode === 'single') {
+      const doc = deleteModalConfig.targetDoc;
+      const isDraft = doc?.status === 'draft';
+      return {
+        title: `Delete "${doc?.title || 'document'}"?`,
+        description: `This ${isDraft ? 'draft' : 'assignment'} will be permanently deleted. This action cannot be undone.`,
+      };
+    }
+
+    const count = deleteModalConfig.targetCount ?? selectedDocIds.size;
+    const filter = deleteModalConfig.filterAtOpen ?? selectedFilter;
+    const search = deleteModalConfig.searchAtOpen ?? searchQuery.trim();
+    const isAll = deleteModalConfig.isAllInView ?? isAllFilteredSelected;
+
+    if (isAll) {
+      if (filter === 'draft') {
+        return {
+          title: count === 1 ? 'Delete 1 draft?' : `Delete all ${count} drafts?`,
+          description: count === 1
+            ? 'This draft will be permanently deleted. This action cannot be undone.'
+            : search
+            ? `All ${count} drafts matching "${search}" will be permanently deleted. This action cannot be undone.`
+            : `All ${count} drafts in this view will be permanently deleted. This action cannot be undone.`,
+        };
+      }
+      if (filter === 'published') {
+        return {
+          title: count === 1 ? 'Delete 1 published assignment?' : `Delete all ${count} published assignments?`,
+          description: count === 1
+            ? 'This assignment will be permanently deleted. This action cannot be undone.'
+            : search
+            ? `All ${count} published assignments matching "${search}" will be permanently deleted. This action cannot be undone.`
+            : `All ${count} published assignments in this view will be permanently deleted. This action cannot be undone.`,
+        };
+      }
+      // 'all' filter
+      const noun = search ? 'matching documents' : 'documents';
+      return {
+        title: count === 1 ? 'Delete 1 document?' : `Delete all ${count} ${noun}?`,
+        description: count === 1
+          ? 'This document will be permanently deleted. This action cannot be undone.'
+          : search
+          ? `All ${count} documents matching "${search}" will be permanently deleted. This action cannot be undone.`
+          : `All ${count} documents in this view will be permanently deleted. This action cannot be undone.`,
+      };
+    }
+
+    // Partial selection (not all items in the current view)
+    if (count === 1) {
+      const selectedId = Array.from(selectedDocIds)[0];
+      const selectedDoc = documents.find(d => d.id === selectedId);
+      const isDraft = selectedDoc?.status === 'draft';
+      return {
+        title: isDraft ? 'Delete 1 draft?' : 'Delete 1 document?',
+        description: `This ${isDraft ? 'draft' : 'document'} will be permanently deleted. This action cannot be undone.`,
+      };
+    }
+
+    if (filter === 'draft') {
+      return {
+        title: `Delete ${count} drafts?`,
+        description: `${count} selected drafts will be permanently deleted. This action cannot be undone.`,
+      };
+    }
+    if (filter === 'published') {
+      return {
+        title: `Delete ${count} published assignments?`,
+        description: `${count} selected published assignments will be permanently deleted. This action cannot be undone.`,
+      };
+    }
+    return {
+      title: `Delete ${count} documents?`,
+      description: `All ${count} selected documents will be permanently deleted. This action cannot be undone.`,
+    };
+  }, [deleteModalConfig, selectedDocIds, selectedFilter, searchQuery, isAllFilteredSelected, documents]);
 
   // ── Open / Reopen Action ────────────────────────────────────────────────────
   const handleOpenDocument = (doc: DocumentItem) => {
@@ -586,7 +682,7 @@ export default function DocsPage() {
           <div className="flex items-center gap-1.5 p-1 bg-white border border-[#EAE7DD] rounded-xl shadow-xs self-start">
             <button
               type="button"
-              onClick={() => setSelectedFilter('all')}
+              onClick={() => handleSelectFilter('all')}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-2 ${
                 selectedFilter === 'all'
                   ? `${theme.badgeBg} ${theme.badgeText}`
@@ -603,7 +699,7 @@ export default function DocsPage() {
 
             <button
               type="button"
-              onClick={() => setSelectedFilter('draft')}
+              onClick={() => handleSelectFilter('draft')}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-2 ${
                 selectedFilter === 'draft'
                   ? `${theme.badgeBg} ${theme.badgeText}`
@@ -620,7 +716,7 @@ export default function DocsPage() {
 
             <button
               type="button"
-              onClick={() => setSelectedFilter('published')}
+              onClick={() => handleSelectFilter('published')}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-2 ${
                 selectedFilter === 'published'
                   ? `${theme.badgeBg} ${theme.badgeText}`
@@ -952,7 +1048,29 @@ export default function DocsPage() {
               </div>
 
               {/* Mobile Card List View */}
-              <div className="md:hidden divide-y divide-[#EAE7DD]">
+              <div className="md:hidden">
+                {filteredDocuments.length > 0 && (
+                  <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50/60 border-b border-[#EAE7DD] text-xs font-semibold text-slate-600">
+                    <button
+                      type="button"
+                      onClick={handleToggleSelectAll}
+                      className="flex items-center gap-2 text-slate-600 hover:text-slate-900 focus:outline-none"
+                    >
+                      {isAllFilteredSelected ? (
+                        <CheckSquare className={`w-4 h-4 ${theme.accentText}`} />
+                      ) : isSomeFilteredSelected ? (
+                        <MinusSquare className={`w-4 h-4 ${theme.accentText}`} />
+                      ) : (
+                        <Square className="w-4 h-4 text-slate-400" />
+                      )}
+                      <span>{isAllFilteredSelected ? 'Deselect all' : 'Select all'}</span>
+                    </button>
+                    <span className="text-[11px] text-slate-400 font-medium">
+                      {filteredDocuments.length} {filteredDocuments.length === 1 ? 'item' : 'items'}
+                    </span>
+                  </div>
+                )}
+                <div className="divide-y divide-[#EAE7DD]">
                 {filteredDocuments.map((doc) => {
                   const isDraft = doc.status === 'draft';
                   const isSelected = selectedDocIds.has(doc.id);
@@ -1102,6 +1220,7 @@ export default function DocsPage() {
                     </div>
                   );
                 })}
+                </div>
               </div>
             </div>
           )}
@@ -1142,12 +1261,15 @@ export default function DocsPage() {
                       isOpen: true,
                       mode: 'bulk',
                       targetCount: selectedDocIds.size,
+                      isAllInView: isAllFilteredSelected,
+                      filterAtOpen: selectedFilter,
+                      searchAtOpen: searchQuery.trim(),
                     });
                   }}
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all hover:-translate-y-0.5 active:translate-y-0"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  <span>Delete ({selectedDocIds.size})</span>
+                  <span>{selectedDocIds.size === 1 ? 'Delete' : `Delete ${selectedDocIds.size}`}</span>
                 </button>
               </div>
             </div>
@@ -1194,14 +1316,10 @@ export default function DocsPage() {
                   </div>
                   
                   <h2 className="text-2xl font-bold text-slate-800 mb-3 tracking-tight">
-                    {deleteModalConfig.mode === 'single'
-                      ? `Delete "${deleteModalConfig.targetDoc?.title || 'document'}"?`
-                      : `Delete ${deleteModalConfig.targetCount} documents?`}
+                    {deleteModalInfo.title}
                   </h2>
-                  <p className="text-slate-500 font-medium mb-8 leading-relaxed max-w-[300px] text-sm">
-                    {deleteModalConfig.mode === 'single'
-                      ? 'This document will be permanently deleted. This action cannot be undone.'
-                      : `All ${deleteModalConfig.targetCount} selected documents will be permanently deleted. This action cannot be undone.`}
+                  <p className="text-slate-500 font-medium mb-8 leading-relaxed max-w-[320px] text-sm">
+                    {deleteModalInfo.description}
                   </p>
 
                   <div className="flex flex-col gap-3 w-full">

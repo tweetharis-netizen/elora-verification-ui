@@ -46,7 +46,7 @@ const htmlWrapper = (bodyContent: string): string => `<!DOCTYPE html>
   <meta http-equiv="X-UA-Compatible" content="IE=edge" />
   <title>Elora</title>
 </head>
-<body style="margin:0;padding:0;background-color:${C.pageBg};font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+<body style="margin:0;padding:0;background-color:${C.pageBg};font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${C.pageBg};padding:40px 16px;">
     <tr>
       <td align="center">
@@ -58,6 +58,7 @@ const htmlWrapper = (bodyContent: string): string => `<!DOCTYPE html>
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td style="background-color:${C.headerBg};padding:32px 40px 24px;text-align:center;border-bottom:1px solid ${C.border};">
+                    <!-- TODO: Replace the src below with your live, absolute logo URL before deploying -->
                     <img src="https://e-lora.dev/elora-logo-email.png" alt="Elora" width="120" height="auto"
                       style="display:block;margin:0 auto;max-width:120px;border:0;" />
                   </td>
@@ -71,11 +72,11 @@ const htmlWrapper = (bodyContent: string): string => `<!DOCTYPE html>
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td style="padding:20px 40px 28px;text-align:center;border-top:1px solid ${C.border};">
-                    <p style="margin:0 0 6px;font-size:12px;color:${C.textDim};">
+                    <p style="margin:0 0 6px;font-size:12px;color:${C.textDim};font-family:Arial,Helvetica,sans-serif;">
                       You're receiving this because you have an account on
-                      <a href="${process.env.APP_URL || 'https://e-lora.dev'}" style="color:${C.teal};text-decoration:none;">Elora</a>.
+                       <a href="${process.env.APP_URL || 'https://e-lora.dev'}" style="color:${C.teal};text-decoration:none;font-family:Arial,Helvetica,sans-serif;">Elora</a>.
                     </p>
-                    <p style="margin:0;font-size:12px;color:${C.textDim};">&copy; ${new Date().getFullYear()} Elora. All rights reserved.</p>
+                    <p style="margin:0;font-size:12px;color:${C.textDim};font-family:Arial,Helvetica,sans-serif;">&copy; ${new Date().getFullYear()} Elora. All rights reserved.</p>
                   </td>
                 </tr>
               </table>
@@ -98,27 +99,27 @@ const welcomeBody = (name: string): string => `
 
       <!-- Badge -->
       <div style="display:inline-block;background-color:${C.tealBg};border:1px solid ${C.tealDark};border-radius:100px;padding:6px 18px;margin-bottom:24px;">
-        <span style="font-size:13px;font-weight:600;color:${C.teal};letter-spacing:0.04em;">&#10022; &nbsp;Welcome Aboard</span>
+        <span style="font-size:13px;font-weight:600;color:${C.teal};letter-spacing:0.04em;font-family:Arial,Helvetica,sans-serif;">&#10022; &nbsp;Welcome Aboard</span>
       </div>
 
-      <h1 style="margin:0 0 16px;font-size:30px;font-weight:700;color:${C.white};letter-spacing:-0.02em;line-height:1.2;">
+      <h1 style="margin:0 0 16px;font-size:30px;font-weight:700;color:${C.white};letter-spacing:-0.02em;line-height:1.2;font-family:Arial,Helvetica,sans-serif;">
         Welcome to Elora, ${name}!
       </h1>
 
-      <p style="margin:0 0 20px;font-size:16px;line-height:1.7;color:${C.textPrimary};">
+      <p style="margin:0 0 20px;font-size:16px;line-height:1.7;color:${C.textPrimary};font-family:Arial,Helvetica,sans-serif;">
         Your account is ready. Elora is your AI-powered learning platform &mdash; built to help
         students grow, teachers teach, and parents stay connected.
         We&apos;re thrilled to have you as part of the community.
       </p>
 
-      <p style="margin:0 0 32px;font-size:15px;line-height:1.7;color:${C.textMuted};">
+      <p style="margin:0 0 32px;font-size:15px;line-height:1.7;color:${C.textMuted};font-family:Arial,Helvetica,sans-serif;">
         Log in any time to explore your dashboard, connect with your class, and let Elora&apos;s
         AI Copilot guide your journey.
       </p>
 
       <!-- CTA -->
       <a href="${process.env.APP_URL || 'https://e-lora.dev'}/login"
-        style="display:inline-block;padding:14px 36px;background-color:${C.teal};color:#0a1a18;font-size:15px;font-weight:700;text-decoration:none;border-radius:10px;letter-spacing:0.02em;">
+        style="display:inline-block;padding:14px 36px;background-color:${C.teal};color:#0a1a18;font-size:15px;font-weight:700;text-decoration:none;border-radius:10px;letter-spacing:0.02em;font-family:Arial,Helvetica,sans-serif;">
         Go to My Dashboard &rarr;
       </a>
     </td>
@@ -132,22 +133,22 @@ const welcomeBody = (name: string): string => `
           <td width="33%" style="padding:0 6px 0 0;vertical-align:top;text-align:center;">
             <div style="background-color:${C.headerBg};border:1px solid ${C.border};border-radius:12px;padding:20px 12px;">
               <div style="font-size:22px;margin-bottom:8px;">&#129302;</div>
-              <p style="margin:0;font-size:13px;font-weight:600;color:${C.white};">AI Copilot</p>
-              <p style="margin:6px 0 0;font-size:12px;color:${C.textMuted};line-height:1.5;">Personalised help, anytime.</p>
+              <p style="margin:0;font-size:13px;font-weight:600;color:${C.white};font-family:Arial,Helvetica,sans-serif;">AI Copilot</p>
+              <p style="margin:6px 0 0;font-size:12px;color:${C.textMuted};line-height:1.5;font-family:Arial,Helvetica,sans-serif;">Personalised help, anytime.</p>
             </div>
           </td>
           <td width="33%" style="padding:0 3px;vertical-align:top;text-align:center;">
             <div style="background-color:${C.headerBg};border:1px solid ${C.border};border-radius:12px;padding:20px 12px;">
               <div style="font-size:22px;margin-bottom:8px;">&#128202;</div>
-              <p style="margin:0;font-size:13px;font-weight:600;color:${C.white};">Smart Analytics</p>
-              <p style="margin:6px 0 0;font-size:12px;color:${C.textMuted};line-height:1.5;">Track progress with insight.</p>
+              <p style="margin:0;font-size:13px;font-weight:600;color:${C.white};font-family:Arial,Helvetica,sans-serif;">Smart Analytics</p>
+              <p style="margin:6px 0 0;font-size:12px;color:${C.textMuted};line-height:1.5;font-family:Arial,Helvetica,sans-serif;">Track progress with insight.</p>
             </div>
           </td>
           <td width="33%" style="padding:0 0 0 6px;vertical-align:top;text-align:center;">
             <div style="background-color:${C.headerBg};border:1px solid ${C.border};border-radius:12px;padding:20px 12px;">
               <div style="font-size:22px;margin-bottom:8px;">&#127942;</div>
-              <p style="margin:0;font-size:13px;font-weight:600;color:${C.white};">Quests &amp; XP</p>
-              <p style="margin:6px 0 0;font-size:12px;color:${C.textMuted};line-height:1.5;">Learn and level up daily.</p>
+              <p style="margin:0;font-size:13px;font-weight:600;color:${C.white};font-family:Arial,Helvetica,sans-serif;">Quests &amp; XP</p>
+              <p style="margin:6px 0 0;font-size:12px;color:${C.textMuted};line-height:1.5;font-family:Arial,Helvetica,sans-serif;">Learn and level up daily.</p>
             </div>
           </td>
         </tr>
@@ -165,37 +166,37 @@ const otpBody = (otp: string): string => `
 
       <!-- Badge -->
       <div style="display:inline-block;background-color:rgba(0,201,177,0.08);border:1px solid ${C.tealDark};border-radius:100px;padding:6px 18px;margin-bottom:24px;">
-        <span style="font-size:13px;font-weight:600;color:${C.teal};letter-spacing:0.04em;">&#128272; &nbsp;Password Reset</span>
+        <span style="font-size:13px;font-weight:600;color:${C.teal};letter-spacing:0.04em;font-family:Arial,Helvetica,sans-serif;">&#128272; &nbsp;Password Reset</span>
       </div>
 
-      <h1 style="margin:0 0 12px;font-size:28px;font-weight:700;color:${C.white};letter-spacing:-0.02em;line-height:1.25;">
+      <h1 style="margin:0 0 12px;font-size:28px;font-weight:700;color:${C.white};letter-spacing:-0.02em;line-height:1.25;font-family:Arial,Helvetica,sans-serif;">
         Your Password Reset Code
       </h1>
 
-      <p style="margin:0 0 32px;font-size:15px;line-height:1.7;color:${C.textMuted};">
+      <p style="margin:0 0 32px;font-size:15px;line-height:1.7;color:${C.textMuted};font-family:Arial,Helvetica,sans-serif;">
         We received a request to reset your Elora password. Use the one-time code below.
-        It is valid for <strong style="color:${C.textPrimary};">30 minutes</strong>.
+        It is valid for <strong style="color:${C.textPrimary};font-family:Arial,Helvetica,sans-serif;">30 minutes</strong>.
       </p>
 
       <!-- OTP box -->
-      <div style="display:inline-block;background-color:${C.tealBg};border:2px solid ${C.teal};border-radius:14px;padding:24px 48px;margin-bottom:32px;">
-        <p style="margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:${C.teal};">One-Time Code</p>
-        <p style="margin:0;font-size:48px;font-weight:800;letter-spacing:0.22em;color:${C.teal};font-family:'Courier New',Courier,monospace;line-height:1;">${otp}</p>
+      <div style="display:inline-block;background-color:${C.containerBg};border:2px solid ${C.teal};border-radius:14px;padding:24px 48px;margin-bottom:32px;">
+        <p style="margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:${C.teal};font-family:Arial,Helvetica,sans-serif;">One-Time Code</p>
+        <p style="margin:0;font-size:48px;font-weight:800;letter-spacing:0.22em;color:${C.white};font-family:'Courier New',Courier,monospace;line-height:1;">${otp}</p>
       </div>
 
       <!-- Warning box -->
       <div style="background-color:rgba(139,126,200,0.08);border:1px solid ${C.border};border-radius:10px;padding:16px 20px;margin-bottom:24px;text-align:left;">
-        <p style="margin:0;font-size:13px;color:${C.textMuted};line-height:1.7;">
-          &#9203;&nbsp; This code expires in <strong style="color:${C.textPrimary};">30 minutes</strong>. Do not share it with anyone.
+        <p style="margin:0;font-size:13px;color:${C.textMuted};line-height:1.7;font-family:Arial,Helvetica,sans-serif;">
+          &#9203;&nbsp; This code expires in <strong style="color:${C.textPrimary};font-family:Arial,Helvetica,sans-serif;">30 minutes</strong>. Do not share it with anyone.
         </p>
-        <p style="margin:10px 0 0;font-size:13px;color:${C.textMuted};line-height:1.7;">
+        <p style="margin:10px 0 0;font-size:13px;color:${C.textMuted};line-height:1.7;font-family:Arial,Helvetica,sans-serif;">
           &#128737;&nbsp; If you did not request a password reset, you can safely
-          <strong style="color:${C.textPrimary};">ignore this email</strong>.
+          <strong style="color:${C.textPrimary};font-family:Arial,Helvetica,sans-serif;">ignore this email</strong>.
           Your account remains secure and no changes have been made.
         </p>
       </div>
 
-      <p style="margin:0;font-size:12px;color:${C.textDim};line-height:1.6;">
+      <p style="margin:0;font-size:12px;color:${C.textDim};line-height:1.6;font-family:Arial,Helvetica,sans-serif;">
         Never share this code with Elora support or anyone else.
       </p>
     </td>

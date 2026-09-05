@@ -159,10 +159,12 @@ export default function Login() {
     const [successMsg, setSuccessMsg] = useState('');
     const [showPassword, setShowPassword] = useState(false);
 
-    // Pitch-bypass password reset UI state
-    const [authMode, setAuthMode] = useState<'login' | 'forgot' | 'reset'>('login');
+    // Password reset UI state — strict multi-step flow: forgot → otp → reset
+    const [authMode, setAuthMode] = useState<'login' | 'forgot' | 'otp' | 'reset'>('login');
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
+    const [otpCode, setOtpCode] = useState('');
+    const [isForgotLoading, setIsForgotLoading] = useState(false);
     const [captchaToken, setCaptchaToken] = useState<string | null>('bypassed');
 
     // ── Prism Gate state ──
@@ -463,7 +465,7 @@ export default function Login() {
                             </div>
                         )}
 
-                        {authMode !== 'reset' && (
+                        {(authMode === 'login' || authMode === 'forgot') && (
                             <div>
                                 <label className="block text-sm font-medium text-elora-400 mb-1.5" htmlFor="login-email">Your email</label>
                                 <input
@@ -474,7 +476,35 @@ export default function Login() {
                                     className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent"
                                     placeholder="you@example.com"
                                     required
+                                    disabled={isForgotLoading}
                                 />
+                            </div>
+                        )}
+
+                        {/* ── Step 2: OTP entry ─────────────────────────────────── */}
+                        {authMode === 'otp' && (
+                            <div className="space-y-4">
+                                <p className="text-xs text-gray-500">
+                                    A 6-digit reset code was sent to <strong>{email}</strong>. Enter it below.
+                                </p>
+                                <div>
+                                    <label className="block text-sm font-medium text-elora-400 mb-1.5" htmlFor="otp-code">
+                                        Reset Code <span className="text-rose-500">*</span>
+                                    </label>
+                                    <input
+                                        type="text"
+                                        inputMode="numeric"
+                                        pattern="\d{6}"
+                                        maxLength={6}
+                                        id="otp-code"
+                                        value={otpCode}
+                                        onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
+                                        className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-gray-900 text-center tracking-widest text-xl transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent"
+                                        placeholder="000000"
+                                        required
+                                        autoComplete="one-time-code"
+                                    />
+                                </div>
                             </div>
                         )}
 
@@ -519,7 +549,9 @@ export default function Login() {
                         {authMode === 'reset' && (
                             <div className="space-y-4">
                                 <div>
-                                    <label className="block text-sm font-medium text-elora-400 mb-1.5" htmlFor="new-password">New Password</label>
+                                    <label className="block text-sm font-medium text-elora-400 mb-1.5" htmlFor="new-password">
+                                        New Password <span className="text-rose-500">*</span>
+                                    </label>
                                     <div className="relative">
                                         <input
                                             type={showPassword ? "text" : "password"}
@@ -527,8 +559,11 @@ export default function Login() {
                                             value={newPassword}
                                             onChange={(e) => setNewPassword(e.target.value)}
                                             className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 pr-11 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent"
-                                            placeholder="••••••••"
+                                            placeholder="Minimum 8 characters"
                                             required
+                                            minLength={8}
+                                            autoComplete="new-password"
+                                            disabled={isForgotLoading}
                                         />
                                         <button
                                             type="button"
@@ -541,7 +576,9 @@ export default function Login() {
                                     </div>
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-elora-400 mb-1.5" htmlFor="confirm-password">Confirm Password</label>
+                                    <label className="block text-sm font-medium text-elora-400 mb-1.5" htmlFor="confirm-password">
+                                        Confirm Password <span className="text-rose-500">*</span>
+                                    </label>
                                     <div className="relative">
                                         <input
                                             type={showPassword ? "text" : "password"}
@@ -549,8 +586,11 @@ export default function Login() {
                                             value={confirmPassword}
                                             onChange={(e) => setConfirmPassword(e.target.value)}
                                             className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 pr-11 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent"
-                                            placeholder="••••••••"
+                                            placeholder="Repeat password"
                                             required
+                                            minLength={8}
+                                            autoComplete="new-password"
+                                            disabled={isForgotLoading}
                                         />
                                     </div>
                                 </div>
@@ -566,40 +606,119 @@ export default function Login() {
                                 Enter your space
                             </button>
                         )}
+                        {/* ── Step 1: Send OTP email ─── */}
                         {authMode === 'forgot' && (
                             <button
                                 type="button"
-                                /* FOR PROTOTYPE ONLY - DO NOT ADD BACKEND CALLS */
+                                disabled={isForgotLoading}
+                                onClick={async (e) => {
+                                    e.preventDefault();
+                                    setError('');
+                                    if (!email.trim()) {
+                                        setError('Please enter your email address.');
+                                        return;
+                                    }
+                                    setIsForgotLoading(true);
+                                    try {
+                                        const res = await fetch('/api/auth/forgot-password', {
+                                            method: 'POST',
+                                            headers: { 'Content-Type': 'application/json' },
+                                            body: JSON.stringify({ email: email.trim().toLowerCase() }),
+                                        });
+                                        if (!res.ok) throw new Error('Could not send reset code. Please try again.');
+                                        // Advance to OTP entry step
+                                        setOtpCode('');
+                                        setAuthMode('otp');
+                                    } catch (err: any) {
+                                        setError(err.message || 'Something went wrong.');
+                                    } finally {
+                                        setIsForgotLoading(false);
+                                    }
+                                }}
+                                className="mt-3 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300 disabled:opacity-60 disabled:cursor-not-allowed"
+                            >
+                                {isForgotLoading ? 'Sending code…' : 'Send Reset Code'}
+                            </button>
+                        )}
+                        {/* ── Step 2: Verify OTP ─── */}
+                        {authMode === 'otp' && (
+                            <button
+                                type="button"
+                                disabled={isForgotLoading || otpCode.trim().length !== 6}
                                 onClick={(e) => {
                                     e.preventDefault();
                                     setError('');
-                                    // Lock-down comment for future developers:
-                                    // PURE FRONTEND JUMP - DO NOT ADD NETWORK CALLS
+                                    // Hard guard: OTP must be present and exactly 6 digits
+                                    if (!otpCode.trim()) {
+                                        setError('Reset code is required.');
+                                        return;
+                                    }
+                                    if (!/^\d{6}$/.test(otpCode.trim())) {
+                                        setError('Reset code must be exactly 6 digits.');
+                                        return;
+                                    }
+                                    setNewPassword('');
+                                    setConfirmPassword('');
                                     setAuthMode('reset');
                                 }}
-                                className="mt-3 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300"
+                                className="mt-3 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300 disabled:opacity-60 disabled:cursor-not-allowed"
                             >
-                                Next
+                                Verify Code
                             </button>
                         )}
+                        {/* ── Step 3: Submit new password via real API ─── */}
                         {authMode === 'reset' && (
                             <button
                                 type="button"
-                                /* FOR PROTOTYPE ONLY - DO NOT ADD BACKEND CALLS */
-                                onClick={(e) => {
+                                disabled={isForgotLoading || !otpCode.trim() || !newPassword || !confirmPassword}
+                                onClick={async (e) => {
                                     e.preventDefault();
                                     setError('');
-                                    if (newPassword) {
-                                        // Save locally as a temporary bypass:
-                                        localStorage.setItem(`elora_pitch_pass_${email}`, newPassword);
+                                    // Hard guards — OTP MUST be present
+                                    if (!otpCode.trim()) {
+                                        setError('Reset code is required. Please go back and enter your code.');
+                                        return;
                                     }
-                                    setAuthMode('login');
-                                    setNewPassword(''); // clear input
-                                    // Lock-down success toast/message goes here
+                                    if (!/^\d{6}$/.test(otpCode.trim())) {
+                                        setError('Invalid reset code.');
+                                        return;
+                                    }
+                                    if (!newPassword || newPassword.length < 8) {
+                                        setError('Password must be at least 8 characters.');
+                                        return;
+                                    }
+                                    if (newPassword !== confirmPassword) {
+                                        setError('Passwords do not match.');
+                                        return;
+                                    }
+                                    setIsForgotLoading(true);
+                                    try {
+                                        const res = await fetch('/api/auth/reset-password', {
+                                            method: 'POST',
+                                            headers: { 'Content-Type': 'application/json' },
+                                            body: JSON.stringify({
+                                                email: email.trim().toLowerCase(),
+                                                otp: otpCode.trim(),
+                                                newPassword,
+                                            }),
+                                        });
+                                        const data = await res.json();
+                                        if (!res.ok) throw new Error(data.error || 'Reset failed. Please try again.');
+                                        // Success: clear state, show success message, return to login
+                                        setAuthMode('login');
+                                        setOtpCode('');
+                                        setNewPassword('');
+                                        setConfirmPassword('');
+                                        setSuccessMsg('Password reset successfully. You can now log in.');
+                                    } catch (err: any) {
+                                        setError(err.message || 'Something went wrong.');
+                                    } finally {
+                                        setIsForgotLoading(false);
+                                    }
                                 }}
-                                className="mt-3 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300"
+                                className="mt-3 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300 disabled:opacity-60 disabled:cursor-not-allowed"
                             >
-                                Save New Password
+                                {isForgotLoading ? 'Saving…' : 'Save New Password'}
                             </button>
                         )}
                         
@@ -608,10 +727,13 @@ export default function Login() {
                                 type="button"
                                 onClick={() => {
                                     setAuthMode('login');
+                                    setOtpCode('');
+                                    setNewPassword('');
+                                    setConfirmPassword('');
                                     setError('');
                                     setSuccessMsg('');
                                 }}
-                                disabled={isAuthenticating}
+                                disabled={isAuthenticating || isForgotLoading}
                                 className="mt-2 flex w-full items-center justify-center rounded-xl bg-transparent px-4 py-3 text-elora-400 font-medium transition-colors hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 Back to login

@@ -1,5 +1,5 @@
 // src/Login.tsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -142,6 +142,76 @@ function PrismGate() {
                 </AnimatePresence>
             </div>
         </motion.section>
+    );
+}
+
+// ── OTP digit-box component ──────────────────────────────────────────────────
+function OtpBoxes({
+    value,
+    onChange,
+    disabled,
+}: {
+    value: string;
+    onChange: (v: string) => void;
+    disabled?: boolean;
+}) {
+    const refs = useRef<(HTMLInputElement | null)[]>([]);
+    const digits = Array.from({ length: 6 }, (_, i) => value[i] ?? '');
+
+    const focus = (i: number) => refs.current[i]?.focus();
+
+    const handleChange = (i: number, raw: string) => {
+        const digit = raw.replace(/\D/g, '').slice(-1);
+        const next = digits.map((d, idx) => (idx === i ? digit : d)).join('');
+        onChange(next);
+        if (digit && i < 5) focus(i + 1);
+    };
+
+    const handleKeyDown = (i: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === 'Backspace') {
+            if (digits[i]) {
+                const next = digits.map((d, idx) => (idx === i ? '' : d)).join('');
+                onChange(next);
+            } else if (i > 0) {
+                focus(i - 1);
+            }
+        } else if (e.key === 'ArrowLeft' && i > 0) {
+            focus(i - 1);
+        } else if (e.key === 'ArrowRight' && i < 5) {
+            focus(i + 1);
+        }
+    };
+
+    const handlePaste = (e: React.ClipboardEvent) => {
+        const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+        if (pasted) {
+            onChange(pasted.padEnd(6, '').slice(0, 6).replace(/\s/g, ''));
+            onChange(pasted);
+            focus(Math.min(pasted.length, 5));
+        }
+        e.preventDefault();
+    };
+
+    return (
+        <div className="flex gap-2 justify-between" onPaste={handlePaste}>
+            {digits.map((d, i) => (
+                <input
+                    key={i}
+                    ref={(el) => { refs.current[i] = el; }}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={1}
+                    value={d}
+                    onChange={(e) => handleChange(i, e.target.value)}
+                    onKeyDown={(e) => handleKeyDown(i, e)}
+                    onFocus={(e) => e.target.select()}
+                    disabled={disabled}
+                    autoComplete={i === 0 ? 'one-time-code' : 'off'}
+                    className="w-full aspect-square rounded-xl border border-gray-200 bg-gray-50 text-center text-xl font-semibold text-elora-400 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-300 focus:border-transparent disabled:opacity-50 caret-transparent"
+                    style={{ maxWidth: '3rem' }}
+                />
+            ))}
+        </div>
     );
 }
 
@@ -488,22 +558,10 @@ export default function Login() {
                                     A 6-digit reset code was sent to <strong>{email}</strong>. Enter it below.
                                 </p>
                                 <div>
-                                    <label className="block text-sm font-medium text-elora-400 mb-1.5" htmlFor="otp-code">
+                                    <label className="block text-sm font-medium text-elora-400 mb-1.5">
                                         Reset Code <span className="text-rose-500">*</span>
                                     </label>
-                                    <input
-                                        type="text"
-                                        inputMode="numeric"
-                                        pattern="\d{6}"
-                                        maxLength={6}
-                                        id="otp-code"
-                                        value={otpCode}
-                                        onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
-                                        className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-gray-900 text-center tracking-widest text-xl transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent"
-                                        placeholder="000000"
-                                        required
-                                        autoComplete="one-time-code"
-                                    />
+                                    <OtpBoxes value={otpCode} onChange={setOtpCode} disabled={isForgotLoading} />
                                 </div>
                             </div>
                         )}

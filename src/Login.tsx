@@ -618,15 +618,21 @@ export default function Login() {
                                         setError('Please enter your email address.');
                                         return;
                                     }
-                                    setIsForgotLoading(true);
+                    setIsForgotLoading(true);
                                     try {
                                         const res = await fetch('/api/auth/forgot-password', {
                                             method: 'POST',
                                             headers: { 'Content-Type': 'application/json' },
                                             body: JSON.stringify({ email: email.trim().toLowerCase() }),
                                         });
-                                        if (!res.ok) throw new Error('Could not send reset code. Please try again.');
-                                        // Advance to OTP entry step
+                                        // Parse the response body regardless of status
+                                        const data = await res.json().catch(() => ({}));
+                                        if (!res.ok) {
+                                            // Surface the exact server error (e.g. email send failure)
+                                            setError(data.error || 'Could not send reset code. Please try again.');
+                                            return;
+                                        }
+                                        // Advance to OTP entry step only on genuine success
                                         setOtpCode('');
                                         setAuthMode('otp');
                                     } catch (err: any) {
@@ -645,7 +651,7 @@ export default function Login() {
                             <button
                                 type="button"
                                 disabled={isForgotLoading || otpCode.trim().length !== 6}
-                                onClick={(e) => {
+                                onClick={async (e) => {
                                     e.preventDefault();
                                     setError('');
                                     // Hard guard: OTP must be present and exactly 6 digits
@@ -657,13 +663,37 @@ export default function Login() {
                                         setError('Reset code must be exactly 6 digits.');
                                         return;
                                     }
-                                    setNewPassword('');
-                                    setConfirmPassword('');
-                                    setAuthMode('reset');
+
+                                    // Server-side verification: call /api/auth/verify-otp
+                                    setIsForgotLoading(true);
+                                    try {
+                                        const res = await fetch('/api/auth/verify-otp', {
+                                            method: 'POST',
+                                            headers: { 'Content-Type': 'application/json' },
+                                            body: JSON.stringify({
+                                                email: email.trim().toLowerCase(),
+                                                otp: otpCode.trim(),
+                                            }),
+                                        });
+                                        const data = await res.json().catch(() => ({}));
+                                        if (!res.ok) {
+                                            setError(data.error || 'Invalid or expired reset code.');
+                                            return;
+                                        }
+
+                                        // OTP verified by server — advance to new password screen
+                                        setNewPassword('');
+                                        setConfirmPassword('');
+                                        setAuthMode('reset');
+                                    } catch (err: any) {
+                                        setError(err.message || 'Could not verify code. Please try again.');
+                                    } finally {
+                                        setIsForgotLoading(false);
+                                    }
                                 }}
                                 className="mt-3 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300 disabled:opacity-60 disabled:cursor-not-allowed"
                             >
-                                Verify Code
+                                {isForgotLoading ? 'Verifying…' : 'Verify Code'}
                             </button>
                         )}
                         {/* ── Step 3: Submit new password via real API ─── */}
@@ -702,9 +732,12 @@ export default function Login() {
                                                 newPassword,
                                             }),
                                         });
-                                        const data = await res.json();
-                                        if (!res.ok) throw new Error(data.error || 'Reset failed. Please try again.');
-                                        // Success: clear state, show success message, return to login
+                                        const data = await res.json().catch(() => ({}));
+                                        if (!res.ok) {
+                                            setError(data.error || 'Reset failed. Please try again.');
+                                            return;
+                                        }
+                                        // Success: only advance to success state if status is 200 ok
                                         setAuthMode('login');
                                         setOtpCode('');
                                         setNewPassword('');

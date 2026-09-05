@@ -236,18 +236,20 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
             const { data, error } = await supabase.from('users').select('id').eq('email', email).single();
             if (!error && data) userExists = true;
         } catch (_) {
-            // Supabase unavailable – attempt local SQLite
+            // Supabase network error
+        }
+
+        if (!userExists) {
             try {
                 const row = await db.get('SELECT id FROM users WHERE email = ?', email);
                 if (row) userExists = true;
-            } catch (__) {
-                console.warn('[Auth ForgotPwd] Could not verify user existence');
+            } catch (errDb) {
+                console.warn('[Auth ForgotPwd] SQLite check error:', errDb);
             }
         }
 
         if (!userExists) {
-            // Security: return success even if email not found (prevent enumeration)
-            return res.json({ success: true });
+            return res.status(400).json({ error: 'No account found with this email address.' });
         }
 
         // Generate 6-digit OTP
@@ -268,13 +270,56 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
             expiresAt.toISOString(),
         );
 
-        await sendPasswordResetOtpEmail(email, otp);
+        // Send the OTP email — errors here are critical and must NOT be swallowed
+        try {
+            await sendPasswordResetOtpEmail(email, otp);
+        } catch (err: any) {
+            console.error('[Resend Error]:', err);
+            // Roll back the persisted OTP so the user can retry cleanly
+            await db.run(`DELETE FROM password_reset_otps WHERE email = ?`, email).catch(() => {});
+            return res.status(500).json({ error: 'Failed to send email. Please check server logs.' });
+        }
 
         res.json({ success: true });
     } catch (err: any) {
         console.error('[Auth ForgotPwd] Error:', err);
-        // Still return success to prevent enumeration
-        res.json({ success: true });
+        res.status(500).json({ error: 'Failed to initiate password reset. Please try again.' });
+    }
+});
+
+// ─── POST /api/auth/verify-otp ──────────────────────────────────────────────
+// Validates that an OTP code for the given email exists, matches, and is not expired.
+router.post('/verify-otp', async (req: Request, res: Response) => {
+    const { email, otp } = req.body;
+
+    if (!email || !otp) {
+        return res.status(400).json({ error: 'Missing email or reset code' });
+    }
+
+    try {
+        const record = await db.get(
+            `SELECT id, otp, expires_at, used FROM password_reset_otps WHERE email = ? ORDER BY created_at DESC LIMIT 1`,
+            email,
+        );
+
+        if (!record) {
+            return res.status(400).json({ error: 'Invalid or expired OTP' });
+        }
+        if (record.used) {
+            return res.status(400).json({ error: 'This reset code has already been used.' });
+        }
+        if (record.otp !== String(otp)) {
+            return res.status(400).json({ error: 'Invalid OTP code' });
+        }
+        if (new Date(record.expires_at) < new Date()) {
+            await db.run(`DELETE FROM password_reset_otps WHERE id = ?`, record.id);
+            return res.status(400).json({ error: 'OTP has expired' });
+        }
+
+        res.json({ success: true, message: 'OTP verified successfully' });
+    } catch (err: any) {
+        console.error('[Auth VerifyOtp] Error:', err);
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -291,25 +336,32 @@ router.post('/reset-password', async (req: Request, res: Response) => {
     }
 
     try {
-        // Fetch the stored OTP record
+        // ── Step 1: Fetch the stored OTP record ─────────────────────────────
         const record = await db.get(
             `SELECT id, otp, expires_at, used FROM password_reset_otps WHERE email = ? ORDER BY created_at DESC LIMIT 1`,
             email,
         );
 
+        // ── Step 2: Guard — record must exist ───────────────────────────────
         if (!record) {
-            return res.status(400).json({ error: 'No reset code found for this email. Please request a new one.' });
+            return res.status(400).json({ error: 'Invalid or expired OTP' });
         }
+
+        // ── Step 3: Guard — OTP must not have been used already ─────────────
         if (record.used) {
             return res.status(400).json({ error: 'This reset code has already been used.' });
         }
+
+        // ── Step 4: Guard — OTP value must match exactly ────────────────────
         if (record.otp !== String(otp)) {
-            return res.status(400).json({ error: 'Invalid reset code.' });
+            return res.status(400).json({ error: 'Invalid OTP code' });
         }
+
+        // ── Step 5: Guard — OTP must not be expired ─────────────────────────
         if (new Date(record.expires_at) < new Date()) {
-            // Clean up expired record
+            // Clean up expired record so the user can request a fresh one
             await db.run(`DELETE FROM password_reset_otps WHERE id = ?`, record.id);
-            return res.status(400).json({ error: 'Reset code has expired. Please request a new one.' });
+            return res.status(400).json({ error: 'OTP has expired' });
         }
 
         // Hash the new password

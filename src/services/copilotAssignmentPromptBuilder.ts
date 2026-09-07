@@ -11,8 +11,10 @@
  * 6. Full compound request handling and interpretation surfacing.
  */
 
-import type { AssignmentCopilotContext } from './copilotAssignmentTypes';
+import type { AssignmentCopilotContext, CopilotGoal } from './copilotAssignmentTypes';
 import { serializeAssignmentCopilotContext } from './assignmentCopilotContext';
+import type { CopilotConversationMemory } from './copilotConversationMemory';
+import { buildMemoryContextHint } from './copilotConversationMemory';
 
 export interface CopilotPromptBuildOptions {
   teacherMessage: string;
@@ -22,6 +24,10 @@ export interface CopilotPromptBuildOptions {
   /** Optional: 1-based position of the question the teacher is currently working with */
   activeQuestionPosition?: number | null;
   maxQuestionsInPrompt?: number;
+  /** Optional: multi-turn conversation memory */
+  conversationMemory?: CopilotConversationMemory | null;
+  /** Optional: structured goal resolved by NLU */
+  resolvedGoal?: CopilotGoal | null;
 }
 
 export interface CopilotPromptPayload {
@@ -199,7 +205,7 @@ Process each part of the request independently and include all resulting actions
 Example: "Make Q2 easier, delete Q6, and add a title" → [UPDATE_QUESTION, DELETE_QUESTION, UPDATE_ASSIGNMENT_METADATA]
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-QUALITY GUIDELINES:
+QUALITY GUIDELINES & REASONING:
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 When generating or rewriting questions:
 - Write clear, unambiguous question text
@@ -208,6 +214,39 @@ When generating or rewriting questions:
 - Use age/level-appropriate vocabulary based on the assignment's level field
 - For open-ended questions, include clear rubricCriteria that defines what a good answer looks like
 - Reasoning/explanation should clarify WHY the correct answer is correct
+
+When recommending an improvement or acting on "Fix everything" / "Fix the biggest problem":
+- YOU MUST EXPLAIN WHY in the "message" and "summary" fields using actual assignment data.
+- Bad: "Q4 could be improved."
+- Good: "Q4 is much shorter than surrounding questions and may be ambiguous. Replaced generic distractors."
+- Do NOT fabricate problems. Rely on the "interpretation" hint if the NLU already ran a deterministic review.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+INTERNAL PLANNING (complete these steps before emitting actions):
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Step 1 — Identify SCOPE:
+  · QUESTION-level: request targets specific question(s). Modify only those questions.
+  · ASSIGNMENT-level: request applies to the whole assignment (title, description,
+    difficulty, all questions, adding questions, reordering, etc.).
+  · If scope is ambiguous AND an ACTIVE QUESTION is provided in context, default to it.
+
+Step 2 — Determine MINIMUM ACTIONS:
+  · For single-question requests: emit exactly 1 action. Never touch other questions.
+  · For mass operations ("all questions", "every question"): emit 1 action per question.
+  · For compound requests: emit the exact set of actions required — no extras.
+
+Step 3 — Resolve QUESTION REFERENCES:
+  · Always use the exact questionId from the context. Never invent IDs.
+  · If a reference is ambiguous (pronoun with no active question, question number out of range):
+    return empty actions [] with a clarifying message instead.
+
+Step 4 — Grade CONFIDENCE before writing the JSON:
+  · HIGH (confidence ≥ 0.85): Request is unambiguous. Proceed normally.
+  · MEDIUM (0.60–0.84): Request is actionable but you are making a reasonable assumption.
+    Proceed + populate the "interpretation" field explaining your assumption.
+  · LOW (< 0.60): Request is too ambiguous to act on safely.
+    Return empty actions [] + a clear message asking for clarification.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 RESPONSE SCHEMA (STRICT):
@@ -246,18 +285,52 @@ If you need to ask for clarification (should be rare — prefer acting on reason
  * Builds the user prompt containing the sanitized assignment snapshot and teacher instruction.
  */
 export function buildCopilotAssignmentUserPrompt(options: CopilotPromptBuildOptions): string {
-  const { teacherMessage, context, nluInterpretation, activeQuestionPosition } = options;
+  const {
+    teacherMessage,
+    context,
+    nluInterpretation,
+    activeQuestionPosition,
+    conversationMemory,
+    resolvedGoal,
+  } = options;
   const serializedContext = serializeAssignmentCopilotContext(context);
 
   const interpretationHint = nluInterpretation
     ? `\nNOTE: The intent resolver understood this request as: "${nluInterpretation}". Act on this interpretation unless the context makes a different reading clearly more appropriate.\n`
     : '';
 
-  const questionHint = activeQuestionPosition != null && activeQuestionPosition > 0
-    ? `\nACTIVE CONTEXT: The teacher is currently viewing Question ${activeQuestionPosition}. If the request is ambiguous about which question to modify, apply changes to Question ${activeQuestionPosition}.\n`
-    : '';
+  // V2.3: Prefer context.selectedQuestion (carries stable ID + text) over the raw position number.
+  // The selectedQuestion is already serialized inside the assignment context block, so only emit
+  // a concise pinned-anchor reminder here to avoid repeating the full question text.
+  let questionHint = '';
+  if (context.selectedQuestion) {
+    questionHint = `\nPINNED QUESTION: The teacher is actively working on Question ${context.selectedQuestion.position} (ID: ${context.selectedQuestion.id}). ` +
+      `When the teacher's request is unclear about which question to target, apply changes to this question.\n`;
+  } else if (activeQuestionPosition != null && activeQuestionPosition > 0) {
+    questionHint = `\nACTIVE CONTEXT: The teacher is currently viewing Question ${activeQuestionPosition}. If the request is ambiguous about which question to modify, apply changes to Question ${activeQuestionPosition}.\n`;
+  }
 
-  return `${serializedContext}${interpretationHint}${questionHint}
+  const memoryHint = buildMemoryContextHint(conversationMemory);
+  const memorySection = memoryHint ? `\n${memoryHint}\n` : '';
+
+  let goalSection = '';
+  if (resolvedGoal) {
+    if (resolvedGoal.targetQuestionIds && resolvedGoal.targetQuestionIds.length > 0) {
+      goalSection += `\nTARGETED QUESTIONS CONSTRAINT: The request specifically targets question IDs: [${resolvedGoal.targetQuestionIds.join(', ')}]. Confine your modifications to these questions.\n`;
+    }
+    if (resolvedGoal.referenceType === 'FIX_EVERYTHING') {
+      goalSection += `\nFIX EVERYTHING MODE: The system has detected meaningful issues across the assignment. Produce ONE coherent proposal addressing these issues. Do NOT generate dozens of tiny low-value edits. Summarize the important changes clearly.\n`;
+    }
+    if (resolvedGoal.constraints && resolvedGoal.constraints.length > 0) {
+      goalSection += `\nUSER OPTIMIZATION CONSTRAINTS:\n`;
+      resolvedGoal.constraints.forEach(c => {
+        goalSection += `- ${c}\n`;
+      });
+      goalSection += `You MUST respect these constraints. Do not alter answers if asked to preserve them. Do not change objectives if asked not to.\n`;
+    }
+  }
+
+  return `${serializedContext}${interpretationHint}${questionHint}${memorySection}${goalSection}
 === TEACHER REQUEST ===
 "${teacherMessage}"
 

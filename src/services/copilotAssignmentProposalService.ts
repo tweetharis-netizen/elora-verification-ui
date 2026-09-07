@@ -28,7 +28,8 @@ import type {
  */
 export function createAssignmentEditProposal(
   currentAssignment: CanonicalAssignmentRecord | AssignmentState,
-  editResponse: CopilotAssignmentEditResponse
+  editResponse: CopilotAssignmentEditResponse,
+  options?: { assignmentRevision?: number }
 ): AssignmentEditProposalResult {
   if (currentAssignment == null || typeof currentAssignment !== 'object') {
     return {
@@ -90,6 +91,12 @@ export function createAssignmentEditProposal(
   // 5. Construct unique proposal object
   const proposalId = `prop_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
 
+  const revisionAtCreation = typeof options?.assignmentRevision === 'number'
+    ? options.assignmentRevision
+    : (typeof currentAssignment.revision === 'number'
+        ? currentAssignment.revision
+        : ((currentAssignment as any).assignmentRevision ?? 0));
+
   const proposal: AssignmentEditProposal = {
     id: proposalId,
     createdAt: Date.now(),
@@ -100,6 +107,7 @@ export function createAssignmentEditProposal(
     status: 'pending',
     requiresHighImpactConfirmation: Boolean(editResponse.requiresHighImpactConfirmation),
     previewMetrics,
+    assignmentRevisionAtCreation: revisionAtCreation,
   };
 
   return {

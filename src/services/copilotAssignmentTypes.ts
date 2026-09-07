@@ -81,12 +81,59 @@ export interface AssignmentCopilotContext {
     hard: number;
     unknown: number;
   };
+  /** Optional: difficulty setting */
+  difficulty?: string;
+  /** Optional: reward gamified fields */
+  rewardXp?: number;
+  rewardBadge?: string;
+  reward_xp?: number;
+  reward_badge?: string;
   /** Optional: question-level flags for richer analysis */
   questionFlags?: {
     missingExplanations: number;
     missingAnswers: number;
     multipleChoiceCount: number;
     openEndedCount: number;
+  };
+
+  // ── V2.3 Smart Context Fields ─────────────────────────────────────────────
+
+  /**
+   * V2.3: The question the teacher is actively focused on (from the editor selection).
+   * When set, the LLM receives a prominent ACTIVE QUESTION section in the prompt
+   * so it can target modifications without guessing from ambiguous pronouns.
+   */
+  selectedQuestion?: {
+    /** Stable question ID (from GeneratedQuestion.id) */
+    id: string;
+    /** 1-based display position in the assignment */
+    position: number;
+    /** Question text (truncated to 200 chars if needed) */
+    text: string;
+  };
+
+  /**
+   * V2.3: Lightweight "what just happened" hint for the LLM.
+   * Populated from the last Copilot turn in the current session.
+   * Distinct from CopilotConversationMemory (which is richer and handles multi-turn tracking).
+   * This is a simpler, directly-serializable hint used in context snapshots.
+   */
+  recentCopilotContext?: {
+    /** The teacher's previous message in this Copilot session */
+    lastUserMessage?: string;
+    /** Copilot's last one-sentence summary of what it changed */
+    lastCopilotSummary?: string;
+  };
+
+  /**
+   * V2.3: Assignment progress snapshot for gamified / hybrid assignments.
+   * Enables Copilot to make XP/badge-aware suggestions.
+   */
+  assignmentProgress?: {
+    /** Total XP points available in this assignment */
+    totalPoints: number;
+    /** How many questions a student has already answered (optional, only for student-visible context) */
+    answeredCount?: number;
   };
 }
 
@@ -103,6 +150,8 @@ export interface AssignmentEditProposal {
   status: 'pending' | 'approved' | 'rejected';
   requiresHighImpactConfirmation?: boolean;
   previewMetrics?: AssignmentActionPreviewMetrics;
+  /** Revision counter of the assignment when this proposal was created (used to detect staleness) */
+  assignmentRevisionAtCreation?: number;
 }
 
 /** Snapshot entry stored in local undo history stack */
@@ -113,6 +162,15 @@ export interface AssignmentEditHistoryEntry {
   actions: AssignmentAction[];
   beforeSnapshot: CanonicalAssignmentRecord;
   afterSnapshot: CanonicalAssignmentRecord;
+}
+
+/** Structured Goal representation extracted from user input */
+export interface CopilotGoal {
+  requestType: 'CHANGE' | 'ANALYZE' | 'EXPLAIN' | 'CLARIFY' | 'UNDO' | 'CHAT';
+  scope: 'QUESTION' | 'ASSIGNMENT' | 'PREVIOUS_ACTION';
+  targetQuestionIds: string[] | null;
+  referenceType: 'EXPLICIT' | 'PRONOUN' | 'ORDINAL' | 'RELATIVE' | 'ALL' | 'FIX_EVERYTHING';
+  constraints?: string[];
 }
 
 /** Result of validating a raw Copilot edit response */
@@ -145,6 +203,28 @@ export type AssignmentEditProposalResult =
       };
     };
 
+// ── Action Firewall ───────────────────────────────────────────────────────────
+
+export type FirewallRejectionCode =
+  | 'NO_OP_ACTION'
+  | 'UNKNOWN_QUESTION_TARGET'
+  | 'SCOPE_VIOLATION'
+  | 'CONTRADICTORY_ACTIONS'
+  | 'EXCESSIVE_ACTIONS'
+  | 'INVALID_METADATA_MUTATION'
+  | 'CONSTRAINT_VIOLATION';
+
+export type ActionFirewallResult =
+  | {
+      pass: true;
+      actions: AssignmentAction[];
+    }
+  | {
+      pass: false;
+      reason: string;
+      code: FirewallRejectionCode;
+    };
+
 // ── NLU Intent Resolution ─────────────────────────────────────────────────────
 
 /**
@@ -159,6 +239,8 @@ export type NluIntentResolution =
       confidence: 'high' | 'medium' | 'low';
       /** Optional: what Elora understood (surfaced in proposal at medium confidence) */
       interpretation?: string;
+      /** Optional: resolved structured goal */
+      goal?: CopilotGoal;
     }
   | {
       /** Request is ambiguous — need more information before acting. */
@@ -172,7 +254,11 @@ export type NluIntentResolution =
       /** Teacher wants to review / analyse the assignment (not edit). */
       status: 'analysis';
       /** Specific type of analysis requested. */
-      analysisType: 'review' | 'find_weak' | 'check_coverage' | 'general';
+      analysisType: 'review' | 'find_weak' | 'check_coverage' | 'general' | 'repetition' | 'prioritize' | 'compare';
+      /** Optional: specific questions being analyzed */
+      targetQuestionIds?: string[];
+      /** Optional: pedagogical explanation or description of the analysis */
+      explanation?: string;
     }
   | {
       /** Request maps to something Elora cannot do from Copilot. */
@@ -183,6 +269,21 @@ export type NluIntentResolution =
   | {
       /** General pedagogical conversation — no assignment mutation. */
       status: 'chat';
+    }
+  | {
+      /** Teacher explicitly asked to undo recent change */
+      status: 'undo';
+    }
+  | {
+      /** Teacher asks what was changed / why */
+      status: 'explain';
+      targetQuestionIds?: string[];
+    }
+  | {
+      /** Teacher corrects a previous reference (e.g. "No, I meant Q5") */
+      status: 'correction';
+      targetQuestionIds?: string[];
+      correctedInstruction?: string;
     };
 
 // ── Feedback / Analysis Path ──────────────────────────────────────────────────
@@ -199,4 +300,6 @@ export interface CopilotFeedbackResult {
   proposal?: AssignmentEditProposal;
   /** Optional: quick-action chips to offer after the narrative. */
   suggestedChips?: string[];
+  /** Optional: structured review result from the review engine */
+  reviewResult?: unknown;
 }

@@ -29,6 +29,12 @@ export interface GetContextualSuggestionsOptions {
   assignmentMode?: string;
   /** Maximum number of chips to return */
   maxChips?: number;
+  /** Whether a proposal is currently open awaiting teacher approval */
+  hasPendingProposal?: boolean;
+  /** Whether a structured review was recently performed */
+  hasActiveReview?: boolean;
+  /** Target label for recommended fix (e.g. "Q4") */
+  recommendedTargetLabel?: string | null;
 }
 
 /**
@@ -42,14 +48,22 @@ export function getContextualSuggestions(options: GetContextualSuggestionsOption
     activeQuestionPosition,
     analysisReport,
     assignmentMode,
-    maxChips = 6,
+    maxChips = 5,
+    hasPendingProposal,
+    hasActiveReview,
+    recommendedTargetLabel,
   } = options;
+
+  // ── 1. Proposal Active State ────────────────────────────────────────────────
+  if (hasPendingProposal) {
+    return ['Apply changes', 'Reject proposal', 'Tweak changes'].slice(0, maxChips);
+  }
 
   const isGamified = assignmentMode === 'gamified';
   const questions = context.questions || [];
   const qCount = questions.length;
 
-  // ── Question selected ────────────────────────────────────────────────────────
+  // ── 2. Question selected ────────────────────────────────────────────────────
   if (activeQuestionPosition != null && activeQuestionPosition > 0 && activeQuestionPosition <= qCount) {
     const qPos = activeQuestionPosition;
     const q = questions[qPos - 1];
@@ -57,7 +71,19 @@ export function getContextualSuggestions(options: GetContextualSuggestionsOption
     return buildQuestionChips(q, qPos, qCount).slice(0, maxChips);
   }
 
-  // ── Assignment-level chips ───────────────────────────────────────────────────
+  // ── 3. Active Review State ──────────────────────────────────────────────────
+  if (hasActiveReview) {
+    const reviewChips: string[] = [];
+    if (recommendedTargetLabel) {
+      reviewChips.push(`Fix ${recommendedTargetLabel}`);
+    }
+    reviewChips.push('Fix biggest issue');
+    reviewChips.push('Review assignment');
+    reviewChips.push('Balance difficulty');
+    return reviewChips.slice(0, maxChips);
+  }
+
+  // ── 4. Assignment-level chips ───────────────────────────────────────────────
   if (isGamified) {
     return buildGamifiedChips().slice(0, maxChips);
   }
@@ -72,40 +98,23 @@ function buildQuestionChips(
   pos: number,
   totalCount: number
 ): string[] {
-  const chips: string[] = [];
   const isMcq = q.type === 'multiple_choice' || q.type === 'mcq' ||
     (Array.isArray(q.options) && q.options.length > 0);
 
-  // Core edit chips for any question type
-  chips.push(`Make Q${pos} easier`);
-  chips.push(`Make Q${pos} harder`);
-  chips.push(`Improve wording on Q${pos}`);
+  const chips: string[] = [
+    `Make Q${pos} easier`,
+    `Make Q${pos} harder`,
+  ];
 
   if (isMcq) {
-    // MCQ-specific
-    const hasOptions = Array.isArray(q.options) && q.options.length > 0;
-    if (!hasOptions || (q.options ?? []).some(o => !o || String(o).trim().length === 0)) {
-      chips.push(`Add answer choices to Q${pos}`);
-    } else {
-      chips.push(`Improve distractors on Q${pos}`);
-      chips.push(`Make distractors less obvious on Q${pos}`);
-    }
-    if (!q.hint) chips.push(`Add a hint to Q${pos}`);
-    chips.push(`Change Q${pos} to open-ended`);
+    chips.push(`Improve distractors on Q${pos}`);
+    chips.push(`Improve wording on Q${pos}`);
   } else {
-    // Open-ended specific
-    chips.push(`Add a model answer to Q${pos}`);
     chips.push(`Change Q${pos} to multiple choice`);
-    if (!q.rubricCriteria) chips.push(`Add rubric criteria to Q${pos}`);
+    chips.push(`Improve wording on Q${pos}`);
   }
 
-  if (!q.reasoning) chips.push(`Add an explanation to Q${pos}`);
-
-  // Structural chips
-  if (pos > 1) chips.push(`Move Q${pos} before Q${pos - 1}`);
-  chips.push(`Create a similar question to Q${pos}`);
-  chips.push(`Replace Q${pos} entirely`);
-  if (totalCount > 1) chips.push(`Delete Q${pos}`);
+  chips.push('Make easier', 'Make harder', 'Improve wording', 'Improve answers');
 
   return chips;
 }
@@ -117,76 +126,34 @@ function buildAssignmentChips(
   questions: GeneratedQuestion[],
   report?: AssignmentIntelligenceReport | null
 ): string[] {
-  const chips: string[] = [];
-  const flags = context.questionFlags;
-
-  // Always-available high-value chips
-  chips.push('Review my assignment');
-
   if (questions.length === 0) {
-    chips.push('Add 5 multiple choice questions');
-    chips.push('Add 3 open-ended questions');
-    chips.push('Add a title');
-    return chips;
+    return [
+      'Add 5 multiple choice questions',
+      'Add 3 open-ended questions',
+      'Add a title',
+    ];
   }
 
-  // Analysis-driven chips (highest priority)
-  if (report) {
-    const warnings = report.findings.filter(f => f.severity === 'warning');
-    const suggestions = report.findings.filter(f => f.severity === 'suggestion');
+  const chips: string[] = [
+    'Review my assignment',
+  ];
 
-    for (const w of warnings.slice(0, 2)) {
-      if (w.recommendation) {
-        // Convert recommendation to an action chip (trim if long)
-        const chip = w.recommendation.length > 50
-          ? w.recommendation.substring(0, 47) + '...'
-          : w.recommendation;
-        chips.push(chip);
-      }
-    }
-
-    if (suggestions.some(s => s.analyzer === 'DIFFICULTY')) {
-      chips.push('Balance the difficulty');
-    }
-    if (suggestions.some(s => s.analyzer === 'VARIETY')) {
-      chips.push('Add more variety to question types');
-    }
-    if (report.dimensions.structuralQuality.score < 70) {
-      chips.push('Fix structural issues');
-    }
-  }
-
-  // Flag-driven chips
+  const flags = context.questionFlags;
   if (flags) {
     if (flags.missingExplanations > 0) {
-      chips.push(`Add explanations to all questions`);
+      chips.push('Add explanations to all questions');
     }
     if (flags.missingAnswers > 0) {
       chips.push('Fill in missing correct answers');
     }
-    if (flags.multipleChoiceCount > 0 && flags.openEndedCount === 0) {
-      chips.push('Add an open-ended question');
-    }
-    if (flags.openEndedCount > 0 && flags.multipleChoiceCount === 0) {
-      chips.push('Add some multiple choice questions');
-    }
   }
 
-  // General useful chips
-  const qCount = questions.length;
-  chips.push('Make all questions harder');
-  chips.push('Make all questions easier');
-  chips.push(`Add 2 more questions about ${context.topic || context.subject || 'this topic'}`);
-
-  if (!context.title) chips.push('Add a title');
-  if (!context.description) chips.push('Add instructions');
-
-  chips.push(`Make this suitable for ${context.level || 'Year 8'}`);
-  chips.push('Fix repetitive questions');
-
-  if (qCount > 5) {
-    chips.push(`Delete the weakest question`);
-  }
+  chips.push(
+    'Review assignment',
+    'Fix biggest issue',
+    'Improve questions',
+    'Balance difficulty',
+  );
 
   return chips;
 }
@@ -196,11 +163,9 @@ function buildAssignmentChips(
 function buildGamifiedChips(): string[] {
   return [
     'Make the game harder',
-    'Simplify gameplay',
-    'Change scoring system',
-    'Turn this into a sorting game',
-    'Add timer and lives',
-    'Change interaction to drag and drop',
-    'Review my assignment',
+    'Make harder',
+    'Adjust scoring',
+    'Improve feedback',
+    'Change mechanic',
   ];
 }

@@ -352,6 +352,31 @@ export async function askElora(
 
   const isArtifactTask = options?.useCase === 'artifact_canvas' || options?.useCase === 'assignment_studio' || !!options?.contextMeta?.assignmentMode;
 
+  // 1b. Fast deterministic short-circuit for trivial conversational acknowledgments (≤ 3 words)
+  const words = cleanInput.split(/\s+/).filter(Boolean);
+  if (
+    words.length <= 3 &&
+    !isArtifactTask &&
+    /^(thanks|thank you|ok|okay|great|cool|awesome|perfect|sounds good|got it|nice|k)$/i.test(cleanInput)
+  ) {
+    const briefReplies: Record<string, string> = {
+      thanks: "You're very welcome! Let me know if you need anything else.",
+      'thank you': "You're very welcome! Happy to help anytime.",
+      ok: "Great! Let me know what you'd like to work on next.",
+      okay: "Sounds good! What would you like to explore next?",
+      'got it': "Excellent! I'm here whenever you're ready for the next step.",
+      great: "Wonderful! Let me know how else I can assist.",
+      cool: "Glad to hear! What's next on our agenda?",
+      awesome: "Awesome! Let me know if you want to dive into anything else.",
+      perfect: "Perfect! Ready when you are for the next question.",
+      'sounds good': "Sounds good! Ready whenever you are.",
+    };
+    const reply = briefReplies[cleanInput] || "You're welcome! Let me know if you need any further help.";
+    if (onChunk) onChunk(reply);
+    if (onComplete) onComplete(reply);
+    return reply;
+  }
+
   let userId = 'anonymous';
   try {
     const headers = getAuthHeaders();

@@ -14,10 +14,12 @@
  * 7. Returns strongly-typed result without leaking raw model text or mutating state.
  */
 
-import type { AssignmentCopilotContext, CopilotAssignmentEditResponse } from './copilotAssignmentTypes';
+import type { AssignmentCopilotContext, CopilotAssignmentEditResponse, CopilotGoal } from './copilotAssignmentTypes';
+import type { CopilotConversationMemory } from './copilotConversationMemory';
 import { buildCopilotAssignmentPrompt } from './copilotAssignmentPromptBuilder';
 import { parseCopilotAssignmentResponse } from './copilotAssignmentResponseParser';
 import { resolveActionQuestionReferences } from './assignmentQuestionReferenceResolver';
+import { runActionFirewall } from './copilotActionFirewall';
 import { validateCopilotAssignmentResponse } from './copilotAssignmentResponseValidator';
 import { callEloraCopilot } from '../lib/api/eloraCopilotClient';
 
@@ -30,6 +32,12 @@ export interface GenerateAssignmentActionsInput {
   nluInterpretation?: string;
   /** Optional: 1-based position of the question the teacher is currently working with */
   activeQuestionPosition?: number | null;
+  /** Optional: multi-turn conversation memory */
+  conversationMemory?: CopilotConversationMemory | null;
+  /** Optional: structured goal resolved by NLU */
+  resolvedGoal?: CopilotGoal | null;
+  /** Optional: confidence score from NLU */
+  nluConfidence?: 'high' | 'medium' | 'low';
   customLlmCaller?: (payload: { systemPrompt: string; userPrompt: string; signal?: AbortSignal }) => Promise<string>;
 }
 
@@ -51,7 +59,17 @@ export interface GenerateAssignmentActionsResult {
 export async function generateAssignmentActions(
   input: GenerateAssignmentActionsInput
 ): Promise<GenerateAssignmentActionsResult> {
-  const { message, context, signal, customLlmCaller, nluInterpretation, activeQuestionPosition } = input;
+  const {
+    message,
+    context,
+    signal,
+    customLlmCaller,
+    nluInterpretation,
+    activeQuestionPosition,
+    conversationMemory,
+    resolvedGoal,
+    nluConfidence,
+  } = input;
 
   if (!message || typeof message !== 'string' || message.trim().length === 0) {
     return {
@@ -73,12 +91,30 @@ export async function generateAssignmentActions(
     };
   }
 
-  // 1. Build prompt payload (with NLU context if available)
+  if (nluConfidence === 'low') {
+    return {
+      success: true,
+      clarificationMessage: 'I wasn\'t quite sure what you meant. Could you clarify what you\'d like to change?',
+      isAmbiguous: true,
+      response: {
+        mode: 'ASSIGNMENT_EDIT',
+        summary: 'Clarification needed',
+        message: 'I wasn\'t quite sure what you meant. Could you clarify what you\'d like to change?',
+        interpretation: nluInterpretation,
+        actions: [],
+        requiresConfirmation: false,
+      }
+    };
+  }
+
+  // 1. Build prompt payload (with NLU context, memory, and resolved goal if available)
   const { systemPrompt, userPrompt } = buildCopilotAssignmentPrompt({
     teacherMessage: message.trim(),
     context,
     nluInterpretation,
     activeQuestionPosition,
+    conversationMemory,
+    resolvedGoal,
   });
 
   // 2. Call LLM
@@ -148,6 +184,19 @@ export async function generateAssignmentActions(
     };
   }
 
+  // 4b. Auto-bind pronoun targets if actions lack questionId but resolvedGoal has target
+  if (resolvedGoal?.targetQuestionIds && resolvedGoal.targetQuestionIds.length > 0) {
+    const singleTargetId = resolvedGoal.targetQuestionIds[0];
+    for (const act of parsedData.actions) {
+      if (
+        (act.type === 'UPDATE_QUESTION' || act.type === 'REPLACE_QUESTION' || act.type === 'DELETE_QUESTION') &&
+        (!act.questionId || act.questionId === 'it' || act.questionId === 'that' || act.questionId === 'current')
+      ) {
+        act.questionId = singleTargetId;
+      }
+    }
+  }
+
   // 5. Deterministically resolve question references & ordinals
   const resolvedResult = resolveActionQuestionReferences(parsedData.actions, context.questions);
   if (!resolvedResult.success) {
@@ -161,11 +210,28 @@ export async function generateAssignmentActions(
     };
   }
 
+  // 5.5. Run Action Firewall (Semantic Safety Layer)
+  const firewallResult = runActionFirewall({
+    actions: resolvedResult.actions,
+    questions: context.questions,
+    resolvedGoal,
+  });
+
+  if (firewallResult.pass === false) {
+    return {
+      success: false,
+      error: {
+        code: firewallResult.code,
+        message: firewallResult.reason,
+      },
+    };
+  }
+
   // 6. Validate resolved response
   const validationResult = validateCopilotAssignmentResponse(
     {
       ...parsedData,
-      actions: resolvedResult.actions,
+      actions: firewallResult.actions,
     },
     { totalQuestionsInAssignment: context.questions.length }
   );

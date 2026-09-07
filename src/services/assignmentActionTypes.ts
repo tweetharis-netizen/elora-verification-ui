@@ -14,6 +14,7 @@ export interface AddQuestionAction {
   type: 'ADD_QUESTION';
   question: Partial<GeneratedQuestion> | Record<string, unknown>;
   index?: number;
+  reason?: string;
 }
 
 /** Action 2: Update specific fields of an existing question by stable ID */
@@ -21,6 +22,7 @@ export interface UpdateQuestionAction {
   type: 'UPDATE_QUESTION';
   questionId: string;
   changes: Partial<GeneratedQuestion> | Record<string, unknown>;
+  reason?: string;
 }
 
 /** Action 3: Replace an entire existing question while preserving its authoritative ID */
@@ -28,18 +30,21 @@ export interface ReplaceQuestionAction {
   type: 'REPLACE_QUESTION';
   questionId: string;
   question: Partial<GeneratedQuestion> | Record<string, unknown>;
+  reason?: string;
 }
 
 /** Action 4: Delete a question by its stable ID */
 export interface DeleteQuestionAction {
   type: 'DELETE_QUESTION';
   questionId: string;
+  reason?: string;
 }
 
 /** Action 5: Reorder the questions list according to an array of existing question IDs */
 export interface ReorderQuestionsAction {
   type: 'REORDER_QUESTIONS';
   questionIds: string[];
+  reason?: string;
 }
 
 /** Allowed metadata change fields */
@@ -65,12 +70,14 @@ export interface AssignmentMetadataChanges {
 export interface UpdateAssignmentMetadataAction {
   type: 'UPDATE_ASSIGNMENT_METADATA';
   changes: AssignmentMetadataChanges;
+  reason?: string;
 }
 
 /** Action 7: Update assignment rubric */
 export interface UpdateRubricAction {
   type: 'UPDATE_RUBRIC';
   rubric: unknown;
+  reason?: string;
 }
 
 /** Discriminated union of all supported assignment actions */

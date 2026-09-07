@@ -41,7 +41,7 @@ import {
     type StudioCopilotIntentDecision,
 } from '../../lib/llm/studioCopilotIntent';
 import { detectCopilotIntent } from '../../services/copilotIntentService';
-import { buildAssignmentCopilotContext, serializeAssignmentCopilotContext } from '../../services/assignmentCopilotContext';
+import { buildAssignmentCopilotContext, buildAdaptiveAssignmentContext, serializeAssignmentCopilotContext } from '../../services/assignmentCopilotContext';
 import { validateCopilotAssignmentResponse } from '../../services/copilotAssignmentResponseValidator';
 import { createAssignmentEditProposal } from '../../services/copilotAssignmentProposalService';
 import { generateAssignmentActions } from '../../services/copilotAssignmentActionGenerationService';
@@ -50,8 +50,18 @@ import { runAssignmentFeedback } from '../../services/copilotAssignmentFeedbackS
 import { getContextualSuggestions } from '../../services/copilotContextualSuggestionService';
 import { describeAssignmentActions } from '../../services/assignmentActionDescriptionService';
 import { getActionPreviewTags, computeActionPreviewMetrics } from '../../services/copilotActionPreviewService';
-import { createHistoryEntry, pushHistory, popHistory, canUndo } from '../../services/copilotHistoryService';
+import { createHistoryEntry, pushHistory, popHistory, canUndo, getLatestHistoryEntry } from '../../services/copilotHistoryService';
 import type { AssignmentEditProposal, AssignmentEditHistoryEntry } from '../../services/copilotAssignmentTypes';
+import {
+    createInitialConversationMemory,
+    updateMemoryOnApply,
+    updateMemoryOnReject,
+    updateMemoryOnPendingProposal,
+    updateMemoryOnResponseMode,
+    updateMemoryOnReview,
+    type CopilotConversationMemory,
+} from '../../services/copilotConversationMemory';
+import { reviewAssignment, reviewQuestion } from '../../services/copilotAssignmentReviewEngine';
 import { assignmentDraftService } from '../../services/assignmentDraftService';
 import { EloraBuilderAnimation } from './EloraBuilderAnimation';
 
@@ -137,8 +147,15 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     const [localProposal, setLocalProposal] = useState<AssignmentEditProposal | null>(null);
     const [undoHistory, setUndoHistory] = useState<AssignmentEditHistoryEntry[]>([]);
     const activeProposal = pendingCopilotProposal !== undefined ? pendingCopilotProposal : localProposal;
+    const conversationMemoryRef = useRef<CopilotConversationMemory>(createInitialConversationMemory());
+    const assignmentRevisionRef = useRef<number>(0);
+
     const setProposal = (p: AssignmentEditProposal | null) => {
         setLocalProposal(p);
+        conversationMemoryRef.current = updateMemoryOnPendingProposal(
+            conversationMemoryRef.current,
+            p ? p.summary : null
+        );
         if (onPendingProposalChange) {
             onPendingProposalChange(p);
         }
@@ -146,6 +163,24 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
 
     const handleApplyProposal = (proposalToApply: AssignmentEditProposal) => {
         if (!proposalToApply || !proposalToApply.after) return;
+
+        // Staleness guard: check if assignment was mutated since proposal creation
+        if (
+            typeof proposalToApply.assignmentRevisionAtCreation === 'number' &&
+            proposalToApply.assignmentRevisionAtCreation !== assignmentRevisionRef.current
+        ) {
+            setProposal(null);
+            conversationMemoryRef.current = updateMemoryOnReject(
+                conversationMemoryRef.current,
+                'Proposal expired due to assignment modification'
+            );
+            setMessages(prev => [...prev, {
+                role: 'assistant',
+                content: 'This proposed change is no longer valid because the assignment was modified since it was created. Please make your request again.',
+                isError: true,
+            }]);
+            return;
+        }
 
         // Capture previous snapshot for local undo history
         const beforeSnapshot = {
@@ -169,6 +204,8 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
             after: proposalToApply.after,
         });
         setUndoHistory(prev => pushHistory(prev, historyEntry));
+        conversationMemoryRef.current = updateMemoryOnApply(conversationMemoryRef.current, historyEntry);
+        assignmentRevisionRef.current += 1;
 
         const applied = proposalToApply.after;
         if (Array.isArray(applied.questions)) {
@@ -202,9 +239,11 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
         }
 
         setProposal(null);
+        const actionDescriptions = describeAssignmentActions(proposalToApply.actions, applied.questions as any);
+        const actionListText = actionDescriptions.length > 0 ? `\n• ${actionDescriptions.join('\n• ')}` : '';
         setMessages(prev => [...prev, {
             role: 'assistant',
-            content: `✓ Applied proposed modifications: ${proposalToApply.summary}`,
+            content: `✓ Applied proposed modifications: ${proposalToApply.summary}${actionListText}`,
             options: ['Undo changes', 'Make it more challenging', 'Add another question', 'Tweak the wording'],
         }]);
     };
@@ -231,6 +270,9 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
         if (prev.description !== undefined) {
             setDescription(prev.description);
         }
+
+        assignmentRevisionRef.current += 1;
+        conversationMemoryRef.current = updateMemoryOnResponseMode(conversationMemoryRef.current, 'UNDO');
 
         try {
             assignmentDraftService.saveDraft({
@@ -261,6 +303,10 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     };
 
     const handleRejectProposal = () => {
+        conversationMemoryRef.current = updateMemoryOnReject(
+            conversationMemoryRef.current,
+            activeProposal?.summary
+        );
         setProposal(null);
         setMessages(prev => [...prev, {
             role: 'assistant',
@@ -468,6 +514,74 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
         }, 10);
     };
 
+    const quickReview = useMemo(() => {
+        if (!questions || questions.length === 0) return null;
+        try {
+            const ctx = buildAssignmentCopilotContext({
+                title,
+                description,
+                questions,
+                subject: className,
+                level: assignmentTargetClass,
+                assignmentMode: assignmentMode as any,
+            });
+            return reviewAssignment(ctx);
+        } catch (e) {
+            console.warn('Quick review calculation notice:', e);
+            return null;
+        }
+    }, [questions, title, description, className, assignmentTargetClass, assignmentMode]);
+
+    const handleStopCopilot = () => {
+        if (copilotAbortControllerRef.current) {
+            copilotAbortControllerRef.current.abort();
+            copilotAbortControllerRef.current = null;
+        }
+        setIsTyping(false);
+        setIsMutatingQuestionId(null);
+    };
+
+    const handleTriggerReview = () => {
+        if (isTyping) return;
+        const assignmentContext = buildAssignmentCopilotContext({
+            title,
+            description,
+            questions,
+            subject: className,
+            level: assignmentTargetClass,
+            assignmentMode: assignmentMode as any,
+        });
+        const reviewResult = reviewAssignment(assignmentContext);
+
+        const strongItems = (reviewResult.strengths && reviewResult.strengths.length > 0)
+            ? reviewResult.strengths.slice(0, 2).map(s => `• ${s}`).join('\n')
+            : '• Objective alignment\n• Question coverage';
+
+        const issuesToReport = (reviewResult.issues && reviewResult.issues.length > 0)
+            ? reviewResult.issues.slice(0, 3)
+            : [];
+
+        const worthImproving = issuesToReport.length > 0
+            ? issuesToReport.map((iss, idx) => `${idx + 1}. ${iss.title}`).join('\n')
+            : 'Assignment looks solid.';
+
+        const topIssue = reviewResult.highestPriorityIssue || issuesToReport[0];
+        const topLabel = topIssue?.affectedQuestionLabels?.[0] || (topIssue?.affectedQuestionIds?.[0] ? `Q${questions.findIndex(q => q.id === topIssue.affectedQuestionIds[0]) + 1}` : null);
+        const recommendedText = topIssue
+            ? `\n\n**Recommended:**\nFix ${topLabel || 'the biggest problem'} first.`
+            : '';
+
+        const reviewContent = `**Assignment review**\n\n**Strong:**\n${strongItems}\n\n**Worth improving:**\n${worthImproving}${recommendedText}`;
+
+        setMessages(prev => [...prev, {
+            role: 'assistant',
+            content: reviewContent,
+            options: topIssue
+                ? [`Fix ${topLabel || 'biggest issue'}`, 'Review assignment', 'Balance difficulty']
+                : ['Review assignment', 'Improve questions'],
+        }]);
+    };
+
     const handleCopilotSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         executeCopilotSubmit(input, e);
@@ -621,6 +735,7 @@ ${buildStudioCopilotSystemPrompt({
                     message: userMsg,
                     context: assignmentContext,
                     activeQuestionPosition: activeQuestionPosition || null,
+                    conversationMemory: conversationMemoryRef.current,
                     signal: controller.signal,
                 });
 
@@ -629,12 +744,62 @@ ${buildStudioCopilotSystemPrompt({
 
                 // Step 2: Route on resolution
                 if (nluResolution.status === 'clarification_needed') {
+                    conversationMemoryRef.current = updateMemoryOnResponseMode(conversationMemoryRef.current, 'CLARIFICATION');
                     // Show clarification UI — do NOT mutate state
                     setMessages(prev => [...prev, {
                         role: 'assistant',
                         content: nluResolution.question,
                         options: nluResolution.chips,
                     }]);
+                    return;
+                }
+
+                if (nluResolution.status === 'undo') {
+                    handleUndoCopilotAction();
+                    return;
+                }
+
+                if (nluResolution.status === 'explain') {
+                    conversationMemoryRef.current = updateMemoryOnResponseMode(conversationMemoryRef.current, 'EXPLANATION');
+
+                    // Check if question-targeted explanation (e.g. "Why is Q4 weak?")
+                    if (nluResolution.targetQuestionIds && nluResolution.targetQuestionIds.length > 0) {
+                        const targetQId = nluResolution.targetQuestionIds[0];
+                        const qReview = reviewQuestion(targetQId, assignmentContext);
+                        if (qReview) {
+                            let content = '';
+                            if (qReview.issues.length === 0) {
+                                content = `Question ${qReview.questionNumber} looks well-structured with clear wording and validated answers. No quality issues were detected.`;
+                            } else {
+                                const issueList = qReview.issues.map((iss, i) => `${i + 1}. ${iss.title} — ${iss.description}`).join('\n');
+                                const rec = qReview.recommendedAction ? `\n\n**Recommended improvement:** ${qReview.recommendedAction}` : '';
+                                content = `Here is why Question ${qReview.questionNumber} was flagged:\n\n${issueList}${rec}`;
+                            }
+                            setMessages(prev => [...prev, {
+                                role: 'assistant',
+                                content,
+                                options: [`Fix Question ${qReview.questionNumber}`, `Make Question ${qReview.questionNumber} easier`, 'Review my assignment'],
+                            }]);
+                            return;
+                        }
+                    }
+
+                    const latestEntry = getLatestHistoryEntry(undoHistory);
+                    if (!latestEntry) {
+                        setMessages(prev => [...prev, {
+                            role: 'assistant',
+                            content: 'No modifications have been made to this assignment yet in this session.',
+                            options: ['Make question 1 easier', 'Review my assignment', 'Add another question'],
+                        }]);
+                    } else {
+                        const descriptions = describeAssignmentActions(latestEntry.actions, (latestEntry.afterSnapshot?.questions || questions) as any);
+                        const explanationLines = descriptions.map(d => `• ${d}`).join('\n');
+                        setMessages(prev => [...prev, {
+                            role: 'assistant',
+                            content: `In the last change ("${latestEntry.summary}"), I made the following modifications:\n\n${explanationLines}`,
+                            options: ['Undo that', 'Make question 1 easier', 'Add another question'],
+                        }]);
+                    }
                     return;
                 }
 
@@ -648,6 +813,7 @@ ${buildStudioCopilotSystemPrompt({
                 }
 
                 if (nluResolution.status === 'analysis') {
+                    conversationMemoryRef.current = updateMemoryOnResponseMode(conversationMemoryRef.current, 'ANALYSIS');
                     // Route to the feedback service
                     const currentSnapshot = {
                         id: null,
@@ -667,12 +833,21 @@ ${buildStudioCopilotSystemPrompt({
                         message: userMsg,
                         context: assignmentContext,
                         analysisType: nluResolution.analysisType,
+                        targetQuestionIds: nluResolution.targetQuestionIds,
+                        conversationMemory: conversationMemoryRef.current,
                         currentSnapshot: currentSnapshot as any,
                         signal: controller.signal,
                     });
 
                     if (copilotSessionIdRef.current !== sessionId) return;
                     if (controller.signal.aborted) return;
+
+                    if (feedbackResult.reviewResult) {
+                        conversationMemoryRef.current = updateMemoryOnReview(
+                            conversationMemoryRef.current,
+                            feedbackResult.reviewResult as any
+                        );
+                    }
 
                     if (feedbackResult.proposal) {
                         setProposal(feedbackResult.proposal);
@@ -687,19 +862,48 @@ ${buildStudioCopilotSystemPrompt({
                 }
 
                 if (nluResolution.status === 'chat') {
+                    conversationMemoryRef.current = updateMemoryOnResponseMode(conversationMemoryRef.current, 'CHAT');
                     // Fall through to generic LLM conversation (handled below)
                 } else {
-                    // status === 'edit' — route to structured action generator
+                    conversationMemoryRef.current = updateMemoryOnResponseMode(
+                        conversationMemoryRef.current,
+                        nluResolution.status === 'correction' ? 'CORRECTION' : 'ACTION'
+                    );
+
+                    // status === 'edit' or 'correction' — route to structured action generator
                     const nluInterpretation = nluResolution.status === 'edit' && nluResolution.confidence !== 'high'
                         ? nluResolution.interpretation
                         : undefined;
 
+                    const resolvedGoal = nluResolution.status === 'edit'
+                        ? nluResolution.goal
+                        : (nluResolution.status === 'correction'
+                            ? {
+                                requestType: 'CHANGE' as const,
+                                scope: 'QUESTION' as const,
+                                targetQuestionIds: nluResolution.targetQuestionIds || [],
+                                referenceType: 'EXPLICIT' as const,
+                              }
+                            : null);
+
+                    const adaptiveContext = buildAdaptiveAssignmentContext({
+                        title,
+                        description,
+                        questions,
+                        subject: className,
+                        level: assignmentTargetClass,
+                        assignmentMode: assignmentMode as any,
+                    } as any, nluResolution);
+
                     const genResult = await generateAssignmentActions({
                         message: userMsg,
-                        context: assignmentContext,
+                        context: adaptiveContext,
                         signal: controller.signal,
                         nluInterpretation,
                         activeQuestionPosition: activeQuestionPosition || null,
+                        conversationMemory: conversationMemoryRef.current,
+                        resolvedGoal,
+                        nluConfidence: nluResolution.status === 'edit' ? nluResolution.confidence : undefined,
                     });
 
                     if (copilotSessionIdRef.current !== sessionId) return;
@@ -719,7 +923,11 @@ ${buildStudioCopilotSystemPrompt({
                                 dueDate: null,
                                 status: 'draft',
                             };
-                            const proposalResult = createAssignmentEditProposal(currentSnapshot as any, genResult.response);
+                            const proposalResult = createAssignmentEditProposal(
+                                currentSnapshot as any,
+                                genResult.response,
+                                { assignmentRevision: assignmentRevisionRef.current }
+                            );
                             if (proposalResult.success === true) {
                                 setProposal(proposalResult.proposal);
                                 setMessages(prev => [...prev, {
@@ -730,9 +938,12 @@ ${buildStudioCopilotSystemPrompt({
                                 return; // Proposal staged for teacher approval; do not directly mutate state
                             } else {
                                 setLastFailedPrompt(userMsg);
+                                const errDetail = proposalResult.error.code === 'QUESTION_NOT_FOUND'
+                                    ? 'That question does not exist in this assignment.'
+                                    : proposalResult.error.message;
                                 setMessages(prev => [...prev, {
                                     role: 'assistant',
-                                    content: `I couldn't safely apply those modifications: ${proposalResult.error.message}`,
+                                    content: `I couldn't safely apply those modifications: ${errDetail}`,
                                     isError: true,
                                 }]);
                                 return;
@@ -749,9 +960,12 @@ ${buildStudioCopilotSystemPrompt({
                     } else if (!genResult.success) {
                         if (controller.signal.aborted) return;
                         setLastFailedPrompt(userMsg);
+                        const errText = genResult.error?.code === 'QUESTION_NOT_FOUND' || genResult.error?.code === 'UNKNOWN_QUESTION_REFERENCE'
+                            ? 'A referenced question could not be found in this assignment. Your assignment was not modified.'
+                            : (genResult.error?.message || "Couldn't complete that change. Your assignment hasn't been modified.");
                         setMessages(prev => [...prev, {
                             role: 'assistant',
-                            content: genResult.error?.message || "Couldn't complete that change. Your assignment hasn't been modified.",
+                            content: errText,
                             isError: true,
                         }]);
                         return;
@@ -1508,33 +1722,29 @@ ${buildStudioCopilotSystemPrompt({
 
             {/* Right: Copilot Panel / Drawer */}
             {isCopilotOpen && (
-                <div className="w-[400px] border-l border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl flex flex-col shrink-0 shadow-[-4px_0_24px_rgba(0,0,0,0.03)] fixed inset-y-0 right-0 z-40 max-w-full lg:relative lg:inset-auto lg:z-20">
+                <div className="w-[400px] border-l border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl flex flex-col shrink-0 fixed inset-y-0 right-0 z-40 max-w-full lg:relative lg:inset-auto lg:z-20 min-h-0">
                     {/* Header */}
-                    <div className={`h-16 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between px-5 shrink-0 bg-gradient-to-r ${theme.bgGradient} to-transparent`}>
-                        <div className="flex items-center gap-2.5">
-                            <div className={`w-8 h-8 rounded-xl flex items-center justify-center shadow-2xs ${theme.aiBubbleIconBg}`}>
-                                <Sparkles className={`w-4 h-4 ${theme.icons}`} />
+                    <div className="h-14 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between px-4 shrink-0 bg-white dark:bg-slate-900">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-7 h-7 rounded-lg flex items-center justify-center bg-teal-50 dark:bg-teal-950/50 text-teal-600 dark:text-teal-400 shrink-0 border border-teal-100/80 dark:border-teal-900/40">
+                                <Sparkles className="w-3.5 h-3.5" />
                             </div>
-                            <div>
-                                <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100 leading-tight">ELORA Copilot</h3>
-                                <p className={`text-[10px] font-semibold uppercase tracking-wider ${theme.headerText}`}>
-                                    {activeQuestionIndex >= 0 
-                                        ? `Working with Question ${activeQuestionIndex + 1}`
-                                        : isTyping 
-                                        ? 'Thinking...'
-                                        : activeProposal 
-                                        ? 'Proposal Ready'
-                                        : (assignmentMode === 'gamified' ? 'Assignment & Game Editor' : 'Assignment Studio')}
+                            <div className="min-w-0">
+                                <h3 className="text-xs font-bold text-slate-800 dark:text-slate-100 leading-tight truncate">
+                                    ELORA Copilot
+                                </h3>
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight truncate">
+                                    Assignment & Game Editor
                                 </p>
                             </div>
                         </div>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1 shrink-0">
                             {canUndo(undoHistory) && (
                                 <button
                                     type="button"
                                     onClick={handleUndoCopilotAction}
                                     title="Undo last Copilot changes"
-                                    className="flex items-center gap-1 px-2.5 py-1 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-[11px] font-semibold rounded-lg transition-colors cursor-pointer mr-1 shadow-2xs"
+                                    className="flex items-center gap-1 px-2 py-1 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-medium rounded-lg transition-colors cursor-pointer mr-1"
                                 >
                                     <RotateCcw size={12} />
                                     <span>Undo</span>
@@ -1547,44 +1757,43 @@ ${buildStudioCopilotSystemPrompt({
                                 title="Close Copilot"
                                 className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
                             >
-                                <X size={16} />
+                                <X size={15} />
                             </button>
                         </div>
                     </div>
 
                     {/* Contextual Question Bar */}
                     {activeQuestionIndex >= 0 && !isGenerating && (
-                        <div className="px-5 py-2.5 bg-teal-50/90 dark:bg-teal-950/50 border-b border-teal-100 dark:border-teal-900/60 flex items-center justify-between text-xs text-teal-900 dark:text-teal-200 animate-in fade-in duration-200">
-                            <div className="flex items-center gap-2">
-                                <Sparkles size={13} className="text-teal-600 dark:text-teal-400 shrink-0" />
-                                <span className="font-semibold">Working with Question {activeQuestionIndex + 1}</span>
-                            </div>
+                        <div className="px-4 py-2 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200/70 dark:border-slate-800 flex items-center justify-between text-xs text-slate-700 dark:text-slate-200 animate-in fade-in duration-150">
+                            <span className="font-medium text-slate-800 dark:text-slate-200">
+                                Working with Q{activeQuestionIndex + 1}
+                            </span>
                             <button
                                 type="button"
                                 onClick={() => setActiveQuestionId(null)}
-                                className="text-[10px] text-teal-600 hover:text-teal-800 dark:text-teal-400 dark:hover:text-teal-200 hover:underline cursor-pointer"
+                                className="text-[11px] text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 hover:underline cursor-pointer"
                             >
-                                Clear Context
+                                Clear
                             </button>
                         </div>
                     )}
 
                     {/* Chat & Suggestions Content */}
-                    <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+                    <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
                         {/* Generation Active Status */}
                         {isGenerating && (
-                            <div className="flex gap-3 items-start animate-in fade-in duration-200">
-                                <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 shadow-2xs ${theme.aiBubbleIconBg}`}>
-                                    <Sparkles className={`w-3.5 h-3.5 ${theme.icons}`} />
+                            <div className="flex gap-2.5 items-start animate-in fade-in duration-200">
+                                <div className="w-7 h-7 rounded-lg flex items-center justify-center bg-teal-50 dark:bg-teal-950/50 text-teal-600 dark:text-teal-400 shrink-0 mt-0.5 border border-teal-100 dark:border-teal-900/40">
+                                    <Sparkles className="w-3.5 h-3.5" />
                                 </div>
                                 <div className="flex flex-col gap-1 max-w-[88%]">
-                                    <div className={`rounded-2xl p-3.5 shadow-2xs border ${theme.aiBubble} rounded-bl-xs flex flex-col gap-1`}>
-                                        <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                                    <div className="rounded-xl p-3 bg-slate-50 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60 text-xs">
+                                        <p className="font-semibold text-slate-800 dark:text-slate-100">
                                             {assignmentMode === 'gamified'
-                                                ? '🎮 Designing your learning game...'
-                                                : '⚡ Generating custom assignment & simulation...'}
+                                                ? 'Designing your learning game...'
+                                                : 'Generating custom assignment & simulation...'}
                                         </p>
-                                        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
                                             {assignmentMode === 'gamified'
                                                 ? 'Synthesizing educational mechanics and interactive canvas...'
                                                 : 'Creating assessment questions, rubrics, and interactive preview...'}
@@ -1594,46 +1803,98 @@ ${buildStudioCopilotSystemPrompt({
                             </div>
                         )}
 
-                        {/* Empty/Intro State: Open-Ended — invites natural language */}
-                        {messages.length === 0 && !isGenerating && (
-                            <div className="p-4 bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 rounded-2xl animate-in fade-in duration-200 space-y-3">
-                                <div className="flex items-center gap-2.5">
-                                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 shadow-2xs ${theme.aiBubbleIconBg}`}>
-                                        <Sparkles className={`w-3.5 h-3.5 ${theme.icons}`} />
+                        {/* Assignment Insight */}
+                        {questions.length > 0 && !activeQuestionId && !isGenerating && (
+                            <div className="p-3 bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 rounded-xl text-xs space-y-1.5 animate-in fade-in duration-200">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                        {assignmentMode === 'gamified' ? 'Game insight' : 'Assignment insight'}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={handleTriggerReview}
+                                        className="text-[11px] font-medium text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+                                    >
+                                        Review
+                                    </button>
+                                </div>
+                                {(() => {
+                                    if (assignmentMode === 'gamified') {
+                                        const hasDesignFinding = quickReview?.issues.some(i => i.category === 'gamified_design');
+                                        return (
+                                            <p className="text-slate-700 dark:text-slate-300 text-xs leading-relaxed">
+                                                {hasDesignFinding 
+                                                    ? 'Gameplay is focused, but the reward system could be clearer.'
+                                                    : 'Question/game alignment looks strong.'}
+                                            </p>
+                                        );
+                                    }
+                                    const meaningfulIssues = quickReview?.issues ? quickReview.issues.filter(i => i.severity === 'warning' || i.severity === 'suggestion') : [];
+                                    if (meaningfulIssues.length === 0) {
+                                        return (
+                                            <p className="text-slate-600 dark:text-slate-300 text-xs">
+                                                Assignment looks solid.
+                                            </p>
+                                        );
+                                    }
+                                    const topIssue = quickReview?.highestPriorityIssue || meaningfulIssues[0];
+                                    const targetLabel = topIssue?.affectedQuestionLabels?.[0] || ('Q' + ((questions.findIndex(q => q.id === topIssue?.affectedQuestionIds?.[0]) ?? -1) + 1 || 1));
+                                    return (
+                                        <div className="space-y-1">
+                                            <p className="font-semibold text-slate-800 dark:text-slate-200 text-xs">
+                                                {meaningfulIssues.length} thing{meaningfulIssues.length !== 1 ? 's' : ''} worth improving
+                                            </p>
+                                            {topIssue && (
+                                                <p className="text-slate-600 dark:text-slate-400 text-[11px] leading-relaxed">
+                                                    <span className="font-medium text-slate-700 dark:text-slate-300">{targetLabel} · Needs attention</span>: {topIssue.title}
+                                                </p>
+                                            )}
+                                        </div>
+                                    );
+                                })()}
+                            </div>
+                        )}
+
+                        {/* Idle / Entry State */}
+                        {messages.length === 0 && !isGenerating && !activeProposal && (
+                            <div className="p-3.5 bg-slate-50/60 dark:bg-slate-800/30 border border-slate-200/60 dark:border-slate-800 rounded-xl animate-in fade-in duration-200 space-y-2.5">
+                                <div className="flex items-center justify-between">
+                                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                                        ELORA Copilot
                                     </div>
-                                    <div>
-                                        <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-100">
-                                            Tell Elora what you'd like changed
-                                        </h4>
-                                        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
-                                            Describe any change in plain language.
-                                        </p>
-                                    </div>
+                                    <span className="text-[10px] text-slate-400">
+                                        {assignmentMode === 'gamified' ? 'Game Arcade' : `${questions.length} question${questions.length !== 1 ? 's' : ''}`}
+                                    </span>
                                 </div>
 
-                                <div className="pt-2 border-t border-slate-200/60 dark:border-slate-800/80 space-y-1.5 text-[11px]">
-                                    <div className="font-semibold text-slate-600 dark:text-slate-300 text-[10px] uppercase tracking-wider">
-                                        Examples:
-                                    </div>
-                                    <ul className="space-y-1.5 text-slate-600 dark:text-slate-400 leading-normal">
-                                        {[
-                                            assignmentMode === 'gamified' ? 'Make the game harder' : `Make question 2 easier`,
-                                            'Add 3 more questions about this topic',
-                                            'Make the distractors less obvious',
-                                            assignmentMode === 'gamified' ? 'Change to a drag and drop game' : 'Review my assignment and find weak spots',
-                                        ].map((ex, idx) => (
-                                            <li key={idx} className="flex items-center gap-1.5">
-                                                <span className="w-1 h-1 rounded-full bg-teal-500 shrink-0" />
-                                                <button
-                                                    type="button"
-                                                    onClick={() => submitPromptText(ex)}
-                                                    className="text-left hover:text-teal-600 dark:hover:text-teal-400 transition-colors cursor-pointer"
-                                                >
-                                                    "{ex}"
-                                                </button>
-                                            </li>
-                                        ))}
-                                    </ul>
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                    Suggested
+                                </div>
+                                <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
+                                    <li>
+                                        <button
+                                            type="button"
+                                            onClick={handleTriggerReview}
+                                            className="hover:text-teal-600 dark:hover:text-teal-400 transition-colors text-left cursor-pointer flex items-center gap-1.5"
+                                        >
+                                            <span className="text-teal-500">•</span>
+                                            <span>Review this assignment</span>
+                                        </button>
+                                    </li>
+                                    <li>
+                                        <button
+                                            type="button"
+                                            onClick={() => submitPromptText('Improve the weakest question')}
+                                            className="hover:text-teal-600 dark:hover:text-teal-400 transition-colors text-left cursor-pointer flex items-center gap-1.5"
+                                        >
+                                            <span className="text-teal-500">•</span>
+                                            <span>Improve the weakest question</span>
+                                        </button>
+                                    </li>
+                                </ul>
+
+                                <div className="pt-2 border-t border-slate-200/50 dark:border-slate-800/60 text-[11px] text-slate-400">
+                                    Ask Elora to make a change below.
                                 </div>
                             </div>
                         )}
@@ -1739,74 +2000,84 @@ ${buildStudioCopilotSystemPrompt({
                     <div className="p-3.5 sm:p-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 shrink-0">
                         {/* Proposal Review Banner */}
                         {activeProposal && (
-                            <div className="mb-3 p-3.5 bg-teal-50/90 dark:bg-teal-950/60 border border-teal-200/90 dark:border-teal-800/80 rounded-2xl shadow-xs animate-in fade-in duration-200">
-                                <div className="flex items-center justify-between mb-1.5">
-                                    <div className="flex items-center gap-1.5">
-                                        <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
-                                        <span className="text-[11px] font-bold uppercase tracking-wider text-teal-800 dark:text-teal-300">
-                                            Elora suggested {activeProposal.actions.length} change{activeProposal.actions.length !== 1 ? 's' : ''}
-                                        </span>
-                                    </div>
-                                    <span className="text-[9px] bg-teal-100 dark:bg-teal-900/60 text-teal-800 dark:text-teal-300 px-2 py-0.5 rounded-full font-semibold">
+                            <div className="mb-3 p-3.5 bg-slate-50/90 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 rounded-xl text-xs space-y-2.5 animate-in fade-in duration-200">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                        Recommended change
+                                    </span>
+                                    <span className="text-[10px] bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200/60 dark:border-teal-800/60 px-2 py-0.5 rounded-md font-medium">
                                         Requires Approval
                                     </span>
                                 </div>
-                                <p className="text-xs text-slate-700 dark:text-slate-200 font-medium mb-2 leading-relaxed">
-                                    {activeProposal.summary}
-                                </p>
-                                {/* Interpretation field: shown when Elora made a reasonable assumption about the request */}
-                                {activeProposal.interpretation && (
-                                    <div className="flex items-start gap-1.5 mb-2 px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 rounded-xl text-[11px] text-slate-500 dark:text-slate-400">
-                                        <HelpCircle className="w-3 h-3 shrink-0 mt-0.5 text-slate-400" />
-                                        <span>I interpreted this as: <em>{activeProposal.interpretation}</em></span>
-                                    </div>
-                                )}
-                                {(() => {
-                                    const metrics = activeProposal.previewMetrics || computeActionPreviewMetrics(activeProposal.actions, questions);
-                                    const tags = getActionPreviewTags(metrics);
-                                    if (tags.length === 0) return null;
-                                    return (
-                                        <div className="flex flex-wrap gap-1.5 mb-2.5">
-                                            {tags.map((tag, idx) => (
-                                                <span key={idx} className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-teal-100/90 dark:bg-teal-900/50 text-teal-800 dark:text-teal-200 border border-teal-200 dark:border-teal-800/60 shadow-2xs">
-                                                    {tag}
-                                                </span>
-                                            ))}
-                                        </div>
-                                    );
-                                })()}
-                                {activeProposal.requiresHighImpactConfirmation && (
-                                    <div className="flex items-start gap-2 p-2 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 rounded-xl mb-2.5 text-xs text-rose-800 dark:text-rose-300">
-                                        <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
-                                        <span className="text-[11px]"><strong>High Impact Deletion:</strong> This proposal removes multiple questions. Please review carefully before applying.</span>
-                                    </div>
-                                )}
-                                <div className="bg-white/90 dark:bg-slate-900/80 rounded-xl p-2.5 border border-teal-100 dark:border-teal-900/60 mb-3 shadow-2xs">
-                                    <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Action Details:</div>
-                                    <ul className="space-y-1 text-xs text-slate-700 dark:text-slate-200">
+
+                                {/* Title / Target summary: e.g. Q4 · Rewrite */}
+                                <div>
+                                    <h4 className="font-semibold text-slate-800 dark:text-slate-100 text-xs">
+                                        {(() => {
+                                            const firstAction = activeProposal.actions[0];
+                                            if (!firstAction) return activeProposal.summary;
+                                            let targetLabel = '';
+                                            if ('questionId' in firstAction && (firstAction as any).questionId) {
+                                                const qIndex = questions.findIndex(q => q.id === (firstAction as any).questionId);
+                                                if (qIndex >= 0) targetLabel = `Q${qIndex + 1} · `;
+                                            }
+                                            const actionTypeName = firstAction.type === 'replace_question' ? 'Rewrite'
+                                                : firstAction.type === 'modify_question_content' ? 'Improve question'
+                                                : firstAction.type === 'add_question' ? 'Add question'
+                                                : firstAction.type === 'remove_question' ? 'Remove question'
+                                                : firstAction.type === 'reorder_questions' ? 'Reorder'
+                                                : firstAction.type === 'update_rubric' ? 'Update rubric'
+                                                : firstAction.type === 'update_learning_objective' ? 'Update objective'
+                                                : firstAction.type === 'update_assignment_metadata' ? 'Update metadata'
+                                                : 'Update';
+                                            return `${targetLabel}${actionTypeName}`;
+                                        })()}
+                                    </h4>
+                                </div>
+
+                                {/* Why section */}
+                                <div>
+                                    <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-0.5">Why</div>
+                                    <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                                        {activeProposal.interpretation || activeProposal.summary}
+                                    </p>
+                                </div>
+
+                                {/* Changes bullet points */}
+                                <div>
+                                    <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Changes</div>
+                                    <ul className="space-y-1 text-[11px] text-slate-700 dark:text-slate-300">
                                         {describeAssignmentActions(activeProposal.actions, questions).map((desc, idx) => (
                                             <li key={idx} className="flex items-start gap-1.5 leading-snug">
                                                 <span className="text-teal-500 font-bold">•</span>
-                                                <span className="text-[11px]">{desc}</span>
+                                                <span>{desc}</span>
                                             </li>
                                         ))}
                                     </ul>
                                 </div>
-                                <div className="flex items-center gap-2 justify-end">
+
+                                {activeProposal.requiresHighImpactConfirmation && (
+                                    <div className="flex items-start gap-2 p-2 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 rounded-lg text-[11px] text-rose-800 dark:text-rose-300">
+                                        <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                                        <span><strong>High Impact Deletion:</strong> This proposal removes multiple questions.</span>
+                                    </div>
+                                )}
+
+                                <div className="flex items-center gap-2 justify-end pt-1 border-t border-slate-200/50 dark:border-slate-700/50">
                                     <button
                                         type="button"
                                         onClick={handleRejectProposal}
-                                        className="px-3 py-1.5 bg-slate-200/80 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                                        className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-medium transition-colors cursor-pointer"
                                     >
                                         Reject
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => handleApplyProposal(activeProposal)}
-                                        className="px-3.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition-colors shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                                        className="px-3.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-semibold transition-colors shadow-2xs flex items-center gap-1.5 cursor-pointer"
                                     >
                                         <Check size={13} />
-                                        <span>Apply Changes</span>
+                                        <span>Apply changes</span>
                                     </button>
                                 </div>
                             </div>
@@ -1824,8 +2095,8 @@ ${buildStudioCopilotSystemPrompt({
                                     }
                                 }}
                                 placeholder={activeQuestionIndex >= 0 
-                                    ? `Tell Elora what to change about Question ${activeQuestionIndex + 1}...` 
-                                    : "Tell Elora what you'd like changed..."
+                                    ? `Ask Elora to change Q${activeQuestionIndex + 1}...` 
+                                    : "Ask Elora to make a change..."
                                 }
                                 className="w-full bg-transparent border-none focus:outline-none focus:ring-0 resize-none text-xs px-2.5 py-1.5 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 max-h-24 min-h-[36px]"
                                 rows={1}
@@ -1840,8 +2111,7 @@ ${buildStudioCopilotSystemPrompt({
                             </button>
                         </form>
 
-                        {/* Contextual Quick Suggestion Chips — derived from current assignment state */}
-                        {/* Contextual action chips include: 'Make Q' (easier/harder), 'Improve wording on Q', 'Improve distractors on Q' */}
+                        {/* Contextual Quick Suggestion Chips */}
                         <div className="mt-2.5 flex flex-wrap gap-1.5">
                             {getContextualSuggestions({
                                 context: buildAssignmentCopilotContext({
@@ -1854,7 +2124,10 @@ ${buildStudioCopilotSystemPrompt({
                                 }),
                                 activeQuestionPosition: activeQuestionIndex >= 0 ? activeQuestionIndex + 1 : null,
                                 assignmentMode,
-                                maxChips: 6,
+                                hasPendingProposal: Boolean(activeProposal),
+                                hasActiveReview: messages.some(m => m.content.includes('Assignment review')),
+                                recommendedTargetLabel: quickReview?.highestPriorityIssue?.affectedQuestionLabels?.[0] || undefined,
+                                maxChips: 4,
                             }).map(chip => (
                                 <button
                                     key={chip}

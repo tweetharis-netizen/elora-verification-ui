@@ -34,6 +34,9 @@ export function describeAssignmentAction(
 
   switch (action.type) {
     case 'ADD_QUESTION': {
+      if (action.reason) {
+        return action.reason;
+      }
       const qText = typeof action.question === 'object' && action.question !== null
         ? (action.question.questionText || (action.question as any).question || '')
         : '';
@@ -45,32 +48,62 @@ export function describeAssignmentAction(
     }
 
     case 'UPDATE_QUESTION': {
-      const label = getQuestionNumber(action.questionId);
+      const label = getQuestionNumber(action.questionId) || 'Question';
+      if (action.reason) {
+        return `${label} — ${action.reason}`;
+      }
       const changes = action.changes || {};
-      const changedFields: string[] = [];
-      if ('questionText' in changes || 'question' in changes) changedFields.push('text');
-      if ('options' in changes) changedFields.push('options');
-      if ('correctAnswer' in changes || 'correctOptionIndex' in changes) changedFields.push('answer');
-      if ('hint' in changes) changedFields.push('hint');
-      if ('reasoning' in changes) changedFields.push('explanation');
-      if ('rubricCriteria' in changes || 'rubric' in changes) changedFields.push('rubric');
-      if ('type' in changes) changedFields.push('type');
+      const changedDescriptions: string[] = [];
 
-      const fieldSummary = changedFields.length > 0 ? ` (${changedFields.join(', ')})` : '';
-      return `Update ${label || 'question'}${fieldSummary}`;
+      if ('questionText' in changes || 'question' in changes) {
+        changedDescriptions.push('rewritten for clarity');
+      }
+      if ('options' in changes) {
+        changedDescriptions.push('revised answer choices');
+      }
+      if ('correctAnswer' in changes || 'correctOptionIndex' in changes) {
+        changedDescriptions.push('updated correct answer');
+      }
+      if ('hint' in changes && 'reasoning' in changes) {
+        changedDescriptions.push('added explanation & hint');
+      } else if ('hint' in changes) {
+        changedDescriptions.push('added hint');
+      } else if ('reasoning' in changes) {
+        changedDescriptions.push('added explanation');
+      }
+      if ('rubricCriteria' in changes || 'rubric' in changes) {
+        changedDescriptions.push('updated rubric criteria');
+      }
+      if ('type' in changes) {
+        changedDescriptions.push(`converted to ${changes.type}`);
+      }
+
+      if (changedDescriptions.length > 0) {
+        return `${label} — ${changedDescriptions.join(', ')}`;
+      }
+      return `Update ${label}`;
     }
 
     case 'REPLACE_QUESTION': {
-      const label = getQuestionNumber(action.questionId);
-      return `Replace ${label || 'question'} with new version`;
+      const label = getQuestionNumber(action.questionId) || 'Question';
+      if (action.reason) {
+        return `${label} — ${action.reason}`;
+      }
+      return `Replace ${label} with a new version`;
     }
 
     case 'DELETE_QUESTION': {
-      const label = getQuestionNumber(action.questionId);
-      return `Delete ${label || 'question'}`;
+      const label = getQuestionNumber(action.questionId) || 'Question';
+      if (action.reason) {
+        return `${label} — ${action.reason}`;
+      }
+      return `Delete ${label}`;
     }
 
     case 'REORDER_QUESTIONS': {
+      if (action.reason) {
+        return action.reason;
+      }
       return 'Reorder assignment questions';
     }
 
@@ -80,8 +113,14 @@ export function describeAssignmentAction(
       if (keys.length === 1 && keys[0] === 'title') {
         return `Change title to "${String(changes.title)}"`;
       }
+      if (keys.length === 1 && keys[0] === 'description') {
+        return `Update assignment instructions`;
+      }
       if (keys.length === 1 && keys[0] === 'dueDate') {
         return `Change due date to ${String(changes.dueDate)}`;
+      }
+      if (keys.length === 1 && keys[0] === 'level') {
+        return `Update target grade level to ${String(changes.level)}`;
       }
       return 'Update assignment details (title, description, or metadata)';
     }

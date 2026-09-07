@@ -6,13 +6,16 @@ export interface GeneratedQuestion {
   type?: string; // e.g. 'multiple_choice', 'open-ended'
   questionText: string; // The core problem statement or question
   question?: string; // Optional alias for questionText
-  rubricCriteria: string; // A 1-sentence grading heuristic for the teacher
+  rubricCriteria?: string; // A 1-sentence grading heuristic for the teacher
   rubric?: string; // A comprehensive grading rubric for open-ended questions
   options?: string[];
   correctOptionIndex?: number;
   correctAnswer?: string;
   hint?: string; // Optional Socratic hint authored by the teacher for student use
   reasoning?: string;
+  difficulty?: 'easy' | 'medium' | 'hard' | string;
+  learningObjective?: string;
+  learningObjectives?: string[];
 }
 
 export function getTopicAwareFallbackQuestions(topic: string, count: number = 4): GeneratedQuestion[] {

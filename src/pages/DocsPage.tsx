@@ -31,6 +31,8 @@ import {
 } from '../services/dataService';
 import { useDemoMode } from '../hooks/useDemoMode';
 import { safeStorage } from '../utils/safeStorage';
+import { assignmentDraftService } from '../services/assignmentDraftService';
+import { assignmentSyncService } from '../services/assignmentSyncService';
 
 export type EloraRole = 'teacher' | 'student' | 'parent';
 
@@ -159,6 +161,10 @@ export default function DocsPage() {
   // Duplicate Loading State
   const [isDuplicatingId, setIsDuplicatingId] = useState<string | null>(null);
 
+  // Monotonic sequence and confirmed deletion set to prevent race conditions & out-of-order responses
+  const fetchSeqRef = React.useRef(0);
+  const deletedDocIdsRef = React.useRef<Set<string>>(new Set());
+
   // Close overflow menus when clicking anywhere outside
   useEffect(() => {
     const handleWindowClick = () => {
@@ -172,14 +178,20 @@ export default function DocsPage() {
 
   // ── Load Documents ───────────────────────────────────────────────────────────
   const fetchDocuments = async () => {
+    const currentFetchSeq = ++fetchSeqRef.current;
     setIsLoading(true);
     try {
       const serverAssignments = await getAssignments(inferredRole);
+      // Guard against out-of-order responses: if a newer fetch was started or a delete happened, ignore stale response
+      if (currentFetchSeq !== fetchSeqRef.current) {
+        return;
+      }
       const items: DocumentItem[] = [];
 
       // 1. Process server assignments
       if (Array.isArray(serverAssignments) && serverAssignments.length > 0) {
         serverAssignments.forEach((row: any) => {
+          if (deletedDocIdsRef.current.has(row.id)) return;
           let questions: any[] = [];
           if (row.questions) {
             try {
@@ -219,11 +231,27 @@ export default function DocsPage() {
             if (key && key.startsWith('elora_assignment_draft_')) {
               const draftData = safeStorage.getJson<any>(key, null);
               if (draftData && draftData.title) {
+                // If this draft belongs to a confirmed deleted assignment, purge it immediately
+                if (draftData.assignmentId && deletedDocIdsRef.current.has(draftData.assignmentId)) {
+                  safeStorage.removeItem(key);
+                  continue;
+                }
                 // Check if this draft is already represented by an existing assignment
                 const alreadyIncluded = items.some(it => it.id === draftData.assignmentId);
+                // If draft references a server assignmentId that is NOT on the server, that server assignment
+                // was deleted. Discard and purge this orphaned draft to prevent resurrection.
+                if (draftData.assignmentId && !alreadyIncluded) {
+                  safeStorage.removeItem(key);
+                  continue;
+                }
                 if (!alreadyIncluded) {
+                  const draftItemId = draftData.assignmentId || `local-draft-${key}`;
+                  if (deletedDocIdsRef.current.has(draftItemId)) {
+                    safeStorage.removeItem(key);
+                    continue;
+                  }
                   items.unshift({
-                    id: draftData.assignmentId || `local-draft-${key}`,
+                    id: draftItemId,
                     title: draftData.title || 'Untitled Working Draft',
                     status: 'draft',
                     updatedAt: typeof draftData.updatedAt === 'number' ? draftData.updatedAt : Date.now(),
@@ -245,63 +273,92 @@ export default function DocsPage() {
         console.warn('[DocsPage] Error scanning local drafts:', err);
       }
 
-      // 3. Fallback demo data if no items exist yet (guarantees a lived-in, testable workspace)
-      if (items.length === 0) {
-        items.push(
+      // 3. Fallback demo data if no items exist yet (guarantees a lived-in, testable workspace on initial pristine visit)
+      const hasInteracted = safeStorage.getItem('elora_docs_interacted') === 'true';
+      const deletedDemoIds = new Set(safeStorage.getJson<string[]>('elora_deleted_demo_ids', []));
+      if (items.length === 0 && !hasInteracted) {
+        const demoFallbacks: DocumentItem[] = [
           {
             id: 'cls-assignment-1',
             title: 'Algebra Quiz 1 – Factorisation',
-            status: 'published',
+            status: 'published' as const,
             updatedAt: Date.now() - 2 * 3600 * 1000,
             className: 'Sec 3 Mathematics',
             subjectName: 'Mathematics',
             topic: 'Algebra - Factorisation',
             questionCount: 4,
-            assignmentMode: 'hybrid',
+            assignmentMode: 'hybrid' as const,
             hasArtifact: true,
             revision: 1,
           },
           {
             id: 'cls-assignment-2',
             title: 'Linear Equations Worksheet',
-            status: 'published',
+            status: 'published' as const,
             updatedAt: Date.now() - 24 * 3600 * 1000,
             className: 'Sec 3 Mathematics',
             subjectName: 'Mathematics',
             topic: 'Algebra - Linear Equations',
             questionCount: 6,
-            assignmentMode: 'standard',
+            assignmentMode: 'standard' as const,
             hasArtifact: false,
             revision: 1,
           },
           {
             id: 'draft-demo-1',
             title: 'Bio-Plastics & Nanocellulose Lab Checkpoint',
-            status: 'draft',
+            status: 'draft' as const,
             updatedAt: Date.now() - 45 * 60 * 1000,
             className: 'Sec 1 Science',
             subjectName: 'Science',
             topic: 'Cells and Materials',
             questionCount: 3,
-            assignmentMode: 'gamified',
+            assignmentMode: 'gamified' as const,
             hasArtifact: true,
             revision: 1,
           }
-        );
+        ].filter(d => !deletedDemoIds.has(d.id) && !deletedDocIdsRef.current.has(d.id));
+
+        items.push(...demoFallbacks);
+      }
+
+      // Final double-check: ensure no in-flight delete race resolved during processing
+      if (currentFetchSeq !== fetchSeqRef.current) {
+        return;
       }
 
       // Sort newest first
       items.sort((a, b) => b.updatedAt - a.updatedAt);
-      setDocuments(items);
+      setDocuments(items.filter(it => !deletedDocIdsRef.current.has(it.id)));
     } catch (err) {
       console.error('[DocsPage] Error fetching documents:', err);
     } finally {
-      setIsLoading(false);
+      if (currentFetchSeq === fetchSeqRef.current) {
+        setIsLoading(false);
+      }
     }
   };
 
   useEffect(() => {
     fetchDocuments();
+
+    // Multi-tab synchronization: remove deleted documents when another tab deletes them
+    const unsubscribe = assignmentSyncService.subscribe((event) => {
+      if (event.type === 'ASSIGNMENT_DELETED') {
+        const deletedIds = event.ids || [event.id];
+        deletedIds.forEach(id => deletedDocIdsRef.current.add(id));
+        setDocuments(prev => prev.filter(d => !deletedIds.includes(d.id)));
+        setSelectedDocIds(prev => {
+          const next = new Set(prev);
+          deletedIds.forEach(id => next.delete(id));
+          return next;
+        });
+      }
+    });
+
+    return () => {
+      unsubscribe();
+    };
   }, [inferredRole]);
 
   // ── Tab & Search Filtering ──────────────────────────────────────────────────
@@ -562,6 +619,10 @@ export default function DocsPage() {
   const handleConfirmDelete = async () => {
     if (isDeleting) return;
     setIsDeleting(true);
+    // Invalidate any in-flight fetches so an older response cannot overwrite newer deletion state
+    fetchSeqRef.current++;
+    safeStorage.setItem('elora_docs_interacted', 'true');
+
     try {
       if (deleteModalConfig.mode === 'single') {
         const doc = deleteModalConfig.targetDoc;
@@ -574,9 +635,19 @@ export default function DocsPage() {
               safeStorage.removeItem(doc.draftStorageKey);
             }
             safeStorage.removeItem(`elora_assignment_draft_${doc.id}`);
+            assignmentDraftService.clearDraftsForAssignment(doc.id);
+
+            if (doc.id.startsWith('cls-assignment-') || doc.id.startsWith('draft-demo-')) {
+              const deletedDemoIds = safeStorage.getJson<string[]>('elora_deleted_demo_ids', []);
+              if (!deletedDemoIds.includes(doc.id)) {
+                safeStorage.setJson('elora_deleted_demo_ids', [...deletedDemoIds, doc.id]);
+              }
+            }
           } catch (storageErr) {
             console.warn('[DocsPage] Error cleaning local draft storage:', storageErr);
           }
+
+          deletedDocIdsRef.current.add(doc.id);
           setDocuments(prev => prev.filter(d => d.id !== doc.id));
           setSelectedDocIds(prev => {
             const next = new Set(prev);
@@ -594,12 +665,14 @@ export default function DocsPage() {
               safeStorage.removeItem(doc.draftStorageKey);
             }
             safeStorage.removeItem(`elora_assignment_draft_${doc.id}`);
+            assignmentDraftService.clearDraftsForAssignment(doc.id);
           } catch (storageErr) {
             console.warn('[DocsPage] Error removing local storage item:', storageErr);
           }
 
           // UI updates only after server confirms deletion (or confirmed already deleted)
           if (deleteRes?.success) {
+            deletedDocIdsRef.current.add(doc.id);
             setDocuments(prev => prev.filter(d => d.id !== doc.id));
             setSelectedDocIds(prev => {
               const next = new Set(prev);
@@ -620,6 +693,16 @@ export default function DocsPage() {
 
         const confirmedDeletedIds: string[] = [...localIds];
 
+        // Track local demo deletions
+        const demoLocalIds = localIds.filter(id => id.startsWith('cls-assignment-') || id.startsWith('draft-demo-'));
+        if (demoLocalIds.length > 0) {
+          try {
+            const deletedDemoIds = safeStorage.getJson<string[]>('elora_deleted_demo_ids', []);
+            const updated = Array.from(new Set([...deletedDemoIds, ...demoLocalIds]));
+            safeStorage.setJson('elora_deleted_demo_ids', updated);
+          } catch {}
+        }
+
         if (serverIds.length > 0) {
           const res = await bulkDeleteAssignments(serverIds);
           if (Array.isArray(res.deletedIds)) {
@@ -638,6 +721,10 @@ export default function DocsPage() {
             console.warn('[DocsPage] Error removing local storage item in bulk delete:', storageErr);
           }
         });
+        assignmentDraftService.clearDraftsForAssignments(confirmedDeletedIds);
+
+        // Record confirmed deleted IDs
+        confirmedDeletedIds.forEach(id => deletedDocIdsRef.current.add(id));
 
         // Server authoritative: update documents list only with confirmed deleted items
         setDocuments(prev => prev.filter(d => !confirmedDeletedIds.includes(d.id)));

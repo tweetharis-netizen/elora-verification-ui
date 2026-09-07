@@ -44,6 +44,8 @@ output/
 
 # Database and logs
 *.db
+*.db-shm
+*.db-wal
 *.log
 patch.*
 check_*.*

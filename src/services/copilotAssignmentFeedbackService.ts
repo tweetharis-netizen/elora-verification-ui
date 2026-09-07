@@ -28,6 +28,14 @@ import type {
 } from './copilotAssignmentTypes';
 import { analyzeAssignment } from './assignmentIntelligenceService';
 import type { AssignmentIntelligenceReport } from './assignmentIntelligenceTypes';
+import {
+  reviewAssignment,
+  reviewQuestion,
+  type StructuredReviewResult,
+  type QuestionReviewResult,
+} from './copilotAssignmentReviewEngine';
+import type { CopilotConversationMemory } from './copilotConversationMemory';
+import { updateMemoryOnReview } from './copilotConversationMemory';
 import { serializeAssignmentCopilotContext } from './assignmentCopilotContext';
 import { parseCopilotAssignmentResponse } from './copilotAssignmentResponseParser';
 import { resolveActionQuestionReferences } from './assignmentQuestionReferenceResolver';
@@ -39,9 +47,11 @@ import type { CanonicalAssignmentRecord } from '../types/assignmentTypes';
 export interface RunAssignmentFeedbackInput {
   message: string;
   context: AssignmentCopilotContext;
-  analysisType: 'review' | 'find_weak' | 'check_coverage' | 'general';
+  analysisType: 'review' | 'find_weak' | 'check_coverage' | 'general' | 'repetition' | 'prioritize' | 'compare';
   /** Snapshot of the current assignment state for building proposals */
   currentSnapshot: CanonicalAssignmentRecord;
+  targetQuestionIds?: string[];
+  conversationMemory?: CopilotConversationMemory | null;
   signal?: AbortSignal;
   customLlmCaller?: (payload: { systemPrompt: string; userPrompt: string; signal?: AbortSignal }) => Promise<string>;
 }
@@ -88,8 +98,10 @@ You have been given:
 
 YOUR TASK:
 Write a helpful, specific, teacher-friendly response that:
-- Names specific findings (mention question numbers, not just generic advice)
-- Groups related issues together
+- Always references concrete evidence from the analysis report (do NOT invent weaknesses that are absent from the report)
+- Opens with a clear summary: "I analyzed this assignment and found [N] areas worth improving..." (or highlights strong areas if score is high)
+- Groups findings by theme: Quality & Clarity, Coverage & Alignment, Difficulty & Variety
+- Names specific question numbers (e.g. "Question 2", "Question 5") rather than generic advice
 - Uses clear emoji icons: 🟢 for strengths, 🟡 for suggestions, 🔴 for warnings
 - Ends with 1-3 specific, concrete proposed improvements IF the analysis supports them
 
@@ -115,7 +127,7 @@ CRITICAL RULES:
 - For UPDATE_QUESTION and DELETE_QUESTION, use the exact question ID from the context
 - If no changes are appropriate, set "hasProposedActions": false and "actions": []
 - Keep the narrative concise but specific — 150-300 words is ideal
-- Make the tone encouraging, not critical`;
+- Make the tone encouraging, constructive, and evidence-grounded`;
 }
 
 function buildFeedbackUserPrompt(
@@ -146,9 +158,120 @@ ${focusInstruction}
 Generate your feedback response as JSON:`;
 }
 
-// ── Fallback Narrative ────────────────────────────────────────────────────────
+// ── Smart Narrative Builders ──────────────────────────────────────────────────
 
-function buildFallbackNarrative(report: AssignmentIntelligenceReport): string {
+function buildSmartReviewNarrative(review: StructuredReviewResult): string {
+  const lines: string[] = [];
+  lines.push(review.summary);
+
+  if (review.issues.length > 0) {
+    lines.push('');
+    review.topPriorityIssues.slice(0, 3).forEach((issue, idx) => {
+      lines.push(`${idx + 1}. [${issue.priorityLevel?.toUpperCase() || 'HIGH'}] ${issue.title}.`);
+    });
+    lines.push('');
+    lines.push('I can fix these together.');
+  }
+
+  return lines.join('\n');
+}
+
+function buildQuestionReviewNarrative(qReview: QuestionReviewResult): string {
+  const lines: string[] = [];
+  lines.push(`**Question ${qReview.questionNumber} Review:**`);
+  if (qReview.issues.length === 0) {
+    lines.push('Question looks well-structured with clear wording, distinct choices, and verified answers.');
+    lines.push('No significant quality issues were detected.');
+  } else {
+    qReview.issues.forEach((iss, idx) => {
+      lines.push(`${idx + 1}. ${iss.title} — ${iss.description}`);
+    });
+    if (qReview.recommendedAction) {
+      lines.push(`\n**Recommended action:** ${qReview.recommendedAction}`);
+    }
+  }
+  return lines.join('\n');
+}
+
+function buildRepetitionReviewNarrative(
+  q1Id: string,
+  q2Id: string,
+  review: StructuredReviewResult,
+  questions: any[]
+): string {
+  const idx1 = questions.findIndex((q) => q.id === q1Id);
+  const idx2 = questions.findIndex((q) => q.id === q2Id);
+  const q1Num = idx1 !== -1 ? idx1 + 1 : 1;
+  const q2Num = idx2 !== -1 ? idx2 + 1 : 2;
+
+  const rep = review.metrics.repetitionPairs.find(
+    (r) => (r.q1Id === q1Id && r.q2Id === q2Id) || (r.q1Id === q2Id && r.q2Id === q1Id)
+  );
+
+  const lines: string[] = [];
+  lines.push(`**Similarity Analysis (Q${q1Num} vs Q${q2Num}):**`);
+  if (rep) {
+    lines.push(`Questions ${q1Num} and ${q2Num} overlap heavily (${Math.round(rep.similarity * 100)}% match).`);
+    lines.push(`• Evidence: ${rep.reason}`);
+    lines.push(`• Recommended Action: Replace Question ${q2Num} to assess a distinct skill.`);
+  } else {
+    lines.push(`Questions ${q1Num} and ${q2Num} test distinct concepts with no significant repetition detected.`);
+  }
+  return lines.join('\n');
+}
+
+function buildPrioritizeNarrative(review: StructuredReviewResult): string {
+  if (!review.highestPriorityIssue) {
+    return 'I analyzed the assignment and found no critical issues. It looks ready to go!';
+  }
+
+  const lines: string[] = [];
+  const top = review.highestPriorityIssue;
+  
+  lines.push(`**Highest Priority Issue: ${top.title}**`);
+  lines.push(`• **Observation:** ${top.description}`);
+  if (top.evidence) lines.push(`• **Evidence:** ${top.evidence}`);
+  if (top.reason) lines.push(`• **Pedagogical Impact:** ${top.reason}`);
+  if (top.recommendedAction) lines.push(`\n**Recommendation:** ${top.recommendedAction}`);
+
+  const secondary = review.topPriorityIssues.filter(i => i.id !== top.id).slice(0, 2);
+  if (secondary.length > 0) {
+    lines.push('\n**Secondary Issues:**');
+    secondary.forEach(iss => {
+      lines.push(`• ${iss.title} (${iss.priorityLevel})`);
+    });
+  }
+
+  return lines.join('\n');
+}
+
+import { compareQuestions } from './copilotAssignmentReviewEngine';
+
+function buildCompareNarrative(q1Id: string, q2Id: string, context: AssignmentCopilotContext): string {
+  const result = compareQuestions(q1Id, q2Id, context);
+  if (!result) return 'Could not compare the specified questions. They may not exist in this assignment.';
+
+  const qAIndex = context.questions.findIndex(q => q.id === q1Id) + 1;
+  const qBIndex = context.questions.findIndex(q => q.id === q2Id) + 1;
+
+  const lines: string[] = [];
+  lines.push(`**Comparison: Question ${qAIndex} vs Question ${qBIndex}**`);
+  lines.push('');
+  
+  result.differences.forEach(diff => {
+    lines.push(`• ${diff}`);
+  });
+
+  lines.push('');
+  lines.push(`**Conclusion:** ${result.conclusion}`);
+  return lines.join('\n');
+}
+
+function buildFallbackNarrative(report: AssignmentIntelligenceReport, review?: StructuredReviewResult): string {
+  if (review) {
+    return buildSmartReviewNarrative(review);
+  }
+
   const lines: string[] = [];
   const { findings, overallScore } = report;
 
@@ -160,26 +283,26 @@ function buildFallbackNarrative(report: AssignmentIntelligenceReport): string {
     lines.push('🔴 **This assignment has some areas that need attention.**\n');
   }
 
-  const warnings = findings.filter(f => f.severity === 'warning');
-  const suggestions = findings.filter(f => f.severity === 'suggestion');
+  const criticalAndHigh = findings.filter(f => (f as any).priorityLevel === 'critical' || (f as any).priorityLevel === 'high');
+  const others = findings.filter(f => !((f as any).priorityLevel === 'critical' || (f as any).priorityLevel === 'high'));
 
-  if (warnings.length > 0) {
-    lines.push('**Issues to address:**');
-    for (const f of warnings.slice(0, 3)) {
+  if (criticalAndHigh.length > 0) {
+    lines.push('**Top Priority Issues:**');
+    for (const f of criticalAndHigh.slice(0, 3)) {
       lines.push(`• ${f.title}: ${f.description}`);
     }
     lines.push('');
   }
 
-  if (suggestions.length > 0) {
-    lines.push('**Suggestions:**');
-    for (const f of suggestions.slice(0, 3)) {
+  if (others.length > 0) {
+    lines.push('**Other Suggestions:**');
+    for (const f of others.slice(0, 3)) {
       lines.push(`• ${f.title}: ${f.recommendation || f.description}`);
     }
     lines.push('');
   }
 
-  if (warnings.length === 0 && suggestions.length === 0) {
+  if (criticalAndHigh.length === 0 && others.length === 0) {
     lines.push('✅ No significant issues detected. The assignment looks good to publish!');
   }
 
@@ -194,9 +317,57 @@ function buildFallbackNarrative(report: AssignmentIntelligenceReport): string {
 export async function runAssignmentFeedback(
   input: RunAssignmentFeedbackInput
 ): Promise<CopilotFeedbackResult> {
-  const { message, context, analysisType, currentSnapshot, signal, customLlmCaller } = input;
+  const { message, context, analysisType, currentSnapshot, targetQuestionIds, signal, customLlmCaller } = input;
 
-  // 1. Run deterministic analysis (no LLM, no network)
+  // 1. Run deterministic V2.2 review engine
+  const reviewResult = reviewAssignment(context);
+
+  // 2. Check for targeted question review
+  if (targetQuestionIds && targetQuestionIds.length === 1) {
+    const qReview = reviewQuestion(targetQuestionIds[0], context);
+    if (qReview) {
+      return {
+        narrativeMessage: buildQuestionReviewNarrative(qReview),
+        suggestedChips: [`Fix Q${qReview.questionNumber}`, `Make Q${qReview.questionNumber} easier`, 'Review whole assignment'],
+        reviewResult,
+      };
+    }
+  }
+
+  // 3. Check for targeted repetition query between two questions
+  if (targetQuestionIds && targetQuestionIds.length === 2) {
+    if (analysisType === 'repetition') {
+      return {
+        narrativeMessage: buildRepetitionReviewNarrative(
+          targetQuestionIds[0],
+          targetQuestionIds[1],
+          reviewResult,
+          context.questions
+        ),
+        suggestedChips: ['Fix the biggest problem', 'Review whole assignment', 'Make questions harder'],
+        reviewResult,
+      };
+    }
+
+    if (analysisType === 'compare') {
+      return {
+        narrativeMessage: buildCompareNarrative(targetQuestionIds[0], targetQuestionIds[1], context),
+        suggestedChips: ['Fix the biggest problem', 'Review whole assignment'],
+        reviewResult,
+      };
+    }
+  }
+
+  // 4. Check for prioritize intent
+  if (analysisType === 'prioritize') {
+    return {
+      narrativeMessage: buildPrioritizeNarrative(reviewResult),
+      suggestedChips: reviewResult.highestPriorityIssue ? ['Fix it', 'Fix everything'] : ['Review whole assignment'],
+      reviewResult,
+    };
+  }
+
+  // 5. Run deterministic legacy intelligence analysis for prompt context
   let report: AssignmentIntelligenceReport;
   try {
     report = analyzeAssignment({
@@ -210,52 +381,54 @@ export async function runAssignmentFeedback(
   } catch (err) {
     console.warn('[FeedbackService] analyzeAssignment failed:', err);
     return {
-      narrativeMessage: "I tried to analyse your assignment but ran into an issue. Try asking me to make specific changes instead.",
-      suggestedChips: ['Make questions harder', 'Add explanations', 'Fix answer keys'],
+      narrativeMessage: buildSmartReviewNarrative(reviewResult),
+      suggestedChips: ['Fix the biggest problem', 'Make questions harder', 'Add explanations'],
+      reviewResult,
     };
   }
 
-  // 2. Build LLM prompts
+  // 5. If customLlmCaller is NOT provided, return the fast deterministic review immediately
+  if (!customLlmCaller) {
+    const chips: string[] = [];
+    if (reviewResult.highestPriorityIssue) chips.push('Fix the biggest problem');
+    if (reviewResult.issues.length > 1) chips.push('Fix the second issue');
+    chips.push('Make the difficulty more balanced', 'Improve the distractors');
+
+    return {
+      narrativeMessage: buildSmartReviewNarrative(reviewResult),
+      suggestedChips: chips.slice(0, 4),
+      reviewResult,
+    };
+  }
+
+  // 6. Build LLM prompts when custom caller is provided
   const systemPrompt = buildFeedbackSystemPrompt();
   const userPrompt = buildFeedbackUserPrompt(context, report, message, analysisType);
 
-  // 3. Call LLM for narrative generation
   let rawResponse = '';
   try {
-    if (customLlmCaller) {
-      rawResponse = await customLlmCaller({ systemPrompt, userPrompt, signal });
-    } else {
-      rawResponse = await callEloraCopilot({
-        role: 'teacher',
-        useCase: 'teacher_chat',
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
-        ],
-        signal,
-      });
-    }
+    rawResponse = await customLlmCaller({ systemPrompt, userPrompt, signal });
   } catch (err: any) {
     if (err?.name === 'AbortError' || signal?.aborted) {
-      return { narrativeMessage: 'Review cancelled.' };
+      return { narrativeMessage: 'Review cancelled.', reviewResult };
     }
-    // Fall back to deterministic narrative on LLM error
     console.warn('[FeedbackService] LLM call failed, using deterministic fallback:', err?.message);
     return {
-      narrativeMessage: buildFallbackNarrative(report),
-      suggestedChips: ['Make questions harder', 'Add explanations', 'Fix repetitive questions'],
+      narrativeMessage: buildSmartReviewNarrative(reviewResult) || buildFallbackNarrative(report, reviewResult),
+      suggestedChips: ['Fix the biggest problem', 'Add explanations', 'Fix repetitive questions'],
+      reviewResult,
     };
   }
 
-  if (signal?.aborted) return { narrativeMessage: 'Review cancelled.' };
+  if (signal?.aborted) return { narrativeMessage: 'Review cancelled.', reviewResult };
 
-  // 4. Parse LLM response
+  // 7. Parse LLM response
   let narrative = '';
   let hasProposedActions = false;
   let suggestedChips: string[] | undefined;
+  let proposal: any = undefined;
 
   try {
-    // Extract JSON from markdown code block
     const codeBlockMatch = rawResponse.match(/```(?:json)?\s*([\s\S]*?)```/i);
     const jsonStr = codeBlockMatch ? codeBlockMatch[1].trim() : rawResponse;
     const firstBrace = jsonStr.indexOf('{');
@@ -265,7 +438,6 @@ export async function runAssignmentFeedback(
       narrative = typeof parsed.narrative === 'string' ? parsed.narrative.trim() : '';
       hasProposedActions = parsed.hasProposedActions === true && Array.isArray(parsed.actions) && parsed.actions.length > 0;
 
-      // If there are proposed actions, process them through the full safety pipeline
       if (hasProposedActions && Array.isArray(parsed.actions) && parsed.actions.length > 0) {
         const parseResult = parseCopilotAssignmentResponse({
           mode: 'ASSIGNMENT_EDIT',
@@ -289,26 +461,17 @@ export async function runAssignmentFeedback(
                 summary: parsed.summary || 'Elora suggested improvements based on the review.',
               });
               if (proposalResult.success) {
-                return {
-                  narrativeMessage: narrative || buildFallbackNarrative(report),
-                  proposal: proposalResult.proposal,
-                  suggestedChips: ['Apply suggested changes', 'Tell me more', 'Add more questions'],
-                };
+                proposal = proposalResult.proposal;
               }
             }
           }
         }
-        // If proposal pipeline failed, still return the narrative
-        hasProposedActions = false;
       }
 
-      // Build contextual chips based on findings
       const chips: string[] = [];
-      const warnings = report.findings.filter(f => f.severity === 'warning');
-      if (warnings.length > 0) chips.push('Fix the issues Elora found');
-      if (report.dimensions.difficultyBalance.score < 70) chips.push('Balance the difficulty');
-      if ((context.questionFlags?.missingExplanations ?? 0) > 0) chips.push('Add explanations to all questions');
-      chips.push('Make specific changes');
+      if (reviewResult.highestPriorityIssue) chips.push('Fix the biggest problem');
+      if (reviewResult.issues.length > 1) chips.push('Fix the second issue');
+      chips.push('Make the difficulty more balanced', 'Improve the distractors');
       suggestedChips = chips.slice(0, 4);
     }
   } catch (err) {
@@ -316,11 +479,13 @@ export async function runAssignmentFeedback(
   }
 
   if (!narrative) {
-    narrative = buildFallbackNarrative(report);
+    narrative = buildSmartReviewNarrative(reviewResult) || buildFallbackNarrative(report, reviewResult);
   }
 
   return {
     narrativeMessage: narrative,
-    suggestedChips: suggestedChips || ['Make questions harder', 'Add explanations', 'Tell me more'],
+    proposal,
+    suggestedChips: suggestedChips || ['Fix the biggest problem', 'Make the difficulty more balanced', 'Improve the distractors'],
+    reviewResult,
   };
 }

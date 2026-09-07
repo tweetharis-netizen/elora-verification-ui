@@ -7,9 +7,10 @@
  */
 
 export interface AssignmentSyncEvent {
-  type: 'ASSIGNMENT_SAVED';
+  type: 'ASSIGNMENT_SAVED' | 'ASSIGNMENT_DELETED';
   id: string;
-  revision: number;
+  ids?: string[];
+  revision?: number;
   timestamp: number;
 }
 
@@ -30,7 +31,7 @@ class AssignmentSyncService {
       try {
         this.channel = new BroadcastChannel('elora_assignment_sync');
         this.channel.onmessage = (event: MessageEvent<AssignmentSyncEvent>) => {
-          if (event?.data?.type === 'ASSIGNMENT_SAVED') {
+          if (event?.data?.type === 'ASSIGNMENT_SAVED' || event?.data?.type === 'ASSIGNMENT_DELETED') {
             this.notifyListeners(event.data);
           }
         };
@@ -46,7 +47,7 @@ class AssignmentSyncService {
         if (event.key === this.storageKey && event.newValue) {
           try {
             const data = JSON.parse(event.newValue) as AssignmentSyncEvent;
-            if (data?.type === 'ASSIGNMENT_SAVED') {
+            if (data?.type === 'ASSIGNMENT_SAVED' || data?.type === 'ASSIGNMENT_DELETED') {
               this.notifyListeners(data);
             }
           } catch {
@@ -75,6 +76,41 @@ class AssignmentSyncService {
       type: 'ASSIGNMENT_SAVED',
       id,
       revision,
+      timestamp: Date.now(),
+    };
+
+    // 1. Broadcast via BroadcastChannel
+    if (this.channel) {
+      try {
+        this.channel.postMessage(event);
+      } catch (e) {
+        console.warn('[assignmentSyncService] BroadcastChannel postMessage failed:', e);
+      }
+    }
+
+    // 2. Storage event fallback (fires in other tabs)
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem(this.storageKey, JSON.stringify(event));
+      } catch {
+        // Ignore quota/security error
+      }
+    }
+
+    // 3. Trigger same-tab listeners
+    this.notifyListeners(event);
+  }
+
+  /**
+   * Broadcasts that an assignment (or group of assignments) has been deleted.
+   */
+  public broadcastAssignmentDeleted(idOrIds: string | string[]): void {
+    const ids = Array.isArray(idOrIds) ? idOrIds : [idOrIds];
+    const primaryId = ids[0] || '';
+    const event: AssignmentSyncEvent = {
+      type: 'ASSIGNMENT_DELETED',
+      id: primaryId,
+      ids,
       timestamp: Date.now(),
     };
 

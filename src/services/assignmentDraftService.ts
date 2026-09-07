@@ -150,6 +150,61 @@ export const assignmentDraftService = {
       return currentServerRevision > draft.baseRevision;
     }
     return false;
+  },
+
+  /**
+   * Purges all local storage drafts associated with a specific assignment ID.
+   * Scans all keys starting with DRAFT_PREFIX to prevent orphaned drafts from resurrecting deleted assignments.
+   */
+  clearDraftsForAssignment(assignmentId: string): void {
+    if (!assignmentId || typeof localStorage === 'undefined') return;
+    try {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && (key.startsWith(DRAFT_PREFIX) || key.startsWith('elora_temp_'))) {
+          if (key === `${DRAFT_PREFIX}${assignmentId}`) {
+            keysToRemove.push(key);
+            continue;
+          }
+          const draft = safeStorage.getJson<any>(key, null);
+          if (draft && (draft.assignmentId === assignmentId || draft.draftId === assignmentId || draft.id === assignmentId)) {
+            keysToRemove.push(key);
+          }
+        }
+      }
+      keysToRemove.forEach(k => safeStorage.removeItem(k));
+    } catch (e) {
+      console.warn('[assignmentDraftService] Error clearing drafts for assignment:', assignmentId, e);
+    }
+  },
+
+  /**
+   * Purges all local storage drafts associated with an array of assignment IDs.
+   */
+  clearDraftsForAssignments(assignmentIds: string[]): void {
+    if (!Array.isArray(assignmentIds) || assignmentIds.length === 0 || typeof localStorage === 'undefined') return;
+    const targetSet = new Set(assignmentIds.filter(Boolean));
+    try {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && (key.startsWith(DRAFT_PREFIX) || key.startsWith('elora_temp_'))) {
+          const directId = key.slice(DRAFT_PREFIX.length);
+          if (targetSet.has(directId)) {
+            keysToRemove.push(key);
+            continue;
+          }
+          const draft = safeStorage.getJson<any>(key, null);
+          if (draft && (targetSet.has(draft.assignmentId) || targetSet.has(draft.draftId) || targetSet.has(draft.id))) {
+            keysToRemove.push(key);
+          }
+        }
+      }
+      keysToRemove.forEach(k => safeStorage.removeItem(k));
+    } catch (e) {
+      console.warn('[assignmentDraftService] Error clearing drafts for assignments:', assignmentIds, e);
+    }
   }
 };
 

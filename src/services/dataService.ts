@@ -16,6 +16,8 @@ import {
 } from '../demo/demoTeacherScenarioA';
 import { supabase } from '../lib/supabase';
 import { buildDeviceContextHeaders } from '../lib/deviceContext';
+import { assignmentDraftService } from './assignmentDraftService';
+import { assignmentSyncService } from './assignmentSyncService';
 
 // ── Module-level current-user slot ────────────────────────────────────────────
 
@@ -571,7 +573,7 @@ export const getStudentAssignments = async (): Promise<StudentDashboardData> => 
         const data = await requestJson<StudentDashboardData>(`${API_BASE}/assignments/student`, {
             headers: authHeaders(),
         });
-        if (data?.assignments && Array.isArray(data.assignments) && data.assignments.length > 0) {
+        if (data?.assignments && Array.isArray(data.assignments)) {
             try { localStorage.setItem('elora_assignments', JSON.stringify(data.assignments)); } catch {}
         }
         return data;
@@ -1979,7 +1981,6 @@ import {
   AssignmentUpdateResult,
   UpdateTeacherAssignmentPayload,
 } from '../types/assignmentTypes';
-import { assignmentSyncService } from './assignmentSyncService';
 
 export class AssignmentConflictError extends Error {
   readonly conflict: AssignmentVersionConflict;
@@ -2089,6 +2090,41 @@ export const getAssignmentById = async (id: string): Promise<any> => {
     return json.data || json;
 };
 
+/**
+ * Synchronizes local caches, drafts, and multi-tab state when an assignment is deleted.
+ * Prevents deleted assignments from lingering in localStorage.elora_assignments or local drafts.
+ */
+export function syncLocalAssignmentDeletion(ids: string[]): void {
+    if (!Array.isArray(ids) || ids.length === 0) return;
+    const targetSet = new Set(ids.filter(Boolean));
+    try {
+        if (typeof localStorage !== 'undefined') {
+            const cached = localStorage.getItem('elora_assignments');
+            if (cached) {
+                const parsed = JSON.parse(cached);
+                if (Array.isArray(parsed)) {
+                    const filtered = parsed.filter((item: any) => !targetSet.has(item.id));
+                    localStorage.setItem('elora_assignments', JSON.stringify(filtered));
+                }
+            }
+        }
+    } catch {}
+
+    try {
+        assignmentDraftService.clearDraftsForAssignments(ids);
+    } catch {}
+
+    try {
+        assignmentSyncService.broadcastAssignmentDeleted(ids);
+    } catch {}
+
+    try {
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new Event('elora_assignments_updated'));
+        }
+    } catch {}
+}
+
 export const deleteAssignment = async (id: string): Promise<{
     success: boolean;
     alreadyDeleted?: boolean;
@@ -2104,6 +2140,7 @@ export const deleteAssignment = async (id: string): Promise<{
         // If the assignment was already deleted (404 / NOT_FOUND), treat as idempotent success
         // so UI state can safely clear the stale document without throwing a confusing error.
         if (res.status === 404 || errJson.error === 'NOT_FOUND' || errJson.alreadyDeleted) {
+            syncLocalAssignmentDeletion([id]);
             return {
                 success: true,
                 alreadyDeleted: true,
@@ -2118,6 +2155,7 @@ export const deleteAssignment = async (id: string): Promise<{
         throw err;
     }
     const data = await res.json().catch(() => ({}));
+    syncLocalAssignmentDeletion([id]);
     return {
         success: true,
         id,
@@ -2144,10 +2182,12 @@ export const bulkDeleteAssignments = async (ids: string[]): Promise<{
         });
         if (res.ok) {
             const data = await res.json();
+            const deletedIds = Array.isArray(data.deletedIds) ? data.deletedIds : [];
+            syncLocalAssignmentDeletion(deletedIds);
             return {
                 success: true,
                 deletedCount: typeof data.deletedCount === 'number' ? data.deletedCount : (data.deletedIds?.length ?? 0),
-                deletedIds: Array.isArray(data.deletedIds) ? data.deletedIds : [],
+                deletedIds,
                 failedIds: Array.isArray(data.failedIds) ? data.failedIds : [],
                 errors: Array.isArray(data.errors) ? data.errors : []
             };
@@ -2234,7 +2274,7 @@ export const getAssignments = async (role: string, targetId?: string): Promise<a
         if (!res.ok) throw new Error('Failed to fetch assignments');
         const json = await res.json();
         const data = json.data || [];
-        if (Array.isArray(data) && data.length > 0) {
+        if (Array.isArray(data)) {
             try { localStorage.setItem('elora_assignments', JSON.stringify(data)); } catch {}
         }
         return data;

@@ -227,9 +227,11 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const showAuthGate = !isDemo && shouldGateCopilotAccess({ isVerified, isGuest });
 
     // ── Core chat state ──
+    type CopilotState = 'IDLE' | 'SUBMITTING' | 'STREAMING' | 'COMPLETED' | 'ERROR' | 'CANCELLED';
     const [messages, setMessages] = useState<Message[]>([]);
     const [scaffoldingPrompt, setScaffoldingPrompt] = useState('');
-    const [isThinking, setIsThinking] = useState(false);
+    const [copilotState, setCopilotState] = useState<CopilotState>('IDLE');
+    const currentRequestIdRef = useRef<string | null>(null);
     const [tier, setTier] = useState<'pulse' | 'prism'>('pulse');
     const [activeCopilotUseCase, setActiveCopilotUseCase] = useState<UseCase>('teacher_chat');
     const [selectedClassId, setSelectedClassId] = useState<string | null>(isDemo ? 'demo-class-1' : initialPreferredClassId);
@@ -546,7 +548,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
         isNearBottomRef.current = true;
         setShowScrollButton(false);
-    }, [messages, isThinking, scaffoldingPrompt]);
+    }, [messages, copilotState, scaffoldingPrompt]);
 
     const scrollToBottom = () => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -748,7 +750,11 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
 
         setMessages((prev) => [...prev, newUserMsg]);
         setScaffoldingPrompt('');
-        setIsThinking(true);
+        
+        setCopilotState('SUBMITTING');
+        const newRequestId = Date.now().toString();
+        currentRequestIdRef.current = newRequestId;
+
         if (!isDemo && ensuredConversationId) {
             try {
                 const persisted = await dataService.appendTeacherConversationMessage(ensuredConversationId, {
@@ -873,10 +879,10 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 conversationId: ensuredConversationId ?? null,
                 history: messages,
                 onChunk: (chunkText: string) => {
-                    if (!isMountedRef.current) return;
+                    if (!isMountedRef.current || currentRequestIdRef.current !== newRequestId) return;
                     if (isFirstChunk) {
                         isFirstChunk = false;
-                        setIsThinking(false);
+                        setCopilotState('STREAMING');
                     }
                     pendingChunkText = chunkText;
                     if (rafRef.current === null) {
@@ -985,6 +991,9 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             }
         } catch (error: any) {
             if (error?.name === 'AbortError' || error?.name === 'CanceledError' || error?.message === 'Aborted' || error?.message?.includes('AbortError') || abortControllerRef.current?.signal.aborted) {
+                if (currentRequestIdRef.current === newRequestId) {
+                    setCopilotState('CANCELLED');
+                }
                 setMessages((prev) =>
                     prev.map((m) => {
                         if (m.id === streamingMessageId) {
@@ -1000,7 +1009,9 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 return;
             }
             console.error('API call failed:', error);
-            if (!isMountedRef.current) return;
+            if (!isMountedRef.current || currentRequestIdRef.current !== newRequestId) return;
+            
+            setCopilotState('ERROR');
             
             // Phase 2: THE RESTORATION CATCH
             if (typeof window !== 'undefined') {
@@ -1033,8 +1044,8 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 cancelAnimationFrame(rafRef.current);
                 rafRef.current = null;
             }
-            if (isMountedRef.current) {
-                setIsThinking(false);
+            if (isMountedRef.current && currentRequestIdRef.current === newRequestId) {
+                setCopilotState((prev) => (prev === 'SUBMITTING' || prev === 'STREAMING' ? 'COMPLETED' : prev));
             }
         }
     };
@@ -1147,7 +1158,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                                 />
                                             );
                                         })}
-                                        {isThinking && (
+                                        {copilotState === 'SUBMITTING' && (
                                             <CopilotThinkingBubble
                                                 themeColor="#14b8a6"
                                                 assistantName="Elora"
@@ -1189,7 +1200,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                         <CopilotInputBar
                                             initialValue={scaffoldingPrompt}
                                             onSend={handleSend}
-                                            isThinking={isThinking}
+                                            isThinking={copilotState === 'SUBMITTING' || copilotState === 'STREAMING'}
                                             themeColor="#14b8a6"
                                             placeholder="Ask about class progress, lesson ideas, or student support..."
                                             role="teacher"
@@ -1199,7 +1210,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                             containerClassName="rounded-[32px]"
                                             onStop={() => {
                                                 abortControllerRef.current?.abort();
-                                                setIsThinking(false);
+                                                setCopilotState('CANCELLED');
                                             }}
                                         />
                                     )}

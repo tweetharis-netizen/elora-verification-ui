@@ -395,10 +395,12 @@ semanticRouter.init().catch(err => console.error('Semantic Router init skipped:'
 import { initializeMemoryBridge } from './lib/mcpMemoryBridge.js';
 initializeMemoryBridge();
 
-app.listen(PORT, HOST, () => {
-    console.log(`[ELORA SERVER] Actively listening on http://${HOST}:${PORT}`);
+async function startServer() {
+    try {
+        console.log('[ELORA SERVER] Initializing database...');
+        await initDb();
+        console.log('[ELORA SERVER] Database schema is verified and ready.');
 
-    initDb().then(() => {
         // Seed initial demo notifications in non-production environments.
         if (process.env.NODE_ENV !== 'production') {
             const teacher = db.users.find(u => u.role === 'teacher');
@@ -419,7 +421,16 @@ app.listen(PORT, HOST, () => {
                 console.log(`[seed] Seeded notifications for student ${student.id}`);
             }
         }
-    }).catch(err => {
-        console.error('[DB] Failed to initialize database:', err);
-    });
-});
+
+        const server = app.listen(PORT, HOST, () => {
+            console.log(`[ELORA SERVER] Actively listening on http://${HOST}:${PORT}`);
+        });
+        return server;
+    } catch (err) {
+        console.error('[FATAL] Failed to initialize database. Server startup aborted:', err);
+        process.exit(1);
+    }
+}
+
+startServer();
+

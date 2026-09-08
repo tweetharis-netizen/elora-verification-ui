@@ -174,59 +174,81 @@ export const db = {
 
 export const executeTransaction = withTransaction;
 
-// Initialize Database Schema via versioned migrations
-(async () => {
+export const isPostgres = (): boolean => Boolean(sql);
+
+/**
+ * Executes an asynchronous function while holding a PostgreSQL session advisory lock.
+ * Guaranteed to execute lock and unlock on the same dedicated connection from the connection pool.
+ */
+export const withAdvisoryLock = async <T>(lockId: number, fn: () => Promise<T>): Promise<T> => {
+    if (!sql) {
+        return await fn();
+    }
+    const reserved = await sql.reserve();
+    try {
+        await reserved.unsafe(`SELECT pg_advisory_lock(${lockId})`);
+        try {
+            return await fn();
+        } finally {
+            await reserved.unsafe(`SELECT pg_advisory_unlock(${lockId})`).catch(() => {});
+        }
+    } finally {
+        reserved.release();
+    }
+};
+
+/**
+ * Authoritative database initialization procedure.
+ * Runs versioned migrations, applies post-migration sanitization and seeding,
+ * and notifies PostgREST schema reload.
+ * Throws on any error so caller can abort cleanly without false positive success logs.
+ */
+export const initializeDatabase = async (): Promise<void> => {
     if (!sql) {
         if (localSqlite) {
             console.log("[DB] Using local SQLite database (elora.db).");
-            try {
-                const { runMigrations } = await import('./db/migrator.js');
-                await runMigrations(db);
-                console.log("[DB] Local SQLite database migrations initialized successfully!");
-            } catch (errInit) {
-                console.error('[DB] Failed to run migrations on local SQLite:', errInit);
-            }
+            const { runMigrations } = await import('./db/migrator.js');
+            await runMigrations(db);
+            console.log("[DB] Local SQLite database migrations initialized successfully!");
         } else {
-            console.warn("[WARN] Skipping database schema initialization: Supabase connection not available.");
+            console.warn("[WARN] Skipping database schema initialization: database connection not available.");
         }
         return;
     }
-    try {
-        const { runMigrations } = await import('./db/migrator.js');
-        await runMigrations(db);
 
-        // Ensure access codes are sanitized for legacy demo classes
-        const badRows = await sql`SELECT id FROM classes WHERE access_code IS NULL OR trim(access_code) = ''`;
-        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-        const genCode = () => Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
-        for (const row of badRows) {
-            let code = genCode();
-            let exists = await sql`SELECT 1 FROM classes WHERE access_code = ${code}`;
-            while (exists.length > 0) {
-                code = genCode();
-                exists = await sql`SELECT 1 FROM classes WHERE access_code = ${code}`;
-            }
-            await sql`UPDATE classes SET access_code = ${code} WHERE id = ${row.id}`;
-        }
-        
-        // Seed dummy parent records and bypass user for assignments prototype
-        await sql`INSERT INTO users (id, name, email, role, is_verified) VALUES ('demo-teacher-id', 'Demo Teacher', 'demo-teacher@demo.com', 'teacher', true) ON CONFLICT (id) DO NOTHING`;
-        await sql`INSERT INTO classes (id, name, subject, teacher_id, join_code, access_code) VALUES ('General Class', 'General Class', 'General', 'demo-teacher-id', 'DEMO-JOIN-CODE', 'DEMO-ACCESS-CODE') ON CONFLICT (id) DO NOTHING`;
-        try {
-            await sql`INSERT INTO users (id, email, role, full_name) VALUES ('00000000-0000-0000-0000-000000000000', 'bypass@elora.dev', 'teacher', 'Founder Bypass') ON CONFLICT (id) DO NOTHING`;
-        } catch (e) {
-            await sql`INSERT INTO users (id, name, email, role, is_verified) VALUES ('00000000-0000-0000-0000-000000000000', 'Founder Bypass', 'bypass@elora.dev', 'teacher', true) ON CONFLICT (id) DO NOTHING`;
-        }
+    const { runMigrations } = await import('./db/migrator.js');
+    await runMigrations(db);
 
-        try {
-          await sql`NOTIFY pgrst, 'reload schema';`;
-          console.log("Notified PostgREST schema reload.");
-        } catch (e) {
-          console.warn("[WARN] PostgREST schema reload notification failed:", e);
+    // Ensure access codes are sanitized for legacy demo classes
+    const badRows = await sql`SELECT id FROM classes WHERE access_code IS NULL OR trim(access_code) = ''`;
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    const genCode = () => Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+    for (const row of badRows) {
+        let code = genCode();
+        let exists = await sql`SELECT 1 FROM classes WHERE access_code = ${code}`;
+        while (exists.length > 0) {
+            code = genCode();
+            exists = await sql`SELECT 1 FROM classes WHERE access_code = ${code}`;
         }
-
-        console.log("Database initialized successfully!");
-    } catch (e) {
-        console.error("Failed to initialize database:", e);
+        await sql`UPDATE classes SET access_code = ${code} WHERE id = ${row.id}`;
     }
-})();
+    
+    // Seed dummy parent records and bypass user for assignments prototype
+    await sql`INSERT INTO users (id, name, email, role, is_verified) VALUES ('demo-teacher-id', 'Demo Teacher', 'demo-teacher@demo.com', 'teacher', true) ON CONFLICT (id) DO NOTHING`;
+    await sql`INSERT INTO classes (id, name, subject, teacher_id, join_code, access_code) VALUES ('General Class', 'General Class', 'General', 'demo-teacher-id', 'DEMO-JOIN-CODE', 'DEMO-ACCESS-CODE') ON CONFLICT (id) DO NOTHING`;
+    try {
+        await sql`INSERT INTO users (id, email, role, full_name) VALUES ('00000000-0000-0000-0000-000000000000', 'bypass@elora.dev', 'teacher', 'Founder Bypass') ON CONFLICT (id) DO NOTHING`;
+    } catch (e) {
+        await sql`INSERT INTO users (id, name, email, role, is_verified) VALUES ('00000000-0000-0000-0000-000000000000', 'Founder Bypass', 'bypass@elora.dev', 'teacher', true) ON CONFLICT (id) DO NOTHING`;
+    }
+
+    try {
+        await sql`NOTIFY pgrst, 'reload schema';`;
+        console.log("Notified PostgREST schema reload.");
+    } catch (e) {
+        console.warn("[WARN] PostgREST schema reload notification failed:", e);
+    }
+
+    console.log("Database initialized successfully!");
+};
+

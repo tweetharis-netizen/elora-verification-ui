@@ -34,7 +34,7 @@ export const ErrorRemediationModal: React.FC<ErrorRemediationModalProps> = ({
               <Sparkles className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-white tracking-tight">Active Concept Repair</h2>
+              <h2 className="text-lg font-semibold text-white tracking-tight">Review & Mastery</h2>
               <p className="text-xs text-slate-400">Transform your assignment mistakes into spaced repetition mastery.</p>
             </div>
           </div>

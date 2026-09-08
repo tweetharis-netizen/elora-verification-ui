@@ -102,6 +102,12 @@ ASSIGNMENT-LEVEL:
   "change the subject" → UPDATE_ASSIGNMENT_METADATA changes.subject
   "change learning objectives" → UPDATE_ASSIGNMENT_METADATA changes.learningObjectives
 
+CONCEPT & MASTERY:
+  "focus on [concept]" / "target [concept]" → align question stem, options, and distractors with that concept
+  "improve weak area" / "cover missing concept" → update existing questions or ADD_QUESTION targeting under-represented concepts
+  "fix the misconception" → update distractors and reasoning to diagnose and address the misconception
+  "remedy the error" → update question to test the prerequisite or core understanding
+
 MASS OPERATIONS:
   "make ALL the questions harder" → multiple UPDATE_QUESTION actions, one per question
   "add explanations to EVERY question" → multiple UPDATE_QUESTION actions for all questions missing them

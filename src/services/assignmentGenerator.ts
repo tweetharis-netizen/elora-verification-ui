@@ -17,6 +17,10 @@ export interface GeneratedQuestion {
   difficulty?: 'easy' | 'medium' | 'hard' | string;
   learningObjective?: string;
   learningObjectives?: string[];
+  concept?: string;
+  targetConcept?: string;
+  misconception?: string;
+  misconceptions?: string[];
 }
 
 export function getTopicAwareFallbackQuestions(topic: string, count: number = 4): GeneratedQuestion[] {

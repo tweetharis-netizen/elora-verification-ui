@@ -47,7 +47,9 @@ import type { CanonicalAssignmentRecord } from '../types/assignmentTypes';
 export interface RunAssignmentFeedbackInput {
   message: string;
   context: AssignmentCopilotContext;
-  analysisType: 'review' | 'find_weak' | 'check_coverage' | 'general' | 'repetition' | 'prioritize' | 'compare';
+  analysisType: 'review' | 'find_weak' | 'check_coverage' | 'general' | 'repetition' | 'prioritize' | 'compare' | 'concept_alignment';
+  /** Optional queried concept for alignment checks */
+  concept?: string;
   /** Snapshot of the current assignment state for building proposals */
   currentSnapshot: CanonicalAssignmentRecord;
   targetQuestionIds?: string[];
@@ -267,6 +269,83 @@ function buildCompareNarrative(q1Id: string, q2Id: string, context: AssignmentCo
   return lines.join('\n');
 }
 
+function buildConceptAlignmentNarrative(
+  context: AssignmentCopilotContext,
+  targetQuestionId?: string,
+  queriedConcept?: string
+): string {
+  const lines: string[] = [];
+
+  if (targetQuestionId) {
+    const qIndex = context.questions.findIndex(q => q.id === targetQuestionId);
+    const q = context.questions[qIndex];
+    const qNum = qIndex >= 0 ? qIndex + 1 : 1;
+
+    if (!q) return 'Could not find the specified question to analyze concept alignment.';
+
+    const qConcept = (q as any).concept || (q as any).targetConcept;
+    lines.push(`**Concept Alignment: Question ${qNum} (Q${qNum})**`);
+    lines.push('');
+
+    if (queriedConcept) {
+      const isMatch = qConcept
+        ? qConcept.toLowerCase().includes(queriedConcept.toLowerCase()) || queriedConcept.toLowerCase().includes(qConcept.toLowerCase())
+        : (q.questionText || (q as any).question || '').toLowerCase().includes(queriedConcept.toLowerCase());
+
+      if (isMatch) {
+        lines.push(`✅ **Yes.** Question ${qNum} (Q${qNum}) directly targets **${qConcept || queriedConcept}**.`);
+      } else {
+        lines.push(`⚠️ Question ${qNum} (Q${qNum}) is primarily focused on **${qConcept || 'general curriculum skills'}** rather than "${queriedConcept}".`);
+      }
+    } else if (qConcept) {
+      lines.push(`Question ${qNum} (Q${qNum}) specifically assesses **${qConcept}**.`);
+    } else {
+      lines.push(`Question ${qNum} (Q${qNum}) tests foundational skills, but does not carry an explicit fine-grained concept tag.`);
+    }
+
+    if ((q as any).misconception) {
+      lines.push(`• **Diagnostic target:** Addresses the misconception: *"${(q as any).misconception}"*.`);
+    }
+
+    return lines.join('\n');
+  }
+
+  // Assignment-wide alignment
+  lines.push('**Assignment Concept Alignment**');
+  lines.push('');
+
+  const coverage = context.conceptCoverage;
+  if (coverage && coverage.covered.length > 0) {
+    lines.push(`• **Covered Concepts:** ${coverage.covered.join(', ')}`);
+    if (coverage.weakOrMissing.length > 0) {
+      lines.push(`• **Missing or Under-represented:** ${coverage.weakOrMissing.join(', ')}`);
+    }
+  } else if (context.targetConcepts && context.targetConcepts.length > 0) {
+    lines.push(`• **Target Concepts:** ${context.targetConcepts.join(', ')}`);
+  } else {
+    lines.push('• Concepts are distributed across the assignment questions based on subject objectives.');
+  }
+
+  if (queriedConcept) {
+    const matchingQs = context.questions
+      .map((q, i) => ({ q, num: i + 1 }))
+      .filter(({ q }) => {
+        const c = ((q as any).concept || (q as any).targetConcept || '').toLowerCase();
+        const text = (q.questionText || (q as any).question || '').toLowerCase();
+        return c.includes(queriedConcept.toLowerCase()) || text.includes(queriedConcept.toLowerCase());
+      });
+
+    lines.push('');
+    if (matchingQs.length > 0) {
+      lines.push(`✅ Found ${matchingQs.length} question(s) aligned with "${queriedConcept}": ${matchingQs.map(m => `Q${m.num}`).join(', ')}.`);
+    } else {
+      lines.push(`⚠️ None of the current questions explicitly assess "${queriedConcept}". You may want to add a question targeting it.`);
+    }
+  }
+
+  return lines.join('\n');
+}
+
 function buildFallbackNarrative(report: AssignmentIntelligenceReport, review?: StructuredReviewResult): string {
   if (review) {
     return buildSmartReviewNarrative(review);
@@ -363,6 +442,29 @@ export async function runAssignmentFeedback(
     return {
       narrativeMessage: buildPrioritizeNarrative(reviewResult),
       suggestedChips: reviewResult.highestPriorityIssue ? ['Fix it', 'Fix everything'] : ['Review whole assignment'],
+      reviewResult,
+    };
+  }
+
+  // 4b. Check for concept alignment query
+  if (analysisType === 'concept_alignment') {
+    let targetQId = targetQuestionIds?.[0];
+    if (!targetQId && message) {
+      const match = message.match(/\b(?:q|question)\s*(\d+)\b/i);
+      if (match) {
+        const qNum = parseInt(match[1], 10);
+        if (qNum >= 1 && qNum <= context.questions.length) {
+          targetQId = context.questions[qNum - 1].id;
+        }
+      }
+    }
+    const narrativeMessage = buildConceptAlignmentNarrative(context, targetQId, input.concept);
+    const suggestedChips = targetQId
+      ? [`Make Q${context.questions.findIndex(q => q.id === targetQId) + 1} harder`, 'Add a question for the missing concept', 'Review whole assignment']
+      : ['Add a question for the missing concept', 'Improve weak area', 'Review whole assignment'];
+    return {
+      narrativeMessage,
+      suggestedChips,
       reviewResult,
     };
   }

@@ -139,6 +139,33 @@ export interface AssignmentCopilotContext {
     /** How many questions a student has already answered (optional, only for student-visible context) */
     answeredCount?: number;
   };
+
+  // ── Concept Awareness & Pedagogical Context Fields ─────────────────────────
+
+  /** Target concepts associated with this assignment or its questions/objectives */
+  targetConcepts?: string[];
+  /** Question-to-concept mapping / annotations (question ID or label -> concept names) */
+  conceptMapping?: Record<string, string[]>;
+  /** Concept coverage summary: covered concepts vs weak/missing concepts */
+  conceptCoverage?: {
+    covered: string[];
+    weakOrMissing: string[];
+  };
+  /** Known misconceptions targeted or identified in this topic/assignment */
+  misconceptions?: string[];
+  /** Compact findings from the review engine relevant to concept and quality */
+  relevantFindings?: Array<{
+    title: string;
+    affectedQuestionLabels?: string[];
+    category?: string;
+  }>;
+  /** Recent concept-related repairs or improvements made in this session */
+  recentRepairs?: string[];
+  /** Authorized aggregate student learning signals (teacher-only: e.g. class alert concepts, struggle topics) */
+  studentSignals?: {
+    classAlertConcepts?: string[];
+    repeatedStruggles?: string[];
+  };
 }
 
 /** In-memory proposal presented to teacher for review and approval */
@@ -261,9 +288,11 @@ export type NluIntentResolution =
       /** Teacher wants to review / analyse the assignment (not edit). */
       status: 'analysis';
       /** Specific type of analysis requested. */
-      analysisType: 'review' | 'find_weak' | 'check_coverage' | 'general' | 'repetition' | 'prioritize' | 'compare';
+      analysisType: 'review' | 'find_weak' | 'check_coverage' | 'general' | 'repetition' | 'prioritize' | 'compare' | 'concept_alignment';
       /** Optional: specific questions being analyzed */
       targetQuestionIds?: string[];
+      /** Optional: specific concept being queried or analyzed */
+      concept?: string;
       /** Optional: pedagogical explanation or description of the analysis */
       explanation?: string;
     }

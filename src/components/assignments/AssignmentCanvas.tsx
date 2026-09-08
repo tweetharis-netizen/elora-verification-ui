@@ -744,6 +744,23 @@ ${buildStudioCopilotSystemPrompt({
             // Gamified mode still uses the legacy archetype-driven pipeline for artifact generation.
             // Standard / questions / hybrid modes go through the new NLU router.
             if (assignmentMode !== 'gamified') {
+                const activeQuestion = activeQuestionId
+                    ? questions.find(q => q.id === activeQuestionId)
+                    : (activeQuestionIndex >= 0 && activeQuestionIndex < questions.length ? questions[activeQuestionIndex] : undefined);
+                const activeQuestionPosition = activeQuestion
+                    ? questions.findIndex(q => q.id === activeQuestion.id) + 1
+                    : null;
+
+                const selectedQuestionOpt = activeQuestion ? {
+                    id: activeQuestion.id,
+                    position: activeQuestionPosition || 1,
+                    text: activeQuestion.question || (activeQuestion as any).questionText || '',
+                    type: activeQuestion.type,
+                    concept: (activeQuestion as any).concept || (activeQuestion as any).targetConcept,
+                } : undefined;
+
+                const recentRepairsOpt = undoHistory.slice(-2).map(h => h.summary);
+
                 const assignmentContext = buildAssignmentCopilotContext({
                     title,
                     description,
@@ -751,11 +768,11 @@ ${buildStudioCopilotSystemPrompt({
                     subject: className,
                     level: assignmentTargetClass,
                     assignmentMode: assignmentMode as any,
+                }, {
+                    selectedQuestion: selectedQuestionOpt,
+                    reviewResult: quickReview || undefined,
+                    recentRepairs: recentRepairsOpt,
                 });
-
-                const activeQuestionPosition = activeQuestionId
-                    ? questions.findIndex(q => q.id === activeQuestionId) + 1
-                    : null;
 
                 // Step 1: NLU intent resolution (fast LLM call)
                 const nluResolution = await resolveNluIntent({
@@ -860,6 +877,7 @@ ${buildStudioCopilotSystemPrompt({
                         message: userMsg,
                         context: assignmentContext,
                         analysisType: nluResolution.analysisType,
+                        concept: (nluResolution as any).concept,
                         targetQuestionIds: nluResolution.targetQuestionIds,
                         conversationMemory: conversationMemoryRef.current,
                         currentSnapshot: currentSnapshot as any,
@@ -920,7 +938,11 @@ ${buildStudioCopilotSystemPrompt({
                         subject: className,
                         level: assignmentTargetClass,
                         assignmentMode: assignmentMode as any,
-                    } as any, nluResolution);
+                    } as any, nluResolution, {
+                        selectedQuestion: selectedQuestionOpt,
+                        reviewResult: quickReview || undefined,
+                        recentRepairs: recentRepairsOpt,
+                    });
 
                     const genResult = await generateAssignmentActions({
                         message: userMsg,

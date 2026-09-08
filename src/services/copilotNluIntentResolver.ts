@@ -316,8 +316,16 @@ export function resolveGoal(
     };
   }
 
-  // 7. Pronouns ("it", "that", "those") referencing previous action or active question
-  if (/\b(it|that|those|this\s+question)\b/i.test(text)) {
+  // 7. Pronouns ("it", "that", "those", "this") referencing previous action or active question
+  if (/\b(it|that|those|this\s+question|this)\b/i.test(text)) {
+    if (context?.selectedQuestion) {
+      return {
+        requestType,
+        scope: 'QUESTION',
+        targetQuestionIds: [context.selectedQuestion.id],
+        referenceType: 'PRONOUN',
+      };
+    }
     if (activeQuestionPosition && activeQuestionPosition > 0 && activeQuestionPosition <= questions.length) {
       return {
         requestType,
@@ -557,6 +565,27 @@ export function deterministicPreScreen(
     }
   }
 
+  // 6c-1d. Concept alignment query ("Is this actually testing proportional reasoning?", "Does this test X?", "Does Q3 test X?")
+  const conceptAlignMatch = text.match(/\b(?:is\s+(?:this|it|q\d+|question\s*\d+)?\s*actually\s+testing|does\s+(?:this|it|q\d+|question\s*\d+)\s+test|are\s+we\s+testing|what\s+concepts?\s+does\s+(?:this|it|q\d+|question\s*\d+)\s+test)\s*([a-z0-9\s_-]+)?\b/i);
+  if (conceptAlignMatch) {
+    const rawConcept = (conceptAlignMatch[1] || '').trim().replace(/[?.!]+$/, '');
+    const qMatch = text.match(/(?:question\s*|q\s*)(\d+)/i);
+    let targetQuestionIds: string[] | undefined;
+    if (qMatch) {
+      const resolved = resolveQuestionReference(qMatch[1], context.questions);
+      if (resolved) targetQuestionIds = [resolved.questionId];
+    } else if (context.selectedQuestion) {
+      targetQuestionIds = [context.selectedQuestion.id];
+    }
+    return {
+      status: 'analysis',
+      analysisType: 'concept_alignment',
+      targetQuestionIds,
+      concept: rawConcept || undefined,
+      explanation: rawConcept ? `Analyzing alignment for concept: "${rawConcept}"` : 'Analyzing concept alignment for this assignment',
+    };
+  }
+
   // 6d. Multi-turn: "Fix the second issue" / "Fix issue 2" / "Fix the 2nd one"
   const fixIssueMatch = text.match(/^(?:fix|address|resolve|improve)\s+(?:the\s+)?(?:issue|finding|problem|area)?\s*#?\s*(first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|\d+)(?:st|nd|rd|th)?(?:\s+(?:issue|problem|finding|area))?\s*\.?$/i);
   if (fixIssueMatch) {
@@ -606,22 +635,74 @@ export function deterministicPreScreen(
     };
   }
 
-  // 6f. "Make the weak questions better" / "Improve the weak questions"
-  if (/\b(?:make\s+the\s+weak\s+questions?\s+better|improve\s+(?:the\s+)?weak\s+questions?)\b/i.test(text)) {
+  // 6f. "Make the weak questions better" / "Improve the weak questions" / "Improve weak area"
+  if (
+    /\b(?:make\s+the\s+weak\s+questions?\s+better|improve\s+(?:the\s+)?weak\s+(?:questions?|areas?|concepts?)|fix\s+(?:the\s+)?weak\s+(?:areas?|questions?|concepts?)|address\s+(?:the\s+)?weak\s+(?:areas?|questions?|concepts?))\b/i.test(text)
+  ) {
     const review = reviewAssignment(context);
     const weakQIds = Array.from(new Set(
       review.issues
         .filter(i => i.severity === 'warning' || i.severity === 'suggestion')
         .flatMap(i => i.affectedQuestionIds)
     ));
+    const missingConcept = context.conceptCoverage?.weakOrMissing?.[0];
+    const interpretation = weakQIds.length > 0
+      ? 'Improve weak questions identified in assignment review'
+      : missingConcept
+        ? `Improve coverage for weak concept: "${missingConcept}"`
+        : 'Improve assignment weak areas';
     return {
       status: 'edit',
       confidence: 'high',
-      interpretation: 'Improve weak questions identified in assignment review',
+      interpretation,
       goal: {
         requestType: 'CHANGE',
         scope: weakQIds.length > 0 ? 'QUESTION' : 'ASSIGNMENT',
         targetQuestionIds: weakQIds.length > 0 ? weakQIds : null,
+        referenceType: 'EXPLICIT',
+      },
+    };
+  }
+
+  // 6f-2. "Add a question for the missing concept" / "Cover the missing concept"
+  const missingConceptMatch = text.match(/\b(?:add\s+(?:a\s+)?question\s+(?:for|about|covering)\s+(?:the\s+)?missing\s+concept|cover\s+(?:the\s+)?missing\s+concept)\b/i);
+  if (missingConceptMatch) {
+    const missing = context.conceptCoverage?.weakOrMissing?.[0] || 'core concepts';
+    return {
+      status: 'edit',
+      confidence: 'high',
+      interpretation: `Add a question covering the missing concept: "${missing}"`,
+      goal: {
+        requestType: 'CHANGE',
+        scope: 'ASSIGNMENT',
+        targetQuestionIds: null,
+        referenceType: 'EXPLICIT',
+      },
+    };
+  }
+
+  // 6f-3. "Fix the misconception" / "Fix misconception"
+  const fixMisconceptionMatch = text.match(/\b(?:fix|address|target)\s+(?:the\s+)?misconception(?:\s+(?:in|for|on)\s+(?:question\s+|q|#)?\s*(\d+))?\b/i);
+  if (fixMisconceptionMatch) {
+    const qNumStr = fixMisconceptionMatch[1];
+    let targetQuestionIds: string[] | null = null;
+    if (qNumStr) {
+      const resolved = resolveQuestionReference(qNumStr, context.questions);
+      if (resolved) targetQuestionIds = [resolved.questionId];
+    } else if (context.selectedQuestion) {
+      targetQuestionIds = [context.selectedQuestion.id];
+    } else if (context.questions.length > 0) {
+      const qWithM = context.questions.find(q => q.misconception || (Array.isArray(q.misconceptions) && q.misconceptions.length > 0));
+      if (qWithM) targetQuestionIds = [qWithM.id];
+    }
+    return {
+      status: 'edit',
+      confidence: 'high',
+      interpretation: targetQuestionIds ? `Fix targeted misconception on question` : 'Fix targeted misconception across the assignment',
+      goal: {
+        requestType: 'CHANGE',
+        scope: targetQuestionIds ? 'QUESTION' : 'ASSIGNMENT',
+        targetQuestionIds,
         referenceType: 'EXPLICIT',
       },
     };
@@ -765,7 +846,7 @@ export function deterministicPreScreen(
 
   // 10. Direct, unambiguous edit commands
   if (
-    /\b(make|turn|convert|change|rewrite|simplify|rephrase)\s+(?:q\d+|question\s+\d+|the\s+last\s+(?:two|\d+)\s+questions?)\s+(?:easier|harder|more\s+challenging|multiple\s+choice|open\s+ended)\b/i.test(text) ||
+    /\b(make|turn|convert|change|rewrite|simplify|rephrase)\s+(?:q\d+|question\s+\d+|the\s+last\s+(?:two|\d+)\s+questions?|this|it)\s+(?:easier|harder|more\s+challenging|multiple\s+choice|open\s+ended)\b/i.test(text) ||
     /\b(add|fix|change)\s+(?:an?|the)?\s*answer\s+(?:to|for|on)\s+(?:q\d+|question\s+\d+)\b/i.test(text) ||
     /\badd\s+(?:two|\d+|a|some)\s+questions?\s+(?:about|on|covering)\b/i.test(text) ||
     /\b(make\s+(?:all\s+)?questions?\s+(?:harder|easier)|add\s+explanations?\s+to\s+(?:all|every)\s+question)\b/i.test(text)

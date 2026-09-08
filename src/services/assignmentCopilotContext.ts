@@ -37,6 +37,10 @@ export interface BuildAssignmentCopilotContextOptions {
    */
   selectedQuestionPosition?: number | null;
   /**
+   * Explicit selected question object (id, position, text).
+   */
+  selectedQuestion?: AssignmentCopilotContext['selectedQuestion'];
+  /**
    * The teacher's most recent message in this Copilot session.
    * Used to populate `recentCopilotContext.lastUserMessage`.
    */
@@ -46,6 +50,25 @@ export interface BuildAssignmentCopilotContextOptions {
    * Used to populate `recentCopilotContext.lastCopilotSummary`.
    */
   lastCopilotSummary?: string | null;
+  /** Additional review findings to extract compact findings from */
+  reviewResult?: {
+    issues?: Array<{
+      id?: string;
+      title: string;
+      severity?: string;
+      affectedQuestionLabels?: string[];
+      category?: string;
+    }>;
+  } | null;
+  /** Recent repair summaries from conversation memory or previous turns */
+  recentRepairs?: string[] | null;
+  /** Current viewer role ('teacher' | 'student'). Defaults to 'teacher' */
+  role?: 'teacher' | 'student';
+  /** Student signals if teacher-authorized */
+  studentSignals?: {
+    classAlertConcepts?: string[];
+    repeatedStruggles?: string[];
+  } | null;
 }
 
 /**
@@ -83,6 +106,13 @@ export function buildAssignmentCopilotContext(
     rubric: q?.rubric || undefined,
     hint: q?.hint || undefined,
     reasoning: q?.reasoning || undefined,
+    difficulty: q?.difficulty || undefined,
+    concept: q?.concept || q?.targetConcept || undefined,
+    targetConcept: q?.targetConcept || q?.concept || undefined,
+    learningObjective: q?.learningObjective || (Array.isArray(q?.learningObjectives) && q.learningObjectives[0]) || undefined,
+    learningObjectives: Array.isArray(q?.learningObjectives) ? q.learningObjectives.map(String) : (q?.learningObjective ? [String(q.learningObjective)] : undefined),
+    misconception: q?.misconception || (Array.isArray(q?.misconceptions) && q.misconceptions[0]) || undefined,
+    misconceptions: Array.isArray(q?.misconceptions) ? q.misconceptions.map(String) : (q?.misconception ? [String(q.misconception)] : undefined),
   }));
 
   const asgn = assignment as any;
@@ -137,12 +167,121 @@ export function buildAssignmentCopilotContext(
   const rewardXp = typeof asgn.rewardXp === 'number' ? asgn.rewardXp : typeof asgn.reward_xp === 'number' ? asgn.reward_xp : undefined;
   const rewardBadge = asgn.rewardBadge ? String(asgn.rewardBadge) : asgn.reward_badge ? String(asgn.reward_badge) : undefined;
 
+  // ── Concept Context & Pedagogical Intelligence ───────────────────────────
+  // Target concepts: collect from assignment record or question-level annotations (do NOT invent if missing)
+  const collectedConcepts: string[] = [];
+  if (Array.isArray(asgn.targetConcepts)) {
+    collectedConcepts.push(...asgn.targetConcepts.map(String).map((s: string) => s.trim()).filter(Boolean));
+  } else if (Array.isArray(asgn.concepts)) {
+    collectedConcepts.push(...asgn.concepts.map(String).map((s: string) => s.trim()).filter(Boolean));
+  } else if (typeof asgn.targetConcepts === 'string' && asgn.targetConcepts.trim()) {
+    collectedConcepts.push(asgn.targetConcepts.trim());
+  } else if (typeof asgn.concept === 'string' && asgn.concept.trim()) {
+    collectedConcepts.push(asgn.concept.trim());
+  }
+
+  clonedQuestions.forEach((q) => {
+    const qConcept = q.concept || q.targetConcept;
+    if (qConcept && !collectedConcepts.some((c) => c.toLowerCase() === qConcept.toLowerCase())) {
+      collectedConcepts.push(qConcept.trim());
+    }
+    if (q.targetConcept && !collectedConcepts.some((c) => c.toLowerCase() === q.targetConcept!.toLowerCase())) {
+      collectedConcepts.push(q.targetConcept.trim());
+    }
+  });
+
+  const targetConcepts = collectedConcepts.length > 0 ? collectedConcepts : undefined;
+
+  // Question-to-concept mapping
+  let conceptMapping: Record<string, string[]> | undefined;
+  clonedQuestions.forEach((q, idx) => {
+    const qLabel = `Q${idx + 1}`;
+    const qConcepts: string[] = [];
+    if (q.concept) qConcepts.push(q.concept);
+    if (q.targetConcept && !qConcepts.includes(q.targetConcept)) qConcepts.push(q.targetConcept);
+    if (qConcepts.length > 0) {
+      if (!conceptMapping) conceptMapping = {};
+      conceptMapping[q.id || qLabel] = qConcepts;
+    }
+  });
+
+  // Concept coverage: check which target concepts are covered vs weak/missing
+  let conceptCoverage: AssignmentCopilotContext['conceptCoverage'] | undefined = asgn.conceptCoverage || undefined;
+  if (!conceptCoverage && targetConcepts && targetConcepts.length > 0) {
+    const coveredSet = new Set<string>();
+    clonedQuestions.forEach((q) => {
+      const qText = `${q.questionText} ${q.concept || ''} ${q.rubricCriteria || ''} ${q.reasoning || ''}`.toLowerCase();
+      targetConcepts.forEach((c) => {
+        if (qText.includes(c.toLowerCase())) {
+          coveredSet.add(c);
+        }
+      });
+    });
+    const covered = Array.from(coveredSet);
+    const weakOrMissing = targetConcepts.filter((c) => !coveredSet.has(c));
+    conceptCoverage = { covered, weakOrMissing };
+  }
+
+  // Misconceptions
+  const collectedMisconceptions: string[] = [];
+  if (Array.isArray(asgn.misconceptions)) {
+    collectedMisconceptions.push(...asgn.misconceptions.map(String).filter(Boolean));
+  }
+  clonedQuestions.forEach((q) => {
+    if (q.misconception && !collectedMisconceptions.includes(q.misconception)) {
+      collectedMisconceptions.push(q.misconception);
+    }
+    if (Array.isArray(q.misconceptions)) {
+      q.misconceptions.forEach((m) => {
+        if (m && !collectedMisconceptions.includes(m)) collectedMisconceptions.push(m);
+      });
+    }
+  });
+  const misconceptions = collectedMisconceptions.length > 0 ? collectedMisconceptions : undefined;
+
+  // Compact relevant findings from reviewResult or passed context
+  let relevantFindings: AssignmentCopilotContext['relevantFindings'] | undefined = asgn.relevantFindings || undefined;
+  if (options?.reviewResult?.issues && Array.isArray(options.reviewResult.issues)) {
+    const findings = options.reviewResult.issues
+      .filter((i) => i.severity === 'warning' || i.severity === 'suggestion')
+      .slice(0, 3)
+      .map((i) => ({
+        title: i.title,
+        affectedQuestionLabels: i.affectedQuestionLabels,
+        category: i.category,
+      }));
+    if (findings.length > 0) {
+      relevantFindings = findings;
+    }
+  }
+
+  // Recent repairs
+  let recentRepairs: string[] | undefined = asgn.recentRepairs || undefined;
+  if (options?.recentRepairs && Array.isArray(options.recentRepairs) && options.recentRepairs.length > 0) {
+    recentRepairs = options.recentRepairs.slice(-3);
+  } else if (options?.lastCopilotSummary) {
+    recentRepairs = [options.lastCopilotSummary];
+  }
+
+  // Student signals: ONLY include if role !== 'student' (Requirement 8: Student Data Safety)
+  let studentSignals: AssignmentCopilotContext['studentSignals'] | undefined;
+  if (options?.role !== 'student' && options?.studentSignals) {
+    studentSignals = {
+      classAlertConcepts: Array.isArray(options.studentSignals.classAlertConcepts)
+        ? options.studentSignals.classAlertConcepts.map(String).slice(0, 5)
+        : undefined,
+      repeatedStruggles: Array.isArray(options.studentSignals.repeatedStruggles)
+        ? options.studentSignals.repeatedStruggles.map(String).slice(0, 5)
+        : undefined,
+    };
+  }
+
   // ── V2.3: Populate Smart Context fields from options ─────────────────────
 
-  // selectedQuestion: derive from the 1-based position if provided
-  let selectedQuestion: AssignmentCopilotContext['selectedQuestion'] | undefined;
+  // selectedQuestion: derive from options or 1-based position if provided
+  let selectedQuestion: AssignmentCopilotContext['selectedQuestion'] | undefined = options?.selectedQuestion;
   const selPos = options?.selectedQuestionPosition;
-  if (selPos != null && selPos > 0 && selPos <= clonedQuestions.length) {
+  if (!selectedQuestion && selPos != null && selPos > 0 && selPos <= clonedQuestions.length) {
     const selQ = clonedQuestions[selPos - 1];
     selectedQuestion = {
       id: selQ.id,
@@ -189,6 +328,14 @@ export function buildAssignmentCopilotContext(
     selectedQuestion,
     recentCopilotContext,
     assignmentProgress,
+    // Concept & Pedagogical Context fields
+    targetConcepts,
+    conceptMapping,
+    conceptCoverage,
+    misconceptions,
+    relevantFindings,
+    recentRepairs,
+    studentSignals,
   };
 }
 
@@ -196,8 +343,7 @@ export function buildAssignmentCopilotContext(
  * Serializes an AssignmentCopilotContext into a compact, human-readable prompt string for LLMs.
  * Avoids verbose raw JSON and highlights question IDs and structures clearly.
  *
- * V2.3: Emits optional ACTIVE QUESTION and RECENT CONTEXT sections when the
- * corresponding smart-context fields are populated.
+ * Emits compact Concepts, Objectives, Relevant findings, Recent repair, and Active Question sections.
  */
 export function serializeAssignmentCopilotContext(context: AssignmentCopilotContext): string {
   const lines: string[] = [];
@@ -210,12 +356,49 @@ export function serializeAssignmentCopilotContext(context: AssignmentCopilotCont
   if (context.level) lines.push(`Level / Grade: ${context.level}`);
   if (context.assignmentMode) lines.push(`Mode: ${context.assignmentMode}`);
   if (context.topic) lines.push(`Topic: ${context.topic}`);
-  if (context.learningObjectives && context.learningObjectives.length > 0) {
-    lines.push(`Learning Objectives: ${context.learningObjectives.join(' | ')}`);
-  }
   lines.push(`Total Questions: ${context.questions.length}`);
   if (context.estimatedDurationMinutes) {
     lines.push(`Estimated Duration: ~${context.estimatedDurationMinutes} minutes`);
+  }
+
+  // ── Compact Pedagogical & Concept Summary ─────────────────────────────────
+  if (context.targetConcepts && context.targetConcepts.length > 0) {
+    lines.push('\nConcepts:');
+    context.targetConcepts.forEach((c) => lines.push(`- ${c}`));
+  }
+
+  if (context.learningObjectives && context.learningObjectives.length > 0) {
+    lines.push('\nLearning Objectives:');
+    context.learningObjectives.forEach((o) => lines.push(`- ${o}`));
+  }
+
+  if (context.relevantFindings && context.relevantFindings.length > 0) {
+    lines.push('\nRelevant findings:');
+    context.relevantFindings.forEach((f) => {
+      const labels = f.affectedQuestionLabels && f.affectedQuestionLabels.length > 0
+        ? `${f.affectedQuestionLabels.join('/')} `
+        : '';
+      lines.push(`- ${labels}${f.title}`);
+    });
+  }
+
+  if (context.recentRepairs && context.recentRepairs.length > 0) {
+    lines.push('\nRecent repair:');
+    context.recentRepairs.forEach((r) => lines.push(`- ${r}`));
+  }
+
+  if (context.conceptCoverage && context.conceptCoverage.weakOrMissing.length > 0) {
+    lines.push('\nWeak or missing concept coverage:');
+    context.conceptCoverage.weakOrMissing.forEach((c) => lines.push(`- ${c}`));
+  }
+
+  if (context.misconceptions && context.misconceptions.length > 0) {
+    lines.push('\nTargeted misconceptions:');
+    context.misconceptions.forEach((m) => lines.push(`- ${m}`));
+  }
+
+  if (context.studentSignals?.classAlertConcepts && context.studentSignals.classAlertConcepts.length > 0) {
+    lines.push(`\nClass Concept Alert (Teacher only): ${context.studentSignals.classAlertConcepts.join(', ')}`);
   }
 
   if (context.difficultyDistribution && context.questions.length > 0) {
@@ -285,6 +468,16 @@ export function serializeAssignmentCopilotContext(context: AssignmentCopilotCont
       lines.push(`Type: ${q.type || 'multiple_choice'}`);
       lines.push(`Question: ${q.questionText}`);
 
+      if (q.concept || q.targetConcept) {
+        lines.push(`Concept: ${q.concept || q.targetConcept}`);
+      }
+      if (q.learningObjective) {
+        lines.push(`Learning Objective: ${q.learningObjective}`);
+      }
+      if (q.misconception) {
+        lines.push(`Targeted Misconception: ${q.misconception}`);
+      }
+
       if (Array.isArray(q.options) && q.options.length > 0) {
         const optionLabels = q.options
           .map((opt, optIdx) => `[${String.fromCharCode(65 + optIdx)}] ${opt}`)
@@ -326,18 +519,27 @@ export function buildAdaptiveAssignmentContext(
   if (
     intent.status === 'chat' ||
     intent.status === 'undo' ||
-    intent.status === 'explain' ||
     intent.status === 'clarification_needed' ||
     intent.status === 'unsupported'
   ) {
-    // Level 1: Minimal Context
+    // Level 1: Minimal Context (preserve topic, learningObjectives, targetConcepts, relevantFindings for pedagogical awareness)
     return {
       ...fullContext,
       questions: [],
       description: undefined,
-      topic: undefined,
-      learningObjectives: undefined,
     };
+  }
+
+  if (intent.status === 'explain') {
+    // For explanations, keep targeted questions if specified, or all questions if assignment-level, preserving all concept metadata
+    if (intent.targetQuestionIds && intent.targetQuestionIds.length > 0) {
+      const targetedIds = new Set(intent.targetQuestionIds);
+      return {
+        ...fullContext,
+        questions: fullContext.questions.filter((q) => targetedIds.has(q.id)),
+      };
+    }
+    return fullContext;
   }
 
   if (intent.status === 'edit' && intent.goal && intent.goal.scope === 'QUESTION' && intent.goal.targetQuestionIds && intent.goal.targetQuestionIds.length > 0) {

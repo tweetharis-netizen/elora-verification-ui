@@ -1610,12 +1610,21 @@ Return the results ONLY as a valid JSON object with keys like "friction_node", "
                  });
                }
             } else if (supabase) {
-               // First try to check if it exists to avoid guessing unique constraints for upsert
-               const { data: existing } = await supabase.from('user_insights').select('id').eq('user_id', authUser.id).eq('key', key).single();
-               if (existing && existing.id) {
-                 await supabase.from('user_insights').update({ value: valStr, updated_at: new Date().toISOString() }).eq('id', existing.id);
-               } else {
-                 await supabase.from('user_insights').insert({ id: randomUUID(), user_id: authUser.id, key, value: valStr, updated_at: new Date().toISOString() });
+               // user_insights is an optional Copilot learning-memory feature.
+               // Skip silently if the table is not yet provisioned (PGRST205 etc.).
+               try {
+                 const _schemaSkipCodes = new Set(['42P01', 'PGRST205', 'PGRST301']);
+                 const { data: existing, error: selectErr } = await supabase.from('user_insights').select('id').eq('user_id', authUser.id).eq('key', key).single();
+                 if (selectErr && _schemaSkipCodes.has(selectErr.code ?? '')) {
+                   // Table not in schema cache — skip this write silently
+                 } else if (existing && existing.id) {
+                   await supabase.from('user_insights').update({ value: valStr, updated_at: new Date().toISOString() }).eq('id', existing.id);
+                 } else {
+                   const { error: insertErr } = await supabase.from('user_insights').insert({ id: randomUUID(), user_id: authUser.id, key, value: valStr, updated_at: new Date().toISOString() });
+                   if (insertErr && _schemaSkipCodes.has(insertErr.code ?? '')) { /* skip */ }
+                 }
+               } catch (_insightErr) {
+                 // Fire-and-forget: swallow errors for optional insight persistence
                }
             }
           }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams, useParams } from 'react-router-dom';
 import { getGamePackById, GamePack, createStudentGameSession, submitAssignmentAttempt, QuestionResult } from '../services/dataService';
 import { DeepFocusAssignmentView } from '../components/assignments/DeepFocusAssignmentView';
@@ -52,6 +52,14 @@ export default function StudentGamePage() {
     const [wrongItems, setWrongItems] = useState<any[]>([]);
     const [isModalOpen, setIsModalOpen] = useState(false);
 
+    /**
+     * Double-submit guard. Set to true after the first successful server-side
+     * submission so rapid clicks or re-renders cannot create duplicate attempts.
+     * Also backed by sessionStorage for same-session page re-renders.
+     */
+    const isSubmittedRef = useRef<boolean>(
+        attemptId ? sessionStorage.getItem(`elora_submitted_${attemptId}`) === '1' : false
+    );
 
     useEffect(() => {
         const fetchGame = async () => {
@@ -129,6 +137,11 @@ export default function StudentGamePage() {
                         const completedScore = json.score !== undefined ? json.score : mappedQuestions.length;
                         setScore(completedScore);
                         setAwardedXp(Math.round(((data as any).rewardXp || 100) * (completedScore / Math.max(1, mappedQuestions.length))));
+                        // Mark as submitted in sessionStorage for same-session re-renders
+                        if (attemptId) {
+                            sessionStorage.setItem(`elora_submitted_${attemptId}`, '1');
+                            isSubmittedRef.current = true;
+                        }
                     }
                 } else if (packId) {
                     data = await getGamePackById(packId);
@@ -271,6 +284,15 @@ export default function StudentGamePage() {
                 const calculatedXp = Math.round((gamePack?.rewardXp ?? 100) * (scorePercent / 100));
 
                 if (attemptId) {
+                    // Guard against double-submit from rapid clicks or stale retries
+                    if (isSubmittedRef.current) {
+                        console.warn('[StudentGamePage] Submission already recorded — skipping duplicate submit.');
+                        setIsSubmitting(false);
+                        return;
+                    }
+                    isSubmittedRef.current = true;
+                    sessionStorage.setItem(`elora_submitted_${attemptId}`, '1');
+
                     let calculatedNewTotal: number | null = null;
                     try {
                         const response = await submitAssignmentAttempt(attemptId, {
@@ -396,6 +418,7 @@ export default function StudentGamePage() {
                 assignmentMode={assignmentMode}
                 artifactHtml={artifactHtml}
                 assignmentId={assignmentId}
+                isFinished={isFinished}
                 retryAvailable={retryAvailable}
                 retryMessage={retryMessage}
                 onTelemetrySync={(telemetry) => {

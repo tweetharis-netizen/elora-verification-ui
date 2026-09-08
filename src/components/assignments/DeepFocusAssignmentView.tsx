@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ChevronRight, ArrowRight, LogOut, Sparkles, Send, Loader2, X } from 'lucide-react';
+import { ChevronRight, ArrowRight, LogOut, Sparkles, Send, Loader2, X, CheckCircle, ChevronDown, ChevronUp } from 'lucide-react';
 import { getAuthHeaders } from '../../services/dataService';
 import { askElora } from '../../services/askElora';
 import { ThreadContext } from '../Copilot/CopilotShared';
@@ -44,12 +44,15 @@ export interface DeepFocusAssignmentViewProps {
     topicTag: string;
     explanation: string;
   }>;
+  /** @deprecated onReplayVariant is no longer shown in the completion screen. Retained for API compatibility. */
   onReplayVariant?: () => void;
   description?: string;
   xp?: number;
   textValue?: string;
   onTextChange?: (value: string) => void;
   isSubmitting?: boolean;
+  /** When true, the gamified Complete button is permanently disabled (already submitted). */
+  isFinished?: boolean;
   assignmentMode?: 'standard' | 'hybrid' | 'gamified' | 'questions';
   artifactHtml?: string | null;
   assignmentId?: string;
@@ -80,12 +83,13 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
   onPrevQuestion,
   onQuit,
   results,
-  onReplayVariant,
+  // onReplayVariant intentionally not surfaced in completion screen
   description,
   xp,
   textValue,
   onTextChange,
   isSubmitting: isParentSubmitting = false,
+  isFinished: isAlreadyFinished = false,
   isLoading = false,
   questions = [],
   assignmentMode = 'standard',
@@ -103,6 +107,11 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
   const [activeTab, setActiveTab] = useState<'simulation' | 'questions'>(
     assignmentMode === 'gamified' ? 'simulation' : 'questions'
   );
+
+  // Answer review toggle — shown after completion, read-only
+  const [showAnswerReview, setShowAnswerReview] = useState(false);
+  // Track which answer-review items are expanded
+  const [expandedAnswers, setExpandedAnswers] = useState<Set<number>>(new Set());
 
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
     {
@@ -346,119 +355,125 @@ Student message: "${messageText}"]
   const progressPercent = status === 'finished' ? 100 : safeTotalQuestions > 0 ? (currentQuestionIndex / safeTotalQuestions) * 100 : 0;
 
   if (status === 'finished') {
-    const wrongResults = results ? results.filter((r) => !r.isCorrect) : [];
-    const maxXP = xp || 100;
     const totalQ = Math.max(1, maxScore || safeTotalQuestions);
     const accuracyRatio = Math.max(0, Math.min(1, score / totalQ));
+    const scorePercent = Math.round(accuracyRatio * 100);
+    const maxXP = xp || 100;
     const xpEarned = Math.min(maxXP, Math.max(0, Math.round(maxXP * accuracyRatio)));
+    const safeResults = Array.isArray(results) ? results : [];
+
+    const toggleAnswerExpanded = (idx: number) => {
+      setExpandedAnswers(prev => {
+        const next = new Set(prev);
+        if (next.has(idx)) next.delete(idx); else next.add(idx);
+        return next;
+      });
+    };
 
     return (
-      <div className="min-h-screen w-full bg-[#FAF9F6] dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 flex flex-col font-sans relative">
-        {/* Top Tracking Progress Bar */}
-        <div className="absolute top-0 left-0 w-full h-[2px] bg-zinc-200 dark:bg-zinc-800 z-50">
-          <div className="h-full w-full bg-[var(--elora-accent)]" />
-        </div>
+      <div className="min-h-screen w-full bg-[#FAF9F6] dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 flex flex-col items-center justify-start font-sans" data-testid="assignment-completion-screen">
+        {/* Completed progress bar — full */}
+        <div className="w-full h-[3px] bg-[var(--elora-accent,#68507B)]" aria-hidden="true" />
 
-        <div className="flex-1 flex flex-col md:flex-row min-h-0">
-          {/* Left Column (60%): Conceptual Gap Analysis */}
-          <div className="w-full md:w-[60%] flex flex-col p-8 md:p-12 overflow-y-auto">
-            <div className="max-w-3xl w-full mx-auto space-y-8">
-              <div className="border-b border-[#68507B]/10 dark:border-zinc-800 pb-4">
-                <h2 className="text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-                  Conceptual Gap Analysis
-                </h2>
-                <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-2">
-                  Review your path and resolve misconceptions.
-                </p>
-              </div>
+        <div className="w-full max-w-xl mx-auto px-6 py-16 flex flex-col gap-8">
 
-              {wrongResults.length > 0 ? (
-                <div className="flex flex-col gap-8">
-                  {wrongResults.map((wrong, idx) => (
-                    <div key={idx} className="flex flex-col gap-4">
-                      <div className="bg-[#FDFCF8] dark:bg-zinc-900 border border-[#68507B]/10 dark:border-zinc-800 rounded-2xl p-6 space-y-4">
-                        <div className="inline-flex items-center gap-1.5 px-2 py-1 bg-zinc-100 dark:bg-zinc-800 border border-zinc-250 dark:border-zinc-700 rounded-2xl text-[10px] font-bold text-[#68507B] dark:text-zinc-300 uppercase tracking-wider">
-                          {wrong.topicTag}
-                        </div>
-                        <h3 className="text-lg font-semibold leading-relaxed text-zinc-900 dark:text-zinc-100">
-                          {wrong.questionText}
-                        </h3>
+          {/* Status indicator */}
+          <div className="flex items-center gap-3">
+            <CheckCircle className="w-6 h-6 text-[var(--elora-accent,#68507B)] shrink-0" aria-hidden="true" />
+            <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+              Assignment completed
+            </h1>
+          </div>
 
-                        <div className="space-y-2">
-                          <span className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">
-                            Your Path
-                          </span>
-                          <div className="p-3 bg-red-500/5 dark:bg-red-500/10 border border-red-500/20 rounded-2xl text-sm text-red-800 dark:text-red-300">
-                            {wrong.studentAnswer}
-                          </div>
-                        </div>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400 -mt-4">
+            Your work has been submitted.
+          </p>
 
-                        <div className="space-y-2">
-                          <span className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">
-                            Logical Breakdown
-                          </span>
-                          <div className="p-4 bg-[#FAF9F6] dark:bg-zinc-800/50 border border-[#68507B]/10 dark:border-zinc-700/50 rounded-2xl text-sm text-[#68507B] dark:text-zinc-300 leading-relaxed">
-                            {wrong.explanation ||
-                              'The answer provided was incorrect based on the core principles of this topic. Review the concept carefully and ensure you understand the step-by-step mechanics. Try again to solidify your understanding.'}
-                          </div>
-                        </div>
+          {/* Score card */}
+          <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col gap-1" data-testid="completion-score">
+            <span className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">Score</span>
+            <span className="text-4xl font-extrabold text-zinc-900 dark:text-zinc-100">{scorePercent}%</span>
+            {xpEarned > 0 && (
+              <span className="text-xs text-[var(--elora-accent,#68507B)] font-semibold mt-1">+{xpEarned} XP earned</span>
+            )}
+          </div>
+
+          {/* Action buttons */}
+          <div className="flex flex-col gap-3">
+            {safeResults.length > 0 && (
+              <button
+                id="btn-view-answers"
+                onClick={() => setShowAnswerReview(v => !v)}
+                className="w-full py-3 px-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-sm font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors flex items-center justify-between cursor-pointer"
+                aria-expanded={showAnswerReview}
+                data-testid="btn-view-answers"
+              >
+                <span>View answers</span>
+                {showAnswerReview ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </button>
+            )}
+
+            <button
+              id="btn-back-to-assignments"
+              onClick={onQuit}
+              className="w-full py-3 px-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-sm font-semibold text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+              data-testid="btn-back-to-assignments"
+            >
+              Back to assignments
+            </button>
+          </div>
+
+          {/* Answer review accordion — read-only */}
+          {showAnswerReview && safeResults.length > 0 && (
+            <div className="flex flex-col gap-3" data-testid="answer-review-list">
+              <h2 className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest pt-2 border-t border-zinc-100 dark:border-zinc-800">
+                Answer review
+              </h2>
+              {safeResults.map((r, idx) => (
+                <div
+                  key={idx}
+                  className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden"
+                  data-testid={`answer-review-item-${idx}`}
+                >
+                  {/* Question header — click to expand */}
+                  <button
+                    onClick={() => toggleAnswerExpanded(idx)}
+                    className="w-full px-5 py-4 flex items-center justify-between text-left cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors"
+                    aria-expanded={expandedAnswers.has(idx)}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${r.isCorrect ? 'bg-green-500' : 'bg-red-400'}`}
+                        aria-label={r.isCorrect ? 'Correct' : 'Incorrect'}
+                      />
+                      <span className="text-sm font-medium text-zinc-800 dark:text-zinc-200 line-clamp-1">
+                        {r.questionText || `Question ${idx + 1}`}
+                      </span>
+                    </div>
+                    {expandedAnswers.has(idx) ? <ChevronUp className="w-4 h-4 shrink-0 text-zinc-400" /> : <ChevronDown className="w-4 h-4 shrink-0 text-zinc-400" />}
+                  </button>
+
+                  {/* Expanded detail — read-only */}
+                  {expandedAnswers.has(idx) && (
+                    <div className="px-5 pb-5 space-y-3 border-t border-zinc-100 dark:border-zinc-800">
+                      <div className="pt-3 space-y-1">
+                        <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">Your answer</span>
+                        <p className={`text-sm px-3 py-2 rounded-xl ${r.isCorrect ? 'bg-green-50 dark:bg-green-900/20 text-green-800 dark:text-green-300' : 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300'}`}>
+                          {r.studentAnswer || '—'}
+                        </p>
                       </div>
-                      {onReplayVariant && (
-                        <button
-                          onClick={onReplayVariant}
-                          className="self-start py-2 px-6 bg-[#FDFCF8] dark:bg-zinc-900 text-[#68507B] dark:text-zinc-300 border border-[#68507B]/10 dark:border-zinc-800 rounded-2xl text-xs font-bold uppercase tracking-wider hover:bg-[#FAF9F6] dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-[#F5EEFF] transition-all cursor-pointer shadow-sm"
-                        >
-                          Replay Alternate Variant
-                        </button>
+                      {r.explanation && (
+                        <div className="space-y-1">
+                          <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">Explanation</span>
+                          <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">{r.explanation}</p>
+                        </div>
                       )}
                     </div>
-                  ))}
+                  )}
                 </div>
-              ) : (
-                <div className="bg-green-500/5 dark:bg-green-500/10 border border-green-500/20 rounded-2xl p-6 text-green-800 dark:text-green-300">
-                  <h3 className="font-bold mb-2">No Conceptual Gaps</h3>
-                  <p className="text-sm">You answered all questions correctly. Excellent work!</p>
-                </div>
-              )}
+              ))}
             </div>
-          </div>
-
-          {/* Right Column (40%): Performance Diagnostics & Recovery */}
-          <div className="w-full md:w-[40%] border-t md:border-t-0 md:border-l border-[#68507B]/10 dark:border-zinc-900 bg-[#FDFCF8] dark:bg-zinc-950 flex flex-col p-8 md:p-12 overflow-y-auto">
-            <div className="max-w-md w-full mx-auto space-y-8">
-              <h2 className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">
-                Performance Diagnostics
-              </h2>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="bg-[#FAF9F6] dark:bg-zinc-900/50 rounded-2xl p-4 flex flex-col items-center justify-center border border-[#68507B]/10 dark:border-zinc-800">
-                  <span className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider mb-1">
-                    Score
-                  </span>
-                  <span className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
-                    {Math.round((score / Math.max(1, maxScore)) * 100)}%
-                  </span>
-                </div>
-                <div className="bg-[#FAF9F6] dark:bg-zinc-900/50 rounded-2xl p-4 flex flex-col items-center justify-center border border-[#68507B]/10 dark:border-zinc-800">
-                  <span className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest mb-1 flex items-center gap-1">
-                    XP Earned
-                  </span>
-                  <span className="text-3xl font-extrabold text-[var(--elora-accent)]">
-                    +{xpEarned}
-                  </span>
-                </div>
-              </div>
-
-              <div className="space-y-3 pt-6 border-t border-[#68507B]/10 dark:border-zinc-900">
-                <button
-                  onClick={onQuit}
-                  className="w-full py-2 btn-role-filled rounded-2xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm"
-                >
-                  Complete Session <ArrowRight size={14} />
-                </button>
-              </div>
-            </div>
-          </div>
+          )}
         </div>
       </div>
     );
@@ -539,13 +554,16 @@ Student message: "${messageText}"]
             </div>
             <button
               onClick={onNextQuestion}
-              disabled={isParentSubmitting}
-              className="px-6 py-2 bg-gradient-to-r from-[#68507B] to-[#8E79A1] hover:brightness-110 text-white font-bold rounded-full text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer flex items-center gap-2"
+              disabled={isParentSubmitting || isAlreadyFinished}
+              className="px-6 py-2 bg-gradient-to-r from-[#68507B] to-[#8E79A1] hover:brightness-110 text-white font-bold rounded-full text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+              data-testid="btn-game-complete"
             >
               {isParentSubmitting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" /> Submitting...
                 </>
+              ) : isAlreadyFinished ? (
+                <>Submitted ✓</>
               ) : (
                 <>Complete & Turn In →</>
               )}

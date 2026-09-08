@@ -13,6 +13,7 @@ export interface GeneratedQuestion {
   correctAnswer?: string;
   hint?: string; // Optional Socratic hint authored by the teacher for student use
   reasoning?: string;
+  explanation?: string; // Optional pedagogical explanation for the correct answer
   difficulty?: 'easy' | 'medium' | 'hard' | string;
   learningObjective?: string;
   learningObjectives?: string[];

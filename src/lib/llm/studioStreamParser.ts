@@ -87,12 +87,287 @@ export function extractArtifact(text: string): string | null {
   return null;
 }
 
-function injectErrorBoundary(htmlCode: string): string {
+/**
+ * Check if an error message or stack trace is related to asset loading or canvas draw failures.
+ */
+export function isAssetRelatedError(msg?: string, stack?: string): boolean {
+  const text = `${msg || ''} ${stack || ''}`.toLowerCase();
+  return (
+    text.includes('drawimage') ||
+    text.includes('htmlimageelement') ||
+    text.includes('broken') ||
+    text.includes('invalidstateerror') ||
+    text.includes('failed to load resource') ||
+    text.includes('net::err_') ||
+    text.includes('404') ||
+    text.includes('image load') ||
+    text.includes('image element') ||
+    text.includes('img')
+  );
+}
+
+export function injectErrorBoundary(htmlCode: string): string {
   if (htmlCode.includes('__elora_error_boundary__')) return htmlCode;
 
   const errorScript = `
 <script id="__elora_error_boundary__">
+(function() {
+  if (window.__elora_error_boundary_active__) return;
+  window.__elora_error_boundary_active__ = true;
+
+  // 1. Subtle, Non-blocking Asset Notice Banner
+  var degradedToastShown = false;
+  function showAssetDegradedNotice() {
+    if (degradedToastShown) return;
+    degradedToastShown = true;
+    try {
+      if (document.getElementById('__elora_asset_notice__')) return;
+      var notice = document.createElement('div');
+      notice.id = '__elora_asset_notice__';
+      notice.setAttribute('style', 'position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.92);backdrop-filter:blur(6px);color:#94a3b8;font-family:system-ui,-apple-system,sans-serif;font-size:11px;font-weight:500;padding:6px 14px;border-radius:9999px;border:1px solid rgba(148,163,184,0.25);box-shadow:0 4px 12px rgba(0,0,0,0.3);z-index:999999;pointer-events:none;transition:opacity 0.6s ease;display:flex;align-items:center;gap:6px;');
+      notice.innerHTML = '<span style="color:#f59e0b;font-size:13px;line-height:1;">●</span> <span>Some visuals couldn\\'t load, but the game is still playable.</span>';
+      if (document.body) {
+        document.body.appendChild(notice);
+      } else {
+        document.addEventListener('DOMContentLoaded', function() { document.body && document.body.appendChild(notice); });
+      }
+      setTimeout(function() {
+        if (notice && notice.parentNode) {
+          notice.style.opacity = '0';
+          setTimeout(function() { notice.parentNode && notice.parentNode.removeChild(notice); }, 600);
+        }
+      }, 4500);
+    } catch(e) {}
+  }
+  window.__eloraShowAssetDegradedNotice = showAssetDegradedNotice;
+
+  // 2. Safe Image State Verification
+  function isImageValid(img) {
+    if (!img) return false;
+    if (img.__elora_broken__) return false;
+    // HTMLImageElement
+    if (typeof HTMLImageElement !== 'undefined' && img instanceof HTMLImageElement) {
+      if (!img.complete) return false;
+      if (img.naturalWidth === 0 || img.naturalHeight === 0) return false;
+      return true;
+    }
+    // SVGImageElement
+    if (typeof SVGImageElement !== 'undefined' && img instanceof SVGImageElement) {
+      return true;
+    }
+    // Canvas / Video / ImageBitmap / OffscreenCanvas
+    if (typeof HTMLCanvasElement !== 'undefined' && img instanceof HTMLCanvasElement) {
+      return img.width > 0 && img.height > 0;
+    }
+    if (typeof HTMLVideoElement !== 'undefined' && img instanceof HTMLVideoElement) {
+      return img.readyState >= 2 && img.videoWidth > 0;
+    }
+    if (typeof ImageBitmap !== 'undefined' && img instanceof ImageBitmap) {
+      return img.width > 0 && img.height > 0;
+    }
+    if (typeof OffscreenCanvas !== 'undefined' && img instanceof OffscreenCanvas) {
+      return img.width > 0 && img.height > 0;
+    }
+    // Duck-typing check
+    if (typeof img === 'object') {
+      if (img.complete !== undefined && !img.complete) return false;
+      if (img.naturalWidth !== undefined && img.naturalWidth === 0) return false;
+      if (img.naturalHeight !== undefined && img.naturalHeight === 0) return false;
+    }
+    return true;
+  }
+  window.__eloraIsImageValid = isImageValid;
+
+  // 3. Fallback Placeholder Drawing
+  function renderFallbackShape(ctx, args) {
+    try {
+      var dx, dy, dw, dh;
+      if (args.length === 2) {
+        dx = args[0]; dy = args[1]; dw = 32; dh = 32;
+      } else if (args.length === 4) {
+        dx = args[0]; dy = args[1]; dw = args[2]; dh = args[3];
+      } else if (args.length >= 8) {
+        dx = args[4]; dy = args[5]; dw = args[6]; dh = args[7];
+      }
+      if (typeof dx === 'number' && typeof dy === 'number' && typeof dw === 'number' && typeof dh === 'number' && dw > 0 && dh > 0) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(100, 116, 139, 0.15)';
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+        ctx.lineWidth = 1;
+        if (typeof ctx.setLineDash === 'function') ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(dx, dy, dw, dh, 4);
+        } else {
+          ctx.rect(dx, dy, dw, dh);
+        }
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    } catch(e) {}
+  }
+
+  // 4. Global safeDrawImage Helper
+  window.safeDrawImage = function(ctx, image) {
+    if (!ctx || typeof ctx.drawImage !== 'function') return false;
+    var rest = Array.prototype.slice.call(arguments, 2);
+    if (!isImageValid(image)) {
+      if (image && image.__elora_broken__) showAssetDegradedNotice();
+      renderFallbackShape(ctx, rest);
+      return false;
+    }
+    try {
+      ctx.drawImage.apply(ctx, [image].concat(rest));
+      return true;
+    } catch (err) {
+      var msg = (err && err.message) ? String(err.message) : String(err || '');
+      if (err && (err.name === 'InvalidStateError' || msg.includes('broken') || msg.includes('HTMLImageElement') || msg.includes('state'))) {
+        showAssetDegradedNotice();
+        renderFallbackShape(ctx, rest);
+        return false;
+      }
+      throw err;
+    }
+  };
+
+  // 5. Global safeLoadImage Helper
+  window.safeLoadImage = function(src, onComplete) {
+    var img = new Image();
+    var finished = false;
+    function notify(ok) {
+      if (finished) return;
+      finished = true;
+      if (typeof onComplete === 'function') {
+        try { onComplete(ok ? img : null, img); } catch(e) {}
+      }
+    }
+    img.onload = function() { notify(true); };
+    img.onerror = function() {
+      img.__elora_broken__ = true;
+      showAssetDegradedNotice();
+      notify(false);
+    };
+    setTimeout(function() {
+      if (!finished) notify(false);
+    }, 4000);
+    try {
+      img.src = src;
+    } catch(e) {
+      notify(false);
+    }
+    return img;
+  };
+
+  // 6. Hardened CanvasRenderingContext2D.prototype.drawImage
+  if (typeof CanvasRenderingContext2D !== 'undefined' && CanvasRenderingContext2D.prototype && !CanvasRenderingContext2D.prototype.__elora_hardened__) {
+    var _nativeDrawImage = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function(image) {
+      var rest = Array.prototype.slice.call(arguments, 1);
+      if (!isImageValid(image)) {
+        if (image && image.__elora_broken__) showAssetDegradedNotice();
+        renderFallbackShape(this, rest);
+        return;
+      }
+      try {
+        return _nativeDrawImage.apply(this, arguments);
+      } catch (err) {
+        var msg = (err && err.message) ? String(err.message) : String(err || '');
+        if (err && (err.name === 'InvalidStateError' || msg.includes('broken') || msg.includes('HTMLImageElement') || msg.includes('state'))) {
+          showAssetDegradedNotice();
+          renderFallbackShape(this, rest);
+          return;
+        }
+        // Genuine runtime error (e.g. non-finite math coordinate or invalid args) - rethrow
+        throw err;
+      }
+    };
+    CanvasRenderingContext2D.prototype.__elora_hardened__ = true;
+    CanvasRenderingContext2D.prototype.__elora_native_drawImage__ = _nativeDrawImage;
+  }
+
+  // 7. Hardened OffscreenCanvasRenderingContext2D.prototype.drawImage
+  if (typeof OffscreenCanvasRenderingContext2D !== 'undefined' && OffscreenCanvasRenderingContext2D.prototype && !OffscreenCanvasRenderingContext2D.prototype.__elora_hardened__) {
+    var _nativeOffscreenDraw = OffscreenCanvasRenderingContext2D.prototype.drawImage;
+    OffscreenCanvasRenderingContext2D.prototype.drawImage = function(image) {
+      var rest = Array.prototype.slice.call(arguments, 1);
+      if (!isImageValid(image)) {
+        if (image && image.__elora_broken__) showAssetDegradedNotice();
+        renderFallbackShape(this, rest);
+        return;
+      }
+      try {
+        return _nativeOffscreenDraw.apply(this, arguments);
+      } catch (err) {
+        var msg = (err && err.message) ? String(err.message) : String(err || '');
+        if (err && (err.name === 'InvalidStateError' || msg.includes('broken') || msg.includes('HTMLImageElement') || msg.includes('state'))) {
+          showAssetDegradedNotice();
+          renderFallbackShape(this, rest);
+          return;
+        }
+        throw err;
+      }
+    };
+    OffscreenCanvasRenderingContext2D.prototype.__elora_hardened__ = true;
+    OffscreenCanvasRenderingContext2D.prototype.__elora_native_drawImage__ = _nativeOffscreenDraw;
+  }
+
+  window.__eloraRestoreCanvas = function() {
+    if (typeof CanvasRenderingContext2D !== 'undefined' && CanvasRenderingContext2D.prototype && CanvasRenderingContext2D.prototype.__elora_native_drawImage__) {
+      CanvasRenderingContext2D.prototype.drawImage = CanvasRenderingContext2D.prototype.__elora_native_drawImage__;
+      delete CanvasRenderingContext2D.prototype.__elora_hardened__;
+      delete CanvasRenderingContext2D.prototype.__elora_native_drawImage__;
+    }
+    if (typeof OffscreenCanvasRenderingContext2D !== 'undefined' && OffscreenCanvasRenderingContext2D.prototype && OffscreenCanvasRenderingContext2D.prototype.__elora_native_drawImage__) {
+      OffscreenCanvasRenderingContext2D.prototype.drawImage = OffscreenCanvasRenderingContext2D.prototype.__elora_native_drawImage__;
+      delete OffscreenCanvasRenderingContext2D.prototype.__elora_hardened__;
+      delete OffscreenCanvasRenderingContext2D.prototype.__elora_native_drawImage__;
+    }
+  };
+
+  // 8. Intercept Image constructor & createElement('img') to track failure state quietly
+  if (typeof Image !== 'undefined') {
+    var _NativeImage = window.Image;
+    window.Image = function(width, height) {
+      var img = new _NativeImage(width, height);
+      img.addEventListener('error', function() {
+        img.__elora_broken__ = true;
+        showAssetDegradedNotice();
+      }, { passive: true });
+      return img;
+    };
+    window.Image.prototype = _NativeImage.prototype;
+  }
+
+  // 9. Error Classification & Non-Destructive Boundary
+  function isAssetError(msg, url, error) {
+    var text = ((msg || '') + ' ' + (url || '') + ' ' + (error && error.message ? error.message : '') + ' ' + (error && error.stack ? error.stack : '')).toLowerCase();
+    return (
+      text.includes('drawimage') ||
+      text.includes('htmlimageelement') ||
+      text.includes('broken') ||
+      text.includes('invalidstateerror') ||
+      text.includes('failed to load resource') ||
+      text.includes('net::err_') ||
+      text.includes('404') ||
+      text.includes('image load') ||
+      text.includes('img')
+    );
+  }
+
+  window.addEventListener('error', function(e) {
+    if (e && e.target && (e.target.tagName === 'IMG' || e.target.tagName === 'LINK')) {
+      showAssetDegradedNotice();
+    }
+  }, true);
+
   window.onerror = function(msg, url, lineNo, columnNo, error) {
+    if (isAssetError(msg, url, error)) {
+      console.warn('[Elora Simulation] Recoverable asset runtime error suppressed:', msg);
+      showAssetDegradedNotice();
+      return true;
+    }
+
     document.body.innerHTML = \`
       <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;background:#0f172a;color:#f1f5f9;font-family:system-ui,sans-serif;text-align:center;padding:2rem;">
         <div style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.2);padding:1.5rem;border-radius:1rem;max-width:400px;width:100%;">
@@ -107,17 +382,21 @@ function injectErrorBoundary(htmlCode: string): string {
     \`;
     return false;
   };
+})();
 </script>
 `;
 
-  if (htmlCode.match(/<head>/i)) {
-      return htmlCode.replace(/(<head>)/i, `$1\n${errorScript}`);
-  } else if (htmlCode.match(/<html>/i)) {
-      return htmlCode.replace(/(<html>)/i, `$1\n${errorScript}`);
+  if (htmlCode.match(/<head\b[^>]*>/i)) {
+      return htmlCode.replace(/(<head\b[^>]*>)/i, `$1\n${errorScript}`);
+  } else if (htmlCode.match(/<html\b[^>]*>/i)) {
+      return htmlCode.replace(/(<html\b[^>]*>)/i, `$1\n${errorScript}`);
   } else {
       return errorScript + htmlCode;
   }
 }
+
+export const injectCanvasHardening = injectErrorBoundary;
+
 
 /**
  * Extracts structured JSON questions from response text, with raw array fallback.

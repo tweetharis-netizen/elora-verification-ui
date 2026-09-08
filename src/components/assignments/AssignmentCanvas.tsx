@@ -47,7 +47,7 @@ import { createAssignmentEditProposal } from '../../services/copilotAssignmentPr
 import { generateAssignmentActions } from '../../services/copilotAssignmentActionGenerationService';
 import { resolveNluIntent } from '../../services/copilotNluIntentResolver';
 import { runAssignmentFeedback } from '../../services/copilotAssignmentFeedbackService';
-import { getContextualSuggestions } from '../../services/copilotContextualSuggestionService';
+import { getContextualSuggestions, getAdaptiveSuggestions } from '../../services/copilotContextualSuggestionService';
 import { describeAssignmentActions } from '../../services/assignmentActionDescriptionService';
 import { getActionPreviewTags, computeActionPreviewMetrics } from '../../services/copilotActionPreviewService';
 import { createHistoryEntry, pushHistory, popHistory, canUndo, getLatestHistoryEntry } from '../../services/copilotHistoryService';
@@ -89,7 +89,7 @@ interface AssignmentCanvasProps {
     assignmentObjective?: string;
     assignmentRewardXp?: number;
     assignmentRewardBadge?: string;
-    onArtifactError?: (errorPayload: { msg: string, line: any, stack: string }) => void;
+    onArtifactError?: (errorPayload: { msg: string, line: any, stack: string, errorCategory?: string, isRecoverable?: boolean }) => void;
     pendingCopilotProposal?: AssignmentEditProposal | null;
     onPendingProposalChange?: (proposal: AssignmentEditProposal | null) => void;
     games?: GameInstance[];
@@ -322,6 +322,7 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
 
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
     const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
+    const activeQuestionIndex = activeQuestionId ? questions.findIndex(q => q.id === activeQuestionId) : -1;
     const [isMutatingQuestionId, setIsMutatingQuestionId] = useState<string | null | 'all'>(null);
     const [messages, setMessages] = useState<CopilotChatMessage[]>([]);
     const [input, setInput] = useState('');
@@ -531,6 +532,32 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
             return null;
         }
     }, [questions, title, description, className, assignmentTargetClass, assignmentMode]);
+
+    const adaptiveSuggestionsResult = useMemo(() => {
+        const isStale = Boolean(
+            activeProposal?.assignmentRevisionAtCreation != null &&
+            activeProposal.assignmentRevisionAtCreation !== assignmentRevisionRef.current
+        );
+        return getAdaptiveSuggestions({
+            context: buildAssignmentCopilotContext({
+                title,
+                description,
+                questions,
+                subject: className,
+                level: assignmentTargetClass,
+                assignmentMode: assignmentMode as any,
+            }),
+            activeQuestionPosition: activeQuestionIndex >= 0 ? activeQuestionIndex + 1 : null,
+            assignmentMode,
+            hasPendingProposal: Boolean(activeProposal),
+            isProposalStale: isStale,
+            hasActiveReview: messages.some(m => m.content.includes('Assignment review')),
+            recommendedTargetLabel: quickReview?.highestPriorityIssue?.affectedQuestionLabels?.[0] || undefined,
+            reviewResult: quickReview,
+            conversationMemory: conversationMemoryRef.current,
+            maxChips: 4,
+        });
+    }, [questions, title, description, className, assignmentTargetClass, assignmentMode, activeQuestionIndex, activeProposal, messages, quickReview]);
 
     const handleStopCopilot = () => {
         if (copilotAbortControllerRef.current) {
@@ -1156,10 +1183,6 @@ ${buildStudioCopilotSystemPrompt({
     const handleQuestionChange = (id: string, field: keyof GeneratedQuestion, value: any) => {
         setQuestions(prev => prev.map(q => q.id === id ? { ...q, [field]: value } : q));
     };
-
-    const activeQuestionIndex = activeQuestionId 
-        ? questions.findIndex(q => q.id === activeQuestionId) 
-        : -1;
 
     return (
         <div className="flex flex-1 min-h-0 h-full max-h-full bg-slate-50 overflow-hidden font-sans">
@@ -2021,14 +2044,15 @@ ${buildStudioCopilotSystemPrompt({
                                                 const qIndex = questions.findIndex(q => q.id === (firstAction as any).questionId);
                                                 if (qIndex >= 0) targetLabel = `Q${qIndex + 1} · `;
                                             }
-                                            const actionTypeName = firstAction.type === 'replace_question' ? 'Rewrite'
-                                                : firstAction.type === 'modify_question_content' ? 'Improve question'
-                                                : firstAction.type === 'add_question' ? 'Add question'
-                                                : firstAction.type === 'remove_question' ? 'Remove question'
-                                                : firstAction.type === 'reorder_questions' ? 'Reorder'
-                                                : firstAction.type === 'update_rubric' ? 'Update rubric'
-                                                : firstAction.type === 'update_learning_objective' ? 'Update objective'
-                                                : firstAction.type === 'update_assignment_metadata' ? 'Update metadata'
+                                            const aType = String(firstAction.type).toUpperCase();
+                                            const actionTypeName = aType === 'REPLACE_QUESTION' ? 'Rewrite'
+                                                : aType === 'UPDATE_QUESTION' || aType === 'MODIFY_QUESTION_CONTENT' ? 'Improve question'
+                                                : aType === 'ADD_QUESTION' ? 'Add question'
+                                                : aType === 'DELETE_QUESTION' || aType === 'REMOVE_QUESTION' ? 'Remove question'
+                                                : aType === 'REORDER_QUESTIONS' ? 'Reorder'
+                                                : aType === 'UPDATE_RUBRIC' ? 'Update rubric'
+                                                : aType === 'UPDATE_LEARNING_OBJECTIVE' ? 'Update objective'
+                                                : aType === 'UPDATE_ASSIGNMENT_METADATA' ? 'Update metadata'
                                                 : 'Update';
                                             return `${targetLabel}${actionTypeName}`;
                                         })()}
@@ -2111,36 +2135,36 @@ ${buildStudioCopilotSystemPrompt({
                             </button>
                         </form>
 
-                        {/* Contextual Quick Suggestion Chips */}
-                        <div className="mt-2.5 flex flex-wrap gap-1.5">
-                            {getContextualSuggestions({
-                                context: buildAssignmentCopilotContext({
-                                    title,
-                                    description,
-                                    questions,
-                                    subject: className,
-                                    level: assignmentTargetClass,
-                                    assignmentMode: assignmentMode as any,
-                                }),
-                                activeQuestionPosition: activeQuestionIndex >= 0 ? activeQuestionIndex + 1 : null,
-                                assignmentMode,
-                                hasPendingProposal: Boolean(activeProposal),
-                                hasActiveReview: messages.some(m => m.content.includes('Assignment review')),
-                                recommendedTargetLabel: quickReview?.highestPriorityIssue?.affectedQuestionLabels?.[0] || undefined,
-                                maxChips: 4,
-                            }).map(chip => (
-                                <button
-                                    key={chip}
-                                    type="button"
-                                    onClick={(e) => {
-                                        e.preventDefault();
-                                        submitPromptText(chip);
-                                    }}
-                                    className="text-[10px] font-medium text-slate-600 dark:text-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 px-2.5 py-1 rounded-full transition-colors border border-slate-200/60 dark:border-slate-700/60 cursor-pointer shadow-2xs active:scale-95"
-                                >
-                                    {chip}
-                                </button>
-                            ))}
+                        {/* Contextual Quick Suggestion Chips (Elora Copilot V2.8 Adaptive Suggestions) */}
+                        <div className="mt-2.5 flex flex-col gap-1">
+                            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Suggested quick actions">
+                                {adaptiveSuggestionsResult.suggestions.map(suggestion => {
+                                    const isPrimary = suggestion.kind === 'primary';
+                                    return (
+                                        <button
+                                            key={suggestion.id || suggestion.label}
+                                            type="button"
+                                            aria-label={suggestion.label}
+                                            onClick={(e) => {
+                                                e.preventDefault();
+                                                submitPromptText(suggestion.actionText || suggestion.label);
+                                            }}
+                                            className={`text-[10px] font-medium px-2.5 py-1 rounded-full transition-colors border cursor-pointer shadow-2xs active:scale-95 ${
+                                                isPrimary
+                                                    ? 'text-indigo-700 dark:text-indigo-300 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 border-indigo-200/80 dark:border-indigo-800/80'
+                                                    : 'text-slate-600 dark:text-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border-slate-200/60 dark:border-slate-700/60'
+                                            }`}
+                                        >
+                                            {suggestion.label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                            {adaptiveSuggestionsResult.primaryExplanation && (
+                                <p className="text-[10px] text-slate-400 dark:text-slate-500 pl-1 leading-tight tracking-tight">
+                                    {adaptiveSuggestionsResult.primaryExplanation}
+                                </p>
+                            )}
                         </div>
                     </div>
                 </div>

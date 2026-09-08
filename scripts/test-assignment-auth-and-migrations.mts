@@ -72,11 +72,18 @@ class MockMigrationDatabase {
         if (r.revision === undefined) r.revision = 1;
       });
     }
-    if (sql.includes('ALTER TABLE assignments ADD COLUMN IF NOT EXISTS updated_at')) {
+    if (sql.includes('ALTER TABLE assignments ADD COLUMN IF NOT EXISTS updated_at') || sql.includes('ADD COLUMN updated_at')) {
       // Simulate adding updated_at column to existing rows
       const rows = this.tables.get('assignments') || [];
       rows.forEach(r => {
         if (r.updated_at === undefined) r.updated_at = new Date().toISOString();
+      });
+    }
+    if (sql.includes('ALTER TABLE assignments ADD COLUMN IF NOT EXISTS rubric') || sql.includes('ADD COLUMN rubric')) {
+      // Simulate adding rubric column to existing rows
+      const rows = this.tables.get('assignments') || [];
+      rows.forEach(r => {
+        if (r.rubric === undefined) r.rubric = null;
       });
     }
     return { ok: true };
@@ -441,11 +448,15 @@ async function main() {
     assert(result.applied.includes('001_initial_schema'), 'Applied 001_initial_schema');
     assert(result.applied.includes('002_assignment_revision'), 'Applied 002_assignment_revision');
     assert(result.applied.includes('003_assignment_updated_at'), 'Applied 003_assignment_updated_at');
+    assert(result.applied.includes('004_password_reset_otps'), 'Applied 004_password_reset_otps');
+    assert(result.applied.includes('005_assignment_rubric'), 'Applied 005_assignment_rubric');
 
     const appliedSet = await getAppliedMigrations(db);
     assert.equal(appliedSet.has('001_initial_schema'), true);
     assert.equal(appliedSet.has('002_assignment_revision'), true);
     assert.equal(appliedSet.has('003_assignment_updated_at'), true);
+    assert.equal(appliedSet.has('004_password_reset_otps'), true);
+    assert.equal(appliedSet.has('005_assignment_rubric'), true);
   });
 
   await runTest('2.2: Repeated migration run is strictly idempotent (0 newly applied)', async () => {
@@ -477,6 +488,41 @@ async function main() {
     assert.equal(rows[0].revision, 1, 'Legacy assignment 1 defaulted to revision 1');
     assert.equal(rows[1].revision, 1, 'Legacy assignment 2 defaulted to revision 1');
     assert.notEqual(rows[0].updated_at, undefined, 'Legacy assignment 1 received updated_at');
+  });
+
+  await runTest('2.4: Legacy database missing rubric column receives rubric from 005_assignment_rubric', async () => {
+    const db = new MockMigrationDatabase();
+    // Simulate existing production table with 001..004 applied, but rubric column missing
+    db.tables.set('assignments', [
+      { id: 'prod-asgn-1', teacher_id: 't_prod', title: 'Existing Production Assignment', revision: 2 }
+    ]);
+    db.tables.get('_schema_migrations')!.push(
+      { id: '001_initial_schema', name: '001_initial_schema.sql' },
+      { id: '002_assignment_revision', name: '002_assignment_revision.sql' },
+      { id: '003_assignment_updated_at', name: '003_assignment_updated_at.sql' },
+      { id: '004_password_reset_otps', name: '004_password_reset_otps.sql' }
+    );
+
+    const run = await runMigrations(db);
+    assert(run.applied.includes('005_assignment_rubric'), 'Applied 005_assignment_rubric to existing production database');
+    assert.equal(run.applied.length, 1, 'Only 005_assignment_rubric was applied');
+
+    const rows = db.tables.get('assignments')!;
+    assert.equal(rows[0].title, 'Existing Production Assignment', 'Existing assignment title preserved');
+    assert.equal(rows[0].revision, 2, 'Existing revision value preserved');
+    assert.equal(rows[0].rubric, null, 'Rubric column initialized safely without data loss');
+
+    // Verify publishing with rubric succeeds on this newly migrated database
+    const server = new AssignmentRouteSimulator(db);
+    const publishRes = await server.createAssignment({
+      user: { id: 't_prod' },
+      body: {
+        title: 'New Assignment with Rubric',
+        rubric: 'Graded on correctness and step-by-step clarity',
+      }
+    });
+    assert.equal(publishRes.status, 201, 'Publish with rubric succeeds');
+    assert.equal(publishRes.body.data.rubric, 'Graded on correctness and step-by-step clarity');
   });
 
   // ── 3. OCC & DRAFT PERSISTENCE INVARIANTS ──────────────────────────────────

@@ -7,7 +7,7 @@ import { createAssignment, updateAssignment, getAssignmentById, AssignmentConfli
 import { askElora } from '../services/askElora';
 import { getAuthoritativeTimeContext } from '../lib/timeContext';
 import { ArtifactContext, useArtifactState } from '../components/Copilot/CopilotShared';
-import { parseStudioStreamChunk } from '../lib/llm/studioStreamParser';
+import { parseStudioStreamChunk, isAssetRelatedError } from '../lib/llm/studioStreamParser';
 import type { AssignmentMode, AssignmentVersionConflict } from '../types/assignmentTypes';
 import type { AssignmentEditProposal } from '../services/copilotAssignmentTypes';
 import { assignmentDraftService } from '../services/assignmentDraftService';
@@ -160,6 +160,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     const generationSessionIdRef = useRef(0);
     const initialDraftCheckedRef = useRef(false);
     const latestArtifactRef = useRef<string | null>(null);
+    const isExitingRef = useRef(false);
 
     // Unmount cleanup: cancel any active generation immediately
     useEffect(() => {
@@ -277,11 +278,12 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
 
     // ── DEBOUNCED LOCAL DRAFT PERSISTENCE ───────────────────────────────────
     useEffect(() => {
-        if (isGenerating || isSelfHealing) return;
+        if (isGenerating || isSelfHealing || isExitingRef.current) return;
         const currentArtifact = artifactState.activeArtifact || null;
         if (questions.length === 0 && !currentArtifact) return;
 
         const timer = setTimeout(() => {
+            if (isExitingRef.current) return;
             assignmentDraftService.saveDraft({
                 draftId: `draft-${resolvedClassId}-${safeIntent}`,
                 assignmentId: activeAssignmentId,
@@ -583,7 +585,15 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
         });
     }, [topic, targetClass, activeAssignmentMode]);
 
-    const handleArtifactError = (errorPayload: { msg: string, line: any, stack: string }) => {
+    const handleArtifactError = (errorPayload: { msg: string, line: any, stack: string, errorCategory?: string, isRecoverable?: boolean }) => {
+        if (
+            errorPayload?.isRecoverable ||
+            errorPayload?.errorCategory === 'recoverable_asset_error' ||
+            isAssetRelatedError(errorPayload?.msg, errorPayload?.stack)
+        ) {
+            console.warn('[AssignmentStudio] Recoverable asset error suppressed from AI self-healing retry:', errorPayload?.msg);
+            return;
+        }
         if (autoRetryCountRef.current >= 1 || isSelfHealingRef.current) return;
         autoRetryCountRef.current += 1;
         isSelfHealingRef.current = true;
@@ -706,9 +716,12 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
         const curDescription = current?.description ?? (loadedInitialDescription || '');
         const curArtifact = latestArtifactRef.current || artifactStateRef.current.activeArtifact || artifactState.activeArtifact || null;
 
-        // If never saved to server yet
+        // If never saved to server yet (new assignment creation)
         if (!savedBaselineRef.current) {
-            const hasContent = curQuestions.length > 0 || Boolean(curArtifact && curArtifact.trim().length > 0);
+            const initialDefaultTitle = (loadedInitialTitle || safeIntent || 'Untitled Assignment').trim();
+            const isTitleModified = curTitle.trim() !== '' && curTitle.trim() !== initialDefaultTitle;
+            const isDescModified = curDescription.trim().length > 0 && curDescription.trim() !== (loadedInitialDescription || '').trim();
+            const hasContent = curQuestions.length > 0 || Boolean(curArtifact && curArtifact.trim().length > 0) || isTitleModified || isDescModified;
             return hasContent;
         }
 
@@ -736,6 +749,9 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     }, [questions, artifactState.activeArtifact, loadedInitialTitle, loadedInitialDescription]);
 
     const handleBack = (currentData?: { questions: GeneratedQuestion[]; title: string; description: string }) => {
+        // Prevent re-entrancy / duplicate rapid clicks
+        if (showSaveExitModal || isSavingExit) return;
+
         if (currentData) {
             exitPendingDataRef.current = currentData;
         }
@@ -749,6 +765,12 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
 
     const handleSaveAndExit = async () => {
         if (isSavingExit || isPublishingLockRef.current) return;
+
+        if (isGenerating || isSelfHealing) {
+            toast.error('Please wait for generation to finish before saving.');
+            return;
+        }
+
         setIsSavingExit(true);
 
         try {
@@ -815,25 +837,63 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 artifactHtml: payload.artifactHtml,
             };
 
-            // Clear local draft upon successful backend save
-            assignmentDraftService.clearDraft({
-                userId: currentUser?.id,
-                classId: resolvedClassId,
-                topic: safeIntent,
-            });
+            // Clear local draft upon confirmed successful backend save
+            try {
+                assignmentDraftService.clearDraft({
+                    userId: currentUser?.id,
+                    classId: resolvedClassId,
+                    topic: safeIntent,
+                });
+                if (activeAssignmentId) {
+                    assignmentDraftService.clearDraftsForAssignment(activeAssignmentId);
+                }
+            } catch (clearErr) {
+                console.warn('[AssignmentStudioPage] Error clearing draft after save:', clearErr);
+            }
 
             toast.success('Assignment saved ✨');
             setShowSaveExitModal(false);
             navigate(isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');
         } catch (error: any) {
             console.error("Save & Exit failed:", error);
-            toast.error("Failed to save assignment: " + (error?.message || "Please check your connection and retry."));
+            if (error instanceof AssignmentConflictError) {
+                setShowSaveExitModal(false);
+                setConflictNotice(error.conflict);
+                toast.error("Version conflict detected. Another session modified this assignment.");
+            } else {
+                toast.error("Failed to save assignment: " + (error?.message || "Please check your connection and retry."));
+            }
         } finally {
             setIsSavingExit(false);
         }
     };
 
-    const handleDontSave = () => {
+    const handleExitWithoutSaving = () => {
+        if (isExitingRef.current) return;
+        isExitingRef.current = true;
+
+        // Safely abort in-flight generation if running
+        if (activeAbortControllerRef.current) {
+            activeAbortControllerRef.current.abort();
+            activeAbortControllerRef.current = null;
+        }
+        isGenerationInProgressRef.current = false;
+
+        // Discard only the current unsaved Studio changes/draft for this editing session
+        // Clear ONLY the relevant draft for this session
+        try {
+            assignmentDraftService.clearDraft({
+                userId: currentUser?.id,
+                classId: resolvedClassId,
+                topic: safeIntent,
+            });
+            if (activeAssignmentId) {
+                assignmentDraftService.clearDraftsForAssignment(activeAssignmentId);
+            }
+        } catch (e) {
+            console.warn('[AssignmentStudioPage] Error clearing local draft on exit without saving:', e);
+        }
+
         setShowSaveExitModal(false);
         navigate(isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');
     };
@@ -1060,7 +1120,8 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     isSaving={isSavingExit}
                     role="teacher"
                     onSaveAndExit={handleSaveAndExit}
-                    onDontSave={handleDontSave}
+                    onExitWithoutSaving={handleExitWithoutSaving}
+                    onDontSave={handleExitWithoutSaving}
                     onCancel={handleCancelExit}
                 />
                 

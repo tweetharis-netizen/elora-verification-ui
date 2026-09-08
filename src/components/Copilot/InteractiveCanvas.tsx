@@ -1,7 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { Copy, RotateCcw, Maximize2, X, Sparkles, Check, Minimize2, Download } from 'lucide-react';
 import { useArtifact } from './CopilotShared';
-import { injectLoopProtectors } from '../../lib/llm/studioStreamParser';
+import { injectLoopProtectors, isAssetRelatedError, injectCanvasHardening } from '../../lib/llm/studioStreamParser';
 import { EloraBuilderAnimation } from '../assignments/EloraBuilderAnimation';
 
 export type InteractiveCanvasProps = {
@@ -16,7 +16,7 @@ export type InteractiveCanvasProps = {
     onClose: () => void;
     onReset?: () => void;
     onAssignmentComplete?: (data: any) => void;
-    onArtifactError?: (errorPayload: { msg: string, line: any, stack: string }) => void;
+    onArtifactError?: (errorPayload: { msg: string, line: any, stack: string, errorCategory?: string, isRecoverable?: boolean }) => void;
     onTelemetrySync?: (data: { score: number, maxScore: number, isComplete: boolean, customEventName?: string }) => void;
     title?: string;
     closeLabel?: string;
@@ -97,6 +97,10 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = (props) => {
             if (type === 'CANVAS_ERROR') {
                 setCanvasError({ msg: payload?.msg, line: payload?.line });
             } else if (type === 'ELORA_ARTIFACT_ERROR') {
+                if (payload?.isRecoverable || payload?.errorCategory === 'recoverable_asset_error' || isAssetRelatedError(payload?.msg, payload?.stack)) {
+                    console.warn('[InteractiveCanvas] Recoverable asset error suppressed from onArtifactError:', payload?.msg);
+                    return;
+                }
                 if (onArtifactError) onArtifactError(payload);
             } else if (type === 'QUIZ_COMPLETE' || type === 'GAME_SCORE') {
                 setToastMessage(`🎉 Quiz Finished! Score: ${payload?.score ?? 0}%`);
@@ -169,46 +173,70 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = (props) => {
         }
 
         // --- SAFE STREAM RENDERING GATE ---
-        // During active streaming, ONLY commit the srcDoc once we detect a
-        // structurally valid closing tag.  This prevents broken partial
-        // JavaScript from executing inside the sandboxed iframe.
-        const streamingActive = isStreaming || isBuilding;
-        const hasValidClose =
-            displayCode.includes('</html>') ||
-            displayCode.includes('</body>');
-
-        if (streamingActive && !hasValidClose) {
-            // Show the assembling skeleton instead of a broken partial render
-            setIsAssembling(true);
-            return;
+        // During active network streaming, ONLY gate the srcDoc if we are actively streaming chunks
+        // AND the code does not yet contain a closing tag for standard structures.
+        // Once streaming has finished (!isStreaming), we MUST commit the code immediately so
+        // valid games (including those without </html>/</body>) render and reach READY state.
+        if (isStreaming) {
+            const hasValidClose = /<\/(html|body|script|div|canvas)>/i.test(displayCode);
+            if (!hasValidClose) {
+                // Show the assembling skeleton instead of a broken partial render
+                setIsAssembling(true);
+                return;
+            }
         }
 
-        // Code is structurally complete — clear skeleton and commit to iframe
+        // Code is structurally complete or streaming finished — clear skeleton and commit to iframe
         setIsAssembling(false);
 
-        const runtimeErrorCatcher = `<script>
-       window.onerror = function(msg, url, line, col, error) {
-         window.parent.postMessage({ 
-           source: 'elora-canvas',
-           type: 'ELORA_ARTIFACT_ERROR', 
-           payload: { msg: msg, line: line, stack: error ? error.stack : '' } 
-         }, '*');
-         document.body.innerHTML = '<div class="flex h-screen w-full items-center justify-center bg-gray-900 text-white"><div class="flex flex-col items-center gap-4"><div class="h-8 w-8 animate-spin rounded-full border-4 border-emerald-500 border-t-transparent"></div><p class="text-lg font-medium">AI is self-healing syntax error...</p></div></div>';
-         return true; 
-       };
-       window.addEventListener("unhandledrejection", function(event) {
-         window.parent.postMessage({ 
-           source: 'elora-canvas',
-           type: 'ELORA_ARTIFACT_ERROR', 
-           payload: { msg: event.reason, line: 'Promise', stack: '' } 
-         }, '*');
-       });
-     </script>`;
+        const runtimeErrorCatcher = `<script id="__elora_runtime_catcher__">
+        (function() {
+          function isAssetError(msg, stack) {
+            var text = ((msg || '') + ' ' + (stack || '')).toLowerCase();
+            return (
+              text.includes('drawimage') ||
+              text.includes('htmlimageelement') ||
+              text.includes('broken') ||
+              text.includes('invalidstateerror') ||
+              text.includes('failed to load resource') ||
+              text.includes('net::err_') ||
+              text.includes('404')
+            );
+          }
 
-        const safeSrcDoc = displayCode.includes('<html') 
-            ? (displayCode.includes('<head>')
-                ? displayCode.replace('<head>', `<head>\n    ${runtimeErrorCatcher}`)
-                : displayCode.replace('<html>', `<html>\n<head>\n    ${runtimeErrorCatcher}\n</head>`))
+          window.onerror = function(msg, url, line, col, error) {
+            var stack = error ? error.stack : '';
+            if (isAssetError(msg, stack)) {
+              console.warn('[InteractiveCanvas] Recoverable asset error suppressed from self-healing boundary:', msg);
+              return true;
+            }
+            window.parent.postMessage({ 
+              source: 'elora-canvas',
+              type: 'ELORA_ARTIFACT_ERROR', 
+              payload: { msg: msg, line: line, stack: stack, errorCategory: 'fatal_runtime_error', isRecoverable: false } 
+            }, '*');
+            document.body.innerHTML = '<div class="flex h-screen w-full items-center justify-center bg-gray-900 text-white"><div class="flex flex-col items-center gap-4"><div class="h-8 w-8 animate-spin rounded-full border-4 border-emerald-500 border-t-transparent"></div><p class="text-lg font-medium">AI is self-healing syntax error...</p></div></div>';
+            return true; 
+          };
+          window.addEventListener("unhandledrejection", function(event) {
+            var reason = event && event.reason ? String(event.reason) : '';
+            if (isAssetError(reason, '')) {
+              console.warn('[InteractiveCanvas] Recoverable promise rejection suppressed:', reason);
+              return;
+            }
+            window.parent.postMessage({ 
+              source: 'elora-canvas',
+              type: 'ELORA_ARTIFACT_ERROR', 
+              payload: { msg: reason, line: 'Promise', stack: '', errorCategory: 'fatal_runtime_error', isRecoverable: false } 
+            }, '*');
+          });
+        })();
+      </script>`;
+
+        const safeSrcDoc = /<html\b[^>]*>/i.test(displayCode)
+            ? (/<head\b[^>]*>/i.test(displayCode)
+                ? displayCode.replace(/(<head\b[^>]*>)/i, `$1\n    ${runtimeErrorCatcher}`)
+                : displayCode.replace(/(<html\b[^>]*>)/i, `$1\n<head>\n    ${runtimeErrorCatcher}\n</head>`))
             : `<!DOCTYPE html>
 <html>
 <head>
@@ -224,7 +252,7 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = (props) => {
     ${displayCode}
 </body>
 </html>`;
-        setSrcDoc(injectLoopProtectors(safeSrcDoc));
+        setSrcDoc(injectLoopProtectors(injectCanvasHardening(safeSrcDoc)));
     }, [displayCode, isBuilding, isStreaming]);
 
     if (!isOpen) return null;

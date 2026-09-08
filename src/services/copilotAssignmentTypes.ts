@@ -62,10 +62,14 @@ export interface AssignmentActionPreviewMetrics {
 export interface AssignmentCopilotContext {
   assignmentId: string | null;
   title?: string;
+  assignmentTitle?: string;
   description?: string;
+  assignmentDescription?: string;
   subject?: string;
   level?: string;
   assignmentMode?: string;
+  mode?: string;
+  gameTemplate?: string;
   questions: GeneratedQuestion[];
   rubric?: unknown;
   /** Optional: learning objectives for the assignment */
@@ -141,6 +145,7 @@ export interface AssignmentCopilotContext {
 export interface AssignmentEditProposal {
   id: string;
   createdAt: number;
+  timestamp?: number;
   summary: string;
   /** Optional: how Elora interpreted the request */
   interpretation?: string;
@@ -153,6 +158,8 @@ export interface AssignmentEditProposal {
   /** Revision counter of the assignment when this proposal was created (used to detect staleness) */
   assignmentRevisionAtCreation?: number;
 }
+
+export type CopilotProposal = AssignmentEditProposal;
 
 /** Snapshot entry stored in local undo history stack */
 export interface AssignmentEditHistoryEntry {
@@ -302,4 +309,18 @@ export interface CopilotFeedbackResult {
   suggestedChips?: string[];
   /** Optional: structured review result from the review engine */
   reviewResult?: unknown;
+}
+
+// ── Personalization Foundation ────────────────────────────────────────────────
+
+/**
+ * Optional personalization foundation for teacher preferences.
+ * Explicit in-conversation instructions always override these preferences.
+ */
+export interface TeacherPreferences {
+  typicalAssignmentLength?: number;
+  preferredQuestionMix?: 'mcq_only' | 'open_ended_only' | 'balanced';
+  preferredDifficultyBalance?: 'accessible' | 'balanced' | 'rigorous';
+  preferredCognitiveDemand?: 'recall' | 'application' | 'mixed';
+  preferApplicationQuestions?: boolean;
 }

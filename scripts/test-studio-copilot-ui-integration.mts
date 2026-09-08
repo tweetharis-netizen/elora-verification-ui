@@ -21,7 +21,7 @@ import {
     updateMemoryOnReview,
     updateMemoryOnResponseMode,
 } from '../src/services/copilotConversationMemory.js';
-import type { AssignmentEditProposal, AssignmentEditAction } from '../src/services/copilotAssignmentTypes.js';
+import type { AssignmentEditProposal } from '../src/services/copilotAssignmentTypes.js';
 import type { AssignmentAction } from '../src/services/assignmentActionTypes.js';
 
 const mockQuestions = [
@@ -278,9 +278,8 @@ describe('Elora Studio Copilot UI + Reasoning Integration Pass (27 Requirements)
         let activeProposal: AssignmentEditProposal | null = {
             id: 'prop-1',
             summary: 'Staged change',
-            actions: [{ type: 'remove_question', questionId: 'q1' }],
-            createdAt: new Date().toISOString(),
-            expiresAt: new Date(Date.now() + 60000).toISOString(),
+            actions: [{ type: 'DELETE_QUESTION', questionId: 'q1' }],
+            createdAt: Date.now(),
             status: 'pending',
             before: { id: null, questions: mockQuestions, revision: 1 } as any,
             after: { id: null, questions: mockQuestions.slice(1), revision: 2 } as any,
@@ -367,7 +366,7 @@ describe('Elora Studio Copilot UI + Reasoning Integration Pass (27 Requirements)
 
         assert.equal(messages.length, 2);
         assert.equal(messages[0].content, 'Rewrite question 99');
-        assert.equal(messages[1].isError, true);
+        assert.equal((messages[1] as any).isError, true);
     });
 
     // 17. Stale response does not overwrite

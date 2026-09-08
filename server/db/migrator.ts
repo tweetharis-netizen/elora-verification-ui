@@ -404,6 +404,9 @@ CREATE TABLE IF NOT EXISTS password_reset_otps (
 );
 CREATE INDEX IF NOT EXISTS idx_prot_email ON password_reset_otps (email);
 `,
+    '005_assignment_rubric': `
+ALTER TABLE assignments ADD COLUMN IF NOT EXISTS rubric TEXT;
+`,
 };
 
 /**
@@ -488,6 +491,42 @@ export async function getAppliedMigrations(dbClient: any = defaultDb): Promise<S
 }
 
 /**
+ * Executes a migration SQL statement.
+ * Supports native PostgreSQL DDL directly, and transparently handles
+ * SQLite compatibility when executing ALTER TABLE ... ADD COLUMN IF NOT EXISTS.
+ */
+export async function executeMigrationSql(dbClient: any, sql: string): Promise<void> {
+    try {
+        await dbClient.exec(sql);
+    } catch (err: any) {
+        const msg = String(err?.message || err || '');
+        // SQLite does not support ALTER TABLE ... ADD COLUMN IF NOT EXISTS syntax
+        if (msg.includes('near "EXISTS": syntax error') || msg.includes('syntax error')) {
+            const alterRegex = /ALTER\s+TABLE\s+(\w+)\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+(\w+)\s+([^;]+);?/gi;
+            if (alterRegex.test(sql)) {
+                alterRegex.lastIndex = 0;
+                const statements = sql.split(/;\s*$/m).map(s => s.trim()).filter(Boolean);
+                for (const stmt of statements) {
+                    const match = /ALTER\s+TABLE\s+(\w+)\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+(\w+)\s+(.+)/i.exec(stmt);
+                    if (match) {
+                        const [, table, col, def] = match;
+                        const tableInfo = await dbClient.all?.(`PRAGMA table_info(${table})`).catch(() => []);
+                        const colExists = Array.isArray(tableInfo) && tableInfo.some((c: any) => c.name?.toLowerCase() === col.toLowerCase());
+                        if (!colExists) {
+                            await dbClient.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+                        }
+                    } else {
+                        await dbClient.exec(stmt);
+                    }
+                }
+                return;
+            }
+        }
+        throw err;
+    }
+}
+
+/**
  * Executes pending database migrations in deterministic order.
  * Guaranteed idempotent: previously applied migrations will NOT execute again.
  * If any migration fails, throws an error to stop startup cleanly.
@@ -514,8 +553,8 @@ export async function runMigrations(dbClient: any = defaultDb): Promise<{
 
         console.log(`[Migrator] Applying migration: ${migration.name}...`);
         try {
-            // Execute the migration DDL
-            await dbClient.exec(migration.sql);
+            // Execute the migration DDL (Postgres native, with SQLite fallback for ADD COLUMN IF NOT EXISTS)
+            await executeMigrationSql(dbClient, migration.sql);
 
             // Record successful application
             await dbClient.run(

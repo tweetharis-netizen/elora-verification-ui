@@ -232,7 +232,12 @@ The artifact must be a single, complete, self-contained HTML document ready to r
 function emitEloraTelemetry(score, maxScore, isComplete, customEventName) {
   window.parent.postMessage({ type: 'ELORA_TELEMETRY', payload: { score, maxScore, isComplete, customEventName } }, '*');
 }
-\`\`\``;
+\`\`\`
+7. VISUAL ASSETS & ROBUST DRAWING:
+   - Prefer procedural Canvas rendering, geometric shapes, CSS, or inline SVG for game visuals whenever possible.
+   - Avoid fragile remote image URLs or unverified external assets that may 404, suffer CORS failures, or load slowly.
+   - If external images are used: ALWAYS check (image.complete && image.naturalWidth > 0) before calling ctx.drawImage(image, ...).
+   - Failed or slow-loading optional assets must never crash or block gameplay; provide fallback shapes or skip decorative images so the game remains fully playable.`;
 
 // ── 11. SIMPLICITY PRINCIPLES (COMPACT GAME DESIGN CONSTRAINTS) ─────────────
 export const GAMIFIED_SIMPLICITY_PRINCIPLES = `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

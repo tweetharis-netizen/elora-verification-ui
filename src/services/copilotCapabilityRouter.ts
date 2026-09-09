@@ -194,9 +194,9 @@ const TIME_QUERY_PATTERN = /\b(what time is it|what is the time|what'?s the time
 const DATE_QUERY_PATTERN = /\b(what day is it|what is today'?s date|what date is it|what is the date|what is today|what day of the week)\b/i;
 const DUE_DATE_QUERY_PATTERN = /\b(is this due tomorrow|when is (?:this|the assignment) due|what is the due date|due date|what should i work on tonight)\b/i;
 
-const TEACHER_CLASS_QUERY_PATTERN = /\b(what classes do i teach|what classes do i have|what are my classes|show my classes|list my classes|which classes do i teach)\b/i;
-const STUDENT_CLASS_QUERY_PATTERN = /\b(what classes am i in|what classes do i have|what am i enrolled in|what am i studying|show my classes|list my classes)\b/i;
-const PARENT_CLASS_QUERY_PATTERN = /\b(what classes is my child in|what does my child have this week|what classes does my child take|what is my child studying)\b/i;
+const TEACHER_CLASS_QUERY_PATTERN = /\b(?:what|which)\s+(?:classes|subjects|courses)\s+(?:do i teach|do i manage|do i have|are mine)\b|\b(?:show|list)\s+(?:my\s+)?(?:classes|subjects)\b|\bwhat are my classes\b/i;
+const STUDENT_CLASS_QUERY_PATTERN = /\b(?:what|which)\s+(?:classes|subjects|courses)\s+(?:am i in|do i take|do i have|am i enrolled in|am i studying)\b|\bwho are my teachers\b|\b(?:show|list)\s+(?:my\s+)?(?:classes|subjects)\b|\bwhat are my classes\b/i;
+const PARENT_CLASS_QUERY_PATTERN = /\b(?:what|which)\s+(?:classes|subjects|courses)\s+(?:is my child in|does my child take|is my child taking|does my child have|is my child studying)\b/i;
 
 const LEARNER_STUDENT_QUERY_PATTERN = /\b(what should i work on|what am i good at|why did i get q\d+ wrong|why did i get question \d+ wrong|what are my strengths|what are my weak(?:nesses| areas)|what should i practice|where do i need help)\b/i;
 const LEARNER_TEACHER_QUERY_PATTERN = /\b(who needs help|who is struggling|which students need help|struggling students|students behind|who needs intervention)\b/i;
@@ -574,16 +574,22 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
       if (input.authorizedClasses && input.authorizedClasses.length > 0) {
         const classNames = input.authorizedClasses.map(c => `**${c.name}**${c.subject ? ` (${c.subject})` : ''}`).join(', ');
         directResponse = `You currently teach ${input.authorizedClasses.length} class${input.authorizedClasses.length !== 1 ? 'es' : ''}: ${classNames}. Which one would you like to review?`;
+      } else {
+        directResponse = `You are not currently assigned to teach any classes.`;
       }
     } else if (role === 'student' && STUDENT_CLASS_QUERY_PATTERN.test(cleanLower)) {
       if (input.authorizedClasses && input.authorizedClasses.length > 0) {
         const classNames = input.authorizedClasses.map(c => `**${c.name}**`).join(', ');
         directResponse = `You are currently enrolled in ${input.authorizedClasses.length} class${input.authorizedClasses.length !== 1 ? 'es' : ''}: ${classNames}.`;
+      } else {
+        directResponse = `You are not currently enrolled in any classes.`;
       }
     } else if (role === 'parent' && PARENT_CLASS_QUERY_PATTERN.test(cleanLower)) {
       if (input.authorizedChildren && input.authorizedChildren.length > 0) {
         const classNames = input.authorizedChildren.map(c => `**${c.name}**`).join(', ');
         directResponse = `Your child is currently enrolled in ${input.authorizedChildren.length} class${input.authorizedChildren.length !== 1 ? 'es' : ''}: ${classNames}.`;
+      } else {
+        directResponse = `Your child is not currently enrolled in any classes.`;
       }
     }
 

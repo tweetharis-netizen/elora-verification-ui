@@ -105,6 +105,9 @@ export interface AskEloraOptions {
     assignmentRewardXp?: number | null;
     assignmentRewardBadge?: string | null;
     assignmentDueDate?: string | null;
+    timeContext?: AuthoritativeTimeContext | null;
+    allClasses?: any[];
+    allStudents?: any[];
     /** Structured @mention selections from the UI @mention menu. Safe — entityIds come from authorized app data. */
     referenceMentions?: import('../lib/llm/types').ReferenceMention[];
   };

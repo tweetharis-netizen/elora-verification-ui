@@ -633,9 +633,11 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
   } = req.body ?? {};
 
   const currentView = rawCurrentView || (contextMeta as any)?.currentView || null;
-  const effectiveClassId = (currentView?.activeClassId !== undefined && currentView?.activeClassId !== null)
+  const normalizedReferenceMentions = normalizeReferenceMentions(referenceMentions);
+  const mentionedClassId = normalizedReferenceMentions.find(m => m.type === 'class' && m.entityId)?.entityId;
+  const effectiveClassId = mentionedClassId || ((currentView?.activeClassId !== undefined && currentView?.activeClassId !== null)
     ? currentView.activeClassId
-    : lastSelectedClassId;
+    : lastSelectedClassId);
   const authUser = req.user;
   if (!authUser) {
     res.status(401).json({ error: 'Authentication required.', code: 'AUTH_REQUIRED' });
@@ -654,7 +656,6 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
   const normalizedRecentPrompts = normalizeRecentPrompts(recentUserPrompts);
   const normalizedContextMeta = normalizeContextMeta(contextMeta);
   const requestIsFirstTurn = Boolean(isFirstMessage) || (!conversationId && normalizedRecentPrompts.length === 0);
-  const normalizedReferenceMentions = normalizeReferenceMentions(referenceMentions);
   const normalizedFileAttachments = Array.isArray(fileAttachments) ? fileAttachments : [];
   const isDemoContext = demoCopilotUserIds.has(authUser.id) || normalizedContextMeta?.isDemo === true;
   const source = resolveCopilotSource(userRole, normalizedContextMeta);
@@ -702,7 +703,7 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
     }
 
     const sessionKey = `${authUser.id}:${conversationId || 'new'}`;
-    const trustState = sessionTrustMap.get(sessionKey) || { score: 100 };
+    const trustState = sessionTrustMap.get(sessionKey) || { score: 100, consecutiveFailures: 0, inRecoveryMode: false };
     
     let currentSafeState: SystemSafeState = 'normal';
     let activeFallbackReason: FallbackReason | null = null;

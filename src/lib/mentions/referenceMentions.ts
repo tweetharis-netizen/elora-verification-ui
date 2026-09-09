@@ -23,6 +23,19 @@ const normalizeType = (rawType: string): ReferenceMentionType => {
     return 'studentWork';
   }
 
+  if (value === 'class') {
+    return 'class';
+  }
+
+  if (value === 'student') {
+    return 'student';
+  }
+
+  if (value === 'lesson') {
+    // Lessons are surfaced as assignments in the context builder
+    return 'assignment';
+  }
+
   return 'unknown';
 };
 
@@ -39,10 +52,12 @@ const toMention = ({
   raw,
   type,
   value,
+  entityId,
 }: {
   raw: string;
   type: string;
   value: string;
+  entityId?: string;
 }): ReferenceMention | null => {
   if (typeof raw === 'string' && raw.length > MAX_RAW_TOKEN_LENGTH + 16) {
     return null;
@@ -64,6 +79,7 @@ const toMention = ({
     type: mentionType,
     value: sanitizedValue,
     label: mentionType === 'unknown' ? undefined : `${mentionType}:${sanitizedValue}`,
+    ...(entityId ? { entityId } : {}),
   };
 };
 
@@ -144,7 +160,9 @@ export const normalizeReferenceMentions = (input: unknown): ReferenceMention[] =
     const raw = typeof candidate.raw === 'string' ? candidate.raw : '';
     const type = typeof candidate.type === 'string' ? candidate.type : 'unknown';
     const value = typeof candidate.value === 'string' ? candidate.value : '';
-    const mention = toMention({ raw, type, value });
+    // Preserve entityId if it was set by the authorized UI (e.g. @mention menu)
+    const entityId = typeof candidate.entityId === 'string' ? candidate.entityId : undefined;
+    const mention = toMention({ raw, type, value, entityId });
 
     if (!mention) {
       continue;
@@ -175,6 +193,39 @@ export const buildReferenceMentionPromptSummary = (mentions: ReferenceMention[])
     const type = mention.type || 'unknown';
     const value = mention.value || '';
     const raw = mention.raw ? ` (source token: ${mention.raw})` : '';
-    return `- ${type}: ${value}${raw}`;
+    const entityRef = mention.entityId ? ` [entityId: ${mention.entityId}]` : '';
+    return `- ${type}: ${value}${entityRef}${raw}`;
   });
+};
+
+/**
+ * Builds a list of ReferenceMention objects from UI-authorized @mention selections.
+ * Each entry has a trusted entityId from the app's data layer — never derived from
+ * free-text user input, so safe to pass to the backend for resolution.
+ */
+export const buildMentionsFromSelection = (selections: Array<{
+  displayLabel: string;
+  entityType: string;
+  entityId: string;
+  raw?: string;
+}>): ReferenceMention[] => {
+  const result: ReferenceMention[] = [];
+  const seen = new Set<string>();
+
+  for (const sel of selections) {
+    const value = sel.displayLabel?.trim();
+    if (!value) continue;
+    const type = sel.entityType || 'unknown';
+    const entityId = sel.entityId;
+    const raw = sel.raw || `@${value}`;
+    const mention = toMention({ raw, type, value, entityId });
+    if (!mention) continue;
+    const key = `${mention.type}:${mention.value}`.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(mention);
+    if (result.length >= MAX_MENTIONS) break;
+  }
+
+  return result;
 };

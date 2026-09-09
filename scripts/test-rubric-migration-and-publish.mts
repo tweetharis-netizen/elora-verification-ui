@@ -125,6 +125,8 @@ async function runSuite() {
     INSERT INTO _schema_migrations (id, name) VALUES ('002_assignment_revision', '002_assignment_revision.sql');
     INSERT INTO _schema_migrations (id, name) VALUES ('003_assignment_updated_at', '003_assignment_updated_at.sql');
     INSERT INTO _schema_migrations (id, name) VALUES ('004_password_reset_otps', '004_password_reset_otps.sql');
+    INSERT INTO _schema_migrations (id, name) VALUES ('006_learner_intelligence', '006_learner_intelligence.sql');
+    INSERT INTO _schema_migrations (id, name) VALUES ('007_learner_intelligence_v1_2', '007_learner_intelligence_v1_2.sql');
   `);
 
   // Seed sample user, class, and existing assignment

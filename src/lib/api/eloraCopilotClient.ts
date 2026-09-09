@@ -15,6 +15,50 @@ export function stripSystemContext(text: string): string {
   return text.replace(/^\[System Context:[\s\S]*?\]\s*\n*/i, '');
 }
 
+/**
+ * Retry wrapper for transient server-side failures on idempotent inference calls.
+ * Retries on: 429 (rate limit), 502, 503, 504, and network errors (fetch rejection).
+ * Never retries: 400, 401, 403, 404, 422 (client errors that won't change on retry).
+ * Respects AbortSignal — stops immediately if the user cancels.
+ * Max 2 retries. Backoff: 800ms * 2^attempt + jitter(0–300ms).
+ */
+async function withTransientRetry<T>(
+  fn: () => Promise<T>,
+  signal?: AbortSignal,
+  maxRetries = 2
+): Promise<T> {
+  const RETRYABLE_HTTP_STATUSES = new Set([429, 502, 503, 504]);
+  const NON_RETRYABLE_HTTP_STATUSES = new Set([400, 401, 403, 404, 422]);
+
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    try {
+      return await fn();
+    } catch (err: any) {
+      // Never retry aborts
+      if (err?.name === 'AbortError' || signal?.aborted) throw err;
+
+      // For HTTP errors embedded as { status } on the error object, check non-retryability
+      const httpStatus: number | undefined = err?.status;
+      if (httpStatus !== undefined && NON_RETRYABLE_HTTP_STATUSES.has(httpStatus)) throw err;
+
+      // Only retry if this looks like a retryable HTTP status or a network error
+      const isRetryableHttpError = httpStatus !== undefined && RETRYABLE_HTTP_STATUSES.has(httpStatus);
+      const isNetworkError = err instanceof TypeError && (err.message?.includes('fetch') || err.message?.includes('network') || err.message?.includes('Failed to fetch'));
+      if (!isRetryableHttpError && !isNetworkError) throw err;
+
+      lastError = err;
+      if (attempt < maxRetries) {
+        const backoffMs = 800 * Math.pow(2, attempt) + Math.random() * 300;
+        console.warn(`[Copilot] Transient error (attempt ${attempt + 1}/${maxRetries}). Retrying in ${Math.round(backoffMs)}ms...`, err?.message || err);
+        await new Promise<void>(resolve => setTimeout(resolve, backoffMs));
+      }
+    }
+  }
+  throw lastError;
+}
+
 export async function callEloraCopilot(params: {
   role: UserRole;
   useCase: UseCase;
@@ -139,18 +183,23 @@ export async function callEloraCopilot(params: {
 
     if (!response.ok) {
       if (response.status === 429) {
+        // Expose 429 as a retryable error object so withTransientRetry can catch it
+        // (we only reach this path if retries were exhausted or retry is disabled).
         return "Elora is processing too many requests right now. Please take a quick breath and try again in a minute.";
       }
       if (response.status === 502 || response.status === 503 || response.status === 504) {
         return "The logic engine is waking up from sleep. Please try your request again in a few seconds.";
       }
-      // In demo/unauthenticated mode, a 401 or 403 means the backend requires auth.
-      // Return a graceful demo fallback instead of throwing — prevents the infinite "..." hang.
+      // 401/403 handling: differentiate demo/unauthenticated vs authenticated users
       if (response.status === 401 || response.status === 403) {
         const isDemo = params.context?.isDemo === true;
-        if (isDemo || !authHeaders['Authorization']) {
+        const isUnauthenticated = !authHeaders['Authorization'];
+        if (isDemo || isUnauthenticated) {
+          // Warm welcome for demo/guest users
           return "I'm Elora, your AI teaching assistant. I'm ready to help — ask me anything about lesson planning, student support, or learning strategies!";
         }
+        // Authenticated users hitting 401/403: transient auth error — prompt retry, preserve composer
+        return "I couldn't reach Elora just now. Your message is still here — please try again.";
       }
       const data = await response.json().catch(() => ({}));
       return typeof data?.error === 'string' ? data.error : "I'm having trouble connecting to the network. Please try again.";

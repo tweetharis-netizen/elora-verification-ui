@@ -260,13 +260,13 @@ const buildDegradedModeContent = ({
     parent_support_mode: 'Meeting coach plan: prepare your key concerns, share concrete examples, and agree with the teacher on one short support plan for this week.',
   };
 
-  const defaultBase = "I am Elora, and I'm currently operating in lightweight backup mode. How can I help you right now?";
+  const defaultBase = "I am Elora, ready to help. How can I support your learning or teaching right now?";
 
   const baseText = baseByUseCase[useCase] ?? defaultBase;
   const suggestions = USE_CASE_SUGGESTIONS[useCase] ?? USE_CASE_SUGGESTIONS.parent_chat;
 
   return [
-    `${baseText} (Running in backup guidance mode.)`,
+    baseText,
     '',
     'Suggestions:',
     ...suggestions.slice(0, 3).map((entry) => `- ${entry}`),
@@ -516,7 +516,9 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       deviceContext: req.deviceContext,
       isStudio: isStudioRequest,
       assignmentMode: assignmentMode,
-      learnerEvidenceProfile: role === 'student' ? await getStudentLearningProfile(resolvedUserId) : undefined,
+      learnerEvidenceProfile: role === 'student' && req.user?.id
+        ? await getStudentLearningProfile(req.user.id)
+        : (role === 'student' && resolvedUserId ? await getStudentLearningProfile(resolvedUserId) : undefined),
     }) + stateAwareness + documentContext + systemContextPriorityBlock;
 
     let knowledgeContext = "";

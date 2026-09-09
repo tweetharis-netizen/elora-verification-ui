@@ -9,7 +9,7 @@ import { createGoogleCoursework } from './googleClassroom.js';
 import { handleIncorrectSubmission } from '../services/errorCardService.js';
 import { ensureValidUuid } from '../utils/uuid.js';
 import { cacheService } from '../services/cacheService.js';
-import { updateLearnerEvidence } from '../services/learningProfileService.js';
+import { updateLearnerEvidence, recordLearnerEvidence, formatConceptName } from '../services/learningProfileService.js';
 
 
 export const getAssignments = async (req: AuthRequest, res: Response) => {
@@ -102,7 +102,7 @@ export const getAssignments = async (req: AuthRequest, res: Response) => {
 
 };
 
-import { evaluateSubmission } from '../services/aiGradingService.js';
+import { evaluateSubmission, checkSemanticEquivalence } from '../services/aiGradingService.js';
 import crypto from 'crypto';
 
 export const submitAssignment = async (req: AuthRequest, res: Response) => {
@@ -163,32 +163,60 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
             let aiFeedback = '';
             let confidenceScore: number | null = null;
             let needsReview = false;
+            let misconceptionSignal: string | null = null;
+            let missingElements: string[] | null = null;
 
             if (question.type === 'multiple_choice' || question.type === 'mcq') {
-                isCorrect = answer.value === question.correctOptionIndex || answer.value === question.options?.[question.correctOptionIndex] || answer.isCorrect;
+                const studentVal = String(answer.value ?? answer.studentAnswer ?? '');
+                const expectedVal = String(question.options?.[question.correctOptionIndex] ?? question.correctAnswer ?? '');
+                const semCheck = checkSemanticEquivalence(studentVal, expectedVal);
+                isCorrect = answer.value === question.correctOptionIndex ||
+                            answer.value === question.options?.[question.correctOptionIndex] ||
+                            semCheck.isEquivalent ||
+                            Boolean(answer.isCorrect);
                 score = isCorrect ? 100 : 0;
+                confidenceScore = 100;
+                aiFeedback = isCorrect ? 'Correct selection.' : (question.explanation || 'Incorrect option selected.');
                 totalScore += score;
             } else if (question.type === 'open_ended' || question.type === 'open-ended') {
                 const rubric = question.rubric || question.rubricCriteria || 'No rubric provided.';
                 try {
-                    const aiResult = await evaluateSubmission(rubric, answer.value || answer.studentAnswer, false);
+                    const aiResult = await evaluateSubmission(
+                        rubric,
+                        String(answer.value ?? answer.studentAnswer ?? ''),
+                        false,
+                        {
+                            id: question.id,
+                            text: question.text || question.prompt,
+                            rubric,
+                            modelAnswer: question.modelAnswer || question.correctAnswer,
+                            correctAnswer: question.correctAnswer,
+                            maxPoints: 100,
+                            conceptId: question.conceptId || question.topicTag || assignment?.topicTag,
+                            topicTag: question.topicTag || assignment?.topicTag,
+                        }
+                    );
                     needsReview = aiResult.needs_review === true;
                     confidenceScore = aiResult.confidence_score;
-                    
+                    misconceptionSignal = aiResult.misconception_signal || null;
+                    missingElements = aiResult.missing_elements || null;
+
                     if (needsReview || (confidenceScore !== null && confidenceScore < 70)) {
                         score = 0; // Don't penalize, teacher will grade
                         isCorrect = null; // null means needs review
-                        aiFeedback = aiResult.ai_feedback + " (Flagged for teacher review)";
+                        aiFeedback = aiResult.ai_feedback;
                     } else {
                         score = aiResult.score !== null ? aiResult.score : 0;
                         aiFeedback = aiResult.ai_feedback;
-                        isCorrect = score >= 50;
+                        isCorrect = aiResult.outcome === 'correct' || score >= 80;
                         totalScore += score;
                     }
                 } catch (e) {
                     console.error('AI Grading failed for question', question.id, e);
                     score = 0;
-                    aiFeedback = 'Grading failed due to an internal error.';
+                    aiFeedback = 'Grading failed due to an internal error. Flagged for review.';
+                    needsReview = true;
+                    isCorrect = null;
                 }
             } else {
                 isCorrect = Boolean(answer.isCorrect);
@@ -230,6 +258,8 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                 aiFeedback,
                 confidenceScore,
                 needsReview,
+                misconceptionSignal,
+                missingElements,
                 createdAt: new Date().toISOString()
             });
         }
@@ -283,10 +313,34 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
         // Fire background learner evidence update
         (async () => {
             for (const ans of evaluatedAnswers) {
-                if (ans.isCorrect !== null) {
-                    const topicTag = assignment?.topicTag || 'Core Concept'; // Ideally from question
-                    await updateLearnerEvidence(studentId, topicTag, ans.isCorrect);
-                }
+                const q = questions.find((item: any) => item.id === ans.questionId);
+                const conceptId = q?.conceptId || q?.topicTag || assignment?.topicTag || 'Core Concept';
+                const conceptName = q?.conceptName || q?.concept || formatConceptName(conceptId);
+                const outcome = ans.needsReview || ans.isCorrect === null
+                    ? 'needs_review'
+                    : (ans.isCorrect ? 'correct' : (ans.score > 0 ? 'partial' : 'incorrect'));
+
+                await recordLearnerEvidence({
+                    studentId,
+                    assignmentId,
+                    questionId: ans.questionId,
+                    attemptId: submissionId,
+                    conceptId,
+                    conceptName,
+                    objective: q?.objective || assignment?.objectives || null,
+                    outcome,
+                    awardedPoints: ans.score,
+                    maxPoints: 100,
+                    sourceType: (assignment?.source === 'library' || (assignment as any)?.isLibrary)
+                        ? 'library'
+                        : (ans.type === 'multiple_choice' || ans.type === 'mcq' ? 'mcq' : 'open_ended_rubric'),
+                    gradingSource: 'ai',
+                    confidenceClass: ans.confidenceScore && ans.confidenceScore >= 85 ? 'high' : (ans.confidenceScore && ans.confidenceScore >= 70 ? 'medium' : 'low'),
+                    isTeacherOverride: false,
+                    misconceptionSignal: ans.misconceptionSignal,
+                    missingElements: ans.missingElements,
+                    feedback: ans.aiFeedback,
+                });
             }
         })().catch(err => console.warn('[LearnerEvidence] Background update failed:', err));
 
@@ -1391,6 +1445,34 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
   }
 
   const updatedUser = await sqliteDb.prepare('SELECT total_xp FROM users WHERE id = ?').get(rawStudentId) as any;
+
+  // Fire background learner evidence update for attempt results
+  (async () => {
+    for (const r of resultsList) {
+      const isItemCorrect = r.isCorrect ?? (r.score && r.score >= 50);
+      const conceptId = r.topicTag || r.conceptId || assignment?.topic_tag || 'Core Concept';
+      const conceptName = r.conceptName || formatConceptName(conceptId);
+      const isGameOnly = Boolean(gameSessionId && !r.questionText);
+      await recordLearnerEvidence({
+        studentId,
+        assignmentId: attempt.assignment_id,
+        questionId: String(r.questionId ?? r.id ?? 'q_attempt'),
+        attemptId: attemptId,
+        conceptId,
+        conceptName,
+        outcome: isItemCorrect ? 'correct' : (r.score && r.score > 0 ? 'partial' : 'incorrect'),
+        awardedPoints: r.score ?? (isItemCorrect ? 100 : 0),
+        maxPoints: 100,
+        sourceType: isGameOnly ? 'game' : 'hybrid',
+        gradingSource: 'system',
+        confidenceClass: 'high',
+        isTeacherOverride: false,
+        feedback: r.explanation || null,
+      });
+    }
+  })().catch(err => console.warn('[LearnerEvidence Attempt] Background update failed:', err));
+
+  cacheService.invalidatePattern(`copilot-context-${studentId}`);
 
   res.json({
     success: true,

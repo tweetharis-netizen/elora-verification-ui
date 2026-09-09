@@ -76,13 +76,15 @@ export type ProviderName = 'openrouter' | 'groq' | 'gemini' | 'cohere' | 'mock' 
 
 export type AssignmentMode = 'hybrid' | 'gamified' | 'questions' | 'standard';
 
-export type ReferenceMentionType = 'question' | 'assignment' | 'resource' | 'studentWork' | 'unknown';
+export type ReferenceMentionType = 'question' | 'assignment' | 'resource' | 'studentWork' | 'class' | 'student' | 'unknown';
 
 export interface ReferenceMention {
   raw: string;
   type: ReferenceMentionType;
   value: string;
   label?: string;
+  /** Structured entity ID (e.g. classId, assignmentId) from the authorized UI context. Used server-side for resolution. Never derived from free-text user input. */
+  entityId?: string;
 }
 
 export interface LLMResponse {
@@ -250,11 +252,13 @@ export type CopilotContextMeta = {
   roleContextLabel?: string;
   selectedClassId?: string;
   selectedClassName?: string;
-  selectedStudentId?: string;
+  selectedClassDescription?: string | null;
+  studentsCount?: number | null;
+  selectedStudentId?: string | null;
   selectedStudentName?: string;
-  selectedChildId?: string;
+  selectedChildId?: string | null;
   selectedChildName?: string;
-  selectedSubject?: string;
+  selectedSubject?: string | null;
   displayName?: string;
   recentTopic?: string;
   studentAssignments?: any[];
@@ -272,9 +276,16 @@ export type CopilotContextMeta = {
   };
   supportStyle?: string;
   mentionedAssignment?: MentionedAssignment | null;
+  /** Structured mentions selected from the @mention UI. Each has an authorized entityId. */
+  referenceMentions?: ReferenceMention[];
   timeContext?: AuthoritativeTimeContext;
   assignmentId?: string;
   assignmentMode?: string;
+  /** Full list of authorized classes for this role (teacher's classes or student's enrolled classes). Used to answer "what classes do I have?" */
+  allClasses?: Array<{ id: string; name: string; subject?: string; description?: string }>;
+  /** Full list of authorized students (teacher context). */
+  allStudents?: Array<{ id: string; name: string }>;
+  role?: 'teacher' | 'student' | 'parent';
 };
 
 export interface CopilotContextSummary {

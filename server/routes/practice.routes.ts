@@ -101,8 +101,10 @@ router.post('/generate', requireAuth, requireRole('student'), async (req: any, r
                                 ) as { summary_content: string; class_id: string | null } | undefined;
                 });
 
-        const contextText = synthesis?.summary_content?.trim() ||
-            'Algebra: factorisation of quadratic expressions, the quadratic formula, and linear inequalities.';
+        const targetTopic = req.body?.concept || req.body?.conceptId || req.body?.topic;
+        const contextText = targetTopic
+            ? `Target Concept: ${targetTopic}. Focus specifically on key questions, foundational rules, and problem solving for this skill.`
+            : (synthesis?.summary_content?.trim() || 'Algebra: factorisation of quadratic expressions, the quadratic formula, and linear inequalities.');
 
         // 2. Build the LLM prompt
         const systemPrompt = [
@@ -142,7 +144,8 @@ router.post('/generate', requireAuth, requireRole('student'), async (req: any, r
         res.json({
             questions,
             classId: synthesis?.class_id ?? null,
-            topic: 'Today\'s Synthesis Review',
+            topic: targetTopic || 'Today\'s Synthesis Review',
+            conceptId: req.body?.conceptId || targetTopic || null,
         });
     } catch (error: any) {
         console.error('[practice/generate] Unexpected error:', error);

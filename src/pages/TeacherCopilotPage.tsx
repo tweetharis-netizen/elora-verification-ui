@@ -688,7 +688,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     }, [reScopeRequested]);
 
     // ── Send message ──────────────────────────────────────────────────────────
-    const handleSend = async (text: string, taggedAssignment?: any) => {
+    const handleSend = async (text: string, taggedAssignment?: any, referenceMentions?: import('../lib/llm/types').ReferenceMention[]) => {
         const { message: normalizedMessage, useCase: resolvedUseCase } = resolveTeacherPromptConfig(text);
         const query = normalizedMessage.trim();
         if (!query) return;
@@ -788,36 +788,13 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     : `Looking across all your classes (${classList.map((c) => c.name).join(', ')})`,
             };
 
-            const classInsights = insights.filter((i) =>
-                !selectedClassId ? true : i.className === currentClassNameText
-            );
-            const overdueCount = classInsights.filter((i) => i.type === 'overdue_assignment').length;
-            const weakTopics = Array.from(
-                new Set(classInsights.filter((i) => i.type === 'weak_topic').map((i) => i.topicTag))
-            ).filter(Boolean);
-            const urgentInsights = classInsights
-                .slice(0, 5)
-                .map((i) => {
-                    if (i.type === 'weak_topic') return `${i.topicTag}: ${i.detail}`;
-                    if (i.type === 'overdue_assignment') return `${i.studentName || 'A student'} has overdue work (${i.assignmentTitle})`;
-                    if (i.type === 'needs_attention') return `${i.studentName} needs attention: ${i.detail}`;
-                    return i.detail;
-                })
-                .join('. ');
-
-            const avgScore = teacherStats.find((s) => s.label === 'Avg. Class Score')?.value || '68%';
-
-            let contextStr = [
-                `You are currently looking at ${currentClassNameText}.`,
-                `Average class score: ${avgScore}.`,
-                urgentInsights ? `Urgent alerts: ${urgentInsights}.` : 'No immediate alerts.',
-                overdueCount > 0 ? `Total ${overdueCount} overdue items.` : '',
-                weakTopics.length > 0 ? `Students struggling with: ${weakTopics.join(', ')}.` : '',
-                `Total classes: ${classList.length}.`,
-            ].filter(Boolean).join(' ');
+            let contextStr = '';
 
             let telemetrySteps: any[] = [];
 
+            if (abortControllerRef.current) {
+                abortControllerRef.current.abort();
+            }
             abortControllerRef.current = new AbortController();
 
             const initialAssistantMsg: Message = {
@@ -870,8 +847,8 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     selectedChildId: null,
                     selectedSubject: selectedClassId ? null : 'all-classes',
                     mentionedAssignment: taggedAssignment ?? navState?.mentionedAssignment ?? null,
-                    timeContext: getAuthoritativeTimeContext(),
-                } : { isDemo, mentionedAssignment: taggedAssignment ?? navState?.mentionedAssignment ?? null, timeContext: getAuthoritativeTimeContext() },
+                    referenceMentions: referenceMentions ?? [],
+                } : { isDemo, mentionedAssignment: taggedAssignment ?? navState?.mentionedAssignment ?? null, referenceMentions: referenceMentions ?? [] },
                 isFirstMessage,
                 recentUserPrompts,
                 lastSelectedClassId: selectedClassId,
@@ -1212,6 +1189,24 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                                 abortControllerRef.current?.abort();
                                                 setCopilotState('CANCELLED');
                                             }}
+                                            mentionContexts={[
+                                                ...classList.map((c) => ({
+                                                    id: c.id,
+                                                    displayLabel: c.name,
+                                                    entityType: 'class' as const,
+                                                    entityId: c.id,
+                                                    subtitle: 'Class Context',
+                                                })),
+                                                ...Array.from(new Set(insights.filter(i => i.studentName && i.studentId).map(i => JSON.stringify({ id: i.studentId, name: i.studentName }))))
+                                                    .map(s => JSON.parse(s))
+                                                    .map((s) => ({
+                                                    id: s.id,
+                                                    displayLabel: s.name,
+                                                    entityType: 'student' as const,
+                                                    entityId: s.id,
+                                                    subtitle: 'Student Context',
+                                                })),
+                                            ]}
                                         />
                                     )}
                                 </div>

@@ -8,11 +8,23 @@ import { useDemoState } from '../../contexts/DemoContext';
 import { AuthGateModal } from '../auth/AuthGateModal';
 import { API_BASE } from '../../config/api';
 
+import type { ReferenceMention } from '../../lib/llm/types';
+import { buildMentionsFromSelection } from '../../lib/mentions/referenceMentions';
+
 const availableContexts: any[] = [];
+
+/** Shape for passing authorized mention context items from parent pages. */
+export interface MentionContextItem {
+    id: string;
+    displayLabel: string;
+    entityType: 'class' | 'student' | 'assignment' | 'lesson' | 'document';
+    entityId: string;
+    subtitle?: string;
+}
 
 export const CopilotInputBar: React.FC<{
     initialValue?: string;
-    onSend: (val: string, taggedAssignment?: any) => void;
+    onSend: (val: string, taggedAssignment?: any, referenceMentions?: ReferenceMention[]) => void;
     isThinking: boolean;
     themeColor: string;
     placeholder?: string;
@@ -28,6 +40,12 @@ export const CopilotInputBar: React.FC<{
     onTierChange?: (tier: 'pulse' | 'prism') => void;
     /** Called when the user clicks Stop while the AI is streaming. */
     onStop?: () => void;
+    /**
+     * Authorized mention context items from the parent page.
+     * When provided, these replace the legacy localStorage-based buildDynamicContexts().
+     * Each item has a trusted entityId from the app data layer.
+     */
+    mentionContexts?: MentionContextItem[];
 }> = React.memo(({ 
     initialValue = '',
     onSend,
@@ -45,9 +63,11 @@ export const CopilotInputBar: React.FC<{
     tier = 'pulse',
     onTierChange,
     onStop,
+    mentionContexts,
 }) => {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const mentionMenuRef = useRef<HTMLDivElement>(null);
     const [value, setValue] = useState(() => {
         if (typeof window !== 'undefined') {
             return localStorage.getItem('elora_draft_prompt') || initialValue || '';
@@ -60,10 +80,13 @@ export const CopilotInputBar: React.FC<{
     const [isFocused, setIsFocused] = useState(false);
     const [mentionQuery, setMentionQuery] = useState<string | null>(null);
     const [isMentionMenuOpen, setIsMentionMenuOpen] = useState(false);
+    const [mentionHighlightIndex, setMentionHighlightIndex] = useState(0);
     const [attachedDoc, setAttachedDoc] = useState<string | null>(null);
     const [isAttachMenuOpen, setIsAttachMenuOpen] = useState(false);
     const [showAuthGate, setShowAuthGate] = useState(false);
     const [taggedAssignment, setTaggedAssignment] = useState<any | null>(null);
+    /** Structured @mention selections built from mentionContexts (with entityId). */
+    const [taggedMentions, setTaggedMentions] = useState<ReferenceMention[]>([]);
     const [attachedFile, setAttachedFile] = useState<{name: string, content: string} | null>(null);
 
     const demoTelemetry = useDemoTelemetry();
@@ -140,6 +163,7 @@ export const CopilotInputBar: React.FC<{
     useEffect(() => {
         if (!hasMentions) {
             setTaggedAssignment(null);
+            setTaggedMentions([]);
         }
     }, [hasMentions]);
 
@@ -233,7 +257,26 @@ export const CopilotInputBar: React.FC<{
         ];
     };
 
-    const rawContexts = buildDynamicContexts(role);
+    // Build the mention suggestion list.
+    // Priority: use mentionContexts prop (authorized data from parent page) if provided,
+    // otherwise fall back to the legacy localStorage-based buildDynamicContexts().
+    const buildMentionSuggestions = () => {
+        if (mentionContexts && mentionContexts.length > 0) {
+            return mentionContexts.map(ctx => ({
+                id: ctx.entityId || ctx.id,
+                label: ctx.displayLabel.replace(/\s+/g, ''),
+                displayLabel: ctx.displayLabel,
+                subtitle: ctx.subtitle || `${ctx.entityType.charAt(0).toUpperCase()}${ctx.entityType.slice(1)} Context`,
+                type: ctx.entityType,
+                entityId: ctx.entityId,
+                // Legacy compatibility: build a minimal assignment payload
+                assignment: { id: ctx.entityId, title: ctx.displayLabel, type: ctx.entityType },
+            }));
+        }
+        return buildDynamicContexts(role);
+    };
+
+    const rawContexts = buildMentionSuggestions();
 
     const EMPTY_PLACEHOLDER = {
         id: 'empty',
@@ -246,6 +289,63 @@ export const CopilotInputBar: React.FC<{
     };
 
     const dynamicContexts = rawContexts.length > 0 ? rawContexts : [EMPTY_PLACEHOLDER];
+
+    /**
+     * selectMentionItem — the core mention selection handler.
+     * 
+     * Fixes the critical bug where selecting from the @mention dropdown removed
+     * the mention token from the textarea and left only the chip.
+     *
+     * Now: 
+     *   1. Replaces the trailing @<query> in the textarea with @DisplayLabel
+     *   2. Sets the legacy taggedAssignment chip (for backwards compat)
+     *   3. Builds a structured ReferenceMention with entityId (for the LLM)
+     *   4. Closes the menu and resets keyboard navigation index
+     */
+    const selectMentionItem = (ctx: any) => {
+        if ((ctx as any).disabled) return;
+
+        const displayLabel = ctx.displayLabel || ctx.label || '';
+        // Inject @DisplayLabel back into the textarea text so the user sees it
+        const mentionToken = `@${displayLabel}`;
+        const newText = value.replace(/(?:^|\s)@\S*$/, (match) => {
+            // Preserve leading space/newline if present
+            const leadingSpace = match.startsWith(' ') ? ' ' : match.startsWith('\n') ? '\n' : '';
+            return `${leadingSpace}${mentionToken} `;
+        });
+        setValue(newText);
+        if (typeof window !== 'undefined') {
+            localStorage.setItem('elora_draft_prompt', newText);
+        }
+
+        // Set legacy taggedAssignment (backwards compatibility)
+        const assignmentPayload = ctx.assignment;
+        if (assignmentPayload !== null && assignmentPayload !== undefined) {
+            setTaggedAssignment(assignmentPayload);
+        }
+
+        // Build structured mention with entityId for the LLM (SECURITY: entityId comes
+        // from the authorized app data layer, never from free-text user input)
+        const entityId = ctx.entityId || ctx.id || '';
+        if (entityId) {
+            const newMention = buildMentionsFromSelection([{
+                displayLabel,
+                entityType: ctx.type || 'unknown',
+                entityId,
+                raw: mentionToken,
+            }]);
+            setTaggedMentions(prev => {
+                const existing = prev.filter(m => m.entityId !== entityId);
+                return [...existing, ...newMention].slice(0, 8);
+            });
+        }
+
+        setIsMentionMenuOpen(false);
+        setMentionQuery(null);
+        setMentionHighlightIndex(0);
+        // Small delay to avoid focus fighting with blur handlers
+        setTimeout(() => textareaRef.current?.focus(), 10);
+    };
 
     const handleInput = (e: React.FormEvent<HTMLTextAreaElement>) => {
         const el = e.currentTarget;
@@ -470,8 +570,8 @@ export const CopilotInputBar: React.FC<{
                 {taggedAssignment && (
                   <div className={`flex items-center gap-2 mt-3 mx-4 px-3 py-1.5 ${rTheme.pillBg} ${rTheme.pillText} text-sm font-medium rounded-lg w-fit border ${rTheme.pillBorder} shadow-sm animate-in fade-in slide-in-from-bottom-2`}>
                     <span className="font-bold">@</span>
-                    <span>{taggedAssignment.title || 'Context Tagged'}</span>
-                    <button onClick={() => setTaggedAssignment(null)} className={`ml-2 text-slate-400 ${rTheme.pillHover}`}>
+                    <span>{taggedAssignment.title || taggedAssignment.name || 'Context Tagged'}</span>
+                    <button onClick={() => { setTaggedAssignment(null); setTaggedMentions(prev => prev.filter(m => m.entityId !== (taggedAssignment.id || ''))); }} className={`ml-2 text-slate-400 ${rTheme.pillHover}`}>
                       <X className="w-4 h-4"/>
                     </button>
                   </div>
@@ -566,6 +666,39 @@ export const CopilotInputBar: React.FC<{
                         onFocus={() => setIsFocused(true)}
                         onBlur={() => setIsFocused(false)}
                         onKeyDown={(e) => {
+                            // Handle @mention keyboard navigation first
+                            if (isMentionMenuOpen) {
+                                const visibleItems = dynamicContexts.filter(ctx => {
+                                    if ((ctx as any).disabled) return true;
+                                    const q = mentionQuery || '';
+                                    return (ctx.displayLabel || ctx.label).toLowerCase().includes(q) || ctx.label.toLowerCase().includes(q);
+                                }).filter(ctx => !(ctx as any).disabled);
+
+                                if (e.key === 'ArrowDown') {
+                                    e.preventDefault();
+                                    setMentionHighlightIndex(i => Math.min(i + 1, visibleItems.length - 1));
+                                    return;
+                                }
+                                if (e.key === 'ArrowUp') {
+                                    e.preventDefault();
+                                    setMentionHighlightIndex(i => Math.max(i - 1, 0));
+                                    return;
+                                }
+                                if (e.key === 'Escape') {
+                                    e.preventDefault();
+                                    setIsMentionMenuOpen(false);
+                                    setMentionQuery(null);
+                                    setMentionHighlightIndex(0);
+                                    return;
+                                }
+                                if ((e.key === 'Enter' || e.key === 'Tab') && visibleItems.length > 0) {
+                                    e.preventDefault();
+                                    const selected = visibleItems[mentionHighlightIndex] || visibleItems[0];
+                                    selectMentionItem(selected);
+                                    return;
+                                }
+                            }
+
                             if (e.key === 'Enter' && !e.shiftKey) {
                                 e.preventDefault();
                                 if (isDemoLocked) {
@@ -574,9 +707,10 @@ export const CopilotInputBar: React.FC<{
                                 }
                                 if ((value.trim() || files.length > 0 || attachedDoc) && !isThinking && !isUploading) {
                                     demoTelemetry?.incrementDemoMessageCount();
-                                    onSend(value, taggedAssignment);
+                                    onSend(value, taggedAssignment, taggedMentions.length > 0 ? taggedMentions : undefined);
                                     setValue('');
                                     setTaggedAssignment(null);
+                                    setTaggedMentions([]);
                                     setAttachedDoc(null);
                                     setLocalError(null);
                                     if (textareaRef.current) textareaRef.current.style.height = '56px';
@@ -616,22 +750,18 @@ export const CopilotInputBar: React.FC<{
                               type="button"
                               title={ctxSubtitle || ctx.displayLabel || ctx.label}
                               disabled={isDisabled}
-                              onClick={() => {
+                                onClick={() => {
                                 if (isDisabled) return;
-                                // Replace trailing @<word> cleanly, preserving the rest of the text
-                                const newText = value.replace(/(?:^|\s)@\S*$/, ' ');
-                                setValue(newText);
-                                const assignmentPayload = (ctx as any).assignment;
-                                if (assignmentPayload !== null && assignmentPayload !== undefined) {
-                                    setTaggedAssignment(assignmentPayload);
-                                }
-                                setIsMentionMenuOpen(false);
-                                textareaRef.current?.focus();
+                                selectMentionItem(ctx);
                               }}
                               className={`w-full cursor-pointer p-3 transition-colors flex items-center gap-2.5 rounded-lg text-left ${
                                 isDisabled
                                   ? 'opacity-60 cursor-default'
-                                  : `${rTheme.itemHoverBg} ${rTheme.itemHoverText}`
+                                  : `${rTheme.itemHoverBg} ${rTheme.itemHoverText} ${
+                                    dynamicContexts.filter(c => !(c as any).disabled).indexOf(ctx) === mentionHighlightIndex
+                                      ? 'bg-slate-100/80'
+                                      : ''
+                                  }`
                               }`}
                             >
                               <span className={isDisabled ? 'text-slate-300' : `${rTheme.itemIconGlobal}`}>
@@ -714,9 +844,10 @@ export const CopilotInputBar: React.FC<{
                                 if ((value.trim() || files.length > 0 || attachedDoc) && !isThinking && !isUploading) {
                                     demoTelemetry?.incrementDemoMessageCount();
                                     const finalPayload = attachedFile ? `[Attached File: ${attachedFile.name}]\n${attachedFile.content}\n\n${value}` : value;
-                                    onSend(finalPayload, taggedAssignment);
+                                    onSend(finalPayload, taggedAssignment, taggedMentions.length > 0 ? taggedMentions : undefined);
                                     setValue('');
                                     setTaggedAssignment(null);
+                                    setTaggedMentions([]);
                                     setAttachedDoc(null);
                                     setAttachedFile(null);
                                     setLocalError(null);

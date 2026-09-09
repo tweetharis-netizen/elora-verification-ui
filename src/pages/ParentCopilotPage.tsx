@@ -317,7 +317,11 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
         ];
     };
 
-    const handleSend = async (text: string, taggedAssignment?: any) => {
+    const handleSend = async (
+        text: string, 
+        taggedAssignment?: any,
+        referenceMentions?: import('../lib/llm/types').ReferenceMention[]
+    ) => {
         const { message: normalizedMessage, useCase: resolvedUseCase } = resolveParentPromptConfig(text);
         const query = normalizedMessage.trim();
         if (!query || showAuthGate) return;
@@ -417,7 +421,10 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
             ].filter(Boolean).join(' ');
 
             let telemetrySteps: any[] = [];
-
+ 
+            if (abortControllerRef.current) {
+                abortControllerRef.current.abort();
+            }
             abortControllerRef.current = new AbortController();
 
             const initialAssistantMsg: Message = {
@@ -470,16 +477,12 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                     selectedChildId,
                     selectedChildName: childName,
                     selectedSubject,
-                    childAssignments: JSON.parse(localStorage.getItem('elora_assignments') || '[]'),
-                    childClasses: JSON.parse(localStorage.getItem('elora_classes') || '[]'),
                     mentionedAssignment: taggedAssignment ?? navState?.mentionedAssignment ?? null,
-                    timeContext: getAuthoritativeTimeContext(),
+                    referenceMentions: referenceMentions ?? [],
                 } : { 
                     isDemo, 
-                    childAssignments: JSON.parse(localStorage.getItem('elora_assignments') || '[]'),
-                    childClasses: JSON.parse(localStorage.getItem('elora_classes') || '[]'),
                     mentionedAssignment: taggedAssignment ?? navState?.mentionedAssignment ?? null,
-                    timeContext: getAuthoritativeTimeContext(),
+                    referenceMentions: referenceMentions ?? [],
                 },
                 isFirstMessage,
                 recentUserPrompts,
@@ -944,6 +947,22 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                                             abortControllerRef.current?.abort();
                                             setIsThinking(false);
                                         }}
+                                        mentionContexts={[
+                                            ...children.map((c: any) => ({
+                                                id: c.id,
+                                                displayLabel: c.name,
+                                                entityType: 'student' as const,
+                                                entityId: c.id,
+                                                subtitle: 'Child Context',
+                                            })),
+                                            ...(performanceData?.upcoming || []).map((a: any) => ({
+                                                id: a.id,
+                                                displayLabel: a.title,
+                                                entityType: 'assignment' as const,
+                                                entityId: a.id,
+                                                subtitle: 'Upcoming Task',
+                                            })),
+                                        ]}
                                     />
                                 )}
                             </div>

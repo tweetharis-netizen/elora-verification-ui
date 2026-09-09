@@ -362,7 +362,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const [isThreadsLoading, setIsThreadsLoading] = useState(false);
     const [consecutiveFreeformCount, setConsecutiveFreeformCount] = useState(0);
     const [showActionProposal, setShowActionProposal] = useState(false);
-    const [pendingMessage, setPendingMessage] = useState<{ text: string; taggedAssignment?: any } | null>(null);
+    const [pendingMessage, setPendingMessage] = useState<{ text: string; taggedAssignment?: any; referenceMentions?: import('../lib/llm/types').ReferenceMention[] } | null>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const messagesAreaRef = useRef<HTMLDivElement>(null);
     const isNearBottomRef = useRef(true);
@@ -721,7 +721,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         setShowScrollButton(false);
     };
 
-    const handleSend = async (text: string, taggedAssignment?: any, bypassProposal?: boolean) => {
+    const handleSend = async (text: string, taggedAssignment?: any, referenceMentions?: import('../lib/llm/types').ReferenceMention[], bypassProposal?: boolean) => {
         if (isThinking) {
             return;
         }
@@ -742,7 +742,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
 
             // If we've hit 2 consecutive freeform messages, show action proposal
             if (updatedFreeformCount >= 2) {
-                setPendingMessage({ text, taggedAssignment });
+                setPendingMessage({ text, taggedAssignment, referenceMentions });
                 setShowActionProposal(true);
                 // Reset input but save pending message
                 setScaffoldingPrompt('');
@@ -848,7 +848,10 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 : (selectedRealClass?.id ?? null);
 
             let telemetrySteps: any[] | undefined;
-
+ 
+            if (abortControllerRef.current) {
+                abortControllerRef.current.abort();
+            }
             abortControllerRef.current = new AbortController();
 
             const initialAssistantMsg: Message = {
@@ -896,10 +899,6 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     selectedStudentName: currentUser?.name ?? null,
                     selectedChildId: null,
                     selectedSubject: selectedSubjectId === 'all' ? undefined : selectedSubjectName,
-                    isEphemeral,
-                    // Use in-memory assignments (populated from backend fetch) to avoid
-                    // stale localStorage reads. Fix #6 (Phase 7.1).
-                    studentAssignments: safeAssignments,
                     mentionedAssignment: taggedAssignment ?? navState?.mentionedAssignment ?? (navState?.assignmentId ? {
                         id: navState.assignmentId,
                         title: navState.assignmentTitle,
@@ -909,7 +908,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                         dueDate: navState.dueDate,
                         progress: navState.progress,
                     } : null),
-                    timeContext: getAuthoritativeTimeContext(),
+                    referenceMentions: referenceMentions ?? [],
                 } : {
                     isEphemeral,
                     isDemo,
@@ -923,6 +922,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                         dueDate: navState.dueDate,
                         progress: navState.progress,
                     } : null),
+                    referenceMentions: referenceMentions ?? [],
                     timeContext: getAuthoritativeTimeContext()
                 },
                 isFirstMessage,
@@ -1085,7 +1085,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         setConsecutiveFreeformCount(0);
         setPendingMessage(null);
         if (filteredPending[0]) {
-            handleSend(`Help me with this task: ${filteredPending[0].title}`, undefined, true);
+            handleSend(`Help me with this task: ${filteredPending[0].title}`, undefined, undefined, true);
         }
     };
 
@@ -1093,7 +1093,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         setShowActionProposal(false);
         setConsecutiveFreeformCount(0);
         setPendingMessage(null);
-        handleSend('Let\'s do a 10-minute focused drill. Quiz me on what I\'ve been working on.', undefined, true);
+        handleSend('Let\'s do a 10-minute focused drill. Quiz me on what I\'ve been working on.', undefined, undefined, true);
     };
 
     const handleSelectTopic = () => {
@@ -1101,7 +1101,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         setConsecutiveFreeformCount(0);
         setPendingMessage(null);
         if (weakTopic) {
-            handleSend(`Help me master ${weakTopic} with targeted practice.`, undefined, true);
+            handleSend(`Help me master ${weakTopic} with targeted practice.`, undefined, undefined, true);
         }
     };
 
@@ -1111,7 +1111,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         if (pendingMessage) {
             const msgToSend = pendingMessage;
             setPendingMessage(null);
-            handleSend(msgToSend.text, msgToSend.taggedAssignment, true);
+            handleSend(msgToSend.text, msgToSend.taggedAssignment, msgToSend.referenceMentions, true);
         }
     };
 
@@ -1319,6 +1319,22 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                                         abortControllerRef.current?.abort();
                                                         setIsThinking(false);
                                                     }}
+                                                    mentionContexts={[
+                                                        ...studentClasses.map((c) => ({
+                                                            id: c.id,
+                                                            displayLabel: c.name,
+                                                            entityType: 'class' as const,
+                                                            entityId: c.id,
+                                                            subtitle: 'Classroom Context',
+                                                        })),
+                                                        ...safeAssignments.map((a: any) => ({
+                                                            id: a.id,
+                                                            displayLabel: a.title,
+                                                            entityType: 'assignment' as const,
+                                                            entityId: a.id,
+                                                            subtitle: 'Active Task',
+                                                        })),
+                                                    ]}
                                                 />
                                             )}
                                         </div>

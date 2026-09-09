@@ -7,6 +7,7 @@ import type { ReferenceMention, CopilotFileAttachment, MentionedAssignment, Auth
 import { getAuthoritativeTimeContext, formatRelativeDueDate } from '../lib/timeContext';
 import { retrieveRelevantMemory, storeInteraction } from './memoryVault';
 import { buildGamifiedAssignmentPrompt } from '../lib/llm/gamifiedPrompt';
+import { routeCapability } from './copilotCapabilityRouter';
 
 // DIAGNOSTIC LOG & ASYNC KEY DETECTION PIPELINE
 let cachedServerKeyStatus: boolean | null = null;
@@ -46,7 +47,7 @@ export async function verifyLlmApiKeyStatus(): Promise<boolean> {
 
   let serverStatus = await checkServerLlmStatus();
   if (!serverStatus.hasKeys) {
-    // 1 soft retry after a 600ms backoff before deciding to fall back to backup guidance mode
+    // 1 soft retry after a 600ms backoff
     await new Promise((resolve) => setTimeout(resolve, 600));
     serverStatus = await checkServerLlmStatus();
   }
@@ -104,7 +105,8 @@ export interface AskEloraOptions {
     assignmentRewardXp?: number | null;
     assignmentRewardBadge?: string | null;
     assignmentDueDate?: string | null;
-    timeContext?: AuthoritativeTimeContext;
+    /** Structured @mention selections from the UI @mention menu. Safe — entityIds come from authorized app data. */
+    referenceMentions?: import('../lib/llm/types').ReferenceMention[];
   };
   isFirstMessage?: boolean;
   recentUserPrompts?: string[];
@@ -127,6 +129,9 @@ export interface AskEloraOptions {
   onAssignmentGenerated?: (assignment: any) => void;
   /** Optional AbortSignal to cancel the streaming request mid-flight. */
   signal?: AbortSignal;
+  activeQuestionPosition?: number | null;
+  conversationMemory?: import('./copilotConversationMemory').CopilotConversationMemory | null;
+  assignmentContext?: import('./copilotAssignmentTypes').AssignmentCopilotContext | null;
 }
 
 const truncate = (value: string, max: number): string => {
@@ -352,30 +357,35 @@ export async function askElora(
 
   const isArtifactTask = options?.useCase === 'artifact_canvas' || options?.useCase === 'assignment_studio' || !!options?.contextMeta?.assignmentMode;
 
-  // 1b. Fast deterministic short-circuit for trivial conversational acknowledgments (≤ 3 words)
-  const words = cleanInput.split(/\s+/).filter(Boolean);
-  if (
-    words.length <= 3 &&
-    !isArtifactTask &&
-    /^(thanks|thank you|ok|okay|great|cool|awesome|perfect|sounds good|got it|nice|k)$/i.test(cleanInput)
-  ) {
-    const briefReplies: Record<string, string> = {
-      thanks: "You're very welcome! Let me know if you need anything else.",
-      'thank you': "You're very welcome! Happy to help anytime.",
-      ok: "Great! Let me know what you'd like to work on next.",
-      okay: "Sounds good! What would you like to explore next?",
-      'got it': "Excellent! I'm here whenever you're ready for the next step.",
-      great: "Wonderful! Let me know how else I can assist.",
-      cool: "Glad to hear! What's next on our agenda?",
-      awesome: "Awesome! Let me know if you want to dive into anything else.",
-      perfect: "Perfect! Ready when you are for the next question.",
-      'sounds good': "Sounds good! Ready whenever you are.",
-    };
-    const reply = briefReplies[cleanInput] || "You're welcome! Let me know if you need any further help.";
+  // 1b. Smart Capability Router (Deterministic pre-flight & capability resolution)
+  const timeContext = options?.contextMeta?.timeContext || getAuthoritativeTimeContext();
+  const routingResult = await routeCapability({
+    message: safeText,
+    role: role as 'teacher' | 'student' | 'parent',
+    activeRoute: options?.currentView?.pathname,
+    assignmentContext: options?.assignmentContext || (options?.contextMeta as any)?.assignmentContext || null,
+    activeQuestionPosition: options?.activeQuestionPosition || null,
+    conversationMemory: options?.conversationMemory || null,
+    history,
+    referenceMentions: options?.contextMeta?.referenceMentions || options?.referenceMentions,
+    authorizedClasses: options?.contextMeta?.allClasses,
+    authorizedStudents: options?.contextMeta?.allStudents,
+    authorizedChildren: options?.contextMeta?.childClasses,
+    timeContext,
+    assignmentDueDate: options?.contextMeta?.assignmentDueDate,
+  });
+
+  // Fast deterministic response (0 LLM call, e.g. time/date, trivial greetings/acks, class list)
+  if (routingResult.deterministicResponse && !isArtifactTask) {
+    const reply = routingResult.deterministicResponse;
     if (onChunk) onChunk(reply);
+    if (options?.onChunk) options.onChunk(reply);
     if (onComplete) onComplete(reply);
+    if (options?.onComplete) options.onComplete(reply);
     return reply;
   }
+
+  const isGeneralPedagogical = routingResult.capability === 'QUESTION' || routingResult.capability === 'EXPLANATION';
 
   let userId = 'anonymous';
   try {
@@ -387,7 +397,7 @@ export async function askElora(
 
   let relevantMemories: { content: string, metadata?: Record<string, any> }[] = [];
   // Bypass vector retrieval for parents, demo sessions, and artifact canvas tasks
-  if (role !== 'parent' && !options?.contextMeta?.isDemo && !isArtifactTask) {
+  if (role !== 'parent' && !options?.contextMeta?.isDemo && !isArtifactTask && !isGeneralPedagogical) {
     try {
       relevantMemories = await retrieveRelevantMemory(userId, safeText);
     } catch (error) {
@@ -395,9 +405,7 @@ export async function askElora(
     }
   }
 
-
   // 3. True LLM Passthrough
-  const timeContext = options?.contextMeta?.timeContext || getAuthoritativeTimeContext();
   let systemPrompt = `The current local time is ${timeContext.formattedDateTime} (${timeContext.timezone}). `;
   if (role === 'teacher') {
     systemPrompt += "You are a Teacher Assistant. FORMATTING MANDATE: High-precision, actionable formatting (clear headings, bulleted action items, curriculum alignment). Help isolate performance metrics, flag struggling students, audit submitted drafts, or generate structured curriculum rubrics.";
@@ -434,27 +442,57 @@ export async function askElora(
   }
 
   const cognitiveState = isArtifactTask ? 'NEUTRAL' : analyzeCognitiveState(safeText, history);
-  if (cognitiveState === 'DEPRESSED/SAD') {
-    systemPrompt += " SYSTEM OVERRIDE: The user is expressing sadness or low self-worth. You MUST pause all academic instruction immediately. Respond with deep, warm empathy. Validate their feelings. Ask a gentle, non-academic question to check in on their well-being before suggesting any work.";
 
+  // Determine if this message contains a clear task question that should still be answered
+  // even when emotional signals are present. A task question is defined as a non-trivial
+  // instructional request (>4 words, not just an expression of feeling).
+  const hasTaskContent = safeText.trim().split(/\s+/).length > 4 &&
+    /\b(how|what|why|when|explain|help|solve|find|calculate|describe|show|tell|define|do|can you|could you|please)\b/i.test(safeText);
+
+  if (cognitiveState === 'DEPRESSED/SAD') {
+    // Genuine distress signals (explicit self-worth attacks) without a task question → pause and check in.
+    // Mild discouragement alongside a task question → acknowledge warmly AND still help.
+    const hasGenuineDistress = /\b(feel dumb|feel stupid|hate myself|worthless|want to give up|can't do anything right|nobody cares|what's the point)\b/i.test(safeText);
+    if (hasGenuineDistress && !hasTaskContent) {
+      systemPrompt += " EMOTIONAL TONE: The user is expressing deep discouragement or low self-worth. Respond with genuine warmth and empathy. Validate their feelings in 2-3 sentences. Gently ask one caring check-in question about how they are feeling before moving toward any academic content. Do not lecture or rush into solutions.";
+    } else {
+      systemPrompt += " EMOTIONAL TONE: The user seems a bit down. Acknowledge this warmly in 1-2 sentences (e.g., 'I can hear this feels tough right now — let's work through it together.'), then continue helping with their question in a gentle, supportive way. Never abandon the task they are asking about.";
+    }
   } else if (cognitiveState === 'FRUSTRATED') {
-    systemPrompt += " SYSTEM OVERRIDE: The user is currently frustrated or struggling. You MUST adopt a highly empathetic, patient tone. Drop all complex jargon. Do not give a long explanation. Ask exactly ONE simple, foundational question to rebuild their confidence.";
+    // Frustration: acknowledge first, then continue helping. Never block the task.
+    systemPrompt += " EMOTIONAL TONE: The user is expressing frustration or struggling. Start your response with a brief, warm acknowledgement (1-2 sentences, e.g., 'It sounds like this part is feeling tricky — that's completely normal.'). Then continue answering their actual question with shorter sentences, simpler language, and one clear step at a time. Do NOT refuse to answer or ask them to slow down without also answering their question.";
+  } else if (cognitiveState === 'ANXIOUS/OVERWHELMED') {
+    systemPrompt += " EMOTIONAL TONE: The user appears anxious or overwhelmed. Acknowledge this briefly with empathy, then break your answer into clearly numbered, small steps. Prioritise clarity and brevity over comprehensiveness. Avoid overwhelming them with too many details at once.";
   } else if (cognitiveState === 'CURIOUS') {
-    systemPrompt += " SYSTEM OVERRIDE: The user is exhibiting high curiosity. Push their boundaries. Introduce a real-world, advanced application of this concept and challenge them with a thought-provoking hypothetical.";
+    systemPrompt += " EMOTIONAL TONE: The user is exhibiting high curiosity. Engage their enthusiasm. After answering their question, introduce a real-world advanced application of this concept and offer a thought-provoking follow-up question to deepen their thinking.";
   }
 
+  const effectiveUseCase = options?.useCase || (
+    (!options?.useCase && (options?.contextMeta?.assignmentMode === 'gamified' || options?.contextMeta?.assignmentMode === 'hybrid' || options?.contextMeta?.assignmentMode === 'questions' || options?.contextMeta?.assignmentMode === 'standard'))
+      ? 'assignment_studio'
+      : DEFAULT_USE_CASE_BY_ROLE[role as keyof typeof DEFAULT_USE_CASE_BY_ROLE] || 'student_chat'
+  );
+
   // ── PEDAGOGICAL MULTI-MODAL ADAPTATION DIRECTIVE (student only) ────────────
-  // Injected for all student sessions. Instructs the model to detect confusion
-  // signals and pivot to a fully interactive HTML/JS artifact simulation
-  // instead of repeating long text explanations.
-  if (role === 'student') {
+  // Injected for student sessions when the request is artifact-capable (interactive
+  // canvas tasks). For normal conversational turns this directive is skipped to
+  // reduce prompt size and prevent over-eager game generation.
+  const isArtifactEligibleRequest = role === 'student' && (
+    effectiveUseCase === 'interactive_canvas' ||
+    effectiveUseCase === 'artifact_canvas' ||
+    effectiveUseCase === 'assignment_studio' ||
+    /\b(game|simulation|interactive|visual|show me|demonstrate|canvas|play)\b/i.test(safeText) ||
+    /\b(i don'?t understand|confused|explain again|explain differently|lost me)\b/i.test(safeText)
+  );
+
+  if (isArtifactEligibleRequest) {
     systemPrompt += `
 <Pedagogical_Adaptive_Directive>
 PEDAGOGICAL MULTI-MODAL ADAPTATION DIRECTIVE:
 - Recognize that everyone learns differently. Track student understanding across conversational turns.
 
 CONFUSION DETECTION TRIGGERS — activate the PIVOT STRATEGY when ANY of these are true:
-  * The user expresses confusion: phrases matching (I don't understand|I'm confused|can you explain again|I don't get it|this doesn't make sense|lost me|explain it differently|huh\?|what do you mean).
+  * The user expresses confusion: phrases matching (I don't understand|I'm confused|can you explain again|I don't get it|this doesn't make sense|lost me|explain it differently|huh?|what do you mean).
   * The concept is inherently spatial, abstract, or dynamic: topics matching (gravity|fraction|supply.{0,10}demand|circuit|cell division|photosynthesis|wave|orbit|ecosystem|probability|derivative|integral|vector|magnetic field|pressure|osmosis|DNA|atom|molecule).
   * The user has asked about the same core concept more than once in this conversation.
 
@@ -469,11 +507,20 @@ PIVOT STRATEGY (when a trigger fires):
 `;
   }
 
-  const effectiveUseCase = options?.useCase || (
-    (!options?.useCase && (options?.contextMeta?.assignmentMode === 'gamified' || options?.contextMeta?.assignmentMode === 'hybrid' || options?.contextMeta?.assignmentMode === 'questions' || options?.contextMeta?.assignmentMode === 'standard'))
-      ? 'assignment_studio'
-      : DEFAULT_USE_CASE_BY_ROLE[role as keyof typeof DEFAULT_USE_CASE_BY_ROLE] || 'student_chat'
-  );
+  // ── ROLE-AWARE CLASS/STUDENT LIST CONTEXT ─────────────────────────────────
+  // Note: The Server-side Context Broker now fetches and injects classes and
+  // students dynamically into the prompt. The client no longer passes them.
+  if (!options?.contextMeta?.isDemo && !isGeneralPedagogical) {
+    // Structured @mention context from the UI @mention menu
+    const refMentions = options?.contextMeta?.referenceMentions || options?.referenceMentions;
+    if (refMentions && refMentions.length > 0) {
+      const mentionLines = refMentions.map(m => {
+        const entityRef = m.entityId ? ` (id: ${m.entityId})` : '';
+        return `- ${m.type}: "${m.value}"${entityRef}`;
+      }).join('\n');
+      systemPrompt += `\n[REFERENCED_CONTEXT] The user has explicitly tagged the following context items in their message:\n${mentionLines}\nUse these as the primary context for your response.`;
+    }
+  }
 
   // A mode-specific directive (Gamified/Hybrid/Standard) will be injected below for
   // teacher assignment-mode requests. In that case the generic flashcard contract
@@ -901,7 +948,7 @@ STRICT RULES:
     messages.push(...formattedHistory);
     // In demo mode, suppress context injection (mock class names, student names) so the LLM starts blank
     const demoMode = !!options?.contextMeta?.isDemo;
-    messages.push(...buildMessages({ message: safeText, context: demoMode ? undefined : options?.context, recentUserPrompts: demoMode ? undefined : options?.recentUserPrompts }));
+    messages.push(...buildMessages({ message: safeText, context: (demoMode || isGeneralPedagogical) ? undefined : options?.context, recentUserPrompts: demoMode ? undefined : options?.recentUserPrompts }));
     const cleanMessages = messages.filter(m => m.content && typeof m.content === 'string' && m.content.trim().length > 0);
     
     try {

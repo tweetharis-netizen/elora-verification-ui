@@ -3,6 +3,7 @@ import { db } from '../database.js';
 import { evaluateSubmission, gradeSubmissionWithAI } from '../services/aiGradingService.js';
 import { randomUUID } from 'crypto';
 import { syncStudentSubmissionToGoogle } from '../controllers/googleClassroom.js';
+import { recordLearnerEvidence } from '../services/learningProfileService.js';
 
 const router = Router();
 
@@ -294,6 +295,25 @@ router.post('/:id/grade', async (req, res) => {
             `UPDATE submissions SET status = 'graded', score = ?, total_score = ?, feedback = ? WHERE id = ?`,
             numScore, numScore, finalFeedback || '', submissionId
         );
+
+        // Record authoritative learner evidence
+        const isTeacherExplicit = reqScore !== undefined && reqScore !== null;
+        const conceptId = assignment?.topic_tag || assignment?.subject || 'Core Concept';
+        await recordLearnerEvidence({
+            studentId: submission.student_id,
+            assignmentId: submission.assignment_id,
+            questionId: 'overall',
+            attemptId: submissionId,
+            conceptId,
+            outcome: numScore >= 80 ? 'correct' : (numScore >= 40 ? 'partial' : 'incorrect'),
+            awardedPoints: numScore,
+            maxPoints: 100,
+            sourceType: isTeacherExplicit ? 'teacher_review' : 'open_ended_rubric',
+            gradingSource: isTeacherExplicit ? 'teacher' : 'ai',
+            confidenceClass: 'high',
+            isTeacherOverride: isTeacherExplicit,
+            feedback: finalFeedback,
+        });
 
         // STEP 2: Conditional XP Distribution
         const isFirstTimeGrading = submission.status !== 'graded';

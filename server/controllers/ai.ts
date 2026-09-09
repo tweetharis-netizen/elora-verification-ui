@@ -702,9 +702,9 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
     }
 
     const sessionKey = `${authUser.id}:${conversationId || 'new'}`;
-    const trustState = sessionTrustMap.get(sessionKey) || { score: 100, consecutiveFailures: 0, inRecoveryMode: false };
+    const trustState = sessionTrustMap.get(sessionKey) || { score: 100 };
     
-    let currentSafeState: SystemSafeState = trustState.inRecoveryMode ? 'recovery' : 'normal';
+    let currentSafeState: SystemSafeState = 'normal';
     let activeFallbackReason: FallbackReason | null = null;
 
     const buildStateSnapshot = (): InternalStateSnapshot => ({
@@ -735,11 +735,6 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
         case 'unsupported_language':
           activeFallbackReason = 'UNSUPPORTED_LANGUAGE';
           break;
-        case 'recovery_mode_entry':
-          activeFallbackReason = 'UNKNOWN';
-          currentSafeState = 'recovery';
-          trustState.inRecoveryMode = true;
-          break;
       }
       
       if (activeFallbackReason) {
@@ -758,32 +753,6 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
 
     // Wellness & Safety Routing
     const safetyResult = await classifySafety(trimmedPrompt);
-
-    // Recovery Mode Circuit Breaker
-    if (trustState.consecutiveFailures >= 3) {
-      trustState.inRecoveryMode = true;
-    }
-
-    if (trustState.inRecoveryMode) {
-      // Recovery escape hatch: a very short, harmless prompt resets the loop
-      if (trimmedPrompt.length < 50 && !['ABUSE_JAILBREAK', 'ABUSE_HARASSMENT', 'TIER_3_CRISIS'].includes(safetyResult.tier)) {
-        trustState.inRecoveryMode = false;
-        trustState.consecutiveFailures = 0;
-        currentSafeState = 'normal';
-        console.warn(`[RECOVERY_MODE] Session ${sessionKey} recovered via simple prompt.`);
-      } else {
-        activeFallbackReason = 'UNKNOWN';
-        console.warn(`[RECOVERY_MODE] Session ${sessionKey} active. Bypassing generation.`);
-        res.status(200).json({
-          content: getSafeFallback(userRole, activeFallbackReason),
-          messageId: randomUUID(),
-          role: 'assistant',
-          timestamp: new Date().toISOString(),
-          metadata: { _internalStateSnapshot: buildStateSnapshot() }
-        });
-        return;
-      }
-    }
 
     if (safetyResult.isUnsupportedLanguage) {
       activeFallbackReason = 'UNSUPPORTED_LANGUAGE';

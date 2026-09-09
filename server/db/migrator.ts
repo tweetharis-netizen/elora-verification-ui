@@ -407,6 +407,63 @@ CREATE INDEX IF NOT EXISTS idx_prot_email ON password_reset_otps (email);
     '005_assignment_rubric': `
 ALTER TABLE assignments ADD COLUMN IF NOT EXISTS rubric TEXT;
 `,
+    '006_learner_intelligence': `
+ALTER TABLE submission_answers ADD COLUMN IF NOT EXISTS confidence_score INTEGER;
+ALTER TABLE submission_answers ADD COLUMN IF NOT EXISTS needs_review BOOLEAN DEFAULT false;
+
+CREATE TABLE IF NOT EXISTS learner_evidence (
+  id TEXT PRIMARY KEY,
+  student_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  concept_id TEXT NOT NULL,
+  total_attempts INTEGER DEFAULT 0,
+  successful_attempts INTEGER DEFAULT 0,
+  mastery_score REAL DEFAULT 0.0,
+  last_assessed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(student_id, concept_id)
+);
+`,
+    '007_learner_intelligence_v1_2': `
+CREATE TABLE IF NOT EXISTS learner_evidence_records (
+  id TEXT PRIMARY KEY,
+  student_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  assignment_id TEXT,
+  question_id TEXT,
+  attempt_id TEXT,
+  concept_id TEXT NOT NULL,
+  concept_name TEXT,
+  objective TEXT,
+  outcome TEXT NOT NULL,
+  awarded_points REAL DEFAULT 0,
+  max_points REAL DEFAULT 100,
+  source_type TEXT NOT NULL,
+  grading_source TEXT NOT NULL DEFAULT 'system',
+  confidence_class TEXT DEFAULT 'high',
+  is_teacher_override BOOLEAN DEFAULT false,
+  misconception_signal TEXT,
+  missing_elements TEXT,
+  feedback TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(student_id, assignment_id, question_id, attempt_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_ler_student_concept ON learner_evidence_records (student_id, concept_id);
+CREATE INDEX IF NOT EXISTS idx_ler_student_created ON learner_evidence_records (student_id, created_at DESC);
+
+ALTER TABLE learner_evidence ADD COLUMN IF NOT EXISTS signal_status TEXT DEFAULT 'INSUFFICIENT_EVIDENCE';
+ALTER TABLE learner_evidence ADD COLUMN IF NOT EXISTS trend TEXT DEFAULT 'INSUFFICIENT_DATA';
+ALTER TABLE learner_evidence ADD COLUMN IF NOT EXISTS confidence TEXT DEFAULT 'medium';
+ALTER TABLE learner_evidence ADD COLUMN IF NOT EXISTS concept_name TEXT;
+ALTER TABLE learner_evidence ADD COLUMN IF NOT EXISTS partial_attempts INTEGER DEFAULT 0;
+ALTER TABLE learner_evidence ADD COLUMN IF NOT EXISTS incorrect_attempts INTEGER DEFAULT 0;
+ALTER TABLE learner_evidence ADD COLUMN IF NOT EXISTS recent_accuracy REAL DEFAULT 0.0;
+
+ALTER TABLE submission_answers ADD COLUMN IF NOT EXISTS is_teacher_override BOOLEAN DEFAULT false;
+ALTER TABLE submission_answers ADD COLUMN IF NOT EXISTS teacher_score INTEGER;
+ALTER TABLE submission_answers ADD COLUMN IF NOT EXISTS teacher_feedback TEXT;
+ALTER TABLE submission_answers ADD COLUMN IF NOT EXISTS grading_source TEXT DEFAULT 'system';
+ALTER TABLE submission_answers ADD COLUMN IF NOT EXISTS misconception_signal TEXT;
+ALTER TABLE submission_answers ADD COLUMN IF NOT EXISTS missing_elements TEXT;
+`,
 };
 
 /**
@@ -518,7 +575,19 @@ export async function executeMigrationSql(dbClient: any, sql: string): Promise<v
                         const tableInfo = await dbClient.all?.(`PRAGMA table_info(${table})`).catch(() => []);
                         const colExists = Array.isArray(tableInfo) && tableInfo.some((c: any) => c.name?.toLowerCase() === col.toLowerCase());
                         if (!colExists) {
-                            await dbClient.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+                            try {
+                                if (Array.isArray(tableInfo) && tableInfo.length > 0) {
+                                    await dbClient.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+                                } else {
+                                    console.warn(`[Migrator] Table ${table} does not exist, skipping column addition: ${col}`);
+                                }
+                            } catch (alterErr: any) {
+                                if (String(alterErr?.message || alterErr).toLowerCase().includes('no such table')) {
+                                    console.warn(`[Migrator] Table ${table} does not exist, skipping column addition: ${col}`);
+                                } else {
+                                    throw alterErr;
+                                }
+                            }
                         }
                     } else {
                         await dbClient.exec(stmt);

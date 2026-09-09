@@ -574,15 +574,16 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
       if (input.authorizedClasses && input.authorizedClasses.length > 0) {
         const classNames = input.authorizedClasses.map(c => `**${c.name}**${c.subject ? ` (${c.subject})` : ''}`).join(', ');
         directResponse = `You currently teach ${input.authorizedClasses.length} class${input.authorizedClasses.length !== 1 ? 'es' : ''}: ${classNames}. Which one would you like to review?`;
-      } else {
-        directResponse = "You don't currently have any active classes assigned in the system.";
       }
     } else if (role === 'student' && STUDENT_CLASS_QUERY_PATTERN.test(cleanLower)) {
       if (input.authorizedClasses && input.authorizedClasses.length > 0) {
         const classNames = input.authorizedClasses.map(c => `**${c.name}**`).join(', ');
         directResponse = `You are currently enrolled in ${input.authorizedClasses.length} class${input.authorizedClasses.length !== 1 ? 'es' : ''}: ${classNames}.`;
-      } else {
-        directResponse = "You are not currently enrolled in any classes.";
+      }
+    } else if (role === 'parent' && PARENT_CLASS_QUERY_PATTERN.test(cleanLower)) {
+      if (input.authorizedChildren && input.authorizedChildren.length > 0) {
+        const classNames = input.authorizedChildren.map(c => `**${c.name}**`).join(', ');
+        directResponse = `Your child is currently enrolled in ${input.authorizedChildren.length} class${input.authorizedChildren.length !== 1 ? 'es' : ''}: ${classNames}.`;
       }
     }
 

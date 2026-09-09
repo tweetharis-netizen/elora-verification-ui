@@ -1004,6 +1004,11 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
 
     let contextText = initialContextText ? `${currentViewPrefix}${initialContextText}\n${userContextStr}` : `${currentViewPrefix}${userContextStr.trim()}`;
     if (teacherClassContextStr) contextText += `\n\n${teacherClassContextStr}`;
+    
+    // Ensure the LLM can cite this context by wrapping it in a source tag as required by the prompt
+    if (contextText.trim()) {
+      contextText = `<source id="class_history">\n${contextText.trim()}\n</source>`;
+    }
 
     const recentTopicCandidate = contextText ? contextText.slice(0, 150) : undefined;
 

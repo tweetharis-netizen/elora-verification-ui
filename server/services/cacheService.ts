@@ -278,7 +278,7 @@ class CacheService {
     this.cache.set(key, { value, expiry });
 
     // Automatically index by userId if it matches our standard context pattern
-    const match = key.match(/^copilot-context-(.+)$/);
+    const match = key.match(/^copilot-context-([^:]+)/);
     if (match) {
       const userId = match[1];
       if (!this.userIndex.has(userId)) this.userIndex.set(userId, new Set());
@@ -298,7 +298,7 @@ class CacheService {
 
   invalidatePattern(prefix: string): void {
     // 1. O(1) Fast Path: If prefix is a known user pattern, delete instantly
-    const match = prefix.match(/^copilot-context-(.+)$/);
+    const match = prefix.match(/^copilot-context-([^:]+)/);
     if (match) {
       const userId = match[1];
       const keys = this.userIndex.get(userId);
@@ -306,13 +306,13 @@ class CacheService {
         for (const key of keys) this.cache.delete(key);
         this.userIndex.delete(userId);
       }
-      return; // Skip the O(N) loop entirely
     }
 
-    // 2. O(N) Fallback Path: For generic or unknown prefixes
+    // 2. Prefix scan for any remaining sub-keys
     for (const key of this.cache.keys()) {
       if (key.startsWith(prefix)) this.cache.delete(key);
     }
   }
 }
 export const cacheService = new CacheService();
+

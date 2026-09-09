@@ -25,44 +25,83 @@ export function cleanName(name?: unknown): string | null {
 }
 
 /**
- * Resolves the authoritative display name for a given user and role.
+ * Resolves the single authoritative display name for a given user and role.
+ * Works universally across Teacher, Student, and Parent.
+ * Returns null if no valid authoritative display name exists.
+ */
+export function resolveDisplayName(
+  currentUser?: (CurrentUser & { displayName?: string }) | null,
+  role?: UserRole | null
+): string | null {
+  if (!currentUser) return null;
+
+  const effectiveRole = role || currentUser?.role || 'teacher';
+
+  // 1. Check user-isolated settings store (authoritative display name updated in settings)
+  if (currentUser?.id) {
+    try {
+      const settings = loadSettings(effectiveRole, currentUser.id);
+      const settingsName = cleanName(settings?.displayName);
+      if (settingsName && !isPlaceholderName(settingsName)) {
+        return settingsName;
+      }
+    } catch {
+      // Gracefully handle server-side / test environments without localStorage
+    }
+  }
+
+  // 2. Check user's explicit displayName property
+  const explicitDisplayName = cleanName((currentUser as any)?.displayName);
+  if (explicitDisplayName && !isPlaceholderName(explicitDisplayName)) {
+    return explicitDisplayName;
+  }
+
+  // 3. Check user's preferredName (from onboarding or auth profile update)
+  const preferredName = cleanName(currentUser?.preferredName);
+  if (preferredName && !isPlaceholderName(preferredName)) {
+    return preferredName;
+  }
+
+  // 4. Check auth metadata / full name
+  const authName = cleanName(currentUser?.name);
+  if (authName && !isPlaceholderName(authName)) {
+    return authName;
+  }
+
+  return null;
+}
+
+function isPlaceholderName(name: string): boolean {
+  const lower = name.toLowerCase();
+  return (
+    lower === 'authenticated user' ||
+    lower === 'demo user' ||
+    lower === 'user' ||
+    lower === 'null' ||
+    lower === 'undefined'
+  );
+}
+
+/**
+ * Resolves the display name for a given user, falling back to a safe role title or fallback string.
  */
 export function getUserGreetingName(
   currentUser?: CurrentUser | null,
   role?: UserRole | null,
   fallback?: string
 ): string {
-  const effectiveRole = role || currentUser?.role || 'teacher';
-
-  // 1. Check current persisted profile display name (from settings, user-isolated)
-  try {
-    const settings = loadSettings(effectiveRole, currentUser?.id);
-    const settingsName = cleanName(settings?.displayName);
-    if (settingsName) {
-      return settingsName;
-    }
-  } catch {
-    // Gracefully handle server-side / test environments without storage
+  const authoritative = resolveDisplayName(currentUser, role);
+  if (authoritative) {
+    return authoritative;
   }
 
-  // 2. Check user's preferredName (from onboarding or auth profile update)
-  const preferredName = cleanName(currentUser?.preferredName);
-  if (preferredName) {
-    return preferredName;
-  }
-
-  // 3. Check auth metadata / full name
-  const authName = cleanName(currentUser?.name);
-  if (authName) {
-    return authName;
-  }
-
-  // 4. Check fallback or safe default
+  // Check custom fallback
   const cleanFallback = cleanName(fallback);
   if (cleanFallback) {
     return cleanFallback;
   }
 
+  const effectiveRole = role || currentUser?.role || 'teacher';
   return ROLE_DEFAULT_FALLBACKS[effectiveRole] || 'there';
 }
 

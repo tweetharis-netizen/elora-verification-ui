@@ -324,22 +324,37 @@ export default function Login() {
             localStorage.setItem('elora_pitch_role', targetDashboard); // Force the context to recognize the new role
             sessionStorage.setItem('elora_session_role_selected', 'true');
             
-            const bypassedName = displayNameFromEmail(email);
             const bypassedId = buildUserIdFromEmail(userRole, email);
+            let effectiveName = 'Haris';
+            try {
+                const existingSettings = settingsService.getSettings(userRole, bypassedId);
+                if (existingSettings?.displayName && existingSettings.displayName.trim()) {
+                    effectiveName = existingSettings.displayName.trim();
+                } else {
+                    const storedRaw = localStorage.getItem('elora_current_user');
+                    if (storedRaw) {
+                        const parsed = JSON.parse(storedRaw);
+                        if (parsed.id === bypassedId && (parsed.displayName || parsed.name)) {
+                            effectiveName = parsed.displayName || parsed.name;
+                        }
+                    }
+                }
+            } catch (_) {}
+
             const userObj = {
                 id: bypassedId,
-                name: bypassedName,
+                name: effectiveName,
+                displayName: effectiveName,
                 role: targetDashboard,
-                preferredName: bypassedName,
+                preferredName: effectiveName,
                 assistantName: 'Elora',
             };
 
-            
-            // Inject fake session directly to satisfy ProtectedRoute and AuthContext
+            // Inject session directly to satisfy ProtectedRoute and AuthContext
             localStorage.setItem('elora_current_user', JSON.stringify(userObj));
             localStorage.setItem('role', targetDashboard);
             
-            settingsService.updateSettings(userRole, { displayName: bypassedName });
+            settingsService.updateSettings(userRole, { displayName: effectiveName }, bypassedId);
 
             window.dispatchEvent(new Event('storage'));
             window.location.href = `/${targetDashboard}/dashboard`;

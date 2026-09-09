@@ -43,6 +43,7 @@ import { sendCopilotFeedback } from '../../lib/api/eloraCopilotClient';
 import { useAnalytics } from '../../hooks/useAnalytics';
 import { useDemoTelemetry } from '../../contexts/DemoTelemetryContext';
 import { getRoleSidebarTheme, type RoleSidebarTheme, type EloraRole } from '../../lib/roleTheme';
+import { getAuthoritativeTimeContext, type AuthoritativeTimeContext } from '../../lib/timeContext.js';
 import type {
     CopilotFeedbackReason,
     CopilotFeedbackRating,
@@ -703,34 +704,30 @@ export const getPronoun = (gender: 'male' | 'female' | 'non-binary') => {
 };
 
 /**
- * Builds a unified greeting in the format "Good morning, FirstName" for all roles.
+ * Builds a unified greeting in the format "Good morning, Name" for all roles.
  * Used across Student, Teacher, and Parent Copilot empty states.
  */
-export const buildUnifiedGreeting = (userName?: string): string => {
-    const hour = new Date().getHours();
-    let greeting = 'hi there';
+export const buildUnifiedGreeting = (userName?: string, timeContext?: AuthoritativeTimeContext): string => {
+    const effectiveTime = timeContext || getAuthoritativeTimeContext();
+    const timeOfDay = effectiveTime.timeOfDay;
+    let greetingPrefix = 'Good morning';
+    if (timeOfDay === 'afternoon') greetingPrefix = 'Good afternoon';
+    else if (timeOfDay === 'evening' || timeOfDay === 'night') greetingPrefix = 'Good evening';
 
-    if (hour >= 5 && hour < 12) greeting = 'good morning';
-    else if (hour >= 12 && hour < 17) greeting = 'good afternoon';
-    else if (hour >= 17 && hour < 21) greeting = 'good evening';
-
-    const prefix = "Oh, ";
-
-    if (!userName) return `${prefix}${greeting}`;
-
-    const parts = userName.trim().split(/\s+/);
-    if (parts.length === 0) return `${prefix}${greeting}`;
-
-    const titles = ['Mr.', 'Ms.', 'Mrs.', 'Dr.', 'Prof.', 'Mdm.', 'Mr', 'Ms', 'Mrs', 'Dr'];
-
-    // Extract first name (skip titles)
-    if (parts.length >= 2 && titles.some(t => parts[0].toLowerCase() === t.toLowerCase())) {
-        // Return full name if it has a title
-        return `${prefix}${greeting}, ${userName.trim()}`;
+    const clean = userName ? userName.trim() : '';
+    const lower = clean.toLowerCase();
+    if (
+        !clean ||
+        lower === 'authenticated user' ||
+        lower === 'demo user' ||
+        lower === 'user' ||
+        lower === 'null' ||
+        lower === 'undefined'
+    ) {
+        return greetingPrefix;
     }
 
-    // Return just the first name if no title
-    return `${prefix}${greeting}, ${parts[0]}`;
+    return `${greetingPrefix}, ${clean}`;
 };
 
 export const CopilotLayoutShell: React.FC<CopilotLayoutShellProps> = React.memo(({ role, leftRail, children }) => {

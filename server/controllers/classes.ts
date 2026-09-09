@@ -288,6 +288,11 @@ export const joinClass = async (req: AuthRequest, res: Response) => {
         return res.status(404).json({ message: 'Invalid access code. Please check and try again.' });
     }
 
+    cacheService.invalidatePattern(`copilot-context-${studentId}`);
+    if (targetClass?.teacher_id) {
+        cacheService.invalidatePattern(`copilot-context-${targetClass.teacher_id}`);
+    }
+
     const classThemeSettings = resolveClassThemeSettings({ subject: targetClass.subject });
     res.json({ classroom: {
         id: targetClass.id,

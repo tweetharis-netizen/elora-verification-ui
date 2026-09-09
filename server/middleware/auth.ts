@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { db, UserRole, User } from '../db.js';
+import { db as databaseDb } from '../database.js';
 import { supabase } from '../supabase.js';
 import { normalizeUserId } from './context.js';
 import type { DeviceContext } from './deviceContext.js';
@@ -67,13 +68,19 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
                            normalizedId.startsWith('student_') || 
                            normalizedId.startsWith('parent_') || 
                            normalizedId.includes('demo');
+
+            let dbUser: any = null;
+            try {
+                dbUser = await databaseDb.get('SELECT * FROM users WHERE id = ?', normalizedId);
+            } catch (_) {}
+
             req.user = {
                 id: normalizedId,
-                name: isDemo ? 'Demo User' : 'Authenticated User',
-                email: isDemo ? 'demo@elora.local' : `${normalizedId}@elora.app`,
-                role: headerUserRole,
+                name: dbUser?.name || (isDemo ? 'Demo User' : 'Authenticated User'),
+                email: dbUser?.email || (isDemo ? 'demo@elora.local' : `${normalizedId}@elora.app`),
+                role: dbUser?.role || headerUserRole,
                 isDemo,
-                createdAt: new Date().toISOString(),
+                createdAt: dbUser?.created_at || new Date().toISOString(),
                 lastActive: new Date().toISOString(),
                 // Apply device context for demo users too
                 timezone: req.deviceContext?.timezone || 'UTC',

@@ -34,6 +34,7 @@ export interface CurrentUser {
     name: string;
     role: UserRole | null;
     roles?: UserRole[];
+    displayName?: string;
     preferredName?: string;
     assistantName?: string;
     email?: string;
@@ -162,19 +163,23 @@ export const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [currentUser, setCurrentUser] = useState<CurrentUser | null>(() => {
-        // PITCH BYPASS: Forcefully inject a robust mock user if bypassed
+        // PITCH BYPASS: Respect stored user or fallback to authoritative fixture
         if (localStorage.getItem('elora_auth_bypass') === 'true') {
-            const email = localStorage.getItem('elora_pitch_email') || 'tweetharis@gmail.com';
-            let extractedName = email.split('@')[0];
-            extractedName = extractedName.charAt(0).toUpperCase() + extractedName.slice(1);
+            const storedUser = loadFromStorage();
+            if (storedUser && storedUser.id) {
+                dsSetCurrentUser(storedUser);
+                return storedUser;
+            }
 
+            const email = localStorage.getItem('elora_pitch_email') || 'tweetharis@gmail.com';
             const mockUser: CurrentUser = {
-                id: 'founder-bypass',
+                id: 'real_teacher_tweetharis',
                 email: email,
                 role: (localStorage.getItem('elora_pitch_role') as UserRole) || 'teacher',
                 roles: ['teacher', 'student', 'parent'],
-                name: extractedName,
-                preferredName: extractedName,
+                name: 'Haris',
+                displayName: 'Haris',
+                preferredName: 'Haris',
                 assistantName: 'Elora',
             } as any;
             dsSetCurrentUser(mockUser);
@@ -378,6 +383,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    // ── Rehydrate authoritative profile name from backend on mount / refresh ──
+    useEffect(() => {
+        if (!currentUser?.id || isDemoUserId(currentUser.id)) return;
+        const fetchCanonicalProfile = async () => {
+            try {
+                const res = await fetch(`${API_BASE}/user/profile`, {
+                    headers: {
+                        'x-user-id': currentUser.id,
+                        'x-user-role': currentUser.role || 'teacher',
+                    }
+                });
+                if (res.ok) {
+                    const json = await res.json();
+                    if (json.ok && json.data?.name) {
+                        const canonicalName = json.data.name;
+                        setCurrentUser((prev) => {
+                            if (!prev || (prev.name === canonicalName && (prev as any).displayName === canonicalName)) {
+                                return prev;
+                            }
+                            const updated = {
+                                ...prev,
+                                name: canonicalName,
+                                displayName: canonicalName,
+                                preferredName: canonicalName,
+                            };
+                            localStorage.setItem(LS_KEY, JSON.stringify(updated));
+                            dsSetCurrentUser(updated);
+                            return updated;
+                        });
+                    }
+                }
+            } catch (_) {
+                // Offline or server not yet running
+            }
+        };
+        fetchCanonicalProfile();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [currentUser?.id]);
+
     // ── Actions ────────────────────────────────────────────────────────────────
 
     const googleSignIn = async (roleHint?: UserRole): Promise<void> => {
@@ -502,12 +546,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
 
     const updateProfile = (data: Partial<CurrentUser>) => {
+        let updatedUser: CurrentUser | null = null;
         setCurrentUser((prev) => {
             if (!prev) return prev;
             const next = { ...prev, ...data };
+            const canonicalName = (data as any).displayName || data.preferredName || data.name;
+            if (canonicalName) {
+                next.name = canonicalName;
+                next.preferredName = canonicalName;
+                (next as any).displayName = canonicalName;
+            }
             localStorage.setItem(LS_KEY, JSON.stringify(next));
+            dsSetCurrentUser(next);
+            updatedUser = next;
             return next;
         });
+
+        // Broadcast profile update event across the app for real-time reactivity
+        if (typeof window !== 'undefined') {
+            try {
+                window.dispatchEvent(new CustomEvent('elora_user_profile_updated', { detail: updatedUser }));
+            } catch (_) {}
+        }
+
+        // Persist to authoritative backend database
+        if (updatedUser && (updatedUser as any).id && !isDemoUserId((updatedUser as any).id)) {
+            const userToPersist = updatedUser as CurrentUser;
+            const newName = (userToPersist as any).displayName || userToPersist.preferredName || userToPersist.name;
+            if (newName) {
+                fetch(`${API_BASE}/user/profile`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'x-user-id': userToPersist.id,
+                        'x-user-role': userToPersist.role || 'teacher',
+                    },
+                    body: JSON.stringify({ displayName: newName, name: newName }),
+                }).catch((err) => {
+                    console.warn('[AuthContext] Failed to persist profile update to backend:', err);
+                });
+            }
+        }
     };
 
     const switchRole = (newRole: UserRole) => {

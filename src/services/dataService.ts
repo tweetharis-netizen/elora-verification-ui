@@ -61,15 +61,14 @@ function authHeaders(): Record<string, string> {
                 _currentUser = JSON.parse(rawUser) as CurrentUser;
             } else if (localStorage.getItem('elora_auth_bypass') === 'true') {
                 const email = localStorage.getItem('elora_pitch_email') || 'tweetharis@gmail.com';
-                let extractedName = email.split('@')[0];
-                extractedName = extractedName.charAt(0).toUpperCase() + extractedName.slice(1);
                 _currentUser = {
-                    id: 'founder-bypass',
+                    id: 'real_teacher_tweetharis',
                     email: email,
                     role: (localStorage.getItem('elora_pitch_role') as any) || 'teacher',
                     roles: ['teacher', 'student', 'parent'],
-                    name: extractedName,
-                    preferredName: extractedName,
+                    name: 'Haris',
+                    displayName: 'Haris',
+                    preferredName: 'Haris',
                     assistantName: 'Elora'
                 } as any;
             }
@@ -911,70 +910,12 @@ export const getTeacherStats = async (): Promise<TeacherStat[]> => {
 };
 
 export const getMyClasses = async (): Promise<TeacherClass[]> => {
-    const isFounder = _currentUser?.email === 'tweetharis@gmail.com';
-    if (isFounder) {
-        return [
-            {
-                id: 'founder-class-1',
-                name: 'Sec 3 Mathematics',
-                subject: 'Mathematics',
-                studentsCount: 32,
-                nextTopic: 'Factorisation',
-                time: '10:00 AM',
-                status: 'success',
-                statusMsg: 'On track',
-                activeAssignments: 2,
-                averageScore: 84
-            },
-            {
-                id: 'founder-class-2',
-                name: 'Sec 3 Pure Physics',
-                subject: 'Physics',
-                studentsCount: 28,
-                nextTopic: 'Kinematics',
-                time: '1:00 PM',
-                status: 'warning',
-                statusMsg: 'Needs attention',
-                activeAssignments: 1,
-                averageScore: 78
-            }
-        ];
-    }
     return requestJson<TeacherClass[]>(`${API_BASE}/teacher/classes`, {
         headers: authHeaders(),
     });
 };
 
 export const getTeacherClasses = async (): Promise<TeacherClass[]> => {
-    const isFounder = _currentUser?.email === 'tweetharis@gmail.com';
-    if (isFounder) {
-        return [
-            {
-                id: 'founder-class-1',
-                name: 'Sec 3 Mathematics',
-                subject: 'Mathematics',
-                studentsCount: 32,
-                nextTopic: 'Factorisation',
-                time: '10:00 AM',
-                status: 'success',
-                statusMsg: 'On track',
-                activeAssignments: 2,
-                averageScore: 84
-            },
-            {
-                id: 'founder-class-2',
-                name: 'Sec 3 Pure Physics',
-                subject: 'Physics',
-                studentsCount: 28,
-                nextTopic: 'Kinematics',
-                time: '1:00 PM',
-                status: 'warning',
-                statusMsg: 'Needs attention',
-                activeAssignments: 1,
-                averageScore: 78
-            }
-        ];
-    }
     return requestJson<TeacherClass[]>(`${API_BASE}/teacher/classes`, {
         headers: authHeaders(),
     });

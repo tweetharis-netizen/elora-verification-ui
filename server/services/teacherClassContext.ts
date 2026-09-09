@@ -283,3 +283,11 @@ export const buildTeacherClassContextText = async (
 
     return text;
 };
+
+export const getAuthoritativeTeacherClasses = async (
+    teacherId: string
+): Promise<Array<{ id: string; name: string; subject: string; studentCount: number }>> => {
+    const ctx = await fetchTeacherClassContext(teacherId, null);
+    return ctx.classes;
+};
+

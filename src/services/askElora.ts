@@ -1,10 +1,11 @@
 import { callEloraCopilot, checkServerLlmStatus } from '../lib/api/eloraCopilotClient';
 import type { LLMMessage, UseCase, GuardianAuditEvent } from '../lib/llm/types';
-import { getAuthHeaders, API_BASE } from './dataService';
+import { getAuthHeaders, API_BASE, getTeacherClasses, getStudentClasses, getCurrentUser } from './dataService';
 import { settingsService } from './settingsService';
 import { normalizeReferenceMentions, parseReferenceMentions } from '../lib/mentions/referenceMentions';
 import type { ReferenceMention, CopilotFileAttachment, MentionedAssignment, AuthoritativeTimeContext } from '../lib/llm/types';
 import { getAuthoritativeTimeContext, formatRelativeDueDate } from '../lib/timeContext';
+import { resolveDisplayName } from '../utils/userGreeting';
 import { retrieveRelevantMemory, storeInteraction } from './memoryVault';
 import { buildGamifiedAssignmentPrompt } from '../lib/llm/gamifiedPrompt';
 import { routeCapability } from './copilotCapabilityRouter';
@@ -108,6 +109,7 @@ export interface AskEloraOptions {
     timeContext?: AuthoritativeTimeContext | null;
     allClasses?: any[];
     allStudents?: any[];
+    displayName?: string | null;
     /** Structured @mention selections from the UI @mention menu. Safe — entityIds come from authorized app data. */
     referenceMentions?: import('../lib/llm/types').ReferenceMention[];
   };
@@ -362,6 +364,29 @@ export async function askElora(
 
   // 1b. Smart Capability Router (Deterministic pre-flight & capability resolution)
   const timeContext = options?.contextMeta?.timeContext || getAuthoritativeTimeContext();
+
+  let authorizedClasses = options?.contextMeta?.allClasses;
+  if ((!authorizedClasses || authorizedClasses.length === 0) && !options?.contextMeta?.isDemo) {
+    try {
+      if (role === 'teacher') {
+        const fetched = await getTeacherClasses();
+        if (Array.isArray(fetched) && fetched.length > 0) {
+          authorizedClasses = fetched;
+        }
+      } else if (role === 'student') {
+        const fetched = await getStudentClasses();
+        if (Array.isArray(fetched) && fetched.length > 0) {
+          authorizedClasses = fetched;
+        }
+      }
+    } catch (_) {
+      // Backend request error / offline
+    }
+  }
+
+  const currentUser = getCurrentUser();
+  const userDisplayName = (options?.contextMeta as any)?.displayName || resolveDisplayName(currentUser, role as any) || undefined;
+
   const routingResult = await routeCapability({
     message: safeText,
     role: role as 'teacher' | 'student' | 'parent',
@@ -371,10 +396,12 @@ export async function askElora(
     conversationMemory: options?.conversationMemory || null,
     history,
     referenceMentions: options?.contextMeta?.referenceMentions || options?.referenceMentions,
-    authorizedClasses: options?.contextMeta?.allClasses,
+    authorizedClasses,
     authorizedStudents: options?.contextMeta?.allStudents,
     authorizedChildren: options?.contextMeta?.childClasses,
     timeContext,
+    user: currentUser,
+    userDisplayName,
     assignmentDueDate: options?.contextMeta?.assignmentDueDate,
   });
 

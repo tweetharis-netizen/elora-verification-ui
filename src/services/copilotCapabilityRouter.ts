@@ -21,6 +21,7 @@
 import type { ReferenceMention } from '../lib/llm/types';
 import { parseReferenceMentions, normalizeReferenceMentions } from '../lib/mentions/referenceMentions';
 import { getAuthoritativeTimeContext, formatRelativeDueDate, AuthoritativeTimeContext } from '../lib/timeContext';
+import { resolveDisplayName } from '../utils/userGreeting';
 import type { AssignmentCopilotContext } from './copilotAssignmentTypes';
 import type { CopilotConversationMemory } from './copilotConversationMemory';
 
@@ -145,6 +146,8 @@ export interface CapabilityRoutingInput {
   authorizedChildren?: Array<{ id: string; name: string }>;
   timeContext?: AuthoritativeTimeContext;
   assignmentDueDate?: string | null;
+  user?: any;
+  userDisplayName?: string | null;
 }
 
 export interface CapabilityRoutingResult {
@@ -194,12 +197,12 @@ const TIME_QUERY_PATTERN = /\b(what time is it|what is the time|what'?s the time
 const DATE_QUERY_PATTERN = /\b(what day is it|what is today'?s date|what date is it|what is the date|what is today|what day of the week)\b/i;
 const DUE_DATE_QUERY_PATTERN = /\b(is this due tomorrow|when is (?:this|the assignment) due|what is the due date|due date|what should i work on tonight)\b/i;
 
-const TEACHER_CLASS_QUERY_PATTERN = /\b(?:what|which)\s+(?:classes|subjects|courses)\s+(?:do i teach|do i manage|do i have|are mine)\b|\b(?:show|list)\s+(?:my\s+)?(?:classes|subjects)\b|\bwhat are my classes\b/i;
-const STUDENT_CLASS_QUERY_PATTERN = /\b(?:what|which)\s+(?:classes|subjects|courses)\s+(?:am i in|do i take|do i have|am i enrolled in|am i studying)\b|\bwho are my teachers\b|\b(?:show|list)\s+(?:my\s+)?(?:classes|subjects)\b|\bwhat are my classes\b/i;
+const TEACHER_CLASS_QUERY_PATTERN = /\b(?:what|which)\s+(?:classes|subjects|courses)\s+(?:do i teach|do i manage|do i have|am i responsible for|are mine)\b|\b(?:show|list)\s+(?:my\s+)?(?:classes|subjects)\b|\bwhat are my classes\b/i;
+const STUDENT_CLASS_QUERY_PATTERN = /\b(?:what|which)\s+(?:classes|subjects|courses)\s+(?:am i in|do i take|do i have|am i enrolled in|am i studying)\b|\bwho are my teachers\b|\bwho teaches me\b|\b(?:show|list)\s+(?:my\s+)?(?:classes|subjects)\b|\bwhat are my classes\b/i;
 const PARENT_CLASS_QUERY_PATTERN = /\b(?:what|which)\s+(?:classes|subjects|courses)\s+(?:is my child in|does my child take|is my child taking|does my child have|is my child studying)\b/i;
 
 const LEARNER_STUDENT_QUERY_PATTERN = /\b(what should i work on|what am i good at|why did i get q\d+ wrong|why did i get question \d+ wrong|what are my strengths|what are my weak(?:nesses| areas)|what should i practice|where do i need help)\b/i;
-const LEARNER_TEACHER_QUERY_PATTERN = /\b(who needs help|who is struggling|which students need help|struggling students|students behind|who needs intervention)\b/i;
+const LEARNER_TEACHER_QUERY_PATTERN = /\b(who needs help|who is struggling|which students need help|struggling students|students behind|who needs intervention|how is (?:this|the|my) class doing|how is the class progressing|class progress|class status)\b/i;
 const LEARNER_PARENT_QUERY_PATTERN = /\b(how is my child doing|how is (?:he|she|they) doing|how is my (?:son|daughter) doing|how is my child progressing)\b/i;
 
 const GENERAL_KNOWLEDGE_PATTERN = /^(?:what is|what are|explain|describe|define|why do we use|how does|what was|state)\s+(?:formative assessment|photosynthesis|newton'?s (?:first|second|third) law|gravity|pythagorean theorem|the quadratic formula|fractions?|cellular respiration|plate tectonics|osmosis|mitosis|supply and demand|kinetic energy|potential energy)\b/i;
@@ -533,7 +536,17 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
     } else if (CHAT_HOW_ARE_YOU_PATTERN.test(cleanLower)) {
       directReply = "I'm doing well, thank you for asking! Ready to help you with your work today.";
     } else if (CHAT_GREETINGS_PATTERN.test(cleanLower)) {
-      directReply = "Hello! How can I help you today?";
+      const timeCtx = input.timeContext || getAuthoritativeTimeContext();
+      let timeSalutation = 'Good morning';
+      if (timeCtx.timeOfDay === 'afternoon') timeSalutation = 'Good afternoon';
+      else if (timeCtx.timeOfDay === 'evening' || timeCtx.timeOfDay === 'night') timeSalutation = 'Good evening';
+
+      const resolvedName = input.userDisplayName || resolveDisplayName(input.user, role);
+      if (resolvedName) {
+        directReply = `${timeSalutation}, ${resolvedName}. How can I help you today?`;
+      } else {
+        directReply = `${timeSalutation}. How can I help you today?`;
+      }
     }
 
     return {

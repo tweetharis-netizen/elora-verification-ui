@@ -44,10 +44,10 @@ export default function SettingsPage({ role }: SettingsPageProps) {
   const [activeSection, setActiveSection] = useState<'profile' | 'appearance' | 'copilot'>('copilot');
 
   useEffect(() => {
-    const loaded = loadSettings(role);
+    const loaded = loadSettings(role, currentUser?.id);
     setInitialSettings(loaded);
     setCurrentSettings(loaded);
-  }, [role]);
+  }, [role, currentUser?.id]);
 
   const isDirty = Boolean(initialSettings && currentSettings && !areSettingsEqual(initialSettings, currentSettings));
 
@@ -96,10 +96,13 @@ export default function SettingsPage({ role }: SettingsPageProps) {
   const handleSave = () => {
     if (!currentSettings) return;
     setIsSaving(true);
-    saveSettings(currentSettings);
-    if (currentUser?.role === role) {
+    saveSettings(currentSettings, currentUser?.id);
+    const newName = currentSettings.displayName?.trim();
+    if (newName) {
       updateProfile({
-        preferredName: currentSettings.displayName?.trim() || undefined,
+        name: newName,
+        displayName: newName,
+        preferredName: newName,
       });
     }
     setInitialSettings(currentSettings);

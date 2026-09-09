@@ -507,6 +507,18 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       referrer.includes('/assignments/studio') ||
       referrer.includes('assignment_studio');
 
+    let teacherClassContextBlock = "";
+    if (role === 'teacher' && (req.user?.id || resolvedUserId)) {
+      const effectiveTeacherId = req.user?.id || resolvedUserId;
+      const effectiveClassId = (normalizedContext as any)?.selectedClassId || (normalizedContext as any)?.activeClassId || (req.body?.contextMeta as any)?.selectedClassId;
+      try {
+        const { buildTeacherClassContextText } = await import('../services/teacherClassContext.js');
+        teacherClassContextBlock = "\n" + await buildTeacherClassContextText(effectiveTeacherId, effectiveClassId);
+      } catch (err) {
+        console.warn('[llm-route] Failed to build teacher class context:', err);
+      }
+    }
+
     const personaPrefix = compileSystemPrompt({
       role: role as 'teacher' | 'student' | 'admin' | 'parent',
       userDisplayName: req.user?.name ?? 'User',
@@ -519,7 +531,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       learnerEvidenceProfile: role === 'student' && req.user?.id
         ? await getStudentLearningProfile(req.user.id)
         : (role === 'student' && resolvedUserId ? await getStudentLearningProfile(resolvedUserId) : undefined),
-    }) + stateAwareness + documentContext + systemContextPriorityBlock;
+    }) + stateAwareness + documentContext + systemContextPriorityBlock + teacherClassContextBlock;
 
     let knowledgeContext = "";
     try {

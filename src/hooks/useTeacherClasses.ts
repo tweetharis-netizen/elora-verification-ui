@@ -32,19 +32,30 @@ export function useTeacherClasses(): TeacherClassesResult {
   const fetchClasses = useCallback(async () => {
     setIsLoading(true);
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        setData(JSON.parse(stored));
-      } else {
-        setData([]);
+      const serverClasses = await dataService.getTeacherClasses();
+      if (Array.isArray(serverClasses)) {
+        setData(serverClasses);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(serverClasses));
+        setError(null);
+        return;
       }
-      setError(null);
     } catch (err: unknown) {
+      console.warn('[useTeacherClasses] Failed to fetch classes from server, checking cache:', err);
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) {
+          setData(JSON.parse(stored));
+        }
+      } catch (_) {}
       setError('Failed to load classes');
     } finally {
       setIsLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    fetchClasses();
+  }, [fetchClasses, currentUser?.id]);
 
   useEffect(() => {
     const handleStorageChange = () => {

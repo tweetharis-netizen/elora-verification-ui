@@ -1,6 +1,8 @@
 import type { Request, Response } from 'express';
 import { db } from '../db.js';
-import { supabase } from '../supabase.js';
+import { db as databaseDb } from '../database.js';
+import { supabase, isSupabaseConfigured } from '../supabase.js';
+import { cacheService } from '../services/cacheService.js';
 import { isDemoContext } from '../middleware/context.js';
 
 /**
@@ -78,3 +80,99 @@ export const getUserInsightsHandler = async (req: Request, res: Response): Promi
         res.status(500).json({ ok: false, error: 'Internal server error' });
     }
 };
+
+export const getUserProfileHandler = async (req: Request, res: Response): Promise<void> => {
+    try {
+        const user = (req as any).user;
+        if (!user) {
+            res.status(401).json({ ok: false, error: 'Unauthorized' });
+            return;
+        }
+
+        let dbUser: any = null;
+        try {
+            dbUser = await databaseDb.get('SELECT id, name, email, role, is_verified, created_at FROM users WHERE id = ?', user.id);
+        } catch (err) {
+            console.warn('[UserProfile] Database lookup error:', err);
+        }
+
+        if (isSupabaseConfigured() && !dbUser) {
+            try {
+                const { data } = await supabase.from('users').select('id, name, email, role, is_verified, created_at').eq('id', user.id).maybeSingle();
+                if (data) dbUser = data;
+            } catch (_) {}
+        }
+
+        const authoritativeName = dbUser?.name || user.name || 'User';
+        const authoritativeEmail = dbUser?.email || user.email || '';
+        const authoritativeRole = dbUser?.role || user.role || 'teacher';
+
+        res.status(200).json({
+            ok: true,
+            data: {
+                id: user.id,
+                name: authoritativeName,
+                displayName: authoritativeName,
+                email: authoritativeEmail,
+                role: authoritativeRole,
+                is_verified: dbUser?.is_verified ?? user.is_verified ?? false,
+                created_at: dbUser?.created_at ?? user.createdAt,
+            }
+        });
+    } catch (error) {
+        console.error('[UserProfileError]', error);
+        res.status(500).json({ ok: false, error: 'Internal server error' });
+    }
+};
+
+export const updateUserProfileHandler = async (req: Request, res: Response): Promise<void> => {
+    try {
+        const user = (req as any).user;
+        if (!user) {
+            res.status(401).json({ ok: false, error: 'Unauthorized' });
+            return;
+        }
+
+        const { name, displayName, preferredName } = req.body || {};
+        const rawName = displayName ?? name ?? preferredName;
+        if (typeof rawName !== 'string' || !rawName.trim()) {
+            res.status(400).json({ ok: false, error: 'Display name cannot be empty' });
+            return;
+        }
+
+        const cleanName = rawName.trim().slice(0, 100);
+
+        // 1. Update in local/Postgres database
+        try {
+            await databaseDb.run('UPDATE users SET name = ? WHERE id = ?', cleanName, user.id);
+        } catch (err) {
+            console.warn('[UserProfile] Failed to update user in database:', err);
+        }
+
+        // 2. Update in Supabase if configured
+        if (isSupabaseConfigured()) {
+            try {
+                await supabase.from('users').update({ name: cleanName }).eq('id', user.id);
+            } catch (_) {}
+            try {
+                await supabase.from('profiles').update({ full_name: cleanName }).eq('id', user.id);
+            } catch (_) {}
+        }
+
+        // 3. Invalidate copilot context cache
+        cacheService.invalidatePattern(`copilot-context-${user.id}`);
+
+        res.status(200).json({
+            ok: true,
+            data: {
+                id: user.id,
+                name: cleanName,
+                displayName: cleanName,
+            }
+        });
+    } catch (error) {
+        console.error('[UserProfileUpdateError]', error);
+        res.status(500).json({ ok: false, error: 'Internal server error' });
+    }
+};
+

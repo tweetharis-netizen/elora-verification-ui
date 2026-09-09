@@ -51,11 +51,18 @@ export async function updateLearnerEvidence(studentId: string, conceptId: string
     }
 }
 
-/**
- * Returns a summarized profile of strengths and growth areas for the student to prevent hallucinations.
- */
 export async function getStudentLearningProfile(studentId: string): Promise<string> {
     try {
+        const recentAnswers = await sqliteDb.prepare(`
+            SELECT sa.question_id, sa.answer_text, sa.is_correct, sa.score, sa.ai_feedback, a.title as assignment_title, sa.created_at
+            FROM submission_answers sa
+            JOIN submissions s ON sa.submission_id = s.id
+            JOIN assignments a ON s.assignment_id = a.id
+            WHERE s.student_id = ?
+            ORDER BY sa.created_at DESC
+            LIMIT 5
+        `).all(studentId) as any[];
+
         const evidences = await sqliteDb.prepare(`
             SELECT concept_id, mastery_score, total_attempts
             FROM learner_evidence
@@ -63,35 +70,48 @@ export async function getStudentLearningProfile(studentId: string): Promise<stri
             ORDER BY mastery_score DESC
         `).all(studentId) as any[];
 
-        if (!evidences || evidences.length === 0) {
+        if ((!evidences || evidences.length === 0) && (!recentAnswers || recentAnswers.length === 0)) {
             return "No prior learning evidence available for this student.";
         }
 
-        const strengths: string[] = [];
-        const growthAreas: string[] = [];
+        let summary = "Learner Profile & Recent Evidence:\n";
+        
+        if (recentAnswers && recentAnswers.length > 0) {
+            summary += "RECENT EVIDENCE (Highest Priority):\n";
+            summary += "Use these specific examples when discussing the student's recent performance.\n\n";
 
-        for (const ev of evidences) {
-            // Only count if they've attempted it a few times or we just use any data we have
-            const conceptName = formatConceptName(ev.concept_id);
-            if (ev.mastery_score >= 70) {
-                strengths.push(conceptName);
-            } else if (ev.mastery_score <= 40) {
-                growthAreas.push(conceptName);
+            for (const ans of recentAnswers) {
+                const status = ans.is_correct ? 'Correct' : (ans.score > 0 ? `Partial (${ans.score}%)` : 'Incorrect');
+                summary += `- Assignment: ${ans.assignment_title}\n`;
+                summary += `  Student Answer: "${ans.answer_text}"\n`;
+                summary += `  Outcome: ${status}\n`;
+                if (ans.ai_feedback) {
+                    summary += `  Feedback: ${ans.ai_feedback}\n`;
+                }
+                summary += `\n`;
             }
         }
 
-        let summary = "Learner Profile Summary:\n";
-        
-        if (strengths.length > 0) {
-            summary += `- Strengths (Concepts mastered): ${strengths.slice(0, 5).join(', ')}\n`;
-        } else {
-            summary += `- Strengths: Keep practicing to build mastery in new concepts.\n`;
-        }
+        if (evidences && evidences.length > 0) {
+            const strengths: string[] = [];
+            const growthAreas: string[] = [];
 
-        if (growthAreas.length > 0) {
-            summary += `- Growth Areas (Needs practice): ${growthAreas.slice(0, 5).join(', ')}\n`;
-        } else {
-            summary += `- Growth Areas: No major weaknesses identified currently.\n`;
+            for (const ev of evidences) {
+                const conceptName = formatConceptName(ev.concept_id);
+                if (ev.mastery_score >= 70) {
+                    strengths.push(conceptName);
+                } else if (ev.mastery_score <= 40) {
+                    growthAreas.push(conceptName);
+                }
+            }
+
+            summary += "OVERALL CONCEPT MASTERY:\n";
+            if (strengths.length > 0) {
+                summary += `- Strengths: ${strengths.slice(0, 5).join(', ')}\n`;
+            }
+            if (growthAreas.length > 0) {
+                summary += `- Growth Areas: ${growthAreas.slice(0, 5).join(', ')}\n`;
+            }
         }
         
         return summary;

@@ -139,6 +139,13 @@ router.post('/:id/submit', async (req, res) => {
             return res.status(404).json({ error: 'Submission not found' });
         }
 
+        if (submission.status === 'completed' || submission.status === 'graded') {
+            return res.status(400).json({ 
+                error: 'Assignment already completed.',
+                submission 
+            });
+        }
+
         const assignment = await db.get(`SELECT * FROM assignments WHERE id = ?`, submission.assignment_id);
         const studentAnswers = submission.content || req.body.content || '';
 

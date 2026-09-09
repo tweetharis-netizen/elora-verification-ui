@@ -107,7 +107,7 @@ export interface Submission {
     studentId: string;
     submittedAt: string;
     totalScore?: number;
-    status: 'pending' | 'graded' | 'late';
+    status: 'pending' | 'graded' | 'late' | 'completed';
 }
 
 export interface SubmissionAnswer {

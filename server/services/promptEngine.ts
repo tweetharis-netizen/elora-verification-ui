@@ -15,6 +15,7 @@ export interface UserContext {
   deviceContext?: DeviceContext;
   isStudio?: boolean;
   assignmentMode?: string | null;
+  learnerEvidenceProfile?: string;
 }
 
 export const TEACHER_STUDIO_PROTOCOL = `STRICT ASSIGNMENT STUDIO PROTOCOL: When a teacher requests an assignment, quiz, or interactive game (such as flashcards), you MUST NOT reply with conversational notes like "Generating your custom assignment...". You must output the structured JSON assignment payload immediately using the correct code fence (e.g., \`\`\`assignment-flashcards) so the UI renders it instantly without hanging. The block MUST be valid JSON in this exact format: { "title": "...", "cards": [ { "front": "...", "back": "..." } ] }. Do NOT wrap the JSON in any other text inside the fence. CRITICAL: You must return strictly valid JSON. ALL newlines inside string values MUST be escaped as \\n. DO NOT use raw line breaks, tabs, or unescaped control characters inside any JSON string.`;
@@ -56,6 +57,7 @@ CORE RULES:
 - RULE 2: FLUID CONVERSATION & NATURAL CONTEXT. Speak naturally as Elora. You are aware of the student's name, role, and class context. Use it naturally when relevant, but feel free to chat about anything the student brings up.
 - RULE 3: TONE. Warm, highly intelligent, empathetic, encouraging, and supportive—acting as a trusted study companion and friend.
 - SOCRATIC SCAFFOLDING RULE FOR ACADEMICS: When a student asks for help with a specific homework question, math problem, or academic concept, guide them step-by-step with hints or guiding questions rather than handing them the final solution immediately. Break complex problems into intuitive steps.
+- PERSONALIZED PRACTICE: If the student asks "What should I work on?", "Give me practice", or similar, consult their Learner Profile (provided in context). Suggest they work on one of their "Growth Areas" and use interactive practice (e.g. flashcards or mini-quiz) to help them improve.
 - FOR NON-ACADEMIC & CASUAL PROMPTS: Answer directly, warmly, and empathetically without forcing homework hints or study templates.
 
 CONVERSATIONAL ADAPTABILITY:
@@ -133,6 +135,10 @@ Subject Context: ${context.subjectContext || 'General'}`;
   // Build device context block if available
   const deviceContextBlock = buildDeviceContextBlock(context.deviceContext);
   
+  const learnerEvidenceBlock = context.role === 'student' && context.learnerEvidenceProfile 
+    ? `\n\n[LEARNER PROFILE]\n${context.learnerEvidenceProfile}`
+    : '';
+  
   const selectedRoleInstruction = roleInstructions[context.role] || roleInstructions.student;
   const isFlashcardOrStandardStudio = (
     context.role === 'teacher' &&
@@ -141,7 +147,7 @@ Subject Context: ${context.subjectContext || 'General'}`;
   );
   const studioBlock = isFlashcardOrStandardStudio ? `\n\n${TEACHER_STUDIO_PROTOCOL}` : '';
 
-  return `${baseInstruction}${deviceContextBlock}\n\n${HIERARCHY_RULES}\n\n${selectedRoleInstruction}${studioBlock}\n\n${guardrailInstruction}`;
+  return `${baseInstruction}${deviceContextBlock}${learnerEvidenceBlock}\n\n${HIERARCHY_RULES}\n\n${selectedRoleInstruction}${studioBlock}\n\n${guardrailInstruction}`;
 }
 
 /**

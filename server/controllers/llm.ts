@@ -13,6 +13,7 @@ import { getKnowledgeGraph } from '../services/memoryStore.js';
 import { memoryTools, handleMemoryToolCall } from '../lib/mcpMemoryBridge.js';
 import { initWorkspaceClient, handleWorkspaceToolCall, isWorkspaceInitialized, isGoogleWorkspaceConfigured, getActiveWorkspaceTools } from '../lib/mcpWorkspaceBridge.js';
 import { checkSemanticCache, setSemanticCache } from '../services/cacheService.js';
+import { getStudentLearningProfile } from '../services/learningProfileService.js';
 
 const USER_ROLES: UserRole[] = ['teacher', 'student', 'parent'];
 
@@ -515,6 +516,7 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
       deviceContext: req.deviceContext,
       isStudio: isStudioRequest,
       assignmentMode: assignmentMode,
+      learnerEvidenceProfile: role === 'student' ? await getStudentLearningProfile(resolvedUserId) : undefined,
     }) + stateAwareness + documentContext + systemContextPriorityBlock;
 
     let knowledgeContext = "";

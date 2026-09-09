@@ -9,6 +9,7 @@ import { createGoogleCoursework } from './googleClassroom.js';
 import { handleIncorrectSubmission } from '../services/errorCardService.js';
 import { ensureValidUuid } from '../utils/uuid.js';
 import { cacheService } from '../services/cacheService.js';
+import { updateLearnerEvidence } from '../services/learningProfileService.js';
 
 
 export const getAssignments = async (req: AuthRequest, res: Response) => {
@@ -128,6 +129,16 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
             return res.status(404).json({ error: 'Assignment not found' });
         }
 
+        if (!isDemoContext(req)) {
+            const existingSubmission = await sqliteDb.prepare(`
+                SELECT id FROM submissions WHERE assignment_id = ? AND student_id = ? AND status IN ('completed', 'graded')
+            `).get(rawAssignmentId, studentId);
+            
+            if (existingSubmission) {
+                return res.status(400).json({ error: 'Assignment already completed.' });
+            }
+        }
+
         let questions: any[] = [];
         if (assignment.questions) {
             questions = typeof assignment.questions === 'string' ? JSON.parse(assignment.questions) : assignment.questions;
@@ -148,8 +159,10 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
             }
 
             let score = 0;
-            let isCorrect = false;
+            let isCorrect: boolean | null = false;
             let aiFeedback = '';
+            let confidenceScore: number | null = null;
+            let needsReview = false;
 
             if (question.type === 'multiple_choice' || question.type === 'mcq') {
                 isCorrect = answer.value === question.correctOptionIndex || answer.value === question.options?.[question.correctOptionIndex] || answer.isCorrect;
@@ -159,10 +172,19 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                 const rubric = question.rubric || question.rubricCriteria || 'No rubric provided.';
                 try {
                     const aiResult = await evaluateSubmission(rubric, answer.value || answer.studentAnswer, false);
-                    score = aiResult.score !== null ? aiResult.score : 0;
-                    aiFeedback = aiResult.ai_feedback;
-                    isCorrect = score >= 50;
-                    totalScore += score;
+                    needsReview = aiResult.needs_review === true;
+                    confidenceScore = aiResult.confidence_score;
+                    
+                    if (needsReview || (confidenceScore !== null && confidenceScore < 70)) {
+                        score = 0; // Don't penalize, teacher will grade
+                        isCorrect = null; // null means needs review
+                        aiFeedback = aiResult.ai_feedback + " (Flagged for teacher review)";
+                    } else {
+                        score = aiResult.score !== null ? aiResult.score : 0;
+                        aiFeedback = aiResult.ai_feedback;
+                        isCorrect = score >= 50;
+                        totalScore += score;
+                    }
                 } catch (e) {
                     console.error('AI Grading failed for question', question.id, e);
                     score = 0;
@@ -174,7 +196,7 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                 totalScore += score;
             }
 
-            if (!isCorrect) {
+            if (isCorrect === false) {
                 const wrongItem = {
                     id: String(question.id || `q_${i}`),
                     questionText: question.text || question.prompt || question.title || 'Question',
@@ -206,6 +228,8 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                 isCorrect,
                 score,
                 aiFeedback,
+                confidenceScore,
+                needsReview,
                 createdAt: new Date().toISOString()
             });
         }
@@ -220,7 +244,7 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                 studentId,
                 totalScore: finalScore,
                 submittedAt: new Date().toISOString(),
-                status: 'graded' as const
+                status: 'completed' as const
             };
             db.submissions.push(newSubmission);
             cacheService.invalidatePattern(`copilot-context-${studentId}`);
@@ -238,14 +262,14 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
         await executeTransaction(() => {
             sqliteDb.prepare(`
                 INSERT INTO submissions (id, assignment_id, student_id, total_score, status, submitted_at)
-                VALUES (?, ?, ?, ?, 'graded', CURRENT_TIMESTAMP)
+                VALUES (?, ?, ?, ?, 'completed', CURRENT_TIMESTAMP)
             `).run(submissionId, assignmentId, studentId, finalScore);
 
             for (const ans of evaluatedAnswers) {
                 sqliteDb.prepare(`
-                    INSERT INTO submission_answers (id, submission_id, question_id, type, answer_text, is_correct, score, ai_feedback, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                `).run(ans.id, submissionId, ans.questionId, ans.type, ans.answerText, ans.isCorrect, ans.score, ans.aiFeedback, ans.createdAt);
+                    INSERT INTO submission_answers (id, submission_id, question_id, type, answer_text, is_correct, score, ai_feedback, confidence_score, needs_review, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                `).run(ans.id, submissionId, ans.questionId, ans.type, ans.answerText, ans.isCorrect, ans.score, ans.aiFeedback, ans.confidenceScore, ans.needsReview ? 1 : 0, ans.createdAt);
             }
 
             // Also update assignment_attempts if it exists
@@ -255,6 +279,16 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                 WHERE assignment_id = ? AND student_id = ?
             `).run(finalScore, assignmentId, studentId);
         });
+        
+        // Fire background learner evidence update
+        (async () => {
+            for (const ans of evaluatedAnswers) {
+                if (ans.isCorrect !== null) {
+                    const topicTag = assignment?.topicTag || 'Core Concept'; // Ideally from question
+                    await updateLearnerEvidence(studentId, topicTag, ans.isCorrect);
+                }
+            }
+        })().catch(err => console.warn('[LearnerEvidence] Background update failed:', err));
 
         cacheService.invalidatePattern(`copilot-context-${studentId}`);
         res.status(201).json({

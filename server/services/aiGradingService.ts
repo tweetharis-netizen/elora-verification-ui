@@ -81,11 +81,12 @@ export async function evaluateSubmission(rubric: string, content: string, isForm
 
     const ai = new GoogleGenAI({ apiKey });
     
-    const systemInstruction = `You are an expert semantic evaluator. Compare the Student Answer to the Target Concept (rubric: [${rubric}]). Do NOT require exact keyword matches. Evaluate based on conceptual understanding and accuracy. You may award partial credit (0 to 100). You must return ONLY raw JSON: { "score": <number>, "feedback": "<direct, constructive explanation of the score>", "actionable_items": ["<string>"] }.
+    const systemInstruction = `You are an expert semantic evaluator. Compare the Student Answer to the Target Concept (rubric: [${rubric}]). Do NOT require exact keyword matches. Evaluate based on conceptual understanding and accuracy. You may award partial credit (0 to 100). You must return ONLY raw JSON: { "score": <number>, "feedback": "<direct, constructive explanation of the score>", "actionable_items": ["<string>"], "confidence_score": <number 0-100>, "needs_review": <boolean> }.
 ${isFormative 
     ? 'Since this is a formative check, focus strictly on constructive critique, hints, and actionable items. Do NOT provide a final score (set score to null).'
     : 'Since this is a summative evaluation, provide a final score (0-100) based on semantic understanding, and general feedback.'
-}`;
+}
+CRITICAL: If the student's answer is ambiguous, very creative but potentially correct, or uses unexpected wording that you are unsure about, set "confidence_score" low (e.g. < 70) and set "needs_review" to true. Do NOT confidently mark an ambiguous answer as completely wrong.`;
 
     const prompt = `Submission content:\n\n${content}`;
 
@@ -111,7 +112,9 @@ ${isFormative
         return {
             score: parsed.score !== undefined ? parsed.score : null,
             ai_feedback: parsed.feedback || "No feedback provided.",
-            actionable_items: parsed.actionable_items || []
+            actionable_items: parsed.actionable_items || [],
+            confidence_score: parsed.confidence_score !== undefined ? parsed.confidence_score : 100,
+            needs_review: parsed.needs_review === true
         };
     } catch (error) {
         console.error("AI Evaluation API failed:", error);

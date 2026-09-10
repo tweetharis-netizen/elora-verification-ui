@@ -532,7 +532,13 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
   if (words.length <= 3 && (CHAT_GREETINGS_PATTERN.test(cleanLower) || CHAT_ACK_PATTERN.test(cleanLower) || CHAT_HOW_ARE_YOU_PATTERN.test(cleanLower))) {
     let directReply: string | null = null;
     if (CHAT_ACK_PATTERN.test(cleanLower)) {
-      directReply = "You're very welcome! Let me know if you need anything else.";
+      if (/^(thanks|thank you|thx)\b/i.test(cleanLower)) {
+        directReply = "You're very welcome! Let me know if you need anything else.";
+      } else if (/^(got it)\b/i.test(cleanLower)) {
+        directReply = "Excellent! I'm here whenever you're ready for the next step.";
+      } else {
+        directReply = "Great! Let me know what you'd like to work on next.";
+      }
     } else if (CHAT_HOW_ARE_YOU_PATTERN.test(cleanLower)) {
       directReply = "I'm doing well, thank you for asking! Ready to help you with your work today.";
     } else if (CHAT_GREETINGS_PATTERN.test(cleanLower)) {

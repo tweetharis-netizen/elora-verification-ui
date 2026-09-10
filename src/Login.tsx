@@ -309,93 +309,11 @@ export default function Login() {
 
         const startTime = Date.now();
 
-        // ABSOLUTE PITCH BYPASS - NO NETWORK REQUEST MADE
-        const savedPitchPass = localStorage.getItem(`elora_pitch_pass_${email}`);
-        const isMasterKey = email.toLowerCase() === 'tweetharis@gmail.com' && password === 'Ace220511';
-
         // Bulletproof Role Capture: Always trust the UI selector first
         const targetDashboard = selectedRole ? selectedRole.toLowerCase() : 'teacher';
         const userRole = targetDashboard as UserRole;
 
-        if (password === savedPitchPass || isMasterKey) {
-            console.log("Engaging total network bypass for Founder.");
-            
-            localStorage.setItem('elora_auth_bypass', 'true');
-            localStorage.setItem('elora_pitch_role', targetDashboard); // Force the context to recognize the new role
-            sessionStorage.setItem('elora_session_role_selected', 'true');
-            
-            const bypassedId = buildUserIdFromEmail(userRole, email);
-            let effectiveName = 'Haris';
-            try {
-                const existingSettings = settingsService.getSettings(userRole, bypassedId);
-                if (existingSettings?.displayName && existingSettings.displayName.trim()) {
-                    effectiveName = existingSettings.displayName.trim();
-                } else {
-                    const storedRaw = localStorage.getItem('elora_current_user');
-                    if (storedRaw) {
-                        const parsed = JSON.parse(storedRaw);
-                        if (parsed.id === bypassedId && (parsed.displayName || parsed.name)) {
-                            effectiveName = parsed.displayName || parsed.name;
-                        }
-                    }
-                }
-            } catch (_) {}
-
-            const userObj = {
-                id: bypassedId,
-                name: effectiveName,
-                displayName: effectiveName,
-                role: targetDashboard,
-                preferredName: effectiveName,
-                assistantName: 'Elora',
-            };
-
-            // Inject session directly to satisfy ProtectedRoute and AuthContext
-            localStorage.setItem('elora_current_user', JSON.stringify(userObj));
-            localStorage.setItem('role', targetDashboard);
-            
-            settingsService.updateSettings(userRole, { displayName: effectiveName }, bypassedId);
-
-            window.dispatchEvent(new Event('storage'));
-            window.location.href = `/${targetDashboard}/dashboard`;
-            return;
-        }
-
         try {
-            // 1. PITCH CACHE INTERCEPTOR
-            const cachedPass = localStorage.getItem(`elora_pitch_pass_${email}`);
-
-            if (cachedPass && password === cachedPass) {
-                console.log("Pitch Cache Engaged: Bypassing Supabase");
-
-                const bypassedId = buildUserIdFromEmail(userRole, normalizedEmail);
-                const bypassedName = displayNameFromEmail(normalizedEmail);
-                const userObj = {
-                    id: bypassedId,
-                    name: bypassedName,
-                    role: userRole,
-                    preferredName: bypassedName,
-                    assistantName: 'Elora',
-                };
-
-                // Sync the bypass state so AuthContext doesn't conflict
-                localStorage.setItem('elora_auth_bypass', 'true');
-                localStorage.setItem('elora_pitch_role', targetDashboard);
-                sessionStorage.setItem('elora_session_role_selected', 'true');
-
-                // Manually inject session into localStorage to bypass AuthContext/ProtectedRoute server requests
-                localStorage.setItem('elora_current_user', JSON.stringify(userObj));
-                localStorage.setItem('role', userRole);
-                settingsService.updateSettings(userRole, { displayName: bypassedName });
-
-                const elapsed = Date.now() - startTime;
-                if (elapsed < 1800) {
-                    await new Promise((r) => setTimeout(r, 1800 - elapsed));
-                }
-
-                window.location.href = `/${targetDashboard}/dashboard`;
-                return;
-            }
 
             // 2. Strict Auth Verification (Works for ANY registered user)
             const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
@@ -415,8 +333,6 @@ export default function Login() {
             // DO NOT override it with the DB role, trust the UI selector to bulletproof routing.
 
             // Clear any lingering pitch bypass state to avoid AuthContext conflicts
-            localStorage.removeItem('elora_auth_bypass');
-            localStorage.setItem('elora_pitch_role', targetDashboard); // Just in case, keep it synced
             sessionStorage.setItem('elora_session_role_selected', 'true');
             
             await login(userRole, {

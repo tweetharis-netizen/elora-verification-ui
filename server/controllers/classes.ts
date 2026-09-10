@@ -9,68 +9,6 @@ import { cacheService } from '../services/cacheService.js';
 export const getClasses = async (req: AuthRequest, res: Response) => {
     const teacherId = req.user!.id;
 
-    if (DEMO_USER_IDS.has(teacherId)) {
-        // Demo path: use existing in-memory logic (unchanged)
-        const myClasses = db.classes.filter(c => c.teacherId === teacherId);
-        const resolvedClasses = myClasses.length > 0
-            ? myClasses
-            : db.classes.filter((c) => c.teacherId === 'teacher_1');
-        const now = new Date().toISOString();
-
-        // Transform to match frontend expectations (studentsCount instead of studentIds)
-        const uiClasses = resolvedClasses.map(c => {
-            const classThemeSettings = resolveClassThemeSettings({
-                subject: (c as any).subject ?? 'General',
-                themeColor: (c as any).themeColor,
-                bannerStyle: (c as any).bannerStyle,
-            });
-
-            // Compute activeAssignments
-            const classAssignments = db.assignments.filter(a => a.classroomId === c.id);
-            const todayStr = now.split('T')[0];
-            const activeAssignments = classAssignments.filter(a => a.dueDate >= todayStr).length;
-
-            // Compute averageScore
-            let totalAccuracy = 0;
-            let attemptCount = 0;
-
-            for (const assignment of classAssignments) {
-                const attempts = db.assignmentAttempts.filter(
-                    a => a.assignmentId === assignment.id && a.bestAttemptId
-                );
-
-                for (const attempt of attempts) {
-                    const gameSession = db.gameSessions.find(gs => gs.id === attempt.bestAttemptId);
-                    if (gameSession && typeof gameSession.accuracy === 'number') {
-                        totalAccuracy += gameSession.accuracy;
-                        attemptCount++;
-                    }
-                }
-            }
-
-            const averageScore = attemptCount > 0 ? Math.round(totalAccuracy / attemptCount) : null;
-
-            return {
-                id: c.id,
-                name: c.name,
-                subject: (c as any).subject ?? 'General',
-                joinCode: c.joinCode,
-                studentsCount: c.studentIds.length,
-                nextTopic: c.nextTopic,
-                time: c.scheduleTime,
-                status: c.status,
-                statusMsg: c.statusMsg,
-                accessCode: (c as any).accessCode,
-                ...classThemeSettings,
-                playfulBackground: (c as any).playfulBackground ?? false,
-                activeAssignments,
-                averageScore
-            };
-        });
-
-        return res.json(uiClasses);
-    }
-
     // Real path: query SQLite
     const rows = await sqliteDb.prepare(
             `SELECT c.*, 
@@ -151,22 +89,7 @@ export const createClass = async (req: AuthRequest, res: Response) => {
         return res.status(500).json({ error: error.message });
     }
 
-    if (DEMO_USER_IDS.has(teacherId)) {
-        db.classes.push({
-            id,
-            name,
-            subject: subjectValue,
-            themeColor: classThemeSettings.themeColor as any,
-            bannerStyle: classThemeSettings.bannerStyle as any,
-            teacherId,
-            joinCode,
-            studentIds: [],
-            nextTopic: 'TBD',
-            scheduleTime: scheduleTime || 'TBD',
-            status: 'info',
-            statusMsg: 'Newly created',
-        });
-    }
+
 
     const newClass = {
         id,
@@ -200,41 +123,6 @@ export const joinClass = async (req: AuthRequest, res: Response) => {
 
     if (!cleanCode) {
         return res.status(400).json({ message: 'Access code is required.' });
-    }
-
-    if (DEMO_USER_IDS.has(studentId)) {
-        const targetClass = db.classes.find(c => (c as any).accessCode?.toUpperCase().replace(/[^A-Z0-9]/g, '') === cleanCode || c.joinCode.toUpperCase().replace(/[^A-Z0-9]/g, '') === cleanCode);
-        if (!targetClass) {
-            return res.status(404).json({ message: 'Invalid access code. Please check and try again.' });
-        }
-
-        const alreadyEnrolled = db.enrollments.find(e => e.classroomId === targetClass.id && e.studentId === studentId);
-        if (!alreadyEnrolled) {
-            const enrollment: Enrollment = {
-                id: `enroll_${Date.now()}`,
-                classroomId: targetClass.id,
-                studentId,
-                status: 'active',
-                joinedAt: new Date().toISOString()
-            };
-            db.enrollments.push(enrollment);
-
-            if (!targetClass.studentIds.includes(studentId)) {
-                targetClass.studentIds.push(studentId);
-            }
-        }
-
-        const classThemeSettings = resolveClassThemeSettings({
-            subject: targetClass.subject,
-            themeColor: (targetClass as any).themeColor,
-            bannerStyle: (targetClass as any).bannerStyle,
-        });
-
-        return res.json({ classroom: {
-            ...targetClass,
-            ...classThemeSettings,
-            playfulBackground: (targetClass as any).playfulBackground ?? false,
-        } });
     }
 
     const requestId = (req as any).requestId;
@@ -308,31 +196,6 @@ export const joinClass = async (req: AuthRequest, res: Response) => {
 
 export const getStudentClasses = async (req: AuthRequest, res: Response) => {
     const studentId = req.user!.id;
-
-    if (DEMO_USER_IDS.has(studentId)) {
-        const myClasses = db.classes.filter(c => c.studentIds.includes(studentId));
-        const resolvedClasses = myClasses.length > 0
-            ? myClasses
-            : db.classes.filter((c) => c.studentIds.includes('student_1'));
-        return res.json(resolvedClasses.map(c => {
-            const teacher = db.users.find(u => u.id === c.teacherId);
-            const classThemeSettings = resolveClassThemeSettings({
-                subject: (c as any).subject ?? 'General',
-                themeColor: (c as any).themeColor,
-                bannerStyle: (c as any).bannerStyle,
-            });
-            return {
-                id: c.id,
-                name: c.name,
-                subject: (c as any).subject ?? 'General',
-                teacherName: teacher?.name || 'Unknown',
-                joinCode: c.joinCode,
-                enrolledAt: new Date().toISOString(), // approximated for demo
-                ...classThemeSettings,
-                playfulBackground: (c as any).playfulBackground ?? false,
-            };
-        }));
-    }
 
     const rows = await sqliteDb.prepare(`
         SELECT c.*, u.name as teacher_name, e.joined_at

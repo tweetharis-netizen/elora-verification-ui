@@ -163,29 +163,6 @@ export const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [currentUser, setCurrentUser] = useState<CurrentUser | null>(() => {
-        // PITCH BYPASS: Respect stored user or fallback to authoritative fixture
-        if (localStorage.getItem('elora_auth_bypass') === 'true') {
-            const storedUser = loadFromStorage();
-            if (storedUser && storedUser.id) {
-                dsSetCurrentUser(storedUser);
-                return storedUser;
-            }
-
-            const email = localStorage.getItem('elora_pitch_email') || 'tweetharis@gmail.com';
-            const mockUser: CurrentUser = {
-                id: 'real_teacher_tweetharis',
-                email: email,
-                role: (localStorage.getItem('elora_pitch_role') as UserRole) || 'teacher',
-                roles: ['teacher', 'student', 'parent'],
-                name: 'Haris',
-                displayName: 'Haris',
-                preferredName: 'Haris',
-                assistantName: 'Elora',
-            } as any;
-            dsSetCurrentUser(mockUser);
-            return mockUser;
-        }
-
         const storedUser = loadFromStorage();
         // Keep dataService auth headers in sync from first render to avoid
         // startup races where pages fetch before the effect runs.
@@ -196,18 +173,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [supabaseUser, setSupabaseUser] = useState<SupabaseUser | null>(null);
 
     const [isGuest, setIsGuest] = useState<boolean>(() => {
-        if (localStorage.getItem('elora_auth_bypass') === 'true') return true;
         // Init: guest if we have a user but nothing in storage
         return !!currentUser && !localStorage.getItem(LS_KEY);
     });
 
     // ── Smooth Session Settlement: Minimum Hold Timer (2.2s) ───────────────────
-    const [minTimerDone, setMinTimerDone] = useState<boolean>(() => {
-        return localStorage.getItem('elora_auth_bypass') === 'true';
-    });
-    const [authSettled, setAuthSettled] = useState<boolean>(() => {
-        return localStorage.getItem('elora_auth_bypass') === 'true';
-    });
+    const [minTimerDone, setMinTimerDone] = useState<boolean>(false);
+    const [authSettled, setAuthSettled] = useState<boolean>(false);
 
     // Loading screen only unmounts when BOTH the minimum timer has elapsed
     // AND Supabase has finished retrieving the user session & role.
@@ -215,11 +187,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // Guaranteed minimum display timer (2.2s) to prevent jarring visual flickers
     useEffect(() => {
-        if (localStorage.getItem('elora_auth_bypass') === 'true') {
-            setMinTimerDone(true);
-            return;
-        }
-
         const timer = setTimeout(() => {
             setMinTimerDone(true);
         }, 2200);
@@ -296,7 +263,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
 
         const oauthUser: CurrentUser = {
-            id: `oauth_${sbUser.id}`,
+            id: sbUser.id,
             name: fullName,
             email,
             avatar_url: avatarUrl,
@@ -315,12 +282,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // ── Supabase Auth Listener ─────────────────────────────────────────────────
     useEffect(() => {
-        // Pitch bypass: skip Supabase hydration entirely to avoid startup delays
-        if (localStorage.getItem('elora_auth_bypass') === 'true') {
-            setAuthSettled(true);
-            return;
-        }
-
         let isMounted = true;
 
         async function initAuth() {
@@ -329,7 +290,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 if (session?.user && isMounted) {
                     setSupabaseUser(session.user);
                     const stored = loadFromStorage();
-                    if (!stored || stored.id.startsWith('oauth_') || !stored.role) {
+                    if (!stored || stored.id !== session.user.id || !stored.role) {
                         await _hydrateFromSupabaseUser(session.user);
                     }
                 }
@@ -352,14 +313,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 if (session?.user) {
                     setSupabaseUser(session.user);
                     const stored = loadFromStorage();
-                    if (!stored || stored.id.startsWith('oauth_') || !stored.role) {
+                    if (!stored || stored.id !== session.user.id || !stored.role) {
                         await _hydrateFromSupabaseUser(session.user);
                     }
                 }
             } else if (event === 'SIGNED_OUT') {
                 setSupabaseUser(null);
                 setCurrentUser(prev => {
-                    if (prev?.id.startsWith('oauth_')) {
+                    if (prev && !isDemoUserId(prev.id)) {
                         localStorage.removeItem(LS_KEY);
                         localStorage.removeItem('role');
                         localStorage.removeItem('elora_selected_role');
@@ -610,8 +571,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setIsGuest(false);
         localStorage.removeItem(LS_KEY);
         localStorage.removeItem('role');
-        localStorage.removeItem('elora_auth_bypass');
-        localStorage.removeItem('elora_pitch_role');
         sessionStorage.removeItem('elora_session_role_selected');
         dsSetCurrentUser(null);
     };
@@ -634,9 +593,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         },
     };
 
-    if (localStorage.getItem('elora_auth_bypass') === 'true') {
-        // Force render children immediately to unblock the tree
-        return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+    if (!authSettled || !minTimerDone) {
+        return null; // Or a loading spinner if preferred
     }
 
     return (

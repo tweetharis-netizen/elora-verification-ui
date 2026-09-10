@@ -18,14 +18,7 @@ const STORAGE_KEY = 'elora_classes';
 
 export function useTeacherClasses(): TeacherClassesResult {
   const { currentUser } = useAuth();
-  const [data, setData] = useState<TeacherClass[]>(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      return stored ? JSON.parse(stored) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [data, setData] = useState<TeacherClass[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,13 +33,6 @@ export function useTeacherClasses(): TeacherClassesResult {
         return;
       }
     } catch (err: unknown) {
-      console.warn('[useTeacherClasses] Failed to fetch classes from server, checking cache:', err);
-      try {
-        const stored = localStorage.getItem(STORAGE_KEY);
-        if (stored) {
-          setData(JSON.parse(stored));
-        }
-      } catch (_) {}
       setError('Failed to load classes');
     } finally {
       setIsLoading(false);
@@ -58,57 +44,24 @@ export function useTeacherClasses(): TeacherClassesResult {
   }, [fetchClasses, currentUser?.id]);
 
   useEffect(() => {
-    const handleStorageChange = () => {
-      try {
-        const stored = localStorage.getItem(STORAGE_KEY);
-        if (stored) {
-          setData(JSON.parse(stored));
-        } else {
-          setData([]);
-        }
-      } catch (err) {
-        console.error('Failed to parse classes from storage', err);
-      }
-    };
-
-    window.addEventListener('storage', handleStorageChange);
-    window.addEventListener('elora_classes_updated', handleStorageChange);
+    window.addEventListener('elora_classes_updated', fetchClasses);
 
     return () => {
-      window.removeEventListener('storage', handleStorageChange);
-      window.removeEventListener('elora_classes_updated', handleStorageChange);
+      window.removeEventListener('elora_classes_updated', fetchClasses);
     };
-  }, []);
+  }, [fetchClasses]);
 
-  const addClass = useCallback((cls: Omit<TeacherClass, 'id'> & { id?: string }) => {
-    const newClass: TeacherClass = {
-      ...cls,
-      id: cls.id || (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString()),
-    };
-    setData(prev => {
-      const next = [...prev, newClass];
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      window.dispatchEvent(new Event('elora_classes_updated'));
-      return next;
-    });
+  const addClass = useCallback((cls: Omit<TeacherClass, 'id'>) => {
+    // Note: addClass should be replaced with API calls in the components, and then followed by refetch()
+    console.warn('addClass in useTeacherClasses is deprecated, use dataService.createTeacherClass then refetch');
   }, []);
 
   const updateClass = useCallback((id: string, updates: Partial<TeacherClass>) => {
-    setData(prev => {
-      const next = prev.map(c => c.id === id ? { ...c, ...updates } : c);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      window.dispatchEvent(new Event('elora_classes_updated'));
-      return next;
-    });
+    console.warn('updateClass in useTeacherClasses is deprecated, use dataService then refetch');
   }, []);
 
   const deleteClass = useCallback((id: string) => {
-    setData(prev => {
-      const next = prev.filter(c => c.id !== id);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      window.dispatchEvent(new Event('elora_classes_updated'));
-      return next;
-    });
+    console.warn('deleteClass in useTeacherClasses is deprecated, use dataService then refetch');
   }, []);
 
   return {

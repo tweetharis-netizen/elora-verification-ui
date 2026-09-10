@@ -18,6 +18,7 @@ import { supabase } from '../lib/supabase';
 import { buildDeviceContextHeaders } from '../lib/deviceContext';
 import { assignmentDraftService } from './assignmentDraftService';
 import { assignmentSyncService } from './assignmentSyncService';
+import { isDemoUserId } from '../utils/demoContext';
 
 // ── Module-level current-user slot ────────────────────────────────────────────
 
@@ -599,20 +600,10 @@ export const getStudentClasses = async (): Promise<StudentClass[]> => {
         });
         if (!response.ok) throw new Error('Failed to fetch student classes');
         const data = await response.json();
-        if (Array.isArray(data) && data.length > 0) {
-            try { localStorage.setItem('elora_classes', JSON.stringify(data)); } catch {}
-        }
         return Array.isArray(data) ? data : [];
     } catch (err) {
         if (err instanceof RedirectError) throw err;
-        console.warn('[dataService] Soft error in getStudentClasses, checking local cache:', err);
-        try {
-            const cached = localStorage.getItem('elora_classes');
-            if (cached) {
-                const parsed = JSON.parse(cached);
-                if (Array.isArray(parsed)) return parsed;
-            }
-        } catch { /* ignore cache parse error */ }
+        console.warn('[dataService] Soft error in getStudentClasses:', err);
         return [];
     }
 };
@@ -622,20 +613,10 @@ export const getStudentClassesV2 = async (): Promise<StudentClass[]> => {
         const data = await requestJson<StudentClass[]>(`${API_BASE}/student/classes`, {
             headers: authHeaders(),
         });
-        if (Array.isArray(data) && data.length > 0) {
-            try { localStorage.setItem('elora_classes', JSON.stringify(data)); } catch {}
-        }
         return Array.isArray(data) ? data : [];
     } catch (err) {
         if (err instanceof RedirectError) throw err;
-        console.warn('[dataService] Soft error in getStudentClassesV2, checking local cache:', err);
-        try {
-            const cached = localStorage.getItem('elora_classes');
-            if (cached) {
-                const parsed = JSON.parse(cached);
-                if (Array.isArray(parsed)) return parsed;
-            }
-        } catch { /* ignore cache parse error */ }
+        console.warn('[dataService] Soft error in getStudentClassesV2:', err);
         return [];
     }
 };
@@ -1617,6 +1598,9 @@ const filterByClassId = <T extends { classId?: string | null }>(items: T[], clas
 };
 
 export const getStudentClassroomMockData = async (classId?: string): Promise<ClassroomMockBundle> => {
+    if (!isDemoUserId(_currentUser?.id)) {
+        return { streamItems: [], assignments: [], practices: [], people: [] };
+    }
     return {
         streamItems: filterByClassId(demoClassroomStreamItems, classId),
         assignments: filterByClassId(demoClassroomAssignments, classId),
@@ -1626,6 +1610,9 @@ export const getStudentClassroomMockData = async (classId?: string): Promise<Cla
 };
 
 export const getTeacherClassroomMockData = async (classId?: string): Promise<ClassroomMockBundle> => {
+    if (!isDemoUserId(_currentUser?.id)) {
+        return { streamItems: [], assignments: [], practices: [], people: [] };
+    }
     return {
         streamItems: filterByClassId(demoClassroomStreamItems, classId),
         assignments: filterByClassId(demoClassroomAssignments, classId),
@@ -1635,6 +1622,30 @@ export const getTeacherClassroomMockData = async (classId?: string): Promise<Cla
 };
 
 export const getTeacherReviewWorkItemsMock = async (): Promise<TeacherReviewWorkItem[]> => {
+    if (!isDemoUserId(_currentUser?.id)) {
+        try {
+            const assignments = await getAssignments('teacher');
+            return assignments.map((a: any) => ({
+                id: a.id || a.assignment_id,
+                type: 'assignment',
+                title: a.title || 'Untitled',
+                classId: a.class_id || a.classId || '',
+                className: a.class?.name || a.class_name || 'Unknown Class',
+                topic: a.description || a.topic || 'General',
+                dueDate: a.due_date || new Date().toISOString(),
+                status: (a.status || 'Active') as ClassroomWorkStatus,
+                statusLabel: a.statusLabel || (a.status === 'published' ? 'Active' : (a.status || 'Active')),
+                submittedCount: a.submitted_count || 0,
+                totalCount: a.total_students || a.total_count || 0,
+                averageScore: a.average_score || null,
+                needsAttention: false,
+            }));
+        } catch (e) {
+            console.error('Failed to get assignments for teacher review work items', e);
+            return [];
+        }
+    }
+
     const assignmentItems: TeacherReviewWorkItem[] = demoClassroomAssignments.map((item) => ({
         id: item.id,
         type: 'assignment',

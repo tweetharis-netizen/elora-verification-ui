@@ -570,10 +570,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     }, []);
 
     // ── Assignment Creation State ──
-    const [assignments, setAssignments] = useState([
-        { id: '1', title: 'Introduction to Bio-Plastics', class: 'Chemistry 101', due: 'Tomorrow', difficulty: 'Foundational', xp: 50 },
-        { id: '2', title: 'Ethics in AI Development', class: 'Computer Science', due: 'Next Week', difficulty: 'Advanced', xp: 500 }
-    ]);
+    const [assignments, setAssignments] = useState<any[]>([]);
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [createTargetClass, setCreateTargetClass] = useState('');
     const [createObjective, setCreateObjective] = useState('');
@@ -800,25 +797,12 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         setCreatingClass(true);
         setCreateClassError(null);
         try {
-            const newClass = { 
-                id: `local-${Date.now()}`, 
-                name: newClassName,
-                subject: newClassSubject,
-                time: newClassSchedule || '',
-                description: '', 
-                studentsCount: 0,
-                nextTopic: 'Intro',
-                status: 'Active',
-                statusMsg: 'Active',
-                joinCode: Math.random().toString(36).substring(2, 8).toUpperCase(),
-                activeAssignments: 0,
-                averageScore: null,
-                themeColor: 'teal'
-            };
-            const existing = JSON.parse(localStorage.getItem('elora_classes') || '[]');
-            const updated = [...existing, newClass];
-            localStorage.setItem('elora_classes', JSON.stringify(updated));
-            window.dispatchEvent(new Event('elora_classes_updated'));
+            await dataService.createTeacherClass(newClassName, newClassSubject, newClassSchedule);
+            if (refetchTeacherClasses) {
+                await refetchTeacherClasses();
+            } else {
+                window.dispatchEvent(new Event('elora_classes_updated'));
+            }
             
             setShowCreateClass(false);
             setNewClassName('');
@@ -1072,14 +1056,12 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
             try {
                 const [
                     analyticsData,
-                    { data: realClasses },
                     { data: realInsights },
                     packs,
                     uInsights,
                     remediationData
                 ] = await Promise.all([
                     dataService.getTeacherDashboardAnalytics(),
-                    supabase.from('classes').select('*'),
                     supabase.from('insights').select('*'),
                     dataService.getAvailableGamePacks(),
                     dataService.getUserInsights().catch(() => []),
@@ -1094,7 +1076,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                     { id: '5', label: 'Student Engagement', value: '-', trend: 'neutral', trendValue: 'Awaiting live data', icon: 'activity', status: 'neutral' }
                 ] as any[]);
                 
-                // setMyClasses(realClasses || []);
+                // setMyClasses is managed by useTeacherClasses hooks
                 setUpcomingAssignments((analyticsData.upcomingAssignments || []).map((a: any) => ({
                     id: a.id,
                     title: a.title,
@@ -1114,7 +1096,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 setPendingBundles((remediationData as dataService.RemediationBundle[]).filter((b: dataService.RemediationBundle) => b.status === 'pending'));
 
                 if (fetchEloraSuggestionRef.current) {
-                    fetchEloraSuggestionRef.current(realInsights || [], realClasses || []);
+                    fetchEloraSuggestionRef.current(realInsights || [], rosterTeacherClasses || []);
                 }
             } catch (err) {
                 console.warn("Failed to fetch real data from Supabase", err);

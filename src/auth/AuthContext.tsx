@@ -177,22 +177,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return !!currentUser && !localStorage.getItem(LS_KEY);
     });
 
-    // ── Smooth Session Settlement: Minimum Hold Timer (2.2s) ───────────────────
-    const [minTimerDone, setMinTimerDone] = useState<boolean>(false);
+    // ── Auth Settlement ────────────────────────────────────────────────────────
+    // isAuthLoading is true only while Supabase getSession() is in-flight.
+    // Supabase resolves from its local IndexedDB session in ~50–200ms.
+    // There is no artificial minimum hold timer — it was causing a mandatory
+    // 2.2-second blank screen on every page load and navigation.
     const [authSettled, setAuthSettled] = useState<boolean>(false);
 
-    // Loading screen only unmounts when BOTH the minimum timer has elapsed
-    // AND Supabase has finished retrieving the user session & role.
-    const isAuthLoading = !(minTimerDone && authSettled);
-
-    // Guaranteed minimum display timer (2.2s) to prevent jarring visual flickers
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            setMinTimerDone(true);
-        }, 2200);
-
-        return () => clearTimeout(timer);
-    }, []);
+    // isAuthLoading: true until Supabase has resolved the session
+    const isAuthLoading = !authSettled;
 
     // On mount (and whenever currentUser changes), push the user into dataService
     // so all fetch helpers pick up the right headers automatically.
@@ -593,10 +586,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         },
     };
 
-    if (!authSettled || !minTimerDone) {
-        return null; // Or a loading spinner if preferred
-    }
-
+    // AuthProvider always renders its children.
+    // isAuthLoading is exposed via context so ProtectedRoute and individual
+    // pages can decide how to render while auth is settling.
+    // Never return null here — that would block the entire shell from rendering.
     return (
         <AuthContext.Provider value={value}>
             {children}

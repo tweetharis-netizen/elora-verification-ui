@@ -18,6 +18,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { AssignmentProvider } from './contexts/AssignmentContext';
 
 import { LoadingScreen } from './components/LoadingScreen';
+import { RouteShellFallback } from './components/NavigationProgress';
 
 // Layout shells
 import StudentShellLayout from './components/layout/StudentShellLayout';
@@ -56,7 +57,10 @@ const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ de
 const OAuthDashboard = lazy(() => import('./pages/OAuthDashboard'));
 const AuthCallback = lazy(() => import('./pages/AuthCallback'));
 
-const RouteLoadingFallback = () => <LoadingScreen />;
+// RouteShellFallback: shown while lazy route chunks are loading.
+// Shows a minimal skeleton shell (sidebar + header + content rows) so the
+// page never goes white during navigation to a new route.
+const RouteLoadingFallback = () => <RouteShellFallback />;
 
 // ─── Homepage components ──────────────────────────────────────────────────────
 

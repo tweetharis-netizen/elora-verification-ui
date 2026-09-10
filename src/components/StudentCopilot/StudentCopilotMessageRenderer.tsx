@@ -29,11 +29,18 @@ interface StudentCopilotMessageRendererProps {
 export const StudentCopilotMessageRenderer: React.FC<StudentCopilotMessageRendererProps> = ({
   message,
   themeColor = '#68507B',
-  shouldAutoExpandSteps,
-  showFeedback,
+  shouldAutoExpandSteps = false,
+  showFeedback = false,
   onSuggestionClick,
-  feedbackSource,
+  feedbackSource = 'student_copilot_inline',
 }) => {
+  // Dynamically load KaTeX CSS only in browser to avoid Node test crashes
+  React.useEffect(() => {
+      import('katex/dist/katex.min.css').catch(() => {});
+  }, []);
+
+  const [expandedReasoning, setExpandedReasoning] = React.useState(shouldAutoExpandSteps);
+
   if (message.role === 'assistant' && (!message.content || message.content.trim() === '')) {
     return null;
   }

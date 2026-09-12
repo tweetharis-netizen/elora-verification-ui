@@ -11,7 +11,7 @@ export const createCalendarEvent = async (
     isDemo: boolean
 ): Promise<CalendarEvent | null> => {
     try {
-        const effectiveUserId = normalizeUserId(userId);
+        const effectiveUserId = normalizeUserId(userId) || userId;
         const event: CalendarEvent = {
             id: randomUUID(),
             userId: effectiveUserId,
@@ -121,7 +121,7 @@ export const updateCalendarEvent = async (
     isDemo: boolean
 ): Promise<CalendarEvent | null> => {
     try {
-        const effectiveUserId = normalizeUserId(userId);
+        const effectiveUserId = normalizeUserId(userId) || userId;
         if (isDemo || !isValidUuid(effectiveUserId)) {
             const eventIndex = db.calendarEvents.findIndex(e => e.id === eventId && e.userId === effectiveUserId);
             if (eventIndex > -1) {
@@ -169,7 +169,7 @@ export const deleteCalendarEvent = async (
     isDemo: boolean
 ): Promise<boolean> => {
     try {
-        const effectiveUserId = normalizeUserId(userId);
+        const effectiveUserId = normalizeUserId(userId) || userId;
         if (isDemo || !isValidUuid(effectiveUserId)) {
             const eventIndex = db.calendarEvents.findIndex(e => e.id === eventId && e.userId === effectiveUserId);
             if (eventIndex > -1) {

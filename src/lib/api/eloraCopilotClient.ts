@@ -99,8 +99,18 @@ export async function callEloraCopilot(params: {
     }
   }
 
-  if (params.userId && !authHeaders['x-user-id']) {
-    authHeaders['x-user-id'] = params.userId;
+  const resolvedUserId = params.userId || authHeaders['x-user-id'] || (() => {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem('elora_current_user') || localStorage.getItem('user');
+        if (raw) return JSON.parse(raw)?.id;
+      }
+    } catch {}
+    return undefined;
+  })();
+
+  if (resolvedUserId && !authHeaders['x-user-id']) {
+    authHeaders['x-user-id'] = resolvedUserId;
   }
 
   const { onChunk, onTelemetry, messages, ...restParams } = params;
@@ -164,7 +174,7 @@ export async function callEloraCopilot(params: {
           ...authHeaders,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ ...restParams, currentView: params.context?.currentView, messages: payloadMessages, stream: true }),
+        body: JSON.stringify({ ...restParams, userId: resolvedUserId, currentView: params.context?.currentView, messages: payloadMessages, stream: true }),
         signal: controller.signal,
       });
     } catch (networkError: any) {

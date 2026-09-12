@@ -273,54 +273,8 @@ export default function DocsPage() {
         console.warn('[DocsPage] Error scanning local drafts:', err);
       }
 
-      // 3. Fallback demo data if no items exist yet (guarantees a lived-in, testable workspace on initial pristine visit)
-      const hasInteracted = safeStorage.getItem('elora_docs_interacted') === 'true';
-      const deletedDemoIds = new Set(safeStorage.getJson<string[]>('elora_deleted_demo_ids', []));
-      if (items.length === 0 && !hasInteracted) {
-        const demoFallbacks: DocumentItem[] = [
-          {
-            id: 'cls-assignment-1',
-            title: 'Algebra Quiz 1 – Factorisation',
-            status: 'published' as const,
-            updatedAt: Date.now() - 2 * 3600 * 1000,
-            className: 'Sec 3 Mathematics',
-            subjectName: 'Mathematics',
-            topic: 'Algebra - Factorisation',
-            questionCount: 4,
-            assignmentMode: 'hybrid' as const,
-            hasArtifact: true,
-            revision: 1,
-          },
-          {
-            id: 'cls-assignment-2',
-            title: 'Linear Equations Worksheet',
-            status: 'published' as const,
-            updatedAt: Date.now() - 24 * 3600 * 1000,
-            className: 'Sec 3 Mathematics',
-            subjectName: 'Mathematics',
-            topic: 'Algebra - Linear Equations',
-            questionCount: 6,
-            assignmentMode: 'standard' as const,
-            hasArtifact: false,
-            revision: 1,
-          },
-          {
-            id: 'draft-demo-1',
-            title: 'Bio-Plastics & Nanocellulose Lab Checkpoint',
-            status: 'draft' as const,
-            updatedAt: Date.now() - 45 * 60 * 1000,
-            className: 'Sec 1 Science',
-            subjectName: 'Science',
-            topic: 'Cells and Materials',
-            questionCount: 3,
-            assignmentMode: 'gamified' as const,
-            hasArtifact: true,
-            revision: 1,
-          }
-        ].filter(d => !deletedDemoIds.has(d.id) && !deletedDocIdsRef.current.has(d.id));
+      // 3. Truthful empty state (no synthetic/mock drafts injected)
 
-        items.push(...demoFallbacks);
-      }
 
       // Final double-check: ensure no in-flight delete race resolved during processing
       if (currentFetchSeq !== fetchSeqRef.current) {
@@ -666,6 +620,15 @@ export default function DocsPage() {
             }
             safeStorage.removeItem(`elora_assignment_draft_${doc.id}`);
             assignmentDraftService.clearDraftsForAssignment(doc.id);
+            if (typeof localStorage !== 'undefined') {
+              const raw = localStorage.getItem('elora_assignments');
+              if (raw) {
+                const list = JSON.parse(raw);
+                if (Array.isArray(list)) {
+                  localStorage.setItem('elora_assignments', JSON.stringify(list.filter((x: any) => x.id !== doc.id)));
+                }
+              }
+            }
           } catch (storageErr) {
             console.warn('[DocsPage] Error removing local storage item:', storageErr);
           }
@@ -722,6 +685,18 @@ export default function DocsPage() {
           }
         });
         assignmentDraftService.clearDraftsForAssignments(confirmedDeletedIds);
+        try {
+          if (typeof localStorage !== 'undefined') {
+            const raw = localStorage.getItem('elora_assignments');
+            if (raw) {
+              const list = JSON.parse(raw);
+              if (Array.isArray(list)) {
+                const delSet = new Set(confirmedDeletedIds);
+                localStorage.setItem('elora_assignments', JSON.stringify(list.filter((x: any) => !delSet.has(x.id))));
+              }
+            }
+          }
+        } catch {}
 
         // Record confirmed deleted IDs
         confirmedDeletedIds.forEach(id => deletedDocIdsRef.current.add(id));

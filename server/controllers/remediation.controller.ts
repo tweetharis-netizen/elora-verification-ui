@@ -7,7 +7,7 @@ import { isValidUuid, normalizeUserId, isDemoContext } from '../middleware/conte
 export const fetchRemediationBundles = async (req: Request, res: Response) => {
     try {
         const rawUserId = (req as any).user?.id || req.headers['x-user-id'] as string;
-        const userId = normalizeUserId(rawUserId);
+        const userId = normalizeUserId(rawUserId) || rawUserId || '';
         const role = (req as any).user?.role || req.headers['x-user-role'] as string;
 
         if (isDemoContext(req) || !isValidUuid(userId)) {

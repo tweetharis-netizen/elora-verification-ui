@@ -33,10 +33,14 @@ export function getApiBaseUrl(): string {
     if (hostname === 'localhost' || hostname === '127.0.0.1') {
       return '/api';
     }
-    // Directly hosted on Render backend domain
+    // Directly hosted on Render backend domain or production custom domain
     if (
       hostname === 'elora-shbe.onrender.com' ||
-      hostname.endsWith('.onrender.com')
+      hostname.endsWith('.onrender.com') ||
+      hostname === 'e-lora.dev' ||
+      hostname === 'www.e-lora.dev' ||
+      hostname.endsWith('.e-lora.dev') ||
+      hostname.endsWith('.vercel.app')
     ) {
       return '/api';
     }

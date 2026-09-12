@@ -1493,35 +1493,43 @@ export default function AssignmentCreateWizard({
 
       setSubmitMode(mode);
 
-      console.log("🚨 REAL FRONTEND SENDING:", payload);
-      // ── OFFLINE PATH: bypass backend, write directly to localStorage ────────
-      // WARNING: Assignments created here will NOT be visible to students in the
-      // real backend-driven dashboard. This path is intentionally offline-only
-      // (used for demo mode and when the backend is unreachable). A future phase
-      // will wire this flow to the backend createAssignment endpoint.
-      const assignmentId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      const existing: any[] = JSON.parse(localStorage.getItem('elora_assignments') || '[]');
-      existing.push({
-        id: assignmentId,
-        title: payload.title,
-        targetClassId: payload.classId,
-        dueDate: payload.dueDate || null,
-        status: mode === 'publish' ? 'not_started' : 'draft',
-        type: 'ASSIGNMENT',
-        // canonical mode field — always 'standard' for this wizard (Phase 7.1).
-        // This wizard does not yet expose hybrid or gamified modes.
+      // ── AUTHORITATIVE BACKEND PERSISTENCE (OFFLINE PATH / fallback aware) ────────
+      // Persist draft or published assignment to the PostgreSQL backend while keeping
+      // the offline-only cache and synchronous views consistent with the backend.
+      const serverPayload = {
+        ...payload,
+        status: mode === 'publish' ? 'published' : 'draft',
         assignmentMode: 'standard' as const,
-        gamePackId: 'practice-general',
-        description: payload.description || '',
-        subject: payload.subject || '',
-        level: payload.level || '',
-        createdAt: new Date().toISOString(),
-        questions: typeof payload.questions === 'string' ? payload.questions : JSON.stringify(payload.questions || []),
-      });
-      localStorage.setItem('elora_assignments', JSON.stringify(existing));
-      // Notify same-tab listeners (StudentDashboardPage same-window)
+        assignment_mode: 'standard',
+      };
+
+      const res = await dataService.createAssignment(serverPayload);
+      const createdRecord = res?.data || res;
+      const assignmentId = createdRecord?.id || `assign-${Date.now()}`;
+
+      // Update local storage cache to keep synchronous views fresh
+      try {
+        const existing: any[] = JSON.parse(localStorage.getItem('elora_assignments') || '[]');
+        const filtered = existing.filter((item: any) => item.id !== assignmentId);
+        filtered.push({
+          ...serverPayload,
+          ...createdRecord,
+          id: assignmentId,
+          targetClassId: payload.classId,
+          dueDate: payload.dueDate || null,
+          status: mode === 'publish' ? 'published' : 'draft',
+          type: 'ASSIGNMENT',
+          assignmentMode: 'standard' as const,
+          createdAt: createdRecord?.created_at || new Date().toISOString(),
+          questions: typeof payload.questions === 'string' ? payload.questions : JSON.stringify(payload.questions || []),
+        });
+        localStorage.setItem('elora_assignments', JSON.stringify(filtered));
+      } catch (cacheErr) {
+        console.warn('[AssignmentCreateWizard] Error updating local cache:', cacheErr);
+      }
+
+      // Notify same-tab listeners (DocsPage, StudentDashboardPage, ClassDetailPage)
       window.dispatchEvent(new Event('elora_assignments_updated'));
-      // The browser's native 'storage' event fires automatically in all OTHER tabs
 
       setReviewNotice(mode === 'publish' ? 'Assignment published.' : 'Draft saved.');
       (onComplete ?? onCancel)();

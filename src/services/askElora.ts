@@ -417,12 +417,26 @@ export async function askElora(
 
   const isGeneralPedagogical = routingResult.capability === 'QUESTION' || routingResult.capability === 'EXPLANATION';
 
-  let userId = 'anonymous';
-  try {
-    const headers = getAuthHeaders();
-    userId = headers['x-user-id'] || 'anonymous';
-  } catch (e) {
-    // Ignore strict auth check
+  let userId = currentUser?.id || (options?.contextMeta as any)?.userId || '';
+  if (!userId) {
+    try {
+      const headers = getAuthHeaders();
+      userId = headers['x-user-id'] || '';
+    } catch (e) {
+      // Ignore strict auth check
+    }
+  }
+  if (!userId) {
+    try {
+      const rawUser = localStorage.getItem('elora_current_user') || localStorage.getItem('user');
+      if (rawUser) {
+        const parsed = JSON.parse(rawUser);
+        userId = parsed.id || '';
+      }
+    } catch (e) {}
+  }
+  if (!userId) {
+    userId = 'anonymous';
   }
 
   let relevantMemories: { content: string, metadata?: Record<string, any> }[] = [];
@@ -986,6 +1000,7 @@ STRICT RULES:
         messages: cleanMessages,
         role: role as 'student' | 'teacher' | 'parent',
         useCase: useCase,
+        userId: userId !== 'anonymous' ? userId : undefined,
         context: {
           ...options?.contextMeta,
           timeContext,

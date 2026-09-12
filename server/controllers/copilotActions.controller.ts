@@ -43,7 +43,7 @@ export const postGenerateAssignmentActionsHandler = async (
       return;
     }
 
-    const teacherId = normalizeUserId(authenticatedUserId);
+    const teacherId = authenticatedUserId;
     const userRole = req.user?.role || (req as any).userRole;
     if (userRole && userRole !== 'teacher' && userRole !== 'admin') {
       res.status(403).json({

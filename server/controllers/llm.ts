@@ -303,9 +303,11 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
     // return;
   }
 
-  const resolvedUserId = typeof userId === 'string' && userId.trim().length > 0
+  const resolvedUserId = (req.user?.id && req.user.id !== '00000000-0000-0000-0000-000000000000')
+    ? req.user.id
+    : (typeof userId === 'string' && userId.trim().length > 0 && userId.trim() !== '00000000-0000-0000-0000-000000000000')
     ? userId.trim()
-    : req.user?.id;
+    : undefined;
   const normalizedContext = normalizeContext(context);
   const normalizedMentions = Array.isArray(normalizedContext?.referenceMentions)
     ? normalizedContext.referenceMentions
@@ -680,8 +682,12 @@ Call this function whenever the user completes a task, updates their score, or f
 
         const rawClassId = req.body?.classId || req.body?.class_id || req.body?.targetClassId || req.body?.contextMeta?.selectedClassId || null;
         const classId = (rawClassId && isValidUuid(rawClassId)) ? rawClassId : null;
-        const rawTeacherId = (req as any).user?.id;
+        const rawTeacherId = (req as any).user?.id || resolvedUserId;
         const teacherId = normalizeUserId(rawTeacherId);
+        if (!teacherId) {
+          console.warn('[Studio Save] Missing valid authenticated teacher ID, skipping database persist.');
+          return;
+        }
 
         let parsedAssignment: any = null;
         let artifactHtml: string | null = null;

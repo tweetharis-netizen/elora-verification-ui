@@ -894,14 +894,20 @@ export const createTeacherClass = async (
     subject: string,
     scheduleTime?: string
 ): Promise<TeacherClass> => {
-    const response = await fetch(`${API_BASE}/classes`, {
-        method: 'POST',
-        headers: authHeaders(),
-        body: JSON.stringify({ name, subject, scheduleTime }),
-    });
+    let response: Response;
+    try {
+        response = await fetch(`${API_BASE}/classes`, {
+            method: 'POST',
+            headers: authHeaders(),
+            body: JSON.stringify({ name, subject, scheduleTime }),
+        });
+    } catch (networkErr: any) {
+        console.error('[createTeacherClass] Network error contacting API:', networkErr);
+        throw new Error(networkErr?.message || 'Unable to reach classroom server. Please check your connection.');
+    }
     if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        throw new Error(data.error || 'Failed to create class');
+        throw new Error(data.error || data.message || `Server returned status ${response.status}`);
     }
     return response.json();
 };

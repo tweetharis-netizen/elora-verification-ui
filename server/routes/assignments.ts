@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { randomUUID } from 'crypto';
 import { db, withTransaction } from '../database.js';
-import { isValidUuid, normalizeUserId } from '../middleware/context.js';
+import { isValidUuid } from '../middleware/context.js';
 import { requireAuth, requireRole, type AuthRequest } from '../middleware/auth.js';
 import { getTeacherDashboardAnalytics } from '../controllers/assignments.js';
 
@@ -156,7 +156,7 @@ router.post('/', requireAuth, async (req: AuthRequest, res) => {
         if (!authenticatedUserId) {
             return res.status(401).json({ success: false, error: 'Authentication required. Missing teacher ID.' });
         }
-        const finalTeacherId = normalizeUserId(authenticatedUserId);
+        const finalTeacherId = authenticatedUserId;
         const finalTitle = title || 'Untitled Assignment';
         const finalDueDate = dueDate || new Date(Date.now() + 86400000).toISOString();
         const finalMode = assignment_mode || assignmentMode || 'standard';
@@ -256,7 +256,7 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
         if (!authenticatedUserId) {
             return res.status(401).json({ success: false, error: 'Authentication required. Missing teacher ID.' });
         }
-        const finalTeacherId = normalizeUserId(authenticatedUserId);
+        const finalTeacherId = authenticatedUserId;
 
         const effectiveDueDate = due_date || dueDate;
         const effectiveArtifactHtml = artifact_html ?? artifactHtml;
@@ -294,8 +294,8 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
             return res.status(404).json({ success: false, error: 'Assignment not found' });
         }
 
-        const existingTeacherId = normalizeUserId(existing.teacher_id);
-        if (existingTeacherId && existingTeacherId !== finalTeacherId && existing.teacher_id !== finalTeacherId) {
+        const existingTeacherId = existing.teacher_id;
+        if (existingTeacherId && existingTeacherId !== finalTeacherId) {
             return res.status(403).json({
                 success: false,
                 error: 'FORBIDDEN',
@@ -394,8 +394,8 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
             if (!refreshed) {
                 return res.status(404).json({ success: false, error: 'Assignment not found' });
             }
-            const refreshedTeacherId = normalizeUserId(refreshed.teacher_id);
-            if (refreshedTeacherId && refreshedTeacherId !== finalTeacherId && refreshed.teacher_id !== finalTeacherId) {
+            const refreshedTeacherId = refreshed.teacher_id;
+            if (refreshedTeacherId && refreshedTeacherId !== finalTeacherId) {
                 return res.status(403).json({
                     success: false,
                     error: 'FORBIDDEN',
@@ -503,7 +503,7 @@ router.post('/bulk-delete', requireAuth, async (req: AuthRequest, res) => {
                 message: 'Authentication required. Missing teacher ID.'
             });
         }
-        const finalTeacherId = normalizeUserId(authenticatedUserId);
+        const finalTeacherId = authenticatedUserId;
 
         const uniqueIds = Array.from(new Set(ids.filter(id => typeof id === 'string' && id.trim()).map(id => id.trim())));
         const deletedIds: string[] = [];
@@ -518,8 +518,8 @@ router.post('/bulk-delete', requireAuth, async (req: AuthRequest, res) => {
                 deletedIds.push(id);
                 continue;
             }
-            const existingTeacherId = normalizeUserId(existing.teacher_id);
-            if (existingTeacherId && existingTeacherId !== finalTeacherId && existing.teacher_id !== finalTeacherId) {
+            const existingTeacherId = existing.teacher_id;
+            if (existingTeacherId && existingTeacherId !== finalTeacherId) {
                 failedIds.push(id);
                 errors.push({
                     id,
@@ -562,7 +562,8 @@ router.post('/bulk-delete', requireAuth, async (req: AuthRequest, res) => {
 // DELETE /:id - Delete an assignment by ID (strictly enforces ownership)
 router.delete('/:id', requireAuth, async (req: AuthRequest, res) => {
     try {
-        const { id } = req.params;
+        const rawId = req.params.id;
+        const id = decodeURIComponent(rawId || '').trim();
         const authenticatedUserId = req.user?.id;
         if (!authenticatedUserId) {
             return res.status(401).json({
@@ -571,7 +572,7 @@ router.delete('/:id', requireAuth, async (req: AuthRequest, res) => {
                 message: 'Authentication required. Missing teacher ID.'
             });
         }
-        const finalTeacherId = normalizeUserId(authenticatedUserId);
+        const finalTeacherId = authenticatedUserId;
 
         const existing = await db.get(`SELECT id, teacher_id FROM assignments WHERE id = ?`, id);
         if (!existing) {
@@ -584,8 +585,8 @@ router.delete('/:id', requireAuth, async (req: AuthRequest, res) => {
             });
         }
 
-        const existingTeacherId = normalizeUserId(existing.teacher_id);
-        if (existingTeacherId && existingTeacherId !== finalTeacherId && existing.teacher_id !== finalTeacherId) {
+        const existingTeacherId = existing.teacher_id;
+        if (existingTeacherId && existingTeacherId !== finalTeacherId) {
             return res.status(403).json({
                 success: false,
                 error: 'FORBIDDEN',

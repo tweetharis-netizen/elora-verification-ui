@@ -3,11 +3,13 @@ import { Request, Response, NextFunction } from 'express';
 export const FOUNDER_BYPASS_UUID = '00000000-0000-0000-0000-000000000000';
 
 /**
- * Normalizes user IDs. Maps 'founder-bypass' or empty IDs to a valid default UUID.
+ * Normalizes user IDs. Validates real IDs and rejects empty/sentinel bypasses.
  */
 export const normalizeUserId = (id?: string | null): string => {
-    if (!id || id === 'founder-bypass') return FOUNDER_BYPASS_UUID;
-    return id;
+    if (!id || typeof id !== 'string') return '';
+    const trimmed = id.trim();
+    if (trimmed === 'founder-bypass' || trimmed === FOUNDER_BYPASS_UUID) return '';
+    return trimmed;
 };
 
 /**

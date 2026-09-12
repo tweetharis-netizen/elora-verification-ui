@@ -13,7 +13,7 @@ import { updateLearnerEvidence, recordLearnerEvidence, formatConceptName } from 
 
 
 export const getAssignments = async (req: AuthRequest, res: Response) => {
-  const teacherId = normalizeUserId(req.user!.id);
+  const teacherId = normalizeUserId(req.user?.id) || req.user?.id || '';
   const classId = (req.query.classId || req.query.class_id || req.query.classroomId) as string | undefined;
 
   if (isDemoContext(req)) {

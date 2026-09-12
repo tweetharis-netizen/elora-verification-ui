@@ -63,6 +63,17 @@ export const createClass = async (req: AuthRequest, res: Response) => {
     const requestId = (req as any).requestId;
     try {
         await executeTransaction(async () => {
+            // Self-healing: Ensure teacher exists in users table to prevent FK constraint failure
+            try {
+                await sqliteDb.prepare(`
+                    INSERT INTO users (id, name, email, role) 
+                    VALUES (?, 'Elora Teacher', ?, 'teacher')
+                    ON CONFLICT (id) DO NOTHING
+                `).run(teacherId, req.user?.email || `teacher_${teacherId}@elora.com`);
+            } catch (fkErr) {
+                console.warn('[Self-Healing DB] Warning on teacher user upsert:', fkErr);
+            }
+
             await sqliteDb.prepare(`
                 INSERT INTO classes (id, name, subject, teacher_id, join_code, access_code, schedule_time)
                 VALUES (?, ?, ?, ?, ?, ?, ?)

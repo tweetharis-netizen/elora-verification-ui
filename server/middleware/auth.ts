@@ -6,6 +6,14 @@ import { normalizeUserId } from './context.js';
 import type { DeviceContext } from './deviceContext.js';
 import { updateDeviceContext } from '../services/deviceContext.js';
 
+const DB_AUTH_TIMEOUT_MS = 5000; // 5s — fail fast, let auth proceed without canonical DB user
+
+async function dbGetWithTimeout(query: string, ...params: any[]): Promise<any> {
+  return Promise.race([
+    databaseDb.get(query, ...params),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('DB timeout')), DB_AUTH_TIMEOUT_MS))
+  ]);
+}
 export interface AuthRequest extends Request {
     user?: User;
     requestId?: string;
@@ -32,7 +40,7 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
                 if (user && !error) {
                     let dbUser: any = null;
                     try {
-                        dbUser = await databaseDb.get(
+                        dbUser = await dbGetWithTimeout(
                             'SELECT * FROM users WHERE id = ? OR (email IS NOT NULL AND LOWER(email) = LOWER(?))',
                             user.id,
                             user.email || ''
@@ -85,7 +93,7 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
 
             let dbUser: any = null;
             try {
-                dbUser = await databaseDb.get(
+                dbUser = await dbGetWithTimeout(
                     'SELECT * FROM users WHERE id = ? OR (email IS NOT NULL AND LOWER(email) = LOWER(?))',
                     normalizedId,
                     headerUserEmail || normalizedId

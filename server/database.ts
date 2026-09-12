@@ -15,7 +15,9 @@ try {
     sql = postgres(connectionString, {
         ssl: 'require',
         max: 10,
-        idle_timeout: 20
+        idle_timeout: 20,
+        connect_timeout: 10,   // fail fast if Supabase Postgres is unreachable (seconds)
+        max_lifetime: 1800,    // recycle connections every 30 min to avoid stale sockets
     });
 } catch (error) {
     console.warn("[WARN] Failed to initialize Supabase connection:", error);

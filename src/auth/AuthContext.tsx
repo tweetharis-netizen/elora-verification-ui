@@ -201,7 +201,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async function _hydrateFromSupabaseUser(sbUser: SupabaseUser): Promise<CurrentUser> {
         const meta = sbUser.user_metadata ?? {};
         const email = sbUser.email ?? meta.email ?? '';
-        const fullName = meta.full_name ?? meta.name ?? email.split('@')[0] ?? 'User';
+        const fullName = meta.full_name ?? meta.name ?? 'User';
         const avatarUrl = meta.avatar_url ?? meta.picture ?? '';
 
         // 1. Query Supabase profiles table for the authoritative persisted role
@@ -261,7 +261,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             email,
             avatar_url: avatarUrl,
             role: resolvedRole,
-            roles: resolvedRole ? [resolvedRole] : [],
+            roles: ['teacher', 'student', 'parent'],
             preferredName: fullName.split(' ')[0],
             assistantName: 'Elora',
         };
@@ -465,21 +465,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const resUser = await response.json();
             user = {
                 id: resUser.id,
-                name: resUser.name || data.name || resUser.email || 'User',
+                name: resUser.name || data.name || 'User',
                 role: resUser.role || role,
                 roles: resUser.roles || [resUser.role || role],
-                preferredName: resUser.name || data.name || resUser.email || 'User',
+                preferredName: resUser.name || data.name || 'User',
                 assistantName: 'Elora',
             };
         } else {
-            // Demo/mock fallback
+            // Demo/mock fallback or non-password login
             const baseUser = DEMO_USERS[role];
+            const isNonDemo = Boolean(data?.id && !isDemoUserId(data.id));
             user = {
                 ...baseUser,
                 ...data,
                 role: role,
                 id: data?.id || baseUser.id,
                 name: data?.name || baseUser.name,
+                roles: data?.roles && data.roles.length > 0
+                    ? data.roles
+                    : (isNonDemo ? ['teacher', 'student', 'parent'] : (baseUser.roles || [role])),
             };
         }
 
@@ -550,6 +554,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const next = { ...prev, role: newRole };
             localStorage.setItem(LS_KEY, JSON.stringify(next));
             localStorage.setItem('role', newRole);
+            dsSetCurrentUser(next);
             return next;
         });
     };

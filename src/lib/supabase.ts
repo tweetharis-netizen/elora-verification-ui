@@ -18,7 +18,15 @@ if (!supabaseUrl || !supabaseAnonKey) {
   // Graceful fallback for test runners / environments without live supabase connection
 }
 
+export const isSupabaseConfigured = Boolean(
+  supabaseUrl &&
+  supabaseAnonKey &&
+  supabaseUrl.trim() !== '' &&
+  !supabaseUrl.includes('placeholder')
+);
+
 export const supabase = createClient(
   supabaseUrl || 'https://placeholder.supabase.co',
   supabaseAnonKey || 'placeholder'
 );
+

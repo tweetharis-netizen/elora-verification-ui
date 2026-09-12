@@ -16,14 +16,36 @@ interface ProtectedRouteProps {
 }
 
 export default function ProtectedRoute({ children, allowedRole, allowedRoles }: ProtectedRouteProps) {
-    // PITCH BYPASS: Let the user through if the local override is set
-    if (localStorage.getItem('elora_auth_bypass') === 'true') {
-        if (children) return <>{children}</>;
-        return <Outlet />;
-    }
-
-    const { currentUser, isAuthLoading, role } = useAuth();
+    const { currentUser, isAuthLoading, role, switchRole } = useAuth();
     const location = useLocation();
+
+    const effectiveRole: UserRole | null =
+        role && (role === 'teacher' || role === 'student' || role === 'parent')
+            ? role
+            : currentUser?.role && (currentUser.role === 'teacher' || currentUser.role === 'student' || currentUser.role === 'parent')
+            ? currentUser.role
+            : null;
+
+    // Check user roles list for multi-role support / canonical accounts
+    const userRoles: UserRole[] = currentUser?.roles && currentUser.roles.length > 0
+        ? currentUser.roles
+        : (effectiveRole ? [effectiveRole] : []);
+
+    // Automatically synchronize active role when directly navigating to an authorized role route
+    const isTransitioningRole = Boolean(
+        !location.pathname.startsWith('/demo') &&
+        !isAuthLoading &&
+        currentUser &&
+        allowedRole &&
+        role !== allowedRole &&
+        userRoles.includes(allowedRole)
+    );
+
+    React.useEffect(() => {
+        if (!location.pathname.startsWith('/demo') && allowedRole && role !== allowedRole && userRoles.includes(allowedRole)) {
+            switchRole(allowedRole);
+        }
+    }, [allowedRole, role, switchRole, userRoles, location.pathname]);
 
     if (location.pathname.startsWith('/demo')) {
         if (children) return <>{children}</>;
@@ -34,18 +56,7 @@ export default function ProtectedRoute({ children, allowedRole, allowedRoles }: 
         return <LoadingScreen />;
     }
 
-    if (!currentUser) {
-        return <Navigate to="/login" state={{ from: location }} replace />;
-    }
-
-    const effectiveRole: UserRole | null =
-        role && (role === 'teacher' || role === 'student' || role === 'parent')
-            ? role
-            : currentUser.role && (currentUser.role === 'teacher' || currentUser.role === 'student' || currentUser.role === 'parent')
-            ? currentUser.role
-            : null;
-
-    if (!effectiveRole) {
+    if (!currentUser || !effectiveRole) {
         return <Navigate to="/login" state={{ from: location }} replace />;
     }
 
@@ -56,9 +67,15 @@ export default function ProtectedRoute({ children, allowedRole, allowedRoles }: 
         ? [allowedRole]
         : [];
 
-    if (permittedRoles.length > 0 && !permittedRoles.includes(effectiveRole)) {
-        // Unauthorized role for this route -> send to their correct dashboard
-        return <Navigate to={`/${effectiveRole}/dashboard`} replace />;
+    if (permittedRoles.length > 0) {
+        const isPermitted = permittedRoles.some(r => userRoles.includes(r) || r === effectiveRole);
+        if (!isPermitted) {
+            return <Navigate to={`/${effectiveRole}/dashboard`} replace />;
+        }
+    }
+
+    if (isTransitioningRole) {
+        return <LoadingScreen message="Switching role..." />;
     }
 
     const content = children ? <>{children}</> : <Outlet />;

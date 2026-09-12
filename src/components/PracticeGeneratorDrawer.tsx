@@ -442,7 +442,7 @@ export const PracticeGeneratorDrawer = ({
                           {generating ? (
                             <>
                               <RefreshCw size={18} className="animate-spin" />
-                              <span className="animate-pulse">Curating questions for Jordan Lee...</span>
+                              <span className="animate-pulse">Curating practice questions...</span>
                             </>
                           ) : (
                             <>

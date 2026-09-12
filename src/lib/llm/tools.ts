@@ -1,5 +1,4 @@
 import type { CopilotRole, UseCase, UserRole } from './types.js';
-import { getCurrentUser } from '../../services/dataService';
 
 export interface ToolDefinition {
   name: string;
@@ -363,32 +362,9 @@ export function verifyToolResult(name: string, rawResult: any): VerifiedToolResu
 }
 
 export const executeTool = async (name: string, args: Record<string, any>): Promise<VerifiedToolResult> => {
-  const isFounder = getCurrentUser()?.email === 'tweetharis@gmail.com';
-
   if (name === 'getStudentProgress') {
     const studentId = args.studentId || 'unknown';
-    if (isFounder) {
-      const mockStudents: Record<string, any> = {
-        'Jordan Lee': { completionRate: 65, missingAssignments: ['Factorisation Worksheet'], recentGrades: ['C', 'C+', 'B-'] },
-        'Aisha Rahman': { completionRate: 95, missingAssignments: [], recentGrades: ['A', 'A+', 'A'] },
-        'Marcus Tan': { completionRate: 80, missingAssignments: ['Kinematics Lab'], recentGrades: ['B', 'B+', 'A-'] },
-        'Alex': { completionRate: 70, missingAssignments: ['Algebra Problem Set 3', 'Chemistry Lab 2'], recentGrades: ['B-', 'C+', 'B'] }
-      };
 
-      const studentData = mockStudents[studentId] || {
-        completionRate: 85,
-        missingAssignments: ['Math Worksheet 4', 'History Essay Draft'],
-        recentGrades: ['A-', 'B+', 'A'],
-      };
-
-      return verifyToolResult(name, {
-        status: 'success',
-        data: {
-          studentId,
-          ...studentData,
-        },
-      });
-    }
 
     return verifyToolResult(name, {
       status: 'success',
@@ -466,30 +442,6 @@ export const executeTool = async (name: string, args: Record<string, any>): Prom
         status: 'success',
         data: {
           results: [],
-        },
-      });
-    }
-
-    if (isFounder && (query.includes('factorisation') || query.includes('kinematics'))) {
-      return verifyToolResult(name, {
-        status: 'success',
-        data: {
-          results: [
-            {
-              id: 'lib_vid_founder',
-              title: `Advanced ${args.query} Tutorial`,
-              type: 'video',
-              thumbnailUrl: 'https://images.unsplash.com/photo-1610484826967-09c5720778c7?w=300&q=80',
-              description: `Deep dive into ${args.query} for Sec 3 students.`,
-            },
-            {
-              id: 'lib_ws_founder',
-              title: `${args.query} Mastery Worksheet`,
-              type: 'worksheet',
-              description: `High-quality curated questions for ${args.query}.`,
-              preview: '1. Foundational problem.\n2. Application problem.\n3. Challenge problem.',
-            },
-          ].filter((r) => contentTypes.includes(r.type)),
         },
       });
     }

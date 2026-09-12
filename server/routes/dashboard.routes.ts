@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
-import { supabase } from '../supabase.js';
+import { supabase, isSupabaseConfigured } from '../supabase.js';
+import { sqliteDb } from '../database.js';
 
 const router = Router();
 
@@ -10,14 +11,29 @@ router.get('/teacher-metrics', requireAuth, requireRole('teacher'), async (req: 
         const teacherId = (req as any).user.id;
 
         // 1. Get all classes for this teacher
-        const { data: classesData, error: classesError } = await supabase
-            .from('classes')
-            .select('id, name')
-            .eq('teacher_id', teacherId);
-
-        if (classesError) throw classesError;
+        let classesData: any[] = [];
+        if (isSupabaseConfigured()) {
+            try {
+                const { data, error } = await supabase
+                    .from('classes')
+                    .select('id, name')
+                    .eq('teacher_id', teacherId);
+                if (error) throw error;
+                classesData = data || [];
+            } catch (e) {
+                console.warn('[dashboard] Supabase query failed, falling back to SQLite');
+            }
+        }
         
-        const classIds = classesData?.map(c => c.id) || [];
+        if (classesData.length === 0) {
+            try {
+                classesData = (await sqliteDb.prepare('SELECT id, name FROM classes WHERE teacher_id = ?').all(teacherId) as any[]) || [];
+            } catch (sqlErr) {
+                console.warn('[dashboard] SQLite fallback for classes failed:', sqlErr);
+            }
+        }
+        
+        const classIds = classesData.map(c => c.id);
         
         if (classIds.length === 0) {
             res.json({
@@ -35,60 +51,80 @@ router.get('/teacher-metrics', requireAuth, requireRole('teacher'), async (req: 
         }
 
         // 2. Query students needing support (from active alerts)
-        const { data: alertsData, error: alertsError } = await supabase
-            .from('alerts')
-            .select('student_id')
-            .eq('status', 'active')
-            .eq('alert_type', 'struggle');
-            
-        // Assuming we could filter by student's class, but for simplicity we get all alerts and count unique students.
-        // If we strictly wanted to join, we'd query enrollments. Let's do a simple count for now.
-        const uniqueStudentAlerts = new Set(alertsData?.map(a => a.student_id));
+        let uniqueStudentAlerts = new Set<string>();
+        if (isSupabaseConfigured()) {
+            try {
+                const { data: alertsData, error: alertsError } = await supabase
+                    .from('alerts')
+                    .select('student_id')
+                    .eq('status', 'active')
+                    .eq('alert_type', 'struggle');
+                if (!alertsError && alertsData) {
+                    uniqueStudentAlerts = new Set(alertsData.map(a => a.student_id));
+                }
+            } catch (e) {
+                // Alerts table may not exist in SQLite offline mode
+            }
+        }
         const studentsNeedingSupport = uniqueStudentAlerts.size;
-        
-        // Let's just generate some initials for the UI
-        const supportInitials = Array.from(uniqueStudentAlerts).slice(0, 3).map(id => 'ST');
+        const supportInitials = Array.from(uniqueStudentAlerts).slice(0, 3).map(() => 'ST');
 
         // 3. Query pending grading (submissions with status 'pending')
         let pendingData: any[] = [];
-        try {
-            const res = await supabase
-                .from('submissions')
-                .select('id')
-                .in('class_id', classIds)
-                .eq('status', 'pending');
-            if (!res.error && res.data) pendingData = res.data;
-        } catch (e) {
-            console.warn('[dashboard] Failed to query pending submissions by class_id:', e);
+        if (isSupabaseConfigured()) {
+            try {
+                const res = await supabase
+                    .from('submissions')
+                    .select('id')
+                    .in('class_id', classIds)
+                    .eq('status', 'pending');
+                if (!res.error && res.data) pendingData = res.data;
+            } catch (e) {}
         }
-            
+        if (pendingData.length === 0) {
+            try {
+                const placeholders = classIds.map(() => '?').join(',');
+                pendingData = (await sqliteDb.prepare(`SELECT id FROM submissions WHERE class_id IN (${placeholders}) AND status = 'pending'`).all(...classIds) as any[]) || [];
+            } catch (err) {}
+        }
         const pendingGrading = pendingData.length;
 
         // 4. Query total active students
         let studentsData: any[] = [];
-        try {
-            const res = await supabase
-                .from('enrollments')
-                .select('student_id')
-                .in('class_id', classIds);
-            if (!res.error && res.data) studentsData = res.data;
-        } catch (e) {
-            console.warn('[dashboard] Failed to query enrollments by class_id:', e);
+        if (isSupabaseConfigured()) {
+            try {
+                const res = await supabase
+                    .from('enrollments')
+                    .select('student_id')
+                    .in('class_id', classIds);
+                if (!res.error && res.data) studentsData = res.data;
+            } catch (e) {}
         }
-            
+        if (studentsData.length === 0) {
+            try {
+                const placeholders = classIds.map(() => '?').join(',');
+                studentsData = (await sqliteDb.prepare(`SELECT student_id FROM enrollments WHERE class_id IN (${placeholders})`).all(...classIds) as any[]) || [];
+            } catch (err) {}
+        }
         const activeStudents = new Set(studentsData.map(s => s.student_id)).size;
 
         // 5. Calculate average score and top struggle topic
         let gradedData: any[] = [];
-        try {
-            const res = await supabase
-                .from('submissions')
-                .select('score')
-                .in('class_id', classIds)
-                .not('score', 'is', null);
-            if (!res.error && res.data) gradedData = res.data;
-        } catch (e) {
-            console.warn('[dashboard] Failed to query graded submissions by class_id:', e);
+        if (isSupabaseConfigured()) {
+            try {
+                const res = await supabase
+                    .from('submissions')
+                    .select('score')
+                    .in('class_id', classIds)
+                    .not('score', 'is', null);
+                if (!res.error && res.data) gradedData = res.data;
+            } catch (e) {}
+        }
+        if (gradedData.length === 0) {
+            try {
+                const placeholders = classIds.map(() => '?').join(',');
+                gradedData = (await sqliteDb.prepare(`SELECT score FROM submissions WHERE class_id IN (${placeholders}) AND score IS NOT NULL`).all(...classIds) as any[]) || [];
+            } catch (err) {}
         }
 
         let averageScore = 0;
@@ -108,10 +144,10 @@ router.get('/teacher-metrics', requireAuth, requireRole('teacher'), async (req: 
         res.json({
             studentsNeedingSupport,
             pendingGrading,
-            classesToday: classesData?.length || 0,
+            classesToday: classesData.length,
             activeStudents,
             averageScore,
-            topStruggleTopic: hasActivity ? 'Fractions' : null, // Hardcoded fallback for now
+            topStruggleTopic: hasActivity ? 'Fractions' : null,
             supportInitials,
             hasActivity,
             statusMessage

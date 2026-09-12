@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { Sparkles, Clock, AlertCircle } from 'lucide-react';
-import { SectionSkeleton } from '../components/ui/SectionStates';
+import { SectionSkeleton, SectionEmpty } from '../components/ui/SectionStates';
 import EloraAssistantCard from '../components/EloraAssistantCard';
 import { inferClassTheme } from '../lib/classTheme';
 import { useDemoMode } from '../hooks/useDemoMode';
+import * as dataService from '../services/dataService';
 
 import {
     ClassroomHeader,
@@ -37,47 +38,103 @@ export default function ParentClassroomPage() {
     };
 
     useEffect(() => {
+        let isMounted = true;
+
         const loadPageData = async () => {
             setLoading(true);
             try {
-                // Here we would typically fetch the child's info and the class info
-                // We mock it for the demo
-                setChildName(childId === 'demo-student-jordan' ? 'Jordan Lee' : 'Your Child');
-                
-                let foundClass = {
-                    id: classId || 'demo-class-1',
-                    name: 'Sec 3 Mathematics',
-                    subject: 'Mathematics',
-                    teacher: 'Ms Tan',
-                };
-                
-                try {
-                    const saved = localStorage.getItem('elora.classSettings');
-                    if (saved) {
-                        const overrides = JSON.parse(saved);
-                        if (overrides[foundClass.id]) {
-                            foundClass = { ...foundClass, ...overrides[foundClass.id] };
+                if (isDemo) {
+                    setChildName(childId === 'demo-student-jordan' ? 'Jordan Lee' : 'Your Child');
+                    
+                    let foundClass = {
+                        id: classId || 'demo-class-1',
+                        name: 'Sec 3 Mathematics',
+                        subject: 'Mathematics',
+                        teacher: 'Ms Tan',
+                    };
+                    
+                    try {
+                        const saved = localStorage.getItem('elora.classSettings');
+                        if (saved) {
+                            const overrides = JSON.parse(saved);
+                            if (overrides[foundClass.id]) {
+                                foundClass = { ...foundClass, ...overrides[foundClass.id] };
+                            }
                         }
+                    } catch (e) {
+                        console.error('Failed to parse class settings', e);
                     }
-                } catch (e) {
-                    console.error('Failed to parse class settings', e);
+                    
+                    if (!isMounted) return;
+                    setCurrentClass(foundClass);
+                    setUpcomingWork([
+                        { id: '1', title: 'Algebra Quiz 1', type: 'Quiz', status: 'Overdue', dueDate: new Date(Date.now() - 3 * 86400000).toISOString() },
+                        { id: '2', title: 'Geometry Intro', type: 'Assignment', status: 'Upcoming', dueDate: new Date(Date.now() + 2 * 86400000).toISOString() }
+                    ]);
+                    return;
                 }
-                
-                setCurrentClass(foundClass);
 
-                setUpcomingWork([
-                    { id: '1', title: 'Algebra Quiz 1', type: 'Quiz', status: 'Overdue', dueDate: new Date(Date.now() - 3 * 86400000).toISOString() },
-                    { id: '2', title: 'Geometry Intro', type: 'Assignment', status: 'Upcoming', dueDate: new Date(Date.now() + 2 * 86400000).toISOString() }
-                ]);
+                // Production: fetch real children and real assignments
+                const children = await dataService.getParentChildren().catch(() => []);
+                if (!isMounted) return;
+
+                const targetChild = (childId ? children.find(c => c.id === childId) : children[0]) || null;
+                if (!targetChild) {
+                    setChildName('Child');
+                    setCurrentClass(null);
+                    setUpcomingWork([]);
+                    return;
+                }
+
+                setChildName(targetChild.name);
+                const targetClass = (classId ? targetChild.classes?.find(c => c.id === classId) : targetChild.classes?.[0]) || null;
+
+                if (!targetClass) {
+                    setCurrentClass(null);
+                    setUpcomingWork([]);
+                    return;
+                }
+
+                setCurrentClass({
+                    id: targetClass.id,
+                    name: targetClass.name,
+                    subject: targetClass.subject || 'General',
+                    teacher: 'Class Teacher',
+                });
+
+                const assignments = await dataService.getAssignments('parent', targetChild.id).catch(() => []);
+                if (!isMounted) return;
+
+                const classAssignments = assignments.filter((a: any) => 
+                    a.targetClassId === targetClass.id || a.targetClassId === 'general'
+                );
+
+                setUpcomingWork(classAssignments.map((a: any) => ({
+                    id: a.id,
+                    title: a.title,
+                    type: a.type || 'Assignment',
+                    status: a.status === 'overdue' ? 'Overdue' : 'Upcoming',
+                    dueDate: a.dueDate
+                })));
             } catch (error) {
-                console.error(error);
+                console.error('Failed to load parent classroom data', error);
+                if (isMounted) {
+                    setCurrentClass(null);
+                    setUpcomingWork([]);
+                }
             } finally {
-                setLoading(false);
+                if (isMounted) {
+                    setLoading(false);
+                }
             }
         };
 
         loadPageData();
-    }, [childId, classId]);
+
+        return () => {
+            isMounted = false;
+        };
+    }, [childId, classId, isDemo]);
 
     const currentTheme = currentClass ? inferClassTheme(currentClass) : undefined;
 
@@ -91,6 +148,13 @@ export default function ParentClassroomPage() {
         <div className="max-w-[1400px] mx-auto px-4 lg:px-8 py-6 pb-24 w-full">
             {loading ? (
                 <SectionSkeleton rows={3} />
+            ) : !currentClass ? (
+                <div className="bg-white rounded-2xl border border-[#EAE7DD] shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-12 text-center mt-6">
+                    <SectionEmpty
+                        headline="Classroom not found"
+                        detail="No active enrolled classroom was found for this student."
+                    />
+                </div>
             ) : (
                 <div className="flex flex-col">
                     <div className="flex flex-col">

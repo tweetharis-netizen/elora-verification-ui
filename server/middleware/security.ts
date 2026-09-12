@@ -17,6 +17,12 @@ import { randomUUID } from 'crypto';
 
 // ── Rate Limiter Definitions ──────────────────────────────────────────────────
 
+const isLoopback = (req: Request) => {
+    if (process.env.NODE_ENV === 'test') return true;
+    const ip = req.ip || req.socket.remoteAddress || '';
+    return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+};
+
 /**
  * Strict limiter for authentication endpoints.
  * 10 attempts per IP per 15 minutes prevents brute-force credential stuffing.
@@ -26,6 +32,7 @@ export const authRateLimiter = rateLimit({
     max: 10,
     standardHeaders: true,
     legacyHeaders: false,
+    skip: isLoopback,
     message: { error: 'Too many authentication attempts. Please try again in 15 minutes.' },
     skipSuccessfulRequests: false,
 });
@@ -63,6 +70,7 @@ export const globalRateLimiter = rateLimit({
     max: 500,
     standardHeaders: true,
     legacyHeaders: false,
+    skip: isLoopback,
     message: { error: 'Too many requests. Please slow down.' },
 });
 

@@ -12,9 +12,9 @@ const router = Router();
 
 // Shared bypass for demo users
 const DEMO_USERS: Record<string, any> = {
-    'teacher@elora.com': { id: 'teacher_1', name: 'Ms. Sarah Jenkins', role: 'teacher', is_verified: 1 },
-    'student@elora.com': { id: 'student_1', name: 'Leo Jenkins', role: 'student', is_verified: 1 },
-    'parent@elora.com': { id: 'parent_1', name: 'David Jenkins', role: 'parent', is_verified: 1 }
+    'teacher@elora.com': { id: 'teacher_1', name: 'Ms. Sarah Jenkins', role: 'teacher', roles: ['teacher', 'parent'], is_verified: 1 },
+    'student@elora.com': { id: 'student_1', name: 'Leo Jenkins', role: 'student', roles: ['student'], is_verified: 1 },
+    'parent@elora.com': { id: 'parent_1', name: 'David Jenkins', role: 'parent', roles: ['parent'], is_verified: 1 }
 };
 
 // Helper: Ensure password_reset_otps table exists in SQLite / DB
@@ -142,11 +142,13 @@ router.post('/login', async (req: Request, res: Response) => {
         const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0].trim() || req.ip || req.socket.remoteAddress || '';
         const timezone = (req.headers['x-timezone'] as string) || req.body.timezone || 'UTC';
 
-        // HARDCODED BYPASS FOR DEMO USERS
-        const demoUser = DEMO_USERS[cleanEmail];
-        if (demoUser) {
-            const token = jwt.sign({ id: demoUser.id, role: demoUser.role }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
-            return res.json({ id: demoUser.id, name: demoUser.name, email: cleanEmail, role: demoUser.role, token, is_verified: demoUser.is_verified });
+        // HARDCODED BYPASS FOR DEMO USERS (strictly non-production / local dev only)
+        if (process.env.NODE_ENV !== 'production' && !isSupabaseConfigured()) {
+            const demoUser = DEMO_USERS[cleanEmail];
+            if (demoUser) {
+                const token = jwt.sign({ id: demoUser.id, role: demoUser.role, roles: demoUser.roles }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
+                return res.json({ id: demoUser.id, name: demoUser.name, email: cleanEmail, role: demoUser.role, roles: demoUser.roles, token, is_verified: demoUser.is_verified });
+            }
         }
 
         let supabaseUser = null;
@@ -183,19 +185,19 @@ router.post('/login', async (req: Request, res: Response) => {
         const user = supabaseUser || sqliteUser;
 
         if (!user || !user.password_hash) {
-            // Localhost fallback if user not found in mock/local DB or Supabase fails
-            if (process.env.NODE_ENV !== 'production' || !isSupabaseConfigured()) {
+            // Localhost fallback if user not found in mock/local DB (dev-only)
+            if (process.env.NODE_ENV !== 'production' && !isSupabaseConfigured()) {
                 // If it's a known demo email, use that explicitly just in case we missed it earlier
                 if (DEMO_USERS[cleanEmail]) {
                     const fallbackDemo = DEMO_USERS[cleanEmail];
-                    const token = jwt.sign({ id: fallbackDemo.id, role: fallbackDemo.role }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
-                    return res.json({ id: fallbackDemo.id, name: fallbackDemo.name, email: cleanEmail, role: fallbackDemo.role, token, is_verified: fallbackDemo.is_verified });
+                    const token = jwt.sign({ id: fallbackDemo.id, role: fallbackDemo.role, roles: fallbackDemo.roles }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
+                    return res.json({ id: fallbackDemo.id, name: fallbackDemo.name, email: cleanEmail, role: fallbackDemo.role, roles: fallbackDemo.roles, token, is_verified: fallbackDemo.is_verified });
                 }
 
                 // Otherwise, create a mock user
                 const fallbackRole = cleanEmail.includes('student') ? 'student' : (cleanEmail.includes('parent') ? 'parent' : 'teacher');
-                const token = jwt.sign({ id: `local_${fallbackRole}_1`, role: fallbackRole }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
-                return res.json({ id: `local_${fallbackRole}_1`, name: 'Local User', email: cleanEmail, role: fallbackRole, token, is_verified: 1 });
+                const token = jwt.sign({ id: `local_${fallbackRole}_1`, role: fallbackRole, roles: [fallbackRole] }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
+                return res.json({ id: `local_${fallbackRole}_1`, name: 'Local User', email: cleanEmail, role: fallbackRole, roles: [fallbackRole], token, is_verified: 1 });
             }
             return res.status(401).json({ error: 'Invalid email or password' });
         }
@@ -214,8 +216,14 @@ router.post('/login', async (req: Request, res: Response) => {
             console.warn('[Auth Login] Non-blocking device context update warning:', err);
         });
 
-        const token = jwt.sign({ id: user.id, role: user.role }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
-        res.json({ id: user.id, name: user.name, email: user.email, role: user.role, token, is_verified: user.is_verified });
+        let userRoles = [user.role];
+        if (user.roles) {
+            try {
+                userRoles = typeof user.roles === 'string' ? JSON.parse(user.roles) : user.roles;
+            } catch (_) {}
+        }
+        const token = jwt.sign({ id: user.id, role: user.role, roles: userRoles }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
+        res.json({ id: user.id, name: user.name, email: user.email, role: user.role, roles: userRoles, token, is_verified: user.is_verified });
     } catch (err: any) {
         console.error('[Auth Error]', err);
         res.status(500).json({ error: 'Internal server error', details: err.message });

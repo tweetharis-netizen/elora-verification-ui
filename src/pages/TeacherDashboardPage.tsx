@@ -77,7 +77,7 @@ import { getUserGreetingName } from '../utils/userGreeting';
 import { demoTeacherName } from '../demo/demoTeacherScenarioA';
 import { ClassSelector } from '../components/classroom/ClassSelector';
 import { getRoleSidebarTheme, type RoleSidebarTheme } from '../lib/roleTheme';
-import { supabase } from '../lib/supabase';
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import {
     ClassroomHeader,
     ClassroomTabs,
@@ -554,9 +554,8 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     useEffect(() => {
         const fetchMetrics = async () => {
             try {
-                const { data } = await supabase.auth.getSession();
                 const res = await fetch(`${API_BASE}/dashboard/teacher-metrics`, {
-                    headers: { 'Authorization': `Bearer ${data.session?.access_token}` }
+                    headers: dataService.getAuthHeaders()
                 });
                 if (res.ok) {
                     const metrics = await res.json();
@@ -613,10 +612,17 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         const hasData = myClasses.length > 0;
         if (!hasData) return "I don't see any recent data for your classes right now, so I can't give an attention list yet.";
 
-        let str = `Here are 3 students to focus on in ${myClasses[0]?.name || 'your class'}:\n`;
-        str += `\nJordan Lee — 43% on Algebra Quiz 1, needs focused support on factorisation.`;
-        str += `\nPriya Nair — Algebra Quiz 1 not submitted, 3 days overdue.`;
-        str += `\nAlex Chen — Low engagement on Factorisation practice runs.`;
+        const studentAlerts = insights.filter((i: any) => i.studentName || i.student_name);
+        if (studentAlerts.length === 0) {
+            return `All students in ${myClasses[0]?.name || 'your class'} are currently on track. No urgent attention flags.`;
+        }
+
+        let str = `Here are students to focus on in ${myClasses[0]?.name || 'your class'}:\n`;
+        studentAlerts.slice(0, 3).forEach((item: any) => {
+            const name = item.studentName || item.student_name || 'Student';
+            const desc = item.message || item.text || 'Needs attention on recent assignments.';
+            str += `\n${name} — ${desc}`;
+        });
         return str;
     };
 
@@ -624,13 +630,16 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         const hasData = insights.length > 0;
         if (!hasData) return "I don't see any recent data for this topic, so I can't give a summary yet.";
 
-        return `Average accuracy on Algebra – Factorisation is about 61%. 14 of 28 students are below 50%. It's worth one more practice round before moving on. You could assign a practice pack on Algebra – Factorisation next.`;
+        const firstInsight = insights[0] as any;
+        const topic = firstInsight?.topic || firstInsight?.targetTopic || 'recent topics';
+        const msg = firstInsight?.message || firstInsight?.text || 'Review recent assignment scores for detailed breakdowns.';
+        return `Topic Summary for ${topic}: ${msg}`;
     };
 
     const getClassWeekSummary = () => {
         if (myClasses.length === 0) return "I don't see any recent data for your class, so I can't give a summary yet.";
         const c = myClasses[0];
-        return `${c.name} has an average score of ${c.averageScore || 61}% (vs 68% last week). A total of 0 of 32 assignments were submitted. The main weak area is ${c.nextTopic || 'Algebra - Factorisation'}.`;
+        return `${c.name}: average score is ${c.averageScore ? `${c.averageScore}%` : 'pending live assessments'}. Total enrolled students: ${c.studentsCount || 0}.`;
     };
 
     const handleTeacherAskElora = async (prompt: string): Promise<string> => {
@@ -914,7 +923,11 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         try {
             // Find class ID from myClasses (using insight.className)
             const matchedClass = myClasses.find(c => c.name === insightToAssign.className);
-            const classroomId = matchedClass ? matchedClass.id : 'class-1'; // fallback
+            const classroomId = matchedClass ? matchedClass.id : (myClasses[0]?.id || '');
+            if (!classroomId) {
+                setInsightAssigningError('No valid class available to assign this recommendation to.');
+                return;
+            }
 
             await dataService.createTeacherAssignment({
                 classId: classroomId,
@@ -1001,12 +1014,11 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
             setPackToAssign(null);
 
             // Refresh counts and dashboard
-            const [a, c] = await Promise.all([
+            const [a] = await Promise.all([
                 dataService.getUpcomingAssignments(),
-                dataService.getMyClasses()
+                refetchTeacherClasses(),
             ]);
 
-            // setMyClasses(c);
             setUpcomingAssignments(
                 a.map((asgn) => ({
                     id: asgn.id,
@@ -1028,45 +1040,30 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     };
 
     useEffect(() => {
+        let isMounted = true;
+
         const initializeDashboard = async () => {
             setLoading(true);
             setInsightsLoading(true);
 
-            if (localStorage.getItem('elora_auth_bypass') === 'true') {
-                setTeacherName(currentUser?.preferredName || currentUser?.name || 'Teacher');
-                setStats([
-                    { id: '1', label: 'Student Engagement', value: '-', trend: 'neutral', trendValue: 'Awaiting live data', icon: 'activity', status: 'neutral' },
-                    { id: '2', label: 'Average Score', value: '-', trend: 'neutral', trendValue: 'Awaiting live data', icon: 'bar-chart', status: 'neutral' },
-                    { id: '3', label: 'Classes Today', value: '-', trend: 'neutral', trendValue: 'Awaiting live data', icon: 'book', status: 'neutral' },
-                    { id: '4', label: 'Active Students', value: '-', trend: 'neutral', trendValue: 'Awaiting live data', icon: 'users', status: 'neutral' },
-                    { id: '5', label: 'Pending Grading', value: '-', trend: 'neutral', trendValue: 'Awaiting live data', icon: 'clock', status: 'neutral' }
-                ] as any[]);
-                // setMyClasses([{ id: 'mock-class-1', name: 'Period 1: Algebra', studentsCount: 28, subject: 'Math', grade: '9th' } as any]);
-                setUpcomingAssignments([]);
-                setInsights([]);
-                setAvailablePacks([]);
-                setUserInsights([]);
-                setPendingBundles([]);
-                setTeacherName(currentUser?.preferredName || currentUser?.name || 'Elora Founder');
-                setLoading(false);
-                setInsightsLoading(false);
-                return;
-            }
-
             try {
                 const [
                     analyticsData,
-                    { data: realInsights },
+                    realInsights,
                     packs,
                     uInsights,
                     remediationData
                 ] = await Promise.all([
-                    dataService.getTeacherDashboardAnalytics(),
-                    supabase.from('insights').select('*'),
-                    dataService.getAvailableGamePacks(),
+                    dataService.getTeacherDashboardAnalytics().catch(() => ({ upcomingAssignments: [] })),
+                    isSupabaseConfigured
+                        ? Promise.resolve(supabase.from('insights').select('*')).then((r: any) => r?.data || []).catch(() => [])
+                        : Promise.resolve([]),
+                    dataService.getAvailableGamePacks().catch(() => []),
                     dataService.getUserInsights().catch(() => []),
                     dataService.fetchRemediationBundles().catch(() => [])
                 ]);
+
+                if (!isMounted) return;
 
                 setStats([
                     { id: '1', label: 'Average Score', value: '-', trend: 'neutral', trendValue: 'Awaiting live data', icon: 'trending-up', status: 'neutral' },
@@ -1089,7 +1086,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 })));
                 setInsights(realInsights || []);
 
-                setTeacherName(currentUser?.preferredName || currentUser?.name || 'Teacher');
+                setTeacherName(getUserGreetingName(currentUser, currentRole, fallbackName));
                 
                 setAvailablePacks(packs);
                 setUserInsights(uInsights);
@@ -1100,6 +1097,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 }
             } catch (err) {
                 console.warn("Failed to fetch real data from Supabase", err);
+                if (!isMounted) return;
                 setStats([]);
                 // setMyClasses([]);
                 setUpcomingAssignments([]);
@@ -1107,8 +1105,10 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 setAvailablePacks([]);
             }
 
-            setLoading(false);
-            setInsightsLoading(false);
+            if (isMounted) {
+                setLoading(false);
+                setInsightsLoading(false);
+            }
             return;
         };
 
@@ -1117,11 +1117,13 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
             insightData?: dataService.TeacherInsight[],
             classesData?: Array<Pick<dataService.TeacherClass, 'id' | 'name'>>
         ) => {
+            if (!isMounted) return;
             setEloraStatus('loading');
             setEloraError(null);
             try {
                 const fallbackClass = classesData?.[0];
                 if (!fallbackClass || (insightData?.length ?? 0) === 0) {
+                    if (!isMounted) return;
                     setEloraSuggestion({
                         kind: 'lesson_idea',
                         title: 'Add a class to unlock suggestions',
@@ -1140,9 +1142,11 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                     firstClassName,
                     dataToUse
                 );
+                if (!isMounted) return;
                 setEloraSuggestion(suggestion);
                 setEloraStatus('success');
             } catch (err: unknown) {
+                if (!isMounted) return;
                 setEloraError(err instanceof Error ? err.message : 'Unknown error');
                 setEloraStatus('error');
             }
@@ -1150,6 +1154,10 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         fetchEloraSuggestionRef.current = fetchEloraSuggestion;
 
         initializeDashboard();
+
+        return () => {
+            isMounted = false;
+        };
     }, [isDemo, currentUser, navigate, rosterTeacherClasses]);
 
     // ── Map real class data → performance display shape ──

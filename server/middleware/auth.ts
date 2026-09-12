@@ -21,6 +21,7 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
         }
 
         const headerUserId = req.headers['x-user-id'] as string | undefined;
+        const headerUserEmail = (req.headers['x-user-email'] as string | undefined)?.trim().toLowerCase();
         const headerUserRole = (req.headers['x-user-role'] as UserRole | undefined) || 'teacher';
 
         // 1. Verify Supabase Bearer Token if present
@@ -29,13 +30,26 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
             try {
                 const { data: { user }, error } = await supabase.auth.getUser(token);
                 if (user && !error) {
+                    let dbUser: any = null;
+                    try {
+                        dbUser = await databaseDb.get(
+                            'SELECT * FROM users WHERE id = ? OR (email IS NOT NULL AND LOWER(email) = LOWER(?))',
+                            user.id,
+                            user.email || ''
+                        );
+                    } catch (_) {}
+
+                    const canonicalId = dbUser?.id || user.id;
+                    const canonicalName = dbUser?.name || user.user_metadata?.name || user.user_metadata?.preferred_name || 'User';
+                    const canonicalRole = dbUser?.role || (user.user_metadata?.role as UserRole) || headerUserRole || 'teacher';
+
                     req.user = {
-                        id: user.id,
-                        email: user.email || '',
-                        role: (user.user_metadata?.role as UserRole) || headerUserRole || 'teacher',
-                        name: user.user_metadata?.name || user.email?.split('@')[0] || 'User',
+                        id: canonicalId,
+                        email: dbUser?.email || user.email || '',
+                        role: canonicalRole,
+                        name: canonicalName,
                         isDemo: false,
-                        createdAt: user.created_at,
+                        createdAt: dbUser?.created_at || user.created_at,
                         lastActive: new Date().toISOString(),
                         // Populate device context from user metadata if available
                         timezone: user.user_metadata?.timezone || req.deviceContext?.timezone || 'UTC',
@@ -45,7 +59,7 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
                     
                     // Async: update device context in database with cryptographic hash (non-blocking)
                     if (req.deviceContext) {
-                        updateDeviceContext(user.id, {
+                        updateDeviceContext(canonicalId, {
                             timezone: req.deviceContext.timezone,
                             userAgent: req.deviceContext.userAgent,
                             ipAddress: req.deviceContext.ipAddress,
@@ -71,13 +85,18 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
 
             let dbUser: any = null;
             try {
-                dbUser = await databaseDb.get('SELECT * FROM users WHERE id = ?', normalizedId);
+                dbUser = await databaseDb.get(
+                    'SELECT * FROM users WHERE id = ? OR (email IS NOT NULL AND LOWER(email) = LOWER(?))',
+                    normalizedId,
+                    headerUserEmail || normalizedId
+                );
             } catch (_) {}
 
+            const effectiveId = dbUser?.id || normalizedId;
             req.user = {
-                id: normalizedId,
+                id: effectiveId,
                 name: dbUser?.name || (isDemo ? 'Demo User' : 'Authenticated User'),
-                email: dbUser?.email || (isDemo ? 'demo@elora.local' : `${normalizedId}@elora.app`),
+                email: dbUser?.email || headerUserEmail || (isDemo ? 'demo@elora.local' : `${effectiveId}@elora.app`),
                 role: dbUser?.role || headerUserRole,
                 isDemo,
                 createdAt: dbUser?.created_at || new Date().toISOString(),

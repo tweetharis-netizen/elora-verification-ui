@@ -258,10 +258,10 @@ export const CopilotInputBar: React.FC<{
     };
 
     // Build the mention suggestion list.
-    // Priority: use mentionContexts prop (authorized data from parent page) if provided,
-    // otherwise fall back to the legacy localStorage-based buildDynamicContexts().
+    // Priority: use mentionContexts prop (authorized data from parent page) if provided.
+    // When mentionContexts is passed (even if empty []), strictly honor it so honest empty states are preserved.
     const buildMentionSuggestions = () => {
-        if (mentionContexts && mentionContexts.length > 0) {
+        if (mentionContexts !== undefined) {
             return mentionContexts.map(ctx => ({
                 id: ctx.entityId || ctx.id,
                 label: ctx.displayLabel.replace(/\s+/g, ''),

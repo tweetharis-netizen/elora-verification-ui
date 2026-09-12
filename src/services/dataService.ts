@@ -60,18 +60,6 @@ function authHeaders(): Record<string, string> {
             const rawUser = localStorage.getItem('elora_current_user') || localStorage.getItem('user') || localStorage.getItem('currentUser');
             if (rawUser) {
                 _currentUser = JSON.parse(rawUser) as CurrentUser;
-            } else if (localStorage.getItem('elora_auth_bypass') === 'true') {
-                const email = localStorage.getItem('elora_pitch_email') || 'tweetharis@gmail.com';
-                _currentUser = {
-                    id: 'real_teacher_tweetharis',
-                    email: email,
-                    role: (localStorage.getItem('elora_pitch_role') as any) || 'teacher',
-                    roles: ['teacher', 'student', 'parent'],
-                    name: 'Haris',
-                    displayName: 'Haris',
-                    preferredName: 'Haris',
-                    assistantName: 'Elora'
-                } as any;
             }
         } catch (e) {
             console.warn('[dataService] Failed to hydrate user from localStorage:', e);
@@ -104,6 +92,9 @@ function authHeaders(): Record<string, string> {
         'x-user-role': _currentUser.role || 'teacher',
         'Content-Type': 'application/json',
     };
+    if (_currentUser.email) {
+        headers['x-user-email'] = _currentUser.email;
+    }
     
     // Inject device context headers (timezone, device type, etc.)
     try {
@@ -579,19 +570,15 @@ export const getStudentAssignments = async (): Promise<StudentDashboardData> => 
         return data;
     } catch (err) {
         if (err instanceof RedirectError) throw err;
-        console.warn('[dataService] Soft error in getStudentAssignments, checking local cache:', err);
-        try {
-            const cached = localStorage.getItem('elora_assignments');
-            if (cached) {
-                const parsed = JSON.parse(cached);
-                if (Array.isArray(parsed)) {
-                    return { assignments: parsed, recentPerformance: { scores: [], weakTopics: [] } };
-                }
-            }
-        } catch { /* ignore cache parse error */ }
+        console.warn('[dataService] Soft error in getStudentAssignments:', err);
         return { assignments: [], recentPerformance: { scores: [], weakTopics: [] } };
     }
 };
+
+// BACKEND PRECEDENCE RULE:
+//   Backend database state is strictly authoritative. On successful fetch,
+//   assignments are retrieved directly from the backend. Local storage
+//   must never act as an authoritative fallback for assignments.
 
 export const getStudentClasses = async (): Promise<StudentClass[]> => {
     try {
@@ -2232,14 +2219,7 @@ export const getAssignments = async (role: string, targetId?: string): Promise<a
         return data;
     } catch (err) {
         if (err instanceof RedirectError) throw err;
-        console.warn('[dataService] Soft error in getAssignments, checking local cache:', err);
-        try {
-            const cached = localStorage.getItem('elora_assignments');
-            if (cached) {
-                const parsed = JSON.parse(cached);
-                if (Array.isArray(parsed)) return parsed;
-            }
-        } catch { /* ignore cache parse error */ }
+        console.warn('[dataService] Soft error in getAssignments:', err);
         return [];
     }
 };
@@ -2266,30 +2246,20 @@ export const getAssignmentsByClassId = async (classId: string): Promise<any[]> =
 
 export const getClassroomData = async (role: string): Promise<any> => {
     try {
-        const res = await fetch(`${API_BASE}/classroom/data?role=${role}`, {
-            headers: authHeaders()
-        });
-        if (!res.ok) throw new Error('Failed to fetch classroom data');
-        const data = await res.json();
-        
         if (role === 'student') {
-             localStorage.setItem('elora_classes', JSON.stringify(data.classes || []));
+            const classes = await getStudentClasses();
+            return { classes };
         } else if (role === 'parent') {
-             localStorage.setItem('elora_students', JSON.stringify(data.students || []));
-             localStorage.setItem('elora_milestones', JSON.stringify(data.milestones || []));
-        }
-        return data;
-    } catch (err) {
-        console.warn('Failed to fetch classroom data from API, falling back to local cache', err);
-        if (role === 'student') {
-             return { classes: JSON.parse(localStorage.getItem('elora_classes') || '[]') };
-        } else if (role === 'parent') {
-             return { 
-                 students: JSON.parse(localStorage.getItem('elora_students') || '[]'),
-                 milestones: JSON.parse(localStorage.getItem('elora_milestones') || '[]')
-             };
+            const children = await getParentChildren();
+            return {
+                students: children || [],
+                milestones: []
+            };
         }
         return {};
+    } catch (err) {
+        console.warn('[dataService] Soft error in getClassroomData:', err);
+        return role === 'student' ? { classes: [] } : { students: [], milestones: [] };
     }
 };
 
@@ -2299,35 +2269,13 @@ export const executeWidgetAction = async (payload: any): Promise<{ ok: boolean; 
     setTimeout(() => {
       console.log('Widget Action Executed:', payload);
       
-      let targetClassId = null;
-      if (payload && payload.targetClass) {
-          try {
-              const rawClasses = localStorage.getItem('elora_classes');
-              if (rawClasses) {
-                  const classes = JSON.parse(rawClasses);
-                  const matchedClass = classes.find((c: any) => c.name.toLowerCase() === payload.targetClass.toLowerCase());
-                  if (matchedClass) {
-                      targetClassId = matchedClass.id;
-                  }
-              }
-          } catch (e) {
-              console.error('Failed to parse elora_classes from localStorage', e);
-          }
-      }
-      
-      // If we couldn't match a name, fallback to a globally active class state if possible
-      // (The dashboard uses selectedClassId in URL or state, we can simulate a fallback)
-      if (payload && !targetClassId) {
-          targetClassId = payload.targetClassId || 'fallback-id';
-      }
-      
+      const targetClassId = payload?.targetClassId || null;
       const enrichedPayload = {
           ...payload,
           targetClassId
       };
       
       console.log('Enriched Payload mapped:', enrichedPayload);
-      
       resolve({ ok: true, result: 'Success', payload: enrichedPayload });
     }, 1500);
   });

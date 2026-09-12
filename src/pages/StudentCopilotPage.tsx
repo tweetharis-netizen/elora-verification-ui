@@ -260,33 +260,8 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const [streakData, setStreakData] = useState<any>(null);
     const [gameSessions, setGameSessions] = useState<any[]>([]);
     const { data: studentClasses } = useStudentClasses();
-    const [localStorageClasses, setLocalStorageClasses] = useState<any[]>([]);
     const [isClassDropdownOpen, setIsClassDropdownOpen] = useState(false);
     const classDropdownRef = useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-        const loadClasses = () => {
-            try {
-                const raw = localStorage.getItem('elora_classes');
-                if (raw) {
-                    setLocalStorageClasses(JSON.parse(raw));
-                } else {
-                    setLocalStorageClasses([]);
-                }
-            } catch (e) {
-                setLocalStorageClasses([]);
-            }
-        };
-
-        loadClasses();
-        window.addEventListener('storage', loadClasses);
-        window.addEventListener('elora_classes_updated', loadClasses);
-
-        return () => {
-            window.removeEventListener('storage', loadClasses);
-            window.removeEventListener('elora_classes_updated', loadClasses);
-        };
-    }, []);
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
@@ -397,7 +372,6 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     // Defensive array guarantees
     const safeAssignments = Array.isArray(assignments) ? assignments : [];
     const safeStudentClasses = Array.isArray(studentClasses) ? studentClasses : [];
-    const safeLocalStorageClasses = Array.isArray(localStorageClasses) ? localStorageClasses : [];
     const safeDemoStudentClasses = Array.isArray(demoStudentClasses) ? demoStudentClasses : [];
     const safeMessages = Array.isArray(messages) ? messages : [];
 
@@ -475,15 +449,12 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             return;
         }
 
-        const validClassNames = new Set([
-            ...subjects,
-            ...localStorageClasses.map(cls => cls.name)
-        ]);
+        const validClassNames = new Set(subjects);
 
         if (!validClassNames.has(selectedSubjectId)) {
             setSelectedSubjectId('all');
         }
-    }, [selectedSubjectId, subjects, localStorageClasses]);
+    }, [selectedSubjectId, subjects]);
 
     const weakTopic = navState?.weakTopic?.trim() || primaryFocusTopic;
 
@@ -1148,7 +1119,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 themeColor={activeThemeColor}
                 isLoading={isThreadsLoading}
                 canCreateNewChat={canCreateNewChat}
-                classes={(localStorageClasses.length > 0 ? localStorageClasses : subjects.map(s => ({ id: s, name: s }))).map(cls => ({ ...cls, id: cls.name }))}
+                classes={(safeStudentClasses.length > 0 ? safeStudentClasses : subjects.map(s => ({ id: s, name: s }))).map(cls => ({ ...cls, id: cls.name }))}
                 selectedClassId={selectedSubjectId === 'all' ? null : selectedSubjectId}
                 onClassSelect={(id) => setSelectedSubjectId(id ?? 'all')}
             />

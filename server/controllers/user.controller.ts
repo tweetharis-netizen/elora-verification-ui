@@ -91,7 +91,11 @@ export const getUserProfileHandler = async (req: Request, res: Response): Promis
 
         let dbUser: any = null;
         try {
-            dbUser = await databaseDb.get('SELECT id, name, email, role, is_verified, created_at FROM users WHERE id = ?', user.id);
+            dbUser = await databaseDb.get(
+                'SELECT id, name, email, role, is_verified, created_at FROM users WHERE id = ? OR (email IS NOT NULL AND LOWER(email) = LOWER(?))',
+                user.id,
+                user.email || user.id
+            );
         } catch (err) {
             console.warn('[UserProfile] Database lookup error:', err);
         }
@@ -103,6 +107,7 @@ export const getUserProfileHandler = async (req: Request, res: Response): Promis
             } catch (_) {}
         }
 
+        const authoritativeId = dbUser?.id || user.id;
         const authoritativeName = dbUser?.name || user.name || 'User';
         const authoritativeEmail = dbUser?.email || user.email || '';
         const authoritativeRole = dbUser?.role || user.role || 'teacher';
@@ -110,7 +115,7 @@ export const getUserProfileHandler = async (req: Request, res: Response): Promis
         res.status(200).json({
             ok: true,
             data: {
-                id: user.id,
+                id: authoritativeId,
                 name: authoritativeName,
                 displayName: authoritativeName,
                 email: authoritativeEmail,
@@ -144,7 +149,12 @@ export const updateUserProfileHandler = async (req: Request, res: Response): Pro
 
         // 1. Update in local/Postgres database
         try {
-            await databaseDb.run('UPDATE users SET name = ? WHERE id = ?', cleanName, user.id);
+            await databaseDb.run(
+                'UPDATE users SET name = ? WHERE id = ? OR (email IS NOT NULL AND LOWER(email) = LOWER(?))',
+                cleanName,
+                user.id,
+                user.email || user.id
+            );
         } catch (err) {
             console.warn('[UserProfile] Failed to update user in database:', err);
         }

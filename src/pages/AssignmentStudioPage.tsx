@@ -8,7 +8,9 @@ import { askElora } from '../services/askElora';
 import { getAuthoritativeTimeContext } from '../lib/timeContext';
 import { ArtifactContext, useArtifactState } from '../components/Copilot/CopilotShared';
 import { parseStudioStreamChunk, isAssetRelatedError } from '../lib/llm/studioStreamParser';
-import type { AssignmentMode, AssignmentVersionConflict } from '../types/assignmentTypes';
+import type { AssignmentMode } from '../types/assignmentTypes';
+import type { AssignmentVersionConflict } from '../types/assignmentTypes';
+import { useTeacherClasses } from '../hooks/useTeacherClasses';
 import type { AssignmentEditProposal } from '../services/copilotAssignmentTypes';
 import { assignmentDraftService } from '../services/assignmentDraftService';
 import { assignmentSyncService } from '../services/assignmentSyncService';
@@ -85,30 +87,28 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
         artifactStateRef.current = artifactState;
     }, [artifactState]);
 
+    const { data: teacherClasses } = useTeacherClasses();
+
     let resolvedClassName = targetClass;
     let resolvedSubjectName = 'General Subject';
     let resolvedClassId = urlClassId || classIdParam || 'general';
 
-    try {
-        const rawClasses = safeStorage.getItem('elora_classes');
-        if (rawClasses) {
-            const classes = JSON.parse(rawClasses);
-            if (Array.isArray(classes)) {
-                const matchedClass = classes.find((c: any) => 
-                    (urlClassId && c.id === urlClassId) || 
-                    (targetClass && typeof c.name === 'string' && c.name.toLowerCase() === targetClass.toLowerCase()) ||
-                    (classIdParam && c.id === classIdParam) || 
-                    (classIdParam && typeof c.name === 'string' && c.name.toLowerCase() === classIdParam.toLowerCase())
-                );
-                if (matchedClass) {
-                    resolvedClassName = matchedClass.name;
-                    resolvedSubjectName = matchedClass.subject || 'General Subject';
-                    resolvedClassId = matchedClass.id;
-                }
-            }
+    if (Array.isArray(teacherClasses) && teacherClasses.length > 0) {
+        const matchedClass = teacherClasses.find((c: any) => 
+            (urlClassId && c.id === urlClassId) || 
+            (targetClass && typeof c.name === 'string' && c.name.toLowerCase() === targetClass.toLowerCase()) ||
+            (classIdParam && c.id === classIdParam) || 
+            (classIdParam && typeof c.name === 'string' && c.name.toLowerCase() === classIdParam.toLowerCase())
+        );
+        if (matchedClass) {
+            resolvedClassName = matchedClass.name;
+            resolvedSubjectName = matchedClass.subject || 'General Subject';
+            resolvedClassId = matchedClass.id;
+        } else if (!targetClass && !urlClassId && !classIdParam) {
+            resolvedClassName = teacherClasses[0].name;
+            resolvedSubjectName = teacherClasses[0].subject || 'General Subject';
+            resolvedClassId = teacherClasses[0].id;
         }
-    } catch (e) {
-        console.warn('Failed to parse elora_classes from localStorage', e);
     }
 
     const safeIntent = topic;

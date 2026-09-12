@@ -101,8 +101,11 @@ export function getUserGreetingName(
     return cleanFallback;
   }
 
-  const effectiveRole = role || currentUser?.role || 'teacher';
-  return ROLE_DEFAULT_FALLBACKS[effectiveRole] || 'there';
+  const effectiveRole = role || currentUser?.role;
+  if (effectiveRole && ROLE_DEFAULT_FALLBACKS[effectiveRole]) {
+    return ROLE_DEFAULT_FALLBACKS[effectiveRole];
+  }
+  return 'there';
 }
 
 export const ROLE_DEFAULT_FALLBACKS: Record<UserRole, string> = {

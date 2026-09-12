@@ -773,8 +773,9 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
         refetch: refetchChildren,
     } = useParentChildren();
 
-    // Listen for child updates
+    // Listen for child updates in demo mode
     React.useEffect(() => {
+        if (!isDemo) return;
         const updateList = () => {
             const list = parentChildrenService.getChildren();
             setChildrenList(list);
@@ -785,7 +786,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
         updateList();
         window.addEventListener('elora-children-updated', updateList);
         return () => window.removeEventListener('elora-children-updated', updateList);
-    }, [activeChildId]);
+    }, [activeChildId, isDemo]);
     const [summaryData, setSummaryData] = useState<ParentChildSummary | null>(null);
     const [userInsights, setUserInsights] = useState<dataService.UserInsight[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -807,18 +808,24 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
             return;
         }
 
-        // Sync roster children if they exist and we're not in demo
-        if (!isDemo && rosterChildren.length > 0) {
-            const mapped = rosterChildren.map((child, i) => ({
-                id: child.id,
-                name: child.name,
-                level: (child as any).level || (i === 0 ? 'Sec 3 Express' : 'Sec 2NA'),
-            }));
-            setChildrenList(mapped);
+        // Sync roster children from real backend in production
+        const mapped = (rosterChildren || []).map((child, i) => ({
+            id: child.id,
+            name: child.name,
+            level: (child as any).level || (child as any).grade || (i === 0 ? 'Sec 3 Express' : 'Sec 2NA'),
+        }));
+        setChildrenList(mapped);
+        if (mapped.length > 0) {
+            setActiveChildId((prev) => (prev && mapped.some((c) => c.id === prev) ? prev : mapped[0].id));
+        } else {
+            setActiveChildId(null);
+            setSummaryData(null);
         }
         setLoadError(null);
         setIsLoading(isLoadingChildren);
     }, [isDemo, rosterChildren, isLoadingChildren, childrenError]);
+
+    const activeChild = childrenList.find((c) => c.id === activeChildId) || null;
 
     const handleRetry = () => {
         if (activeChildId) {
@@ -827,7 +834,7 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
             getParentChildSummary(activeChildId).then(data => {
                 setSummaryData(data);
             }).catch(() => {
-                setLoadError(`We couldn't load ${activeChild?.name}'s latest data. Please try again.`);
+                setLoadError(`We couldn't load ${activeChild?.name || 'child'}'s latest data. Please try again.`);
             }).finally(() => setIsLoading(false));
         } else {
             setIsLoading(true);
@@ -836,7 +843,13 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
     };
 
     React.useEffect(() => {
-        if (!activeChildId) return;
+        if (!activeChildId) {
+            if (!isDemo) {
+                setSummaryData(null);
+                setIsLoading(false);
+            }
+            return;
+        }
         console.log('[ParentDashboard] Fetching summary for child:', activeChildId);
         setIsLoading(true);
         setLoadError(null);
@@ -858,13 +871,11 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
             setUserInsights(uInsights);
             setLastUpdated(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
         }).catch(err => {
-            console.warn('[ParentDashboard] Error loading summary (using fallback):', err);
-            // Fallback to demoChildSummary to keep the dashboard visual and prevent crashes during pitch/network issues
-            setSummaryData(demoChildSummary);
-            setLastUpdated('Fallback');
-            setLoadError(null);
+            console.warn('[ParentDashboard] Error loading summary:', err);
+            setSummaryData(null);
+            setLoadError(`We couldn't load ${activeChild?.name || 'child'}'s latest data. Please try again.`);
         }).finally(() => setIsLoading(false));
-    }, [activeChildId, isDemo]);
+    }, [activeChildId, isDemo, activeChild?.name]);
 
     // Debug logging for the "Human"
     console.log('[ParentDashboard] Render state:', {
@@ -874,8 +885,6 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
         childrenCount: childrenList.length,
         hasSummary: !!summaryData
     });
-
-    const activeChild = childrenList.find((c) => c.id === activeChildId) || null;
 
     // ── Map API data to UI view model ──────────────────────────────────────
     // Convert stats with iconName strings to components
@@ -888,155 +897,75 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
     const [linkedStudents, setLinkedStudents] = useState<any[]>([]);
     const [milestones, setMilestones] = useState<any[]>([]);
 
-    // Seed localStorage with gorgeous default data on first load (pitch-safe)
-    React.useEffect(() => {
-        const SEED_KEY = 'elora_parent_data_seeded_v2';
-        if (localStorage.getItem(SEED_KEY)) return; // already seeded
-
-        const defaultStudents = [
-            {
-                id: 'student-alex',
-                name: 'Alex',
-                level: 'Sec 3 Express',
-                className: 'Sec 3 English',
-                avatarInitials: 'AL',
-                completedAssignments: 7,
-                totalAssignments: 10,
-                streak: 5,
-                lastActive: 'Today',
-                status: 'on_track',
-            },
-            {
-                id: 'student-sam',
-                name: 'Sam',
-                level: 'Sec 1NA',
-                className: 'Sec 1 Science',
-                avatarInitials: 'SM',
-                completedAssignments: 3,
-                totalAssignments: 8,
-                streak: 2,
-                lastActive: 'Yesterday',
-                status: 'needs_attention',
-            },
-        ];
-
-        const defaultMilestones = [
-            {
-                id: 'ms-1',
-                studentId: 'student-alex',
-                title: 'BioTech Presentation Preparation',
-                dueDate: '2026-07-14',
-                progress: 65,
-                status: 'in_progress',
-            },
-            {
-                id: 'ms-2',
-                studentId: 'student-sam',
-                title: 'Science Chapter 4 Quiz',
-                dueDate: '2026-07-10',
-                progress: 30,
-                status: 'at_risk',
-            },
-        ];
-
-        localStorage.setItem('elora_students', JSON.stringify(defaultStudents));
-        localStorage.setItem('elora_milestones', JSON.stringify(defaultMilestones));
-        localStorage.setItem(SEED_KEY, 'true');
-        window.dispatchEvent(new Event('elora_students_seeded'));
-    }, []);
-
-    // Keep linkedStudents + milestones in sync with localStorage
     React.useEffect(() => {
         const load = async () => {
             try {
-                // Optimistic Local-First Hydration
-                const localS = JSON.parse(localStorage.getItem('elora_students') || '[]');
-                const localM = JSON.parse(localStorage.getItem('elora_milestones') || '[]');
-                setLinkedStudents(localS);
-                setMilestones(localM);
-
                 // Fetch from unified async backend
                 const classData = await dataService.getClassroomData('parent');
                 const s = classData?.students || [];
                 const m = classData?.milestones || [];
                 setLinkedStudents(s);
                 setMilestones(m);
-            } catch { /* safe fallback */ }
+            } catch {
+                setLinkedStudents([]);
+                setMilestones([]);
+            }
         };
         load();
-        window.addEventListener('elora_students_seeded', load);
-        return () => window.removeEventListener('elora_students_seeded', load);
     }, []);
 
     const [upcoming, setUpcoming] = useState<any[]>([]);
     const [recentActivity, setRecentActivity] = useState<any[]>([]);
 
     React.useEffect(() => {
-        const syncLocalData = async () => {
+        const syncData = async () => {
             try {
-                // Optimistic Local-First Hydration
-                const localStoredAssignments = JSON.parse(localStorage.getItem('elora_assignments') || '[]');
-                const students = JSON.parse(localStorage.getItem('elora_students') || '[]');
-                const currentStudent = students.find((s: any) => s.id === activeChildId) || students[0];
-                
-                const processAssignments = (assignments: any[]) => {
-                    const validAssignments = (assignments || []).filter((a: any) => {
-                        const matchesClass = currentStudent?.classes?.some((c: any) => c.id === a.targetClassId);
-                        const matchesStudent = a.studentId && currentStudent && a.studentId === currentStudent.id;
-                        const isGeneral = a.targetClassId === 'general';
-                        return matchesClass || matchesStudent || isGeneral;
-                    });
-                    
-                    const mappedUpcoming = validAssignments.filter((a: any) => a.status !== 'completed').map((a: any) => ({
-                        id: a.id,
-                        title: a.title,
-                        subject: a.subjectName || currentStudent?.classes?.find((c: any) => c.id === a.targetClassId)?.name || undefined,
-                        dueDate: a.dueDate ? new Date(a.dueDate).toLocaleDateString() : 'Upcoming',
-                        status: a.status === 'overdue' ? 'Overdue' : 'Due soon'
-                    }));
-
-                    const mappedActivity = validAssignments.map((a: any) => ({
-                        id: `act-${a.id}`,
-                        title: a.title,
-                        subject: a.subjectName || currentStudent?.classes?.find((c: any) => c.id === a.targetClassId)?.name || undefined,
-                        tag: 'Homework',
-                        type: 'Assignment',
-                        score: a.status === 'completed' ? '100' : undefined,
-                        date: a.createdAt ? new Date(a.createdAt).toLocaleDateString() : new Date().toLocaleDateString(),
-                        status: a.status === 'completed' ? 'Success' : 'In Progress'
-                    }));
-
-                    setUpcoming(mappedUpcoming);
-                    setRecentActivity(mappedActivity);
-                };
-
-                // Hydrate optimistic read
-                processAssignments(localStoredAssignments);
-
                 // Fetch from unified async backend
                 const storedAssignments = await dataService.getAssignments('parent', activeChildId || undefined);
-                processAssignments(storedAssignments);
+                const currentStudent = linkedStudents.find((s: any) => s.id === activeChildId) || linkedStudents[0];
+                
+                const validAssignments = (storedAssignments || []).filter((a: any) => {
+                    const matchesClass = currentStudent?.classes?.some((c: any) => c.id === a.targetClassId);
+                    const matchesStudent = a.studentId && currentStudent && a.studentId === currentStudent.id;
+                    const isGeneral = a.targetClassId === 'general';
+                    return matchesClass || matchesStudent || isGeneral;
+                });
+                
+                const mappedUpcoming = validAssignments.filter((a: any) => a.status !== 'completed').map((a: any) => ({
+                    id: a.id,
+                    title: a.title,
+                    subject: a.subjectName || currentStudent?.classes?.find((c: any) => c.id === a.targetClassId)?.name || undefined,
+                    dueDate: a.dueDate ? new Date(a.dueDate).toLocaleDateString() : 'Upcoming',
+                    status: a.status === 'overdue' ? 'Overdue' : 'Due soon'
+                }));
+
+                const mappedActivity = validAssignments.map((a: any) => ({
+                    id: `act-${a.id}`,
+                    title: a.title,
+                    subject: a.subjectName || currentStudent?.classes?.find((c: any) => c.id === a.targetClassId)?.name || undefined,
+                    tag: 'Homework',
+                    type: 'Assignment',
+                    score: a.status === 'completed' ? '100' : undefined,
+                    date: a.createdAt ? new Date(a.createdAt).toLocaleDateString() : new Date().toLocaleDateString(),
+                    status: a.status === 'completed' ? 'Success' : 'In Progress'
+                }));
+
+                setUpcoming(mappedUpcoming);
+                setRecentActivity(mappedActivity);
             } catch (err) {
-                console.error('Failed to sync parent local data', err);
+                console.error('Failed to sync parent data', err);
+                setUpcoming([]);
+                setRecentActivity([]);
             }
         };
 
-        syncLocalData();
-
-        const handleStorageChange = (e: StorageEvent) => {
-            if (e.key === 'elora_assignments' || e.key === 'elora_classes') {
-                syncLocalData();
-            }
-        };
-
-        window.addEventListener('storage', handleStorageChange);
-        window.addEventListener('elora_assignments_updated', syncLocalData);
+        syncData();
+        window.addEventListener('elora_assignments_updated', syncData);
 
         return () => {
-            window.removeEventListener('storage', handleStorageChange);
-            window.removeEventListener('elora_assignments_updated', syncLocalData as EventListener);
+            window.removeEventListener('elora_assignments_updated', syncData as EventListener);
         };
-    }, [activeChildId]);
+    }, [activeChildId, linkedStudents]);
 
     const weakTopics = summaryData?.weakTopics || [];
     const subjectScores = (summaryData?.subjectScores && summaryData.subjectScores.length > 0)

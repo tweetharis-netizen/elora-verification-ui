@@ -370,13 +370,14 @@ router.get('/composition/:assignmentId', requireAuth, requireRole('teacher'), as
                 (!e.metadata?.assignmentId || e.metadata?.assignmentId === assignmentId)
         );
 
-        // ── 3. If there are no real documents, return rich demo data so the
-        //       teacher dashboard is never staring at an empty grid.
+        // ── 3. If there are no real documents, return empty array for real users.
+        //       Demo users receive sample demo metrics.
         if (docs.length === 0) {
+            const isDemo = Boolean(req.user?.isDemo);
             return res.json({
                 assignmentId,
-                isDemo: true,
-                students: DEMO_COMPOSITION_METRICS,
+                isDemo,
+                students: isDemo ? DEMO_COMPOSITION_METRICS : [],
                 generatedAt: new Date().toISOString(),
             });
         }

@@ -714,7 +714,7 @@ export function PeopleTab({ currentClass, role = 'teacher', themeColor, themeAcc
         role,
     });
     const themeStyles = resolveClassTheme(resolvedTheme.themeColor);
-    const students = currentClass?.students || mockStudents; // Fallback to mock data if empty
+    const students = currentClass?.students || [];
     return (
         <div className="space-y-8">
             <div className="flex items-center justify-between">
@@ -807,7 +807,7 @@ export function GradesTab({ currentClass, role = 'teacher', themeColor, subject 
         subject: subject ?? currentClass?.subject,
         themeColor: themeColor ?? currentClass?.themeColor ?? 'teal',
     });
-    const students = currentClass?.students || mockStudents;
+    const students = currentClass?.students || [];
     const assignments = [
         { id: 'a1', title: 'Fractions Quiz', score: '88%', status: 'Graded' },
         { id: 'a2', title: 'Algebra Homework', score: 'Pending', status: 'Submitted' },
@@ -925,11 +925,3 @@ export function GradesTab({ currentClass, role = 'teacher', themeColor, subject 
         </div>
     );
 }
-
-const mockStudents = [
-    { id: 'demo-student-jordan', name: 'Jordan Lee', score: '58%', needsAttention: true },
-    { id: 'demo-student-priya', name: 'Priya Nair', score: '62%', needsAttention: true },
-    { id: 'demo-student-alex', name: 'Alex Chen', score: '70%', needsAttention: false },
-    { id: 'demo-student-alice', name: 'Alice Adams', score: '92%', needsAttention: false },
-    { id: 'demo-student-bob', name: 'Bob Barnett', score: '88%', needsAttention: false },
-];

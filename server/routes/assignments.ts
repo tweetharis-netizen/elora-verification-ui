@@ -2,9 +2,13 @@ import { Router } from 'express';
 import { randomUUID } from 'crypto';
 import { db, withTransaction } from '../database.js';
 import { isValidUuid, normalizeUserId } from '../middleware/context.js';
-import { requireAuth, type AuthRequest } from '../middleware/auth.js';
+import { requireAuth, requireRole, type AuthRequest } from '../middleware/auth.js';
+import { getTeacherDashboardAnalytics } from '../controllers/assignments.js';
 
 const router = Router();
+
+// GET /analytics - Teacher Dashboard Analytics
+router.get('/analytics', requireAuth, requireRole('teacher'), getTeacherDashboardAnalytics);
 
 // GET / - Fetch all assignments (optionally filtered by ?classId=)
 router.get('/', async (req, res) => {

@@ -67,24 +67,12 @@ export default function StudentClassroomPage() {
             try {
                 let fetchedClass: any = null;
 
-                // 1. First check localStorage for created/edited classes (matches teacher storage key 'elora_classes')
-                try {
-                    const rawStored = localStorage.getItem('elora_classes');
-                    if (rawStored) {
-                        const parsed = JSON.parse(rawStored);
-                        const match = parsed.find((c: any) => c.id === effectiveId);
-                        if (match) {
-                            fetchedClass = match;
-                        }
-                    }
-                } catch (e) {
-                    console.error('Error reading elora_classes', e);
-                }
-
-                // 2. Fetch from backend API /api/classes/:id if not found in localStorage
-                if (!fetchedClass && effectiveId) {
+                // 1. Fetch from backend API /api/classes/:id
+                if (effectiveId) {
                     try {
-                        const res = await fetch(`${API_BASE}/classes/${effectiveId}`);
+                        const res = await fetch(`${API_BASE}/classes/${effectiveId}`, {
+                            headers: dataService.getAuthHeaders(),
+                        });
                         if (res.ok) {
                             const resData = await res.json();
                             fetchedClass = resData.data || resData;
@@ -112,8 +100,8 @@ export default function StudentClassroomPage() {
                     fetchedClass = classes.find(c => c.id === effectiveId);
                 }
 
-                // 4. Default fallback if still null
-                if (!fetchedClass) {
+                // 4. Default fallback if still null (demo mode only)
+                if (!fetchedClass && isDemo) {
                     fetchedClass = {
                         id: effectiveId,
                         name: effectiveId === 'demo-class-2' ? 'Sec 1 Science' : 'Sec 3 Mathematics',
@@ -124,63 +112,72 @@ export default function StudentClassroomPage() {
                     };
                 }
 
-                try {
-                    const saved = localStorage.getItem('elora.classSettings');
-                    if (saved) {
-                        const overrides = JSON.parse(saved);
-                        if (overrides[fetchedClass.id]) {
-                            fetchedClass = { ...fetchedClass, ...overrides[fetchedClass.id] };
+                if (fetchedClass) {
+                    try {
+                        const saved = localStorage.getItem('elora.classSettings');
+                        if (saved) {
+                            const overrides = JSON.parse(saved);
+                            if (overrides[fetchedClass.id]) {
+                                fetchedClass = { ...fetchedClass, ...overrides[fetchedClass.id] };
+                            }
                         }
+                    } catch (e) {
+                        console.error('Failed to parse class settings', e);
                     }
-                } catch (e) {
-                    console.error('Failed to parse class settings', e);
-                }
 
-                setClassData(fetchedClass);
-                setCurrentClass(fetchedClass);
+                    setClassData(fetchedClass);
+                    setCurrentClass(fetchedClass);
 
-                const classroomMockData = await dataService.getStudentClassroomMockData(fetchedClass.id);
-                setStreamItems(classroomMockData.streamItems);
-                setPractices(classroomMockData.practices);
-                setPeople(classroomMockData.people);
+                    const classroomMockData = await dataService.getStudentClassroomMockData(fetchedClass.id);
+                    setStreamItems(classroomMockData.streamItems);
+                    setPractices(classroomMockData.practices);
+                    setPeople(classroomMockData.people);
 
-                try {
-                    const res = await fetch(`${API_BASE}/assignments?role=student`);
-                    if (res.ok) {
-                        const json = await res.json();
-                        const rawData = json.data || json;
-                        const allAssignments = Array.isArray(rawData) ? rawData : (Array.isArray(json) ? json : []);
-                        // Force client-side filtering to guarantee accuracy
-                        const thisClassAssignments = allAssignments.filter((a: any) =>
-                            !a.class_id || !a.classId || a.class_id === fetchedClass.id || a.classId === fetchedClass.id
-                        );
-                        const formattedAssignments: dataService.ClassroomAssignmentMock[] = thisClassAssignments.map((item: any) => {
-                            const itemStatus: dataService.ClassroomWorkStatus = (item.student_submission_status === 'submitted' || item.status === 'submitted' || item.status === 'completed') ? 'completed' : 'upcoming';
-                            return {
-                                id: item.id,
-                                classId: item.class_id || item.classId || fetchedClass.id,
-                                className: item.class_name || item.className || fetchedClass.name,
-                                title: item.title,
-                                topic: item.subject || item.topic || fetchedClass.subject || 'General',
-                                dueDate: item.due_date || item.dueDate,
-                                status: itemStatus,
-                                statusLabel: itemStatus === 'completed' ? 'SUBMITTED' : 'ASSIGNED',
-                                submittedCount: item.submittedCount || 0,
-                                totalCount: item.totalCount || 1,
-                                averageScore: item.averageScore || null,
-                                needsAttention: item.needsAttention || false,
-                                studentStatus: itemStatus,
-                                questionCount: Array.isArray(item.questions) ? item.questions.length : (item.questionCount || 0),
-                                questions: item.questions,
-                            };
-                        });
-                        setAssignments(formattedAssignments.length > 0 ? formattedAssignments : classroomMockData.assignments);
-                    } else {
-                        setAssignments(classroomMockData.assignments);
+                    try {
+                        const res = await fetch(`${API_BASE}/assignments?role=student`);
+                        if (res.ok) {
+                            const json = await res.json();
+                            const rawData = json.data || json;
+                            const allAssignments = Array.isArray(rawData) ? rawData : (Array.isArray(json) ? json : []);
+                            // Force client-side filtering to guarantee accuracy
+                            const thisClassAssignments = allAssignments.filter((a: any) =>
+                                !a.class_id || !a.classId || a.class_id === fetchedClass.id || a.classId === fetchedClass.id
+                            );
+                            const formattedAssignments: dataService.ClassroomAssignmentMock[] = thisClassAssignments.map((item: any) => {
+                                const itemStatus: dataService.ClassroomWorkStatus = (item.student_submission_status === 'submitted' || item.status === 'submitted' || item.status === 'completed') ? 'completed' : 'upcoming';
+                                return {
+                                    id: item.id,
+                                    classId: item.class_id || item.classId || fetchedClass.id,
+                                    className: item.class_name || item.className || fetchedClass.name,
+                                    title: item.title,
+                                    topic: item.subject || item.topic || fetchedClass.subject || 'General',
+                                    dueDate: item.due_date || item.dueDate,
+                                    status: itemStatus,
+                                    statusLabel: itemStatus === 'completed' ? 'SUBMITTED' : 'ASSIGNED',
+                                    submittedCount: item.submittedCount || 0,
+                                    totalCount: item.totalCount || 1,
+                                    averageScore: item.averageScore || null,
+                                    needsAttention: item.needsAttention || false,
+                                    studentStatus: itemStatus,
+                                    questionCount: Array.isArray(item.questions) ? item.questions.length : (item.questionCount || 0),
+                                    questions: item.questions,
+                                };
+                            });
+                            setAssignments(formattedAssignments.length > 0 ? formattedAssignments : (isDemo ? classroomMockData.assignments : []));
+                        } else {
+                            setAssignments(isDemo ? classroomMockData.assignments : []);
+                        }
+                    } catch (err) {
+                        console.warn('Failed to fetch assignments for classroom:', err);
+                        setAssignments(isDemo ? classroomMockData.assignments : []);
                     }
-                } catch (err) {
-                    console.warn('Failed to fetch assignments for classroom:', err);
-                    setAssignments(classroomMockData.assignments);
+                } else {
+                    setClassData(null);
+                    setCurrentClass(null);
+                    setStreamItems([]);
+                    setPractices([]);
+                    setPeople([]);
+                    setAssignments([]);
                 }
 
             } catch (err) {

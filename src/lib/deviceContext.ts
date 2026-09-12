@@ -107,7 +107,7 @@ export function initializeDeviceContext(): void {
   
   (window as any).__ELORA_DEVICE_CONTEXT__ = deviceContext;
   
-  if (process.env.DEBUG_DEVICE_CONTEXT === 'true') {
+  if (typeof process !== 'undefined' && process.env?.DEBUG_DEVICE_CONTEXT === 'true') {
     console.log('[DeviceContext] Initialized:', deviceContext);
   }
 }
@@ -156,7 +156,7 @@ export function getStoredDeviceContext(): any {
 export function updateDeviceContext(): void {
   initializeDeviceContext();
   
-  if (process.env.DEBUG_DEVICE_CONTEXT === 'true') {
+  if (typeof process !== 'undefined' && process.env?.DEBUG_DEVICE_CONTEXT === 'true') {
     const ctx = getStoredDeviceContext();
     console.log('[DeviceContext] Updated:', ctx);
   }

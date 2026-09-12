@@ -503,56 +503,14 @@ export default function StudentDashboardPage({
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
+        let isMounted = true;
+
         const loadAssignmentsAndClasses = async () => {
+            setLoading(true);
             try {
-                // Optimistic Local-First Hydration
-                const localClasses = JSON.parse(localStorage.getItem('elora_classes') || '[]');
-                const localAssignments = JSON.parse(localStorage.getItem('elora_assignments') || '[]');
-                
-                const mappedLocalClasses: dataService.StudentClass[] = (localClasses || []).map((c: any) => ({
-                    id: c.id,
-                    name: c.name,
-                    subject: c.subject || 'General',
-                    teacherName: c.teacherName || 'Teacher',
-                    joinCode: '',
-                    enrolledAt: new Date().toISOString()
-                }));
-                setStudentClasses(mappedLocalClasses);
-
-                const mappedLocalAssignments: dataService.StudentAssignment[] = (localAssignments || []).map((a: any) => {
-                    const cid = a.targetClassId || a.class_id;
-                    const parsedQuestions = Array.isArray(a.questions) ? a.questions : (() => {
-                        try {
-                            return typeof a.questions === 'string' ? JSON.parse(a.questions) : [];
-                        } catch {
-                            return [];
-                        }
-                    })();
-                    return {
-                        id: a.id,
-                        title: a.title,
-                        status: a.status || a.attempt_status || 'not_started',
-                        dueDate: a.dueDate || a.due_date || null,
-                        type: a.type || 'ASSIGNMENT',
-                        attemptId: a.attemptId || a.attempt_id,
-                        classroomId: cid,
-                        className: mappedLocalClasses.find(c => c.id === cid)?.name || 'General',
-                        gamePackId: a.gamePackId || a.game_pack_id || 'practice-general',
-                        questions: parsedQuestions,
-                        metrics: a.metrics || {
-                            completed: (a.status === 'completed' || a.status === 'submitted' || a.attempt_status === 'submitted') ? parsedQuestions.length : 0,
-                            progress: (a.status === 'completed' || a.status === 'submitted' || a.attempt_status === 'submitted') ? 100 : 0
-                        }
-                    };
-                });
-                setAssignments(mappedLocalAssignments);
-
-                if (localClasses.length === 0 && localAssignments.length === 0) {
-                    setLoading(true);
-                }
-
                 // Fetch from unified async backend
                 const classData = await dataService.getClassroomData('student');
+                if (!isMounted) return;
                 const classes = classData?.classes || [];
                 
                 const mappedClasses: dataService.StudentClass[] = (classes || []).map((c: any) => ({
@@ -566,6 +524,7 @@ export default function StudentDashboardPage({
                 setStudentClasses(mappedClasses);
 
                 const assignmentsData = await dataService.getAssignments('student');
+                if (!isMounted) return;
                 const mappedAssignments: dataService.StudentAssignment[] = (assignmentsData || []).map((a: any) => {
                     const cid = a.targetClassId || a.class_id;
                     const parsedQuestions = Array.isArray(a.questions) ? a.questions : (() => {
@@ -602,10 +561,14 @@ export default function StudentDashboardPage({
                 setPrismQuests([]);
             } catch (err: any) {
                 console.warn('Failed to load assignments', err);
-                setAssignments([]);
-                setStudentClasses([]);
+                if (isMounted) {
+                    setAssignments([]);
+                    setStudentClasses([]);
+                }
             } finally {
-                setLoading(false);
+                if (isMounted) {
+                    setLoading(false);
+                }
             }
         };
 
@@ -622,6 +585,7 @@ export default function StudentDashboardPage({
         // Cross-tab updates (native browser storage event – fires in all OTHER tabs)
         window.addEventListener('storage', handleStorageChange);
         return () => {
+            isMounted = false;
             window.removeEventListener('elora_classes_updated', loadAssignmentsAndClasses);
             window.removeEventListener('elora_assignments_updated', loadAssignmentsAndClasses);
             window.removeEventListener('storage', handleStorageChange);
@@ -668,11 +632,14 @@ export default function StudentDashboardPage({
                     }))
                 };
 
+                const targetClassId = studentClasses[0]?.id || '';
+                const targetClassName = studentClasses[0]?.name || 'General Class';
+
                 const suggestion = await getStudentSuggestion(
                     currentUser.id,
                     currentUser.name || 'Student',
-                    'class-1', // Mock class ID
-                    'Sec 3 Express – E-Maths', // Mock class name
+                    targetClassId,
+                    targetClassName,
                     formattedPerformance
                 );
                 setEloraSuggestion(suggestion);
@@ -683,7 +650,7 @@ export default function StudentDashboardPage({
             }
         };
         fetchEloraSuggestionRef.current = fetchEloraSuggestion;
-    }, [currentUser, recentPerformance]);
+    }, [currentUser, recentPerformance, studentClasses]);
 
     useEffect(() => {
         if (activeTab === 'dashboard' && !loading && !error && recentPerformance && eloraStatus === 'idle') {

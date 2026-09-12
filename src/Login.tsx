@@ -5,7 +5,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth, UserRole } from './auth/AuthContext';
 import { settingsService } from './services/settingsService';
-import { supabase } from './lib/supabase';
+import { supabase, isSupabaseConfigured } from './lib/supabase';
 
 const DASHBOARD_PATHS: Record<UserRole, string> = {
     teacher: '/teacher/dashboard',
@@ -315,32 +315,47 @@ export default function Login() {
 
         try {
 
-            // 2. Strict Auth Verification (Works for ANY registered user)
-            const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-                email: normalizedEmail,
-                password,
-            });
+            let user: any = null;
+            let userName = '';
 
-            if (authError) throw authError;
-            if (!authData.user) throw new Error("Authentication failed.");
-
-            const user = authData.user;
-            const fallbackName = normalizedEmail.split('@')[0];
-            const userName = user?.user_metadata?.name || fallbackName;
-
-            // 2. Safe Dynamic Role Fetch
-            // We ALREADY captured targetDashboard from selectedRole above.
-            // DO NOT override it with the DB role, trust the UI selector to bulletproof routing.
+            // 1. Attempt Supabase Auth Verification if configured
+            if (isSupabaseConfigured) {
+                try {
+                    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+                        email: normalizedEmail,
+                        password,
+                    });
+                    if (!authError && authData?.user) {
+                        user = authData.user;
+                        const fallbackName = normalizedEmail.split('@')[0];
+                        userName = user?.user_metadata?.preferred_name || user?.user_metadata?.name || user?.user_metadata?.full_name || fallbackName;
+                    }
+                } catch (_) {
+                    // Supabase not available or placeholder; fall back to backend auth
+                }
+            }
 
             // Clear any lingering pitch bypass state to avoid AuthContext conflicts
             sessionStorage.setItem('elora_session_role_selected', 'true');
             
-            await login(userRole, {
-                id: user.id,
-                name: userName,
-                preferredName: userName,
-            });
-            settingsService.updateSettings(userRole, { displayName: userName });
+            if (user) {
+                await login(userRole, {
+                    id: user.id,
+                    name: userName,
+                    preferredName: userName,
+                    email: user.email || normalizedEmail,
+                });
+                settingsService.updateSettings(userRole, { displayName: userName });
+            } else {
+                // 2. Authoritative backend authentication
+                const loggedInUser = await login(userRole, {
+                    email: normalizedEmail,
+                    password,
+                });
+                if (loggedInUser?.name) {
+                    settingsService.updateSettings(userRole, { displayName: loggedInUser.name });
+                }
+            }
             localStorage.setItem('role', userRole);
 
             // Ensure minimum loading time

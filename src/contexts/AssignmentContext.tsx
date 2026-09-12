@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { getTeacherClasses, RedirectError } from '../services/dataService';
+import { useAuth } from '../auth/AuthContext';
 
 export interface ClassOption {
     id: string;
@@ -23,6 +24,7 @@ type AssignmentContextType = {
 const AssignmentContext = createContext<AssignmentContextType | undefined>(undefined);
 
 export const AssignmentProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+    const { currentUser, role } = useAuth();
     const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
     const [classes, setClasses] = useState<ClassOption[]>([]);
     const [isLoadingClasses, setIsLoadingClasses] = useState(false);
@@ -31,6 +33,15 @@ export const AssignmentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
     useEffect(() => {
         let isMounted = true;
+        const activeRole = role || currentUser?.role;
+
+        if (!currentUser || activeRole !== 'teacher') {
+            setClasses([]);
+            setSelectedClassId(null);
+            setIsLoadingClasses(false);
+            return;
+        }
+
         const fetchClasses = async () => {
             setIsLoadingClasses(true);
             try {
@@ -59,7 +70,7 @@ export const AssignmentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         return () => {
             isMounted = false;
         };
-    }, []);
+    }, [currentUser?.id, role, currentUser?.role]);
 
     return (
         <AssignmentContext.Provider 

@@ -332,29 +332,31 @@ The goal of studying is to build capability in your own brain. AI is useful scaf
 
   {
     slug: 'what-is-role-scoped-ai',
-    title: 'What is Role-Scoped AI? (And Why Classrooms Need It)',
+    title: 'The Role-Scoped Paradigm: Why Classrooms Need Guardrailed AI',
     category: 'ARCHITECTURE & PRIVACY',
-    description: 'Generic chatbots treat everyone the same. Role-scoped AI gives teachers, students, and parents dedicated, private workflows.',
+    description: 'Deploying generic chatbots in schools introduces privacy risks and cognitive shortcuts. Educational AI requires role-scoped boundaries rooted in learning science.',
     date: '2026-09-13',
     readingTime: 3,
     author: 'Elora Editorial Team',
-    intro: 'Role-scoped AI is an educational architecture where AI copilots operate under strict, role-specific guardrails. Instead of a single open-ended chatbot, teachers, students, and parents interact with specialized agents tailored to their responsibilities—without data leaking across roles or training public models.',
+    intro: 'When general-purpose large language models entered classrooms, schools quickly discovered a structural mismatch. An open-ended conversational agent lacks pedagogical context: it provides direct homework answers to students, demands complex prompt engineering from teachers, and excludes parents entirely.',
     sections: [
       {
-        heading: 'The Problem',
-        body: 'Generic LLMs fail in schools because students get answer shortcuts, teachers get prompt fatigue, and parents get zero visibility. Education is a three-way relationship requiring distinct boundaries.',
+        heading: 'The Limits of Unbounded Classroom AI',
+        body: 'According to the [UNESCO Guidance for Generative AI in Education and Research](https://policycommons.net/artifacts/6942367/guidance-for-generative-ai-in-education-and-research/7852269/), educational institutions face acute risks when AI tools blur boundaries between data protection, developmental suitability, and academic integrity.',
       },
       {
-        heading: 'Three Perspectives',
-        body: `Teachers: Administrative copilot turning raw gradebooks into 30-second unit drafts.
+        heading: 'What is Role-Scoped AI?',
+        body: `**Role-scoped AI** is a permission-bounded architectural model where distinct, role-specific agents operate within defined parameters tailored to the three key stakeholders in learning:
 
-Students: Socratic guide that refuses to do homework, explaining concepts step-by-step.
-
-Parents: Academic advocate translating complex portals into clear conference questions.`,
+1. **The Educator Role:** Focuses on administrative synthesis—condensing assessment data, suggesting scaffolded lesson drafts, and identifying students needing intervention without exposing raw teacher notes.
+2. **The Student Role:** Operates strictly as a Socratic guide. It refuses to write complete assignments, instead breaking problems into incremental steps calibrated to the learner's zone of proximal development.
+3. **The Parent/Guardian Role:** Translates school progress metrics into constructive, actionable dialogue points for conferences and home support.`,
       },
       {
-        heading: 'Privacy',
-        body: 'Private by design. Student practice is never public, and school records never train foundation models.',
+        heading: 'Privacy by Architecture, Not Policy',
+        body: `Most consumer AI systems retain conversation logs to refine general models. In K-12 settings, this introduces major compliance hurdles.
+
+Role-scoping enforces strict data isolation: interactions remain contained within the school's private boundary, student practice sessions are segregated from administrative logs, and sensitive classroom inputs are never used to train public models.`,
       },
     ],
     sources: [],
@@ -390,21 +392,37 @@ Parents: Academic advocate translating complex portals into clear conference que
 
   {
     slug: 'why-elora-wont-predict-grades',
-    title: 'Why Elora Will Never Predict Your Grades',
+    title: 'The Myth of Predictive Grading: Why Formative Feedback Outperforms Algorithms',
     category: 'ACADEMIC INTEGRITY',
-    description: 'Predictive algorithms turn grades into self-fulfilling prophecies. We believe in high-frequency feedback, not statistical ceilings.',
+    description: 'Statistical models that predict student exam outcomes reinforce bias and undermine self-efficacy. Cognitive research proves formative feedback drives actual growth.',
     date: '2026-09-13',
     readingTime: 2,
     author: 'Elora Editorial Team',
-    intro: 'Elora is explicitly programmed not to predict grades or exam scores. Predictive grading algorithms introduce algorithmic bias, fuel student anxiety, and create artificial ceilings on potential. Instead, Elora focuses strictly on formative feedback, actionable guidance, and step-by-step revision.',
+    intro: 'With the expansion of machine learning in education, algorithmic score forecasting has become a popular feature. These systems analyze historical performance to predict a student\'s likelihood of achieving a specific letter grade.',
     sections: [
       {
-        heading: 'The Flaw of Predictive Scoring',
-        body: 'Telling a student their statistical odds of an exam outcome discourages effort rather than motivating growth. Learning is non-linear and should not be boxed in by probabilistic forecasts.',
+        heading: 'The Danger of Algorithmic Ceilings',
+        body: `While marketed as early intervention, predictive grading carries severe pedagogical risks:
+* **The Self-Fulfilling Prophecy:** Telling a student they have an 80% likelihood of failing dampens motivation, reducing active study time and reinforcing negative expectations.
+* **Algorithmic Bias:** Historical data often reflects systemic inequities, locking learners into historical patterns rather than recognizing individual trajectory shifts.`,
       },
       {
-        heading: 'Guidance Over Prediction',
-        body: 'Replacing predictions with bounded formative feedback: identifying specific conceptual hurdles, delivering calibrated practice suited to the student\'s pace, and keeping evaluation in the hands of educators.',
+        heading: 'The Evidence for Formative Guidance',
+        body: `Decades of educational research demonstrate that student achievement improves not from score forecasting, but from high-frequency formative feedback.
+
+In [John Hattie’s Visible Learning Synthesis of over 800 Meta-Analyses](https://visible-learning.org/hattie-ranking-influences-effect-sizes-learning-achievement/), feedback achieved an **effect size of d = 0.70**—more than double the standard rate of learning growth. However, Hattie emphasizes that feedback is only effective when it answers three specific questions:
+1. *Where am I going?* (Clear learning goals)
+2. *How am I going?* (Current conceptual understanding)
+3. *Where to next?* (Specific, immediate next steps)
+
+Predictive models only answer *"Where might you end up?"*—a static forecast that provides no actionable roadmap for improvement.`,
+      },
+      {
+        heading: 'A Pedagogical Alternative',
+        body: `Modern educational tools must reject predictive score generation in favor of bounded formative feedback:
+* Identifying exact misconceptions at the concept level (e.g., misapplying stoichiometric ratios).
+* Offering step-by-step Socratic hints without generating answers.
+* Preserving summative assessment strictly as the human educator's domain.`,
       },
     ],
     sources: [],

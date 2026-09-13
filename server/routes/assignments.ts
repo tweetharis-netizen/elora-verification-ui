@@ -78,9 +78,17 @@ router.get('/', async (req, res) => {
             return res.status(200).json({ success: true, data: stream });
         }
 
-        const rows = classId
-            ? await db.all(`SELECT * FROM assignments WHERE (class_id = ? OR class_id IS NULL) ORDER BY created_at DESC`, classId)
-            : await db.all(`SELECT * FROM assignments ORDER BY created_at DESC`);
+        const effectiveTeacherId = (req as any).user?.id || (req.headers['x-user-id'] as string) || userId;
+        let rows;
+        if (classId) {
+            rows = (userRole === 'teacher' && effectiveTeacherId)
+                ? await db.all(`SELECT * FROM assignments WHERE (class_id = ? OR class_id IS NULL) AND (teacher_id = ? OR teacher_id IS NULL) ORDER BY created_at DESC`, classId, effectiveTeacherId)
+                : await db.all(`SELECT * FROM assignments WHERE (class_id = ? OR class_id IS NULL) ORDER BY created_at DESC`, classId);
+        } else {
+            rows = (userRole === 'teacher' && effectiveTeacherId)
+                ? await db.all(`SELECT * FROM assignments WHERE (teacher_id = ? OR teacher_id IS NULL) ORDER BY created_at DESC`, effectiveTeacherId)
+                : await db.all(`SELECT * FROM assignments ORDER BY created_at DESC`);
+        }
 
         const assignments = rows.map(row => {
             let parsedQuestions = [];
@@ -95,7 +103,7 @@ router.get('/', async (req, res) => {
                 ...row,
                 questions: parsedQuestions,
                 revision: Number(row.revision ?? 1),
-                status: row.status || 'published',
+                status: (row.status === 'published' || row.status === 'draft') ? row.status : 'draft',
                 updatedAt: row.updated_at || row.created_at || new Date().toISOString()
             };
         });
@@ -161,7 +169,8 @@ router.post('/', requireAuth, async (req: AuthRequest, res) => {
         const finalDueDate = dueDate || new Date(Date.now() + 86400000).toISOString();
         const finalMode = assignment_mode || assignmentMode || 'standard';
         const finalArtifact = artifact_html || artifactHtml || null;
-        const finalStatus = (status === 'draft' || status === 'published') ? status : (req.body.status || 'published');
+        const isExplicitPublish = req.body.publish === true || req.body.status === 'published' || status === 'published';
+        const finalStatus = isExplicitPublish ? 'published' : 'draft';
         
         const finalRewardXp = reward_xp ?? rewardXp ?? (reward && typeof reward.xp === 'number' ? reward.xp : 100);
         const finalRewardBadge = reward_badge ?? rewardBadge ?? (reward && typeof reward.badge === 'string' ? reward.badge : 'Scholar');
@@ -537,7 +546,20 @@ router.post('/bulk-delete', requireAuth, async (req: AuthRequest, res) => {
                     await cascadeDeleteAssignmentRecords(id);
                 }
             });
-            deletedIds.push(...toDeleteIds);
+            // Authoritative verification: ensure each row was truly deleted
+            for (const id of toDeleteIds) {
+                const stillExists = await db.get(`SELECT id FROM assignments WHERE id = ?`, id);
+                if (!stillExists) {
+                    deletedIds.push(id);
+                } else {
+                    failedIds.push(id);
+                    errors.push({
+                        id,
+                        error: 'DELETE_FAILED',
+                        message: 'Database failed to delete assignment record'
+                    });
+                }
+            }
         }
 
         return res.status(200).json({
@@ -597,6 +619,16 @@ router.delete('/:id', requireAuth, async (req: AuthRequest, res) => {
         await withTransaction(async () => {
             await cascadeDeleteAssignmentRecords(id);
         });
+
+        // Authoritative verification: ensure DB row is truly deleted
+        const remaining = await db.get(`SELECT id FROM assignments WHERE id = ?`, id);
+        if (remaining) {
+            return res.status(500).json({
+                success: false,
+                error: 'DELETE_FAILED',
+                message: 'Database failed to delete assignment record'
+            });
+        }
 
         return res.status(200).json({
             success: true,

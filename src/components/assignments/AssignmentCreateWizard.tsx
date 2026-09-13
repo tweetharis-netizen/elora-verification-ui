@@ -1405,6 +1405,7 @@ export default function AssignmentCreateWizard({
       dueDate: wizardState.basics.dueDate,
       description: wizardState.basics.sourceMaterial || undefined,
       publish,
+      status: publish ? 'published' : 'draft',
       subject: wizardState.basics.subject || undefined,
       level: wizardState.basics.level || undefined,
       estimatedDurationMinutes:

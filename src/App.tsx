@@ -994,9 +994,10 @@ export default function App() {
     }
   }, [currentUser, isAuthLoading, isOAuthReturn, location.pathname, navigate]);
 
-  // Prevent any flash of unauthenticated home page while Google OAuth resolves
-  if (isAuthLoading && (isOAuthReturn || location.pathname.startsWith('/auth/callback'))) {
-    return <LoadingScreen />;
+  // Show clean, minimal loading screen until initial auth state is hydrated.
+  // Never show authenticated dashboard or flash wrong role/account before auth settles.
+  if (isAuthLoading && !location.pathname.startsWith('/demo')) {
+    return <LoadingScreen message="Loading Elora…" />;
   }
 
   return (

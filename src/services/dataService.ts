@@ -951,6 +951,7 @@ export interface CreateTeacherAssignmentPayload {
     dueDate: string;
     description?: string;
     publish?: boolean;
+    status?: 'draft' | 'published';
     subject?: string;
     level?: string;
     estimatedDurationMinutes?: number;
@@ -990,10 +991,13 @@ export interface SuggestAssignmentObjectivesResponse {
 
 export const createTeacherAssignment = async (payload: CreateTeacherAssignmentPayload): Promise<any> => {
     const selectedClassId = (payload as any).class_id || payload.classId || (payload as any).targetClassId || (payload as any).classroomId || null;
+    const computedStatus = payload.status || (payload.publish === true ? 'published' : 'draft');
     const enrichedPayload = {
         ...payload,
         class_id: selectedClassId,
         classId: selectedClassId,
+        status: computedStatus,
+        publish: payload.publish ?? (computedStatus === 'published'),
         // Ensure assignmentMode is always set in the backend record (Phase 7.1)
         assignmentMode: payload.assignmentMode ?? 'standard',
     };

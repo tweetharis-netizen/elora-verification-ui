@@ -283,8 +283,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 if (session?.user && isMounted) {
                     setSupabaseUser(session.user);
                     const stored = loadFromStorage();
+                    if (stored && stored.id !== session.user.id) {
+                        // Prevent previous user's profile/role from flashing
+                        setCurrentUser(null);
+                        dsSetCurrentUser(null);
+                    }
                     if (!stored || stored.id !== session.user.id || !stored.role) {
                         await _hydrateFromSupabaseUser(session.user);
+                    }
+                } else if (!session?.user && isMounted) {
+                    const stored = loadFromStorage();
+                    if (stored && !isDemoUserId(stored.id)) {
+                        setSupabaseUser(null);
+                        setCurrentUser(null);
+                        localStorage.removeItem(LS_KEY);
+                        localStorage.removeItem('role');
+                        localStorage.removeItem('elora_selected_role');
+                        sessionStorage.removeItem('pending_signup_role');
+                        dsSetCurrentUser(null);
                     }
                 }
             } catch (err) {
@@ -306,6 +322,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 if (session?.user) {
                     setSupabaseUser(session.user);
                     const stored = loadFromStorage();
+                    if (stored && stored.id !== session.user.id) {
+                        setCurrentUser(null);
+                        dsSetCurrentUser(null);
+                    }
                     if (!stored || stored.id !== session.user.id || !stored.role) {
                         await _hydrateFromSupabaseUser(session.user);
                     }

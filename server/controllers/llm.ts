@@ -773,7 +773,7 @@ Call this function whenever the user completes a task, updates their score, or f
           await sqliteDb.prepare(`
             INSERT INTO assignments 
               (id, class_id, teacher_id, title, description, questions, assignment_mode, artifact_html, due_date, status, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP + INTERVAL '7 days', 'published', CURRENT_TIMESTAMP)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP + INTERVAL '7 days', 'draft', CURRENT_TIMESTAMP)
             ON CONFLICT (id) DO UPDATE SET title = excluded.title, description = excluded.description, questions = excluded.questions, assignment_mode = excluded.assignment_mode, artifact_html = excluded.artifact_html
           `).run(assignmentId, classId, teacherId, title, description, questionsJson, assignmentMode, artifactHtml);
 

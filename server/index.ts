@@ -100,7 +100,7 @@ app.use((_req, res, next) => {
     next();
 });
 
-const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
+const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 4000;
 const HOST = '0.0.0.0';
 
 // ── HTTP Security Headers ─────────────────────────────────────────────────────

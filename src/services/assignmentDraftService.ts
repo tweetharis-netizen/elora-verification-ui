@@ -163,7 +163,7 @@ export const assignmentDraftService = {
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
         if (key && (key.startsWith(DRAFT_PREFIX) || key.startsWith('elora_temp_'))) {
-          if (key === `${DRAFT_PREFIX}${assignmentId}`) {
+          if (key === assignmentId || key === `${DRAFT_PREFIX}${assignmentId}` || key.slice(DRAFT_PREFIX.length) === assignmentId) {
             keysToRemove.push(key);
             continue;
           }
@@ -191,7 +191,7 @@ export const assignmentDraftService = {
         const key = localStorage.key(i);
         if (key && (key.startsWith(DRAFT_PREFIX) || key.startsWith('elora_temp_'))) {
           const directId = key.slice(DRAFT_PREFIX.length);
-          if (targetSet.has(directId)) {
+          if (targetSet.has(directId) || targetSet.has(key)) {
             keysToRemove.push(key);
             continue;
           }

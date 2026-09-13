@@ -264,6 +264,7 @@ export default function UnifiedAssignmentWizard({ classes, isLoadingClasses, onC
           ? `${MISSION_TYPE_META[missionType].icon} ${MISSION_TYPE_META[missionType].label} · ${basics.topic}`
           : basics.topic,
         publish,
+        status: publish ? 'published' : 'draft',
         sourceMaterial: basics.sourceMaterial || undefined,
         objectives: objectives.map((o, i) => ({ id: o.id, text: o.text, order: i })),
         tasks: tasks.map((t, i) => ({ id: t.id, title: t.title, description: t.description, type: t.type, estimatedMinutes: t.estimatedMinutes, order: i })),

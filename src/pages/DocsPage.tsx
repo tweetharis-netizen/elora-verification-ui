@@ -588,8 +588,15 @@ export default function DocsPage() {
             if (doc.draftStorageKey) {
               safeStorage.removeItem(doc.draftStorageKey);
             }
+            if (doc.id.startsWith('local-draft-')) {
+              safeStorage.removeItem(doc.id.replace(/^local-draft-/, ''));
+            }
+            safeStorage.removeItem(doc.id);
             safeStorage.removeItem(`elora_assignment_draft_${doc.id}`);
             assignmentDraftService.clearDraftsForAssignment(doc.id);
+            if (doc.draftStorageKey) {
+              assignmentDraftService.clearDraftsForAssignment(doc.draftStorageKey);
+            }
 
             if (doc.id.startsWith('cls-assignment-') || doc.id.startsWith('draft-demo-')) {
               const deletedDemoIds = safeStorage.getJson<string[]>('elora_deleted_demo_ids', []);
@@ -618,6 +625,7 @@ export default function DocsPage() {
             if (doc.draftStorageKey) {
               safeStorage.removeItem(doc.draftStorageKey);
             }
+            safeStorage.removeItem(doc.id);
             safeStorage.removeItem(`elora_assignment_draft_${doc.id}`);
             assignmentDraftService.clearDraftsForAssignment(doc.id);
             if (typeof localStorage !== 'undefined') {
@@ -679,12 +687,25 @@ export default function DocsPage() {
         // Clean local drafts safely without letting storage errors abort state updates
         confirmedDeletedIds.forEach(id => {
           try {
+            safeStorage.removeItem(id);
             safeStorage.removeItem(`elora_assignment_draft_${id}`);
+            if (id.startsWith('local-draft-')) {
+              safeStorage.removeItem(id.replace(/^local-draft-/, ''));
+            }
+            const matchingDoc = documents.find(d => d.id === id);
+            if (matchingDoc?.draftStorageKey) {
+              safeStorage.removeItem(matchingDoc.draftStorageKey);
+            }
           } catch (storageErr) {
             console.warn('[DocsPage] Error removing local storage item in bulk delete:', storageErr);
           }
         });
-        assignmentDraftService.clearDraftsForAssignments(confirmedDeletedIds);
+        const allIdsToClear = confirmedDeletedIds.flatMap(id => {
+          const res = [id];
+          if (id.startsWith('local-draft-')) res.push(id.replace(/^local-draft-/, ''));
+          return res;
+        });
+        assignmentDraftService.clearDraftsForAssignments(allIdsToClear);
         try {
           if (typeof localStorage !== 'undefined') {
             const raw = localStorage.getItem('elora_assignments');

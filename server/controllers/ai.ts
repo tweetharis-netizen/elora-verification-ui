@@ -1715,7 +1715,7 @@ Return ONLY a valid JSON object with the following keys:
           await sqliteDb.prepare(`
             INSERT INTO assignments 
               (id, class_id, teacher_id, title, description, questions, due_date, status, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP + INTERVAL '7 days', 'published', CURRENT_TIMESTAMP)
+            VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP + INTERVAL '7 days', 'draft', CURRENT_TIMESTAMP)
             ON CONFLICT (id) DO UPDATE SET title = excluded.title, description = excluded.description, questions = excluded.questions
           `).run(assignmentId, classId, teacherId, title, description, questionsJson);
 

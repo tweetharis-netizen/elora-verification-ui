@@ -13,7 +13,7 @@ export interface ArticleSource {
 export interface Article {
   slug: string;
   title: string;
-  category: 'LEARNING SCIENCE' | 'AI & EDUCATION' | 'STUDENT GUIDES';
+  category: 'LEARNING SCIENCE' | 'AI & EDUCATION' | 'STUDENT GUIDES' | 'ARCHITECTURE & PRIVACY' | 'ACADEMIC INTEGRITY';
   description: string;
   date: string;           // ISO 8601, e.g. "2026-07-10"
   readingTime: number;    // minutes
@@ -329,6 +329,87 @@ The goal of studying is to build capability in your own brain. AI is useful scaf
     ],
     relatedSlugs: ['retrieval-practice', 'spaced-learning'],
   },
+
+  {
+    slug: 'what-is-role-scoped-ai',
+    title: 'What is Role-Scoped AI? (And Why Classrooms Need It)',
+    category: 'ARCHITECTURE & PRIVACY',
+    description: 'Generic chatbots treat everyone the same. Role-scoped AI gives teachers, students, and parents dedicated, private workflows.',
+    date: '2026-09-13',
+    readingTime: 3,
+    author: 'Elora Editorial Team',
+    intro: 'Role-scoped AI is an educational architecture where AI copilots operate under strict, role-specific guardrails. Instead of a single open-ended chatbot, teachers, students, and parents interact with specialized agents tailored to their responsibilities—without data leaking across roles or training public models.',
+    sections: [
+      {
+        heading: 'The Problem',
+        body: 'Generic LLMs fail in schools because students get answer shortcuts, teachers get prompt fatigue, and parents get zero visibility. Education is a three-way relationship requiring distinct boundaries.',
+      },
+      {
+        heading: 'Three Perspectives',
+        body: `Teachers: Administrative copilot turning raw gradebooks into 30-second unit drafts.
+
+Students: Socratic guide that refuses to do homework, explaining concepts step-by-step.
+
+Parents: Academic advocate translating complex portals into clear conference questions.`,
+      },
+      {
+        heading: 'Privacy',
+        body: 'Private by design. Student practice is never public, and school records never train foundation models.',
+      },
+    ],
+    sources: [],
+    relatedSlugs: [],
+  },
+
+  {
+    slug: 'retiring-the-school-dashboard',
+    title: 'Why We’re Retiring the School Dashboard',
+    category: 'LEARNING SCIENCE',
+    description: 'Teachers don\'t need more charts. They need actionable next steps. Here’s how we’re curing dashboard fatigue.',
+    date: '2026-09-13',
+    readingTime: 2,
+    author: 'Elora Editorial Team',
+    intro: 'Modern educational software suffers from dashboard fatigue—overwhelming educators with scattered analytics instead of clear actions. Elora replaces passive dashboards with role-scoped AI copilots that turn raw school data directly into structured summaries and lesson plans.',
+    sections: [
+      {
+        heading: 'Data Rich, Time Poor',
+        body: 'Navigating 4 to 6 different portals weekly forces educators to manage software rather than mentor students. Charts show what happened, but not what to do next.',
+      },
+      {
+        heading: 'From Dashboards to Workflows',
+        body: 'Elora answers direct questions: identifying who struggled with a specific concept, drafting a targeted 15-minute review, and creating constructive parent updates in minutes.',
+      },
+      {
+        heading: 'Mentor, Don\'t Manage',
+        body: 'Educational technology should be fast and quiet. Eliminating dashboard fatigue restores educator time for classroom connection.',
+      },
+    ],
+    sources: [],
+    relatedSlugs: [],
+  },
+
+  {
+    slug: 'why-elora-wont-predict-grades',
+    title: 'Why Elora Will Never Predict Your Grades',
+    category: 'ACADEMIC INTEGRITY',
+    description: 'Predictive algorithms turn grades into self-fulfilling prophecies. We believe in high-frequency feedback, not statistical ceilings.',
+    date: '2026-09-13',
+    readingTime: 2,
+    author: 'Elora Editorial Team',
+    intro: 'Elora is explicitly programmed not to predict grades or exam scores. Predictive grading algorithms introduce algorithmic bias, fuel student anxiety, and create artificial ceilings on potential. Instead, Elora focuses strictly on formative feedback, actionable guidance, and step-by-step revision.',
+    sections: [
+      {
+        heading: 'The Flaw of Predictive Scoring',
+        body: 'Telling a student their statistical odds of an exam outcome discourages effort rather than motivating growth. Learning is non-linear and should not be boxed in by probabilistic forecasts.',
+      },
+      {
+        heading: 'Guidance Over Prediction',
+        body: 'Replacing predictions with bounded formative feedback: identifying specific conceptual hurdles, delivering calibrated practice suited to the student\'s pace, and keeping evaluation in the hands of educators.',
+      },
+    ],
+    sources: [],
+    relatedSlugs: [],
+  },
 ];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -347,12 +428,16 @@ export const categoryColors: Record<Article['category'], string> = {
   'LEARNING SCIENCE': 'text-accent-green',
   'AI & EDUCATION': 'text-accent-yellow',
   'STUDENT GUIDES': 'text-accent-orange',
+  'ARCHITECTURE & PRIVACY': 'text-accent-pink',
+  'ACADEMIC INTEGRITY': 'text-accent-orange',
 };
 
 export const categoryBgColors: Record<Article['category'], string> = {
   'LEARNING SCIENCE': 'bg-accent-green/10 border-accent-green/20',
   'AI & EDUCATION': 'bg-accent-yellow/10 border-accent-yellow/20',
   'STUDENT GUIDES': 'bg-accent-orange/10 border-accent-orange/20',
+  'ARCHITECTURE & PRIVACY': 'bg-accent-pink/10 border-accent-pink/20',
+  'ACADEMIC INTEGRITY': 'bg-accent-orange/10 border-accent-orange/20',
 };
 
 export function formatDate(isoDate: string): string {

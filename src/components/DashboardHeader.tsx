@@ -139,6 +139,14 @@ export function DashboardHeader({
                     type="button"
                     onClick={() => {
                       setMenuOpen(false);
+                      if (window.location.pathname.includes('/studio')) {
+                        const target = `/${role}/settings`;
+                        const event = new CustomEvent('elora-intercept-studio-exit', {
+                          cancelable: true,
+                          detail: { to: target, onAllow: () => navigate(target) },
+                        });
+                        if (!window.dispatchEvent(event)) return;
+                      }
                       navigate(`/${role}/settings`);
                     }}
                     className="group flex w-full items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-[var(--elora-text-strong)] dark:text-zinc-100 hover:bg-[var(--elora-surface-alt)] dark:hover:bg-zinc-800 hover:text-[var(--elora-accent)] transition-all duration-200 cursor-pointer text-left"
@@ -150,6 +158,13 @@ export function DashboardHeader({
                     type="button"
                     onClick={async () => {
                       setMenuOpen(false);
+                      if (window.location.pathname.includes('/studio')) {
+                        const event = new CustomEvent('elora-intercept-studio-exit', {
+                          cancelable: true,
+                          detail: { to: '/login', onAllow: async () => { await logout(); navigate('/login'); } },
+                        });
+                        if (!window.dispatchEvent(event)) return;
+                      }
                       await logout();
                       navigate('/login');
                     }}

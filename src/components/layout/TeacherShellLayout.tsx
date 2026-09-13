@@ -212,6 +212,18 @@ export default function TeacherShellLayout() {
     .slice(0, 2)
     .toUpperCase();
 
+  const handleTeacherNavigate = (to: string) => {
+    if (isTeacherStudioMode) {
+      const event = new CustomEvent('elora-intercept-studio-exit', {
+        cancelable: true,
+        detail: { to, onAllow: () => navigate(to) },
+      });
+      const notPrevented = window.dispatchEvent(event);
+      if (!notPrevented) return;
+    }
+    navigate(to);
+  };
+
   return (
     <div className="flex h-screen min-h-screen overflow-hidden" style={{ backgroundColor: theme.appBg, color: theme.textPrimary }}>
       {isMobileMenuOpen && (
@@ -292,7 +304,7 @@ export default function TeacherShellLayout() {
 
             <button
               type="button"
-              onClick={() => navigate(isDemo ? '/demo/teacher' : '/teacher/settings')}
+              onClick={() => handleTeacherNavigate(isDemo ? '/demo/teacher' : '/teacher/settings')}
               className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-teal-50 hover:text-teal-600"
               title={!isSidebarOpen ? 'Settings' : undefined}
             >
@@ -302,7 +314,16 @@ export default function TeacherShellLayout() {
 
             <button
               type="button"
-              onClick={() => setIsSignOutOpen(true)}
+              onClick={() => {
+                if (isTeacherStudioMode) {
+                  const event = new CustomEvent('elora-intercept-studio-exit', {
+                    cancelable: true,
+                    detail: { to: '', onAllow: () => setIsSignOutOpen(true) },
+                  });
+                  if (!window.dispatchEvent(event)) return;
+                }
+                setIsSignOutOpen(true);
+              }}
               className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-teal-50 hover:text-teal-600"
               title={!isSidebarOpen ? 'Sign out' : undefined}
             >

@@ -142,6 +142,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     } | null>(null);
     const currentAssignmentStatusRef = useRef<'draft' | 'published'>('draft');
     const exitPendingDataRef = useRef<{ questions: GeneratedQuestion[]; title: string; description: string } | null>(null);
+    const targetNavigatePathRef = useRef<string | null>(null);
     const assignmentLoadedRef = useRef(false);
 
     const [publishSuccess, setPublishSuccess] = useState(false);
@@ -711,9 +712,10 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     };
 
     const checkIsDirty = (current?: { questions: GeneratedQuestion[]; title: string; description: string }) => {
-        const curQuestions = current?.questions ?? questions;
-        const curTitle = current?.title ?? (loadedInitialTitle || safeIntent || '');
-        const curDescription = current?.description ?? (loadedInitialDescription || '');
+        const curData = current || exitPendingDataRef.current;
+        const curQuestions = curData?.questions ?? questions;
+        const curTitle = curData?.title ?? (loadedInitialTitle || safeIntent || '');
+        const curDescription = curData?.description ?? (loadedInitialDescription || '');
         const curArtifact = latestArtifactRef.current || artifactStateRef.current.activeArtifact || artifactState.activeArtifact || null;
 
         // If never saved to server yet (new assignment creation)
@@ -736,6 +738,22 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
         return false;
     };
 
+    const promptExit = (targetPath?: string, currentData?: { questions: GeneratedQuestion[]; title: string; description: string }): boolean => {
+        // Prevent re-entrancy / duplicate rapid clicks
+        if (showSaveExitModal || isSavingExit) return true;
+
+        if (currentData) {
+            exitPendingDataRef.current = currentData;
+        }
+        const dirty = checkIsDirty(currentData);
+        if (dirty) {
+            targetNavigatePathRef.current = targetPath || null;
+            setShowSaveExitModal(true);
+            return true;
+        }
+        return false;
+    };
+
     // Beforeunload browser listener
     useEffect(() => {
         const handleBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -748,18 +766,69 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
         return () => window.removeEventListener('beforeunload', handleBeforeUnload);
     }, [questions, artifactState.activeArtifact, loadedInitialTitle, loadedInitialDescription]);
 
-    const handleBack = (currentData?: { questions: GeneratedQuestion[]; title: string; description: string }) => {
-        // Prevent re-entrancy / duplicate rapid clicks
-        if (showSaveExitModal || isSavingExit) return;
+    // Navigation and link click interception for Studio dirty state
+    useEffect(() => {
+        const handleGlobalClick = (e: MouseEvent) => {
+            if (showSaveExitModal || isSavingExit) return;
 
-        if (currentData) {
-            exitPendingDataRef.current = currentData;
-        }
-        const dirty = checkIsDirty(currentData);
-        if (dirty) {
-            setShowSaveExitModal(true);
-        } else {
-            navigate(isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');
+            const anchor = (e.target as HTMLElement).closest('a');
+            if (!anchor) return;
+
+            const href = anchor.getAttribute('href');
+            if (!href || href.startsWith('#') || href.startsWith('javascript:')) return;
+
+            try {
+                const targetUrl = new URL(anchor.href, window.location.origin);
+                // If destination is the same Studio page, allow it
+                if (targetUrl.pathname === window.location.pathname && targetUrl.search === window.location.search) {
+                    return;
+                }
+
+                if (checkIsDirty()) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const targetPath = targetUrl.pathname + targetUrl.search + targetUrl.hash;
+                    promptExit(targetPath);
+                }
+            } catch {
+                // Ignore URL parsing errors
+            }
+        };
+
+        const handleCustomExit = (e: Event) => {
+            const ce = e as CustomEvent<{ to: string; onAllow?: () => void }>;
+            const targetPath = ce.detail?.to;
+            if (checkIsDirty()) {
+                ce.preventDefault();
+                promptExit(targetPath);
+            } else {
+                ce.detail?.onAllow?.();
+            }
+        };
+
+        const handlePopState = () => {
+            if (checkIsDirty()) {
+                window.history.pushState(null, '', window.location.href);
+                promptExit(isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');
+            }
+        };
+
+        document.addEventListener('click', handleGlobalClick, true);
+        window.addEventListener('elora-intercept-studio-exit', handleCustomExit);
+        window.addEventListener('popstate', handlePopState);
+
+        return () => {
+            document.removeEventListener('click', handleGlobalClick, true);
+            window.removeEventListener('elora-intercept-studio-exit', handleCustomExit);
+            window.removeEventListener('popstate', handlePopState);
+        };
+    }, [questions, artifactState.activeArtifact, loadedInitialTitle, loadedInitialDescription, showSaveExitModal, isSavingExit]);
+
+    const handleBack = (currentData?: { questions: GeneratedQuestion[]; title: string; description: string }) => {
+        const defaultExitPath = isDemo ? '/teacher/demo/assignments' : '/teacher/assignments';
+        const isBlocked = promptExit(defaultExitPath, currentData);
+        if (!isBlocked) {
+            navigate(defaultExitPath);
         }
     };
 
@@ -851,9 +920,11 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 console.warn('[AssignmentStudioPage] Error clearing draft after save:', clearErr);
             }
 
+            const destination = targetNavigatePathRef.current || (isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');
+            targetNavigatePathRef.current = null;
             toast.success('Assignment saved ✨');
             setShowSaveExitModal(false);
-            navigate(isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');
+            navigate(destination);
         } catch (error: any) {
             console.error("Save & Exit failed:", error);
             if (error instanceof AssignmentConflictError) {
@@ -894,11 +965,14 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
             console.warn('[AssignmentStudioPage] Error clearing local draft on exit without saving:', e);
         }
 
+        const destination = targetNavigatePathRef.current || (isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');
+        targetNavigatePathRef.current = null;
         setShowSaveExitModal(false);
-        navigate(isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');
+        navigate(destination);
     };
 
     const handleCancelExit = () => {
+        targetNavigatePathRef.current = null;
         setShowSaveExitModal(false);
     };
 
@@ -1113,12 +1187,16 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     onArtifactError={handleArtifactError}
                     pendingCopilotProposal={pendingCopilotProposal}
                     onPendingProposalChange={setPendingCopilotProposal}
+                    onDataChange={(data) => {
+                        exitPendingDataRef.current = data;
+                    }}
                 />
 
                 <AssignmentSaveExitModal
                     isOpen={showSaveExitModal}
                     isSaving={isSavingExit}
                     role="teacher"
+                    onClose={handleCancelExit}
                     onSaveAndExit={handleSaveAndExit}
                     onExitWithoutSaving={handleExitWithoutSaving}
                     onDontSave={handleExitWithoutSaving}

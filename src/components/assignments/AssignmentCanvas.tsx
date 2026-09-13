@@ -95,6 +95,7 @@ interface AssignmentCanvasProps {
     onGameClose?: (gameId: string) => void;
     onGameMinimize?: (gameId: string) => void;
     onGameRestore?: (gameId: string) => void;
+    onDataChange?: (data: { questions: GeneratedQuestion[], title: string, description: string }) => void;
 }
 
 export interface GameInstance {
@@ -126,10 +127,15 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     onGameClose,
     onGameMinimize,
     onGameRestore,
+    onDataChange,
 }) => {
     const [title, setTitle] = useState(initialTitle || intent || 'Untitled Assignment');
     const [description, setDescription] = useState(initialDescription || '');
     const [questions, setQuestions] = useState<GeneratedQuestion[]>(initialQuestions);
+
+    useEffect(() => {
+        onDataChange?.({ questions, title, description });
+    }, [questions, title, description, onDataChange]);
 
     useEffect(() => {
         if (initialTitle) {

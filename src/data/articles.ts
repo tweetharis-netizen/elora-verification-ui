@@ -359,8 +359,23 @@ The goal of studying is to build capability in your own brain. AI is useful scaf
 Role-scoping enforces strict data isolation: interactions remain contained within the school's private boundary, student practice sessions are segregated from administrative logs, and sensitive classroom inputs are never used to train public models.`,
       },
     ],
-    sources: [],
-    relatedSlugs: [],
+    sources: [
+      {
+        title: 'Guidance for generative AI in education and research',
+        authors: 'UNESCO',
+        journal: 'UNESCO',
+        year: 2023,
+        url: 'https://policycommons.net/artifacts/6942367/guidance-for-generative-ai-in-education-and-research/7852269/',
+      },
+      {
+        title: 'Artificial Intelligence and the Future of Teaching and Learning',
+        authors: 'U.S. Office of Educational Technology',
+        journal: 'U.S. Office of Educational Technology',
+        year: 2023,
+        url: 'https://tech.ed.gov/ai/',
+      },
+    ],
+    relatedSlugs: ['retiring-the-school-dashboard', 'why-elora-wont-predict-grades', 'retrieval-practice'],
   },
 
   {
@@ -375,7 +390,7 @@ Role-scoping enforces strict data isolation: interactions remain contained withi
     sections: [
       {
         heading: 'Data Rich, Time Poor',
-        body: 'Navigating 4 to 6 different portals weekly forces educators to manage software rather than mentor students. Charts show what happened, but not what to do next.',
+        body: 'Navigating 4 to 6 different portals weekly forces educators to manage software rather than mentor students. Charts show what happened, but not what to do next.\n\nAccording to McKinsey & Company, teachers work around 50 hours per week, spending only 49% of that time directly mentoring students, with 10–13 hours lost to administrative tasks and grading. Furthermore, the OECD TALIS report found that data entry and administrative load are leading causes of educator stress globally.',
       },
       {
         heading: 'From Dashboards to Workflows',
@@ -386,8 +401,23 @@ Role-scoping enforces strict data isolation: interactions remain contained withi
         body: 'Educational technology should be fast and quiet. Eliminating dashboard fatigue restores educator time for classroom connection.',
       },
     ],
-    sources: [],
-    relatedSlugs: [],
+    sources: [
+      {
+        title: 'How Artificial Intelligence Will Impact K–12 Teachers',
+        authors: 'McKinsey & Company',
+        journal: 'McKinsey & Company Insights',
+        year: 2020,
+        url: 'https://www.mckinsey.com/industries/education/our-insights/how-artificial-intelligence-will-impact-k-12-teachers',
+      },
+      {
+        title: 'The Demands of Teaching: Results from TALIS',
+        authors: 'OECD',
+        journal: 'OECD',
+        year: 2024,
+        url: 'https://www.oecd.org/en/publications/2025/10/results-from-talis-2024_28fbde1d/full-report/the-demands-of-teaching_0e941e2f.html',
+      },
+    ],
+    relatedSlugs: ['what-is-role-scoped-ai', 'why-elora-wont-predict-grades', 'spaced-learning'],
   },
 
   {
@@ -425,8 +455,23 @@ Predictive models only answer *"Where might you end up?"*—a static forecast th
 * Preserving summative assessment strictly as the human educator's domain.`,
       },
     ],
-    sources: [],
-    relatedSlugs: [],
+    sources: [
+      {
+        title: 'Visible Learning: A Synthesis of Over 800 Meta-Analyses Relating to Achievement',
+        authors: 'John Hattie',
+        journal: 'Visible Learning',
+        year: 2008,
+        url: 'https://visible-learning.org/hattie-ranking-influences-effect-sizes-learning-achievement/',
+      },
+      {
+        title: 'Inside the Black Box: Raising Standards Through Classroom Assessment',
+        authors: 'Black, P., & Wiliam, D.',
+        journal: 'Phi Delta Kappan',
+        year: 1998,
+        url: 'https://www.rdc.udel.edu/wp-content/uploads/2015/04/InsideBlackBox.pdf',
+      },
+    ],
+    relatedSlugs: ['what-is-role-scoped-ai', 'retiring-the-school-dashboard', 'cognitive-load-theory'],
   },
 ];
 

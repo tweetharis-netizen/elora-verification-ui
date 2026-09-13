@@ -433,26 +433,26 @@ Role-scoping enforces strict data isolation: interactions remain contained withi
       {
         heading: 'The Danger of Algorithmic Ceilings',
         body: `While marketed as early intervention, predictive grading carries severe pedagogical risks:
-* **The Self-Fulfilling Prophecy:** Telling a student they have an 80% likelihood of failing dampens motivation, reducing active study time and reinforcing negative expectations.
-* **Algorithmic Bias:** Historical data often reflects systemic inequities, locking learners into historical patterns rather than recognizing individual trajectory shifts.`,
+- **The Self-Fulfilling Prophecy:** Telling a student they have an 80% likelihood of failing dampens motivation, reducing active study time and reinforcing negative expectations.
+- **Algorithmic Bias:** Historical data often reflects systemic inequities, locking learners into historical patterns rather than recognizing individual trajectory shifts.`,
       },
       {
         heading: 'The Evidence for Formative Guidance',
         body: `Decades of educational research demonstrate that student achievement improves not from score forecasting, but from high-frequency formative feedback.
 
 In [John Hattie’s Visible Learning Synthesis of over 800 Meta-Analyses](https://visible-learning.org/hattie-ranking-influences-effect-sizes-learning-achievement/), feedback achieved an **effect size of d = 0.70**—more than double the standard rate of learning growth. However, Hattie emphasizes that feedback is only effective when it answers three specific questions:
-1. *Where am I going?* (Clear learning goals)
-2. *How am I going?* (Current conceptual understanding)
-3. *Where to next?* (Specific, immediate next steps)
+1. **Where am I going?** (Clear learning goals)
+2. **How am I going?** (Current conceptual understanding)
+3. **Where to next?** (Specific, immediate next steps)
 
-Predictive models only answer *"Where might you end up?"*—a static forecast that provides no actionable roadmap for improvement.`,
+Predictive models only answer **"Where might you end up?"**—a static forecast that provides no actionable roadmap for improvement.`,
       },
       {
         heading: 'A Pedagogical Alternative',
         body: `Modern educational tools must reject predictive score generation in favor of bounded formative feedback:
-* Identifying exact misconceptions at the concept level (e.g., misapplying stoichiometric ratios).
-* Offering step-by-step Socratic hints without generating answers.
-* Preserving summative assessment strictly as the human educator's domain.`,
+- Identifying exact misconceptions at the concept level (e.g., misapplying stoichiometric ratios).
+- Offering step-by-step Socratic hints without generating answers.
+- Preserving summative assessment strictly as the human educator's domain.`,
       },
     ],
     sources: [

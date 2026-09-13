@@ -47,7 +47,6 @@ import { createAssignmentEditProposal } from '../../services/copilotAssignmentPr
 import { generateAssignmentActions } from '../../services/copilotAssignmentActionGenerationService';
 import { resolveNluIntent } from '../../services/copilotNluIntentResolver';
 import { runAssignmentFeedback } from '../../services/copilotAssignmentFeedbackService';
-import { getContextualSuggestions, getAdaptiveSuggestions } from '../../services/copilotContextualSuggestionService';
 import { describeAssignmentActions } from '../../services/assignmentActionDescriptionService';
 import { getActionPreviewTags, computeActionPreviewMetrics } from '../../services/copilotActionPreviewService';
 import { createHistoryEntry, pushHistory, popHistory, canUndo, getLatestHistoryEntry } from '../../services/copilotHistoryService';
@@ -532,32 +531,6 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
             return null;
         }
     }, [questions, title, description, className, assignmentTargetClass, assignmentMode]);
-
-    const adaptiveSuggestionsResult = useMemo(() => {
-        const isStale = Boolean(
-            activeProposal?.assignmentRevisionAtCreation != null &&
-            activeProposal.assignmentRevisionAtCreation !== assignmentRevisionRef.current
-        );
-        return getAdaptiveSuggestions({
-            context: buildAssignmentCopilotContext({
-                title,
-                description,
-                questions,
-                subject: className,
-                level: assignmentTargetClass,
-                assignmentMode: assignmentMode as any,
-            }),
-            activeQuestionPosition: activeQuestionIndex >= 0 ? activeQuestionIndex + 1 : null,
-            assignmentMode,
-            hasPendingProposal: Boolean(activeProposal),
-            isProposalStale: isStale,
-            hasActiveReview: messages.some(m => m.content.includes('Assignment review')),
-            recommendedTargetLabel: quickReview?.highestPriorityIssue?.affectedQuestionLabels?.[0] || undefined,
-            reviewResult: quickReview,
-            conversationMemory: conversationMemoryRef.current,
-            maxChips: 4,
-        });
-    }, [questions, title, description, className, assignmentTargetClass, assignmentMode, activeQuestionIndex, activeProposal, messages, quickReview]);
 
     const handleStopCopilot = () => {
         if (copilotAbortControllerRef.current) {
@@ -2157,37 +2130,6 @@ ${buildStudioCopilotSystemPrompt({
                             </button>
                         </form>
 
-                        {/* Contextual Quick Suggestion Chips (Elora Copilot V2.8 Adaptive Suggestions) */}
-                        <div className="mt-2.5 flex flex-col gap-1">
-                            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Suggested quick actions">
-                                {adaptiveSuggestionsResult.suggestions.map(suggestion => {
-                                    const isPrimary = suggestion.kind === 'primary';
-                                    return (
-                                        <button
-                                            key={suggestion.id || suggestion.label}
-                                            type="button"
-                                            aria-label={suggestion.label}
-                                            onClick={(e) => {
-                                                e.preventDefault();
-                                                submitPromptText(suggestion.actionText || suggestion.label);
-                                            }}
-                                            className={`text-[10px] font-medium px-2.5 py-1 rounded-full transition-colors border cursor-pointer shadow-2xs active:scale-95 ${
-                                                isPrimary
-                                                    ? 'text-indigo-700 dark:text-indigo-300 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 border-indigo-200/80 dark:border-indigo-800/80'
-                                                    : 'text-slate-600 dark:text-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border-slate-200/60 dark:border-slate-700/60'
-                                            }`}
-                                        >
-                                            {suggestion.label}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                            {adaptiveSuggestionsResult.primaryExplanation && (
-                                <p className="text-[10px] text-slate-400 dark:text-slate-500 pl-1 leading-tight tracking-tight">
-                                    {adaptiveSuggestionsResult.primaryExplanation}
-                                </p>
-                            )}
-                        </div>
                     </div>
                 </div>
             )}

@@ -1,19 +1,12 @@
 import { Request, Response, NextFunction } from 'express';
 import { db, UserRole, User } from '../db.js';
-import { db as databaseDb } from '../database.js';
+import { getWithTimeout } from '../database.js';
 import { supabase } from '../supabase.js';
 import { normalizeUserId } from './context.js';
 import type { DeviceContext } from './deviceContext.js';
 import { updateDeviceContext } from '../services/deviceContext.js';
 
 const DB_AUTH_TIMEOUT_MS = 5000; // 5s — fail fast, let auth proceed without canonical DB user
-
-async function dbGetWithTimeout(query: string, ...params: any[]): Promise<any> {
-  return Promise.race([
-    databaseDb.get(query, ...params),
-    new Promise((_, reject) => setTimeout(() => reject(new Error('DB timeout')), DB_AUTH_TIMEOUT_MS))
-  ]);
-}
 export interface AuthRequest extends Request {
     user?: User;
     requestId?: string;
@@ -40,16 +33,21 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
                 if (user && !error) {
                     let dbUser: any = null;
                     try {
-                        dbUser = await dbGetWithTimeout(
+                        dbUser = await getWithTimeout(
                             'SELECT * FROM users WHERE id = ? OR (email IS NOT NULL AND LOWER(email) = LOWER(?))',
+                            DB_AUTH_TIMEOUT_MS,
                             user.id,
                             user.email || ''
                         );
-                    } catch (_) {}
+                    } catch (err: any) {
+                        if (err.message === 'DB timeout' || err.code === '57014' || err.message?.includes('timeout')) {
+                            console.warn('[Auth] Database timeout during JWT user lookup. Proceeding with cryptographically verified identity only.');
+                        }
+                    }
 
                     const canonicalId = dbUser?.id || user.id;
                     const canonicalName = dbUser?.name || user.user_metadata?.name || user.user_metadata?.preferred_name || 'User';
-                    const canonicalRole = dbUser?.role || (user.user_metadata?.role as UserRole) || headerUserRole || 'teacher';
+                    const canonicalRole = dbUser?.role || (user.user_metadata?.role as UserRole) || 'student';
 
                     req.user = {
                         id: canonicalId,
@@ -86,6 +84,9 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
         // 2. Parse authenticated user identity from x-user-id header if supplied by client session
         if (headerUserId && headerUserId.trim().length > 0) {
             const normalizedId = normalizeUserId(headerUserId);
+            if (!normalizedId) {
+                return res.status(401).json({ error: "Authentication required. Invalid user identity." });
+            }
             const isDemo = normalizedId.startsWith('teacher_') || 
                            normalizedId.startsWith('student_') || 
                            normalizedId.startsWith('parent_') || 
@@ -93,19 +94,29 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
 
             let dbUser: any = null;
             try {
-                dbUser = await dbGetWithTimeout(
+                dbUser = await getWithTimeout(
                     'SELECT * FROM users WHERE id = ? OR (email IS NOT NULL AND LOWER(email) = LOWER(?))',
+                    DB_AUTH_TIMEOUT_MS,
                     normalizedId,
                     headerUserEmail || normalizedId
                 );
-            } catch (_) {}
+            } catch (err: any) {
+                if (err.message === 'DB timeout' || err.code === '57014' || err.message?.includes('timeout')) {
+                    // Fail closed for unverified headers
+                    return res.status(503).json({ error: "Service unavailable: unable to verify session due to database timeout." });
+                }
+            }
+            
+            if (!dbUser && !isDemo) {
+                return res.status(401).json({ error: "Authentication required. Invalid session." });
+            }
 
             const effectiveId = dbUser?.id || normalizedId;
             req.user = {
                 id: effectiveId,
                 name: dbUser?.name || (isDemo ? 'Demo User' : 'Authenticated User'),
                 email: dbUser?.email || headerUserEmail || (isDemo ? 'demo@elora.local' : `${effectiveId}@elora.app`),
-                role: dbUser?.role || headerUserRole,
+                role: dbUser?.role || (isDemo ? headerUserRole : 'student'),
                 isDemo,
                 createdAt: dbUser?.created_at || new Date().toISOString(),
                 lastActive: new Date().toISOString(),
@@ -143,7 +154,12 @@ export { updateDeviceContext } from '../services/deviceContext.js';
 
 export const requireRole = (role: UserRole) => {
     return async (req: AuthRequest, res: Response, next: NextFunction) => {
-        // GOD MODE BYPASS: Pure passthrough
+        if (!req.user) {
+            return res.status(401).json({ error: "Authentication required." });
+        }
+        if (req.user.role !== role) {
+            return res.status(403).json({ error: `Forbidden: requires ${role} role.` });
+        }
         return next();
     };
 };

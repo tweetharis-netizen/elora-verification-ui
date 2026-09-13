@@ -176,6 +176,21 @@ export const db = {
 
 export const executeTransaction = withTransaction;
 
+export let getWithTimeout = async (query: string, timeoutMs: number, ...params: any[]): Promise<any> => {
+    if ((global as any).__mockGetWithTimeout) return (global as any).__mockGetWithTimeout(query, timeoutMs, ...params);
+    if (!sql) {
+        return Promise.race([
+            sqliteDb.prepare(query).get(...params),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('DB timeout')), timeoutMs))
+        ]);
+    }
+    return await withTransaction(async () => {
+        const tx = txStorage.getStore() || sql;
+        await tx.unsafe(`SET LOCAL statement_timeout = ${timeoutMs}`);
+        return await sqliteDb.prepare(query).get(...params);
+    });
+};
+
 export const isPostgres = (): boolean => Boolean(sql);
 
 /**

@@ -19,4 +19,4 @@ export const isSupabaseConfigured = (): boolean => {
     );
 };
 
-export const supabase = createClient(supabaseUrl, supabaseKey);
+export let supabase = createClient(supabaseUrl, supabaseKey);

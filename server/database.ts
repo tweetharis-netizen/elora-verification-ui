@@ -54,12 +54,13 @@ const txStorage = new AsyncLocalStorage<any>();
 export const sqliteDb = {
     prepare: (query: string) => {
         const mappedQuery = mapParams(query);
+        const sanitizeParams = (params: any[]) => params.map(p => p === undefined ? null : p);
         return {
             get: (...params: any[]): any => {
                 if (!sql) {
                     if (localSqlite) {
                         try {
-                            const res = localSqlite.prepare(query).get(...params);
+                            const res = localSqlite.prepare(query).get(...sanitizeParams(params));
                             return Promise.resolve(res);
                         } catch (e) {
                             return Promise.reject(e);
@@ -68,13 +69,13 @@ export const sqliteDb = {
                     return Promise.reject(new Error("Database not initialized (missing SUPABASE_URL)"));
                 }
                 const client = txStorage.getStore() || sql;
-                return client.unsafe(mappedQuery, params as any).then((res: any) => res[0]);
+                return client.unsafe(mappedQuery, sanitizeParams(params) as any).then((res: any) => res[0]);
             },
             all: (...params: any[]): any => {
                 if (!sql) {
                     if (localSqlite) {
                         try {
-                            const res = localSqlite.prepare(query).all(...params);
+                            const res = localSqlite.prepare(query).all(...sanitizeParams(params));
                             return Promise.resolve(polyfillResult(res));
                         } catch (e) {
                             return Promise.reject(e);
@@ -83,13 +84,13 @@ export const sqliteDb = {
                     return Promise.reject(new Error("Database not initialized (missing SUPABASE_URL)"));
                 }
                 const client = txStorage.getStore() || sql;
-                return client.unsafe(mappedQuery, params as any).then((res: any) => polyfillResult(res));
+                return client.unsafe(mappedQuery, sanitizeParams(params) as any).then((res: any) => polyfillResult(res));
             },
             run: (...params: any[]): any => {
                 if (!sql) {
                     if (localSqlite) {
                         try {
-                            const result = localSqlite.prepare(query).run(...params);
+                            const result = localSqlite.prepare(query).run(...sanitizeParams(params));
                             return Promise.resolve({
                                 changes: result.changes,
                                 lastInsertRowid: result.lastInsertRowid
@@ -101,7 +102,7 @@ export const sqliteDb = {
                     return Promise.reject(new Error("Database not initialized (missing SUPABASE_URL)"));
                 }
                 const client = txStorage.getStore() || sql;
-                return client.unsafe(mappedQuery, params as any).then((result: any) => ({
+                return client.unsafe(mappedQuery, sanitizeParams(params) as any).then((result: any) => ({
                     changes: typeof result?.count === 'number' ? result.count : (Array.isArray(result) ? result.length : 0),
                     lastInsertRowid: null
                 }));

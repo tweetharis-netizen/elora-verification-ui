@@ -199,7 +199,7 @@ router.post('/', requireAuth, async (req: AuthRequest, res) => {
         
         await db.run(
             `INSERT INTO assignments (id, teacher_id, title, description, rubric, due_date, class_id, questions, reward_xp, reward_badge, status, assignment_mode, artifact_html, revision, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-            id, finalTeacherId, finalTitle, description, rubric, finalDueDate, finalClassId, typeof parsedQuestions === 'string' ? parsedQuestions : JSON.stringify(parsedQuestions || []), finalRewardXp, finalRewardBadge, finalStatus, finalMode, finalArtifact
+            id, finalTeacherId, finalTitle, description ?? null, rubric ?? null, finalDueDate, finalClassId, typeof parsedQuestions === 'string' ? parsedQuestions : JSON.stringify(parsedQuestions || []), finalRewardXp, finalRewardBadge, finalStatus, finalMode, finalArtifact ?? null
         );
 
         console.log('[Assignment Gen] 4. DB Insert successful');

@@ -13,22 +13,22 @@ import {
 
 // ─── Article Detail Page ──────────────────────────────────────────────────────
 
-// Helper to parse markdown links [text](url) safely without dependencies
+// Helper to parse markdown links [text](url) and **bold** safely without dependencies
 function renderFormattedText(text: string) {
-  const parts: (string | React.ReactNode)[] = [];
-  const regex = /\[([^\]]+)\]\(([^)]+)\)/g;
+  const linkParts: (string | React.ReactNode)[] = [];
+  const linkRegex = /\[([^\]]+)\]\(([^)]+)\)/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
 
-  while ((match = regex.exec(text)) !== null) {
+  while ((match = linkRegex.exec(text)) !== null) {
     if (match.index > lastIndex) {
-      parts.push(text.substring(lastIndex, match.index));
+      linkParts.push(text.substring(lastIndex, match.index));
     }
     const [ , linkText, linkUrl ] = match;
     if (linkUrl.startsWith('/')) {
-      parts.push(
+      linkParts.push(
         <Link
-          key={match.index}
+          key={`l-${match.index}`}
           to={linkUrl}
           className="text-elora-100 underline decoration-elora-100/40 underline-offset-4 hover:text-white hover:decoration-white transition-colors"
         >
@@ -36,9 +36,9 @@ function renderFormattedText(text: string) {
         </Link>
       );
     } else {
-      parts.push(
+      linkParts.push(
         <a
-          key={match.index}
+          key={`l-${match.index}`}
           href={linkUrl}
           target="_blank"
           rel="noopener noreferrer"
@@ -48,14 +48,35 @@ function renderFormattedText(text: string) {
         </a>
       );
     }
-    lastIndex = regex.lastIndex;
+    lastIndex = linkRegex.lastIndex;
   }
 
   if (lastIndex < text.length) {
-    parts.push(text.substring(lastIndex));
+    linkParts.push(text.substring(lastIndex));
   }
 
-  return parts.length > 0 ? parts : text;
+  const finalParts: (string | React.ReactNode)[] = [];
+  linkParts.forEach((part, index) => {
+    if (typeof part === 'string') {
+      const boldRegex = /\*\*([^*]+)\*\*/g;
+      let bLastIndex = 0;
+      let bMatch: RegExpExecArray | null;
+      while ((bMatch = boldRegex.exec(part)) !== null) {
+        if (bMatch.index > bLastIndex) {
+          finalParts.push(part.substring(bLastIndex, bMatch.index));
+        }
+        finalParts.push(<strong key={`b-${index}-${bMatch.index}`} className="font-semibold text-white/90">{bMatch[1]}</strong>);
+        bLastIndex = boldRegex.lastIndex;
+      }
+      if (bLastIndex < part.length) {
+        finalParts.push(part.substring(bLastIndex));
+      }
+    } else {
+      finalParts.push(part);
+    }
+  });
+
+  return finalParts.length > 0 ? finalParts : text;
 }
 
 // ─── Research at a Glance ─────────────────────────────────────────────────────

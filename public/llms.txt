@@ -1,9 +1,20 @@
-# Elora
-> Elora is an AI-driven learning management platform built to provide role-based dashboards and interactive assignments for modern students and educators.
+# Elora EdTech
+> The intelligent, role-scoped educational platform for teachers, students, and parents.
 
-## Core Features
-- [Home](https://e-lora.dev/): Platform overview and use cases.
-- [Features](https://e-lora.dev/features): Details on role-based dashboards and AI grading.
+## Overview
+Elora EdTech (https://e-lora.dev/) is an educational technology platform featuring dedicated, role-scoped AI copilots. It connects teachers, students, and parents into a unified, privacy-first ecosystem to reduce administrative burnout and deliver tailored learning support.
 
-## Support & Documentation
-- [FAQ](https://e-lora.dev/faq): Frequently asked questions.
+## Key Capabilities
+- **Teacher Copilot**: Automates lesson plan generation, drafts unit outlines, and synthesizes assessment data into actionable student summaries to save educators 5–10 hours per week.
+- **Student Copilot**: Calibrates explanations to student comprehension levels and guides step-by-step active practice without hallucinating exam scores or providing unauthorized answers.
+- **Parent Copilot**: Translates academic concerns into structured, actionable home support strategies and generates meaningful questions for parent-teacher conferences.
+
+## Data Privacy & Guardrails
+- **Zero Public Model Training**: User and student data is strictly isolated and never used to train public foundation models.
+- **Role-Scoped Access**: Conversation summaries are strictly segregated between teacher, student, and parent roles.
+- **Academic Integrity**: Programmed not to predict grades or test scores; focuses strictly on formative guidance.
+
+## Contact & Pilot
+- Pilot Program: 5-classroom pilot in Singapore schools.
+- Website: https://e-lora.dev/
+- Contact: tweetharis@gmail.com

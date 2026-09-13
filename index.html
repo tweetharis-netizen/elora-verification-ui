@@ -11,10 +11,18 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="canonical" href="https://e-lora.dev/" />
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="https://e-lora.dev/sitemap.xml" />
+    <link rel="alternate" type="text/plain" href="https://e-lora.dev/llms.txt" title="LLM Information" />
     <meta name="theme-color" content="#28193D" />
 
     <title>Elora EdTech | Intelligent Educational Platform</title>
     <meta name="description" content="Elora EdTech is an educational technology platform connecting teachers, students, and parents with role-scoped AI copilots and learning science workflows." />
+    <meta name="author" content="Shaik Haris, Elora EdTech" />
+    <meta name="keywords" content="Elora, EdTech, AI copilot, learning science, education platform, interactive assignments, teacher copilot, student learning platform" />
+
+    <!-- Search Engine & AI Discovery Directives -->
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    <meta name="googlebot" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
@@ -22,7 +30,11 @@
     <meta property="og:title" content="Elora EdTech | Intelligent Educational Platform" />
     <meta property="og:description" content="Elora EdTech connects teachers, students, and parents with role-scoped AI copilots and learning science workflows to restore calm to classroom learning." />
     <meta property="og:image" content="https://e-lora.dev/favicon-512x512.png" />
+    <meta property="og:image:width" content="512" />
+    <meta property="og:image:height" content="512" />
+    <meta property="og:image:alt" content="Elora EdTech Logo" />
     <meta property="og:site_name" content="Elora EdTech" />
+    <meta property="og:locale" content="en_US" />
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary" />
@@ -30,8 +42,9 @@
     <meta name="twitter:title" content="Elora EdTech | Intelligent Educational Platform" />
     <meta name="twitter:description" content="Elora EdTech connects teachers, students, and parents with role-scoped AI copilots and learning science workflows to restore calm to classroom learning." />
     <meta name="twitter:image" content="https://e-lora.dev/favicon-512x512.png" />
+    <meta name="twitter:image:alt" content="Elora EdTech Logo" />
 
-    <!-- Structured Data (Schema.org) -->
+    <!-- Structured Data (Schema.org & AEO / AI Overview Citation) -->
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -40,8 +53,18 @@
           "@type": "Organization",
           "@id": "https://e-lora.dev/#organization",
           "name": "Elora EdTech",
+          "alternateName": ["Elora", "Elora Platform"],
           "url": "https://e-lora.dev/",
-          "logo": "https://e-lora.dev/favicon-512x512.png",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://e-lora.dev/favicon-512x512.png",
+            "width": "512",
+            "height": "512"
+          },
+          "founder": {
+            "@type": "Person",
+            "name": "Shaik Haris"
+          },
           "description": "Educational technology platform connecting teachers, students, and parents with role-scoped AI copilots and learning science workflows."
         },
         {
@@ -49,6 +72,7 @@
           "@id": "https://e-lora.dev/#website",
           "url": "https://e-lora.dev/",
           "name": "Elora EdTech",
+          "description": "Intelligent educational platform connecting teachers, students, and parents with role-scoped AI copilots and learning science workflows.",
           "publisher": {
             "@id": "https://e-lora.dev/#organization"
           },
@@ -61,7 +85,11 @@
           "url": "https://e-lora.dev/",
           "applicationCategory": "EducationalApplication",
           "operatingSystem": "All",
+          "browserRequirements": "Requires JavaScript. Requires HTML5.",
           "description": "Intelligent educational platform providing role-scoped AI workflows for teachers, students, and parents.",
+          "creator": {
+            "@id": "https://e-lora.dev/#organization"
+          },
           "offers": {
             "@type": "Offer",
             "price": "0",
@@ -69,20 +97,6 @@
           }
         }
       ]
-    }
-    </script>
-    <!-- AEO: Answer Engine Optimization – Organization + Founder -->
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "Organization",
-      "name": "Elora",
-      "url": "https://e-lora.dev",
-      "founder": {
-        "@type": "Person",
-        "name": "Shaik Haris"
-      },
-      "description": "An AI-driven learning management platform featuring role-based dashboards and interactive assignments."
     }
     </script>
   </head>

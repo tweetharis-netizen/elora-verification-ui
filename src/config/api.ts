@@ -16,17 +16,7 @@ export const PRODUCTION_BACKEND_URL =
     : 'https://elora-shbe.onrender.com';
 
 export function getApiBaseUrl(): string {
-  // 1. Explicit environment variable override
-  if (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) {
-    const customUrl = import.meta.env.VITE_API_BASE_URL.replace(/\/+$/, '');
-    return customUrl.endsWith('/api') ? customUrl : `${customUrl}/api`;
-  }
-  if (typeof import.meta !== 'undefined' && (import.meta.env as any)?.REACT_APP_API_URL) {
-    const customUrl = (import.meta.env as any).REACT_APP_API_URL.replace(/\/+$/, '');
-    return customUrl.endsWith('/api') ? customUrl : `${customUrl}/api`;
-  }
-
-  // 2. Runtime browser host check
+  // 1. Runtime browser host check — always prefer same-origin `/api` when hosted on known platforms
   if (typeof window !== 'undefined') {
     const hostname = window.location.hostname;
     // Local development server with Vite proxy forwarding `/api` to localhost:4000
@@ -44,6 +34,16 @@ export function getApiBaseUrl(): string {
     ) {
       return '/api';
     }
+  }
+
+  // 2. Explicit environment variable override (for external clients, SSR, or custom hosts)
+  if (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) {
+    const customUrl = import.meta.env.VITE_API_BASE_URL.replace(/\/+$/, '');
+    return customUrl.endsWith('/api') ? customUrl : `${customUrl}/api`;
+  }
+  if (typeof import.meta !== 'undefined' && (import.meta.env as any)?.REACT_APP_API_URL) {
+    const customUrl = (import.meta.env as any).REACT_APP_API_URL.replace(/\/+$/, '');
+    return customUrl.endsWith('/api') ? customUrl : `${customUrl}/api`;
   }
 
   // 3. Multi-domain production client (e.g. e-lora.dev, www.e-lora.dev, Vercel deployments, external clients)

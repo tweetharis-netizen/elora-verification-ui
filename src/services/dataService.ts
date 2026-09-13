@@ -903,7 +903,10 @@ export const createTeacherClass = async (
         });
     } catch (networkErr: any) {
         console.error('[createTeacherClass] Network error contacting API:', networkErr);
-        throw new Error(networkErr?.message || 'Unable to reach classroom server. Please check your connection.');
+        const errMsg = networkErr?.message && networkErr.message !== 'Failed to fetch'
+            ? networkErr.message
+            : 'Unable to reach classroom server. Please check your network connection.';
+        throw new Error(errMsg);
     }
     if (!response.ok) {
         const data = await response.json().catch(() => ({}));

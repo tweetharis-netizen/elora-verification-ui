@@ -500,7 +500,8 @@ interface TeacherDashboardProps {
 
 export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) {
     const navigate = useNavigate();
-    const { hash } = useLocation();
+    const location = useLocation();
+    const { hash, state } = location;
     const { isVerified, logout, currentUser, login } = useAuth();
     const { isGateOpen, closeGate, gateActionName, withGate } = useAuthGate();
     const routeIsDemo = useDemoMode();
@@ -573,6 +574,15 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [createTargetClass, setCreateTargetClass] = useState('');
     const [createObjective, setCreateObjective] = useState('');
+
+    useEffect(() => {
+        if ((state as any)?.openCreateModal) {
+            setIsCreateModalOpen(true);
+            window.history.replaceState({}, document.title);
+            navigate(location.pathname + location.search + location.hash, { replace: true, state: {} });
+        }
+    }, [state, navigate, location.pathname, location.search, location.hash]);
+
     
     // New Gamification Wizard State
     const [createStep, setCreateStep] = useState(1);

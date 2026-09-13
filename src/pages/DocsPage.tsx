@@ -493,8 +493,8 @@ export default function DocsPage() {
   };
 
   const handleCreateNew = () => {
-    const studioPath = isDemo ? '/teacher/demo/assignments/studio' : '/teacher/assignments/studio';
-    navigate(studioPath);
+    const assignmentsPath = isDemo ? '/teacher/demo/assignments' : '/teacher/assignments';
+    navigate(assignmentsPath, { state: { openCreateModal: true } });
   };
 
   // ── Duplicate Action ────────────────────────────────────────────────────────

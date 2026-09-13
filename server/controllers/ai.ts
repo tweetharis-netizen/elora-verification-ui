@@ -1655,6 +1655,10 @@ Return ONLY a valid JSON object with the following keys:
     }
 
     if (useCase === 'assignment_studio' || req.body?.useCase === 'assignment_studio') {
+      if (req.destroyed || res.destroyed || (req as any).closed) {
+        console.log('[AI Assignment Studio] Request was cancelled by client before persistence; skipping DB insert.');
+        return;
+      }
       try {
         const { sqliteDb } = await import('../database.js');
         const { isValidUuid, normalizeUserId } = await import('../middleware/context.js');

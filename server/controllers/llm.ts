@@ -674,6 +674,10 @@ Call this function whenever the user completes a task, updates their score, or f
     const finalCachedText = generatedResponseText || result.content;
     let savedAssignmentRecord: any = null;
     if (isStudioRequest || finalUseCase === 'assignment_studio') {
+      if (req.destroyed || res.destroyed || (req as any).closed) {
+        console.log('[AI Assignment Studio] Request was cancelled by client before persistence; skipping DB insert.');
+        return;
+      }
       try {
         const { extractArtifact, extractQuestions } = await import('../../src/lib/llm/studioStreamParser.js');
         const { sanitizeAndParseJson } = await import('../llm/jsonSanitizer.js');

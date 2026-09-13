@@ -128,112 +128,101 @@ const ArticleDetailPage = () => {
 
     if (!article) return;
 
-    // SEO: per-article metadata
-    document.title = `${article.title} | Elora EdTech Articles`;
+    // 1. Update document title
+    const originalTitle = document.title;
+    document.title = `${article.title} | Elora EdTech`;
 
-    const setMeta = (name: string, content: string, property = false) => {
-      const selector = property ? `meta[property="${name}"]` : `meta[name="${name}"]`;
-      let el = document.querySelector<HTMLMetaElement>(selector);
-      if (!el) {
-        el = document.createElement('meta');
-        property ? el.setAttribute('property', name) : el.setAttribute('name', name);
-        document.head.appendChild(el);
-      }
-      el.setAttribute('content', content);
-    };
-
-    setMeta('description', article.description);
-    setMeta('og:title', `${article.title} | Elora EdTech Articles`, true);
-    setMeta('og:description', article.description, true);
-    setMeta('og:url', `https://e-lora.dev/articles/${article.slug}`, true);
-    setMeta('og:type', 'article', true);
-    setMeta('article:published_time', article.date, true);
-
-    // Canonical link
-    let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-    const originalCanonical = canonical ? canonical.getAttribute('href') : 'https://e-lora.dev/';
-    if (!canonical) {
-      canonical = document.createElement('link');
-      canonical.setAttribute('rel', 'canonical');
-      document.head.appendChild(canonical);
-    }
-    canonical.setAttribute('href', `https://e-lora.dev/articles/${article.slug}`);
-
-    // Structured Data (Schema.org Article & BreadcrumbList)
-    const scriptId = 'article-structured-data';
-    let scriptEl = document.getElementById(scriptId) as HTMLScriptElement | null;
-    if (!scriptEl) {
-      scriptEl = document.createElement('script');
-      scriptEl.id = scriptId;
-      scriptEl.type = 'application/ld+json';
-      document.head.appendChild(scriptEl);
+    // 2. Update meta description
+    let metaDesc = document.querySelector('meta[name="description"]');
+    const originalDesc = metaDesc ? metaDesc.getAttribute('content') : '';
+    if (metaDesc) {
+      metaDesc.setAttribute('content', article.description);
+    } else {
+      metaDesc = document.createElement('meta');
+      metaDesc.setAttribute('name', 'description');
+      metaDesc.setAttribute('content', article.description);
+      document.head.appendChild(metaDesc);
     }
 
-    const structuredData = {
-      '@context': 'https://schema.org',
-      '@graph': [
+    // 3. Format sources into Schema citation URLs if present
+    const citations = Array.isArray(article.sources)
+      ? article.sources.map((s: any) => (typeof s === 'string' ? s : s.url || s.title))
+      : [];
+
+    // 4. Construct unified JSON-LD schema (Article + Breadcrumbs)
+    const schemaData = {
+      "@context": "https://schema.org",
+      "@graph": [
         {
-          '@type': 'Article',
-          '@id': `https://e-lora.dev/articles/${article.slug}#article`,
-          isPartOf: {
-            '@type': 'WebPage',
-            '@id': `https://e-lora.dev/articles/${article.slug}`,
+          "@type": "Article",
+          "@id": `https://e-lora.dev/articles/${article.slug}#article`,
+          "headline": article.title,
+          "description": article.description,
+          "datePublished": article.date || "2026-09-13",
+          "dateModified": article.date || "2026-09-13",
+          "author": {
+            "@type": "Person",
+            "name": "Shaik Haris"
           },
-          headline: article.title,
-          description: article.description,
-          inLanguage: 'en',
-          mainEntityOfPage: `https://e-lora.dev/articles/${article.slug}`,
-          datePublished: article.date,
-          dateModified: article.date,
-          author: {
-            '@type': 'Organization',
-            name: article.author,
+          "publisher": {
+            "@type": "Organization",
+            "name": "Elora EdTech",
+            "url": "https://e-lora.dev/",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://e-lora.dev/favicon-512x512.png"
+            }
           },
-          publisher: {
-            '@type': 'Organization',
-            name: 'Elora EdTech',
-            url: 'https://e-lora.dev',
-            logo: {
-              '@type': 'ImageObject',
-              url: 'https://e-lora.dev/favicon-512x512.png',
-            },
+          "mainEntityOfPage": {
+            "@type": "WebPage",
+            "@id": `https://e-lora.dev/articles/${article.slug}`
           },
+          ...(citations.length > 0 && { "citation": citations })
         },
         {
-          '@type': 'BreadcrumbList',
-          '@id': `https://e-lora.dev/articles/${article.slug}#breadcrumb`,
-          itemListElement: [
+          "@type": "BreadcrumbList",
+          "@id": `https://e-lora.dev/articles/${article.slug}#breadcrumb`,
+          "itemListElement": [
             {
-              '@type': 'ListItem',
-              position: 1,
-              name: 'Home',
-              item: 'https://e-lora.dev/',
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://e-lora.dev/"
             },
             {
-              '@type': 'ListItem',
-              position: 2,
-              name: 'Articles',
-              item: 'https://e-lora.dev/articles',
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Articles",
+              "item": "https://e-lora.dev/#articles"
             },
             {
-              '@type': 'ListItem',
-              position: 3,
-              name: article.title,
-              item: `https://e-lora.dev/articles/${article.slug}`,
-            },
-          ],
-        },
-      ],
+              "@type": "ListItem",
+              "position": 3,
+              "name": article.title,
+              "item": `https://e-lora.dev/articles/${article.slug}`
+            }
+          ]
+        }
+      ]
     };
 
-    scriptEl.textContent = JSON.stringify(structuredData);
+    // 5. Inject or update the script tag in document.head
+    let scriptTag = document.getElementById('dynamic-article-schema') as HTMLScriptElement;
+    if (!scriptTag) {
+      scriptTag = document.createElement('script');
+      scriptTag.id = 'dynamic-article-schema';
+      scriptTag.type = 'application/ld+json';
+      document.head.appendChild(scriptTag);
+    }
+    scriptTag.textContent = JSON.stringify(schemaData);
 
+    // Cleanup when navigating away or unmounting
     return () => {
-      document.title = 'Elora EdTech | Intelligent Educational Platform';
-      if (canonical && originalCanonical) {
-        canonical.setAttribute('href', originalCanonical);
+      document.title = originalTitle;
+      if (metaDesc && originalDesc) {
+        metaDesc.setAttribute('content', originalDesc);
       }
-      const existingScript = document.getElementById(scriptId);
+      const existingScript = document.getElementById('dynamic-article-schema');
       if (existingScript) {
         existingScript.remove();
       }

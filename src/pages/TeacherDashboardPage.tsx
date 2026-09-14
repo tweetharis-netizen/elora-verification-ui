@@ -2819,6 +2819,12 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                                     : classroomMockBundle.assignments
                                                             }
                                                             practices={classroomMockBundle.practices}
+                                                            onEditAssignment={(id, topic) => {
+                                                                navigate(`/teacher/assignments/studio?assignmentId=${encodeURIComponent(id)}&topic=${encodeURIComponent(topic || '')}`);
+                                                            }}
+                                                            onDeleteAssignment={(id, title) => {
+                                                                handleDeleteAssignment(id, title);
+                                                            }}
                                                         />
                                                     )}
 

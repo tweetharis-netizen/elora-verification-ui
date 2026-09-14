@@ -1,6 +1,6 @@
 import React, { useState, KeyboardEvent } from 'react';
 import toast from 'react-hot-toast';
-import { Settings, Plus, User, ClipboardList, Paperclip, Link2, Sparkles, MessageSquare, ChevronDown, ChevronUp, AlertCircle, Video, MoreHorizontal, CheckCircle2, Clock, ArrowRight } from 'lucide-react';
+import { Settings, Plus, User, ClipboardList, Paperclip, Link2, Sparkles, MessageSquare, ChevronDown, ChevronUp, AlertCircle, Video, MoreHorizontal, CheckCircle2, Clock, ArrowRight, Pencil, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import {
     CLASS_THEME_COLORS,
@@ -530,14 +530,25 @@ export function AssignmentsPracticeTab({
     practices = [],
     items,
     role = 'student',
+    onEditAssignment,
+    onDeleteAssignment,
 }: {
     assignments?: any[];
     practices?: any[];
     items?: any[];
     role?: 'student' | 'teacher';
+    onEditAssignment?: (id: string, topic?: string) => void;
+    onDeleteAssignment?: (id: string, title?: string) => void;
 }) {
     const navigate = useNavigate();
     const [remindingStatus, setRemindingStatus] = useState<Record<string, 'idle' | 'loading' | 'success'>>({});
+    const [openMenuId, setOpenMenuId] = React.useState<string | null>(null);
+
+    React.useEffect(() => {
+        const handleOutsideClick = () => setOpenMenuId(null);
+        if (openMenuId) document.addEventListener('click', handleOutsideClick);
+        return () => document.removeEventListener('click', handleOutsideClick);
+    }, [openMenuId]);
 
     const handleRemind = async (assignmentId: string) => {
         setRemindingStatus(prev => ({ ...prev, [assignmentId]: 'loading' }));
@@ -614,11 +625,9 @@ export function AssignmentsPracticeTab({
                                         onClick={() => {
                                             if (role === 'student') {
                                                 navigate(`/student/play/practice-general?assignmentId=${item.id}`);
-                                            } else if (role === 'teacher') {
-                                                navigate(`/teacher/assignments/studio?assignmentId=${encodeURIComponent(item.id)}&topic=${encodeURIComponent(item.topic || item.title)}`);
                                             }
                                         }}
-                                        className="bg-white border border-gray-200 rounded-lg p-5 shadow-sm hover:shadow-md transition-shadow group cursor-pointer"
+                                        className={`bg-white border border-gray-200 rounded-lg p-5 shadow-sm transition-shadow group ${role === 'student' ? 'cursor-pointer hover:shadow-md' : ''}`}
                                     >
                                         <div className="flex items-start justify-between gap-3">
                                             <div className="min-w-0">
@@ -629,30 +638,69 @@ export function AssignmentsPracticeTab({
                                             <div className="flex flex-col items-end gap-2 shrink-0" onClick={(e) => { if (role === 'teacher') e.stopPropagation(); }}>
                                                 <StatusPill status={status} />
                                                 {role === 'teacher' && (
-                                                    <button 
-                                                        onClick={() => handleRemind(item.id)}
-                                                        disabled={remindingStatus[item.id] === 'loading' || remindingStatus[item.id] === 'success'}
-                                                        className={`text-xs font-semibold px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 border ${
-                                                            remindingStatus[item.id] === 'success'
-                                                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                                                : 'bg-teal-50 text-teal-700 border-teal-200 hover:bg-teal-100 disabled:opacity-50'
-                                                        }`}
-                                                    >
-                                                        {remindingStatus[item.id] === 'loading' ? (
-                                                            <>
-                                                                <div className="w-3.5 h-3.5 border-2 border-teal-600 border-t-transparent rounded-full animate-spin shrink-0" />
-                                                                Sending...
-                                                            </>
-                                                        ) : remindingStatus[item.id] === 'success' ? (
-                                                            <>
-                                                                ✨ Reminded
-                                                            </>
-                                                        ) : (
-                                                            <>
-                                                                🔔 Remind
-                                                            </>
+                                                    <div className="flex items-center gap-2 mt-1">
+                                                        <button 
+                                                            onClick={() => handleRemind(item.id)}
+                                                            disabled={remindingStatus[item.id] === 'loading' || remindingStatus[item.id] === 'success'}
+                                                            className={`text-xs font-semibold px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 border ${
+                                                                remindingStatus[item.id] === 'success'
+                                                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                                    : 'bg-teal-50 text-teal-700 border-teal-200 hover:bg-teal-100 disabled:opacity-50'
+                                                            }`}
+                                                        >
+                                                            {remindingStatus[item.id] === 'loading' ? (
+                                                                <>
+                                                                    <div className="w-3.5 h-3.5 border-2 border-teal-600 border-t-transparent rounded-full animate-spin shrink-0" />
+                                                                    Sending...
+                                                                </>
+                                                            ) : remindingStatus[item.id] === 'success' ? (
+                                                                <>
+                                                                    ✨ Reminded
+                                                                </>
+                                                            ) : (
+                                                                <>
+                                                                    🔔 Remind
+                                                                </>
+                                                            )}
+                                                        </button>
+                                                        {onEditAssignment && (
+                                                            <button
+                                                                onClick={() => onEditAssignment(item.id, item.topic || item.title)}
+                                                                className="p-1.5 text-gray-400 hover:text-teal-600 hover:bg-teal-50 rounded-lg transition-colors border border-transparent hover:border-teal-200"
+                                                                title="Edit Assignment"
+                                                            >
+                                                                <Pencil size={16} />
+                                                            </button>
                                                         )}
-                                                    </button>
+                                                        {onDeleteAssignment && (
+                                                            <div className="relative">
+                                                                <button
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        setOpenMenuId(openMenuId === item.id ? null : item.id);
+                                                                    }}
+                                                                    className={`p-1.5 rounded-lg transition-colors border ${openMenuId === item.id ? 'bg-gray-100 text-gray-700 border-gray-200' : 'text-gray-400 hover:text-gray-600 hover:bg-gray-50 border-transparent hover:border-gray-200'}`}
+                                                                >
+                                                                    <MoreHorizontal size={16} />
+                                                                </button>
+                                                                {openMenuId === item.id && (
+                                                                    <div className="absolute right-0 mt-1 w-32 bg-white border border-gray-200 rounded-xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] z-10 py-1 overflow-hidden animate-in fade-in zoom-in-95">
+                                                                        <button
+                                                                            onClick={(e) => {
+                                                                                e.stopPropagation();
+                                                                                setOpenMenuId(null);
+                                                                                onDeleteAssignment(item.id, item.title);
+                                                                            }}
+                                                                            className="w-full text-left px-3 py-2 text-sm text-rose-600 hover:bg-rose-50 flex items-center gap-2 font-medium transition-colors"
+                                                                        >
+                                                                            <Trash2 size={14} />
+                                                                            Delete
+                                                                        </button>
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        )}
+                                                    </div>
                                                 )}
                                             </div>
                                         </div>

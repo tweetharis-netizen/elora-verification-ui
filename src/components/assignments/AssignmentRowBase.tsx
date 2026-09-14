@@ -114,7 +114,7 @@ export function AssignmentRowBase({
     } else if (role === 'teacher') {
         if (status === 'completed') primaryActionLabel = "Review Results";
         else if (status === 'overdue' || status === 'due_soon') primaryActionLabel = "Remind Students";
-        else primaryActionLabel = "Edit Details";
+        else primaryActionLabel = "View details";
     } else if (role === 'parent') {
         if (status === 'completed') primaryActionLabel = "View Results";
         else primaryActionLabel = "Message Teacher";

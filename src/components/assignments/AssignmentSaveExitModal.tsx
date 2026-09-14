@@ -132,3 +132,4 @@ export const AssignmentSaveExitModal: React.FC<AssignmentSaveExitModalProps> = (
   );
 };
 
+export { AssignmentGenerationExitModal, type AssignmentGenerationExitModalProps } from './AssignmentGenerationExitModal';

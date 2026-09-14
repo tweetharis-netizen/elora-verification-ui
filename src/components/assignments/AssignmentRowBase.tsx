@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronRight, FileText, AlertCircle, Clock, CheckCircle2 } from 'lucide-react';
+import { ChevronRight, FileText, AlertCircle, Clock, CheckCircle2, Pencil, Trash2 } from 'lucide-react';
 
 export type AssignmentRowRole = 'teacher' | 'student' | 'parent';
 
@@ -22,6 +22,8 @@ interface AssignmentRowBaseProps {
     };
     progressPercent: number;
     onClick: () => void;
+    onEdit?: () => void;
+    onDelete?: () => void;
     missionType?: string;
     difficulty?: string;
     rewardXp?: number;
@@ -41,6 +43,8 @@ export function AssignmentRowBase({
     metrics,
     progressPercent,
     onClick,
+    onEdit,
+    onDelete,
     missionType,
     difficulty,
     rewardXp,
@@ -226,6 +230,40 @@ export function AssignmentRowBase({
                             {remindSuccess ? 'Sent!' : primaryActionLabel}
                             {remindSuccess ? <CheckCircle2 size={16} className="text-emerald-500" /> : <ChevronRight size={16} className={status === 'completed' ? 'text-slate-400' : 'text-white/80'} />}
                         </button>
+
+                        {/* Teacher Direct Actions */}
+                        {role === 'teacher' && (onEdit || onDelete) && (
+                            <div className="flex items-center gap-1.5 shrink-0">
+                                {onEdit && (
+                                    <button
+                                        type="button"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            onEdit();
+                                        }}
+                                        title="Edit assignment"
+                                        aria-label="Edit assignment"
+                                        className="p-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-600 hover:text-teal-700 hover:border-teal-300 dark:text-slate-300 dark:hover:text-teal-300 transition-all shadow-xs active:scale-95 cursor-pointer"
+                                    >
+                                        <Pencil size={15} />
+                                    </button>
+                                )}
+                                {onDelete && (
+                                    <button
+                                        type="button"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            onDelete();
+                                        }}
+                                        title="Delete assignment"
+                                        aria-label="Delete assignment"
+                                        className="p-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-400 hover:text-rose-600 hover:border-rose-300 dark:text-slate-400 dark:hover:text-rose-400 transition-all shadow-xs active:scale-95 cursor-pointer"
+                                    >
+                                        <Trash2 size={15} />
+                                    </button>
+                                )}
+                            </div>
+                        )}
                     </div>
                 </div>
 

@@ -36,7 +36,10 @@ import {
     UploadCloud,
     ArrowRight,
     ArrowLeft,
+    Pencil,
+    Trash2,
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import type { AssignmentMode } from '../lib/llm/types';
 import { useAuth } from '../auth/AuthContext';
@@ -690,6 +693,89 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     const [assignmentResults, setAssignmentResults] = useState<dataService.TeacherAssignmentResults | null>(null);
     const [loadingResults, setLoadingResults] = useState(false);
     const [availablePacks, setAvailablePacks] = useState<Partial<dataService.GamePack>[]>([]);
+    const [deleteConfirmAssignment, setDeleteConfirmAssignment] = useState<{ id: string; title: string } | null>(null);
+    const [isDeletingAssignment, setIsDeletingAssignment] = useState(false);
+
+    const handleDeleteAssignment = (id: string, title?: string) => {
+        setDeleteConfirmAssignment({ id, title: title || 'this assignment' });
+    };
+
+    const handleConfirmDeleteAssignment = async () => {
+        if (!deleteConfirmAssignment || isDeletingAssignment) return;
+        setIsDeletingAssignment(true);
+        const { id, title } = deleteConfirmAssignment;
+        try {
+            await dataService.deleteAssignment(id);
+            toast.success(`Deleted "${title}"`);
+            setUpcomingAssignments(prev => prev.filter(a => a.id !== id));
+            setAssignments(prev => prev.filter(a => a.id !== id));
+            setReviewItems(prev => prev.filter(a => a.id !== id));
+            if (selectedAssignmentId === id) {
+                setSelectedAssignmentId(null);
+                setAssignmentResults(null);
+            }
+            setDeleteConfirmAssignment(null);
+        } catch (err: any) {
+            console.error('Failed to delete assignment:', err);
+            toast.error(err?.message || 'Failed to delete assignment');
+        } finally {
+            setIsDeletingAssignment(false);
+        }
+    };
+
+    const deleteConfirmModal = deleteConfirmAssignment ? (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+            <div
+                onClick={() => !isDeletingAssignment && setDeleteConfirmAssignment(null)}
+                className="absolute inset-0 bg-[#28193D]/40 backdrop-blur-md"
+            />
+            <div className="relative w-full max-w-md overflow-hidden bg-white rounded-2xl shadow-[0_32px_64px_-16px_rgba(40,25,61,0.25)] border border-[#EAE7DD] z-10 animate-in fade-in zoom-in-95">
+                <div className="h-2 w-full bg-rose-500" />
+                <div className="absolute top-6 right-4 z-10">
+                    <button
+                        type="button"
+                        disabled={isDeletingAssignment}
+                        onClick={() => setDeleteConfirmAssignment(null)}
+                        className="p-2 bg-slate-50 hover:bg-slate-100 rounded-full text-slate-400 hover:text-slate-600 transition-all disabled:opacity-50 cursor-pointer"
+                    >
+                        <X size={20} />
+                    </button>
+                </div>
+                <div className="p-8 pb-10">
+                    <div className="flex flex-col items-center text-center">
+                        <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-6 shadow-sm border border-rose-100 bg-rose-50">
+                            <Trash2 size={32} className="text-rose-600" />
+                        </div>
+                        <h2 className="text-2xl font-bold text-slate-800 mb-3 tracking-tight">
+                            Delete Assignment
+                        </h2>
+                        <p className="text-slate-500 font-medium mb-8 leading-relaxed max-w-[320px] text-sm">
+                            Are you sure you want to permanently delete <span className="font-semibold text-slate-800">"{deleteConfirmAssignment.title}"</span>? This action cannot be undone.
+                        </p>
+                        <div className="flex flex-col gap-3 w-full">
+                            <button
+                                type="button"
+                                disabled={isDeletingAssignment}
+                                onClick={handleConfirmDeleteAssignment}
+                                className="w-full py-3.5 px-4 rounded-xl text-white font-bold text-[15px] bg-rose-600 hover:bg-rose-700 shadow-sm transition-all hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
+                            >
+                                {isDeletingAssignment && <RefreshCw className="w-4 h-4 animate-spin" />}
+                                <span>{isDeletingAssignment ? 'Deleting...' : 'Delete Permanently'}</span>
+                            </button>
+                            <button
+                                type="button"
+                                disabled={isDeletingAssignment}
+                                onClick={() => setDeleteConfirmAssignment(null)}
+                                className="w-full py-3.5 px-4 rounded-xl text-slate-600 font-bold text-[15px] hover:bg-slate-50 border border-slate-200 transition-all disabled:opacity-50 cursor-pointer"
+                            >
+                                Cancel
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    ) : null;
 
     useEffect(() => {
         setMyClasses(rosterTeacherClasses);
@@ -1629,7 +1715,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                     setSelectedAssignmentId(null);
                                     setAssignmentResults(null);
                                 }}
-                                className="flex items-center gap-1.5 px-3 py-2 hover:bg-slate-100 rounded-lg transition-colors text-slate-500 hover:text-slate-700 text-sm font-medium"
+                                className="flex items-center gap-1.5 px-3 py-2 hover:bg-slate-100 rounded-lg transition-colors text-slate-500 hover:text-slate-700 text-sm font-medium cursor-pointer"
                             >
                                 <PanelLeftClose size={18} className="rotate-180" />
                                 Back to dashboard
@@ -1638,6 +1724,27 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                             <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
                                 Assignment Results
                             </h1>
+                        </div>
+                        <div className="flex items-center gap-2.5">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    const topicParam = assignmentResults?.assignment?.title ? `&topic=${encodeURIComponent(assignmentResults.assignment.title)}` : '';
+                                    navigate(`/teacher/assignments/studio?assignmentId=${encodeURIComponent(selectedAssignmentId)}${topicParam}`);
+                                }}
+                                className="flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-700 dark:text-slate-200 hover:text-teal-700 hover:border-teal-300 font-medium text-sm transition-all shadow-xs cursor-pointer"
+                            >
+                                <Pencil size={15} />
+                                Edit Assignment
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleDeleteAssignment(selectedAssignmentId, assignmentResults?.assignment?.title)}
+                                className="flex items-center gap-2 px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50/50 text-rose-600 hover:bg-rose-100/70 hover:border-rose-300 font-medium text-sm transition-all shadow-xs cursor-pointer"
+                            >
+                                <Trash2 size={15} />
+                                Delete
+                            </button>
                         </div>
                     </header>
 
@@ -1700,6 +1807,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                         )}
                     </div>
                 </main>
+                {deleteConfirmModal}
             </div>
         );
     }
@@ -1988,17 +2096,20 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
                                         <div className="shrink-0 flex items-center gap-3 flex-nowrap md:self-end">
                                             <button
-                                                onClick={() => setShowPracticeGeneratorDrawer(true)}
-                                                className="px-4 py-2 bg-teal-500 text-white border border-teal-400 rounded-xl font-semibold text-sm shadow-md hover:bg-teal-600 hover:shadow-lg hover:scale-[1.02] active:scale-95 transition-all inline-flex items-center gap-2"
+                                                onClick={() => setIsCreateModalOpen(true)}
+                                                className="px-4 py-2 bg-teal-500 text-white border border-teal-400 rounded-xl font-semibold text-sm shadow-md hover:bg-teal-600 hover:shadow-lg hover:scale-[1.02] active:scale-95 transition-all inline-flex items-center gap-2 cursor-pointer"
                                             >
-                                                <Sparkles size={16} />
-                                                Generate Practice
+                                                <Plus size={16} />
+                                                Create Assignment
                                             </button>
                                             <button
-                                                onClick={() => document.getElementById('classes-section')?.scrollIntoView({ behavior: 'smooth' })}
-                                                className="px-4 py-2 bg-white/10 text-white border border-white/20 rounded-xl font-semibold text-sm hover:bg-white/20 active:scale-95 transition-all backdrop-blur-md inline-flex items-center gap-2"
+                                                onClick={() => {
+                                                    navigate(isDemo ? '/teacher/demo/classes' : '/teacher/classes');
+                                                    setActiveTab('classes');
+                                                }}
+                                                className="px-4 py-2 bg-white/10 text-white border border-white/20 rounded-xl font-semibold text-sm hover:bg-white/20 active:scale-95 transition-all backdrop-blur-md inline-flex items-center gap-2 cursor-pointer"
                                             >
-                                                <Users size={16} />
+                                                <BookOpen size={16} />
                                                 Manage Classes
                                             </button>
                                         </div>
@@ -2472,6 +2583,12 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                                     }}
                                                                     progressPercent={submissionPercent}
                                                                     onClick={handleViewDetails}
+                                                                    onEdit={item.type === 'assignment' ? () => {
+                                                                        navigate(`/teacher/assignments/studio?assignmentId=${encodeURIComponent(item.id)}&topic=${encodeURIComponent(item.topic || item.title)}`);
+                                                                    } : undefined}
+                                                                    onDelete={item.type === 'assignment' ? () => {
+                                                                        handleDeleteAssignment(item.id, item.title);
+                                                                    } : undefined}
                                                                     missionType={item.type === 'mission' ? item.title : undefined}
                                                                     difficulty={item.difficulty}
                                                                     rewardXp={item.rewardXp}
@@ -3485,6 +3602,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 </div>
             )}
             
+            {deleteConfirmModal}
             <SSEAlertBanner />
         </div>
     );

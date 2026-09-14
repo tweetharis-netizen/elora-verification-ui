@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { randomUUID } from 'crypto';
 import { db, withTransaction } from '../database.js';
+import { db as memoryDb } from '../db.js';
 import { isValidUuid } from '../middleware/context.js';
 import { requireAuth, requireRole, type AuthRequest } from '../middleware/auth.js';
 import { getTeacherDashboardAnalytics } from '../controllers/assignments.js';
@@ -111,6 +112,76 @@ router.get('/', async (req, res) => {
     } catch (error: any) {
         console.error('[DB] Error fetching assignments:', error);
         res.status(500).json({ success: false, error: 'Internal server error fetching assignments' });
+    }
+});
+
+// GET /:id/results - Fetch assignment results for teacher
+router.get('/:id/results', requireAuth, async (req: AuthRequest, res) => {
+    try {
+        const { id } = req.params;
+        const authenticatedUserId = req.user?.id;
+        if (!authenticatedUserId) {
+            return res.status(401).json({ success: false, error: 'Authentication required' });
+        }
+
+        let assignment: any = await db.get(`SELECT a.*, c.name as class_name FROM assignments a LEFT JOIN classes c ON a.class_id = c.id WHERE a.id = ?`, id);
+        if (!assignment) {
+            const memAssignment = (memoryDb as any).assignments?.find((a: any) => a.id === id);
+            if (!memAssignment) {
+                return res.status(404).json({ success: false, error: 'Assignment not found' });
+            }
+            const memClass = (memoryDb as any).classes?.find((c: any) => c.id === memAssignment.classroomId);
+            assignment = {
+                id: memAssignment.id,
+                title: memAssignment.title,
+                class_name: memClass?.name || 'Unknown Class',
+                due_date: memAssignment.dueDate,
+                teacher_id: memAssignment.teacherId
+            };
+        }
+
+        if (assignment.teacher_id && authenticatedUserId && assignment.teacher_id !== authenticatedUserId) {
+            return res.status(403).json({
+                success: false,
+                error: 'FORBIDDEN',
+                message: "Forbidden: You do not have permission to view another teacher's assignment results."
+            });
+        }
+
+        let submissions: any[] = [];
+        try {
+            submissions = await db.all(`
+                SELECT s.*, u.name as student_name 
+                FROM submissions s 
+                LEFT JOIN users u ON s.student_id = u.id 
+                WHERE s.assignment_id = ?
+            `, id);
+        } catch {
+            submissions = [];
+        }
+
+        const studentScores = (submissions || []).map((sub: any) => ({
+            studentId: sub.student_id,
+            studentName: sub.student_name || 'Student',
+            status: sub.status || 'submitted',
+            score: sub.score ?? null,
+            updatedAt: sub.updated_at || sub.created_at || new Date().toISOString()
+        }));
+
+        res.status(200).json({
+            success: true,
+            assignment: {
+                id: assignment.id,
+                title: assignment.title,
+                className: assignment.class_name || 'Class',
+                dueDate: assignment.due_date || assignment.dueDate || new Date().toISOString()
+            },
+            studentScores,
+            weakTopics: []
+        });
+    } catch (error: any) {
+        console.error('[DB] Error fetching assignment results:', error);
+        res.status(500).json({ success: false, error: 'Internal server error fetching assignment results' });
     }
 });
 
@@ -281,7 +352,22 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
         const finalRewardXp = reward_xp ?? rewardXp ?? (reward && typeof reward.xp === 'number' ? reward.xp : null);
         const finalRewardBadge = reward_badge ?? rewardBadge ?? (reward && typeof reward.badge === 'string' ? reward.badge : null);
 
-        // 1. Enforce expectedRevision requirement (No public force bypass allowed)
+        // 1. Pre-check assignment existence & teacher authorization
+        const existing = await db.get(`SELECT id, revision, updated_at, created_at, teacher_id, title FROM assignments WHERE id = ?`, id);
+        if (!existing) {
+            return res.status(404).json({ success: false, error: 'Assignment not found' });
+        }
+
+        const existingTeacherId = existing.teacher_id;
+        if (existingTeacherId && existingTeacherId !== finalTeacherId) {
+            return res.status(403).json({
+                success: false,
+                error: 'FORBIDDEN',
+                message: 'Forbidden: You do not have permission to modify another teacher\'s assignment.'
+            });
+        }
+
+        // 2. Enforce expectedRevision requirement (No public force bypass allowed)
         if (
             reqRevision === undefined ||
             reqRevision === null ||
@@ -296,21 +382,6 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
             });
         }
         const clientRevision = Number(reqRevision);
-
-        // 2. Pre-check assignment existence & teacher authorization
-        const existing = await db.get(`SELECT id, revision, updated_at, created_at, teacher_id, title FROM assignments WHERE id = ?`, id);
-        if (!existing) {
-            return res.status(404).json({ success: false, error: 'Assignment not found' });
-        }
-
-        const existingTeacherId = existing.teacher_id;
-        if (existingTeacherId && existingTeacherId !== finalTeacherId) {
-            return res.status(403).json({
-                success: false,
-                error: 'FORBIDDEN',
-                message: 'Forbidden: You do not have permission to modify another teacher\'s assignment.'
-            });
-        }
 
         const currentServerRevision = Number(existing.revision ?? 1);
 
@@ -375,9 +446,10 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
                 class_id = COALESCE(?, class_id),
                 reward_xp = COALESCE(?, reward_xp),
                 reward_badge = COALESCE(?, reward_badge),
+                teacher_id = COALESCE(teacher_id, ?),
                 revision = COALESCE(revision, 1) + 1,
                 updated_at = CURRENT_TIMESTAMP
-            WHERE id = ? AND (teacher_id = ? OR teacher_id = ?) AND (revision = ? OR (revision IS NULL AND ? = 1))
+            WHERE id = ? AND (teacher_id = ? OR teacher_id IS NULL) AND (revision = ? OR (revision IS NULL AND ? = 1))
         `,
             title !== undefined ? title : null,
             description !== undefined ? description : null,
@@ -390,9 +462,9 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
             effectiveClassId,
             finalRewardXp,
             finalRewardBadge,
+            finalTeacherId,
             id,
             finalTeacherId,
-            existing.teacher_id,
             clientRevision,
             clientRevision
         );
@@ -472,7 +544,7 @@ async function safeRun(query: string, ...params: any[]) {
 }
 
 // Helper to safely cascade-delete all related records across both SQLite and Postgres
-async function cascadeDeleteAssignmentRecords(id: string) {
+async function cascadeDeleteAssignmentRecords(id: string, teacherId?: string) {
     // 1. Unlink game sessions (preserves student game play history while avoiding FK constraints)
     await safeRun(`UPDATE game_sessions SET assignment_id = NULL WHERE assignment_id = ?`, id);
     // 2. Cascade delete submission answers for submissions linked to this assignment (if table exists)
@@ -489,7 +561,10 @@ async function cascadeDeleteAssignmentRecords(id: string) {
     await safeRun(`DELETE FROM assignment_objectives WHERE assignment_id = ?`, id);
     // 8. Delete attachments (if table exists)
     await safeRun(`DELETE FROM assignment_attachments WHERE assignment_id = ?`, id);
-    // 9. Delete assignment record itself
+    // 9. Delete assignment record itself (authoritatively restricted by teacher_id when provided)
+    if (teacherId) {
+        return await db.run(`DELETE FROM assignments WHERE id = ? AND (teacher_id = ? OR teacher_id IS NULL)`, id, teacherId);
+    }
     return await db.run(`DELETE FROM assignments WHERE id = ?`, id);
 }
 
@@ -543,7 +618,7 @@ router.post('/bulk-delete', requireAuth, async (req: AuthRequest, res) => {
         if (toDeleteIds.length > 0) {
             await withTransaction(async () => {
                 for (const id of toDeleteIds) {
-                    await cascadeDeleteAssignmentRecords(id);
+                    await cascadeDeleteAssignmentRecords(id, finalTeacherId);
                 }
             });
             // Authoritative verification: ensure each row was truly deleted
@@ -617,7 +692,7 @@ router.delete('/:id', requireAuth, async (req: AuthRequest, res) => {
         }
 
         await withTransaction(async () => {
-            await cascadeDeleteAssignmentRecords(id);
+            await cascadeDeleteAssignmentRecords(id, finalTeacherId);
         });
 
         // Authoritative verification: ensure DB row is truly deleted

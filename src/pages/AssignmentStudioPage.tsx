@@ -20,7 +20,7 @@ import { useAuth } from '../auth/AuthContext';
 import { useDemoMode } from '../hooks/useDemoMode';
 import { Sparkles, CheckCircle, Loader2, AlertTriangle, RefreshCw, GitFork, X } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { AssignmentSaveExitModal } from '../components/assignments/AssignmentSaveExitModal';
+import { AssignmentSaveExitModal, AssignmentGenerationExitModal } from '../components/assignments/AssignmentSaveExitModal';
 
 
 import { validateGamifiedArtifact, buildArtifactRepairPrompt, type GamifiedArtifactValidationContext } from '../lib/llm/gamifiedArtifactQuality';
@@ -130,9 +130,16 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
 
     const [showPublishModal, setShowPublishModal] = useState(false);
     const [showSaveExitModal, setShowSaveExitModal] = useState(false);
+    const [showGenerationExitModal, setShowGenerationExitModal] = useState(false);
     const [isSavingExit, setIsSavingExit] = useState(false);
     const [loadedInitialTitle, setLoadedInitialTitle] = useState<string | null>(null);
     const [loadedInitialDescription, setLoadedInitialDescription] = useState<string | null>(null);
+    const [existingClassId, setExistingClassId] = useState<string | null>(null);
+    const [existingDueDate, setExistingDueDate] = useState<string | null>(null);
+    const [existingRewardXp, setExistingRewardXp] = useState<number | null>(null);
+    const [existingRewardBadge, setExistingRewardBadge] = useState<string | null>(null);
+    const [existingAssignmentMode, setExistingAssignmentMode] = useState<AssignmentMode | null>(null);
+    const [assignmentStatus, setAssignmentStatus] = useState<'draft' | 'published'>('draft');
 
     const savedBaselineRef = useRef<{
         title: string;
@@ -246,7 +253,25 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 if (typeof assignment.revision === 'number') {
                     setBaseRevision(assignment.revision);
                 }
-                currentAssignmentStatusRef.current = assignment.status === 'published' ? 'published' : 'draft';
+                const loadedStatus = assignment.status === 'published' ? 'published' : 'draft';
+                currentAssignmentStatusRef.current = loadedStatus;
+                setAssignmentStatus(loadedStatus);
+
+                if (assignment.classroomId || assignment.class_id) {
+                    setExistingClassId(assignment.classroomId || assignment.class_id);
+                }
+                if (assignment.dueDate || assignment.due_date) {
+                    setExistingDueDate(assignment.dueDate || assignment.due_date);
+                }
+                if (assignment.reward_xp !== undefined || assignment.rewardXp !== undefined || (assignment.reward && typeof assignment.reward.xp === 'number')) {
+                    setExistingRewardXp(assignment.reward_xp ?? assignment.rewardXp ?? assignment.reward?.xp);
+                }
+                if (assignment.reward_badge || assignment.rewardBadge || (assignment.reward && typeof assignment.reward.badge === 'string')) {
+                    setExistingRewardBadge(assignment.reward_badge || assignment.rewardBadge || assignment.reward?.badge);
+                }
+                if (assignment.assignmentMode || assignment.assignment_mode) {
+                    setExistingAssignmentMode(assignment.assignmentMode || assignment.assignment_mode);
+                }
 
                 let parsedQuestions: GeneratedQuestion[] = [];
                 if (assignment.questions) {
@@ -349,7 +374,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
         let currentText = '';
 
         const handleStreamUpdate = (fullText: string) => {
-            if (generationSessionIdRef.current !== sessionId) return;
+            if (generationSessionIdRef.current !== sessionId || isExitingRef.current) return;
             currentText = fullText;
             const { artifactCode, questions: parsedQuestions } = parseStudioStreamChunk(fullText);
 
@@ -413,7 +438,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 }
             },
             onComplete: async (finalText) => {
-                if (generationSessionIdRef.current !== sessionId) return;
+                if (generationSessionIdRef.current !== sessionId || isExitingRef.current) return;
                 let currentArtifact = latestArtifactRef.current || artifactStateRef.current.activeArtifact;
 
                 if (!currentArtifact || !currentArtifact.trim()) {
@@ -448,6 +473,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                         artifactStateRef.current.setIsBuilding(false);
                         setIsSelfHealing(false);
                         setAutoRetryCount(0);
+                        isGenerationInProgressRef.current = false;
                         setIsGenerating(false);
 
                         console.info('[telemetry:gamified_artifact_quality]', {
@@ -501,7 +527,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                                 }
                             },
                             onComplete: (repairFinalText) => {
-                                if (generationSessionIdRef.current !== sessionId) return;
+                                if (generationSessionIdRef.current !== sessionId || isExitingRef.current) return;
                                 const repairedArtifact = extractArtifact(repairFinalText) || parseStudioStreamChunk(repairFinalText).artifactCode || latestArtifactRef.current;
                                 let chosenArtifact = currentArtifact || latestArtifactRef.current;
                                 let finalReport = report;
@@ -539,6 +565,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                                 artifactStateRef.current.setIsBuilding(false);
                                 setIsSelfHealing(false);
                                 setAutoRetryCount(0);
+                                isGenerationInProgressRef.current = false;
                                 setIsGenerating(false);
 
                                 console.info('[telemetry:gamified_artifact_quality]', {
@@ -555,7 +582,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                             }
                         });
                     } catch (repairErr) {
-                        if (generationSessionIdRef.current !== sessionId) return;
+                        if (generationSessionIdRef.current !== sessionId || isExitingRef.current) return;
                         console.error('[Studio] Quality repair error:', repairErr);
                         const fallbackArtifact = currentArtifact || latestArtifactRef.current;
                         if (fallbackArtifact) {
@@ -565,6 +592,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                         artifactStateRef.current.setIsBuilding(false);
                         setIsSelfHealing(false);
                         setAutoRetryCount(0);
+                        isGenerationInProgressRef.current = false;
                         setIsGenerating(false);
                     }
                     return;
@@ -588,7 +616,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 setIsGenerating(false);
             }
         }).catch((err) => {
-            if (generationSessionIdRef.current !== sessionId) return;
+            if (generationSessionIdRef.current !== sessionId || isExitingRef.current) return;
             isGenerationInProgressRef.current = false;
             if (err?.name === 'AbortError' || controller.signal.aborted) {
                 console.log('[Studio] Generation aborted cleanly.');
@@ -628,7 +656,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
 
         let currentText = '';
         const handleStreamUpdate = (fullText: string) => {
-            if (generationSessionIdRef.current !== sessionId) return;
+            if (generationSessionIdRef.current !== sessionId || isExitingRef.current) return;
             currentText = fullText;
             const { artifactCode, questions: parsedQuestions } = parseStudioStreamChunk(fullText);
             if (artifactCode !== undefined && artifactCode !== null && artifactCode.trim().length > 0) {
@@ -691,7 +719,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 }
             },
             onComplete: (finalText) => {
-                if (generationSessionIdRef.current !== sessionId) return;
+                if (generationSessionIdRef.current !== sessionId || isExitingRef.current) return;
                 let currentArtifact = latestArtifactRef.current || artifactStateRef.current.activeArtifact;
 
                 if (!currentArtifact || !currentArtifact.trim()) {
@@ -723,7 +751,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 }
             }
         }).catch((err) => {
-            if (generationSessionIdRef.current !== sessionId) return;
+            if (generationSessionIdRef.current !== sessionId || isExitingRef.current) return;
             isSelfHealingRef.current = false;
             if (err?.name === 'AbortError' || controller.signal.aborted) return;
             console.error('[Studio] Self-healing generation error:', err);
@@ -759,13 +787,34 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
         return false;
     };
 
+    const isMidGenerationGuardActive = (): boolean => {
+        const isGenActive = Boolean(
+            isGenerating ||
+            isSelfHealing ||
+            isGenerationInProgressRef.current ||
+            isSelfHealingRef.current
+        );
+        return Boolean(
+            isNewCreationSessionRef.current &&
+            isGenActive &&
+            !isExplicitlySavedOrPublishedRef.current
+        );
+    };
+
     const promptExit = (targetPath?: string, currentData?: { questions: GeneratedQuestion[]; title: string; description: string }): boolean => {
         // Prevent re-entrancy / duplicate rapid clicks
-        if (showSaveExitModal || isSavingExit) return true;
+        if (showGenerationExitModal || showSaveExitModal || isSavingExit || isExitingRef.current) return true;
 
         if (currentData) {
             exitPendingDataRef.current = currentData;
         }
+
+        if (isMidGenerationGuardActive()) {
+            targetNavigatePathRef.current = targetPath || null;
+            setShowGenerationExitModal(true);
+            return true;
+        }
+
         const dirty = checkIsDirty(currentData);
         if (dirty) {
             targetNavigatePathRef.current = targetPath || null;
@@ -778,19 +827,19 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     // Beforeunload browser listener
     useEffect(() => {
         const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-            if (checkIsDirty()) {
+            if (isMidGenerationGuardActive() || checkIsDirty()) {
                 e.preventDefault();
                 e.returnValue = '';
             }
         };
         window.addEventListener('beforeunload', handleBeforeUnload);
         return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-    }, [questions, artifactState.activeArtifact, loadedInitialTitle, loadedInitialDescription]);
+    }, [questions, artifactState.activeArtifact, loadedInitialTitle, loadedInitialDescription, isGenerating, isSelfHealing]);
 
     // Navigation and link click interception for Studio dirty state
     useEffect(() => {
         const handleGlobalClick = (e: MouseEvent) => {
-            if (showSaveExitModal || isSavingExit) return;
+            if (showGenerationExitModal || showSaveExitModal || isSavingExit || isExitingRef.current) return;
 
             const anchor = (e.target as HTMLElement).closest('a');
             if (!anchor) return;
@@ -805,10 +854,17 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     return;
                 }
 
+                const targetPath = targetUrl.pathname + targetUrl.search + targetUrl.hash;
+                if (isMidGenerationGuardActive()) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    promptExit(targetPath);
+                    return;
+                }
+
                 if (checkIsDirty()) {
                     e.preventDefault();
                     e.stopPropagation();
-                    const targetPath = targetUrl.pathname + targetUrl.search + targetUrl.hash;
                     promptExit(targetPath);
                 }
             } catch {
@@ -819,7 +875,10 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
         const handleCustomExit = (e: Event) => {
             const ce = e as CustomEvent<{ to: string; onAllow?: () => void }>;
             const targetPath = ce.detail?.to;
-            if (checkIsDirty()) {
+            if (isMidGenerationGuardActive()) {
+                ce.preventDefault();
+                promptExit(targetPath);
+            } else if (checkIsDirty()) {
                 ce.preventDefault();
                 promptExit(targetPath);
             } else {
@@ -828,9 +887,16 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
         };
 
         const handlePopState = () => {
+            const defaultExitPath = isDemo ? '/teacher/demo/assignments' : '/teacher/assignments';
+            if (isMidGenerationGuardActive()) {
+                window.history.pushState(null, '', window.location.href);
+                promptExit(defaultExitPath);
+                return;
+            }
+
             if (checkIsDirty()) {
                 window.history.pushState(null, '', window.location.href);
-                promptExit(isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');
+                promptExit(defaultExitPath);
             }
         };
 
@@ -843,7 +909,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
             window.removeEventListener('elora-intercept-studio-exit', handleCustomExit);
             window.removeEventListener('popstate', handlePopState);
         };
-    }, [questions, artifactState.activeArtifact, loadedInitialTitle, loadedInitialDescription, showSaveExitModal, isSavingExit]);
+    }, [questions, artifactState.activeArtifact, loadedInitialTitle, loadedInitialDescription, showGenerationExitModal, showSaveExitModal, isSavingExit, isGenerating, isSelfHealing]);
 
     const handleBack = (currentData?: { questions: GeneratedQuestion[]; title: string; description: string }) => {
         const defaultExitPath = isDemo ? '/teacher/demo/assignments' : '/teacher/assignments';
@@ -870,14 +936,18 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 description: loadedInitialDescription || '',
             };
             const currentArtifactHtml = latestArtifactRef.current || artifactStateRef.current.activeArtifact || artifactState.activeArtifact || null;
-            const targetClassId = urlClassId || resolvedClassId || null;
+            const targetClassId = urlClassId || existingClassId || resolvedClassId || null;
+            const effectiveDueDate = existingDueDate || new Date(Date.now() + 86400000).toISOString();
+            const effectiveRewardXp = rewardXpParam ? parseInt(rewardXpParam, 10) : (existingRewardXp ?? 100);
+            const effectiveRewardBadge = rewardBadgeParam || existingRewardBadge || 'Scholar';
+            const baseMode = existingAssignmentMode || activeAssignmentMode;
 
             const safeMode: AssignmentMode =
-                (activeAssignmentMode === 'gamified' ||
-                 activeAssignmentMode === 'hybrid' ||
-                 activeAssignmentMode === 'standard' ||
-                 activeAssignmentMode === 'questions')
-                    ? (activeAssignmentMode === 'questions' ? 'standard' : activeAssignmentMode as AssignmentMode)
+                (baseMode === 'gamified' ||
+                 baseMode === 'hybrid' ||
+                 baseMode === 'standard' ||
+                 baseMode === 'questions')
+                    ? (baseMode === 'questions' ? 'standard' : baseMode as AssignmentMode)
                     : 'standard';
 
             const payload = {
@@ -888,14 +958,14 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 targetClassId: targetClassId,
                 subjectName: safeSubjectName,
                 studentId: studentIdParam || null,
-                dueDate: new Date(Date.now() + 86400000).toISOString(),
+                dueDate: effectiveDueDate,
                 status: (currentAssignmentStatusRef.current || 'draft') as 'draft' | 'published',
                 type: 'ASSIGNMENT',
                 description: dataToSave.description || '',
                 questions: dataToSave.questions || [],
                 artifactHtml: (safeMode === 'hybrid' || safeMode === 'gamified') ? currentArtifactHtml : null,
-                reward_xp: rewardXpParam ? parseInt(rewardXpParam, 10) : 100,
-                reward_badge: rewardBadgeParam || 'Scholar',
+                reward_xp: effectiveRewardXp,
+                reward_badge: effectiveRewardBadge,
                 createdAt: new Date().toISOString(),
             };
 
@@ -1009,12 +1079,104 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
         const destination = targetNavigatePathRef.current || (isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');
         targetNavigatePathRef.current = null;
         setShowSaveExitModal(false);
+        setShowGenerationExitModal(false);
         navigate(destination);
+    };
+
+    const handleStayGeneration = () => {
+        targetNavigatePathRef.current = null;
+        setShowGenerationExitModal(false);
     };
 
     const handleCancelExit = () => {
         targetNavigatePathRef.current = null;
         setShowSaveExitModal(false);
+        setShowGenerationExitModal(false);
+    };
+
+    const handleSaveDraft = async (customData?: { questions: GeneratedQuestion[]; title: string; description: string }) => {
+        if (isSavingExit || isPublishingLockRef.current) return;
+
+        if (isGenerating || isSelfHealing) {
+            toast.error('Please wait for generation to finish before saving.');
+            return;
+        }
+
+        try {
+            const dataToSave = customData || exitPendingDataRef.current || {
+                questions,
+                title: loadedInitialTitle || safeIntent || 'Untitled Assignment',
+                description: loadedInitialDescription || '',
+            };
+            const currentArtifactHtml = latestArtifactRef.current || artifactStateRef.current.activeArtifact || artifactState.activeArtifact || null;
+            const targetClassId = urlClassId || existingClassId || resolvedClassId || null;
+            const effectiveDueDate = existingDueDate || new Date(Date.now() + 86400000).toISOString();
+            const effectiveRewardXp = rewardXpParam ? parseInt(rewardXpParam, 10) : (existingRewardXp ?? 100);
+            const effectiveRewardBadge = rewardBadgeParam || existingRewardBadge || 'Scholar';
+            const baseMode = existingAssignmentMode || activeAssignmentMode;
+
+            const safeMode: AssignmentMode =
+                (baseMode === 'gamified' ||
+                 baseMode === 'hybrid' ||
+                 baseMode === 'standard' ||
+                 baseMode === 'questions')
+                    ? (baseMode === 'questions' ? 'standard' : baseMode as AssignmentMode)
+                    : 'standard';
+
+            const payload = {
+                title: dataToSave.title || 'Untitled Assignment',
+                assignmentMode: safeMode,
+                class_id: targetClassId,
+                classId: targetClassId,
+                targetClassId: targetClassId,
+                subjectName: safeSubjectName,
+                studentId: studentIdParam || null,
+                dueDate: effectiveDueDate,
+                status: (currentAssignmentStatusRef.current || 'draft') as 'draft' | 'published',
+                type: 'ASSIGNMENT',
+                description: dataToSave.description || '',
+                questions: dataToSave.questions || [],
+                artifactHtml: (safeMode === 'hybrid' || safeMode === 'gamified') ? currentArtifactHtml : null,
+                reward_xp: effectiveRewardXp,
+                reward_badge: effectiveRewardBadge,
+                createdAt: new Date().toISOString(),
+            };
+
+            if (activeAssignmentId) {
+                const updateRes = await updateAssignment(activeAssignmentId, {
+                    ...payload,
+                    expectedRevision: baseRevision,
+                });
+                if (updateRes.revision) {
+                    setBaseRevision(updateRes.revision);
+                }
+            } else {
+                const newId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+                const createRes = await createAssignment({
+                    ...payload,
+                    id: newId,
+                });
+                const createdData = createRes?.data || createRes;
+                if (createdData?.id) {
+                    setActiveAssignmentId(createdData.id);
+                    setBaseRevision(Number(createdData.revision ?? 1));
+                }
+            }
+
+            savedBaselineRef.current = {
+                title: payload.title,
+                description: payload.description,
+                questions: payload.questions,
+                artifactHtml: payload.artifactHtml,
+            };
+
+            isExplicitlySavedOrPublishedRef.current = true;
+            sessionGeneratedAssignmentIdRef.current = null;
+            toast.success('Assignment draft saved ✨');
+        } catch (error: any) {
+            console.error('Save Draft failed:', error);
+            toast.error('Failed to save draft: ' + (error?.message || 'Please try again.'));
+        }
     };
 
     const handlePublish = (finalQuestions: GeneratedQuestion[], finalTitle: string, finalDescription: string) => {
@@ -1035,15 +1197,19 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
         setIsPublishing(true);
 
         try {
-            const targetClassId = urlClassId || resolvedClassId || null;
+            const targetClassId = urlClassId || existingClassId || resolvedClassId || null;
             const currentArtifactHtml = artifactStateRef.current.activeArtifact || artifactState.activeArtifact || null;
+            const effectiveDueDate = existingDueDate || new Date(Date.now() + 86400000).toISOString();
+            const effectiveRewardXp = rewardXpParam ? parseInt(rewardXpParam, 10) : (existingRewardXp ?? 100);
+            const effectiveRewardBadge = rewardBadgeParam || existingRewardBadge || 'Scholar';
+            const baseMode = existingAssignmentMode || activeAssignmentMode;
 
             const safeMode: AssignmentMode =
-                (activeAssignmentMode === 'gamified' ||
-                 activeAssignmentMode === 'hybrid' ||
-                 activeAssignmentMode === 'standard' ||
-                 activeAssignmentMode === 'questions')
-                    ? (activeAssignmentMode === 'questions' ? 'standard' : activeAssignmentMode as AssignmentMode)
+                (baseMode === 'gamified' ||
+                 baseMode === 'hybrid' ||
+                 baseMode === 'standard' ||
+                 baseMode === 'questions')
+                    ? (baseMode === 'questions' ? 'standard' : baseMode as AssignmentMode)
                     : 'standard';
 
             const payload = {
@@ -1054,14 +1220,14 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                 targetClassId: targetClassId,
                 subjectName: safeSubjectName,
                 studentId: studentIdParam || null,
-                dueDate: new Date(Date.now() + 86400000).toISOString(),
+                dueDate: effectiveDueDate,
                 status: 'published' as const,
                 type: 'ASSIGNMENT',
                 description: publishData.description || '',
                 questions: publishData?.questions || [],
                 artifactHtml: (safeMode === 'hybrid' || safeMode === 'gamified') ? currentArtifactHtml : null,
-                reward_xp: rewardXpParam ? parseInt(rewardXpParam, 10) : 100,
-                reward_badge: rewardBadgeParam || 'Scholar',
+                reward_xp: effectiveRewardXp,
+                reward_badge: effectiveRewardBadge,
                 createdAt: new Date().toISOString(),
             };
             
@@ -1232,6 +1398,8 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     onArtifactError={handleArtifactError}
                     pendingCopilotProposal={pendingCopilotProposal}
                     onPendingProposalChange={setPendingCopilotProposal}
+                    assignmentStatus={assignmentStatus}
+                    isEditingPublished={assignmentStatus === 'published'}
                     onDataChange={(data) => {
                         exitPendingDataRef.current = data;
                     }}
@@ -1247,6 +1415,13 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     onDontSave={handleExitWithoutSaving}
                     onCancel={handleCancelExit}
                 />
+
+                <AssignmentGenerationExitModal
+                    isOpen={showGenerationExitModal}
+                    role="teacher"
+                    onStay={handleStayGeneration}
+                    onLeaveAndDiscard={handleExitWithoutSaving}
+                />
                 
                 {showPublishModal && (
                     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm">
@@ -1254,14 +1429,22 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                             {publishSuccess ? (
                                 <div className="flex flex-col items-center py-6">
                                     <CheckCircle className="w-16 h-16 text-teal-500 mb-4 animate-[bounce_0.5s_ease-out]" />
-                                    <h3 className="text-xl font-bold text-slate-800">Successfully Published!</h3>
-                                    <p className="text-slate-500 mt-2 text-center text-sm">Your students have been notified.</p>
+                                    <h3 className="text-xl font-bold text-slate-800">
+                                        {assignmentStatus === 'published' ? 'Changes Saved Successfully!' : 'Successfully Published!'}
+                                    </h3>
+                                    <p className="text-slate-500 mt-2 text-center text-sm">
+                                        {assignmentStatus === 'published' ? 'Your published assignment has been updated.' : 'Your students have been notified.'}
+                                    </p>
                                 </div>
                             ) : (
                                 <div className="flex flex-col">
-                                    <h3 className="text-xl font-bold text-slate-800 mb-2">Publish to Classroom</h3>
+                                    <h3 className="text-xl font-bold text-slate-800 mb-2">
+                                        {assignmentStatus === 'published' ? 'Save Changes to Published Assignment' : 'Publish to Classroom'}
+                                    </h3>
                                     <p className="text-slate-600 mb-6 text-sm">
-                                        {activeAssignmentMode === 'gamified' ? (
+                                        {assignmentStatus === 'published' ? (
+                                            <>You are about to save changes to this published assignment for <span className="font-semibold text-teal-700">{safeClassName}</span>. Students will immediately see the updated content.</>
+                                        ) : activeAssignmentMode === 'gamified' ? (
                                             <>You are about to publish an <span className="font-semibold text-teal-700">interactive gamified arcade assignment</span> to <span className="font-semibold text-teal-700">{safeClassName}</span>.</>
                                         ) : (
                                             <>You are about to publish <span className="font-semibold">{publishData?.questions.length}</span> question{publishData?.questions.length !== 1 ? 's' : ''} to <span className="font-semibold text-teal-700">{safeClassName}</span>.</>
@@ -1284,10 +1467,10 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                                             {isPublishing ? (
                                                 <>
                                                     <Loader2 className="w-4 h-4 animate-spin" />
-                                                    Publishing...
+                                                    {assignmentStatus === 'published' ? 'Saving...' : 'Publishing...'}
                                                 </>
                                             ) : (
-                                                'Confirm & Publish'
+                                                assignmentStatus === 'published' ? 'Confirm & Save Changes' : 'Confirm & Publish'
                                             )}
                                         </button>
                                     </div>

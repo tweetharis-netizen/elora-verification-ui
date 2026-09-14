@@ -614,6 +614,8 @@ export function AssignmentsPracticeTab({
                                         onClick={() => {
                                             if (role === 'student') {
                                                 navigate(`/student/play/practice-general?assignmentId=${item.id}`);
+                                            } else if (role === 'teacher') {
+                                                navigate(`/teacher/assignments/studio?assignmentId=${encodeURIComponent(item.id)}&topic=${encodeURIComponent(item.topic || item.title)}`);
                                             }
                                         }}
                                         className="bg-white border border-gray-200 rounded-lg p-5 shadow-sm hover:shadow-md transition-shadow group cursor-pointer"

@@ -88,6 +88,8 @@ interface AssignmentCanvasProps {
     assignmentObjective?: string;
     assignmentRewardXp?: number;
     assignmentRewardBadge?: string;
+    assignmentStatus?: 'draft' | 'published';
+    isEditingPublished?: boolean;
     onArtifactError?: (errorPayload: { msg: string, line: any, stack: string, errorCategory?: string, isRecoverable?: boolean }) => void;
     pendingCopilotProposal?: AssignmentEditProposal | null;
     onPendingProposalChange?: (proposal: AssignmentEditProposal | null) => void;
@@ -120,6 +122,8 @@ export const AssignmentCanvas: React.FC<AssignmentCanvasProps> = ({
     assignmentObjective,
     assignmentRewardXp,
     assignmentRewardBadge,
+    assignmentStatus,
+    isEditingPublished = false,
     onArtifactError,
     pendingCopilotProposal,
     onPendingProposalChange,
@@ -1213,6 +1217,15 @@ ${buildStudioCopilotSystemPrompt({
                                     </span>
                                 </div>
                                 <span className="bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400 px-2 py-0.5 rounded uppercase tracking-wider text-[9px] font-bold border border-teal-100 dark:border-teal-800">{className}</span>
+                                {isEditingPublished || assignmentStatus === 'published' ? (
+                                    <span className="bg-teal-50 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 px-2 py-0.5 rounded uppercase tracking-wider text-[9px] font-bold border border-teal-200 dark:border-teal-700">
+                                        Published
+                                    </span>
+                                ) : assignmentStatus === 'draft' ? (
+                                    <span className="bg-amber-50 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded uppercase tracking-wider text-[9px] font-bold border border-amber-200 dark:border-amber-700">
+                                        Draft
+                                    </span>
+                                ) : null}
                                 {assignmentRewardXp && (
                                     <span className="text-[10px] font-bold text-amber-600 dark:text-amber-500 tracking-wider">
                                         +{assignmentRewardXp} XP
@@ -1276,7 +1289,11 @@ ${buildStudioCopilotSystemPrompt({
                             className={`${(isPublishing || isGenerating) ? 'bg-slate-300 cursor-not-allowed opacity-75' : 'bg-teal-600 hover:bg-teal-700 active:scale-95'} text-white text-sm font-semibold px-5 py-2 rounded-xl shadow-xs transition-all flex items-center gap-2`}
                         >
                             <Sparkles size={16} />
-                            {isPublishing ? 'Publishing...' : isGenerating ? 'Generating...' : 'Publish ✨'}
+                            {isPublishing 
+                                ? (isEditingPublished ? 'Saving...' : 'Publishing...') 
+                                : isGenerating 
+                                ? 'Generating...' 
+                                : (isEditingPublished ? 'Save Changes' : 'Publish ✨')}
                         </button>
                     </div>
                 </div>

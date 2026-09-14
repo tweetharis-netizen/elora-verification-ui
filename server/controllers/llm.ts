@@ -650,6 +650,22 @@ Call this function whenever the user completes a task, updates their score, or f
 
     let generatedResponseText = '';
 
+    // ── Studio abandonment detection ──────────────────────────────────────────
+    // Register the close listener BEFORE the LLM call so we can detect genuine
+    // client abandonment (user navigated away before generation finished).
+    //
+    // CRITICAL: We must NOT use req.destroyed / res.destroyed after the LLM call
+    // completes.  For SSE streams the browser closes the connection as soon as it
+    // receives the final [DONE] frame, which causes req.destroyed to become true
+    // BEFORE the server reaches the persistence block.  Checking req.destroyed at
+    // that point incorrectly treats every successful generation as "cancelled".
+    //
+    // The flag below is only set if the socket closes WHILE the LLM is still
+    // running, which is the true "user abandoned mid-generation" case.
+    let clientAbandoned = false;
+    const onClientClose = () => { clientAbandoned = true; };
+    req.once('close', onClientClose);
+
     const result = await llmRouter({
       role,
       useCase: finalUseCase,
@@ -671,11 +687,18 @@ Call this function whenever the user completes a task, updates their score, or f
       } : undefined,
     });
 
+    // Remove the close listener — generation is done, we no longer care about
+    // the socket closing (it will close normally after we end the response).
+    req.removeListener('close', onClientClose);
+
     const finalCachedText = generatedResponseText || result.content;
     let savedAssignmentRecord: any = null;
     if (isStudioRequest || finalUseCase === 'assignment_studio') {
-      if (req.destroyed || res.destroyed || (req as any).closed) {
-        console.log('[AI Assignment Studio] Request was cancelled by client before persistence; skipping DB insert.');
+      // Only skip persistence if the client genuinely abandoned the request
+      // before the LLM finished (e.g. browser navigated away mid-generation).
+      // A completed SSE stream that is now closing normally is NOT abandonment.
+      if (clientAbandoned) {
+        console.log('[AI Assignment Studio] Client disconnected before generation completed; skipping DB insert.');
         return;
       }
       try {

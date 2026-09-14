@@ -169,6 +169,11 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     const initialDraftCheckedRef = useRef(false);
     const latestArtifactRef = useRef<string | null>(null);
     const isExitingRef = useRef(false);
+    // Set to true when onComplete fires for a generation. Prevents the unmount
+    // cleanup effect from aborting a controller whose generation already finished.
+    // This is important because React may unmount/remount during normal rerenders
+    // and we must NOT cancel a successfully completed generation.
+    const generationCompleteRef = useRef(false);
 
     // Invariant: An assignment is an existing edit if requestedAssignmentId was provided.
     // If true, this is a fresh creation session that may generate a temporary server-side draft.
@@ -182,10 +187,13 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
     // Once saved or published, it is NO LONGER a temporary generated draft and MUST NOT be deleted.
     const isExplicitlySavedOrPublishedRef = useRef<boolean>(false);
 
-    // Unmount cleanup: cancel any active generation immediately
+    // Unmount cleanup: cancel any active generation ONLY if generation has NOT
+    // already completed. If onComplete has fired, the fetch is finished and
+    // aborting the controller achieves nothing useful — worse, it can cause the
+    // server to see a spurious close event and misclassify the request.
     useEffect(() => {
         return () => {
-            if (activeAbortControllerRef.current) {
+            if (activeAbortControllerRef.current && !generationCompleteRef.current) {
                 activeAbortControllerRef.current.abort();
                 activeAbortControllerRef.current = null;
             }
@@ -360,6 +368,9 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
         }
         const controller = new AbortController();
         activeAbortControllerRef.current = controller;
+        // Reset the completion flag so this new session can be properly cancelled on unmount
+        // if needed (e.g. Leave & Discard). It will be set back to true when onComplete fires.
+        generationCompleteRef.current = false;
         const sessionId = ++generationSessionIdRef.current;
 
         let modePrefix = '';
@@ -473,6 +484,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                         artifactStateRef.current.setIsBuilding(false);
                         setIsSelfHealing(false);
                         setAutoRetryCount(0);
+                        generationCompleteRef.current = true;
                         isGenerationInProgressRef.current = false;
                         setIsGenerating(false);
 
@@ -565,6 +577,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                                 artifactStateRef.current.setIsBuilding(false);
                                 setIsSelfHealing(false);
                                 setAutoRetryCount(0);
+                                generationCompleteRef.current = true;
                                 isGenerationInProgressRef.current = false;
                                 setIsGenerating(false);
 
@@ -612,6 +625,9 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                         return prev;
                     });
                 }
+                // Mark generation as complete BEFORE setting isGenerating=false
+                // so the unmount cleanup effect won't abort the controller.
+                generationCompleteRef.current = true;
                 isGenerationInProgressRef.current = false;
                 setIsGenerating(false);
             }

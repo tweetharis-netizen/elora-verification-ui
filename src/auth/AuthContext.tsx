@@ -20,7 +20,7 @@ import React, {
     ReactNode,
 } from 'react';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
-import { setCurrentUser as dsSetCurrentUser, clearAuthToken, API_BASE } from '../services/dataService';
+import { setCurrentUser as dsSetCurrentUser, clearAuthToken, setAccessToken, API_BASE } from '../services/dataService';
 import { isDemoUserId } from '../utils/demoContext';
 import { supabase } from '../lib/supabase';
 import { getTimezone } from '../lib/deviceContext';
@@ -261,7 +261,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             email,
             avatar_url: avatarUrl,
             role: resolvedRole,
-            roles: ['teacher', 'student', 'parent'],
+            // Only include the resolved role — never fabricate roles the user hasn't earned.
+            roles: resolvedRole ? [resolvedRole] : [],
             preferredName: fullName.split(' ')[0],
             assistantName: 'Elora',
         };
@@ -483,11 +484,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             }
 
             const resUser = await response.json();
+            // Store the backend JWT immediately so authHeaders() sends it as
+            // Authorization: Bearer on all subsequent API requests.
+            // Without this, email/password users never send a Bearer token.
+            if (resUser.token && typeof resUser.token === 'string') {
+                setAccessToken(resUser.token);
+            }
             user = {
                 id: resUser.id,
                 name: resUser.name || data.name || 'User',
                 role: resUser.role || role,
                 roles: resUser.roles || [resUser.role || role],
+                email: resUser.email || data.email,
                 preferredName: resUser.name || data.name || 'User',
                 assistantName: 'Elora',
             };

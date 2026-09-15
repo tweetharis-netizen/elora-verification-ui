@@ -50,6 +50,18 @@ export function clearAuthToken(): void {
 }
 
 /**
+ * Directly sets the in-memory access token slot.
+ * Called by AuthContext after email/password login so the backend JWT is
+ * immediately available to authHeaders() without waiting for Supabase events.
+ */
+export function setAccessToken(token: string | null): void {
+    _accessToken = token;
+    if (token && typeof localStorage !== 'undefined') {
+        localStorage.setItem('token', token);
+    }
+}
+
+/**
  * Called by AuthProvider whenever the user changes (login / logout / refresh).
  * Do NOT call this from elsewhere.
  */

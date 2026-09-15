@@ -16,8 +16,9 @@
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
     "test:copilot": "tsx scripts/test-auth-timeout.mts && tsx scripts/test-temporal-context.mts && tsx scripts/test-copilot-v3-behavior.mts && tsx scripts/test-student-modes.mts && tsx scripts/test-copilot-files.mts && tsx scripts/test-copilot-suggestions.mts && tsx scripts/test-copilot-artifacts.mts && tsx scripts/test-copilot-quick-actions.mts && tsx scripts/test-student-copilot-guardrails.mts && tsx scripts/test-student-copilot-review.mts && tsx scripts/test-reference-mentions.mts && tsx scripts/test-copilot-client-wiring.mts && tsx scripts/test-classroom-retrieval.mts && tsx scripts/test-rolling-conversation-memory.mts && tsx scripts/test-intent-tool-selection.mts && tsx scripts/test-learner-intelligence-v1-2.mts && tsx scripts/test-smart-capability-routing.mts",
+    "test:auth-integration": "tsx scripts/test-auth-integration.mts",
     "predeploy:copilot": "npm run lint && npm run build && npm run test:copilot",
-    "test": "npm run test:copilot"
+    "test": "npm run test:copilot && npm run test:auth-integration"
   },
   "dependencies": {
     "@codesandbox/sandpack-react": "^2.20.0",

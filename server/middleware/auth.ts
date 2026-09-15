@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import jwt from 'jsonwebtoken';
 import { db, UserRole, User } from '../db.js';
 import { getWithTimeout } from '../database.js';
 import { supabase } from '../supabase.js';
@@ -7,10 +8,53 @@ import type { DeviceContext } from './deviceContext.js';
 import { updateDeviceContext } from '../services/deviceContext.js';
 
 const DB_AUTH_TIMEOUT_MS = 5000; // 5s — fail fast, let auth proceed without canonical DB user
+
 export interface AuthRequest extends Request {
     user?: User;
     requestId?: string;
     deviceContext?: DeviceContext;
+}
+
+/**
+ * Resolves a canonical User from a DB row.
+ * The DB role is always authoritative. user_metadata.role is only used when
+ * no DB record exists yet (new OAuth user not yet in public.users).
+ */
+function buildUserFromDb(
+    dbUser: any,
+    overrideId?: string,
+    metaRole?: UserRole,
+    deviceCtx?: DeviceContext,
+    extraMeta?: Record<string, any>
+): User {
+    const canonicalId = dbUser?.id || overrideId || '';
+    const canonicalRole: UserRole = (dbUser?.role as UserRole) || metaRole || 'student';
+    // Only include roles sourced from the DB — never from client headers.
+    const userRoles: UserRole[] = [canonicalRole];
+    if (dbUser?.role && !userRoles.includes(dbUser.role as UserRole)) {
+        userRoles.push(dbUser.role as UserRole);
+    }
+    // user_metadata?.roles from Supabase is still acceptable (comes from our own upsert)
+    if (Array.isArray(extraMeta?.roles)) {
+        for (const r of extraMeta.roles) {
+            if ((r === 'teacher' || r === 'student' || r === 'parent') && !userRoles.includes(r)) {
+                userRoles.push(r);
+            }
+        }
+    }
+    return {
+        id: canonicalId,
+        email: dbUser?.email || extraMeta?.email || '',
+        role: canonicalRole,
+        roles: userRoles,
+        name: dbUser?.name || extraMeta?.name || 'User',
+        isDemo: false,
+        createdAt: dbUser?.created_at || new Date().toISOString(),
+        lastActive: new Date().toISOString(),
+        timezone: extraMeta?.timezone || deviceCtx?.timezone || 'UTC',
+        deviceType: extraMeta?.deviceType || deviceCtx?.deviceType,
+        locale: extraMeta?.locale || deviceCtx?.locale || 'en-US',
+    } as any;
 }
 
 export const requireAuth = async (req: AuthRequest, res: Response, next: NextFunction) => {
@@ -23,6 +67,7 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
 
         const headerUserId = req.headers['x-user-id'] as string | undefined;
         const headerUserEmail = (req.headers['x-user-email'] as string | undefined)?.trim().toLowerCase();
+        // x-user-role is READ for demo/legacy users only — NOT trusted for authorization on real accounts.
         const rawHeaderRole = req.headers['x-user-role'] as string | undefined;
         let headerUserRole: UserRole = 'student';
         if (rawHeaderRole === 'teacher' || rawHeaderRole === 'student' || rawHeaderRole === 'parent') {
@@ -33,9 +78,11 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
             headerUserRole = 'parent';
         }
 
-        // 1. Verify Supabase Bearer Token if present
+        // ── Path 1: Verify Bearer Token ───────────────────────────────────────
         if (authHeader && authHeader.startsWith('Bearer ')) {
             const token = authHeader.split(' ')[1];
+
+            // 1a. Try Supabase token verification first (OAuth / Supabase auth users)
             try {
                 const { data: { user }, error } = await supabase.auth.getUser(token);
                 if (user && !error) {
@@ -55,70 +102,129 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
                         }
                     } catch (err: any) {
                         if (err.message === 'DB timeout' || err.code === '57014' || err.message?.includes('timeout')) {
-                            console.warn('[Auth] Database timeout during JWT user lookup. Proceeding with cryptographically verified identity only.');
+                            console.warn('[Auth] Database timeout during Supabase JWT user lookup. Proceeding with cryptographically verified identity only.');
                         }
                     }
 
-                    const canonicalId = dbUser?.id || user.id;
-                    const canonicalName = dbUser?.name || user.user_metadata?.name || user.user_metadata?.preferred_name || 'User';
-                    const canonicalRole = (user.user_metadata?.role as UserRole) || dbUser?.role || 'student';
-                    const userRoles: UserRole[] = [];
-                    if (canonicalRole) userRoles.push(canonicalRole);
-                    if (dbUser?.role && !userRoles.includes(dbUser.role)) userRoles.push(dbUser.role);
-                    if (user.user_metadata?.role && !userRoles.includes(user.user_metadata.role)) userRoles.push(user.user_metadata.role);
-                    if (Array.isArray(user.user_metadata?.roles)) {
-                        for (const r of user.user_metadata.roles) {
-                            if (!userRoles.includes(r)) userRoles.push(r);
+                    // DB role wins. user_metadata.role is fallback for new users not yet in public.users.
+                    const metaRole = user.user_metadata?.role as UserRole | undefined;
+                    req.user = buildUserFromDb(
+                        dbUser,
+                        user.id,
+                        metaRole,
+                        req.deviceContext,
+                        {
+                            email: user.email,
+                            name: user.user_metadata?.full_name || user.user_metadata?.name || user.user_metadata?.preferred_name,
+                            timezone: user.user_metadata?.timezone,
+                            deviceType: user.user_metadata?.deviceType,
+                            locale: user.user_metadata?.locale,
+                            // Allow Supabase user_metadata.roles if present (set by our own upsert)
+                            roles: user.user_metadata?.roles,
                         }
-                    }
+                    );
 
-                    req.user = {
-                        id: canonicalId,
-                        email: dbUser?.email || user.email || '',
-                        role: canonicalRole,
-                        roles: userRoles,
-                        name: canonicalName,
-                        isDemo: false,
-                        createdAt: dbUser?.created_at || user.created_at,
-                        lastActive: new Date().toISOString(),
-                        // Populate device context from user metadata if available
-                        timezone: user.user_metadata?.timezone || req.deviceContext?.timezone || 'UTC',
-                        deviceType: user.user_metadata?.deviceType || req.deviceContext?.deviceType,
-                        locale: user.user_metadata?.locale || req.deviceContext?.locale || 'en-US',
-                    } as any;
-                    
-                    // Async: update device context in database with cryptographic hash (non-blocking)
+                    console.info('[Auth] Supabase JWT verified', {
+                        requestId: req.requestId,
+                        endpoint: `${req.method} ${req.path}`,
+                        userId: req.user.id,
+                        role: req.user.role,
+                        roles: (req.user as any).roles,
+                        source: 'supabase-jwt',
+                    });
+
                     if (req.deviceContext) {
-                        updateDeviceContext(canonicalId, {
+                        updateDeviceContext(req.user.id, {
                             timezone: req.deviceContext.timezone,
                             userAgent: req.deviceContext.userAgent,
                             ipAddress: req.deviceContext.ipAddress,
-                        }).catch(err => 
+                        }).catch(err =>
                             console.warn('[Auth] Failed to update device context:', err)
                         );
                     }
-                    
+
                     return next();
                 }
             } catch (supaErr) {
-                console.warn('[Auth] Supabase token verification failed, falling back to header session:', supaErr);
+                // Supabase rejected it — try as a backend-issued JWT below
+                console.warn('[Auth] Supabase token verification failed, trying backend JWT:', (supaErr as any)?.message);
+            }
+
+            // 1b. Try verifying as a backend-issued JWT (email/password login users)
+            // These tokens are signed with JWT_SECRET by /api/auth/login.
+            try {
+                const jwtSecret = process.env.JWT_SECRET || 'super-secret-dev-key';
+                const decoded = jwt.verify(token, jwtSecret) as any;
+                if (decoded?.id) {
+                    let dbUser: any = null;
+                    try {
+                        dbUser = await getWithTimeout(
+                            'SELECT * FROM users WHERE id = ?',
+                            DB_AUTH_TIMEOUT_MS,
+                            decoded.id
+                        );
+                        if (!dbUser && decoded.email) {
+                            dbUser = await getWithTimeout(
+                                'SELECT * FROM users WHERE LOWER(email) = LOWER(?)',
+                                DB_AUTH_TIMEOUT_MS,
+                                decoded.email
+                            );
+                        }
+                    } catch (err: any) {
+                        if (err.message === 'DB timeout' || err.code === '57014' || err.message?.includes('timeout')) {
+                            console.warn('[Auth] Database timeout during backend JWT user lookup.');
+                        }
+                    }
+
+                    if (!dbUser) {
+                        // Token is valid but user deleted from DB — reject cleanly
+                        return res.status(401).json({ error: 'Authentication required. User not found.' });
+                    }
+
+                    req.user = buildUserFromDb(dbUser, decoded.id, undefined, req.deviceContext, {
+                        email: dbUser.email,
+                    });
+
+                    console.info('[Auth] Backend JWT verified', {
+                        requestId: req.requestId,
+                        endpoint: `${req.method} ${req.path}`,
+                        userId: req.user.id,
+                        role: req.user.role,
+                        roles: (req.user as any).roles,
+                        source: 'backend-jwt',
+                    });
+
+                    if (req.deviceContext) {
+                        updateDeviceContext(req.user.id, {
+                            timezone: req.deviceContext.timezone,
+                            userAgent: req.deviceContext.userAgent,
+                            ipAddress: req.deviceContext.ipAddress,
+                        }).catch(err =>
+                            console.warn('[Auth] Failed to update device context:', err)
+                        );
+                    }
+
+                    return next();
+                }
+            } catch (jwtErr) {
+                // Not a valid backend JWT either — fall through to header path
+                console.warn('[Auth] Backend JWT verification failed:', (jwtErr as any)?.message);
             }
         }
 
-        // 2. Parse authenticated user identity from x-user-id header if supplied by client session
+        // ── Path 2: x-user-id header fallback (demo users and legacy sessions) ─
         if (headerUserId && headerUserId.trim().length > 0) {
             const normalizedId = normalizeUserId(headerUserId);
             if (!normalizedId) {
-                return res.status(401).json({ error: "Authentication required. Invalid user identity." });
+                return res.status(401).json({ error: 'Authentication required. Invalid user identity.' });
             }
-            const isDemo = normalizedId.startsWith('teacher_') || 
-                           normalizedId.startsWith('student_') || 
-                           normalizedId.startsWith('parent_') || 
+            const isDemo = normalizedId.startsWith('teacher_') ||
+                           normalizedId.startsWith('student_') ||
+                           normalizedId.startsWith('parent_') ||
                            normalizedId.includes('demo');
 
             let dbUser: any = null;
             try {
-                // Strict lookup by ID first to prevent collision/hijacking across accounts
                 dbUser = await getWithTimeout(
                     'SELECT * FROM users WHERE id = ?',
                     DB_AUTH_TIMEOUT_MS,
@@ -133,21 +239,33 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
                 }
             } catch (err: any) {
                 if (err.message === 'DB timeout' || err.code === '57014' || err.message?.includes('timeout')) {
-                    // Fail closed for unverified headers
-                    return res.status(503).json({ error: "Service unavailable: unable to verify session due to database timeout." });
+                    return res.status(503).json({ error: 'Service unavailable: unable to verify session due to database timeout.' });
                 }
             }
-            
+
             if (!dbUser && !isDemo) {
-                return res.status(401).json({ error: "Authentication required. Invalid session." });
+                console.warn('[Auth] x-user-id fallback rejected: user not found in DB', {
+                    requestId: req.requestId,
+                    endpoint: `${req.method} ${req.path}`,
+                    normalizedId,
+                });
+                return res.status(401).json({ error: 'Authentication required. Invalid session.' });
             }
 
             const effectiveId = dbUser?.id || normalizedId;
-            const effectiveRole: UserRole = (isDemo ? (headerUserRole || dbUser?.role) : (dbUser?.role || headerUserRole || 'student')) as UserRole;
-            const userRoles: UserRole[] = [];
-            if (effectiveRole) userRoles.push(effectiveRole);
-            if (dbUser?.role && !userRoles.includes(dbUser.role)) userRoles.push(dbUser.role);
-            if (headerUserRole && !userRoles.includes(headerUserRole)) userRoles.push(headerUserRole);
+
+            // For demo users, headerUserRole drives the role (expected for demo scenarios).
+            // For real users, the DB role is authoritative — never trust client role headers.
+            const effectiveRole: UserRole = isDemo
+                ? ((headerUserRole || dbUser?.role || 'student') as UserRole)
+                : ((dbUser?.role || 'student') as UserRole);
+
+            // SECURITY: Do NOT add headerUserRole to userRoles for non-demo users.
+            // Client-supplied role headers must not determine server-side authorization.
+            const userRoles: UserRole[] = [effectiveRole];
+            if (dbUser?.role && !userRoles.includes(dbUser.role as UserRole)) {
+                userRoles.push(dbUser.role as UserRole);
+            }
 
             req.user = {
                 id: effectiveId,
@@ -158,18 +276,27 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
                 isDemo,
                 createdAt: dbUser?.created_at || new Date().toISOString(),
                 lastActive: new Date().toISOString(),
-                // Apply device context for demo users too
                 timezone: req.deviceContext?.timezone || 'UTC',
                 deviceType: req.deviceContext?.deviceType,
                 locale: req.deviceContext?.locale || 'en-US',
             } as any;
+
+            console.info('[Auth] x-user-id header auth', {
+                requestId: req.requestId,
+                endpoint: `${req.method} ${req.path}`,
+                userId: effectiveId,
+                role: effectiveRole,
+                roles: userRoles,
+                isDemo,
+                source: 'x-user-id-header',
+            });
 
             if (req.deviceContext && !isDemo) {
                 updateDeviceContext(normalizedId, {
                     timezone: req.deviceContext.timezone,
                     userAgent: req.deviceContext.userAgent,
                     ipAddress: req.deviceContext.ipAddress,
-                }).catch(err => 
+                }).catch(err =>
                     console.warn('[Auth] Failed to update device context:', err)
                 );
             }
@@ -177,12 +304,12 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
             return next();
         }
 
-        // 3. Unauthenticated request: Return clean 401 Unauthorized instead of falling back to demo-teacher-id
-        return res.status(401).json({ error: "Authentication required. Please log in." });
+        // ── Path 3: Unauthenticated ────────────────────────────────────────────
+        return res.status(401).json({ error: 'Authentication required. Please log in.' });
 
     } catch (err) {
         console.error('Auth verification error:', err);
-        return res.status(500).json({ error: "Internal server error during authentication." });
+        return res.status(500).json({ error: 'Internal server error during authentication.' });
     }
 };
 
@@ -193,13 +320,21 @@ export { updateDeviceContext } from '../services/deviceContext.js';
 export const requireRole = (role: UserRole) => {
     return async (req: AuthRequest, res: Response, next: NextFunction) => {
         if (!req.user) {
-            return res.status(401).json({ error: "Authentication required." });
+            return res.status(401).json({ error: 'Authentication required.' });
         }
-        const hasRole = req.user.role === role || (Array.isArray((req.user as any).roles) && (req.user as any).roles.includes(role));
+        const userRole = req.user.role;
+        const userRoles = (req.user as any).roles as UserRole[] | undefined;
+        const hasRole = userRole === role || (Array.isArray(userRoles) && userRoles.includes(role));
         if (!hasRole) {
+            console.warn('[Auth] requireRole denied', {
+                endpoint: `${req.method} ${req.path}`,
+                userId: req.user.id,
+                userRole,
+                userRoles,
+                requiredRole: role,
+            });
             return res.status(403).json({ error: `Forbidden: requires ${role} role.` });
         }
         return next();
     };
 };
-

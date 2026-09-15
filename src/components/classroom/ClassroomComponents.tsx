@@ -382,7 +382,7 @@ export function StreamLayout({ isComposerOpen, setIsComposerOpen, isComposerAIMo
                                     actionLabel = 'Message';
                                     ActionIcon = MessageSquare;
                                 } else {
-                                    actionLabel = 'Open assignment';
+                                    actionLabel = 'View details';
                                 }
                             } else if (role === 'parent') {
                                 if (isUrgent) {
@@ -426,7 +426,7 @@ export function StreamLayout({ isComposerOpen, setIsComposerOpen, isComposerAIMo
     );
 }
 
-export function ClassworkTab({ classroomTopicGroups, onNavigateToWork, role = 'teacher', themeColor, themeAccent, theme, subject, currentClass }: any) {
+export function ClassworkTab({ classroomTopicGroups, onNavigateToWork, role = 'teacher', themeColor, themeAccent, theme, subject, currentClass, onViewAssignment }: any) {
     const resolvedTheme = resolveClassroomTheme({
         currentClass,
         theme,
@@ -467,7 +467,11 @@ export function ClassworkTab({ classroomTopicGroups, onNavigateToWork, role = 't
                                 {group.items.map((item: any) => {
                                     const isUrgent = hasUrgentStatus(item.status);
                                     return (
-                                        <div key={item.id} className={`bg-white border border-gray-200 rounded-lg p-5 shadow-sm hover:shadow-md transition-shadow group ${isUrgent ? 'border-l-4 border-l-rose-500' : ''}`}>
+                                        <div 
+                                            key={item.id} 
+                                            onClick={() => onViewAssignment?.(item.id, item)} 
+                                            className={`bg-white border border-gray-200 rounded-lg p-5 shadow-sm hover:shadow-md transition-shadow group ${onViewAssignment ? 'cursor-pointer' : ''} ${isUrgent ? 'border-l-4 border-l-rose-500' : ''}`}
+                                        >
                                             <div className="flex flex-wrap items-start justify-between gap-3">
                                                 <div className="min-w-0 flex items-start gap-3">
                                                     <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${iconShellClass}`}>
@@ -487,10 +491,19 @@ export function ClassworkTab({ classroomTopicGroups, onNavigateToWork, role = 't
                                                     <Clock size={13} className="text-teal-600" />
                                                     <span>{item.dueDateRaw ? `Due ${item.dueLabel}` : 'No due date'}</span>
                                                 </div>
-                                                <div className="text-teal-600 group-hover:translate-x-1 transition-transform flex items-center gap-1 font-semibold">
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        onViewAssignment?.(item.id, item);
+                                                    }}
+                                                    title="View assignment details"
+                                                    aria-label="View assignment details"
+                                                    className="text-teal-600 group-hover:translate-x-1 transition-transform flex items-center gap-1 font-semibold cursor-pointer bg-transparent border-none p-0"
+                                                >
                                                     <span>View Details</span>
                                                     <ArrowRight size={14} />
-                                                </div>
+                                                </button>
                                             </div>
                                         </div>
                                     );
@@ -532,6 +545,7 @@ export function AssignmentsPracticeTab({
     role = 'student',
     onEditAssignment,
     onDeleteAssignment,
+    onViewAssignment,
 }: {
     assignments?: any[];
     practices?: any[];
@@ -539,6 +553,7 @@ export function AssignmentsPracticeTab({
     role?: 'student' | 'teacher';
     onEditAssignment?: (id: string, topic?: string) => void;
     onDeleteAssignment?: (id: string, title?: string) => void;
+    onViewAssignment?: (id: string, initialData?: any) => void;
 }) {
     const navigate = useNavigate();
     const [remindingStatus, setRemindingStatus] = useState<Record<string, 'idle' | 'loading' | 'success'>>({});
@@ -625,9 +640,11 @@ export function AssignmentsPracticeTab({
                                         onClick={() => {
                                             if (role === 'student') {
                                                 navigate(`/student/play/practice-general?assignmentId=${item.id}`);
+                                            } else if (role === 'teacher' && onViewAssignment) {
+                                                onViewAssignment(item.id, item);
                                             }
                                         }}
-                                        className={`bg-white border border-gray-200 rounded-lg p-5 shadow-sm transition-shadow group ${role === 'student' ? 'cursor-pointer hover:shadow-md' : ''}`}
+                                        className={`bg-white border border-gray-200 rounded-lg p-5 shadow-sm transition-shadow group ${role === 'student' || (role === 'teacher' && onViewAssignment) ? 'cursor-pointer hover:shadow-md' : ''}`}
                                     >
                                         <div className="flex items-start justify-between gap-3">
                                             <div className="min-w-0">
@@ -665,9 +682,11 @@ export function AssignmentsPracticeTab({
                                                         </button>
                                                         {onEditAssignment && (
                                                             <button
+                                                                type="button"
                                                                 onClick={() => onEditAssignment(item.id, item.topic || item.title)}
-                                                                className="p-1.5 text-gray-400 hover:text-teal-600 hover:bg-teal-50 rounded-lg transition-colors border border-transparent hover:border-teal-200"
-                                                                title="Edit Assignment"
+                                                                className="p-1.5 text-gray-400 hover:text-teal-600 hover:bg-teal-50 rounded-lg transition-colors border border-transparent hover:border-teal-200 cursor-pointer"
+                                                                title="Edit assignment"
+                                                                aria-label="Edit assignment"
                                                             >
                                                                 <Pencil size={16} />
                                                             </button>
@@ -675,23 +694,29 @@ export function AssignmentsPracticeTab({
                                                         {onDeleteAssignment && (
                                                             <div className="relative">
                                                                 <button
+                                                                    type="button"
                                                                     onClick={(e) => {
                                                                         e.stopPropagation();
                                                                         setOpenMenuId(openMenuId === item.id ? null : item.id);
                                                                     }}
-                                                                    className={`p-1.5 rounded-lg transition-colors border ${openMenuId === item.id ? 'bg-gray-100 text-gray-700 border-gray-200' : 'text-gray-400 hover:text-gray-600 hover:bg-gray-50 border-transparent hover:border-gray-200'}`}
+                                                                    title="More assignment actions"
+                                                                    aria-label="More assignment actions"
+                                                                    className={`p-1.5 rounded-lg transition-colors border cursor-pointer ${openMenuId === item.id ? 'bg-gray-100 text-gray-700 border-gray-200' : 'text-gray-400 hover:text-gray-600 hover:bg-gray-50 border-transparent hover:border-gray-200'}`}
                                                                 >
                                                                     <MoreHorizontal size={16} />
                                                                 </button>
                                                                 {openMenuId === item.id && (
                                                                     <div className="absolute right-0 mt-1 w-32 bg-white border border-gray-200 rounded-xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] z-10 py-1 overflow-hidden animate-in fade-in zoom-in-95">
                                                                         <button
+                                                                            type="button"
                                                                             onClick={(e) => {
                                                                                 e.stopPropagation();
                                                                                 setOpenMenuId(null);
                                                                                 onDeleteAssignment(item.id, item.title);
                                                                             }}
-                                                                            className="w-full text-left px-3 py-2 text-sm text-rose-600 hover:bg-rose-50 flex items-center gap-2 font-medium transition-colors"
+                                                                            title="Delete assignment"
+                                                                            aria-label="Delete assignment"
+                                                                            className="w-full text-left px-3 py-2 text-sm text-rose-600 hover:bg-rose-50 flex items-center gap-2 font-medium transition-colors cursor-pointer"
                                                                         >
                                                                             <Trash2 size={14} />
                                                                             Delete
@@ -726,10 +751,21 @@ export function AssignmentsPracticeTab({
                                                     </>
                                                 )}
                                             </div>
-                                            <div className="text-teal-600 group-hover:translate-x-1 transition-transform flex items-center gap-1 font-semibold">
+                                            <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                    if (role === 'teacher' && onViewAssignment) {
+                                                        e.stopPropagation();
+                                                        onViewAssignment(item.id, item);
+                                                    }
+                                                }}
+                                                title={role === 'student' ? 'Start Mission' : 'View assignment details'}
+                                                aria-label={role === 'student' ? 'Start Mission' : 'View assignment details'}
+                                                className="text-teal-600 group-hover:translate-x-1 transition-transform flex items-center gap-1 font-semibold cursor-pointer bg-transparent border-none p-0"
+                                            >
                                                 <span>{role === 'student' ? 'Start Mission' : 'View Details'}</span>
                                                 <ArrowRight size={14} />
-                                            </div>
+                                            </button>
                                         </div>
 
                                         {(item.due_date || item.dueDate) && (

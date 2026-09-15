@@ -177,6 +177,7 @@ router.get('/:id/results', requireAuth, async (req: AuthRequest, res) => {
                 dueDate: assignment.due_date || assignment.dueDate || new Date().toISOString()
             },
             studentScores,
+            students: studentScores,
             weakTopics: []
         });
     } catch (error: any) {
@@ -189,10 +190,26 @@ router.get('/:id/results', requireAuth, async (req: AuthRequest, res) => {
 router.get('/:id', async (req, res) => {
     try {
         const { id } = req.params;
-        const assignment = await db.get(`SELECT * FROM assignments WHERE id = ?`, id);
+        const assignment = await db.get(
+            `SELECT a.*, c.name as class_name 
+             FROM assignments a 
+             LEFT JOIN classes c ON a.class_id = c.id 
+             WHERE a.id = ?`,
+            id
+        );
         
         if (!assignment) {
             return res.status(404).json({ success: false, error: 'Assignment not found' });
+        }
+
+        // Check ownership if user header/token is present and assignment is a draft
+        const headerUserId = req.headers['x-user-id'] as string | undefined;
+        if (assignment.status === 'draft' && assignment.teacher_id && headerUserId && assignment.teacher_id !== headerUserId) {
+            return res.status(403).json({
+                success: false,
+                error: 'FORBIDDEN',
+                message: "Forbidden: You do not have permission to view another teacher's draft assignment."
+            });
         }
         
         let parsedQuestions = [];
@@ -206,6 +223,7 @@ router.get('/:id', async (req, res) => {
         
         const result = {
             ...assignment,
+            className: assignment.class_name || 'General Class',
             questions: parsedQuestions,
             revision: Number(assignment.revision ?? 1),
             updatedAt: assignment.updated_at || assignment.created_at || new Date().toISOString()

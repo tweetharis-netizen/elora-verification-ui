@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ChevronRight, FileText, AlertCircle, Clock, CheckCircle2, Pencil, Trash2 } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { ChevronRight, FileText, AlertCircle, Clock, CheckCircle2, Pencil, Trash2, MoreHorizontal } from 'lucide-react';
 
 export type AssignmentRowRole = 'teacher' | 'student' | 'parent';
 
@@ -53,6 +53,22 @@ export function AssignmentRowBase({
 }: AssignmentRowBaseProps) {
     const [showRemindModal, setShowRemindModal] = useState(false);
     const [remindSuccess, setRemindSuccess] = useState(false);
+    const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
+    const moreMenuRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const handleOutsideClick = (e: MouseEvent) => {
+            if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+                setIsMoreMenuOpen(false);
+            }
+        };
+        if (isMoreMenuOpen) {
+            document.addEventListener('mousedown', handleOutsideClick);
+        }
+        return () => {
+            document.removeEventListener('mousedown', handleOutsideClick);
+        };
+    }, [isMoreMenuOpen]);
     const roleConfig = {
         teacher: {
             primary: 'text-teal-700',
@@ -211,29 +227,25 @@ export function AssignmentRowBase({
                             </div>
                         </div>
 
-                        {/* Action Button */}
-                        <button
-                            onClick={(e) => {
-                                if (role === 'teacher' && (status === 'overdue' || status === 'due_soon')) {
-                                    e.stopPropagation();
-                                    setShowRemindModal(true);
-                                }
-                            }}
-                            className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold shadow-md transition-all duration-300 active:scale-95 whitespace-nowrap ${
-                                remindSuccess 
-                                ? 'bg-emerald-50 border border-emerald-200 text-emerald-600' 
-                                : status === 'completed' 
-                                ? 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:shadow-sm' 
-                                : config.btn
-                            }`}
-                        >
-                            {remindSuccess ? 'Sent!' : primaryActionLabel}
-                            {remindSuccess ? <CheckCircle2 size={16} className="text-emerald-500" /> : <ChevronRight size={16} className={status === 'completed' ? 'text-slate-400' : 'text-white/80'} />}
-                        </button>
+                        {/* Actions Area */}
+                        {role === 'teacher' ? (
+                            <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
+                                {/* Secondary: View details */}
+                                <button
+                                    type="button"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        onClick();
+                                    }}
+                                    title="View assignment details"
+                                    aria-label="View assignment details"
+                                    className="inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-750 shadow-xs transition-all active:scale-95 cursor-pointer whitespace-nowrap"
+                                >
+                                    <span>View details</span>
+                                    <ChevronRight size={14} className="text-slate-400" />
+                                </button>
 
-                        {/* Teacher Direct Actions */}
-                        {role === 'teacher' && (onEdit || onDelete) && (
-                            <div className="flex items-center gap-1.5 shrink-0">
+                                {/* Primary: Pencil (Edit) */}
                                 {onEdit && (
                                     <button
                                         type="button"
@@ -248,21 +260,81 @@ export function AssignmentRowBase({
                                         <Pencil size={15} />
                                     </button>
                                 )}
-                                {onDelete && (
-                                    <button
-                                        type="button"
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            onDelete();
-                                        }}
-                                        title="Delete assignment"
-                                        aria-label="Delete assignment"
-                                        className="p-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-400 hover:text-rose-600 hover:border-rose-300 dark:text-slate-400 dark:hover:text-rose-400 transition-all shadow-xs active:scale-95 cursor-pointer"
-                                    >
-                                        <Trash2 size={15} />
-                                    </button>
+
+                                {/* Overflow: More (...) */}
+                                {(onDelete || status === 'overdue' || status === 'due_soon') && (
+                                    <div className="relative" ref={moreMenuRef}>
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                setIsMoreMenuOpen(!isMoreMenuOpen);
+                                            }}
+                                            title="More assignment actions"
+                                            aria-label="More assignment actions"
+                                            className={`p-2.5 rounded-xl border transition-all shadow-xs cursor-pointer active:scale-95 ${
+                                                isMoreMenuOpen
+                                                    ? 'bg-slate-100 dark:bg-zinc-700 border-slate-300 dark:border-zinc-600 text-slate-800 dark:text-zinc-100'
+                                                    : 'border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-500 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-750'
+                                            }`}
+                                        >
+                                            <MoreHorizontal size={15} />
+                                        </button>
+
+                                        {isMoreMenuOpen && (
+                                            <div className="absolute right-0 bottom-full mb-2 w-44 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl shadow-lg z-20 py-1 overflow-hidden animate-in fade-in zoom-in-95">
+                                                {(status === 'overdue' || status === 'due_soon') && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setIsMoreMenuOpen(false);
+                                                            setShowRemindModal(true);
+                                                        }}
+                                                        className="w-full text-left px-3 py-2 text-sm text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-700/50 flex items-center gap-2 font-medium transition-colors cursor-pointer"
+                                                    >
+                                                        <Clock size={14} className="text-amber-500" />
+                                                        <span>Remind students</span>
+                                                    </button>
+                                                )}
+                                                {onDelete && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setIsMoreMenuOpen(false);
+                                                            onDelete();
+                                                        }}
+                                                        title="Delete assignment"
+                                                        aria-label="Delete assignment"
+                                                        className="w-full text-left px-3 py-2 text-sm text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-2 font-medium transition-colors cursor-pointer"
+                                                    >
+                                                        <Trash2 size={14} />
+                                                        <span>Delete</span>
+                                                    </button>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
                                 )}
                             </div>
+                        ) : (
+                            /* Student and Parent action buttons */
+                            <button
+                                onClick={(e) => {
+                                    onClick();
+                                }}
+                                className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold shadow-md transition-all duration-300 active:scale-95 whitespace-nowrap ${
+                                    remindSuccess 
+                                    ? 'bg-emerald-50 border border-emerald-200 text-emerald-600' 
+                                    : status === 'completed' 
+                                    ? 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:shadow-sm' 
+                                    : config.btn
+                                }`}
+                            >
+                                {remindSuccess ? 'Sent!' : primaryActionLabel}
+                                {remindSuccess ? <CheckCircle2 size={16} className="text-emerald-500" /> : <ChevronRight size={16} className={status === 'completed' ? 'text-slate-400' : 'text-white/80'} />}
+                            </button>
                         )}
                     </div>
                 </div>

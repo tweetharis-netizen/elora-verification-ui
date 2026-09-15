@@ -58,6 +58,7 @@ import { useDemoMode } from '../hooks/useDemoMode';
 import { useSidebarState } from '../hooks/useSidebarState';
 import { DemoBanner } from '../components/DemoBanner';
 import { AssignmentRowBase } from '../components/assignments/AssignmentRowBase';
+import { AssignmentDetailsModal } from '../components/assignments/AssignmentDetailsModal';
 import { AssignmentFilterBar, StatusFilterOption, TypeFilterOption } from '../components/assignments/AssignmentFilterBar';
 import { SubmissionReviewModal } from '../components/assignments/SubmissionReviewModal';
 import { TeacherMetricsCards } from '../components/dashboard/teacher/TeacherMetricsCards';
@@ -690,6 +691,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     const sidebarTheme = getRoleSidebarTheme('teacher');
 
     const [selectedAssignmentId, setSelectedAssignmentId] = useState<string | null>(null);
+    const [selectedAssignmentData, setSelectedAssignmentData] = useState<any>(null);
     const [assignmentResults, setAssignmentResults] = useState<dataService.TeacherAssignmentResults | null>(null);
     const [loadingResults, setLoadingResults] = useState(false);
     const [availablePacks, setAvailablePacks] = useState<Partial<dataService.GamePack>[]>([]);
@@ -1671,146 +1673,10 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
             />
         );
     }
-    const handleViewAssignment = async (id: string) => {
-        setLoadingResults(true);
-        setServiceNotice(null);
-        setAssignmentResults(null); // clear stale data before new fetch
+    const handleViewAssignment = (id: string, initialData?: any) => {
         setSelectedAssignmentId(id);
-        try {
-            const results = await dataService.getTeacherAssignmentResults(id);
-            setAssignmentResults(results);
-        } catch (e: unknown) {
-            if (e instanceof dataService.RedirectError) {
-                navigate(e.to);
-                return;
-            }
-
-            const normalized = dataService.toEloraServiceError(e);
-            setServiceNotice(dataService.getFriendlyServiceErrorMessage(normalized));
-        } finally {
-            setLoadingResults(false);
-        }
+        setSelectedAssignmentData(initialData || null);
     };
-
-    if (selectedAssignmentId) {
-        return (
-            <div className={`flex bg-[#FDFBF5] font-sans text-slate-900 ${embeddedInShell ? 'min-h-0 flex-1' : 'min-h-screen'}`}>
-                {/* ── Minimal Sidebar for child view ── */}
-                {!embeddedInShell && (
-                    <aside className="bg-teal-900 text-teal-50 flex flex-col h-screen sticky top-0 shrink-0 shadow-xl z-20 w-20">
-                        <div className="h-20 flex items-center justify-center border-b border-teal-800/50 px-6">
-                            <Link to="/" className="w-8 h-8 bg-teal-500 rounded-lg flex items-center justify-center font-serif italic font-semibold text-white shadow-sm shrink-0">
-                                E
-                            </Link>
-                        </div>
-                    </aside>
-                )}
-
-                <main className={`flex-1 flex flex-col overflow-y-auto pb-24 ${embeddedInShell ? 'min-h-0' : 'h-screen'}`}>
-                    {/* Header */}
-                    <header className={`h-20 bg-white border-b border-[#EAE7DD] px-8 flex items-center justify-between shrink-0 z-10 ${embeddedInShell ? '' : 'sticky top-0'}`}>
-                        <div className="flex items-center gap-4">
-                            <button
-                                onClick={() => {
-                                    setSelectedAssignmentId(null);
-                                    setAssignmentResults(null);
-                                }}
-                                className="flex items-center gap-1.5 px-3 py-2 hover:bg-slate-100 rounded-lg transition-colors text-slate-500 hover:text-slate-700 text-sm font-medium cursor-pointer"
-                            >
-                                <PanelLeftClose size={18} className="rotate-180" />
-                                Back to dashboard
-                            </button>
-                            <div className="w-px h-5 bg-slate-200" />
-                            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-                                Assignment Results
-                            </h1>
-                        </div>
-                        <div className="flex items-center gap-2.5">
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    const topicParam = assignmentResults?.assignment?.title ? `&topic=${encodeURIComponent(assignmentResults.assignment.title)}` : '';
-                                    navigate(`/teacher/assignments/studio?assignmentId=${encodeURIComponent(selectedAssignmentId)}${topicParam}`);
-                                }}
-                                className="flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-700 dark:text-slate-200 hover:text-teal-700 hover:border-teal-300 font-medium text-sm transition-all shadow-xs cursor-pointer"
-                            >
-                                <Pencil size={15} />
-                                Edit Assignment
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => handleDeleteAssignment(selectedAssignmentId, assignmentResults?.assignment?.title)}
-                                className="flex items-center gap-2 px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50/50 text-rose-600 hover:bg-rose-100/70 hover:border-rose-300 font-medium text-sm transition-all shadow-xs cursor-pointer"
-                            >
-                                <Trash2 size={15} />
-                                Delete
-                            </button>
-                        </div>
-                    </header>
-
-                    {/* Content */}
-                    <div className="flex-1 overflow-y-auto p-8 relative">
-                        {loadingResults ? (
-                            <div className="flex items-center justify-center h-64">
-                                <p className="text-slate-500 font-medium">Loading results...</p>
-                            </div>
-                        ) : assignmentResults ? (
-                            <div className="max-w-5xl mx-auto space-y-8">
-                                {/* Assignment Info */}
-                                <div className="bg-white rounded-2xl border border-[#EAE7DD] p-6 shadow-sm">
-                                    <h2 className="text-xl font-semibold tracking-tight text-slate-900 mb-2">
-                                        {assignmentResults.assignment.title}
-                                    </h2>
-                                    <div className="flex items-center gap-6 text-sm text-slate-600">
-                                        <div className="flex items-center gap-1.5">
-                                            <Users size={16} className="text-slate-400 truncate" />
-                                            {assignmentResults.assignment.className}
-                                        </div>
-                                        <div className="flex items-center gap-1.5">
-                                            <Clock size={16} className="text-slate-400" />
-                                            Due {new Date(assignmentResults.assignment.dueDate).toLocaleDateString()}
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Weak Topics */}
-                                {assignmentResults.weakTopics.length > 0 && (
-                                    <div className="bg-orange-50 rounded-2xl border border-orange-200 p-6 shadow-sm">
-                                        <h3 className="text-lg font-semibold text-orange-900 mb-3 flex items-center gap-2">
-                                            <AlertCircle size={20} />
-                                            Topics Needing Attention
-                                        </h3>
-                                        <div className="flex flex-wrap gap-2">
-                                            {(assignmentResults?.weakTopics || []).map(topic => (
-                                                <span key={topic} className="px-3 py-1 bg-white text-orange-700 rounded-full text-sm font-medium border border-orange-200 truncate">
-                                                    {topic}
-                                                </span>
-                                            ))}
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Student Results Table */}
-                                <StudentPerformanceTable
-                                    assignmentResults={assignmentResults}
-                                    serviceNotice={serviceNotice}
-                                    setReviewModalData={setReviewModalData}
-                                />
-                            </div>
-                        ) : (
-                            <div className="max-w-5xl mx-auto">
-                                <SectionError
-                                    message="We couldn't load the assignment results. Please try again."
-                                    onRetry={() => selectedAssignmentId && handleViewAssignment(selectedAssignmentId)}
-                                />
-                            </div>
-                        )}
-                    </div>
-                </main>
-                {deleteConfirmModal}
-            </div>
-        );
-    }
 
     return (
         <div className="flex h-screen w-full bg-slate-50 overflow-hidden font-sans text-slate-900">
@@ -2538,16 +2404,20 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                             const avgScore = item.averageScore != null ? `${item.averageScore}%` : '--';
 
                                                             const handleViewDetails = () => {
-                                                                if (item.type === 'assignment') {
-                                                                    handleViewAssignment(item.id);
-                                                                } else {
-                                                                    setSelectedItem({
-                                                                        name: item.title,
-                                                                        class: item.className,
-                                                                        tag: item.topic,
-                                                                        status: item.statusLabel,
-                                                                    });
-                                                                }
+                                                                handleViewAssignment(item.id, {
+                                                                    id: item.id,
+                                                                    title: item.title,
+                                                                    className: item.className,
+                                                                    topic: item.topic,
+                                                                    dueDate: item.dueDate,
+                                                                    statusLabel: item.statusLabel,
+                                                                    status: item.status,
+                                                                    questionCount: item.questionCount,
+                                                                    assignmentMode: item.assignmentMode || (item.type === 'mission' ? 'mission' : 'standard'),
+                                                                    submittedCount: item.submittedCount,
+                                                                    totalCount: item.totalCount,
+                                                                    averageScore: item.averageScore,
+                                                                });
                                                             };
 
                                                             let normalizedStatus = 'active';
@@ -2824,6 +2694,9 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                             }}
                                                             onDeleteAssignment={(id, title) => {
                                                                 handleDeleteAssignment(id, title);
+                                                            }}
+                                                            onViewAssignment={(id, item) => {
+                                                                handleViewAssignment(id, item);
                                                             }}
                                                         />
                                                     )}
@@ -3608,6 +3481,26 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 </div>
             )}
             
+            <AssignmentDetailsModal
+                isOpen={Boolean(selectedAssignmentId)}
+                onClose={() => {
+                    setSelectedAssignmentId(null);
+                    setSelectedAssignmentData(null);
+                }}
+                assignmentId={selectedAssignmentId}
+                initialData={selectedAssignmentData}
+                onEdit={(id, topic) => {
+                    setSelectedAssignmentId(null);
+                    setSelectedAssignmentData(null);
+                    const topicParam = topic ? `&topic=${encodeURIComponent(topic)}` : '';
+                    navigate(`/teacher/assignments/studio?assignmentId=${encodeURIComponent(id)}${topicParam}`);
+                }}
+                onDelete={(id, title) => {
+                    setSelectedAssignmentId(null);
+                    setSelectedAssignmentData(null);
+                    handleDeleteAssignment(id, title);
+                }}
+            />
             {deleteConfirmModal}
             <SSEAlertBanner />
         </div>

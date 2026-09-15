@@ -739,6 +739,10 @@ export default function StudentDashboardPage({
             // Show success pill, then close after 2s
             setJoinCode('');
             setJoinSuccess(`Successfully joined ${joinedClassName}!`);
+            if (typeof window !== 'undefined') {
+                window.dispatchEvent(new Event('elora_classes_updated'));
+                window.dispatchEvent(new Event('elora_assignments_updated'));
+            }
             setTimeout(() => {
                 setShowJoinClass(false);
                 setJoinSuccess(null);

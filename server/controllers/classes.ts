@@ -129,8 +129,8 @@ export const createClass = async (req: AuthRequest, res: Response) => {
 export const joinClass = async (req: AuthRequest, res: Response) => {
     console.log('[JOIN CLASS API] User Payload:', JSON.stringify(req.user));
     const studentId = req.user!.id;
-    const rawCode = req.body.accessCode || req.body.access_code;
-    const cleanCode = String(rawCode ?? '').replace(/[^A-Z0-9]/g, '').trim().toUpperCase().substring(0, 6);
+    const rawCode = req.body.accessCode || req.body.access_code || req.body.joinCode || req.body.join_code;
+    const cleanCode = String(rawCode ?? '').replace(/[^A-Z0-9]/gi, '').trim().toUpperCase();
 
     if (!cleanCode) {
         return res.status(400).json({ message: 'Access code is required.' });
@@ -143,12 +143,45 @@ export const joinClass = async (req: AuthRequest, res: Response) => {
         targetClass = await executeTransaction(async () => {
             const tc = await sqliteDb.prepare(`
             SELECT * FROM classes 
-            WHERE UPPER(REPLACE(REPLACE(access_code, '-', ''), '\r', '')) = ? 
-               OR UPPER(REPLACE(REPLACE(join_code, '-', ''), '\r', '')) = ?
-        `).get(cleanCode, cleanCode) as any;
+            WHERE UPPER(REPLACE(REPLACE(REPLACE(COALESCE(access_code, ''), '-', ''), ' ', ''), '\r', '')) = ? 
+               OR UPPER(REPLACE(REPLACE(REPLACE(COALESCE(join_code, ''), '-', ''), ' ', ''), '\r', '')) = ?
+               OR UPPER(COALESCE(access_code, '')) = ?
+               OR UPPER(COALESCE(join_code, '')) = ?
+        `).get(cleanCode, cleanCode, String(rawCode ?? '').trim().toUpperCase(), String(rawCode ?? '').trim().toUpperCase()) as any;
             if (!tc) return null;
 
-            const alreadyEnrolled = await sqliteDb.prepare(`SELECT * FROM enrollments WHERE class_id = ? AND student_id = ?`).get(tc.id, studentId);
+            // Self-healing: Ensure student user exists in users table before creating enrollment
+            try {
+                const preferredEmail = req.user?.email && !req.user.email.includes('elora.local')
+                    ? req.user.email
+                    : `student_${studentId}@elora.internal`;
+                await sqliteDb.prepare(`
+                    INSERT INTO users (id, name, email, role) 
+                    VALUES (?, ?, ?, 'student')
+                    ON CONFLICT (id) DO NOTHING
+                `).run(
+                    studentId,
+                    req.user?.name || 'Student',
+                    preferredEmail
+                );
+            } catch (fkErr) {
+                // Handle potential email collision with another user by using guaranteed unique email
+                try {
+                    await sqliteDb.prepare(`
+                        INSERT INTO users (id, name, email, role) 
+                        VALUES (?, ?, ?, 'student')
+                        ON CONFLICT (id) DO NOTHING
+                    `).run(
+                        studentId,
+                        req.user?.name || 'Student',
+                        `student_${studentId}_${Date.now()}@elora.internal`
+                    );
+                } catch (retryErr) {
+                    console.warn('[Self-Healing DB] Warning on student user upsert in joinClass:', retryErr);
+                }
+            }
+
+            const alreadyEnrolled = await sqliteDb.prepare(`SELECT * FROM enrollments WHERE class_id = ? AND student_id = ?`).get(tc.id, studentId) as any;
             
             if (!alreadyEnrolled) {
                 enrollmentId = randomUUID();
@@ -156,7 +189,34 @@ export const joinClass = async (req: AuthRequest, res: Response) => {
                 INSERT INTO enrollments (id, class_id, student_id, status, joined_at, enrolled_at)
                 VALUES (?, ?, ?, 'active', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
             `).run(enrollmentId, tc.id, studentId);
+            } else if (alreadyEnrolled.status !== 'active') {
+                await sqliteDb.prepare(`
+                    UPDATE enrollments SET status = 'active' WHERE id = ?
+                `).run(alreadyEnrolled.id);
             }
+
+            // Sync in-memory demo enrollments for mock/test environments
+            const isDemo = DEMO_USER_IDS.has(studentId) || studentId.startsWith('student_') || studentId === 'student-123';
+            if (isDemo && (db as any).enrollments) {
+                const existingMemEnrollment = (db as any).enrollments.find((e: any) => 
+                    (e.classroomId === tc.id || e.classId === tc.id) && (e.studentId === studentId || e.userId === studentId)
+                );
+                if (!existingMemEnrollment) {
+                    (db as any).enrollments.push({
+                        id: enrollmentId || randomUUID(),
+                        classroomId: tc.id,
+                        classId: tc.id,
+                        studentId: studentId,
+                        userId: studentId,
+                        status: 'active',
+                        joinedAt: new Date().toISOString(),
+                        enrolledAt: new Date().toISOString()
+                    });
+                } else {
+                    existingMemEnrollment.status = 'active';
+                }
+            }
+
             return tc;
         });
 
@@ -209,10 +269,10 @@ export const getStudentClasses = async (req: AuthRequest, res: Response) => {
     const studentId = req.user!.id;
 
     const rows = await sqliteDb.prepare(`
-        SELECT c.*, u.name as teacher_name, e.joined_at
+        SELECT c.*, COALESCE(u.name, 'Teacher') as teacher_name, e.joined_at
         FROM classes c
         JOIN enrollments e ON c.id = e.class_id
-        JOIN users u ON c.teacher_id = u.id
+        LEFT JOIN users u ON c.teacher_id = u.id
         WHERE e.student_id = ? AND e.status = 'active'
     `).all(studentId) as any[];
 

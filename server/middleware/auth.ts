@@ -23,7 +23,15 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
 
         const headerUserId = req.headers['x-user-id'] as string | undefined;
         const headerUserEmail = (req.headers['x-user-email'] as string | undefined)?.trim().toLowerCase();
-        const headerUserRole = (req.headers['x-user-role'] as UserRole | undefined) || 'teacher';
+        const rawHeaderRole = req.headers['x-user-role'] as string | undefined;
+        let headerUserRole: UserRole = 'student';
+        if (rawHeaderRole === 'teacher' || rawHeaderRole === 'student' || rawHeaderRole === 'parent') {
+            headerUserRole = rawHeaderRole as UserRole;
+        } else if (headerUserId?.startsWith('teacher_')) {
+            headerUserRole = 'teacher';
+        } else if (headerUserId?.startsWith('parent_')) {
+            headerUserRole = 'parent';
+        }
 
         // 1. Verify Supabase Bearer Token if present
         if (authHeader && authHeader.startsWith('Bearer ')) {
@@ -34,11 +42,17 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
                     let dbUser: any = null;
                     try {
                         dbUser = await getWithTimeout(
-                            'SELECT * FROM users WHERE id = ? OR (email IS NOT NULL AND LOWER(email) = LOWER(?))',
+                            'SELECT * FROM users WHERE id = ?',
                             DB_AUTH_TIMEOUT_MS,
-                            user.id,
-                            user.email || ''
+                            user.id
                         );
+                        if (!dbUser && user.email) {
+                            dbUser = await getWithTimeout(
+                                'SELECT * FROM users WHERE LOWER(email) = LOWER(?)',
+                                DB_AUTH_TIMEOUT_MS,
+                                user.email
+                            );
+                        }
                     } catch (err: any) {
                         if (err.message === 'DB timeout' || err.code === '57014' || err.message?.includes('timeout')) {
                             console.warn('[Auth] Database timeout during JWT user lookup. Proceeding with cryptographically verified identity only.');
@@ -47,12 +61,22 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
 
                     const canonicalId = dbUser?.id || user.id;
                     const canonicalName = dbUser?.name || user.user_metadata?.name || user.user_metadata?.preferred_name || 'User';
-                    const canonicalRole = dbUser?.role || (user.user_metadata?.role as UserRole) || 'student';
+                    const canonicalRole = (user.user_metadata?.role as UserRole) || dbUser?.role || 'student';
+                    const userRoles: UserRole[] = [];
+                    if (canonicalRole) userRoles.push(canonicalRole);
+                    if (dbUser?.role && !userRoles.includes(dbUser.role)) userRoles.push(dbUser.role);
+                    if (user.user_metadata?.role && !userRoles.includes(user.user_metadata.role)) userRoles.push(user.user_metadata.role);
+                    if (Array.isArray(user.user_metadata?.roles)) {
+                        for (const r of user.user_metadata.roles) {
+                            if (!userRoles.includes(r)) userRoles.push(r);
+                        }
+                    }
 
                     req.user = {
                         id: canonicalId,
                         email: dbUser?.email || user.email || '',
                         role: canonicalRole,
+                        roles: userRoles,
                         name: canonicalName,
                         isDemo: false,
                         createdAt: dbUser?.created_at || user.created_at,
@@ -94,12 +118,19 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
 
             let dbUser: any = null;
             try {
+                // Strict lookup by ID first to prevent collision/hijacking across accounts
                 dbUser = await getWithTimeout(
-                    'SELECT * FROM users WHERE id = ? OR (email IS NOT NULL AND LOWER(email) = LOWER(?))',
+                    'SELECT * FROM users WHERE id = ?',
                     DB_AUTH_TIMEOUT_MS,
-                    normalizedId,
-                    headerUserEmail || normalizedId
+                    normalizedId
                 );
+                if (!dbUser && headerUserEmail && headerUserEmail !== normalizedId) {
+                    dbUser = await getWithTimeout(
+                        'SELECT * FROM users WHERE LOWER(email) = LOWER(?)',
+                        DB_AUTH_TIMEOUT_MS,
+                        headerUserEmail
+                    );
+                }
             } catch (err: any) {
                 if (err.message === 'DB timeout' || err.code === '57014' || err.message?.includes('timeout')) {
                     // Fail closed for unverified headers
@@ -112,11 +143,18 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
             }
 
             const effectiveId = dbUser?.id || normalizedId;
+            const effectiveRole: UserRole = (isDemo ? (headerUserRole || dbUser?.role) : (dbUser?.role || headerUserRole || 'student')) as UserRole;
+            const userRoles: UserRole[] = [];
+            if (effectiveRole) userRoles.push(effectiveRole);
+            if (dbUser?.role && !userRoles.includes(dbUser.role)) userRoles.push(dbUser.role);
+            if (headerUserRole && !userRoles.includes(headerUserRole)) userRoles.push(headerUserRole);
+
             req.user = {
                 id: effectiveId,
-                name: dbUser?.name || (isDemo ? 'Demo User' : 'Authenticated User'),
-                email: dbUser?.email || headerUserEmail || (isDemo ? 'demo@elora.local' : `${effectiveId}@elora.app`),
-                role: dbUser?.role || (isDemo ? headerUserRole : 'student'),
+                name: dbUser?.name || (isDemo ? (effectiveRole === 'student' ? 'Jordan Lee' : (effectiveRole === 'parent' ? 'Mr. Lee' : 'Mr. Michael Lee')) : 'Authenticated User'),
+                email: dbUser?.email || headerUserEmail || (isDemo ? `${effectiveRole}@elora.local` : `${effectiveId}@elora.app`),
+                role: effectiveRole,
+                roles: userRoles,
                 isDemo,
                 createdAt: dbUser?.created_at || new Date().toISOString(),
                 lastActive: new Date().toISOString(),
@@ -157,7 +195,8 @@ export const requireRole = (role: UserRole) => {
         if (!req.user) {
             return res.status(401).json({ error: "Authentication required." });
         }
-        if (req.user.role !== role) {
+        const hasRole = req.user.role === role || (Array.isArray((req.user as any).roles) && (req.user as any).roles.includes(role));
+        if (!hasRole) {
             return res.status(403).json({ error: `Forbidden: requires ${role} role.` });
         }
         return next();

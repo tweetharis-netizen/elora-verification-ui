@@ -38,11 +38,26 @@ supabase.auth.onAuthStateChange((event, session) => {
 });
 
 /**
+ * Clears cached access token in memory and local storage.
+ */
+export function clearAuthToken(): void {
+    _accessToken = null;
+    if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem('token');
+        localStorage.removeItem('auth_token');
+        localStorage.removeItem('supabase.auth.token');
+    }
+}
+
+/**
  * Called by AuthProvider whenever the user changes (login / logout / refresh).
  * Do NOT call this from elsewhere.
  */
 export function setCurrentUser(user: CurrentUser | null): void {
     _currentUser = user;
+    if (!user) {
+        clearAuthToken();
+    }
 }
 
 export function getCurrentUser(): CurrentUser | null {
@@ -70,8 +85,13 @@ function authHeaders(): Record<string, string> {
         throw new RedirectError('/login');
     }
 
-    // Fallback to token in localStorage if _accessToken is not resolved yet
-    if (!_accessToken) {
+    const isDemo = isDemoUserId(_currentUser.id) || 
+                   _currentUser.id.startsWith('student_') || 
+                   _currentUser.id.startsWith('teacher_') || 
+                   _currentUser.id.startsWith('parent_');
+
+    // Fallback to token in localStorage if _accessToken is not resolved yet and not a demo user
+    if (!_accessToken && !isDemo) {
         _accessToken = localStorage.getItem('token') || localStorage.getItem('auth_token') || localStorage.getItem('supabase.auth.token');
         if (!_accessToken && typeof localStorage !== 'undefined') {
             for (let i = 0; i < localStorage.length; i++) {
@@ -87,9 +107,12 @@ function authHeaders(): Record<string, string> {
         }
     }
 
+    const effectiveRole = _currentUser.role || 
+        (_currentUser.id.startsWith('student_') ? 'student' : (_currentUser.id.startsWith('parent_') ? 'parent' : 'teacher'));
+
     const headers: Record<string, string> = {
         'x-user-id': _currentUser.id,
-        'x-user-role': _currentUser.role || 'teacher',
+        'x-user-role': effectiveRole,
         'Content-Type': 'application/json',
     };
     if (_currentUser.email) {
@@ -105,7 +128,7 @@ function authHeaders(): Record<string, string> {
         // Continue without device context - not critical
     }
     
-    if (_accessToken) {
+    if (_accessToken && !isDemo) {
         headers['Authorization'] = `Bearer ${_accessToken}`;
     }
     return headers;

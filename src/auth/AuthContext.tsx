@@ -20,7 +20,7 @@ import React, {
     ReactNode,
 } from 'react';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
-import { setCurrentUser as dsSetCurrentUser, API_BASE } from '../services/dataService';
+import { setCurrentUser as dsSetCurrentUser, clearAuthToken, API_BASE } from '../services/dataService';
 import { isDemoUserId } from '../utils/demoContext';
 import { supabase } from '../lib/supabase';
 import { getTimezone } from '../lib/deviceContext';
@@ -580,16 +580,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
 
     const logout = async () => {
-        // Sign out from Supabase if we have an active OAuth session
-        if (supabaseUser) {
+        // Sign out from Supabase if we have an active session
+        try {
             await supabase.auth.signOut();
-        }
+        } catch (_) {}
         setCurrentUser(null);
         setSupabaseUser(null);
         setIsGuest(false);
         localStorage.removeItem(LS_KEY);
         localStorage.removeItem('role');
+        localStorage.removeItem('token');
+        localStorage.removeItem('auth_token');
+        localStorage.removeItem('supabase.auth.token');
         sessionStorage.removeItem('elora_session_role_selected');
+        clearAuthToken();
         dsSetCurrentUser(null);
     };
 

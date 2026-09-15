@@ -5,6 +5,7 @@ import { db as memoryDb } from '../db.js';
 import { isValidUuid } from '../middleware/context.js';
 import { requireAuth, requireRole, type AuthRequest } from '../middleware/auth.js';
 import { getTeacherDashboardAnalytics } from '../controllers/assignments.js';
+import { canTeacherManageAssignment, isTeacherInClass } from '../services/classroomAuth.js';
 
 const router = Router();
 
@@ -82,12 +83,20 @@ router.get('/', async (req, res) => {
         const effectiveTeacherId = (req as any).user?.id || (req.headers['x-user-id'] as string) || userId;
         let rows;
         if (classId) {
-            rows = (userRole === 'teacher' && effectiveTeacherId)
-                ? await db.all(`SELECT * FROM assignments WHERE (class_id = ? OR class_id IS NULL) AND (teacher_id = ? OR teacher_id IS NULL) ORDER BY created_at DESC`, classId, effectiveTeacherId)
-                : await db.all(`SELECT * FROM assignments WHERE (class_id = ? OR class_id IS NULL) ORDER BY created_at DESC`, classId);
+            // When filtering by classId, all teachers in that class can see all assignments in the class
+            rows = await db.all(`SELECT * FROM assignments WHERE (class_id = ? OR class_id IS NULL) ORDER BY created_at DESC`, classId);
         } else {
             rows = (userRole === 'teacher' && effectiveTeacherId)
-                ? await db.all(`SELECT * FROM assignments WHERE (teacher_id = ? OR teacher_id IS NULL) ORDER BY created_at DESC`, effectiveTeacherId)
+                ? await db.all(`
+                    SELECT * FROM assignments 
+                    WHERE (teacher_id = ? OR teacher_id IS NULL)
+                       OR class_id IN (
+                           SELECT id FROM classes WHERE teacher_id = ?
+                           UNION
+                           SELECT e.class_id FROM enrollments e JOIN users u ON e.student_id = u.id WHERE u.role = 'teacher' AND e.student_id = ? AND e.status = 'active'
+                       )
+                    ORDER BY created_at DESC
+                `, effectiveTeacherId, effectiveTeacherId, effectiveTeacherId)
                 : await db.all(`SELECT * FROM assignments ORDER BY created_at DESC`);
         }
 
@@ -140,7 +149,8 @@ router.get('/:id/results', requireAuth, async (req: AuthRequest, res) => {
             };
         }
 
-        if (assignment.teacher_id && authenticatedUserId && assignment.teacher_id !== authenticatedUserId) {
+        const canManage = await canTeacherManageAssignment(authenticatedUserId, assignment);
+        if (!canManage) {
             return res.status(403).json({
                 success: false,
                 error: 'FORBIDDEN',
@@ -203,13 +213,16 @@ router.get('/:id', async (req, res) => {
         }
 
         // Check ownership if user header/token is present and assignment is a draft
-        const headerUserId = req.headers['x-user-id'] as string | undefined;
-        if (assignment.status === 'draft' && assignment.teacher_id && headerUserId && assignment.teacher_id !== headerUserId) {
-            return res.status(403).json({
-                success: false,
-                error: 'FORBIDDEN',
-                message: "Forbidden: You do not have permission to view another teacher's draft assignment."
-            });
+        const headerUserId = (req as any).user?.id || (req.headers['x-user-id'] as string | undefined);
+        if (assignment.status === 'draft' && headerUserId) {
+            const canManage = await canTeacherManageAssignment(headerUserId, assignment);
+            if (!canManage) {
+                return res.status(403).json({
+                    success: false,
+                    error: 'FORBIDDEN',
+                    message: "Forbidden: You do not have permission to view another teacher's draft assignment."
+                });
+            }
         }
         
         let parsedQuestions = [];
@@ -371,13 +384,13 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
         const finalRewardBadge = reward_badge ?? rewardBadge ?? (reward && typeof reward.badge === 'string' ? reward.badge : null);
 
         // 1. Pre-check assignment existence & teacher authorization
-        const existing = await db.get(`SELECT id, revision, updated_at, created_at, teacher_id, title FROM assignments WHERE id = ?`, id);
+        const existing = await db.get(`SELECT id, revision, updated_at, created_at, teacher_id, class_id, title FROM assignments WHERE id = ?`, id);
         if (!existing) {
             return res.status(404).json({ success: false, error: 'Assignment not found' });
         }
 
-        const existingTeacherId = existing.teacher_id;
-        if (existingTeacherId && existingTeacherId !== finalTeacherId) {
+        const canManage = await canTeacherManageAssignment(finalTeacherId, existing);
+        if (!canManage) {
             return res.status(403).json({
                 success: false,
                 error: 'FORBIDDEN',
@@ -467,7 +480,7 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
                 teacher_id = COALESCE(teacher_id, ?),
                 revision = COALESCE(revision, 1) + 1,
                 updated_at = CURRENT_TIMESTAMP
-            WHERE id = ? AND (teacher_id = ? OR teacher_id IS NULL) AND (revision = ? OR (revision IS NULL AND ? = 1))
+            WHERE id = ? AND (revision = ? OR (revision IS NULL AND ? = 1))
         `,
             title !== undefined ? title : null,
             description !== undefined ? description : null,
@@ -482,19 +495,18 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res) => {
             finalRewardBadge,
             finalTeacherId,
             id,
-            finalTeacherId,
             clientRevision,
             clientRevision
         );
 
         // 5. Verify affected-row semantics: If changes === 0, race condition or auth error occurred
         if (!updateResult || (typeof updateResult.changes === 'number' && updateResult.changes === 0)) {
-            const refreshed = await db.get(`SELECT id, teacher_id, revision, updated_at, created_at FROM assignments WHERE id = ?`, id);
+            const refreshed = await db.get(`SELECT id, teacher_id, class_id, revision, updated_at, created_at FROM assignments WHERE id = ?`, id);
             if (!refreshed) {
                 return res.status(404).json({ success: false, error: 'Assignment not found' });
             }
-            const refreshedTeacherId = refreshed.teacher_id;
-            if (refreshedTeacherId && refreshedTeacherId !== finalTeacherId) {
+            const canManageRefreshed = await canTeacherManageAssignment(finalTeacherId, refreshed);
+            if (!canManageRefreshed) {
                 return res.status(403).json({
                     success: false,
                     error: 'FORBIDDEN',
@@ -614,14 +626,14 @@ router.post('/bulk-delete', requireAuth, async (req: AuthRequest, res) => {
         const toDeleteIds: string[] = [];
 
         for (const id of uniqueIds) {
-            const existing = await db.get(`SELECT id, teacher_id FROM assignments WHERE id = ?`, id);
+            const existing = await db.get(`SELECT id, teacher_id, class_id FROM assignments WHERE id = ?`, id);
             if (!existing) {
                 // If not found, it is already deleted or never existed. Count as removed so UI stays clean.
                 deletedIds.push(id);
                 continue;
             }
-            const existingTeacherId = existing.teacher_id;
-            if (existingTeacherId && existingTeacherId !== finalTeacherId) {
+            const canManage = await canTeacherManageAssignment(finalTeacherId, existing);
+            if (!canManage) {
                 failedIds.push(id);
                 errors.push({
                     id,
@@ -636,7 +648,7 @@ router.post('/bulk-delete', requireAuth, async (req: AuthRequest, res) => {
         if (toDeleteIds.length > 0) {
             await withTransaction(async () => {
                 for (const id of toDeleteIds) {
-                    await cascadeDeleteAssignmentRecords(id, finalTeacherId);
+                    await cascadeDeleteAssignmentRecords(id);
                 }
             });
             // Authoritative verification: ensure each row was truly deleted
@@ -689,7 +701,7 @@ router.delete('/:id', requireAuth, async (req: AuthRequest, res) => {
         }
         const finalTeacherId = authenticatedUserId;
 
-        const existing = await db.get(`SELECT id, teacher_id FROM assignments WHERE id = ?`, id);
+        const existing = await db.get(`SELECT id, teacher_id, class_id FROM assignments WHERE id = ?`, id);
         if (!existing) {
             return res.status(404).json({
                 success: false,
@@ -700,8 +712,8 @@ router.delete('/:id', requireAuth, async (req: AuthRequest, res) => {
             });
         }
 
-        const existingTeacherId = existing.teacher_id;
-        if (existingTeacherId && existingTeacherId !== finalTeacherId) {
+        const canManage = await canTeacherManageAssignment(finalTeacherId, existing);
+        if (!canManage) {
             return res.status(403).json({
                 success: false,
                 error: 'FORBIDDEN',
@@ -710,7 +722,7 @@ router.delete('/:id', requireAuth, async (req: AuthRequest, res) => {
         }
 
         await withTransaction(async () => {
-            await cascadeDeleteAssignmentRecords(id, finalTeacherId);
+            await cascadeDeleteAssignmentRecords(id);
         });
 
         // Authoritative verification: ensure DB row is truly deleted

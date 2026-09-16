@@ -599,7 +599,7 @@ async function cascadeDeleteAssignmentRecords(id: string, teacherId?: string) {
 }
 
 // POST /bulk-delete - Delete multiple assignments (strictly enforces ownership atomically)
-router.post('/bulk-delete', requireAuth, async (req: AuthRequest, res) => {
+router.post('/bulk-delete', requireAuth, requireRole('teacher'), async (req: AuthRequest, res) => {
     try {
         const { ids } = req.body;
         if (!Array.isArray(ids) || ids.length === 0) {
@@ -687,7 +687,7 @@ router.post('/bulk-delete', requireAuth, async (req: AuthRequest, res) => {
 });
 
 // DELETE /:id - Delete an assignment by ID (strictly enforces ownership)
-router.delete('/:id', requireAuth, async (req: AuthRequest, res) => {
+router.delete('/:id', requireAuth, requireRole('teacher'), async (req: AuthRequest, res) => {
     try {
         const rawId = req.params.id;
         const id = decodeURIComponent(rawId || '').trim();
@@ -712,7 +712,18 @@ router.delete('/:id', requireAuth, async (req: AuthRequest, res) => {
             });
         }
 
+        const isMember = existing.class_id ? await isTeacherInClass(finalTeacherId, existing.class_id) : false;
         const canManage = await canTeacherManageAssignment(finalTeacherId, existing);
+
+        console.info('[Assignment Delete] Authorization decision', {
+            endpoint: `DELETE /api/assignments/${id}`,
+            authenticatedTeacherId: finalTeacherId,
+            actualAssignmentTeacherId: existing.teacher_id,
+            actualAssignmentClassId: existing.class_id,
+            classroomMembership: isMember,
+            authorizationDecision: canManage ? 'ALLOWED' : 'DENIED'
+        });
+
         if (!canManage) {
             return res.status(403).json({
                 success: false,

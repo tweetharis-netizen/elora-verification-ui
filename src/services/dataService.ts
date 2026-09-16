@@ -25,36 +25,106 @@ import { isDemoUserId } from '../utils/demoContext';
 let _currentUser: CurrentUser | null = null;
 let _accessToken: string | null = null;
 
-// Keep token synced synchronously for authHeaders
+/**
+ * Safely parses JWT payload without external library dependencies or exposing secrets.
+ */
+function parseJwtPayload(token: string): any {
+    try {
+        const parts = token.split('.');
+        if (parts.length < 2) return null;
+        const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+        const jsonStr = typeof atob !== 'undefined'
+            ? atob(b64)
+            : Buffer.from(b64, 'base64').toString('utf8');
+        return JSON.parse(jsonStr);
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Validates that an access token actually belongs to the specified user.
+ * Guards against session-pollution where a teacher token is sent on student requests.
+ */
+function isTokenValidForUser(token: string | null, user: CurrentUser | null): boolean {
+    if (!token || !user) return false;
+    const payload = parseJwtPayload(token);
+    if (!payload) return false;
+
+    // Check expiration if exp claim exists
+    if (payload.exp && typeof payload.exp === 'number') {
+        const nowSec = Math.floor(Date.now() / 1000);
+        if (payload.exp < nowSec) {
+            return false;
+        }
+    }
+
+    const tokenUserId = payload.sub || payload.id;
+    const tokenEmail = (payload.email || '').toLowerCase().trim();
+    const userEmail = (user.email || '').toLowerCase().trim();
+
+    if (tokenUserId && tokenUserId === user.id) {
+        return true;
+    }
+    if (tokenEmail && userEmail && tokenEmail === userEmail) {
+        return true;
+    }
+
+    return false;
+}
+
+// Keep token synced synchronously for authHeaders only if it matches current user
 supabase.auth.getSession().then(({ data: { session } }) => {
-    _accessToken = session?.access_token || null;
+    if (session?.access_token) {
+        if (!_currentUser || isTokenValidForUser(session.access_token, _currentUser)) {
+            _accessToken = session.access_token;
+        }
+    }
 });
 
 supabase.auth.onAuthStateChange((event, session) => {
     // PITCH BYPASS GUARD: Never act on Supabase recovery events —
     // all password resets are handled by the frontend-only pitch cache.
     if (event === 'PASSWORD_RECOVERY') return;
-    _accessToken = session?.access_token || null;
+    if (event === 'SIGNED_OUT' || !session) {
+        _accessToken = null;
+        return;
+    }
+    if (session?.access_token) {
+        if (!_currentUser || isTokenValidForUser(session.access_token, _currentUser)) {
+            _accessToken = session.access_token;
+        }
+    }
 });
 
 /**
- * Clears cached access token in memory and local storage.
+ * Clears cached access token in memory and all auth keys in local storage.
  */
 export function clearAuthToken(): void {
     _accessToken = null;
     if (typeof localStorage !== 'undefined') {
-        localStorage.removeItem('token');
-        localStorage.removeItem('auth_token');
-        localStorage.removeItem('supabase.auth.token');
+        const toRemove: string[] = [];
+        for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && (k.startsWith('sb-') || k.includes('auth-token') || k.includes('token'))) {
+                toRemove.push(k);
+            }
+        }
+        toRemove.forEach(k => localStorage.removeItem(k));
     }
 }
 
 /**
  * Directly sets the in-memory access token slot.
- * Called by AuthContext after email/password login so the backend JWT is
- * immediately available to authHeaders() without waiting for Supabase events.
+ * Called by AuthContext after login so the JWT is immediately available to authHeaders().
  */
 export function setAccessToken(token: string | null): void {
+    if (token && _currentUser && !isTokenValidForUser(token, _currentUser)) {
+        console.warn('[dataService] Refusing to set access token that does not match current user', {
+            currentUserId: _currentUser.id,
+        });
+        return;
+    }
     _accessToken = token;
     if (token && typeof localStorage !== 'undefined') {
         localStorage.setItem('token', token);
@@ -69,6 +139,11 @@ export function setCurrentUser(user: CurrentUser | null): void {
     _currentUser = user;
     if (!user) {
         clearAuthToken();
+    } else if (_accessToken && !isTokenValidForUser(_accessToken, user)) {
+        console.warn('[dataService] Clearing stale access token belonging to previous user', {
+            currentUserId: user.id,
+        });
+        _accessToken = null;
     }
 }
 
@@ -102,21 +177,34 @@ function authHeaders(): Record<string, string> {
                    _currentUser.id.startsWith('teacher_') || 
                    _currentUser.id.startsWith('parent_');
 
-    // Fallback to token in localStorage if _accessToken is not resolved yet and not a demo user
+    // Fallback: Check token in localStorage, strictly validating identity match
     if (!_accessToken && !isDemo) {
-        _accessToken = localStorage.getItem('token') || localStorage.getItem('auth_token') || localStorage.getItem('supabase.auth.token');
-        if (!_accessToken && typeof localStorage !== 'undefined') {
+        const storedToken = localStorage.getItem('token') || localStorage.getItem('auth_token');
+        if (storedToken && isTokenValidForUser(storedToken, _currentUser)) {
+            _accessToken = storedToken;
+        } else if (typeof localStorage !== 'undefined') {
             for (let i = 0; i < localStorage.length; i++) {
                 const key = localStorage.key(i);
                 if (key && (key.startsWith('sb-') || key.includes('auth-token'))) {
                     try {
                         const val = JSON.parse(localStorage.getItem(key) || '{}');
-                        _accessToken = val?.access_token || val?.currentSession?.access_token;
-                        if (_accessToken) break;
+                        const candidate = val?.access_token || val?.currentSession?.access_token;
+                        if (candidate && isTokenValidForUser(candidate, _currentUser)) {
+                            _accessToken = candidate;
+                            break;
+                        }
                     } catch (e) {}
                 }
             }
         }
+    }
+
+    // Verify currently cached token belongs to this user before attaching
+    if (_accessToken && !isTokenValidForUser(_accessToken, _currentUser)) {
+        console.warn('[dataService] Suppressing mismatched access token for current user', {
+            currentUserId: _currentUser.id,
+        });
+        _accessToken = null;
     }
 
     const effectiveRole = _currentUser.role || 

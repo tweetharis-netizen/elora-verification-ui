@@ -26,8 +26,8 @@ export const SignOutModal: React.FC<SignOutModalProps> = ({
   const iconColor = role === 'student' ? 'text-[#68507B]' : (role === 'parent' ? 'text-orange-700' : 'text-teal-700');
   const primaryBg = role === 'student' ? 'bg-[#68507B] hover:bg-[#523e63]' : (role === 'parent' ? 'bg-orange-500 hover:bg-orange-600' : 'bg-teal-600 hover:bg-teal-700');
 
-  const handleSignOut = () => {
-    logout();
+  const handleSignOut = async () => {
+    await logout();
     onClose();
     navigate('/');
   };

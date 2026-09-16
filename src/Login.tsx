@@ -5,6 +5,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth, UserRole } from './auth/AuthContext';
 import { settingsService } from './services/settingsService';
+import { setAccessToken } from './services/dataService';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 
 const DASHBOARD_PATHS: Record<UserRole, string> = {
@@ -314,9 +315,22 @@ export default function Login() {
         const userRole = targetDashboard as UserRole;
 
         try {
+            // Clean slate: Flush any previous session from storage/client before authenticating as new user
+            await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+            if (typeof localStorage !== 'undefined') {
+                const toClean: string[] = [];
+                for (let i = 0; i < localStorage.length; i++) {
+                    const k = localStorage.key(i);
+                    if (k && (k.startsWith('sb-') || k.includes('auth-token') || k === 'token' || k === 'auth_token')) {
+                        toClean.push(k);
+                    }
+                }
+                toClean.forEach(k => localStorage.removeItem(k));
+            }
 
             let user: any = null;
             let userName = '';
+            let supabaseToken: string | null = null;
 
             // 1. Attempt Supabase Auth Verification if configured
             if (isSupabaseConfigured) {
@@ -325,8 +339,9 @@ export default function Login() {
                         email: normalizedEmail,
                         password,
                     });
-                    if (!authError && authData?.user) {
+                    if (!authError && authData?.user && authData?.session) {
                         user = authData.user;
+                        supabaseToken = authData.session.access_token || null;
                         const fallbackName = normalizedEmail.split('@')[0];
                         userName = user?.user_metadata?.preferred_name || user?.user_metadata?.name || user?.user_metadata?.full_name || fallbackName;
                     }
@@ -339,14 +354,21 @@ export default function Login() {
             sessionStorage.setItem('elora_session_role_selected', 'true');
             
             if (user) {
+                if (supabaseToken) {
+                    setAccessToken(supabaseToken);
+                }
                 await login(userRole, {
                     id: user.id,
                     name: userName,
                     preferredName: userName,
                     email: user.email || normalizedEmail,
+                    roles: [userRole],
                 });
                 settingsService.updateSettings(userRole, { displayName: userName });
             } else {
+                // Ensure Supabase client is cleanly empty so no old session resurrects on reload
+                await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+
                 // 2. Authoritative backend authentication
                 const loggedInUser = await login(userRole, {
                     email: normalizedEmail,

@@ -74,8 +74,8 @@ export function AppShell({ role, searchPlaceholder, showCopilot }: AppShellProps
           isMobileMenuOpen={isMobileMenuOpen}
           setIsMobileMenuOpen={setIsMobileMenuOpen}
           isDemo={isDemo}
-          logout={() => {
-            logout();
+          logout={async () => {
+            await logout();
             navigate('/login');
           }}
           userName={userName}

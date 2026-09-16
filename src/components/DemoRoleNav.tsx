@@ -94,9 +94,9 @@ export const DemoRoleNav: React.FC<DemoRoleNavProps> = ({
     navigate(`/demo/${role}`);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setIsOpen(false);
-    logout();
+    await logout();
     navigate('/');
   };
 

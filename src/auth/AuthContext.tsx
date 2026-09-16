@@ -281,20 +281,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         async function initAuth() {
             try {
                 const { data: { session } } = await supabase.auth.getSession();
+                const stored = loadFromStorage();
+                const hasBackendToken = typeof localStorage !== 'undefined' && Boolean(localStorage.getItem('token') || localStorage.getItem('auth_token'));
+
                 if (session?.user && isMounted) {
-                    setSupabaseUser(session.user);
-                    const stored = loadFromStorage();
-                    if (stored && stored.id !== session.user.id) {
-                        // Prevent previous user's profile/role from flashing
-                        setCurrentUser(null);
-                        dsSetCurrentUser(null);
-                    }
-                    if (!stored || stored.id !== session.user.id || !stored.role) {
-                        await _hydrateFromSupabaseUser(session.user);
+                    if (hasBackendToken && stored && stored.id !== session.user.id) {
+                        // Stale Supabase session from another account while a valid backend user is active:
+                        // Purge the stale Supabase session to prevent cross-account pollution.
+                        console.warn('[AuthContext] Purging stale Supabase session belonging to different account', {
+                            supabaseUserId: session.user.id,
+                            storedUserId: stored.id,
+                        });
+                        await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+                        setSupabaseUser(null);
+                    } else {
+                        setSupabaseUser(session.user);
+                        if (stored && stored.id !== session.user.id) {
+                            // Prevent previous user's profile/role from flashing
+                            setCurrentUser(null);
+                            dsSetCurrentUser(null);
+                        }
+                        if (!stored || stored.id !== session.user.id || !stored.role) {
+                            await _hydrateFromSupabaseUser(session.user);
+                        }
                     }
                 } else if (!session?.user && isMounted) {
-                    const stored = loadFromStorage();
-                    if (stored && !isDemoUserId(stored.id)) {
+                    // Only wipe unverified non-demo state if there is NO valid backend token
+                    if (stored && !isDemoUserId(stored.id) && !hasBackendToken) {
                         setSupabaseUser(null);
                         setCurrentUser(null);
                         localStorage.removeItem(LS_KEY);
@@ -335,10 +348,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 setSupabaseUser(null);
                 setCurrentUser(prev => {
                     if (prev && !isDemoUserId(prev.id)) {
-                        localStorage.removeItem(LS_KEY);
-                        localStorage.removeItem('role');
-                        localStorage.removeItem('elora_selected_role');
-                        sessionStorage.removeItem('pending_signup_role');
                         dsSetCurrentUser(null);
                         return null;
                     }
@@ -502,7 +511,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } else {
             // Demo/mock fallback or non-password login
             const baseUser = DEMO_USERS[role];
-            const isNonDemo = Boolean(data?.id && !isDemoUserId(data.id));
             user = {
                 ...baseUser,
                 ...data,
@@ -511,7 +519,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 name: data?.name || baseUser.name,
                 roles: data?.roles && data.roles.length > 0
                     ? data.roles
-                    : (isNonDemo ? ['teacher', 'student', 'parent'] : (baseUser.roles || [role])),
+                    : (baseUser.roles && baseUser.roles.includes(role) ? baseUser.roles : [role]),
             };
         }
 
@@ -528,6 +536,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         dsSetCurrentUser(user);
         setIsGuest(!persist || isDemoUserId(user.id));
+
+        console.info('[AuthDebug] event: login', { userId: user.id, role: user.role });
+        try {
+            const { data: sessData } = await supabase.auth.getSession();
+            console.info('[AuthDebug] event: post-login-session', { userId: sessData?.session?.user?.id || user.id });
+        } catch (_) {
+            console.info('[AuthDebug] event: post-login-session', { userId: user.id });
+        }
+
         return user;
     };
 
@@ -588,21 +605,58 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
 
     const logout = async () => {
-        // Sign out from Supabase if we have an active session
+        const previousUserId = currentUser?.id || 'none';
+        console.info('[AuthDebug] event: logout', { previousUserId });
+
+        // 1. Sign out from Supabase (try global with timeout, then force local)
         try {
-            await supabase.auth.signOut();
+            await Promise.race([
+                supabase.auth.signOut(),
+                new Promise((_, reject) => setTimeout(() => reject(new Error('SignOut timeout')), 1500))
+            ]).catch(() => {});
+            await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
         } catch (_) {}
+
+        // 2. Clear all auth and token keys from storage (including Supabase v2 sb-* tokens)
+        if (typeof localStorage !== 'undefined') {
+            const keysToRemove: string[] = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (k && (
+                    k.startsWith('sb-') ||
+                    k.includes('auth-token') ||
+                    k.includes('token') ||
+                    k.startsWith('elora_') ||
+                    k === 'role' ||
+                    k === 'user' ||
+                    k === 'currentUser'
+                )) {
+                    keysToRemove.push(k);
+                }
+            }
+            keysToRemove.forEach(k => localStorage.removeItem(k));
+        }
+
+        if (typeof sessionStorage !== 'undefined') {
+            sessionStorage.removeItem('elora_session_role_selected');
+            sessionStorage.removeItem('pending_signup_role');
+            sessionStorage.removeItem('elora_selected_role');
+        }
+
+        // 3. Clear memory slots
         setCurrentUser(null);
         setSupabaseUser(null);
         setIsGuest(false);
-        localStorage.removeItem(LS_KEY);
-        localStorage.removeItem('role');
-        localStorage.removeItem('token');
-        localStorage.removeItem('auth_token');
-        localStorage.removeItem('supabase.auth.token');
-        sessionStorage.removeItem('elora_session_role_selected');
         clearAuthToken();
         dsSetCurrentUser(null);
+
+        // Safe diagnostic verification
+        try {
+            const { data: postSess } = await supabase.auth.getSession();
+            console.info('[AuthDebug] event: post-logout-session', { hasSession: Boolean(postSess?.session) });
+        } catch (_) {
+            console.info('[AuthDebug] event: post-logout-session', { hasSession: false });
+        }
     };
 
     const value: AuthState = {

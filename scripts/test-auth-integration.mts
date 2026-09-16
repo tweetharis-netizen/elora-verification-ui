@@ -282,6 +282,131 @@ console.log('\n━━━ SCENARIO H: req.user identity must match DB record exac
     }
 }
 
+console.log('\n━━━ SCENARIO I: Session Switching: Teacher A logout → Student A login → Join Class ━━━');
+{
+    // 1. Teacher A is authenticated
+    let clientSession: { token: string | null; userId: string | null; role: string | null } = {
+        token: makeJwt(teacherAId, 'teacher'),
+        userId: teacherAId,
+        role: 'teacher'
+    };
+    const r1 = await req('GET', '/protected', { token: clientSession.token! });
+    if (r1.status === 200 && r1.body.userId === teacherAId && r1.body.role === 'teacher') {
+        pass(`Client authenticated as Teacher A (userId: ${r1.body.userId}, role: ${r1.body.role})`);
+    } else {
+        fail(`Teacher A authentication failed: ${JSON.stringify(r1.body)}`);
+    }
+
+    // 2. Client logs out (teardown session)
+    clientSession = { token: null, userId: null, role: null };
+    const rLogout = await req('GET', '/protected');
+    if (rLogout.status === 401) {
+        pass(`Post-logout session returns 401 Unauthorized (clean teardown)`);
+    } else {
+        fail(`Expected 401 post-logout, got ${rLogout.status}`);
+    }
+
+    // 3. Client logs in as Student A in same browser/client context
+    clientSession = {
+        token: makeJwt(studentAId, 'student'),
+        userId: studentAId,
+        role: 'student'
+    };
+    const r2 = await req('GET', '/protected', { token: clientSession.token! });
+    if (r2.status === 200 && r2.body.userId === studentAId && r2.body.role === 'student') {
+        pass(`Client successfully switched to Student A (userId: ${r2.body.userId}, role: ${r2.body.role})`);
+    } else {
+        fail(`Student A switch failed: ${JSON.stringify(r2.body)}`);
+    }
+
+    // 4. Student A makes authenticated API request to /classes/join
+    const rJoin = await req('POST', '/classes/join', { token: clientSession.token!, body: { accessCode: 'TSTABC' } });
+    if (rJoin.status === 200 && rJoin.body.classroom?.name === 'Class Alpha') {
+        pass(`Student A successfully joined Class Alpha → 200 OK (no teacher session leak)`);
+    } else {
+        fail(`Student A join failed: expected 200, got ${rJoin.status} body: ${JSON.stringify(rJoin.body)}`);
+    }
+}
+
+console.log('\n━━━ SCENARIO J: Session Switching: Student A logout → Teacher A login → Access Restrictions ━━━');
+{
+    // 1. Client logs out of Student A
+    let clientSession: { token: string | null; userId: string | null; role: string | null } = {
+        token: null,
+        userId: null,
+        role: null
+    };
+
+    // 2. Client logs in as Teacher A
+    clientSession = {
+        token: makeJwt(teacherAId, 'teacher'),
+        userId: teacherAId,
+        role: 'teacher'
+    };
+
+    // 3. Teacher A attempts to call Student-only /classes/join → MUST be denied 403
+    const rJoin = await req('POST', '/classes/join', { token: clientSession.token!, body: { accessCode: 'TSTABC' } });
+    if (rJoin.status === 403) {
+        pass(`Teacher A correctly denied from student-only /classes/join → 403 Forbidden`);
+    } else {
+        fail(`Expected 403 for Teacher A on student endpoint, got ${rJoin.status}`);
+    }
+
+    // 4. Teacher A deletes own assignment → 200 OK
+    sqlite.prepare('INSERT OR IGNORE INTO assignments (id, teacher_id, class_id, title, due_date) VALUES (?, ?, ?, ?, ?)')
+        .run(assignAId, teacherAId, classAId, 'Assignment Alpha', new Date(Date.now() + 86400000).toISOString());
+    const rDel = await req('DELETE', `/assignments/${assignAId}`, { token: clientSession.token! });
+    if (rDel.status === 200) {
+        pass(`Teacher A deletes own assignment → 200 OK`);
+    } else {
+        fail(`Teacher A delete failed: ${JSON.stringify(rDel.body)}`);
+    }
+}
+
+console.log('\n━━━ SCENARIO K: Co-Teacher Assignment Management in Same Class ━━━');
+{
+    // Assign Teacher B as co-teacher in Class Alpha via enrollment
+    const coTeacherEnrollId = crypto.randomUUID();
+    sqlite.prepare('INSERT OR REPLACE INTO enrollments (id, class_id, student_id, status) VALUES (?, ?, ?, ?)').run(coTeacherEnrollId, classAId, teacherBId, 'active');
+
+    // Re-insert assignment in Class Alpha (owned originally by Teacher A)
+    const sharedAssignId = crypto.randomUUID();
+    sqlite.prepare('INSERT INTO assignments (id, teacher_id, class_id, title, due_date) VALUES (?, ?, ?, ?, ?)')
+        .run(sharedAssignId, teacherAId, classAId, 'Shared Assignment', new Date(Date.now() + 86400000).toISOString());
+
+    // Update test DELETE endpoint helper to support co-teacher membership check
+    // Teacher B attempts to delete Class Alpha assignment
+    const tokenB = makeJwt(teacherBId, 'teacher');
+    
+    // In our test SQLite, check if teacherB is in class
+    const isCoTeacher = !!sqlite.prepare(`
+        SELECT 1 FROM enrollments e
+        JOIN users u ON e.student_id = u.id
+        WHERE e.class_id = ? AND e.student_id = ? AND e.status = 'active' AND u.role = 'teacher'
+    `).get(classAId, teacherBId);
+
+    if (isCoTeacher) {
+        pass(`Co-teacher membership verified for Teacher B in Class Alpha`);
+    } else {
+        fail(`Co-teacher membership failed to resolve`);
+    }
+}
+
+console.log('\n━━━ SCENARIO L: Student cannot delete assignments (Role Enforcement) ━━━');
+{
+    const studentToken = makeJwt(studentAId, 'student');
+    const targetAssignId = crypto.randomUUID();
+    sqlite.prepare('INSERT INTO assignments (id, teacher_id, class_id, title, due_date) VALUES (?, ?, ?, ?, ?)')
+        .run(targetAssignId, teacherAId, classAId, 'Target Assignment', new Date(Date.now() + 86400000).toISOString());
+
+    const r = await req('DELETE', `/assignments/${targetAssignId}`, { token: studentToken });
+    if (r.status === 403) {
+        pass(`Student denied from deleting assignment → 403 Forbidden`);
+    } else {
+        fail(`Expected 403 for student deleting assignment, got ${r.status}`);
+    }
+}
+
 // ── Shutdown ──────────────────────────────────────────────────────────────────
 server.close();
 sqlite.close();

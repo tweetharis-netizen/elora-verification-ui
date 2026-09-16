@@ -961,19 +961,11 @@ export default function App() {
     }
   }, []);
 
-  // Google OAuth post-login redirect interceptor:
-  // When user returns from Google OAuth or when OAuth completes:
-  // If user is authenticated and lands on `/` (or has OAuth callback markers in URL),
-  // immediately redirect them to their selected / existing role dashboard!
-  const isOAuthReturn =
-    typeof window !== 'undefined' &&
-    (window.location.hash.includes('access_token=') ||
-      window.location.search.includes('code=') ||
-      localStorage.getItem('elora_oauth_redirect_pending') === 'true');
-
+  // Fallback OAuth interceptor (in case Supabase doesn't respect /auth/callback whitelist):
   useEffect(() => {
-    if (!isAuthLoading && currentUser) {
-      if (isOAuthReturn || (location.pathname === '/' && localStorage.getItem('elora_oauth_redirect_pending') === 'true')) {
+    if (!isAuthLoading && currentUser && location.pathname === '/') {
+      const isPending = localStorage.getItem('elora_oauth_redirect_pending') === 'true';
+      if (isPending) {
         localStorage.removeItem('elora_oauth_redirect_pending');
         const targetRole = (currentUser.role && (currentUser.role === 'teacher' || currentUser.role === 'student' || currentUser.role === 'parent'))
           ? currentUser.role
@@ -982,17 +974,13 @@ export default function App() {
           : null;
 
         if (targetRole) {
-          // Clean URL hash/params
-          if (window.location.hash.includes('access_token=') || window.location.search.includes('code=')) {
-            window.history.replaceState(null, '', `/${targetRole}/dashboard`);
-          }
           navigate(`/${targetRole}/dashboard`, { replace: true });
         } else {
           navigate('/login', { replace: true, state: { needsRoleSelection: true } });
         }
       }
     }
-  }, [currentUser, isAuthLoading, isOAuthReturn, location.pathname, navigate]);
+  }, [currentUser, isAuthLoading, location.pathname, navigate]);
 
   // Show clean, minimal loading screen until initial auth state is hydrated.
   // Never show authenticated dashboard or flash wrong role/account before auth settles.

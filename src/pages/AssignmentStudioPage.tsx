@@ -400,6 +400,8 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
             }
         };
 
+        const targetClassIdForGen = urlClassId || existingClassId || resolvedClassId || undefined;
+
         askElora({
             message: userPrompt,
             role: 'teacher',
@@ -407,6 +409,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
             contextMeta: {
                 assignmentId: activeAssignmentId || undefined,
                 assignmentMode: activeAssignmentMode,
+                selectedClassId: targetClassIdForGen,
                 selectedClassName: safeClassName,
                 selectedSubject: safeSubjectName,
                 assignmentTargetClass: safeClassName,
@@ -687,6 +690,8 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
 
         const userPrompt = `The previous generated simulation threw this JavaScript error: ${errorPayload.msg} on line ${errorPayload.line}. Stack: ${errorPayload.stack}. Fix the code and output the corrected artifact and JSON.`;
 
+        const targetClassIdForHealing = urlClassId || existingClassId || resolvedClassId || undefined;
+
         askElora({
             message: userPrompt,
             role: 'teacher',
@@ -694,6 +699,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
             contextMeta: {
                 assignmentId: activeAssignmentId || undefined,
                 assignmentMode: activeAssignmentMode,
+                selectedClassId: targetClassIdForHealing,
                 selectedClassName: safeClassName,
                 selectedSubject: safeSubjectName,
                 assignmentTargetClass: safeClassName,

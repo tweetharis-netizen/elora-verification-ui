@@ -256,17 +256,28 @@ router.post('/', requireAuth, async (req: AuthRequest, res) => {
         const dueDate = req.body.dueDate || req.body.due_date || null;
         const { title, description, rubric, class_id, classId, targetClassId, classroomId, questions, reward_xp, rewardXp, reward_badge, rewardBadge, reward, assignment_mode, assignmentMode, artifact_html, artifactHtml, status } = req.body;
         const id = req.body.id || randomUUID();
-        const classIdToSave = class_id || classId || targetClassId || classroomId || null;
-        const finalClassId = (classIdToSave && typeof classIdToSave === 'string' && classIdToSave.trim().length > 0) ? classIdToSave.trim() : 'default-class';
-
         // AUTHORIZATION SOURCE OF TRUTH:
         // Teacher ID is derived strictly from the authenticated server identity (req.user).
         // Any teacher_id or teacherId supplied in request body / params is ignored.
         const authenticatedUserId = req.user?.id;
-        if (!authenticatedUserId) {
-            return res.status(401).json({ success: false, error: 'Authentication required. Missing teacher ID.' });
+        const { normalizeUserId } = await import('../middleware/context.js');
+        const finalTeacherId = normalizeUserId(authenticatedUserId);
+        if (!finalTeacherId || finalTeacherId === '00000000-0000-0000-0000-000000000000') {
+            return res.status(401).json({ success: false, error: 'Authentication required. Invalid teacher ID.' });
         }
-        const finalTeacherId = authenticatedUserId;
+
+        const classIdToSave = class_id || classId || targetClassId || classroomId || null;
+        if (!classIdToSave || typeof classIdToSave !== 'string' || classIdToSave.trim().length === 0) {
+            return res.status(400).json({ success: false, error: 'class_id is required for classroom assignments.' });
+        }
+        const finalClassId = classIdToSave.trim();
+
+        const { isTeacherInClass } = await import('../services/classroomAuth.js');
+        const isAuthorized = await isTeacherInClass(finalTeacherId, finalClassId);
+        if (!isAuthorized) {
+            return res.status(403).json({ success: false, error: 'Forbidden: You are not authorized to create assignments in this class.' });
+        }
+
         const finalTitle = title || 'Untitled Assignment';
         const finalDueDate = dueDate || new Date(Date.now() + 86400000).toISOString();
         const finalMode = assignment_mode || assignmentMode || 'standard';
@@ -289,21 +300,13 @@ router.post('/', requireAuth, async (req: AuthRequest, res) => {
         }
         console.log('[Assignment Gen] 3. Parsed successfully');
 
-        // Self-healing: Ensure teacher and class exist for foreign key constraints
+        // Self-healing: Ensure teacher exists for foreign key constraints
         try {
             await db.prepare(`
                 INSERT INTO users (id, name, email, role) 
                 VALUES (?, 'Elora Teacher', ?, 'teacher')
                 ON CONFLICT (id) DO NOTHING
             `).run(finalTeacherId, `teacher_${finalTeacherId}@elora.com`);
-
-            if (finalClassId) {
-                await db.prepare(`
-                    INSERT INTO classes (id, teacher_id, name, join_code) 
-                    VALUES (?, ?, 'Target Class', ?)
-                    ON CONFLICT (id) DO NOTHING
-                `).run(finalClassId, finalTeacherId, `JC_${finalClassId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8) || 'CLASS'}`);
-            }
         } catch (e) {
             console.warn('[Self-Healing DB] Warning on FK record creation:', e);
         }
@@ -312,6 +315,13 @@ router.post('/', requireAuth, async (req: AuthRequest, res) => {
             `INSERT INTO assignments (id, teacher_id, title, description, rubric, due_date, class_id, questions, reward_xp, reward_badge, status, assignment_mode, artifact_html, revision, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
             id, finalTeacherId, finalTitle, description ?? null, rubric ?? null, finalDueDate, finalClassId, typeof parsedQuestions === 'string' ? parsedQuestions : JSON.stringify(parsedQuestions || []), finalRewardXp, finalRewardBadge, finalStatus, finalMode, finalArtifact ?? null
         );
+
+        console.info('[Assignment Created]', {
+            authenticatedTeacherId: finalTeacherId,
+            validatedClassId: finalClassId,
+            createdAssignmentId: id,
+            title: finalTitle
+        });
 
         console.log('[Assignment Gen] 4. DB Insert successful');
         

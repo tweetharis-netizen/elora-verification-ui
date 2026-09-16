@@ -2698,6 +2698,9 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                             onViewAssignment={(id, item) => {
                                                                 handleViewAssignment(id, item);
                                                             }}
+                                                            onCreateAssignment={() => {
+                                                                setIsCreateModalOpen(true);
+                                                            }}
                                                         />
                                                     )}
 
@@ -3443,6 +3446,9 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                             const assignmentContextMeta = {
                                                 assignmentMode,
                                                 targetClass: targetClassName,
+                                                targetClassId,
+                                                selectedClassId: targetClassId,
+                                                classId: targetClassId,
                                                 learningObjective: createObjective,
                                                 rewardXp,
                                                 rewardBadge,

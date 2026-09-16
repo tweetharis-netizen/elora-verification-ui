@@ -174,7 +174,15 @@ export async function callEloraCopilot(params: {
           ...authHeaders,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ ...restParams, userId: resolvedUserId, currentView: params.context?.currentView, messages: payloadMessages, stream: true }),
+        body: JSON.stringify({
+          ...restParams,
+          userId: resolvedUserId,
+          currentView: params.context?.currentView,
+          classId: params.context?.selectedClassId || params.context?.targetClassId || (restParams as any)?.classId,
+          targetClassId: params.context?.targetClassId || params.context?.selectedClassId || (restParams as any)?.targetClassId,
+          messages: payloadMessages,
+          stream: true
+        }),
         signal: controller.signal,
       });
     } catch (networkError: any) {

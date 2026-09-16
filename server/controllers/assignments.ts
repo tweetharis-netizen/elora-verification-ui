@@ -367,8 +367,8 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
   try {
     const authenticatedUserId = req.user?.id;
     const finalTeacherId = normalizeUserId(authenticatedUserId);
-    if (!finalTeacherId) {
-      return res.status(401).json({ error: 'Authentication required. Missing teacher ID.' });
+    if (!finalTeacherId || finalTeacherId === '00000000-0000-0000-0000-000000000000') {
+      return res.status(401).json({ error: 'Authentication required. Invalid teacher ID.' });
     }
     const teacherId = finalTeacherId;
     const dueDate = req.body?.dueDate || req.body?.due_date || null;
@@ -411,7 +411,16 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
     const normalizedTaskObjectives = Array.isArray(taskObjectives) ? taskObjectives : [];
     const normalizedAttachments = Array.isArray(attachments) ? attachments : [];
     const classIdToSave = class_id || classId || targetClassId || req.body?.classroomId || req.body?.class_id || req.body?.classId || null;
-    const resolvedClassId = (classIdToSave && isValidUuid(classIdToSave)) ? classIdToSave : null;
+    if (!classIdToSave || typeof classIdToSave !== 'string' || classIdToSave.trim().length === 0) {
+      return res.status(400).json({ error: 'class_id is required for classroom assignments.' });
+    }
+    const resolvedClassId = classIdToSave.trim();
+
+    const { isTeacherInClass } = await import('../services/classroomAuth.js');
+    const isAuthorized = await isTeacherInClass(finalTeacherId, resolvedClassId);
+    if (!isAuthorized) {
+      return res.status(403).json({ error: 'Forbidden: You are not authorized to create assignments in this class.' });
+    }
     const resolvedSubject = subject || subjectName;
     const finalTitle = title || 'Untitled Assignment';
     const finalDueDate = dueDate || new Date(Date.now() + 86400000).toISOString();
@@ -552,15 +561,6 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
       ON CONFLICT (id) DO NOTHING
     `).run(finalTeacherId, `teacher_${finalTeacherId}@elora.com`);
 
-    // 2. Ensure the class exists to satisfy the classes FK constraint
-    if (resolvedClassId && isValidUuid(resolvedClassId)) {
-      sqliteDb.prepare(`
-        INSERT INTO classes (id, teacher_id, name, join_code) 
-        VALUES (?, ?, 'Target Class', ?)
-        ON CONFLICT (id) DO NOTHING
-      `).run(resolvedClassId, finalTeacherId, `JC_${resolvedClassId.slice(0, 8)}`);
-    }
-
     await executeTransaction(() => {
       insertAssignment.run(
         id,
@@ -641,6 +641,13 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
           );
         }
       }
+    });
+
+    console.info('[Assignment Created]', {
+      authenticatedTeacherId: finalTeacherId,
+      validatedClassId: resolvedClassId,
+      createdAssignmentId: id,
+      title: finalTitle
     });
 
     console.log('[Assignment Gen] 4. DB Insert successful');

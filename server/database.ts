@@ -227,6 +227,18 @@ export const initializeDatabase = async (): Promise<void> => {
             console.log("[DB] Using local SQLite database (elora.db).");
             const { runMigrations } = await import('./db/migrator.js');
             await runMigrations(db);
+
+            // Administrative cleanup of explicitly orphaned sentinel assignments
+            try {
+                await db.run(`
+                    DELETE FROM assignments 
+                    WHERE (teacher_id = '00000000-0000-0000-0000-000000000000' OR id = 'assign_studio_1789223741744_yea3l')
+                      AND class_id IS NULL
+                `);
+            } catch (cleanErr) {
+                console.warn('[DB Cleanup] Orphaned sentinel assignment cleanup notice:', cleanErr);
+            }
+
             console.log("[DB] Local SQLite database migrations initialized successfully!");
         } else {
             console.warn("[WARN] Skipping database schema initialization: database connection not available.");
@@ -236,6 +248,17 @@ export const initializeDatabase = async (): Promise<void> => {
 
     const { runMigrations } = await import('./db/migrator.js');
     await runMigrations(db);
+
+    // Administrative cleanup of explicitly orphaned sentinel assignments
+    try {
+        await db.run(`
+            DELETE FROM assignments 
+            WHERE (teacher_id = '00000000-0000-0000-0000-000000000000' OR id = 'assign_studio_1789223741744_yea3l')
+              AND class_id IS NULL
+        `);
+    } catch (cleanErr) {
+        console.warn('[DB Cleanup] Orphaned sentinel assignment cleanup notice:', cleanErr);
+    }
 
     // Ensure access codes are sanitized for legacy demo classes
     const badRows = await sql`SELECT id FROM classes WHERE access_code IS NULL OR trim(access_code) = ''`;

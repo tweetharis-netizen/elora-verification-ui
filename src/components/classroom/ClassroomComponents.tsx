@@ -546,6 +546,7 @@ export function AssignmentsPracticeTab({
     onEditAssignment,
     onDeleteAssignment,
     onViewAssignment,
+    onCreateAssignment,
 }: {
     assignments?: any[];
     practices?: any[];
@@ -554,6 +555,7 @@ export function AssignmentsPracticeTab({
     onEditAssignment?: (id: string, topic?: string) => void;
     onDeleteAssignment?: (id: string, title?: string) => void;
     onViewAssignment?: (id: string, initialData?: any) => void;
+    onCreateAssignment?: () => void;
 }) {
     const navigate = useNavigate();
     const [remindingStatus, setRemindingStatus] = useState<Record<string, 'idle' | 'loading' | 'success'>>({});
@@ -614,6 +616,15 @@ export function AssignmentsPracticeTab({
                     <h3 className="text-lg font-bold text-gray-900 tracking-tight">Assignments & Practice</h3>
                     <p className="text-sm text-gray-500 mt-1">Unified view of classwork and practice sets.</p>
                 </div>
+                {role === 'teacher' && onCreateAssignment && (
+                    <button
+                        type="button"
+                        onClick={onCreateAssignment}
+                        className="flex items-center gap-2 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-semibold text-sm transition-all shadow-sm cursor-pointer"
+                    >
+                        <Plus size={16} /> Create Assignment
+                    </button>
+                )}
             </div>
 
             {sectionOrder.map((section) => {

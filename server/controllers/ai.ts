@@ -1684,11 +1684,23 @@ Return ONLY a valid JSON object with the following keys:
           if (typeof rawClassId === 'string' && rawClassId.startsWith('local-')) {
             rawClassId = null;
           }
-          const classId = (rawClassId && isValidUuid(rawClassId)) ? rawClassId : null;
-          const rawTeacherId = authUser.id || (req as any).user?.id;
+          const classId = (typeof rawClassId === 'string' && rawClassId.trim().length > 0) ? rawClassId.trim() : null;
+          const rawTeacherId = (req as any).user?.id || authUser.id;
           const teacherId = normalizeUserId(rawTeacherId);
-          if (!teacherId) {
-            res.status(401).json({ error: 'Authentication required. Missing teacher ID.' });
+          if (!teacherId || teacherId === '00000000-0000-0000-0000-000000000000') {
+            res.status(401).json({ error: 'Authentication required. Invalid teacher ID.' });
+            return;
+          }
+
+          if (!classId) {
+            res.status(400).json({ error: 'class_id is required for classroom assignments.' });
+            return;
+          }
+
+          const { isTeacherInClass } = await import('../services/classroomAuth.js');
+          const isAuthorized = await isTeacherInClass(teacherId, classId);
+          if (!isAuthorized) {
+            res.status(403).json({ error: 'Forbidden: You are not authorized to create assignments in this class.' });
             return;
           }
           
@@ -1704,26 +1716,24 @@ Return ONLY a valid JSON object with the following keys:
               VALUES (?, 'Elora Teacher', ?, 'teacher')
               ON CONFLICT (id) DO NOTHING
             `).run(teacherId, `teacher_${teacherId}@elora.com`);
-
-            if (classId && isValidUuid(classId)) {
-              await sqliteDb.prepare(`
-                INSERT INTO classes (id, teacher_id, name, join_code) 
-                VALUES (?, ?, 'Target Class', ?)
-                ON CONFLICT (id) DO NOTHING
-              `).run(classId, teacherId, `JC_${classId.slice(0, 8)}`);
-            }
           } catch (fkErr) {
             console.warn('[AI Assignment Studio] FK self-healing warning:', fkErr);
           }
 
+          const dueDate = new Date(Date.now() + 7 * 86400000).toISOString();
           await sqliteDb.prepare(`
             INSERT INTO assignments 
               (id, class_id, teacher_id, title, description, questions, due_date, status, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP + INTERVAL '7 days', 'draft', CURRENT_TIMESTAMP)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'draft', CURRENT_TIMESTAMP)
             ON CONFLICT (id) DO UPDATE SET title = excluded.title, description = excluded.description, questions = excluded.questions
-          `).run(assignmentId, classId, teacherId, title, description, questionsJson);
+          `).run(assignmentId, classId, teacherId, title, description, questionsJson, dueDate);
 
-          console.log('[AI Assignment Studio] 2. Saved to database successfully');
+          console.info('[AI Assignment Studio Persist]', {
+            authenticatedTeacherId: teacherId,
+            validatedClassId: classId,
+            createdAssignmentId: assignmentId,
+            title
+          });
 
           const savedAssignmentRecord = await sqliteDb.prepare(`
             SELECT * FROM assignments WHERE id = ?

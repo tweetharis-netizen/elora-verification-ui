@@ -412,20 +412,7 @@ Student message: "${messageText}"]
               </button>
             )}
 
-            {derivedWrongItems.length > 0 && (
-              <button
-                id="btn-review-mistakes"
-                onClick={() => setIsModalOpen(true)}
-                className="w-full py-3 px-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-[var(--elora-accent,#68507B)] text-sm font-semibold text-white hover:opacity-90 transition-opacity flex items-center justify-between cursor-pointer"
-                data-testid="btn-review-mistakes"
-              >
-                <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4" />
-                  <span>Review mistakes with AI</span>
-                </div>
-                <ChevronRight className="w-4 h-4 opacity-70" />
-              </button>
-            )}
+
 
             <button
               id="btn-back-to-assignments"

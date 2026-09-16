@@ -9,6 +9,8 @@ import { resolveDisplayName } from '../utils/userGreeting';
 import { retrieveRelevantMemory, storeInteraction } from './memoryVault';
 import { buildGamifiedAssignmentPrompt } from '../lib/llm/gamifiedPrompt';
 import { routeCapability } from './copilotCapabilityRouter';
+import { resolveCopilotContext, applyRecommendationGuard } from './copilotContextBroker';
+import { evaluateCopilotDecision } from './copilotDecisionLayer';
 
 // DIAGNOSTIC LOG & ASYNC KEY DETECTION PIPELINE
 let cachedServerKeyStatus: boolean | null = null;
@@ -387,6 +389,26 @@ export async function askElora(
   const currentUser = getCurrentUser();
   const userDisplayName = (options?.contextMeta as any)?.displayName || resolveDisplayName(currentUser, role as any) || undefined;
 
+  // 1c. Context & Goal Resolution (Deterministic)
+  const resolvedContext = resolveCopilotContext(safeText, options || {}, authorizedClasses || []);
+  
+  // 1d. Copilot Decision Layer
+  const decision = evaluateCopilotDecision(safeText, resolvedContext, options?.conversationMemory || null, options || {});
+  
+  if (options?.conversationMemory) {
+    options.conversationMemory.activeGoal = decision.goal;
+    options.conversationMemory.activeEntityId = decision.activeEntityId;
+  }
+
+  if (decision.clarificationNeeded && !isArtifactTask) {
+    const reply = decision.clarificationNeeded;
+    if (onChunk) onChunk(reply);
+    if (options?.onChunk) options?.onChunk(reply);
+    if (onComplete) onComplete(reply);
+    if (options?.onComplete) options?.onComplete(reply);
+    return reply;
+  }
+
   const routingResult = await routeCapability({
     message: safeText,
     role: role as 'teacher' | 'student' | 'parent',
@@ -473,6 +495,20 @@ export async function askElora(
       }
       systemPrompt += `</system_memory>\n`;
     }
+  }
+  
+  if (resolvedContext.resolved.subject) {
+    systemPrompt += `\n[RECOMMENDATION GUARD]: You are currently in a ${resolvedContext.resolved.subject} context. You MUST NOT invent, recommend, or reference other subjects (like Math, Science, etc. unless this is ${resolvedContext.resolved.subject}) unless the user explicitly requested a cross-subject comparison.`;
+  }
+  
+  if (role === 'teacher' && /\b(who needs help|struggling|weakness)\b/i.test(safeText)) {
+    if (decision.evidenceLevel === 'unknown') {
+      systemPrompt += `\n[EVIDENCE GUARD]: Do NOT fabricate learner weaknesses. You MUST answer: "I don't have enough recent class evidence to determine that yet."`;
+    }
+  }
+
+  if (decision.nextAction) {
+    systemPrompt += `\n[ACTION GUARD]: The highest-relevance next action is "${decision.nextAction}". If you provide suggestions, prefer this single concrete action rather than generic advice.`;
   }
 
   if (userId === 'anonymous') {

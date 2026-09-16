@@ -35,6 +35,8 @@ export interface CopilotConversationMemory {
   recentResponseModes: ResponseMode[];
   lastReviewResult?: StructuredReviewResult | null;
   lastReviewFindings?: ReviewFinding[];
+  activeGoal?: string | null;
+  activeEntityId?: string | null;
 }
 
 /**
@@ -50,6 +52,8 @@ export function createInitialConversationMemory(): CopilotConversationMemory {
     recentResponseModes: [],
     lastReviewResult: null,
     lastReviewFindings: [],
+    activeGoal: null,
+    activeEntityId: null,
   };
 }
 
@@ -158,6 +162,21 @@ export function updateMemoryOnResponseMode(
 }
 
 /**
+ * Pure function: records an explicit goal/entity change.
+ */
+export function updateMemoryOnGoalChange(
+  memory: CopilotConversationMemory,
+  goal: string | null,
+  entityId: string | null
+): CopilotConversationMemory {
+  return {
+    ...memory,
+    activeGoal: goal,
+    activeEntityId: entityId,
+  };
+}
+
+/**
  * Creates an immutable clone snapshot of memory.
  */
 export function getMemorySnapshot(
@@ -168,6 +187,8 @@ export function getMemorySnapshot(
     lastAppliedTargetIds: [...memory.lastAppliedTargetIds],
     recentResponseModes: [...memory.recentResponseModes],
     lastReviewFindings: memory.lastReviewFindings ? [...memory.lastReviewFindings] : [],
+    activeGoal: memory.activeGoal,
+    activeEntityId: memory.activeEntityId,
   };
 }
 
@@ -192,6 +213,11 @@ export function buildMemoryContextHint(memory?: CopilotConversationMemory | null
   if (memory.lastReviewFindings && memory.lastReviewFindings.length > 0) {
     const findingSummaries = memory.lastReviewFindings.slice(0, 3).map((f, idx) => `[Issue ${idx + 1}] ${f.title}`).join('; ');
     lines.push(`- Active review findings (${memory.lastReviewFindings.length} detected): ${findingSummaries}`);
+  }
+
+  if (memory.activeGoal) {
+    const targetStr = memory.activeEntityId ? ` (Target: ${memory.activeEntityId})` : '';
+    lines.push(`- Active goal context: "${memory.activeGoal}"${targetStr}`);
   }
 
   if (lines.length === 0) return null;

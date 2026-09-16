@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams, useParams } from 'react-router-dom';
-import { getGamePackById, GamePack, createStudentGameSession, submitAssignmentAttempt, QuestionResult } from '../services/dataService';
+import { getGamePackById, GamePack, createStudentGameSession, submitAssignmentAttempt, QuestionResult, getAuthHeaders } from '../services/dataService';
 import { DeepFocusAssignmentView } from '../components/assignments/DeepFocusAssignmentView';
 import { ErrorRemediationModal } from '../components/assignments/ErrorRemediationModal';
 import toast from 'react-hot-toast';
@@ -57,8 +57,10 @@ export default function StudentGamePage() {
      * submission so rapid clicks or re-renders cannot create duplicate attempts.
      * Also backed by sessionStorage for same-session page re-renders.
      */
+    const effectiveAttemptId = attemptId || assignmentId;
+
     const isSubmittedRef = useRef<boolean>(
-        attemptId ? sessionStorage.getItem(`elora_submitted_${attemptId}`) === '1' : false
+        effectiveAttemptId ? sessionStorage.getItem(`elora_submitted_${effectiveAttemptId}`) === '1' : false
     );
 
     useEffect(() => {
@@ -69,7 +71,9 @@ export default function StudentGamePage() {
                 
                 const dbId = searchParams.get('assignmentId') || id;
                 if (dbId) {
-                    const res = await fetch(`${API_BASE}/assignments/${dbId}`);
+                    const res = await fetch(`${API_BASE}/assignments/${dbId}`, {
+                        headers: getAuthHeaders(),
+                    });
                     if (!res.ok) throw new Error('Failed to load assignment');
                     const jsonResponse = await res.json();
                     const json = jsonResponse.data || jsonResponse;
@@ -283,7 +287,7 @@ export default function StudentGamePage() {
                 const scorePercent = totalQuestions > 0 ? Math.round((finalScore / totalQuestions) * 100) : 100;
                 const calculatedXp = Math.round((gamePack?.rewardXp ?? 100) * (scorePercent / 100));
 
-                if (attemptId) {
+                if (effectiveAttemptId) {
                     // Guard against double-submit from rapid clicks or stale retries
                     if (isSubmittedRef.current) {
                         console.warn('[StudentGamePage] Submission already recorded — skipping duplicate submit.');
@@ -291,11 +295,11 @@ export default function StudentGamePage() {
                         return;
                     }
                     isSubmittedRef.current = true;
-                    sessionStorage.setItem(`elora_submitted_${attemptId}`, '1');
+                    sessionStorage.setItem(`elora_submitted_${effectiveAttemptId}`, '1');
 
                     let calculatedNewTotal: number | null = null;
                     try {
-                        const response = await submitAssignmentAttempt(attemptId, {
+                        const response = await submitAssignmentAttempt(effectiveAttemptId, {
                             gameSessionId: session.id,
                             score: scorePercent,
                             results: updatedResults

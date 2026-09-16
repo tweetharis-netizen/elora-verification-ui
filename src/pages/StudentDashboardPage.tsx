@@ -505,8 +505,8 @@ export default function StudentDashboardPage({
     useEffect(() => {
         let isMounted = true;
 
-        const loadAssignmentsAndClasses = async () => {
-            setLoading(true);
+        const loadAssignmentsAndClasses = async (showFullLoader = false) => {
+            if (showFullLoader) setLoading(true);
             try {
                 // Fetch from unified async backend
                 const classData = await dataService.getClassroomData('student');
@@ -574,20 +574,24 @@ export default function StudentDashboardPage({
 
         const handleStorageChange = (e: StorageEvent) => {
             if (e.key === 'elora_classes' || e.key === 'elora_assignments') {
-                loadAssignmentsAndClasses();
+                loadAssignmentsAndClasses(false);
             }
         };
 
-        loadAssignmentsAndClasses();
+        const handleRefresh = () => {
+            loadAssignmentsAndClasses(false);
+        };
+
+        loadAssignmentsAndClasses(true);
         // Same-tab updates (custom events dispatched after every write)
-        window.addEventListener('elora_classes_updated', loadAssignmentsAndClasses);
-        window.addEventListener('elora_assignments_updated', loadAssignmentsAndClasses);
+        window.addEventListener('elora_classes_updated', handleRefresh);
+        window.addEventListener('elora_assignments_updated', handleRefresh);
         // Cross-tab updates (native browser storage event – fires in all OTHER tabs)
         window.addEventListener('storage', handleStorageChange);
         return () => {
             isMounted = false;
-            window.removeEventListener('elora_classes_updated', loadAssignmentsAndClasses);
-            window.removeEventListener('elora_assignments_updated', loadAssignmentsAndClasses);
+            window.removeEventListener('elora_classes_updated', handleRefresh);
+            window.removeEventListener('elora_assignments_updated', handleRefresh);
             window.removeEventListener('storage', handleStorageChange);
         };
     }, []);
@@ -736,7 +740,55 @@ export default function StudentDashboardPage({
         try {
             const result = await dataService.joinStudentClass(joinCode.trim());
             const joinedClassName = result?.classroom?.name ?? 'class';
-            // Show success pill, then close after 2s
+            
+            // Reload classes & assignments authoritatively in background
+            try {
+                const classData = await dataService.getClassroomData('student');
+                if (classData?.classes) {
+                    const mappedClasses: dataService.StudentClass[] = classData.classes.map((c: any) => ({
+                        id: c.id,
+                        name: c.name,
+                        subject: c.subject || 'General',
+                        teacherName: c.teacherName || 'Teacher',
+                        joinCode: '',
+                        enrolledAt: new Date().toISOString()
+                    }));
+                    setStudentClasses(mappedClasses);
+                }
+                const assignmentsData = await dataService.getAssignments('student');
+                if (assignmentsData) {
+                    const mappedAssignments: dataService.StudentAssignment[] = assignmentsData.map((a: any) => {
+                        const cid = a.targetClassId || a.class_id;
+                        const parsedQuestions = Array.isArray(a.questions) ? a.questions : (() => {
+                            try {
+                                return typeof a.questions === 'string' ? JSON.parse(a.questions) : [];
+                            } catch {
+                                return [];
+                            }
+                        })();
+                        return {
+                            id: a.id,
+                            title: a.title,
+                            status: a.status || a.attempt_status || 'not_started',
+                            dueDate: a.dueDate || a.due_date || null,
+                            type: a.type || 'ASSIGNMENT',
+                            attemptId: a.attemptId || a.attempt_id,
+                            classroomId: cid,
+                            className: a.class_name || 'General',
+                            gamePackId: a.gamePackId || a.game_pack_id || 'practice-general',
+                            questions: parsedQuestions,
+                            metrics: a.metrics || {
+                                completed: (a.status === 'completed' || a.status === 'submitted' || a.attempt_status === 'submitted') ? parsedQuestions.length : 0,
+                                progress: (a.status === 'completed' || a.status === 'submitted' || a.attempt_status === 'submitted') ? 100 : 0
+                            }
+                        };
+                    });
+                    setAssignments(mappedAssignments);
+                }
+            } catch (reloadErr) {
+                console.warn('Failed to refresh data after joining class:', reloadErr);
+            }
+
             setJoinCode('');
             setJoinSuccess(`Successfully joined ${joinedClassName}!`);
             if (typeof window !== 'undefined') {
@@ -746,7 +798,7 @@ export default function StudentDashboardPage({
             setTimeout(() => {
                 setShowJoinClass(false);
                 setJoinSuccess(null);
-            }, 2000);
+            }, 1200);
         } catch (err: any) {
             setJoinError(err.message || 'Failed to join class. Please check the code.');
         } finally {

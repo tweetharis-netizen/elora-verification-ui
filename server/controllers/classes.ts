@@ -217,6 +217,26 @@ export const joinClass = async (req: AuthRequest, res: Response) => {
                 }
             }
 
+            // Initialize assignment attempts for any existing published assignments in this class
+            try {
+                const publishedAssignments = await sqliteDb.prepare(`
+                    SELECT id FROM assignments WHERE class_id = ? AND status = 'published'
+                `).all(tc.id) as any[];
+                for (const asg of publishedAssignments) {
+                    const existingAttempt = await sqliteDb.prepare(`
+                        SELECT id FROM assignment_attempts WHERE assignment_id = ? AND student_id = ?
+                    `).get(asg.id, studentId);
+                    if (!existingAttempt) {
+                        await sqliteDb.prepare(`
+                            INSERT INTO assignment_attempts (id, assignment_id, student_id, status, updated_at)
+                            VALUES (?, ?, ?, 'not_started', CURRENT_TIMESTAMP)
+                        `).run(randomUUID(), asg.id, studentId);
+                    }
+                }
+            } catch (attemptErr) {
+                console.warn('[joinClass] Failed to initialize assignment attempts:', attemptErr);
+            }
+
             return tc;
         });
 
@@ -289,4 +309,67 @@ export const getStudentClasses = async (req: AuthRequest, res: Response) => {
             playfulBackground: false,
         };
     }));
+};
+
+export const getClassById = async (req: AuthRequest, res: Response) => {
+    const userId = req.user!.id;
+    const userRole = req.user!.role;
+    const { classId } = req.params;
+
+    if (!classId) {
+        return res.status(400).json({ message: 'Class ID is required.' });
+    }
+
+    try {
+        const c = await sqliteDb.prepare(`
+            SELECT c.*, COALESCE(u.name, 'Teacher') as teacher_name,
+            (SELECT COUNT(*) FROM enrollments e WHERE e.class_id = c.id AND e.status = 'active') as student_count
+            FROM classes c
+            LEFT JOIN users u ON c.teacher_id = u.id
+            WHERE c.id = ?
+        `).get(classId) as any;
+
+        if (!c) {
+            return res.status(404).json({ message: 'Class not found' });
+        }
+
+        // Authorization check
+        if (userRole === 'student') {
+            const enrollment = await sqliteDb.prepare(`
+                SELECT * FROM enrollments WHERE class_id = ? AND student_id = ? AND status = 'active'
+            `).get(classId, userId);
+            if (!enrollment) {
+                return res.status(403).json({ message: 'You are not enrolled in this class' });
+            }
+        } else if (userRole === 'teacher') {
+            if (c.teacher_id !== userId) {
+                const isCoTeacher = await sqliteDb.prepare(`
+                    SELECT 1 FROM enrollments e
+                    JOIN users u ON e.student_id = u.id
+                    WHERE u.role = 'teacher' AND e.class_id = ? AND e.student_id = ? AND e.status = 'active'
+                `).get(classId, userId);
+                if (!isCoTeacher) {
+                    return res.status(403).json({ message: 'Access denied to this class' });
+                }
+            }
+        }
+
+        const classThemeSettings = resolveClassThemeSettings({ subject: c.subject });
+        return res.json({
+            id: c.id,
+            name: c.name,
+            subject: c.subject,
+            teacherId: c.teacher_id,
+            teacherName: c.teacher_name,
+            studentsCount: c.student_count,
+            joinCode: c.join_code,
+            accessCode: c.access_code,
+            scheduleTime: c.schedule_time,
+            ...classThemeSettings,
+            playfulBackground: false,
+        });
+    } catch (err: any) {
+        console.error('[getClassById Error]', err);
+        return res.status(500).json({ message: 'Failed to retrieve class details' });
+    }
 };

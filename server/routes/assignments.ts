@@ -4,50 +4,53 @@ import { db, withTransaction } from '../database.js';
 import { db as memoryDb } from '../db.js';
 import { isValidUuid } from '../middleware/context.js';
 import { requireAuth, requireRole, type AuthRequest } from '../middleware/auth.js';
-import { getTeacherDashboardAnalytics } from '../controllers/assignments.js';
+import { getTeacherDashboardAnalytics, submitAssignment, submitAssignmentAttempt } from '../controllers/assignments.js';
 import { canTeacherManageAssignment, isTeacherInClass } from '../services/classroomAuth.js';
 
 const router = Router();
+
+// student submits a quiz-based assignment attempt
+router.post('/attempt/:attemptId/submit', requireAuth, requireRole('student'), submitAssignmentAttempt);
+
+// student submits an assignment
+router.post('/:id/submit', requireAuth, requireRole('student'), submitAssignment);
 
 // GET /analytics - Teacher Dashboard Analytics
 router.get('/analytics', requireAuth, requireRole('teacher'), getTeacherDashboardAnalytics);
 
 // GET / - Fetch all assignments (optionally filtered by ?classId=)
-router.get('/', async (req, res) => {
+router.get('/', requireAuth, async (req: AuthRequest, res) => {
     try {
         const { classId, role, studentId, userId } = req.query as { classId?: string; role?: string; studentId?: string; userId?: string };
-        const userRole = role || (req as any).user?.role;
-        const effectiveUserId = (req as any).user?.id || userId || studentId || 'student_1';
+        const userRole = req.user?.role || role;
+        const effectiveUserId = req.user?.id || userId || studentId || 'student_1';
 
         if (userRole === 'student') {
-            // STEP 2: Self-Healing Stream Engine for Students
-            if (isValidUuid(effectiveUserId)) {
-                try {
-                    await db.prepare("INSERT INTO users (id, name, email, role) VALUES (?, 'Demo Student', 'student@elora.com', 'student') ON CONFLICT (id) DO NOTHING").run(effectiveUserId);
-                    await db.prepare("INSERT INTO enrollments (student_id, class_id) SELECT ?, id FROM classes ON CONFLICT DO NOTHING").run(effectiveUserId);
-                } catch (e) {
-                    console.warn("[Self-Healing DB] Warning on student enrollment:", e);
-                }
-            }
-
             let query = `
-                SELECT a.*, c.name as class_name, t.name as teacher_name, s.status as student_submission_status
+                SELECT a.*, c.name as class_name, t.name as teacher_name, 
+                       s.status as student_submission_status,
+                       aa.id as attempt_id,
+                       COALESCE(aa.status, s.status, 'not_started') as attempt_status,
+                       COALESCE(aa.score, s.score) as score
                 FROM assignments a
+                JOIN enrollments e ON a.class_id = e.class_id AND e.student_id = ? AND e.status = 'active'
                 LEFT JOIN classes c ON a.class_id = c.id
                 LEFT JOIN users t ON a.teacher_id = t.id
                 LEFT JOIN submissions s ON a.id = s.assignment_id AND s.student_id = ?
+                LEFT JOIN assignment_attempts aa ON a.id = aa.assignment_id AND aa.student_id = ?
                 WHERE a.status = 'published'
             `;
-            const dbParams: any[] = [effectiveUserId];
+            const dbParams: any[] = [effectiveUserId, effectiveUserId, effectiveUserId];
 
             if (classId) {
-                query += ` AND (a.class_id = ? OR a.class_id IS NULL)`;
+                query += ` AND a.class_id = ?`;
                 dbParams.push(classId);
             }
 
             query += ` ORDER BY a.created_at DESC`;
 
-            const rawStream = await db.prepare(query).all(...dbParams);
+            const rawStream = await db.all(query, ...dbParams);
+            console.log('[GET /api/assignments student]', { userRole, effectiveUserId, classId, count: (rawStream || []).length });
 
             const stream = (rawStream || []).map((row: any) => {
                 let parsedQuestions = [];

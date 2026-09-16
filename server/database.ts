@@ -239,6 +239,12 @@ export const initializeDatabase = async (): Promise<void> => {
                 console.warn('[DB Cleanup] Orphaned sentinel assignment cleanup notice:', cleanErr);
             }
 
+            try {
+                localSqlite.prepare(`ALTER TABLE users ADD COLUMN total_xp INTEGER DEFAULT 0`).run();
+            } catch (xpColErr) {
+                // Column already exists
+            }
+
             console.log("[DB] Local SQLite database migrations initialized successfully!");
         } else {
             console.warn("[WARN] Skipping database schema initialization: database connection not available.");

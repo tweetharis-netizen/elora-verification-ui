@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
-import { getClasses, createClass, joinClass, getStudentClasses } from '../controllers/classes.js';
+import { getClasses, createClass, joinClass, getStudentClasses, getClassById } from '../controllers/classes.js';
 import { classSkillMastery, skills } from '../db.js';
 
 const router = Router();
@@ -10,6 +10,7 @@ router.get('/', requireAuth, requireRole('teacher'), getClasses);
 router.post('/', requireAuth, requireRole('teacher'), createClass);
 router.post('/join', requireAuth, requireRole('student'), joinClass);
 router.get('/mine', requireAuth, requireRole('student'), getStudentClasses);
+router.get('/:classId', requireAuth, getClassById);
 
 // GET /api/classes/:classId/mastery — skill mastery for Mission Builder
 router.get('/:classId/mastery', requireAuth, requireRole('teacher'), (req, res) => {

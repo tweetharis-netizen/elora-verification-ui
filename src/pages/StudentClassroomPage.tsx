@@ -134,7 +134,9 @@ export default function StudentClassroomPage() {
                     setPeople(classroomMockData.people);
 
                     try {
-                        const res = await fetch(`${API_BASE}/assignments?role=student`);
+                        const res = await fetch(`${API_BASE}/assignments?role=student&classId=${encodeURIComponent(fetchedClass.id)}`, {
+                            headers: dataService.getAuthHeaders(),
+                        });
                         if (res.ok) {
                             const json = await res.json();
                             const rawData = json.data || json;
@@ -144,7 +146,7 @@ export default function StudentClassroomPage() {
                                 !a.class_id || !a.classId || a.class_id === fetchedClass.id || a.classId === fetchedClass.id
                             );
                             const formattedAssignments: dataService.ClassroomAssignmentMock[] = thisClassAssignments.map((item: any) => {
-                                const itemStatus: dataService.ClassroomWorkStatus = (item.student_submission_status === 'submitted' || item.status === 'submitted' || item.status === 'completed') ? 'completed' : 'upcoming';
+                                const itemStatus: dataService.ClassroomWorkStatus = (item.student_submission_status === 'submitted' || item.status === 'submitted' || item.status === 'completed' || item.attempt_status === 'submitted') ? 'completed' : 'upcoming';
                                 return {
                                     id: item.id,
                                     classId: item.class_id || item.classId || fetchedClass.id,
@@ -161,6 +163,7 @@ export default function StudentClassroomPage() {
                                     studentStatus: itemStatus,
                                     questionCount: Array.isArray(item.questions) ? item.questions.length : (item.questionCount || 0),
                                     questions: item.questions,
+                                    attemptId: item.attempt_id || item.attemptId,
                                 };
                             });
                             setAssignments(formattedAssignments.length > 0 ? formattedAssignments : (isDemo ? classroomMockData.assignments : []));
@@ -180,9 +183,9 @@ export default function StudentClassroomPage() {
                     setAssignments([]);
                 }
 
-            } catch (err) {
+            } catch (err: any) {
                 console.error('Failed to load classroom data:', err);
-                if (!isDemo) {
+                if (!isDemo && err?.status === 401) {
                     navigate('/login');
                 }
             } finally {
@@ -198,6 +201,25 @@ export default function StudentClassroomPage() {
 
     const classroomPeople = people.filter((person) => person.role === 'student');
     const currentClassWithPeople = { ...currentClass, students: classroomPeople };
+
+    if (!loading && !classData && !currentClass) {
+        return (
+            <div className="max-w-[1400px] mx-auto px-4 lg:px-8 py-16 text-center">
+                <div className="bg-white p-8 rounded-2xl border border-slate-200 max-w-md mx-auto shadow-sm">
+                    <h2 className="text-xl font-bold text-slate-800 mb-2">Class Not Found</h2>
+                    <p className="text-slate-600 text-sm mb-6">
+                        We couldn&apos;t find this class or you may not be enrolled yet.
+                    </p>
+                    <button
+                        onClick={() => navigate(isDemo ? '/student/demo/classes' : '/student/classes')}
+                        className="px-5 py-2.5 bg-[#68507B] hover:bg-[#5a456a] text-white rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+                    >
+                        Return to Classes
+                    </button>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="max-w-[1400px] mx-auto px-4 lg:px-8 py-6 pb-24 w-full">

@@ -650,7 +650,8 @@ export function AssignmentsPracticeTab({
                                         key={item.id} 
                                         onClick={() => {
                                             if (role === 'student') {
-                                                navigate(`/student/play/practice-general?assignmentId=${item.id}`);
+                                                const attemptParam = item.attemptId || item.attempt_id ? `&attemptId=${item.attemptId || item.attempt_id}` : `&attemptId=${item.id}`;
+                                                navigate(`/student/play/practice-general?assignmentId=${item.id}${attemptParam}`);
                                             } else if (role === 'teacher' && onViewAssignment) {
                                                 onViewAssignment(item.id, item);
                                             }

@@ -417,11 +417,11 @@ export async function gradeSubmissionWithAI(
 ): Promise<{ score: number | null; feedback: string; needs_review: boolean }> {
     const apiKey = process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY;
     if (!apiKey) {
-        console.warn('[AI Auto-Grader] No API key configured. Providing fallback evaluation.');
+        console.warn('[AI Auto-Grader] No API key configured — flagging for teacher review.');
         return {
-            score: 85,
-            feedback: 'Submission received and evaluated. Good effort on your assignment!',
-            needs_review: false
+            score: null,
+            feedback: 'Evaluation service unavailable. Submission has been flagged for teacher review.',
+            needs_review: true,
         };
     }
 

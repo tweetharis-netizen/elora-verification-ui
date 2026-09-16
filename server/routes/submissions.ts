@@ -4,6 +4,7 @@ import { evaluateSubmission, gradeSubmissionWithAI } from '../services/aiGrading
 import { randomUUID } from 'crypto';
 import { syncStudentSubmissionToGoogle } from '../controllers/googleClassroom.js';
 import { recordLearnerEvidence } from '../services/learningProfileService.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -229,8 +230,8 @@ router.post('/:id/submit', async (req, res) => {
     }
 });
 
-// POST /:id/grade - Summative grading by teacher or LLM fallback
-router.post('/:id/grade', async (req, res) => {
+// POST /:id/grade - Summative grading by teacher (auth required: teacher only)
+router.post('/:id/grade', requireAuth, requireRole('teacher'), async (req, res) => {
     try {
         const submissionId = req.params.id;
         const { score: reqScore, feedback: reqFeedback } = req.body || {};

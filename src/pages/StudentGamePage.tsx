@@ -248,20 +248,7 @@ export default function StudentGamePage() {
         if (willEnd) {
             setIsFinished(true);
 
-            const wrongList = updatedResults
-                .filter(r => !r.isCorrect)
-                .map((r, idx) => ({
-                    id: String(questions[r.questionId]?.id || r.questionId || idx),
-                    questionText: questions[r.questionId]?.prompt || `Question ${r.questionId + 1}`,
-                    studentAnswer: String(r.studentAnswer || ''),
-                    correctAnswer: questions[r.questionId]?.correctAnswer || (questions[r.questionId]?.options ? questions[r.questionId]?.options[questions[r.questionId]?.correctOptionIndex ?? 0] : 'N/A'),
-                    explanation: r.explanation || questions[r.questionId]?.explanation || 'Concept breakdown available.'
-                }));
-
-            if (wrongList.length > 0) {
-                setWrongItems(wrongList);
-                setIsModalOpen(true);
-            }
+            // Note: modal is available via DeepFocusAssignmentView but not auto-opened — student sees calm completion screen.
 
             // Calculate final state
             const totalQuestions = questions.length;
@@ -307,7 +294,7 @@ export default function StudentGamePage() {
                         if (response) {
                             if (response.wrongItems && response.wrongItems.length > 0) {
                                 setWrongItems(response.wrongItems);
-                                setIsModalOpen(true);
+                                // Note: modal available but not auto-opened.
                             }
                             if (response.awarded_xp !== undefined) {
                                 setAwardedXp(response.awarded_xp);
@@ -454,14 +441,6 @@ export default function StudentGamePage() {
                 results={detailedResults}
                 onReplayVariant={triggerSynthesisGeneration}
                 isSubmitting={isSubmitting}
-            />
-            <ErrorRemediationModal
-                isOpen={isModalOpen}
-                wrongItems={wrongItems}
-                onClose={() => setIsModalOpen(false)}
-                onAddToFsrs={(item) => {
-                    toast.success('Added misconception to your FSRS review queue!');
-                }}
             />
         </>
     );

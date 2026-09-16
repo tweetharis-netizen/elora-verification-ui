@@ -289,9 +289,9 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
 
             for (const ans of evaluatedAnswers) {
                 await sqliteDb.prepare(`
-                    INSERT INTO submission_answers (id, submission_id, question_id, type, answer_text, is_correct, score, ai_feedback, confidence_score, needs_review, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                `).run(ans.id, submissionId, ans.questionId, ans.type, ans.answerText, ans.isCorrect, ans.score, ans.aiFeedback, ans.confidenceScore, ans.needsReview ? 1 : 0, ans.createdAt);
+                    INSERT INTO submission_answers (id, submission_id, question_id, type, answer_text, is_correct, score, ai_feedback, confidence_score, needs_review, grading_source, misconception_signal, missing_elements, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                `).run(ans.id, submissionId, ans.questionId, ans.type, ans.answerText, ans.isCorrect, ans.score, ans.aiFeedback, ans.confidenceScore, ans.needsReview ? 1 : 0, ans.type === 'open_ended' || ans.type === 'open-ended' ? 'ai' : 'system', ans.misconceptionSignal, ans.missingElements ? JSON.stringify(ans.missingElements) : null, ans.createdAt);
             }
 
             // Also update assignment_attempts if it exists, or insert it

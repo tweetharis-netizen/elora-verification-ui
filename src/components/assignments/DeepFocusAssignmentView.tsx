@@ -43,6 +43,10 @@ export interface DeepFocusAssignmentViewProps {
     isCorrect: boolean;
     topicTag: string;
     explanation: string;
+    /** AI grading outcome for open-ended questions */
+    outcome?: 'correct' | 'partial' | 'incorrect' | 'needs_review';
+    /** AI-generated feedback for open-ended questions */
+    aiFeedback?: string;
   }>;
   /** @deprecated onReplayVariant is no longer shown in the completion screen. Retained for API compatibility. */
   onReplayVariant?: () => void;
@@ -133,23 +137,8 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
   const [isModalOpen, setIsModalOpen] = useState(false);
   const submissionId = 'test-id';
 
-  useEffect(() => {
-    if (status === 'finished' && Array.isArray(results) && results.length > 0) {
-      const wrongList = results
-        .filter(r => !r.isCorrect)
-        .map((r, idx) => ({
-          id: String(idx),
-          questionText: r.questionText || `Question ${idx + 1}`,
-          studentAnswer: String(r.studentAnswer || ''),
-          correctAnswer: 'N/A',
-          explanation: r.explanation || 'Concept breakdown available.'
-        }));
-      if (wrongList.length > 0) {
-        setWrongItems(wrongList);
-        setIsModalOpen(true);
-      }
-    }
-  }, [status, results]);
+  // wrongItems and isModalOpen remain available for optional user-triggered review.
+  // The modal does NOT auto-open on completion — students see the calm completion screen.
 
   const handleTurnIn = async () => {
       setIsSubmitting(true);
@@ -362,6 +351,16 @@ Student message: "${messageText}"]
     const xpEarned = Math.min(maxXP, Math.max(0, Math.round(maxXP * accuracyRatio)));
     const safeResults = Array.isArray(results) ? results : [];
 
+    const derivedWrongItems = safeResults
+      .filter(r => r.outcome === 'incorrect' || (!r.outcome && !r.isCorrect))
+      .map((r, idx) => ({
+        id: String(idx),
+        questionText: r.questionText || `Question ${idx + 1}`,
+        studentAnswer: String(r.studentAnswer || ''),
+        correctAnswer: 'Review details below.',
+        explanation: r.aiFeedback || r.explanation || 'Concept breakdown available.'
+      }));
+
     const toggleAnswerExpanded = (idx: number) => {
       setExpandedAnswers(prev => {
         const next = new Set(prev);
@@ -413,6 +412,21 @@ Student message: "${messageText}"]
               </button>
             )}
 
+            {derivedWrongItems.length > 0 && (
+              <button
+                id="btn-review-mistakes"
+                onClick={() => setIsModalOpen(true)}
+                className="w-full py-3 px-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-[var(--elora-accent,#68507B)] text-sm font-semibold text-white hover:opacity-90 transition-opacity flex items-center justify-between cursor-pointer"
+                data-testid="btn-review-mistakes"
+              >
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4" />
+                  <span>Review mistakes with AI</span>
+                </div>
+                <ChevronRight className="w-4 h-4 opacity-70" />
+              </button>
+            )}
+
             <button
               id="btn-back-to-assignments"
               onClick={onQuit}
@@ -429,7 +443,18 @@ Student message: "${messageText}"]
               <h2 className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest pt-2 border-t border-zinc-100 dark:border-zinc-800">
                 Answer review
               </h2>
-              {safeResults.map((r, idx) => (
+              {safeResults.map((r, idx) => {
+                const effectiveOutcome = r.outcome ||
+                  (r.isCorrect ? 'correct' : 'incorrect');
+
+                const outcomeBadge = {
+                  correct:      { label: 'Correct',      cls: 'bg-green-500' },
+                  partial:      { label: 'Partial',      cls: 'bg-amber-400' },
+                  needs_review: { label: 'Under review', cls: 'bg-zinc-400' },
+                  incorrect:    { label: 'Incorrect',    cls: 'bg-red-400' },
+                }[effectiveOutcome] ?? { label: 'Incorrect', cls: 'bg-red-400' };
+
+                return (
                 <div
                   key={idx}
                   className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden"
@@ -443,14 +468,22 @@ Student message: "${messageText}"]
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span
-                        className={`w-2 h-2 rounded-full shrink-0 ${r.isCorrect ? 'bg-green-500' : 'bg-red-400'}`}
-                        aria-label={r.isCorrect ? 'Correct' : 'Incorrect'}
+                        className={`w-2 h-2 rounded-full shrink-0 ${outcomeBadge.cls}`}
+                        aria-label={outcomeBadge.label}
                       />
                       <span className="text-sm font-medium text-zinc-800 dark:text-zinc-200 line-clamp-1">
                         {r.questionText || `Question ${idx + 1}`}
                       </span>
                     </div>
-                    {expandedAnswers.has(idx) ? <ChevronUp className="w-4 h-4 shrink-0 text-zinc-400" /> : <ChevronDown className="w-4 h-4 shrink-0 text-zinc-400" />}
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                        effectiveOutcome === 'correct' ? 'text-green-700 bg-green-50 dark:text-green-300 dark:bg-green-900/20' :
+                        effectiveOutcome === 'partial' ? 'text-amber-700 bg-amber-50 dark:text-amber-300 dark:bg-amber-900/20' :
+                        effectiveOutcome === 'needs_review' ? 'text-zinc-500 bg-zinc-100 dark:text-zinc-400 dark:bg-zinc-800' :
+                        'text-red-700 bg-red-50 dark:text-red-300 dark:bg-red-900/20'
+                      }`}>{outcomeBadge.label}</span>
+                      {expandedAnswers.has(idx) ? <ChevronUp className="w-4 h-4 shrink-0 text-zinc-400" /> : <ChevronDown className="w-4 h-4 shrink-0 text-zinc-400" />}
+                    </div>
                   </button>
 
                   {/* Expanded detail — read-only */}
@@ -458,23 +491,47 @@ Student message: "${messageText}"]
                     <div className="px-5 pb-5 space-y-3 border-t border-zinc-100 dark:border-zinc-800">
                       <div className="pt-3 space-y-1">
                         <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">Your answer</span>
-                        <p className={`text-sm px-3 py-2 rounded-xl ${r.isCorrect ? 'bg-green-50 dark:bg-green-900/20 text-green-800 dark:text-green-300' : 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300'}`}>
+                        <p className={`text-sm px-3 py-2 rounded-xl ${
+                          effectiveOutcome === 'correct' ? 'bg-green-50 dark:bg-green-900/20 text-green-800 dark:text-green-300' :
+                          effectiveOutcome === 'partial' ? 'bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300' :
+                          effectiveOutcome === 'needs_review' ? 'bg-zinc-50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400' :
+                          'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300'
+                        }`}>
                           {r.studentAnswer || '—'}
                         </p>
                       </div>
-                      {r.explanation && (
+                      {(r.aiFeedback || r.explanation) && (
                         <div className="space-y-1">
-                          <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">Explanation</span>
-                          <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">{r.explanation}</p>
+                          <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">
+                            {r.aiFeedback ? 'AI Feedback' : 'Explanation'}
+                          </span>
+                          <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                            {r.aiFeedback || r.explanation}
+                          </p>
                         </div>
+                      )}
+                      {effectiveOutcome === 'needs_review' && (
+                        <p className="text-xs text-zinc-400 dark:text-zinc-500 italic">
+                          Your teacher will review this response.
+                        </p>
                       )}
                     </div>
                   )}
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
+
+        <ErrorRemediationModal
+          isOpen={isModalOpen}
+          wrongItems={derivedWrongItems}
+          onClose={() => setIsModalOpen(false)}
+          onAddToFsrs={(item) => {
+            showToast('Added misconception to your FSRS review queue!');
+          }}
+        />
       </div>
     );
   }
@@ -757,15 +814,6 @@ Student message: "${messageText}"]
         {threadContext.label}
         {chatEndRef.current?.tagName}
       </div>
-
-      <ErrorRemediationModal
-        isOpen={isModalOpen}
-        wrongItems={wrongItems}
-        onClose={() => setIsModalOpen(false)}
-        onAddToFsrs={(item) => {
-          showToast('Added misconception to your FSRS review queue!');
-        }}
-      />
       </div>
     </div>
   );

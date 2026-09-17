@@ -171,6 +171,12 @@ export function UpcomingAssignmentsTable({
                                 </div>
                             );
                         })}
+                        {assignments.length === 0 && (filteredAssignments || []).length === 0 && (
+                            <div className="py-8 text-center">
+                                <p className="text-sm font-medium text-slate-500">No upcoming assignments scheduled</p>
+                                <p className="text-xs text-slate-400 mt-1">Create an assignment to start tracking student progress.</p>
+                            </div>
+                        )}
                     </div>
                 )}
 

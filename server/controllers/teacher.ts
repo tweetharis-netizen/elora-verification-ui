@@ -187,7 +187,7 @@ export const getInsightsNeedsAttention = async (req: AuthRequest, res: Response)
               AND a.status = 'published'
         `, teacherId);
 
-        overdue.forEach(async asgn => {
+        await Promise.all(overdue.map(async asgn => {
             const attemptSummary = await db.get(`
                 SELECT COUNT(*) as total, 
                        SUM(CASE WHEN status = 'submitted' THEN 1 ELSE 0 END) as submitted
@@ -195,7 +195,7 @@ export const getInsightsNeedsAttention = async (req: AuthRequest, res: Response)
                 WHERE assignment_id = ?
             `, asgn.id);
 
-            if (attemptSummary.total > 0 && attemptSummary.submitted === 0) {
+            if (attemptSummary && attemptSummary.total > 0 && Number(attemptSummary.submitted || 0) === 0) {
                 insights.push({
                     id: `overdue_${asgn.id}`,
                     type: 'overdue_assignment',
@@ -205,7 +205,7 @@ export const getInsightsNeedsAttention = async (req: AuthRequest, res: Response)
                     detail: `"${asgn.title}" (${asgn.className}) was due ${new Date(asgn.due_date).toLocaleDateString()} and has no submissions yet.`,
                 });
             }
-        });
+        }));
 
         // 2. LOW SCORES
         const lowScoreAssignments = await db.all(`
@@ -239,7 +239,7 @@ export const getInsightsNeedsAttention = async (req: AuthRequest, res: Response)
             WHERE c.teacher_id = ? AND e.status = 'active'
         `, teacherId) as any[];
 
-        activeStudents.forEach(async row => {
+        await Promise.all(activeStudents.map(async row => {
             // Get last N sessions for this student
             const sessions = await db.all(`
                 SELECT results FROM game_sessions 
@@ -277,7 +277,7 @@ export const getInsightsNeedsAttention = async (req: AuthRequest, res: Response)
                     });
                 }
             });
-        });
+        }));
 
         const order: Record<InsightType, number> = { overdue_assignment: 0, low_scores: 1, weak_topic: 2 };
         res.json({

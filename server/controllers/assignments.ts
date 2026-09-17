@@ -1588,28 +1588,32 @@ export const getAttemptsByAssignment = async (req: AuthRequest, res: Response) =
 
 export const getTeacherDashboardAnalytics = async (req: AuthRequest, res: Response) => {
   const teacherId = req.user!.id;
+  const classId = typeof req.query.classId === 'string' && req.query.classId.trim() ? req.query.classId.trim() : null;
 
   if (isDemoContext(req)) {
      return res.json({
         averageScore: 82,
         pendingGrading: 3,
-        upcomingAssignments: db.assignments.filter(a => a.teacherId === teacherId).slice(0, 5)
+        upcomingAssignments: db.assignments.filter(a => a.teacherId === teacherId && (!classId || a.classroomId === classId)).slice(0, 5)
      });
   }
 
+  const classFilterSql = classId ? 'AND a.class_id = ?' : '';
+  const queryParams = classId ? [teacherId, classId] : [teacherId];
+
   const avgScoreRow = await sqliteDb.prepare(`
-    SELECT AVG(s.total_score) as avg_score 
+    SELECT AVG(COALESCE(s.total_score, s.score)) as avg_score, COUNT(*) as graded_count
     FROM submissions s
     JOIN assignments a ON a.id = s.assignment_id
-    WHERE a.teacher_id = ?
-  `).get(teacherId) as any;
+    WHERE a.teacher_id = ? ${classFilterSql} AND (s.total_score IS NOT NULL OR s.score IS NOT NULL)
+  `).get(...queryParams) as any;
 
   const pendingGradingRow = await sqliteDb.prepare(`
     SELECT COUNT(*) as count 
     FROM submissions s
     JOIN assignments a ON a.id = s.assignment_id
-    WHERE a.teacher_id = ? AND s.status = 'pending'
-  `).get(teacherId) as any;
+    WHERE a.teacher_id = ? ${classFilterSql} AND s.status IN ('pending', 'submitted')
+  `).get(...queryParams) as any;
 
   const upcomingAssignments = await sqliteDb.prepare(`
     SELECT a.*, c.name as class_name,
@@ -1617,10 +1621,10 @@ export const getTeacherDashboardAnalytics = async (req: AuthRequest, res: Respon
       (SELECT COUNT(*) FROM assignment_attempts aa WHERE aa.assignment_id = a.id AND aa.status = 'submitted') as submitted_count
     FROM assignments a
     LEFT JOIN classes c ON c.id = a.class_id
-    WHERE a.teacher_id = ?
+    WHERE a.teacher_id = ? ${classFilterSql}
     ORDER BY a.created_at DESC
     LIMIT 5
-  `).all(teacherId) as any[];
+  `).all(...queryParams) as any[];
 
   const mappedUpcoming = upcomingAssignments.map(r => ({
     id: r.id,
@@ -1669,8 +1673,10 @@ export const getTeacherDashboardAnalytics = async (req: AuthRequest, res: Respon
     })() : undefined,
   }));
 
+  const hasGraded = Number(avgScoreRow?.graded_count || 0) > 0 && avgScoreRow?.avg_score !== null && avgScoreRow?.avg_score !== undefined;
+
   res.json({
-    averageScore: Math.round(avgScoreRow?.avg_score || 0),
+    averageScore: hasGraded ? Math.round(Number(avgScoreRow.avg_score)) : null,
     pendingGrading: pendingGradingRow?.count || 0,
     upcomingAssignments: mappedUpcoming
   });

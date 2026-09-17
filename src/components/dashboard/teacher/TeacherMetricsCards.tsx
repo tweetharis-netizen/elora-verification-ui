@@ -43,29 +43,35 @@ export function TeacherMetricsCards({
                                         <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Students needing support</p>
                                         <div className="mt-2 flex items-center gap-2">
                                             <span className="text-[40px] leading-none font-semibold text-teal-700 tabular-nums truncate">
-                                                {classHealth.hasActivity === false ? '-' : classHealth.studentsNeedingSupport}
+                                                {classHealth.studentsNeedingSupport ?? 0}
                                             </span>
                                             <div className="flex -space-x-2">
-                                                {(classHealth.supportInitials ?? []).map((initials: string) => (
+                                                {(classHealth.supportInitials ?? []).map((initials: string, idx: number) => (
                                                     <span
-                                                        key={initials}
+                                                        key={`${initials}-${idx}`}
                                                         className="w-6 h-6 rounded-full border border-white dark:border-zinc-700 bg-teal-500/10 dark:bg-zinc-800 text-teal-700 dark:text-teal-400 text-[10px] font-medium inline-flex items-center justify-center truncate"
                                                     >
                                                         {initials}
                                                     </span>
                                                 ))}
                                             </div>
-                                            <span className="px-2 py-1 rounded-full bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-400 border border-teal-200 dark:border-teal-800/50 text-xs font-semibold">
-                                                Priority
-                                            </span>
+                                            {classHealth.studentsNeedingSupport > 0 && (
+                                                <span className="px-2 py-1 rounded-full bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-400 border border-teal-200 dark:border-teal-800/50 text-xs font-semibold">
+                                                    Priority
+                                                </span>
+                                            )}
                                         </div>
                                     </div>
                                 </div>
-                                {classHealth.hasActivity === false ? (
-                                    <p className="mt-3 text-sm text-slate-600">Not enough activity yet — Get started!</p>
+                                {classHealth.activeStudents === 0 ? (
+                                    <p className="mt-3 text-sm text-slate-600">No students enrolled yet — Invite students to get started.</p>
                                 ) : classHealth.studentsNeedingSupport === 0 ? (
                                     <p className="mt-3 text-sm text-slate-600">All tracked students are currently on track.</p>
-                                ) : null}
+                                ) : (
+                                    <p className="mt-3 text-sm text-slate-600">
+                                        {classHealth.studentsNeedingSupport} student{classHealth.studentsNeedingSupport === 1 ? '' : 's'} flagged for extra guidance.
+                                    </p>
+                                )}
                             </div>
                             {classHealth.studentsNeedingSupport > 0 && (
                                 <button
@@ -88,10 +94,12 @@ export function TeacherMetricsCards({
                         <DashboardCard variant="canonical" className="sm:col-span-2" bodyClassName="p-3.5">
                             <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Top struggle topic</p>
                             <p className="mt-2 text-base font-semibold text-slate-900 truncate">
-                                {classHealth.hasActivity === false ? 'Get started' : (classHealth.topStruggleTopic ?? 'No major topic risk')}
+                                {classHealth.topStruggleTopic ?? 'No major topic risk'}
                             </p>
                             <p className="mt-1 text-xs text-slate-500">
-                                {classHealth.hasActivity === false ? 'Not enough activity yet' : '14 of 32 students scoring below 50%'}
+                                {classHealth.topStruggleTopic
+                                    ? (classHealth.topStruggleDetail || 'Identified from recent student submissions')
+                                    : (classHealth.activeStudents === 0 ? 'No students enrolled yet' : 'All recent topics on track')}
                             </p>
                         </DashboardCard>
                     </div>

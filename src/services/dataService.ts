@@ -1814,8 +1814,35 @@ export const getUpcomingAssignments = async (): Promise<any[]> => {
     return response.json();
 };
 
-export const getTeacherDashboardAnalytics = async (): Promise<any> => {
-    const response = await fetch(`${API_BASE}/assignments/analytics`, {
+export interface TeacherLiveMetrics {
+    className: string | null;
+    classId: string | null;
+    studentsNeedingSupport: number;
+    pendingGrading: number;
+    classesToday: number;
+    activeStudents: number;
+    averageScore: number | null;
+    topStruggleTopic: string | null;
+    topStruggleDetail: string | null;
+    supportInitials: string[];
+    hasActivity: boolean;
+    hasGradedSubmissions: boolean;
+    hasClassesTodayScheduled: boolean;
+    statusMessage: string;
+}
+
+export const getTeacherMetrics = async (classId?: string): Promise<TeacherLiveMetrics> => {
+    const url = classId ? `${API_BASE}/dashboard/teacher-metrics?classId=${encodeURIComponent(classId)}` : `${API_BASE}/dashboard/teacher-metrics`;
+    const response = await fetch(url, {
+        headers: authHeaders(),
+    });
+    if (!response.ok) throw new Error('Failed to fetch teacher live metrics');
+    return response.json();
+};
+
+export const getTeacherDashboardAnalytics = async (classId?: string): Promise<any> => {
+    const url = classId ? `${API_BASE}/assignments/analytics?classId=${encodeURIComponent(classId)}` : `${API_BASE}/assignments/analytics`;
+    const response = await fetch(url, {
         headers: authHeaders(),
     });
     if (!response.ok) throw new Error('Failed to fetch teacher dashboard analytics');

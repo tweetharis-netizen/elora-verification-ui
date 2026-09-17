@@ -194,8 +194,9 @@ const StatCard = ({
     const isUp = trend === 'up';
     const isDown = trend === 'down';
     const trendToken = (trendValue ?? '').toLowerCase();
-    const inferredDown = trendToken.includes('down') || trendToken.includes('drop') || status === 'warning';
-    const inferredUp = trendToken.includes('up') || trendToken.includes('stable') || status === 'neutral';
+    const isNegativeOrEmpty = trendToken.includes('no ') || trendToken.includes('not ') || trendToken.includes('unavailable') || trendToken.includes('loading');
+    const inferredDown = !isNegativeOrEmpty && (trendToken.includes('down') || trendToken.includes('drop') || status === 'warning');
+    const inferredUp = !isNegativeOrEmpty && (trendToken.includes('up') || trendToken.includes('stable'));
     const trendIcon = isDown || inferredDown
         ? <ArrowDownRight size={11} className="opacity-70" />
         : (isUp || inferredUp ? <ArrowUpRight size={11} className="opacity-70" /> : null);
@@ -547,31 +548,49 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         return () => window.removeEventListener('elora-settings-updated', onSettings as EventListener);
     }, [currentRole, currentUser, fallbackName]);
     const displayName = teacherName;
-    const [stats, setStats] = useState<dataService.TeacherStat[]>([]);
-    const [liveMetrics, setLiveMetrics] = useState<any>(null);
+    const [selectedClassroomId, setSelectedClassroomId] = useState<string | undefined>(initialClassId);
     const [myClasses, setMyClasses] = useState<dataService.TeacherClass[]>([]);
     const { data: rosterTeacherClasses, refetch: refetchTeacherClasses } = useTeacherClasses();
+
+    const selectedClassroom = React.useMemo(
+        () => myClasses.find((cls) => cls.id === selectedClassroomId) ?? myClasses[0] ?? null,
+        [myClasses, selectedClassroomId]
+    );
+
+    const [stats, setStats] = useState<dataService.TeacherStat[]>([]);
+    const [liveMetrics, setLiveMetrics] = useState<dataService.TeacherLiveMetrics | null>(null);
+    const [metricsLoading, setMetricsLoading] = useState(true);
+    const [metricsError, setMetricsError] = useState<string | null>(null);
     const [upcomingAssignments, setUpcomingAssignments] = useState<DisplayAssignment[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [serviceNotice, setServiceNotice] = useState<string | null>(null);
 
     useEffect(() => {
+        let isMounted = true;
         const fetchMetrics = async () => {
+            setMetricsLoading(true);
+            setMetricsError(null);
             try {
-                const res = await fetch(`${API_BASE}/dashboard/teacher-metrics`, {
-                    headers: dataService.getAuthHeaders()
-                });
-                if (res.ok) {
-                    const metrics = await res.json();
+                const targetId = selectedClassroom?.id;
+                const metrics = await dataService.getTeacherMetrics(targetId);
+                if (isMounted) {
                     setLiveMetrics(metrics);
+                    setMetricsLoading(false);
                 }
-            } catch (err) {
-                console.error('Failed to fetch live metrics', err);
+            } catch (err: any) {
+                if (isMounted) {
+                    console.error('Failed to fetch live metrics', err);
+                    setMetricsError(err.message || 'Failed to fetch metrics');
+                    setMetricsLoading(false);
+                }
             }
         };
         fetchMetrics();
-    }, []);
+        return () => {
+            isMounted = false;
+        };
+    }, [selectedClassroom?.id]);
 
     // ── Assignment Creation State ──
     const [assignments, setAssignments] = useState<any[]>([]);
@@ -870,7 +889,6 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
             }
         }
     }, [props.activeTab, hash, canUseDashboardHashSections]);
-    const [selectedClassroomId, setSelectedClassroomId] = useState<string | undefined>(initialClassId);
     const [classroomActiveTab, setClassroomActiveTab] = useState<'stream' | 'classwork' | 'people' | 'grades'>(initialClassroomTab);
     const [classroomDraft, setClassroomDraft] = useState('');
     const [classroomComposerOpen, setClassroomComposerOpen] = useState(false);
@@ -1152,10 +1170,8 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                     uInsights,
                     remediationData
                 ] = await Promise.all([
-                    dataService.getTeacherDashboardAnalytics().catch(() => ({ upcomingAssignments: [] })),
-                    isSupabaseConfigured
-                        ? Promise.resolve(supabase.from('insights').select('*')).then((r: any) => r?.data || []).catch(() => [])
-                        : Promise.resolve([]),
+                    dataService.getTeacherDashboardAnalytics(selectedClassroom?.id).catch(() => ({ upcomingAssignments: [] })),
+                    dataService.getTeacherInsights().catch(() => []),
                     dataService.getAvailableGamePacks().catch(() => []),
                     dataService.getUserInsights().catch(() => []),
                     dataService.fetchRemediationBundles().catch(() => [])
@@ -1163,13 +1179,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
                 if (!isMounted) return;
 
-                setStats([
-                    { id: '1', label: 'Average Score', value: '-', trend: 'neutral', trendValue: 'Awaiting live data', icon: 'trending-up', status: 'neutral' },
-                    { id: '2', label: 'Pending Grading', value: '-', trend: 'neutral', trendValue: 'Awaiting live data', icon: 'clock', status: 'neutral' },
-                    { id: '3', label: 'Classes Today', value: '-', trend: 'neutral', trendValue: 'Awaiting live data', icon: 'book', status: 'neutral' },
-                    { id: '4', label: 'Active Students', value: '-', trend: 'neutral', trendValue: 'Awaiting live data', icon: 'users', status: 'neutral' },
-                    { id: '5', label: 'Student Engagement', value: '-', trend: 'neutral', trendValue: 'Awaiting live data', icon: 'activity', status: 'neutral' }
-                ] as any[]);
+                setStats([]);
                 
                 // setMyClasses is managed by useTeacherClasses hooks
                 setUpcomingAssignments((analyticsData.upcomingAssignments || []).map((a: any) => ({
@@ -1191,7 +1201,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 setPendingBundles((remediationData as dataService.RemediationBundle[]).filter((b: dataService.RemediationBundle) => b.status === 'pending'));
 
                 if (fetchEloraSuggestionRef.current) {
-                    fetchEloraSuggestionRef.current(realInsights || [], rosterTeacherClasses || []);
+                    fetchEloraSuggestionRef.current(realInsights || [], (selectedClassroom ? [selectedClassroom] : rosterTeacherClasses) || []);
                 }
             } catch (err) {
                 console.warn("Failed to fetch real data from Supabase", err);
@@ -1219,7 +1229,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
             setEloraStatus('loading');
             setEloraError(null);
             try {
-                const fallbackClass = classesData?.[0];
+                const fallbackClass = selectedClassroom ?? classesData?.[0];
                 if (!fallbackClass || (insightData?.length ?? 0) === 0) {
                     if (!isMounted) return;
                     setEloraSuggestion({
@@ -1388,46 +1398,84 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         return [...attentionItems, ...otherItems];
     }, [filteredReviewItems]);
 
-    // ── Derive stat card values from real stats array ──
-    const findStat = (label: string) =>
-        stats.find((s) => s.label.toLowerCase().includes(label.toLowerCase()));
-
-    const overrideStat = (stat: any, val: any, suffix: string = '', emptyText?: string) => {
-        if (!stat) return stat;
-        if (!liveMetrics) {
-            return { ...stat, value: '-', trendValue: 'Loading metrics...' };
+    // ── Derive honest metric cards from live backend metrics ──
+    const classesTodayStat = React.useMemo(() => {
+        if (metricsLoading) {
+            return { label: 'Classes Today', value: '…', trendValue: 'Loading…', status: 'neutral' };
         }
-        if (liveMetrics.hasActivity === false) {
-            return { ...stat, value: '-', trendValue: emptyText || 'Not enough activity yet' };
+        if (metricsError) {
+            return { label: 'Classes Today', value: '—', trendValue: 'Data unavailable', status: 'warning' };
         }
-        return { ...stat, value: val !== undefined && val !== null ? `${val}${suffix}` : stat.value, trendValue: 'Live sync active' };
-    };
+        if (liveMetrics && !liveMetrics.hasClassesTodayScheduled) {
+            return { label: 'Classes Today', value: '—', trendValue: 'Schedule data unavailable', status: 'neutral' };
+        }
+        const count = liveMetrics?.classesToday ?? 0;
+        if (count > 0) {
+            return { label: 'Classes Today', value: String(count), trendValue: `${count} session${count === 1 ? '' : 's'} scheduled`, status: 'neutral' };
+        }
+        return { label: 'Classes Today', value: '0', trendValue: 'No classes scheduled today', status: 'neutral' };
+    }, [metricsLoading, metricsError, liveMetrics?.classesToday, liveMetrics?.hasClassesTodayScheduled]);
 
-    const classesTodayStat = overrideStat(findStat('class') ?? findStat('today'), liveMetrics?.classesToday, '', 'Add a class');
-    const studentsStat = overrideStat(findStat('student'), liveMetrics?.activeStudents, '', 'Invite students');
-    const gradingStat = overrideStat(findStat('grading') ?? findStat('pending'), liveMetrics?.pendingGrading, '', 'Get started');
-    const avgScoreStat = overrideStat(findStat('score') ?? findStat('average'), liveMetrics?.averageScore, '%', 'Not enough activity yet');
+    const studentsStat = React.useMemo(() => {
+        if (metricsLoading) {
+            return { label: 'Active Students', value: '…', trendValue: 'Loading…', status: 'neutral' };
+        }
+        if (metricsError) {
+            return { label: 'Active Students', value: '—', trendValue: 'Data unavailable', status: 'warning' };
+        }
+        const count = liveMetrics ? (liveMetrics.activeStudents ?? 0) : (selectedClassroom?.studentsCount ?? 0);
+        if (count > 0) {
+            return { label: 'Active Students', value: String(count), trendValue: `${count} enrolled student${count === 1 ? '' : 's'}`, status: 'neutral' };
+        }
+        return { label: 'Active Students', value: '0', trendValue: 'No active students yet', status: 'neutral' };
+    }, [metricsLoading, metricsError, liveMetrics?.activeStudents, selectedClassroom?.studentsCount]);
 
-    // ── Derive Class Health ──
+    const gradingStat = React.useMemo(() => {
+        if (metricsLoading) {
+            return { label: 'Pending Grading', value: '…', trendValue: 'Loading…', status: 'neutral' };
+        }
+        if (metricsError) {
+            return { label: 'Pending Grading', value: '—', trendValue: 'Data unavailable', status: 'warning' };
+        }
+        const pending = liveMetrics?.pendingGrading ?? 0;
+        if (pending > 0) {
+            return { label: 'Pending Grading', value: String(pending), trendValue: `${pending} submission${pending === 1 ? '' : 's'} to review`, status: 'warning' };
+        }
+        return { label: 'Pending Grading', value: '0', trendValue: 'No pending grading', status: 'neutral' };
+    }, [metricsLoading, metricsError, liveMetrics?.pendingGrading]);
+
+    const avgScoreStat = React.useMemo(() => {
+        if (metricsLoading) {
+            return { label: 'Average Score', value: '…', trendValue: 'Loading…', status: 'neutral' };
+        }
+        if (metricsError) {
+            return { label: 'Average Score', value: '—', trendValue: 'Data unavailable', status: 'warning' };
+        }
+        const avg = liveMetrics?.averageScore;
+        if (typeof avg === 'number' && !isNaN(avg)) {
+            return { label: 'Average Score', value: `${Math.round(avg)}%`, trendValue: 'Based on graded work', status: 'neutral' };
+        }
+        return { label: 'Average Score', value: '—', trendValue: 'No scores yet', status: 'neutral' };
+    }, [metricsLoading, metricsError, liveMetrics?.averageScore]);
+
+    // ── Derive Class Health with authoritative classroom identity ──
     const classHealth = React.useMemo(() => {
-        if (!myClasses.length) return null;
+        const currentClass = selectedClassroom ?? myClasses[0] ?? null;
+        if (!currentClass) return null;
 
-        // Pick the first class as the main demo class
-        const mainClass = myClasses[0];
-
-        // Filter insights for this class using string match
-        const classInsights = insights.filter(i => i.className === mainClass.name);
+        const classInsights = insights.filter((i) => i.className === currentClass.name);
 
         let studentsNeedingSupport = 0;
         let supportInitials: string[] = [];
         let topStruggleTopic: string | null = null;
+        let topStruggleDetail: string | null = null;
 
         if (liveMetrics) {
             studentsNeedingSupport = liveMetrics.studentsNeedingSupport || 0;
             supportInitials = liveMetrics.supportInitials || [];
             topStruggleTopic = liveMetrics.topStruggleTopic || null;
+            topStruggleDetail = liveMetrics.topStruggleDetail || null;
         } else {
-            // Students needing support
             const supportNames: string[] = Array.from(
                 new Set<string>(
                     classInsights
@@ -1447,10 +1495,9 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                         .toUpperCase()
                 );
 
-            // Top struggle topic
-            const topics = classInsights.filter(i => i.topicTag).map(i => i.topicTag as string);
-            const focusInsight = userInsights.find(i => i.key === 'dashboard_focus');
-            
+            const topics = classInsights.filter((i) => i.topicTag).map((i) => i.topicTag as string);
+            const focusInsight = userInsights.find((i) => i.key === 'dashboard_focus');
+
             if (focusInsight) {
                 topStruggleTopic = focusInsight.value;
             } else if (topics.length > 0) {
@@ -1462,33 +1509,31 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
             }
         }
 
-        // Status
+        const activeStudents = liveMetrics ? (liveMetrics.activeStudents ?? 0) : (currentClass.studentsCount ?? 0);
+
         let status: 'At risk' | 'Stable' | 'Improving' = 'Stable';
-        const lowScoreCount = classInsights.filter(i => i.type === 'low_scores').length;
+        const lowScoreCount = classInsights.filter((i) => i.type === 'low_scores').length;
 
         if (lowScoreCount >= 1 || studentsNeedingSupport >= 3) {
             status = 'At risk';
-        } else if (lowScoreCount === 0 && studentsNeedingSupport === 0) {
+        } else if (lowScoreCount === 0 && studentsNeedingSupport === 0 && (liveMetrics?.averageScore ?? 0) >= 80) {
             status = 'Improving';
         } else {
             status = 'Stable';
         }
 
         return {
-            className: mainClass.name,
+            className: currentClass.name,
             status,
             studentsNeedingSupport,
             topStruggleTopic,
+            topStruggleDetail,
             supportInitials,
-            hasActivity: liveMetrics ? liveMetrics.hasActivity : true,
+            activeStudents,
+            hasActivity: liveMetrics ? liveMetrics.hasActivity : (activeStudents > 0),
             statusMessage: liveMetrics ? liveMetrics.statusMessage : null,
         };
-    }, [myClasses, insights, userInsights, liveMetrics]);
-
-    const selectedClassroom = React.useMemo(
-        () => myClasses.find((cls) => cls.id === selectedClassroomId) ?? myClasses[0] ?? null,
-        [myClasses, selectedClassroomId]
-    );
+    }, [selectedClassroom, myClasses, insights, userInsights, liveMetrics]);
 
     useEffect(() => {
         if (isCreateModalOpen) {

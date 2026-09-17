@@ -11,7 +11,7 @@ export interface TeacherMetricsCardsProps {
     classHealth: any;
     loading: boolean;
     insightsLoading: boolean;
-    handleDrillDown: (filters: { statusFilter: string, classFilter: string }) => void;
+    handleDrillDown: (filters: { statusFilter?: string, classFilter?: string, action?: string }) => void;
     stats: {
         classesTodayStat?: any;
         studentsStat?: any;
@@ -19,6 +19,7 @@ export interface TeacherMetricsCardsProps {
         avgScoreStat?: any;
     };
     StatCard: React.FC<any>;
+    selectedClassroomId?: string;
 }
 
 export function TeacherMetricsCards({ 
@@ -27,9 +28,13 @@ export function TeacherMetricsCards({
     insightsLoading, 
     handleDrillDown, 
     stats: { classesTodayStat, studentsStat, gradingStat, avgScoreStat },
-    StatCard
+    StatCard,
+    selectedClassroomId
 }: TeacherMetricsCardsProps) {
     if (!classHealth || loading || insightsLoading) return null;
+
+    const authoritativeClassId = selectedClassroomId || classHealth?.classId;
+    const targetClassFilter = authoritativeClassId || classHealth?.className;
 
     return (
         <section className="space-y-1">
@@ -125,6 +130,11 @@ export function TeacherMetricsCards({
                             value={loading ? '…' : gradingStat?.value ?? '—'}
                             trendValue={gradingStat?.trendValue}
                             status={gradingStat?.status}
+                            onClick={
+                                Number(gradingStat?.value) > 0 && targetClassFilter
+                                    ? () => handleDrillDown({ action: 'grade', classFilter: targetClassFilter })
+                                    : undefined
+                            }
                         />
                         <StatCard
                             icon={<TrendingUp className="text-teal-600" size={20} />}

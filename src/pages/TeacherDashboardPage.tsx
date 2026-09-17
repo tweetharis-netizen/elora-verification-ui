@@ -183,6 +183,7 @@ const StatCard = ({
     trend,
     trendValue,
     status,
+    onClick,
 }: {
     icon: React.ReactNode;
     label: string;
@@ -190,6 +191,7 @@ const StatCard = ({
     trend?: 'up' | 'down';
     trendValue?: string;
     status?: string;
+    onClick?: () => void;
 }) => {
     const isUp = trend === 'up';
     const isDown = trend === 'down';
@@ -207,8 +209,26 @@ const StatCard = ({
     if (status === 'neutral') statusClass = 'text-slate-600 bg-slate-50 border-slate-200';
 
     return (
-        <DashboardCard variant="canonical" bodyClassName="p-4">
-            <div className="flex flex-col gap-4">
+        <DashboardCard 
+            variant="canonical" 
+            bodyClassName="p-4"
+        >
+            <div 
+                className={`flex flex-col gap-4 ${onClick ? 'cursor-pointer hover:opacity-80 transition-opacity' : ''}`}
+                onClick={onClick}
+                onKeyDown={
+                    onClick
+                        ? (e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                onClick();
+                            }
+                        }
+                        : undefined
+                }
+                role={onClick ? 'button' : undefined}
+                tabIndex={onClick ? 0 : undefined}
+            >
                 <div className="flex justify-between items-start">
                     <div className="w-8 h-8 rounded-lg bg-teal-500/10 flex items-center justify-center shrink-0 truncate">
                         {icon}
@@ -808,7 +828,19 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     const [classFilter, setClassFilter] = useState<string>('all');
     const [highlightAssignments, setHighlightAssignments] = useState(false);
 
-    const handleDrillDown = ({ statusFilter, classFilter }: { statusFilter?: string; classFilter?: string }) => {
+    const handleDrillDown = ({ statusFilter, classFilter, action }: { statusFilter?: string; classFilter?: string, action?: string }) => {
+        if (action === 'grade') {
+            if (classFilter) {
+                const classes = rosterTeacherClasses || myClasses;
+                const targetClass = classes?.find((c: any) => c.id === classFilter)
+                    || classes?.find((c: any) => c.name === classFilter);
+                if (targetClass) setSelectedClassroomId(targetClass.id);
+            }
+            setActiveTab('classes');
+            setClassroomActiveTab('grades');
+            return;
+        }
+
         if (statusFilter) setStatusFilter(statusFilter);
         if (classFilter) setClassFilter(classFilter);
 
@@ -1523,6 +1555,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
         }
 
         return {
+            classId: currentClass.id,
             className: currentClass.name,
             status,
             studentsNeedingSupport,
@@ -2057,6 +2090,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                     handleDrillDown={handleDrillDown}
                                     stats={{ classesTodayStat, studentsStat, gradingStat, avgScoreStat }}
                                     StatCard={StatCard}
+                                    selectedClassroomId={selectedClassroomId || selectedClassroom?.id}
                                 />
 
                                 {/* Error banner */}

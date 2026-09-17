@@ -464,6 +464,10 @@ ALTER TABLE submission_answers ADD COLUMN IF NOT EXISTS grading_source TEXT DEFA
 ALTER TABLE submission_answers ADD COLUMN IF NOT EXISTS misconception_signal TEXT;
 ALTER TABLE submission_answers ADD COLUMN IF NOT EXISTS missing_elements TEXT;
 `,
+    '008_library_catalog_index': `
+CREATE INDEX IF NOT EXISTS idx_assignments_library_item
+  ON assignments(id, teacher_id, class_id, status);
+`,
 };
 
 /**

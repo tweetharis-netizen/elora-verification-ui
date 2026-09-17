@@ -103,7 +103,7 @@ export async function recordLearnerEvidence(input: LearnerEvidenceInput): Promis
 
     try {
         // Check for existing record for idempotency
-        const existing = sqliteDb.prepare(`
+        const existing = await sqliteDb.prepare(`
             SELECT id, is_teacher_override FROM learner_evidence_records
             WHERE student_id = ? AND assignment_id = ? AND question_id = ? AND attempt_id = ?
         `).get(studentId, assignmentId, questionId, attemptId) as any;
@@ -116,7 +116,7 @@ export async function recordLearnerEvidence(input: LearnerEvidenceInput): Promis
             }
 
             // Update existing record
-            sqliteDb.prepare(`
+            await sqliteDb.prepare(`
                 UPDATE learner_evidence_records
                 SET outcome = ?, awarded_points = ?, max_points = ?, source_type = ?,
                     grading_source = ?, confidence_class = ?, is_teacher_override = ?,
@@ -129,7 +129,7 @@ export async function recordLearnerEvidence(input: LearnerEvidenceInput): Promis
             );
         } else {
             const newId = `ev_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-            sqliteDb.prepare(`
+            await sqliteDb.prepare(`
                 INSERT INTO learner_evidence_records (
                     id, student_id, assignment_id, question_id, attempt_id,
                     concept_id, concept_name, objective, outcome, awarded_points,
@@ -163,7 +163,7 @@ export async function refreshConceptAggregate(
 ): Promise<ConceptEvidenceAggregate | null> {
     try {
         // Bounded recency query: last 20 attempts for this concept
-        const records = sqliteDb.prepare(`
+        const records = await sqliteDb.prepare(`
             SELECT * FROM learner_evidence_records
             WHERE student_id = ? AND concept_id = ?
             ORDER BY created_at ASC
@@ -177,13 +177,13 @@ export async function refreshConceptAggregate(
         const agg = aggregateEvidenceRecords(conceptId, conceptName || formatConceptName(conceptId), records);
 
         // Upsert into pre-aggregated learner_evidence table
-        const existingSummary = sqliteDb.prepare(`
+        const existingSummary = await sqliteDb.prepare(`
             SELECT id FROM learner_evidence WHERE student_id = ? AND concept_id = ?
         `).get(studentId, conceptId) as any;
 
         const now = new Date().toISOString();
         if (existingSummary) {
-            sqliteDb.prepare(`
+            await sqliteDb.prepare(`
                 UPDATE learner_evidence
                 SET total_attempts = ?, successful_attempts = ?, mastery_score = ?,
                     signal_status = ?, trend = ?, confidence = ?, concept_name = ?,
@@ -206,7 +206,7 @@ export async function refreshConceptAggregate(
             );
         } else {
             const summaryId = `agg_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-            sqliteDb.prepare(`
+            await sqliteDb.prepare(`
                 INSERT INTO learner_evidence (
                     id, student_id, concept_id, total_attempts, successful_attempts,
                     mastery_score, signal_status, trend, confidence, concept_name,
@@ -342,7 +342,7 @@ export function aggregateEvidenceRecords(
             signalStatus: 'INSUFFICIENT_EVIDENCE',
             evidenceConfidence: 'low',
             consistency: 0,
-            lastAssessedAt: records[records.length - 1].created_at || new Date().toISOString(),
+            lastAssessedAt: records && records.length > 0 ? (records[records.length - 1]?.created_at || new Date().toISOString()) : new Date().toISOString(),
             hasAcademicEvidence: false,
         };
     }
@@ -482,7 +482,7 @@ export async function updateLearnerEvidence(studentId: string, conceptId: string
 export async function getStudentLearningProfile(studentId: string): Promise<string> {
     try {
         // Query recent individual answers for specific grounding
-        const recentAnswers = sqliteDb.prepare(`
+        const recentAnswers = await sqliteDb.prepare(`
             SELECT sa.question_id, sa.answer_text, sa.is_correct, sa.score, sa.ai_feedback, sa.needs_review,
                    a.title as assignment_title, sa.created_at, ler.concept_name, ler.concept_id, ler.misconception_signal
             FROM submission_answers sa
@@ -495,7 +495,7 @@ export async function getStudentLearningProfile(studentId: string): Promise<stri
         `).all(studentId) as any[];
 
         // Query pre-aggregated concept summaries
-        const summaries = sqliteDb.prepare(`
+        const summaries = await sqliteDb.prepare(`
             SELECT * FROM learner_evidence
             WHERE student_id = ?
             ORDER BY mastery_score DESC

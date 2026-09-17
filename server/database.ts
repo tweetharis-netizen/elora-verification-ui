@@ -54,7 +54,7 @@ const txStorage = new AsyncLocalStorage<any>();
 export const sqliteDb = {
     prepare: (query: string) => {
         const mappedQuery = mapParams(query);
-        const sanitizeParams = (params: any[]) => params.map(p => p === undefined ? null : p);
+        const sanitizeParams = (params: any[]) => params.map(p => p === undefined ? null : (typeof p === 'boolean' ? (p ? 1 : 0) : p));
         return {
             get: (...params: any[]): any => {
                 if (!sql) {

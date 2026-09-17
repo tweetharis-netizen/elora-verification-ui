@@ -4,6 +4,7 @@ import { mockLibraryContent, LibraryResource } from '@/data/mockLibraryContent';
 import { MonitorPlay, Search, X, Play, Sparkles, School, CheckCircle2, XCircle, Lightbulb, Save, Cloud } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/components/ui/Toast';
+import AssignToClassModal from '@/components/assignments/AssignToClassModal';
 
 interface LibraryPageProps {
   role?: 'teacher' | 'student' | 'parent';
@@ -49,7 +50,8 @@ const ROLE_ACCENT: Record<string, {
 
 export default function LibraryPage({ role: propRole, embeddedInShell }: LibraryPageProps) {
   const { role: authRole } = useAuth();
-  const role = propRole ?? authRole ?? 'student';
+  // Authoritative authenticated role takes precedence over propRole / URL
+  const role = authRole ?? propRole ?? 'student';
 
   const [activeVideo, setActiveVideo] = useState<LibraryResource | null>(null);
   const [activeAssignment, setActiveAssignment] = useState<LibraryResource | null>(null);
@@ -65,6 +67,9 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
   const [showFilters, setShowFilters] = useState(false);
   const [expandedContent, setExpandedContent] = useState<string | null>(null);
   const { showToast } = useToast();
+
+  // ─── Assign-to-Class modal state ──────────────────────────────────────────
+  const [assignModalItem, setAssignModalItem] = useState<LibraryResource | null>(null);
 
   const [showHintBtn, setShowHintBtn] = useState(false);
   const [isGrading, setIsGrading] = useState(false);
@@ -99,7 +104,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
       const questions = activeAssignment?.questions || [];
       
       questions.forEach(q => {
-        if (q.type === 'mcq') {
+        if (q.type === 'mcq' || q.type === 'interactive') {
           totalMCQ++;
           if (answers[q.id] === q.correctAnswer) {
             correctMCQ++;
@@ -119,10 +124,6 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
       const baseXP = activeAssignment?.xp || 0;
       const earnedXP = Math.round(baseXP * overallRatio);
       
-      // Deposit XP to global local storage for the dashboard to read
-      const currentTotalXP = parseInt(localStorage.getItem('elora_student_xp') || '0', 10);
-      localStorage.setItem('elora_student_xp', (currentTotalXP + earnedXP).toString());
-      
       setGradingResult({
         earnedXP,
         correctMCQ,
@@ -133,11 +134,9 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
     }, 2500);
   };
 
-  const handleAssignToClass = () => {
-    // Reuse your logic from the Teacher Dashboard creation wizard
-    // Push the current assignment object into the global assignments state (or call your API)
-    showToast(`Assignment "${activeAssignment?.title}" pushed to your class dashboard.`);
-    setActiveAssignment(null);
+  const handleAssignToClassClick = () => {
+    if (!activeAssignment) return;
+    setAssignModalItem(activeAssignment);
   };
 
   const accent = ROLE_ACCENT[role] ?? ROLE_ACCENT.student;
@@ -166,10 +165,14 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
     return ['All', ...unique];
   }, []);
 
-  // ─── Dual-axis filter: search term AND active category tab ─────────────────
+  // ─── Dual-axis filter: search term, category tab, AND role ────────────────
   const filteredContent = useMemo(() => {
     return mockLibraryContent.filter((r) => {
       if (filter === 'assignment' && r.type !== 'assignment') return false;
+
+      // Role-based filtering: assignments without a role field are shown to all.
+      // Assignments with a role field are shown only to matching roles.
+      if (r.type === 'assignment' && r.role && r.role !== role) return false;
 
       const matchesSearch =
         searchTerm === '' ||
@@ -184,7 +187,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
 
       return matchesSearch && matchesCategory;
     });
-  }, [searchTerm, activeCategory, filter]);
+  }, [searchTerm, activeCategory, filter, role]);
 
   const filterByCategory = (cats: string[]) =>
     filteredContent.filter((r) => cats.includes(r.category));
@@ -351,7 +354,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
           <h2 className="text-base font-semibold text-slate-700 tracking-tight">{title}</h2>
           <div className="h-px flex-1 bg-slate-100" />
           <span className="text-xs text-slate-400 tabular-nums">
-            {resources.length} video{resources.length !== 1 ? 's' : ''} available
+            {resources.length} item{resources.length !== 1 ? 's' : ''} available
           </span>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -602,6 +605,19 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
         );
       })()}
 
+      {/* ─── Assign-to-Class Modal ────────────────────────────────────────────── */}
+      {assignModalItem && (
+        <AssignToClassModal
+          libraryItemId={assignModalItem.id}
+          itemTitle={assignModalItem.title}
+          onClose={() => setAssignModalItem(null)}
+          onSuccess={(classId, className) => {
+            setAssignModalItem(null);
+            showToast(`"${assignModalItem?.title}" assigned to ${className}!`);
+          }}
+        />
+      )}
+
       {/* ─── Multi-Step Challenge Modal ─────────────────────────────────────────── */}
       {activeAssignment && (() => {
         const questions = activeAssignment.questions ?? [];
@@ -640,7 +656,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                   {/* Teacher-only: Assign to Class */}
                   {role === 'teacher' && (
                     <button
-                      onClick={handleAssignToClass}
+                      onClick={handleAssignToClassClick}
                       className="flex items-center gap-2 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold rounded-xl transition-all hover:-translate-y-0.5 shadow-sm hover:shadow-md"
                     >
                       <School className="w-4 h-4" />
@@ -795,6 +811,40 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                               </div>
                             )}
 
+                            {/* Interactive */}
+                            {activeQuestion.type === 'interactive' && (
+                              <div className="space-y-4">
+                                {activeQuestion.interactiveType && (
+                                  <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-violet-50 border border-violet-200 text-violet-700 text-xs font-semibold rounded-full uppercase tracking-wider">
+                                    <Sparkles className="w-3.5 h-3.5" />
+                                    Interactive {activeQuestion.interactiveType}
+                                  </div>
+                                )}
+                                <div className="space-y-3">
+                                  {activeQuestion.options.map(opt => (
+                                    <label
+                                      key={opt}
+                                      className="flex items-center gap-3 p-4 border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer transition-colors"
+                                    >
+                                      <input
+                                        type="radio"
+                                        name={activeQuestion.id}
+                                        value={opt}
+                                        onChange={(e) => {
+                                          const newAnswers = { ...answers, [activeQuestion.id]: e.target.value };
+                                          setAnswers(newAnswers);
+                                          setAssignmentDrafts(prev => ({ ...prev, [activeAssignment.id]: { step: currentStep, answers: newAnswers } }));
+                                        }}
+                                        checked={answers[activeQuestion.id] === opt}
+                                        className={cn("w-4 h-4", accent.radioClass)}
+                                      />
+                                      <span className="text-slate-700 font-medium">{opt}</span>
+                                    </label>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
                             {/* Open-ended */}
                             {activeQuestion.type === 'open-ended' && (
                               <textarea
@@ -818,7 +868,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                               )}
 
                               {/* Keep the Teacher Answer Key here, safely below the hint */}
-                              {role === 'teacher' && activeQuestion.type === 'mcq' && (
+                              {role === 'teacher' && (activeQuestion.type === 'mcq' || activeQuestion.type === 'interactive') && (
                                 <div className="mt-4 p-3 bg-teal-50 border border-teal-100 rounded-lg text-sm text-teal-800 flex items-center gap-2">
                                   <CheckCircle2 className="w-4 h-4"/> Correct Answer: <span className="font-bold">{activeQuestion.correctAnswer}</span>
                                 </div>

@@ -291,7 +291,7 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                 await sqliteDb.prepare(`
                     INSERT INTO submission_answers (id, submission_id, question_id, type, answer_text, is_correct, score, ai_feedback, confidence_score, needs_review, grading_source, misconception_signal, missing_elements, created_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                `).run(ans.id, submissionId, ans.questionId, ans.type, ans.answerText, ans.isCorrect, ans.score, ans.aiFeedback, ans.confidenceScore, ans.needsReview ? 1 : 0, ans.type === 'open_ended' || ans.type === 'open-ended' ? 'ai' : 'system', ans.misconceptionSignal, ans.missingElements ? JSON.stringify(ans.missingElements) : null, ans.createdAt);
+                `).run(ans.id, submissionId, ans.questionId, ans.type, ans.answerText, ans.isCorrect === null ? null : (ans.isCorrect ? 1 : 0), ans.score, ans.aiFeedback, ans.confidenceScore, ans.needsReview ? 1 : 0, ans.type === 'open_ended' || ans.type === 'open-ended' ? 'ai' : 'system', ans.misconceptionSignal, ans.missingElements ? JSON.stringify(ans.missingElements) : null, ans.createdAt);
             }
 
             // Also update assignment_attempts if it exists, or insert it
@@ -337,7 +337,7 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                     outcome,
                     awardedPoints: ans.score,
                     maxPoints: 100,
-                    sourceType: (assignment?.source === 'library' || (assignment as any)?.isLibrary)
+                    sourceType: (assignment?.source === 'library' || (assignment as any)?.isLibrary || assignment?.source_material?.startsWith('library:') || assignmentId.startsWith('lib-'))
                         ? 'library'
                         : (ans.type === 'multiple_choice' || ans.type === 'mcq' ? 'mcq' : 'open_ended_rubric'),
                     gradingSource: 'ai',

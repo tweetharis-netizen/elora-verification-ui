@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { X, CheckCircle2, Clock, FileText, Users, Pencil, Trash2, MoreHorizontal, AlertCircle, Loader2 } from 'lucide-react';
 import * as dataService from '../../services/dataService';
+import { SubmissionReviewModal } from './SubmissionReviewModal';
 
 export interface AssignmentDetailsModalProps {
   isOpen: boolean;
@@ -38,6 +39,7 @@ export function AssignmentDetailsModal({
   const [error, setError] = useState<string | null>(null);
   const [assignment, setAssignment] = useState<any>(null);
   const [results, setResults] = useState<dataService.TeacherAssignmentResults | null>(null);
+  const [selectedStudentForReview, setSelectedStudentForReview] = useState<{ studentId: string; studentName: string } | null>(null);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const moreMenuRef = useRef<HTMLDivElement>(null);
 
@@ -453,6 +455,83 @@ export function AssignmentDetailsModal({
                   )}
                 </div>
               )}
+
+              {/* Student Submissions List */}
+              {results && Array.isArray(results.students) && (
+                <div className="pt-4 border-t border-slate-100 dark:border-zinc-800">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400 mb-3">
+                    Student Submissions
+                  </h3>
+                  {results.students.length === 0 ? (
+                    <div className="text-center py-6 border border-dashed border-slate-200 dark:border-zinc-700 rounded-xl">
+                      <p className="text-xs text-slate-500 dark:text-zinc-400">No student submissions yet.</p>
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 dark:divide-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl overflow-hidden">
+                      {results.students.map((student) => {
+                        const isSubmitted = student.status === 'submitted';
+                        const hasScore = student.score !== null && student.score !== undefined;
+                        const formattedDate = student.updatedAt ? formatIsoDate(student.updatedAt) : null;
+
+                        return (
+                          <div
+                            key={student.studentId}
+                            className="p-3.5 flex items-center justify-between gap-3 bg-white dark:bg-zinc-900 hover:bg-slate-50/50 dark:hover:bg-zinc-800/50 transition-colors"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2">
+                                <span className="text-sm font-semibold text-slate-800 dark:text-zinc-100 truncate">
+                                  {student.studentName}
+                                </span>
+                                <span
+                                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+                                    isSubmitted
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60'
+                                      : student.status === 'in_progress'
+                                      ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60'
+                                      : student.status === 'overdue'
+                                      ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/60'
+                                      : 'bg-slate-50 text-slate-600 border-slate-200 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700'
+                                  }`}
+                                >
+                                  {student.status === 'not_started'
+                                    ? 'Not Started'
+                                    : student.status === 'in_progress'
+                                    ? 'In Progress'
+                                    : student.status === 'submitted'
+                                    ? 'Submitted'
+                                    : student.status === 'overdue'
+                                    ? 'Overdue'
+                                    : student.status}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2 mt-1 text-xs text-slate-500 dark:text-zinc-400">
+                                {hasScore && (
+                                  <span className="font-semibold text-slate-700 dark:text-zinc-300">
+                                    Score: {student.score}%
+                                  </span>
+                                )}
+                                {hasScore && formattedDate && <span>•</span>}
+                                {formattedDate && (
+                                  <span>{isSubmitted ? `Submitted ${formattedDate}` : `Updated ${formattedDate}`}</span>
+                                )}
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => setSelectedStudentForReview({ studentId: student.studentId, studentName: student.studentName })}
+                              className="shrink-0 px-3 py-1.5 text-xs font-semibold rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 dark:bg-teal-950/40 dark:hover:bg-teal-900/60 dark:text-teal-300 border border-teal-200 dark:border-teal-800 transition-colors cursor-pointer"
+                            >
+                              Review
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
             </>
           )}
         </div>
@@ -525,6 +604,22 @@ export function AssignmentDetailsModal({
           </div>
         </div>
       </div>
+
+      {selectedStudentForReview && assignmentId && (
+        <SubmissionReviewModal
+          isOpen={!!selectedStudentForReview}
+          onClose={async () => {
+            setSelectedStudentForReview(null);
+            try {
+              const updated = await dataService.getTeacherAssignmentResults(assignmentId);
+              if (updated) setResults(updated);
+            } catch {}
+          }}
+          assignmentId={assignmentId}
+          studentId={selectedStudentForReview.studentId}
+          studentName={selectedStudentForReview.studentName}
+        />
+      )}
     </div>
   );
 }

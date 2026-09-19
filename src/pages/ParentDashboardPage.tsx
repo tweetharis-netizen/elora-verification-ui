@@ -862,19 +862,30 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
             return;
         }
 
-        Promise.all([
-            getParentChildSummary(activeChildId),
-            dataService.getUserInsights().catch(() => [])
-        ]).then(([data, uInsights]) => {
-            console.log('[ParentDashboard] Summary received for:', activeChildId);
-            setSummaryData(data);
-            setUserInsights(uInsights);
-            setLastUpdated(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
-        }).catch(err => {
-            console.warn('[ParentDashboard] Error loading summary:', err);
-            setSummaryData(null);
-            setLoadError(`We couldn't load ${activeChild?.name || 'child'}'s latest data. Please try again.`);
-        }).finally(() => setIsLoading(false));
+        const fetchSummary = () => {
+            setIsLoading(true);
+            setLoadError(null);
+            Promise.all([
+                getParentChildSummary(activeChildId),
+                dataService.getUserInsights().catch(() => [])
+            ]).then(([data, uInsights]) => {
+                console.log('[ParentDashboard] Summary received for:', activeChildId);
+                setSummaryData(data);
+                setUserInsights(uInsights);
+                setLastUpdated(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+            }).catch(err => {
+                console.warn('[ParentDashboard] Error loading summary:', err);
+                setSummaryData(null);
+                setLoadError(`We couldn't load ${activeChild?.name || 'child'}'s latest data. Please try again.`);
+            }).finally(() => setIsLoading(false));
+        };
+
+        fetchSummary();
+        window.addEventListener('elora_assignments_updated', fetchSummary);
+
+        return () => {
+            window.removeEventListener('elora_assignments_updated', fetchSummary);
+        };
     }, [activeChildId, isDemo, activeChild?.name]);
 
     // Debug logging for the "Human"
@@ -914,58 +925,9 @@ export default function ParentDashboardPage({ embeddedInShell = false, isDemo: i
         load();
     }, []);
 
-    const [upcoming, setUpcoming] = useState<any[]>([]);
-    const [recentActivity, setRecentActivity] = useState<any[]>([]);
-
-    React.useEffect(() => {
-        const syncData = async () => {
-            try {
-                // Fetch from unified async backend
-                const storedAssignments = await dataService.getAssignments('parent', activeChildId || undefined);
-                const currentStudent = linkedStudents.find((s: any) => s.id === activeChildId) || linkedStudents[0];
-                
-                const validAssignments = (storedAssignments || []).filter((a: any) => {
-                    const matchesClass = currentStudent?.classes?.some((c: any) => c.id === a.targetClassId);
-                    const matchesStudent = a.studentId && currentStudent && a.studentId === currentStudent.id;
-                    const isGeneral = a.targetClassId === 'general';
-                    return matchesClass || matchesStudent || isGeneral;
-                });
-                
-                const mappedUpcoming = validAssignments.filter((a: any) => a.status !== 'completed').map((a: any) => ({
-                    id: a.id,
-                    title: a.title,
-                    subject: a.subjectName || currentStudent?.classes?.find((c: any) => c.id === a.targetClassId)?.name || undefined,
-                    dueDate: a.dueDate ? new Date(a.dueDate).toLocaleDateString() : 'Upcoming',
-                    status: a.status === 'overdue' ? 'Overdue' : 'Due soon'
-                }));
-
-                const mappedActivity = validAssignments.map((a: any) => ({
-                    id: `act-${a.id}`,
-                    title: a.title,
-                    subject: a.subjectName || currentStudent?.classes?.find((c: any) => c.id === a.targetClassId)?.name || undefined,
-                    tag: 'Homework',
-                    type: 'Assignment',
-                    score: a.status === 'completed' ? '100' : undefined,
-                    date: a.createdAt ? new Date(a.createdAt).toLocaleDateString() : new Date().toLocaleDateString(),
-                    status: a.status === 'completed' ? 'Success' : 'In Progress'
-                }));
-
-                setUpcoming(mappedUpcoming);
-                setRecentActivity(mappedActivity);
-            } catch (err) {
-                console.error('Failed to sync parent data', err);
-                setUpcoming([]);
-                setRecentActivity([]);
-            }
-        };
-
-        syncData();
-        window.addEventListener('elora_assignments_updated', syncData);
-
-        return () => {
-            window.removeEventListener('elora_assignments_updated', syncData as EventListener);
-        };
-    }, [activeChildId, linkedStudents]);
+    // Bind upcoming and recentActivity directly to authoritative summaryData
+    const upcoming = summaryData?.upcoming || [];
+    const recentActivity = summaryData?.recentActivity || [];
 
     const weakTopics = summaryData?.weakTopics || [];
     const subjectScores = (summaryData?.subjectScores && summaryData.subjectScores.length > 0)

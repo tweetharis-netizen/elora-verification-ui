@@ -534,20 +534,40 @@ export default function StudentDashboardPage({
                             return [];
                         }
                     })();
+                    const attemptStatus = a.attempt_status || a.attemptStatus || a.student_submission_status;
+                    let derivedStatus = 'not_started';
+                    if (attemptStatus === 'submitted' || attemptStatus === 'completed' || a.student_submission_status === 'submitted') {
+                        derivedStatus = 'submitted';
+                    } else if (attemptStatus === 'in_progress') {
+                        derivedStatus = 'in_progress';
+                    } else if (attemptStatus === 'not_started') {
+                        derivedStatus = 'not_started';
+                    } else if (a.status === 'submitted' || a.status === 'completed') {
+                        derivedStatus = 'submitted';
+                    } else if (a.status === 'in_progress') {
+                        derivedStatus = 'in_progress';
+                    } else {
+                        derivedStatus = 'not_started';
+                    }
+
+                    const isSubmitted = derivedStatus === 'submitted';
+                    const isInProgress = derivedStatus === 'in_progress';
+
                     return {
                         id: a.id,
                         title: a.title,
-                        status: a.status || a.attempt_status || 'not_started',
+                        status: derivedStatus,
                         dueDate: a.dueDate || a.due_date || null,
                         type: a.type || 'ASSIGNMENT',
                         attemptId: a.attemptId || a.attempt_id,
+                        score: a.score,
                         classroomId: cid,
                         className: mappedClasses.find(c => c.id === cid)?.name || 'General',
                         gamePackId: a.gamePackId || a.game_pack_id || 'practice-general',
                         questions: parsedQuestions,
                         metrics: a.metrics || {
-                            completed: (a.status === 'completed' || a.status === 'submitted' || a.attempt_status === 'submitted') ? parsedQuestions.length : 0,
-                            progress: (a.status === 'completed' || a.status === 'submitted' || a.attempt_status === 'submitted') ? 100 : 0
+                            completed: isSubmitted ? parsedQuestions.length : (isInProgress ? Math.max(1, Math.floor(parsedQuestions.length / 2)) : 0),
+                            progress: isSubmitted ? 100 : (isInProgress ? 50 : 0)
                         }
                     };
                 });
@@ -766,20 +786,40 @@ export default function StudentDashboardPage({
                                 return [];
                             }
                         })();
+                        const attemptStatus = a.attempt_status || a.attemptStatus || a.student_submission_status;
+                        let derivedStatus = 'not_started';
+                        if (attemptStatus === 'submitted' || attemptStatus === 'completed' || a.student_submission_status === 'submitted') {
+                            derivedStatus = 'submitted';
+                        } else if (attemptStatus === 'in_progress') {
+                            derivedStatus = 'in_progress';
+                        } else if (attemptStatus === 'not_started') {
+                            derivedStatus = 'not_started';
+                        } else if (a.status === 'submitted' || a.status === 'completed') {
+                            derivedStatus = 'submitted';
+                        } else if (a.status === 'in_progress') {
+                            derivedStatus = 'in_progress';
+                        } else {
+                            derivedStatus = 'not_started';
+                        }
+
+                        const isSubmitted = derivedStatus === 'submitted';
+                        const isInProgress = derivedStatus === 'in_progress';
+
                         return {
                             id: a.id,
                             title: a.title,
-                            status: a.status || a.attempt_status || 'not_started',
+                            status: derivedStatus,
                             dueDate: a.dueDate || a.due_date || null,
                             type: a.type || 'ASSIGNMENT',
                             attemptId: a.attemptId || a.attempt_id,
+                            score: a.score,
                             classroomId: cid,
                             className: a.class_name || 'General',
                             gamePackId: a.gamePackId || a.game_pack_id || 'practice-general',
                             questions: parsedQuestions,
                             metrics: a.metrics || {
-                                completed: (a.status === 'completed' || a.status === 'submitted' || a.attempt_status === 'submitted') ? parsedQuestions.length : 0,
-                                progress: (a.status === 'completed' || a.status === 'submitted' || a.attempt_status === 'submitted') ? 100 : 0
+                                completed: isSubmitted ? parsedQuestions.length : (isInProgress ? Math.max(1, Math.floor(parsedQuestions.length / 2)) : 0),
+                                progress: isSubmitted ? 100 : (isInProgress ? 50 : 0)
                             }
                         };
                     });
@@ -825,17 +865,15 @@ export default function StudentDashboardPage({
     // We normalise here so all downstream filters work against a consistent set.
     const normalisedAssignments = assignments.map(a => {
         let status = a.status as string;
-        if (status === 'not_started') {
+        if (status === 'not_started' || status === 'in_progress') {
             // Determine urgency from dueDate
             const due = a.dueDate ? new Date(a.dueDate) : null;
             const now = new Date();
             if (due && due < now) status = 'danger';           // overdue
             else if (due && (due.getTime() - now.getTime()) < 3 * 86400000) status = 'warning'; // due within 3 days
-            else status = 'info';                               // on track
+            else status = status === 'in_progress' ? 'in_progress' : 'info'; // on track or in_progress
         } else if (status === 'submitted') {
             status = 'completed';
-        } else if (status === 'in_progress') {
-            status = 'warning';
         }
         return { ...a, status };
     });
@@ -846,7 +884,7 @@ export default function StudentDashboardPage({
     const completedAssignments = normalisedAssignments.filter(
         a => a.status === 'completed' || a.status === 'success'
     );
-    const onTrackAssignments = normalisedAssignments.filter(a => a.status === 'info');
+    const onTrackAssignments = normalisedAssignments.filter(a => a.status === 'info' || a.status === 'in_progress');
     // Pending = anything not yet submitted
     const pendingAssignments = [...overdueAssignments, ...dueSoonAssignments, ...onTrackAssignments];
 
@@ -1981,15 +2019,24 @@ export default function StudentDashboardPage({
                                                             const completedItems = filtered.filter(a => getStatusCategory(a) === 'completed');
 
                                                             const renderAssignment = (item: any) => {
-                                                                let normalizedStatus = 'active';
+                                                                let normalizedStatus: 'overdue' | 'due_soon' | 'completed' | 'active' | 'attention' = 'active';
                                                                 const lower = String(item.status || '').toLowerCase();
-                                                                if (lower.includes('completed') || lower.includes('done') || lower.includes('success')) {
+                                                                if (lower.includes('completed') || lower.includes('done') || lower.includes('success') || lower.includes('submitted')) {
                                                                     normalizedStatus = 'completed';
                                                                 } else if (lower.includes('overdue') || lower.includes('danger') || lower.includes('at_risk')) {
                                                                     normalizedStatus = 'overdue';
-                                                                } else if (lower.includes('warning') || lower.includes('info') || lower.includes('due soon')) {
+                                                                } else if (lower.includes('warning') || lower.includes('due soon')) {
                                                                     normalizedStatus = 'due_soon';
                                                                 }
+
+                                                                const displayStatusLabel = (() => {
+                                                                    if (normalizedStatus === 'completed') return 'Completed';
+                                                                    if (normalizedStatus === 'overdue') return 'Overdue';
+                                                                    if (normalizedStatus === 'due_soon') return 'Due Soon';
+                                                                    if (lower === 'in_progress' || lower === 'in progress') return 'In Progress';
+                                                                    if (lower === 'not_started') return 'Not Started';
+                                                                    return item.status || 'Active';
+                                                                })();
 
                                                                 const isMission = (item as any).source === 'mission' || item.type === 'mission' || ((item as any).metrics && (item as any).metrics.xp);
                                                                 const count = Array.isArray(item.questions) ? item.questions.length : 0;
@@ -2005,7 +2052,7 @@ export default function StudentDashboardPage({
                                                                         typeLabel={isMission ? 'Mission' : 'Standard'}
                                                                         className={item.className || item.classroomId}
                                                                         topic={item.topic || 'General'}
-                                                                        statusLabel={item.status || normalizedStatus}
+                                                                        statusLabel={displayStatusLabel}
                                                                         status={normalizedStatus as any}
                                                                         dueDate={item.dueDate ? new Date(item.dueDate).toLocaleDateString() : 'No date'}
                                                                         metrics={

@@ -248,7 +248,6 @@ export default function Login() {
             setIsGoogleLoading(true);
             setError('');
             localStorage.setItem('elora_selected_role', selectedRole);
-            localStorage.setItem('role', selectedRole);
             sessionStorage.setItem('elora_session_role_selected', 'true');
             await googleSignIn(selectedRole);
             // googleSignIn() triggers a full-page redirect to Google,

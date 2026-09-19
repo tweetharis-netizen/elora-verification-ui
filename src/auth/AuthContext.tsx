@@ -283,6 +283,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 const { data: { session } } = await supabase.auth.getSession();
                 const stored = loadFromStorage();
                 const hasBackendToken = typeof localStorage !== 'undefined' && Boolean(localStorage.getItem('token') || localStorage.getItem('auth_token'));
+                const isOAuthCallback = typeof window !== 'undefined' && 
+                    (window.location.pathname === '/auth/callback' || 
+                     window.location.search.includes('code=') || 
+                     window.location.hash.includes('access_token='));
+                const isPendingOAuth = typeof localStorage !== 'undefined' && 
+                    localStorage.getItem('elora_oauth_redirect_pending') === 'true';
+                const expectsOAuthCompletion = isOAuthCallback || isPendingOAuth;
 
                 if (session?.user && isMounted) {
                     if (hasBackendToken && stored && stored.id !== session.user.id) {
@@ -307,7 +314,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                     }
                 } else if (!session?.user && isMounted) {
                     // Only wipe unverified non-demo state if there is NO valid backend token
-                    if (stored && !isDemoUserId(stored.id) && !hasBackendToken) {
+                    // AND we are not in the middle of an OAuth redirect (to protect pending roles).
+                    if (stored && !isDemoUserId(stored.id) && !hasBackendToken && !expectsOAuthCompletion) {
                         setSupabaseUser(null);
                         setCurrentUser(null);
                         localStorage.removeItem(LS_KEY);
@@ -321,7 +329,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 console.error('[AuthContext] getSession failed:', err);
             } finally {
                 if (isMounted) {
-                    setAuthSettled(true);
+                    const isOAuthCallback = typeof window !== 'undefined' && 
+                        (window.location.pathname === '/auth/callback' || 
+                         window.location.search.includes('code=') || 
+                         window.location.hash.includes('access_token='));
+                    const isPendingOAuth = typeof localStorage !== 'undefined' && 
+                        localStorage.getItem('elora_oauth_redirect_pending') === 'true';
+
+                    if (isOAuthCallback || isPendingOAuth) {
+                        // Delay settling to allow onAuthStateChange or concurrent code exchange to finish
+                        setTimeout(() => {
+                            if (isMounted) setAuthSettled(true);
+                        }, 4000);
+                    } else {
+                        setAuthSettled(true);
+                    }
                 }
             }
         }
@@ -412,7 +434,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (roleHint && (roleHint === 'teacher' || roleHint === 'student' || roleHint === 'parent')) {
             localStorage.setItem('elora_selected_role', roleHint);
             sessionStorage.setItem('pending_signup_role', roleHint);
-            localStorage.setItem('role', roleHint);
         }
         localStorage.setItem('elora_oauth_redirect_pending', 'true');
         const { error } = await supabase.auth.signInWithOAuth({

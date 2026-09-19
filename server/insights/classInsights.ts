@@ -76,7 +76,7 @@ export const getTeacherClassInsights = async (teacherId: string): Promise<ClassI
   } else {
     const classRows = await sqliteDb.prepare(`SELECT id, name FROM classes WHERE teacher_id = ?`).all(teacherId) as any[];
     const insights: ClassInsight[] = await Promise.all(classRows.map(async c => {
-          const classAssignments = await sqliteDb.prepare(`SELECT id, due_date as dueDate FROM assignments WHERE (class_id = ? OR class_id IS NULL)`).all(c.id) as any[];
+          const classAssignments = await sqliteDb.prepare(`SELECT id, due_date as dueDate FROM assignments WHERE class_id = ?`).all(c.id) as any[];
           
           let totalAccuracy = 0;
           let validAttemptCount = 0;
@@ -163,7 +163,7 @@ export const getStudentClassInsights = async (studentId: string): Promise<ClassI
     `).all(studentId) as any[];
 
     const insights: ClassInsight[] = await Promise.all(classRows.map(async c => {
-          const classAssignments = await sqliteDb.prepare(`SELECT id, due_date as dueDate FROM assignments WHERE (class_id = ? OR class_id IS NULL)`).all(c.id) as any[];
+          const classAssignments = await sqliteDb.prepare(`SELECT id, due_date as dueDate FROM assignments WHERE class_id = ?`).all(c.id) as any[];
           
           let totalAccuracy = 0;
           let validAttemptCount = 0;

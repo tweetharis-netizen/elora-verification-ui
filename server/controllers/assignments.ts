@@ -42,7 +42,7 @@ export const getAssignments = async (req: AuthRequest, res: Response) => {
   const params: any[] = [teacherId];
 
   if (classId) {
-    query += ` AND (a.class_id = ? OR a.class_id IS NULL)`;
+    query += ` AND a.class_id = ?`;
     params.push(classId);
   }
 
@@ -1050,7 +1050,7 @@ export const getStudentAssignments = async (req: AuthRequest, res: Response) => 
   const attemptsParams: any[] = [studentId];
 
   if (classId) {
-    attemptsQuery += ` AND (a.class_id = ? OR a.class_id IS NULL)`;
+    attemptsQuery += ` AND a.class_id = ?`;
     attemptsParams.push(classId);
   }
 

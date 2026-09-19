@@ -614,6 +614,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
 
     // ── Assignment Creation State ──
     const [assignments, setAssignments] = useState<any[]>([]);
+    const [liveClassAssignments, setLiveClassAssignments] = useState<any[]>([]);
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [createTargetClass, setCreateTargetClass] = useState('');
     const [createObjective, setCreateObjective] = useState('');
@@ -751,6 +752,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
             setUpcomingAssignments(prev => prev.filter(a => a.id !== id));
             setAssignments(prev => prev.filter(a => a.id !== id));
             setReviewItems(prev => prev.filter(a => a.id !== id));
+            setLiveClassAssignments(prev => prev.filter(a => a.id !== id));
             if (selectedAssignmentId === id) {
                 setSelectedAssignmentId(null);
                 setAssignmentResults(null);
@@ -1616,8 +1618,6 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     }, [selectedClassroom?.id]);
 
     // ── Live assignments for the selected class (real DB) ────────────────────────
-    const [liveClassAssignments, setLiveClassAssignments] = useState<any[]>([]);
-
     useEffect(() => {
         if (!selectedClassroom?.id) {
             setLiveClassAssignments([]);
@@ -2765,7 +2765,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                                                                           averageScore: a.averageScore ?? undefined,
                                                                           needsAttention: false,
                                                                       }))
-                                                                    : classroomMockBundle.assignments
+                                                                    : (isDemo ? classroomMockBundle.assignments : [])
                                                             }
                                                             practices={classroomMockBundle.practices}
                                                             onEditAssignment={(id, topic) => {

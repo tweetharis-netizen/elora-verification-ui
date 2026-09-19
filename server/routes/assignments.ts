@@ -87,7 +87,7 @@ router.get('/', requireAuth, async (req: AuthRequest, res) => {
         let rows;
         if (classId) {
             // When filtering by classId, all teachers in that class can see all assignments in the class
-            rows = await db.all(`SELECT * FROM assignments WHERE (class_id = ? OR class_id IS NULL) ORDER BY created_at DESC`, classId);
+            rows = await db.all(`SELECT * FROM assignments WHERE class_id = ? ORDER BY created_at DESC`, classId);
         } else {
             rows = (userRole === 'teacher' && effectiveTeacherId)
                 ? await db.all(`

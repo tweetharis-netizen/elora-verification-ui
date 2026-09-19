@@ -91,6 +91,24 @@ export async function generateAssignmentActions(
     };
   }
 
+  // 0. Defensive Semantic Firewall (No LLM call)
+  const cleanMsg = message.trim().toLowerCase();
+  const isGibberish = cleanMsg.length < 3 || /^(asdf|test|blah|wtf)/i.test(cleanMsg) || /^[^a-zA-Z0-9]+$/.test(cleanMsg);
+  if (isGibberish) {
+    return {
+      success: true,
+      clarificationMessage: 'I didn\'t quite catch that. Could you please clarify what you\'d like to do with the assignment?',
+      isAmbiguous: true,
+      response: {
+        mode: 'ASSIGNMENT_EDIT',
+        summary: 'Clarification needed',
+        message: 'I didn\'t quite catch that. Could you please clarify what you\'d like to do with the assignment?',
+        actions: [],
+        requiresConfirmation: false,
+      }
+    };
+  }
+
   if (nluConfidence === 'low') {
     return {
       success: true,
@@ -210,7 +228,27 @@ export async function generateAssignmentActions(
     };
   }
 
-  // 5.5. Run Action Firewall (Semantic Safety Layer)
+  // 5.5 Validate resolved response BEFORE Action Firewall
+  const validationResult = validateCopilotAssignmentResponse(
+    {
+      ...parsedData,
+      actions: resolvedResult.actions,
+    },
+    { totalQuestionsInAssignment: context.questions.length }
+  );
+
+  if (validationResult.success === false) {
+    return {
+      success: false,
+      error: {
+        code: validationResult.error.code,
+        message: validationResult.error.message,
+        details: validationResult.error.details,
+      },
+    };
+  }
+
+  // 6. Run Action Firewall (Semantic Safety Layer)
   const firewallResult = runActionFirewall({
     actions: resolvedResult.actions,
     questions: context.questions,
@@ -223,26 +261,6 @@ export async function generateAssignmentActions(
       error: {
         code: firewallResult.code,
         message: firewallResult.reason,
-      },
-    };
-  }
-
-  // 6. Validate resolved response
-  const validationResult = validateCopilotAssignmentResponse(
-    {
-      ...parsedData,
-      actions: firewallResult.actions,
-    },
-    { totalQuestionsInAssignment: context.questions.length }
-  );
-
-  if (validationResult.success === false) {
-    return {
-      success: false,
-      error: {
-        code: validationResult.error.code,
-        message: validationResult.error.message,
-        details: validationResult.error.details,
       },
     };
   }

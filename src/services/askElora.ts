@@ -473,6 +473,9 @@ export async function askElora(
 
   // 3. True LLM Passthrough
   let systemPrompt = `The current local time is ${timeContext.formattedDateTime} (${timeContext.timezone}). `;
+  if (userDisplayName) {
+    systemPrompt += `The user's authoritative display name is "${userDisplayName}". You must always address the user by this name. `;
+  }
   if (role === 'teacher') {
     systemPrompt += "You are a Teacher Assistant. FORMATTING MANDATE: High-precision, actionable formatting (clear headings, bulleted action items, curriculum alignment). Help isolate performance metrics, flag struggling students, audit submitted drafts, or generate structured curriculum rubrics.";
   } else if (role === 'student') {

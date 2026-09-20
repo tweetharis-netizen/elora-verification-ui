@@ -5,7 +5,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth, UserRole } from './auth/AuthContext';
 import { settingsService } from './services/settingsService';
-import { setAccessToken } from './services/dataService';
+import { setAccessToken, API_BASE } from './services/dataService';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 
 const DASHBOARD_PATHS: Record<UserRole, string> = {
@@ -313,6 +313,15 @@ export default function Login() {
         const targetDashboard = selectedRole ? selectedRole.toLowerCase() : 'teacher';
         const userRole = targetDashboard as UserRole;
 
+        // ── ROLE INTENT FENCE ────────────────────────────────────────────────────
+        // Seed the user's selected role into storage BEFORE any auth call so that
+        // _hydrateFromSupabaseUser (fired by the SIGNED_IN event) finds it via
+        // the pendingRole path and updates the DB — preventing the old DB role
+        // from silently overwriting the user's selection during hydration.
+        sessionStorage.setItem('pending_signup_role', userRole);
+        localStorage.setItem('elora_selected_role', userRole);
+        // ─────────────────────────────────────────────────────────────────────────
+
         try {
             // Clean slate: Flush any previous session from storage/client before authenticating as new user
             await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
@@ -356,6 +365,38 @@ export default function Login() {
                 if (supabaseToken) {
                     setAccessToken(supabaseToken);
                 }
+
+                // ── AUTHORITATIVE DB ROLE UPDATE (Supabase Auth Path) ─────────────
+                // When Supabase auth succeeds the SIGNED_IN event fires and
+                // _hydrateFromSupabaseUser() re-reads the DB role via /auth/me.
+                // If the DB role differs from userRole, hydration overwrites the
+                // selection and ProtectedRoute redirects to the wrong dashboard.
+                // Fix: call /auth/login with selectedRole so the backend updates
+                // the DB record immediately — same reconciliation the backend-only
+                // path already performs via the cleanSelectedRole logic in auth.routes.ts.
+                try {
+                    const backendLoginRes = await fetch(`${API_BASE}/auth/login`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            email: normalizedEmail,
+                            password,
+                            selectedRole: userRole,
+                        }),
+                    });
+                    if (backendLoginRes.ok) {
+                        const backendData = await backendLoginRes.json();
+                        if (backendData?.token) setAccessToken(backendData.token);
+                        console.info('[Login] Backend DB role synced for Supabase user', { userId: user.id, role: userRole });
+                    } else {
+                        console.warn('[Login] Backend role sync returned non-ok, hydration fallback will handle it', { status: backendLoginRes.status });
+                    }
+                } catch (syncErr) {
+                    // Non-fatal: pending_signup_role already seeded above as a fallback
+                    console.warn('[Login] Backend role sync failed, relying on pending_signup_role fallback:', syncErr);
+                }
+                // ─────────────────────────────────────────────────────────────────
+
                 await login(userRole, {
                     id: user.id,
                     name: userName,

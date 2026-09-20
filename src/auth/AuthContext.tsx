@@ -423,7 +423,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
             if (!isMounted) return;
 
-            if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+            if (event === 'SIGNED_IN') {
+                // Fresh login: always re-hydrate so pending_signup_role is honoured.
+                // This is the only event where a role switch can legitimately happen.
                 if (session?.user) {
                     setSupabaseUser(session.user);
                     const stored = loadFromStorage();
@@ -431,9 +433,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                         setCurrentUser(null);
                         dsSetCurrentUser(null);
                     }
-                    // Always re-hydrate on SIGNED_IN: a pending_signup_role may
-                    // differ from the stale stored role, and we must update the DB.
                     await _hydrateFromSupabaseUser(session.user, session.access_token ?? undefined);
+                }
+            } else if (event === 'TOKEN_REFRESHED') {
+                // Mid-session token refresh: the user is already active with a resolved
+                // role. We MUST NOT re-hydrate here — doing so could accidentally read
+                // a stale pending_signup_role and flip the role unexpectedly.
+                // Just update the stored Supabase user so future API calls use the
+                // fresh token; the currentUser role is left completely untouched.
+                if (session?.user) {
+                    setSupabaseUser(session.user);
                 }
             } else if (event === 'SIGNED_OUT') {
                 setSupabaseUser(null);

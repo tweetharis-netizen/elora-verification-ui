@@ -376,7 +376,24 @@ export default function Login() {
                 if (loggedInUser?.name) {
                     settingsService.updateSettings(userRole, { displayName: loggedInUser.name });
                 }
+
+                // CRITICAL: trust the DB role returned by the backend, NOT the UI selection.
+                // If a teacher mistakenly picks "Student" in the role picker, the server
+                // returns "teacher" and we must redirect them to /teacher/dashboard —
+                // otherwise they land on the student dashboard with a teacher JWT and hit
+                // 403 Forbidden on every student-only API endpoint.
+                if (loggedInUser?.role && loggedInUser.role !== userRole) {
+                    console.warn(
+                        `[Login] Selected role "${userRole}" does not match DB role "${loggedInUser.role}". ` +
+                        `Redirecting to authoritative dashboard.`
+                    );
+                    localStorage.setItem('role', loggedInUser.role);
+                    await new Promise((r) => setTimeout(r, Math.max(0, 1800 - (Date.now() - startTime))));
+                    window.location.href = `/${loggedInUser.role}/dashboard`;
+                    return;
+                }
             }
+            // Persist the confirmed role (matches DB for backend users).
             localStorage.setItem('role', userRole);
 
             // Ensure minimum loading time

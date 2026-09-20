@@ -198,21 +198,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
      * Intercepts database `profiles` table to check for an authoritative role.
      * If no profile exists yet, uses the role selected on the login/signup screen.
      */
-    async function _hydrateFromSupabaseUser(sbUser: SupabaseUser): Promise<CurrentUser> {
+    async function _hydrateFromSupabaseUser(sbUser: SupabaseUser, accessToken?: string): Promise<CurrentUser> {
         const meta = sbUser.user_metadata ?? {};
         const email = sbUser.email ?? meta.email ?? '';
         const fullName = meta.full_name ?? meta.name ?? 'User';
         const avatarUrl = meta.avatar_url ?? meta.picture ?? '';
 
-        // 1. Query the authoritative backend users table first
+        // 1. Query the authoritative backend users table first.
+        // IMPORTANT: We must pass the Supabase JWT as a Bearer token so
+        // requireAuth can cryptographically verify the caller's identity.
+        // Without this the endpoint returns 401 and backendRole stays null,
+        // causing the system to silently fall through to stale pending_signup_role.
         let backendRole: UserRole | null = null;
         try {
-            const res = await fetch(`${API_BASE}/auth/me/${sbUser.id}`);
+            // Prefer the token passed in; fall back to the live Supabase session.
+            let bearerToken = accessToken;
+            if (!bearerToken) {
+                const { data: sessData } = await supabase.auth.getSession();
+                bearerToken = sessData?.session?.access_token ?? undefined;
+            }
+            const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+            if (bearerToken) headers['Authorization'] = `Bearer ${bearerToken}`;
+            const res = await fetch(`${API_BASE}/auth/me/${sbUser.id}`, { headers });
             if (res.ok) {
                 const data = await res.json();
                 if (data && data.role && ['teacher', 'student', 'parent'].includes(data.role)) {
                     backendRole = data.role as UserRole;
+                    console.info('[AuthContext] Authoritative backend role resolved', { userId: sbUser.id, role: backendRole });
                 }
+            } else {
+                console.warn('[AuthContext] /auth/me returned non-ok status', { status: res.status, userId: sbUser.id });
             }
         } catch (e) {
             console.warn('[AuthContext] Failed to query backend auth/me for role:', e);
@@ -325,7 +340,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                             dsSetCurrentUser(null);
                         }
                         if (!stored || stored.id !== session.user.id || !stored.role) {
-                            await _hydrateFromSupabaseUser(session.user);
+                            // Pass the access token so _hydrateFromSupabaseUser can
+                            // authenticate its call to /api/auth/me/:id.
+                            await _hydrateFromSupabaseUser(session.user, session.access_token);
                         }
                     }
                 } else if (!session?.user && isMounted) {
@@ -379,7 +396,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                         dsSetCurrentUser(null);
                     }
                     if (!stored || stored.id !== session.user.id || !stored.role) {
-                        await _hydrateFromSupabaseUser(session.user);
+                        // Pass the access token so _hydrateFromSupabaseUser can
+                        // authenticate its call to /api/auth/me/:id.
+                        await _hydrateFromSupabaseUser(session.user, session.access_token ?? undefined);
                     }
                 }
             } else if (event === 'SIGNED_OUT') {

@@ -761,6 +761,9 @@ export default function StudentDashboardPage({
             const result = await dataService.joinStudentClass(joinCode.trim());
             const joinedClassName = result?.classroom?.name ?? 'class';
             
+            const isAlreadyEnrolled = Boolean(result?.alreadyEnrolled || result?.already_enrolled);
+            const joinedClassId = result?.classroom?.id;
+            
             // Reload classes & assignments authoritatively in background
             try {
                 const classData = await dataService.getClassroomData('student');
@@ -830,7 +833,12 @@ export default function StudentDashboardPage({
             }
 
             setJoinCode('');
-            setJoinSuccess(`Successfully joined ${joinedClassName}!`);
+            setJoinError(null);
+            const successMsg = isAlreadyEnrolled
+                ? `You're already enrolled in ${joinedClassName}!`
+                : `Successfully joined ${joinedClassName}!`;
+            setJoinSuccess(successMsg);
+
             if (typeof window !== 'undefined') {
                 window.dispatchEvent(new Event('elora_classes_updated'));
                 window.dispatchEvent(new Event('elora_assignments_updated'));
@@ -838,6 +846,9 @@ export default function StudentDashboardPage({
             setTimeout(() => {
                 setShowJoinClass(false);
                 setJoinSuccess(null);
+                if (joinedClassId) {
+                    handleClassClick(joinedClassId);
+                }
             }, 1200);
         } catch (err: any) {
             setJoinError(err.message || 'Failed to join class. Please check the code.');

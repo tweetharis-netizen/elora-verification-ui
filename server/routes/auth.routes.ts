@@ -360,6 +360,39 @@ router.post('/resend-verification', async (req: Request, res: Response) => {
     }
 });
 
+// PUT /api/auth/role
+// Allows an authenticated user to update their own role in the DB.
+// Called by the frontend after OAuth login when the UI-selected role
+// differs from the DB role. This is the authoritative fix for the OAuth
+// role-switch 403 bug: the middleware reads the DB on every request, so
+// the DB must be updated here before any student/teacher endpoints are hit.
+router.put('/role', requireAuth, async (req: AuthRequest, res: Response) => {
+    const { role } = req.body;
+    const VALID_ROLES = ['teacher', 'student', 'parent'] as const;
+    if (!role || !VALID_ROLES.includes(role)) {
+        return res.status(400).json({ error: 'Invalid role. Must be teacher, student, or parent.' });
+    }
+    const userId = req.user!.id;
+    try {
+        if (isSupabaseConfigured()) {
+            const { error } = await supabase
+                .from('users')
+                .update({ role })
+                .eq('id', userId);
+            if (error) {
+                console.warn('[Auth PUT /role] Supabase update failed:', error);
+            }
+        }
+        // Always mirror to SQLite
+        await db.run('UPDATE users SET role = ? WHERE id = ?', role, userId);
+        console.info('[Auth PUT /role] Role updated', { userId, newRole: role });
+        res.json({ success: true, role });
+    } catch (err: any) {
+        console.error('[Auth PUT /role] Error:', err);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
 // GET /api/auth/me/:id
 router.get('/me/:id', requireAuth, async (req: AuthRequest, res: Response) => {
     try {

@@ -531,6 +531,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                     email: data.email, 
                     password: data.password,
                     timezone: currentTz,
+                    // Pass the role the user selected in the login UI so the
+                    // backend can update the DB record before signing the JWT.
+                    // This ensures requireRole('student') passes for users who
+                    // previously registered under a different role.
+                    selectedRole: role,
                 }),
             });
 

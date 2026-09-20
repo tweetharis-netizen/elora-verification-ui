@@ -127,7 +127,9 @@ router.post('/signup', async (req: Request, res: Response) => {
 
 // POST /api/auth/login
 router.post('/login', async (req: Request, res: Response) => {
-    const { email, password } = req.body;
+    // selectedRole: the role the user explicitly chose in the UI login picker.
+    // When present and valid, we UPDATE the DB record so the JWT reflects their intent.
+    const { email, password, selectedRole } = req.body;
 
     if (!email || !password || typeof email !== 'string') {
         return res.status(400).json({ error: 'Missing email or password' });
@@ -138,6 +140,11 @@ router.post('/login', async (req: Request, res: Response) => {
         return res.status(400).json({ error: 'Missing email or password' });
     }
 
+    // Validate selectedRole if provided
+    const VALID_ROLES = ['teacher', 'student', 'parent'] as const;
+    const cleanSelectedRole: typeof VALID_ROLES[number] | null =
+        selectedRole && VALID_ROLES.includes(selectedRole) ? selectedRole : null;
+
     try {
         const userAgent = (req.headers['user-agent'] as string) || '';
         const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0].trim() || req.ip || req.socket.remoteAddress || '';
@@ -147,8 +154,9 @@ router.post('/login', async (req: Request, res: Response) => {
         if (process.env.NODE_ENV !== 'production' && !isSupabaseConfigured()) {
             const demoUser = DEMO_USERS[cleanEmail];
             if (demoUser) {
-                const token = jwt.sign({ id: demoUser.id, role: demoUser.role, roles: demoUser.roles }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
-                return res.json({ id: demoUser.id, name: demoUser.name, email: cleanEmail, role: demoUser.role, roles: demoUser.roles, token, is_verified: demoUser.is_verified });
+                const effectiveRole = cleanSelectedRole || demoUser.role;
+                const token = jwt.sign({ id: demoUser.id, role: effectiveRole, roles: [effectiveRole] }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
+                return res.json({ id: demoUser.id, name: demoUser.name, email: cleanEmail, role: effectiveRole, roles: [effectiveRole], token, is_verified: demoUser.is_verified });
             }
         }
 
@@ -191,12 +199,13 @@ router.post('/login', async (req: Request, res: Response) => {
                 // If it's a known demo email, use that explicitly just in case we missed it earlier
                 if (DEMO_USERS[cleanEmail]) {
                     const fallbackDemo = DEMO_USERS[cleanEmail];
-                    const token = jwt.sign({ id: fallbackDemo.id, role: fallbackDemo.role, roles: fallbackDemo.roles }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
-                    return res.json({ id: fallbackDemo.id, name: fallbackDemo.name, email: cleanEmail, role: fallbackDemo.role, roles: fallbackDemo.roles, token, is_verified: fallbackDemo.is_verified });
+                    const effectiveRole = cleanSelectedRole || fallbackDemo.role;
+                    const token = jwt.sign({ id: fallbackDemo.id, role: effectiveRole, roles: [effectiveRole] }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
+                    return res.json({ id: fallbackDemo.id, name: fallbackDemo.name, email: cleanEmail, role: effectiveRole, roles: [effectiveRole], token, is_verified: fallbackDemo.is_verified });
                 }
 
                 // Otherwise, create a mock user
-                const fallbackRole = cleanEmail.includes('student') ? 'student' : (cleanEmail.includes('parent') ? 'parent' : 'teacher');
+                const fallbackRole = cleanSelectedRole || (cleanEmail.includes('student') ? 'student' : (cleanEmail.includes('parent') ? 'parent' : 'teacher'));
                 const token = jwt.sign({ id: `local_${fallbackRole}_1`, role: fallbackRole, roles: [fallbackRole] }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
                 return res.json({ id: `local_${fallbackRole}_1`, name: 'Local User', email: cleanEmail, role: fallbackRole, roles: [fallbackRole], token, is_verified: 1 });
             }
@@ -208,6 +217,37 @@ router.post('/login', async (req: Request, res: Response) => {
             return res.status(401).json({ error: 'Invalid email or password' });
         }
 
+        // ── Role reconciliation ──────────────────────────────────────────────────
+        // If the user selected a different role than what's in the DB, update the
+        // DB record NOW so the JWT and all subsequent requireRole checks agree.
+        // This is the authoritative fix for the teacher-logs-in-as-student 403 bug.
+        let effectiveRole = user.role;
+        if (cleanSelectedRole && cleanSelectedRole !== user.role) {
+            console.info('[Auth Login] User role override requested', {
+                userId: user.id,
+                currentDbRole: user.role,
+                selectedRole: cleanSelectedRole,
+            });
+            try {
+                if (isSupabaseConfigured()) {
+                    const { error: roleUpdateErr } = await supabase
+                        .from('users')
+                        .update({ role: cleanSelectedRole })
+                        .eq('id', user.id);
+                    if (roleUpdateErr) {
+                        console.warn('[Auth Login] Supabase role update failed:', roleUpdateErr);
+                    }
+                }
+                // Always mirror to SQLite to keep both stores in sync
+                await db.run('UPDATE users SET role = ? WHERE id = ?', cleanSelectedRole, user.id);
+                effectiveRole = cleanSelectedRole;
+                console.info('[Auth Login] DB role updated successfully', { userId: user.id, newRole: effectiveRole });
+            } catch (roleErr) {
+                console.warn('[Auth Login] Role update failed, proceeding with existing DB role:', roleErr);
+                // effectiveRole stays as user.role — safer than signing a mis-matched JWT
+            }
+        }
+
         // Asynchronously update device context in database with cryptographic hash (non-blocking)
         updateDeviceContext(user.id, {
             userAgent,
@@ -217,14 +257,9 @@ router.post('/login', async (req: Request, res: Response) => {
             console.warn('[Auth Login] Non-blocking device context update warning:', err);
         });
 
-        let userRoles = [user.role];
-        if (user.roles) {
-            try {
-                userRoles = typeof user.roles === 'string' ? JSON.parse(user.roles) : user.roles;
-            } catch (_) {}
-        }
-        const token = jwt.sign({ id: user.id, role: user.role, roles: userRoles }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
-        res.json({ id: user.id, name: user.name, email: user.email, role: user.role, roles: userRoles, token, is_verified: user.is_verified });
+        const userRoles = [effectiveRole];
+        const token = jwt.sign({ id: user.id, role: effectiveRole, roles: userRoles }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
+        res.json({ id: user.id, name: user.name, email: user.email, role: effectiveRole, roles: userRoles, token, is_verified: user.is_verified });
     } catch (err: any) {
         console.error('[Auth Error]', err);
         res.status(500).json({ error: 'Internal server error', details: err.message });

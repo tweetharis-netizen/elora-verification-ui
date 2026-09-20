@@ -7,6 +7,7 @@ import { sendVerificationEmail } from '../utils/emailService.js';
 import { sendWelcomeEmail, sendPasswordResetOtpEmail } from '../utils/resendService.js';
 import { generateDeviceHash, normalizeTimezone, updateDeviceContext } from '../services/deviceContext.js';
 import { db } from '../database.js';
+import { requireAuth, AuthRequest } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -325,9 +326,15 @@ router.post('/resend-verification', async (req: Request, res: Response) => {
 });
 
 // GET /api/auth/me/:id
-router.get('/me/:id', async (req: Request, res: Response) => {
+router.get('/me/:id', requireAuth, async (req: AuthRequest, res: Response) => {
     try {
         const { id } = req.params;
+        
+        // Prevent path-ID tampering: you can only fetch your own profile
+        if (req.user?.id !== id) {
+            return res.status(403).json({ error: 'Forbidden: Cannot access another user\'s profile' });
+        }
+
         let user = null;
 
         if (isSupabaseConfigured()) {

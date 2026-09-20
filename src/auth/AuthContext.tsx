@@ -204,13 +204,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const fullName = meta.full_name ?? meta.name ?? 'User';
         const avatarUrl = meta.avatar_url ?? meta.picture ?? '';
 
-        // 1. Query Supabase profiles table for the authoritative persisted role
+        // 1. Query the authoritative backend users table first
+        let backendRole: UserRole | null = null;
+        try {
+            const res = await fetch(`${API_BASE}/auth/me/${sbUser.id}`);
+            if (res.ok) {
+                const data = await res.json();
+                if (data && data.role && ['teacher', 'student', 'parent'].includes(data.role)) {
+                    backendRole = data.role as UserRole;
+                }
+            }
+        } catch (e) {
+            console.warn('[AuthContext] Failed to query backend auth/me for role:', e);
+        }
+
+        // 2. Fallback to Supabase profiles table if backend user not found (yet)
         const profileRole: UserRole | null = await fetchUserProfileRole(sbUser.id);
+        const authoritativeRole = backendRole || profileRole;
+        
         let resolvedRole: UserRole | null = null;
 
-        if (profileRole && (profileRole === 'teacher' || profileRole === 'student' || profileRole === 'parent')) {
+        if (authoritativeRole && (authoritativeRole === 'teacher' || authoritativeRole === 'student' || authoritativeRole === 'parent')) {
             // Authoritative DB role takes highest precedence: never overwritten by stale pending selection
-            resolvedRole = profileRole;
+            resolvedRole = authoritativeRole;
             localStorage.removeItem('elora_selected_role');
             sessionStorage.removeItem('pending_signup_role');
         } else {

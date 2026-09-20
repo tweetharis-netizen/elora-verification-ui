@@ -171,6 +171,17 @@ app.get('/protected', requireAuth, (req: any, res) => {
     res.json({ userId: req.user.id, role: req.user.role, roles: (req.user as any).roles });
 });
 
+// GET /api/auth/me/:id - test tampering prevention
+app.get('/api/auth/me/:id', requireAuth, async (req: any, res) => {
+    const { id } = req.params;
+    if (req.user?.id !== id) {
+        return res.status(403).json({ error: 'Forbidden: Cannot access another user\'s profile' });
+    }
+    const dbUser = sqlite.prepare('SELECT * FROM users WHERE id = ?').get(id);
+    if (!dbUser) return res.status(404).json({ error: 'User not found' });
+    res.json(dbUser);
+});
+
 // ── Start server ──────────────────────────────────────────────────────────────
 const server = http.createServer(app);
 await new Promise<void>(resolve => server.listen(PORT, resolve));
@@ -404,6 +415,27 @@ console.log('\n━━━ SCENARIO L: Student cannot delete assignments (Role Enf
         pass(`Student denied from deleting assignment → 403 Forbidden`);
     } else {
         fail(`Expected 403 for student deleting assignment, got ${r.status}`);
+    }
+}
+
+console.log('\n━━━ SCENARIO M: Path-ID Tampering (/api/auth/me/:id) ━━━');
+{
+    const studentToken = makeJwt(studentAId, 'student');
+    // Student A tries to fetch Teacher A's profile via /api/auth/me/:id
+    const r = await req('GET', `/api/auth/me/${teacherAId}`, { token: studentToken });
+    
+    if (r.status === 403) {
+        pass(`Path-ID tampering prevented: Student A cannot fetch Teacher A profile → 403 Forbidden`);
+    } else {
+        fail(`Expected 403 for path-ID tampering, got ${r.status}`);
+    }
+
+    // Student A fetches their own profile
+    const r2 = await req('GET', `/api/auth/me/${studentAId}`, { token: studentToken });
+    if (r2.status === 200 && r2.body.id === studentAId) {
+        pass(`User can fetch their own profile → 200 OK`);
+    } else {
+        fail(`Expected 200 for fetching own profile, got ${r2.status}`);
     }
 }
 

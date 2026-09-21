@@ -54,6 +54,7 @@ const DocsPage = lazy(() => import('./pages/DocsPage'));
 const ArticlesPage = lazy(() => import('./pages/ArticlesPage'));
 const ArticleDetailPage = lazy(() => import('./pages/ArticleDetailPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
+const ComingSoonPage = lazy(() => import('./pages/ComingSoonPage').then((m) => ({ default: m.ComingSoonPage })));
 const OAuthDashboard = lazy(() => import('./pages/OAuthDashboard'));
 const AuthCallback = lazy(() => import('./pages/AuthCallback'));
 
@@ -260,7 +261,7 @@ const PerspectivesSection = () => {
         'Identify where students need support without drowning in raw data.',
         'Draft clear, constructive parent updates ready for quick review.',
       ],
-      link: '/demo/teacher',
+      link: '/coming-soon',
       cta: 'Enter Teacher Demo'
     },
     {
@@ -275,7 +276,7 @@ const PerspectivesSection = () => {
         'Reinforce understanding with step-by-step guided practice.',
         'Review bite-sized summaries to consolidate what you have learned.',
       ],
-      link: '/demo/student',
+      link: '/coming-soon',
       cta: 'Enter Student Demo'
     },
     {
@@ -290,7 +291,7 @@ const PerspectivesSection = () => {
         'Turn academic concerns into actionable next steps at home.',
         'Understand classroom progress without navigating complex dashboards.',
       ],
-      link: '/demo/parent',
+      link: '/coming-soon',
       cta: 'Enter Parent Demo'
     },
   ];
@@ -1108,8 +1109,9 @@ export default function App() {
               {/* Legacy /dashboard → teacher dashboard (backward compat) */}
               <Route path="/dashboard" element={<Navigate to="/teacher/dashboard" replace />} />
 
-              {/* Specific 404 route */}
+              {/* Specific routes */}
               <Route path="/404" element={<NotFoundPage />} />
+              <Route path="/coming-soon" element={<ComingSoonPage />} />
 
               {/* Catch-all: 404 page */}
               <Route path="*" element={<NotFoundPage />} />

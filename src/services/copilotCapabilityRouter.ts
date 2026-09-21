@@ -41,6 +41,7 @@ export type CopilotCapability =
   | 'DOCUMENT_RESOURCE'
   | 'FOLLOW_UP'
   | 'EMOTIONAL_TASK_SUPPORT'
+  | 'ASSIGNMENT_GENERATION'
   | 'OTHER';
 
 export type CognitiveEmotion = 'FRUSTRATED' | 'CURIOUS' | 'DEPRESSED/SAD' | 'ANXIOUS/OVERWHELMED' | 'NEUTRAL';
@@ -128,6 +129,12 @@ export const CAPABILITY_REGISTRY: Record<CopilotCapability, CapabilityDefinition
   EMOTIONAL_TASK_SUPPORT: {
     capability: 'EMOTIONAL_TASK_SUPPORT',
     allowedRoles: ['teacher', 'student', 'parent'],
+    requiresLlm: true,
+    minContextRequirements: ['none'],
+  },
+  ASSIGNMENT_GENERATION: {
+    capability: 'ASSIGNMENT_GENERATION',
+    allowedRoles: ['teacher'],
     requiresLlm: true,
     minContextRequirements: ['none'],
   },
@@ -232,6 +239,12 @@ const ASSIGNMENT_MUTATION_PATTERNS = [
   /\b(?:add|fix|change|update)\s+(?:an?|the)?\s*(?:answer|options?|distractors?|hint|explanation)\s+(?:to|for|on|in)/i,
   /\b(?:make\s+all\s+questions?\s+(?:harder|easier)|add\s+explanations?\s+to\s+(?:all|every)\s+question)\b/i,
   /\b(?:remove|delete|drop)\s+(?:q\d+|question\s*\d+)/i,
+];
+
+const GENERATE_ASSIGNMENT_PATTERNS = [
+  /\b(create|generate|make|draft|build|design)\s+(a\s+|an\s+)?(whole\s+|brand\s+)?(new\s+)?(\d+[- ](?:question|item|mcq|point)\s+)?(assignment|quiz|exam|test|worksheet|assessment|unit)\b/i,
+  /\b(create|generate|make|draft|build)\s+(a\s+|an\s+)?(year|grade|\d+(th|st|nd|rd)?\s+grade)\s+(\d+[- ](?:question|item|mcq)\s+)?(assignment|quiz|test|assessment)\b/i,
+  /\bstart\s+(a\s+|an\s+)?(new\s+)?(\d+[- ](?:question|item|mcq)\s+)?(assignment|quiz|test)\b/i,
 ];
 
 // ── Cognitive Emotion Detector ───────────────────────────────────────────────
@@ -642,6 +655,36 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
         routingLatencyMs: Date.now() - startTime,
         decisionReason: 'Class/course context query identified',
         isDeterministic: directResponse !== null,
+      },
+    };
+  }
+
+  // Route 3.1: Assignment Generation (Teacher only)
+  const isAssignmentGeneration = role === 'teacher' && GENERATE_ASSIGNMENT_PATTERNS.some(p => p.test(cleanLower));
+  
+  if (isAssignmentGeneration) {
+    return {
+      capability: 'ASSIGNMENT_GENERATION',
+      confidence: 'high',
+      resolvedRole: role,
+      resolvedMentions,
+      targetEntityId,
+      targetEntityType,
+      targetEntityLabel,
+      targetQuestionPosition: null,
+      targetQuestionId: null,
+      emotionalState,
+      hasEmotionalDistress: false,
+      hasTaskIntent: true,
+      isMixedIntent: false,
+      minContextRequirements: ['none'],
+      requiresLlm: true,
+      diagnostics: {
+        chosenCapability: 'ASSIGNMENT_GENERATION',
+        confidence: 'high',
+        routingLatencyMs: Date.now() - startTime,
+        decisionReason: 'Teacher assignment generation intent matched',
+        isDeterministic: false,
       },
     };
   }

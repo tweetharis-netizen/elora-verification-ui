@@ -605,6 +605,16 @@ PIVOT STRATEGY (when a trigger fires):
     }
   }
 
+  if (routingResult.capability === 'ASSIGNMENT_GENERATION') {
+    systemPrompt += `\n\n<Assignment_Generation_Directive>
+You are tasked with generating a new assignment. 
+If the user's request is missing the required parameters (topic, subject, or grade level), you MUST clarify them conversationally in a natural, supportive way without generating the assignment yet.
+When you have all the necessary requirements (topic, subject, and grade level), you MUST output exactly this JSON block at the end of your response to trigger the generation service:
+<ACTION_PAYLOAD> { "action": "GENERATE_ASSIGNMENT", "topic": "[Topic]", "level": "[Grade Level]", "subject": "[Subject]" } </ACTION_PAYLOAD>
+Also briefly confirm to the user that you are generating their assignment.
+</Assignment_Generation_Directive>`;
+  }
+
   // A mode-specific directive (Gamified/Hybrid/Standard) will be injected below for
   // teacher assignment-mode requests. In that case the generic flashcard contract
   // must NOT fire — the two contracts directly contradict each other.

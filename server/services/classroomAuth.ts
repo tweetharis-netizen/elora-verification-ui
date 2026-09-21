@@ -64,23 +64,44 @@ export async function isTeacherInClass(userId: string, classId: string): Promise
 }
 
 /**
+ * Returns true if an assignment is an unassigned library template (no owner, no class).
+ * Library templates should only be accessed via the library catalog and assign-to-class flow.
+ */
+export function isLibraryTemplate(assignment: { teacher_id?: string | null; class_id?: string | null }): boolean {
+    return !assignment.teacher_id && !assignment.class_id;
+}
+
+/**
  * Determines whether a teacher has permission to view results, edit, or delete an assignment.
- * Permitted if:
- * - User is the Assignment Owner (assignment.teacher_id === userId)
- * - User is a Classroom Teacher for the assignment's class (isTeacherInClass(userId, assignment.class_id))
+ *
+ * Authorization rules:
+ * 1. Direct owner (assignment.teacher_id === userId)
+ * 2. Classroom teacher for the assignment's class (isTeacherInClass)
+ * 3. Library template (NULL teacher_id, NULL class_id) — unmanageable via this function;
+ *    these rows go through the assign-to-class seeding path exclusively.
+ *
+ * NULL teacher_id WITH a class_id: treated as a seeded library assignment owned by the class;
+ * the class teacher may manage it.
  */
 export async function canTeacherManageAssignment(
     userId: string,
-    assignment: { teacher_id?: string; class_id?: string | null }
+    assignment: { teacher_id?: string | null; class_id?: string | null }
 ): Promise<boolean> {
     if (!userId) return false;
+
+    // Library templates (NULL owner, NULL class) are not manageable via this function.
+    // They are only accessible through the library catalog endpoint.
+    if (isLibraryTemplate(assignment)) {
+        return false;
+    }
 
     // 1. Assignment owner always has management rights
     if (assignment.teacher_id && assignment.teacher_id === userId) {
         return true;
     }
 
-    // 2. If assignment belongs to a class, check if user is a teacher in that class
+    // 2. If assignment belongs to a class (even with NULL teacher_id = seeded library item),
+    //    check if the user is a teacher in that class.
     if (assignment.class_id) {
         return await isTeacherInClass(userId, assignment.class_id);
     }

@@ -33,6 +33,7 @@ export type CopilotCapability =
   | 'EXPLANATION'
   | 'TIME_DATE'
   | 'CLASS_CONTEXT'
+  | 'ASSIGN_TO_CLASS'
   | 'LEARNER_INTELLIGENCE'
   | 'ASSIGNMENT_REVIEW'
   | 'ASSIGNMENT_EDIT'
@@ -81,6 +82,12 @@ export const CAPABILITY_REGISTRY: Record<CopilotCapability, CapabilityDefinition
     allowedRoles: ['teacher', 'student', 'parent'],
     requiresLlm: false,
     minContextRequirements: ['class_list'],
+  },
+  ASSIGN_TO_CLASS: {
+    capability: 'ASSIGN_TO_CLASS',
+    allowedRoles: ['teacher'],
+    requiresLlm: true,
+    minContextRequirements: ['class_list', 'assignment_state'],
   },
   LEARNER_INTELLIGENCE: {
     capability: 'LEARNER_INTELLIGENCE',
@@ -635,6 +642,39 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
         routingLatencyMs: Date.now() - startTime,
         decisionReason: 'Class/course context query identified',
         isDeterministic: directResponse !== null,
+      },
+    };
+  }
+
+  // Route 3.5: Assign Assignment to Class (teacher only, high priority)
+  // This must be checked BEFORE the generic CLASS_CONTEXT route.
+  const isAssignToClassIntent =
+    role === 'teacher' &&
+    /\b(assign|assign this|assign it|put this in|add (this|it) to)\b.*\b(class|classroom|group)\b/i.test(cleanLower);
+
+  if (isAssignToClassIntent) {
+    return {
+      capability: 'ASSIGN_TO_CLASS',
+      confidence: 'high',
+      resolvedRole: role,
+      resolvedMentions,
+      targetEntityId,
+      targetEntityType,
+      targetEntityLabel,
+      targetQuestionPosition: null,
+      targetQuestionId: null,
+      emotionalState,
+      hasEmotionalDistress: false,
+      hasTaskIntent: true,
+      isMixedIntent: false,
+      minContextRequirements: ['class_list', 'assignment_state'],
+      requiresLlm: true,
+      diagnostics: {
+        chosenCapability: 'ASSIGN_TO_CLASS',
+        confidence: 'high',
+        routingLatencyMs: Date.now() - startTime,
+        decisionReason: 'Teacher assign-to-class intent matched — deferred to proposeAssignToClass tool',
+        isDeterministic: false,
       },
     };
   }

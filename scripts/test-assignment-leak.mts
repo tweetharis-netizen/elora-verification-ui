@@ -43,14 +43,14 @@ async function runTests() {
 
     // Create Library Template (class_id IS NULL)
     await sqliteDb.prepare(`
-      INSERT INTO assignments (id, teacher_id, title, class_id, status, source_material)
-      VALUES (?, ?, ?, NULL, 'published', 'template')
+      INSERT INTO assignments (id, teacher_id, title, class_id, status, source_material, due_date)
+      VALUES (?, ?, ?, NULL, 'published', 'template', '2027-01-01T00:00:00.000Z')
     `).run(templateId, teacherId, 'Template T');
 
     // Create Teacher Assignment for Class A
     await sqliteDb.prepare(`
-      INSERT INTO assignments (id, teacher_id, title, class_id, status, source_material)
-      VALUES (?, ?, ?, ?, 'published', ?)
+      INSERT INTO assignments (id, teacher_id, title, class_id, status, source_material, due_date)
+      VALUES (?, ?, ?, ?, 'published', ?, '2027-01-01T00:00:00.000Z')
     `).run(assignmentA, teacherId, 'Assignment A', classA, `library:${templateId}`);
 
     console.log('  -> Verifying isolation invariants');

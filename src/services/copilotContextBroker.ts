@@ -1,5 +1,4 @@
 import type { AskEloraOptions } from './askElora';
-import { getCurrentUser } from './dataService';
 
 export interface ResolvedContext {
   state: 'READY' | 'CLARIFICATION_REQUIRED' | 'INSUFFICIENT_EVIDENCE' | 'UNAUTHORIZED' | 'OUT_OF_SCOPE';
@@ -21,6 +20,8 @@ export interface ResolvedContext {
  * Enforces the hierarchy: CURRENT QUESTION > CURRENT ASSIGNMENT > CURRENT CLASS > EXPLICIT USER MESSAGE > CURRENT PAGE
  * Handles stale context invalidation and cross-class intent detection.
  * Determines if minimum clarification is required before proceeding.
+ *
+ * SECURITY: userId is resolved from authenticated contextMeta only — never from localStorage.
  */
 export function resolveCopilotContext(
   text: string,
@@ -29,9 +30,10 @@ export function resolveCopilotContext(
 ): ResolvedContext {
   const cleanInput = text.toLowerCase().trim();
   const role = options.role || 'student';
-  const currentUser = getCurrentUser();
-  const userId = currentUser?.id || (options.contextMeta as any)?.userId || 'anonymous';
-  
+  // SECURITY: Use only the userId from contextMeta (set by authenticated session on the server).
+  // Do NOT call getCurrentUser() here — that reads from localStorage and can return stale/wrong data.
+  const userId = (options.contextMeta as any)?.userId || 'anonymous';
+
   const sources: string[] = [];
   
   // 1. Resolve Active Classes

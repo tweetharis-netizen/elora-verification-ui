@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { randomUUID } from 'crypto';
 import { db } from '../db.js';
+import { db as sqliteDb } from '../database.js';
 import { DEFAULT_USE_CASE_BY_ROLE, isUseCase } from '../../src/lib/llm/config.js';
 import { llmRouter, LLMTemporarilyUnavailableError } from '../../src/lib/llm/router.js';
 import { classifySafety } from '../../src/lib/llm/safetyClassifier.js';
@@ -18,7 +19,7 @@ import { isTeacherSkillsEnabled, isWebResearchEnabled } from '../config/featureF
 import { performWebResearch } from '../tools/webResearch.js';
 import { fetch_recent_classroom_posts, fetch_lesson_materials } from '../tools/classroomRetrieval.js';
 import type { AuthRequest } from '../middleware/auth.js';
-import { buildTeacherClassContextText } from '../services/teacherClassContext.js';
+import { buildTeacherClassContextText, getAuthoritativeTeacherClasses } from '../services/teacherClassContext.js';
 import { getTeacherClassInsights, getStudentClassInsights, getParentClassInsights } from '../insights/classInsights.js';
 import { EloraTelemetry } from '../metrics/telemetry.js';
 import { COPILOT_POLICIES, CURRENT_COPILOT_VERSION } from '../../src/lib/llm/config.js';
@@ -1147,9 +1148,13 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
       };
 
     const studentToolDeclarations: any[] = [];
+    const teacherToolDeclarations: any[] = [];
     const lowerPrompt = trimmedPrompt.toLowerCase();
     const isPendingAssignmentsQuery = /\b(missing assignment|missing assignments|pending assignment|pending assignments|incomplete|due soon|what assignments|what do i have due)\b/i.test(lowerPrompt);
     const isEnrollPracticeQuery = /\b(enroll (me )?in practice|start practice on|practice (set|session) on|create practice on)\b/i.test(lowerPrompt);
+
+    // Teacher: detect "assign [assignment] to [class]" intent
+    const isAssignToClassQuery = userRole === 'teacher' && /\b(assign|assign this|assign it|put this in|add (this|it) to)\b.*\b(class|classroom|group)\b/i.test(lowerPrompt);
 
     if (userRole === 'student') {
       if (isPendingAssignmentsQuery) {
@@ -1180,7 +1185,47 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
       }
     }
 
-    const agentTools = studentToolDeclarations.length > 0 ? [{ functionDeclarations: studentToolDeclarations }] : undefined;
+    if (isAssignToClassQuery) {
+      // Fetch teacher's authoritative class list to embed in the tool description
+      // so the LLM can name the class correctly in the tool call.
+      let classListHint = '';
+      try {
+        const teacherClasses = await getAuthoritativeTeacherClasses(authUser.id);
+        if (teacherClasses.length > 0) {
+          classListHint = ` The teacher's classes are: ${teacherClasses.map(c => `"${c.name}" (id: ${c.id})`).join(', ')}.`;
+        }
+      } catch { /* non-fatal */ }
+
+      teacherToolDeclarations.push({
+        name: 'proposeAssignToClass',
+        description: `Use this tool ONLY when the teacher explicitly asks to assign an assignment or library item to one of their classes.${classListHint} Return the classId and className from the list above. If the class name is ambiguous or not in the list, set classId to null and explain in clarificationMessage.`,
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            assignmentId: {
+              type: 'STRING',
+              description: 'The ID of the assignment or library item to assign (from context). Leave empty string if not determinable from context.'
+            },
+            classId: {
+              type: 'STRING',
+              description: 'The canonical class ID from the teacher class list. Set to null if ambiguous.'
+            },
+            className: {
+              type: 'STRING',
+              description: 'The human-readable class name (for display in the confirmation card).'
+            },
+            clarificationMessage: {
+              type: 'STRING',
+              description: 'If classId is null or assignment is ambiguous, explain what information is needed from the teacher.'
+            }
+          },
+          required: ['classId', 'className']
+        }
+      });
+    }
+
+    const allToolDeclarations = [...studentToolDeclarations, ...teacherToolDeclarations];
+    const agentTools = allToolDeclarations.length > 0 ? [{ functionDeclarations: allToolDeclarations }] : undefined;
 
     let response = await llmRouter({
       role: userRole,
@@ -1253,6 +1298,44 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
             });
             
             resultData = { success: true, message: `Successfully enrolled in practice for ${topic}` };
+          } else if (fnName === 'proposeAssignToClass') {
+            // ── Teacher: Assign to Class ──────────────────────────────────────
+            // This tool handler does NOT perform the mutation directly.
+            // It validates the proposed class and emits a structured confirmation
+            // card payload. The actual POST /assign-to-class is triggered only
+            // when the teacher approves the card in the UI.
+            const proposedClassId = fnArgs.classId as string | null | undefined;
+            const proposedClassName = fnArgs.className as string | undefined;
+            const proposedAssignmentId = fnArgs.assignmentId as string | undefined;
+            const clarification = fnArgs.clarificationMessage as string | undefined;
+
+            if (!proposedClassId || !proposedClassName) {
+              // LLM couldn't resolve the class — return a clarification message
+              resultData = {
+                type: 'CLARIFICATION_REQUIRED',
+                message: clarification || 'Which class would you like to assign this to? Please specify the class name.',
+              };
+            } else {
+              // Verify the resolved classId is actually owned by this teacher (authoritative check)
+              const { isTeacherInClass: checkTeacherInClass } = await import('../services/classroomAuth.js');
+              const authorized = await checkTeacherInClass(authUser.id, proposedClassId);
+              if (!authorized) {
+                resultData = {
+                  type: 'AUTHORIZATION_FAILED',
+                  message: `You don't appear to be the teacher of the class "${proposedClassName}". Please check the class name and try again.`,
+                };
+              } else {
+                // Emit a confirmation card — not a mutation
+                resultData = {
+                  type: 'ASSIGN_TO_CLASS_PROPOSAL',
+                  assignmentId: proposedAssignmentId || null,
+                  classId: proposedClassId,
+                  className: proposedClassName,
+                  requiresConfirmation: true,
+                  message: `Ready to assign to **${proposedClassName}**. Please confirm below.`,
+                };
+              }
+            }
           } else {
             resultData = { error: `Unknown tool: ${fnName}` };
           }
@@ -1275,9 +1358,25 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
         messages: newMessages,
         userId: authUser.id,
         context: routerContext,
-        tools: userRole === 'student' ? agentTools : undefined,
+        tools: userRole === 'student' ? (studentToolDeclarations.length > 0 ? [{ functionDeclarations: studentToolDeclarations }] : undefined) : undefined,
       });
       finalOutput = response.content;
+
+      // ── Inject assign-to-class confirmation card into response metadata ──────
+      // If the LLM called proposeAssignToClass and got a ASSIGN_TO_CLASS_PROPOSAL back,
+      // we surface it as structured metadata so the UI can render a confirmation card.
+      const assignProposal = toolMessages
+        .filter(tm => tm.role === 'function' && (tm as any).name === 'proposeAssignToClass')
+        .map(tm => {
+          try { return JSON.parse(tm.content || '{}'); } catch { return {}; }
+        })
+        .find(d => d.type === 'ASSIGN_TO_CLASS_PROPOSAL');
+
+      if (assignProposal) {
+        // Attach the proposal to the response so the frontend can render a confirm card.
+        // The actual assignment mutation is only performed when the teacher clicks confirm.
+        (response as any)._assignToClassProposal = assignProposal;
+      }
     }
 
     // -------------------------------------------------------------------------
@@ -1759,6 +1858,7 @@ Return ONLY a valid JSON object with the following keys:
         reviewOutcome: response.reviewOutcome,
         reviewRemarks: response.reviewRemarks,
         skillIds: activeSkillIds,
+        assignToClassProposal: (response as any)._assignToClassProposal ?? null,
       },
     });
   } catch (error) {

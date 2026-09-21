@@ -838,9 +838,18 @@ export const uploadAssignmentAttachment = async (req: AuthRequest, res: Response
 export const publishAssignment = async (req: AuthRequest, res: Response) => {
   const teacherId = req.user!.id;
   const { id } = req.params;
+  const { class_id } = req.body;
 
   if (isDemoContext(req)) {
     return res.status(403).json({ error: 'Cannot publish demo assignments' });
+  }
+
+  if (class_id) {
+    const { isTeacherInClass } = await import('../services/classroomAuth.js');
+    const isAuthorized = await isTeacherInClass(teacherId, class_id);
+    if (!isAuthorized) {
+      return res.status(403).json({ error: 'Forbidden: You are not authorized to manage this class' });
+    }
   }
 
   const assignment = await sqliteDb.prepare(
@@ -851,21 +860,29 @@ export const publishAssignment = async (req: AuthRequest, res: Response) => {
     return res.status(404).json({ error: 'Assignment not found' });
   }
 
-  if (assignment.status === 'published') {
+  if (assignment.status === 'published' && (!class_id || class_id === assignment.class_id)) {
     return res.json({ message: 'Already published' });
   }
+
+  const targetClassId = class_id || assignment.class_id;
 
   const requestId = (req as any).requestId;
   try {
     await executeTransaction(() => {
-      sqliteDb.prepare(
-        `UPDATE assignments SET status = 'published' WHERE id = ?`
-      ).run(id);
+      if (class_id) {
+        sqliteDb.prepare(
+          `UPDATE assignments SET status = 'published', class_id = ? WHERE id = ?`
+        ).run(class_id, id);
+      } else {
+        sqliteDb.prepare(
+          `UPDATE assignments SET status = 'published' WHERE id = ?`
+        ).run(id);
+      }
 
       // Auto-create attempts for enrolled students not yet having one
       const enrolled = sqliteDb.prepare(
         `SELECT student_id FROM enrollments WHERE class_id = ? AND status = 'active'`
-      ).all(assignment.class_id) as { student_id: string }[];
+      ).all(targetClassId) as { student_id: string }[];
 
       const insertAttempt = sqliteDb.prepare(`
         INSERT INTO assignment_attempts

@@ -19,28 +19,34 @@ router.post('/:id/submit', requireAuth, requireRole('student'), submitAssignment
 router.get('/analytics', requireAuth, requireRole('teacher'), getTeacherDashboardAnalytics);
 
 // GET / - Fetch all assignments (optionally filtered by ?classId=)
+// SECURITY: requireAuth is mandatory — no unauthenticated fallback.
 router.get('/', requireAuth, async (req: AuthRequest, res) => {
     try {
-        const { classId, role, studentId, userId } = req.query as { classId?: string; role?: string; studentId?: string; userId?: string };
-        const userRole = req.user?.role || role;
-        const effectiveUserId = req.user?.id || userId || studentId || 'student_1';
+        // ── 0. Resolve identity from authenticated session ONLY ─────────────────
+        // NEVER trust query params (userId, studentId) as identity — they are informational only.
+        const authenticatedUserId = req.user!.id;
+        const userRole = req.user!.role;
 
+        const { classId } = req.query as { classId?: string };
+
+        // ── 1. Student path: return only assignments the student is enrolled in ─
         if (userRole === 'student') {
             let query = `
-                SELECT a.*, c.name as class_name, t.name as teacher_name, 
+                SELECT a.*, c.name as class_name, t.name as teacher_name,
                        s.status as student_submission_status,
                        aa.id as attempt_id,
                        COALESCE(aa.status, s.status, 'not_started') as attempt_status,
                        COALESCE(aa.score, s.score) as score
                 FROM assignments a
-                JOIN enrollments e ON a.class_id = e.class_id AND e.student_id = ? AND e.status = 'active'
+                JOIN enrollments e ON a.class_id = e.class_id
+                    AND e.student_id = ? AND e.status = 'active'
                 LEFT JOIN classes c ON a.class_id = c.id
                 LEFT JOIN users t ON a.teacher_id = t.id
                 LEFT JOIN submissions s ON a.id = s.assignment_id AND s.student_id = ?
                 LEFT JOIN assignment_attempts aa ON a.id = aa.assignment_id AND aa.student_id = ?
                 WHERE a.status = 'published'
             `;
-            const dbParams: any[] = [effectiveUserId, effectiveUserId, effectiveUserId];
+            const dbParams: any[] = [authenticatedUserId, authenticatedUserId, authenticatedUserId];
 
             if (classId) {
                 query += ` AND a.class_id = ?`;
@@ -50,10 +56,10 @@ router.get('/', requireAuth, async (req: AuthRequest, res) => {
             query += ` ORDER BY a.created_at DESC`;
 
             const rawStream = await db.all(query, ...dbParams);
-            console.log('[GET /api/assignments student]', { userRole, effectiveUserId, classId, count: (rawStream || []).length });
+            console.log('[GET /api/assignments student]', { userRole, userId: authenticatedUserId, classId, count: (rawStream || []).length });
 
             const stream = (rawStream || []).map((row: any) => {
-                let parsedQuestions = [];
+                let parsedQuestions: any[] = [];
                 try {
                     if (row.questions) {
                         parsedQuestions = typeof row.questions === 'string' ? JSON.parse(row.questions) : (row.questions || []);
@@ -67,7 +73,7 @@ router.get('/', requireAuth, async (req: AuthRequest, res) => {
                     if (row.rubric && typeof row.rubric === 'string' && (row.rubric.startsWith('{') || row.rubric.startsWith('['))) {
                         parsedRubric = JSON.parse(row.rubric);
                     }
-                } catch (e) {
+                } catch {
                     // preserve string
                 }
 
@@ -76,35 +82,50 @@ router.get('/', requireAuth, async (req: AuthRequest, res) => {
                     questions: parsedQuestions,
                     rubric: parsedRubric,
                     revision: Number(row.revision ?? 1),
-                    updatedAt: row.updated_at || row.created_at || new Date().toISOString()
+                    updatedAt: row.updated_at || row.created_at || new Date().toISOString(),
                 };
             });
 
             return res.status(200).json({ success: true, data: stream });
         }
 
-        const effectiveTeacherId = (req as any).user?.id || (req.headers['x-user-id'] as string) || userId;
-        let rows;
+        // ── 2. Teacher / Admin path ─────────────────────────────────────────────
+        // SECURITY: only return assignments that belong to this teacher.
+        //   - teacher_id = authenticatedUserId  (directly owned)
+        //   - OR class_id is in the teacher's own classes (co-teacher scenario)
+        // We do NOT include `OR teacher_id IS NULL` because NULL-owner rows are library
+        // templates — they are only visible through the library catalog endpoint, not here.
+        // We do NOT fall back to returning all rows.
+        let rows: any[];
+
         if (classId) {
-            // When filtering by classId, all teachers in that class can see all assignments in the class
-            rows = await db.all(`SELECT * FROM assignments WHERE class_id = ? ORDER BY created_at DESC`, classId);
+            // Scoped query: teacher must be in the class to filter by classId.
+            const teacherIsInClass = await isTeacherInClass(authenticatedUserId, classId);
+            if (!teacherIsInClass) {
+                console.warn('[GET /api/assignments] classId filter rejected — teacher not in class', { userId: authenticatedUserId, classId });
+                return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'You are not authorized to view assignments for this class.' });
+            }
+            rows = await db.all(
+                `SELECT * FROM assignments WHERE class_id = ? ORDER BY created_at DESC`,
+                classId
+            );
         } else {
-            rows = (userRole === 'teacher' && effectiveTeacherId)
-                ? await db.all(`
-                    SELECT * FROM assignments 
-                    WHERE (teacher_id = ? OR teacher_id IS NULL)
-                       OR class_id IN (
-                           SELECT id FROM classes WHERE teacher_id = ?
-                           UNION
-                           SELECT e.class_id FROM enrollments e JOIN users u ON e.student_id = u.id WHERE u.role = 'teacher' AND e.student_id = ? AND e.status = 'active'
-                       )
-                    ORDER BY created_at DESC
-                `, effectiveTeacherId, effectiveTeacherId, effectiveTeacherId)
-                : await db.all(`SELECT * FROM assignments ORDER BY created_at DESC`);
+            rows = await db.all(`
+                SELECT * FROM assignments
+                WHERE teacher_id = ?
+                   OR class_id IN (
+                       SELECT id FROM classes WHERE teacher_id = ?
+                       UNION
+                       SELECT e.class_id FROM enrollments e
+                           JOIN users u ON e.student_id = u.id
+                           WHERE u.role = 'teacher' AND e.student_id = ? AND e.status = 'active'
+                   )
+                ORDER BY created_at DESC
+            `, authenticatedUserId, authenticatedUserId, authenticatedUserId);
         }
 
         const assignments = rows.map(row => {
-            let parsedQuestions = [];
+            let parsedQuestions: any[] = [];
             try {
                 if (row.questions) {
                     parsedQuestions = typeof row.questions === 'string' ? JSON.parse(row.questions) : (row.questions || []);
@@ -117,9 +138,10 @@ router.get('/', requireAuth, async (req: AuthRequest, res) => {
                 questions: parsedQuestions,
                 revision: Number(row.revision ?? 1),
                 status: (row.status === 'published' || row.status === 'draft') ? row.status : 'draft',
-                updatedAt: row.updated_at || row.created_at || new Date().toISOString()
+                updatedAt: row.updated_at || row.created_at || new Date().toISOString(),
             };
         });
+        console.log('[GET /api/assignments teacher]', { userId: authenticatedUserId, classId, count: assignments.length });
         res.status(200).json({ success: true, data: assignments });
     } catch (error: any) {
         console.error('[DB] Error fetching assignments:', error);
@@ -200,35 +222,62 @@ router.get('/:id/results', requireAuth, async (req: AuthRequest, res) => {
 });
 
 // GET /:id - Fetch a single assignment by ID
-router.get('/:id', async (req, res) => {
+// SECURITY: requireAuth mandatory. All reads require a valid session.
+// Authorization:
+//   - Draft: only the owner teacher can read it.
+//   - Published: owner teacher, co-teachers of the assignment's class, or enrolled students.
+router.get('/:id', requireAuth, async (req: AuthRequest, res) => {
     try {
         const { id } = req.params;
+        const authenticatedUserId = req.user!.id;
+        const authenticatedUserRole = req.user!.role;
+
         const assignment = await db.get(
-            `SELECT a.*, c.name as class_name 
-             FROM assignments a 
-             LEFT JOIN classes c ON a.class_id = c.id 
+            `SELECT a.*, c.name as class_name
+             FROM assignments a
+             LEFT JOIN classes c ON a.class_id = c.id
              WHERE a.id = ?`,
             id
         );
-        
+
         if (!assignment) {
             return res.status(404).json({ success: false, error: 'Assignment not found' });
         }
 
-        // Check ownership if user header/token is present and assignment is a draft
-        const headerUserId = (req as any).user?.id || (req.headers['x-user-id'] as string | undefined);
-        if (assignment.status === 'draft' && headerUserId) {
-            const canManage = await canTeacherManageAssignment(headerUserId, assignment);
-            if (!canManage) {
+        // ── Authorization: who can read this assignment? ────────────────────────
+        const isOwner = assignment.teacher_id && assignment.teacher_id === authenticatedUserId;
+        const isCoTeacherInClass = assignment.class_id
+            ? await isTeacherInClass(authenticatedUserId, assignment.class_id)
+            : false;
+        const isEnrolledStudent = authenticatedUserRole === 'student' && assignment.class_id
+            ? !!(await db.get(
+                `SELECT 1 FROM enrollments WHERE class_id = ? AND student_id = ? AND status = 'active'`,
+                assignment.class_id, authenticatedUserId
+              ))
+            : false;
+
+        if (assignment.status === 'draft') {
+            // Draft: only the owner teacher can read.
+            if (!isOwner && !isCoTeacherInClass) {
                 return res.status(403).json({
                     success: false,
                     error: 'FORBIDDEN',
-                    message: "Forbidden: You do not have permission to view another teacher's draft assignment."
+                    message: "Forbidden: You do not have permission to view another teacher's draft assignment.",
+                });
+            }
+        } else {
+            // Published: owner teacher, co-teachers, or enrolled students.
+            const canRead = isOwner || isCoTeacherInClass || isEnrolledStudent;
+            if (!canRead) {
+                return res.status(403).json({
+                    success: false,
+                    error: 'FORBIDDEN',
+                    message: 'Forbidden: You do not have permission to access this assignment.',
                 });
             }
         }
-        
-        let parsedQuestions = [];
+
+        let parsedQuestions: any[] = [];
         try {
             if (assignment.questions) {
                 parsedQuestions = typeof assignment.questions === 'string' ? JSON.parse(assignment.questions) : (assignment.questions || []);
@@ -236,15 +285,15 @@ router.get('/:id', async (req, res) => {
         } catch (e) {
             console.error('Failed to parse questions for assignment', assignment.id, e);
         }
-        
+
         const result = {
             ...assignment,
             className: assignment.class_name || 'General Class',
             questions: parsedQuestions,
             revision: Number(assignment.revision ?? 1),
-            updatedAt: assignment.updated_at || assignment.created_at || new Date().toISOString()
+            updatedAt: assignment.updated_at || assignment.created_at || new Date().toISOString(),
         };
-        
+
         res.status(200).json({ success: true, ...result, data: result });
     } catch (error: any) {
         console.error('[DB] Error fetching assignment by ID:', error);

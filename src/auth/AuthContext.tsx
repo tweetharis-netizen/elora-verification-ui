@@ -747,7 +747,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             sessionStorage.removeItem('elora_selected_role');
         }
 
-        // 3. Clear memory slots
+        // 3. Clear backend caches for this user
+        if (previousUserId !== 'none') {
+            try {
+                const token = typeof localStorage !== 'undefined' ? (localStorage.getItem('token') || localStorage.getItem('auth_token')) : null;
+                if (token) {
+                    await fetch(`${API_BASE}/auth/logout`, {
+                        method: 'POST',
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    }).catch(() => {});
+                }
+            } catch (_) {}
+        }
+
+        // 4. Clear memory slots
         setCurrentUser(null);
         setSupabaseUser(null);
         setIsGuest(false);
@@ -760,6 +773,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             console.info('[AuthDebug] event: post-logout-session', { hasSession: Boolean(postSess?.session) });
         } catch (_) {
             console.info('[AuthDebug] event: post-logout-session', { hasSession: false });
+        }
+
+        // 5. Force a full page reload to clear all in-memory React state, 
+        // preventing cross-account data leaks.
+        if (typeof window !== 'undefined') {
+            window.location.href = '/';
         }
     };
 

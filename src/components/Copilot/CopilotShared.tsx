@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, memo } from 'react';
+import { AssignToClassConfirmationCard } from './AssignToClassConfirmationCard';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -1469,6 +1470,16 @@ export const CopilotMessageBubble = memo(({
                         </div>
                     ) : null;
                 })()}
+
+                {/* Assign to Class Confirmation Card */}
+                {message.role === 'assistant' && message.metadata && (message.metadata as any).assignToClassProposal && (
+                    <div className="mt-4 w-full md:max-w-3xl">
+                        <AssignToClassConfirmationCard 
+                            proposal={(message.metadata as any).assignToClassProposal} 
+                            themeColor={themeColor} 
+                        />
+                    </div>
+                )}
 
                 {/* Follow-up suggestion chips – server-parsed */}
                 {message.role === 'assistant' && message.suggestions && message.suggestions.length > 0 && onSuggestionClick && (

@@ -107,7 +107,9 @@ router.post('/signup', async (req: Request, res: Response) => {
             }
         }
 
-        await sendVerificationEmail(cleanEmail, verification_token);
+        await sendVerificationEmail(cleanEmail, verification_token).catch((err) => {
+            console.warn('[Auth Signup] Verification email failed:', err.message);
+        });
 
         // Fire welcome email non-blocking – do not let a Resend failure abort signup
         sendWelcomeEmail(cleanEmail, name).catch((err) => {
@@ -664,6 +666,19 @@ router.post('/reset-password', async (req: Request, res: Response) => {
         res.json({ success: true, message: 'Password updated successfully.' });
     } catch (err: any) {
         console.error('[Auth ResetPwd] Error:', err);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+// ─── POST /api/auth/logout ──────────────────────────────────────────────────
+// Invalidates user-scoped caches for account hygiene on sign out.
+router.post('/logout', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+        const { cacheService } = await import('../services/cacheService.js');
+        cacheService.invalidatePattern(`copilot-context-${req.user!.id}`);
+        res.json({ success: true, message: 'Logged out successfully' });
+    } catch (err: any) {
+        console.error('[Auth Logout] Error:', err);
         res.status(500).json({ error: 'Internal server error' });
     }
 });

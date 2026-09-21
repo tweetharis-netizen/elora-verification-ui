@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
     Compass,
     TrendingUp,
-    ShieldCheck,
     Sparkles,
     Award,
     Zap,
@@ -11,9 +10,7 @@ import {
     Calculator,
     BookOpen,
     Flame,
-    CheckCircle2,
-    Layers,
-    ArrowUpRight
+    Layers
 } from 'lucide-react';
 import {
     Radar,
@@ -132,10 +129,6 @@ export const SelfReferentialMasteryCard: React.FC<SelfReferentialMasteryCardProp
                             <h3 className="text-base font-bold tracking-tight" style={{ color: themeObj.textPrimary }}>
                                 Your Growth Path
                             </h3>
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                                <ShieldCheck className="w-3 h-3" />
-                                Anxiety-Free Zone
-                            </span>
                         </div>
                         <p className="text-[12px] font-medium mt-0.5" style={{ color: themeObj.textMuted }}>
                             Personal Mastery Baseline • Comparing Current vs. Previous Self-Baseline
@@ -362,17 +355,7 @@ export const SelfReferentialMasteryCard: React.FC<SelfReferentialMasteryCardProp
                 )}
             </AnimatePresence>
 
-            {/* FOOTER ANXIETY-FREE PROMISE */}
-            <div className="mt-6 pt-4 border-t flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px]" style={{ borderColor: themeObj.cardBorder, color: themeObj.textMuted }}>
-                <div className="flex items-center gap-2 text-slate-500 font-medium">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                    <span>Your data is confidential. Self-referential baselines empower mastery without stress.</span>
-                </div>
-                <div className="flex items-center gap-1 text-[11px] font-semibold text-[#68507B]">
-                    <span>Personal Best Mode</span>
-                    <ArrowUpRight className="w-3 h-3" />
-                </div>
-            </div>
+
         </section>
     );
 };

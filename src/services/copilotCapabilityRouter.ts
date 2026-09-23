@@ -819,6 +819,9 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
     }
 
     if (!evalResult.isReady) {
+      // Only treat class resolution failures as clarificationRequired=true (blocking).
+      // Type/difficulty prompts are in-conversation turns (clarificationRequired=false).
+      const isClassClarification = evalResult.state.pendingField === 'class';
       const promptText = evalResult.prompt || 'What class should this be for?';
       const suggestionsText = evalResult.chips && evalResult.chips.length > 0
         ? `\n\nSuggestions:\n${evalResult.chips.map(c => `- ${c}`).join('\n')}`
@@ -839,9 +842,9 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
         hasEmotionalDistress: false,
         hasTaskIntent: true,
         isMixedIntent: false,
-        clarificationRequired: true,
-        clarificationPrompt: evalResult.prompt,
-        clarificationChips: evalResult.chips,
+        clarificationRequired: isClassClarification,
+        clarificationPrompt: isClassClarification ? evalResult.prompt : undefined,
+        clarificationChips: isClassClarification ? evalResult.chips : undefined,
         minContextRequirements: ['none'],
         requiresLlm: false,
         deterministicResponse,

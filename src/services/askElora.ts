@@ -367,22 +367,32 @@ export async function askElora(
   // 1b. Smart Capability Router (Deterministic pre-flight & capability resolution)
   const timeContext = options?.contextMeta?.timeContext || getAuthoritativeTimeContext();
 
-  let authorizedClasses = options?.contextMeta?.allClasses;
-  if ((!authorizedClasses || authorizedClasses.length === 0) && !options?.contextMeta?.isDemo) {
-    try {
-      if (role === 'teacher') {
-        const fetched = await getTeacherClasses();
-        if (Array.isArray(fetched) && fetched.length > 0) {
-          authorizedClasses = fetched;
+  let authorizedClasses: any[] | undefined = options?.contextMeta?.allClasses;
+  // Track whether class data comes from a successful source (contextMeta or fetch).
+  // If neither is available, leave as undefined so downstream resolvers return 'loading'
+  // rather than 'no_classes' — preventing false 'unknown class' errors on transient failures.
+  let classFetchAttempted = false;
+  if (!options?.contextMeta?.isDemo) {
+    if (!authorizedClasses || authorizedClasses.length === 0) {
+      classFetchAttempted = true;
+      try {
+        if (role === 'teacher') {
+          const fetched = await getTeacherClasses();
+          // Only accept a successful non-empty result. An empty array from the server is
+          // treated as confirmed empty (teacher has genuinely no classes).
+          if (Array.isArray(fetched)) {
+            authorizedClasses = fetched;
+          }
+        } else if (role === 'student') {
+          const fetched = await getStudentClasses();
+          if (Array.isArray(fetched)) {
+            authorizedClasses = fetched;
+          }
         }
-      } else if (role === 'student') {
-        const fetched = await getStudentClasses();
-        if (Array.isArray(fetched) && fetched.length > 0) {
-          authorizedClasses = fetched;
-        }
+      } catch (_) {
+        // Backend request error / offline — leave authorizedClasses as undefined
+        // so resolvers return 'loading' instead of 'no_classes'.
       }
-    } catch (_) {
-      // Backend request error / offline
     }
   }
 
@@ -430,7 +440,11 @@ export async function askElora(
 
   // Fast deterministic response (0 LLM call, e.g. time/date, trivial greetings/acks, class list)
   if (routingResult.deterministicResponse && !isArtifactTask) {
-    const reply = routingResult.deterministicResponse;
+    // Strip any ACTION_PAYLOAD blocks before returning to chat — internal protocol
+    // data must never reach rendered content.
+    let reply = routingResult.deterministicResponse
+      .replace(/<ACTION_PAYLOAD>\s*[\s\S]*?\s*<\/ACTION_PAYLOAD>/g, '')
+      .trim();
     if (onChunk) onChunk(reply);
     if (options?.onChunk) options.onChunk(reply);
     if (onComplete) onComplete(reply);

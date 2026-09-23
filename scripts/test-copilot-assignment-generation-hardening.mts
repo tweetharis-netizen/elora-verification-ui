@@ -150,14 +150,26 @@ async function runTests() {
   // ── PART 2: EXPLICIT VS IMPLICIT CLASS TARGETING ─────────────────────────
   console.log('\n--- PART 2: CLASS TARGET RESOLUTION ---');
 
-  await test('11. Unspecified class produces draft with targetEntityId = null (no invented class)', async () => {
+  await test('11. Unspecified class requests clarification when multiple authorized classes exist', async () => {
     const res = await routeCapability({
       message: 'Create a 5-question math assignment.',
       role: 'teacher',
       authorizedClasses: sampleTeacherClasses,
     });
     assert.strictEqual(res.capability, 'ASSIGNMENT_GENERATION');
-    assert.strictEqual(res.targetEntityId, null);
+    assert.strictEqual(res.clarificationRequired, true);
+    assert(res.clarificationPrompt?.includes('What class should this be for?'));
+    assert.strictEqual(res.clarificationChips?.length, 2);
+  });
+
+  await test('11b. Unspecified class auto-selects if there is exactly ONE authorized class', async () => {
+    const res = await routeCapability({
+      message: 'Create a 5-question math assignment.',
+      role: 'teacher',
+      authorizedClasses: [sampleTeacherClasses[0]],
+    });
+    assert.strictEqual(res.capability, 'ASSIGNMENT_GENERATION');
+    assert.strictEqual(res.targetEntityId, 'cls-eng-1');
     assert.strictEqual(res.clarificationRequired, false);
   });
 

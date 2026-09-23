@@ -10,7 +10,7 @@
  * 4. Preserves accumulated state across conversation turns.
  */
 
-import { resolveCanonicalClass, AuthorizedClass } from './canonicalClassResolver';
+import { resolveCanonicalClass, extractClassToken, AuthorizedClass } from './canonicalClassResolver';
 
 export interface AssignmentRequirementsState {
   topic?: string | null;
@@ -169,10 +169,22 @@ function capitalizeFirst(str: string): string {
 export function processAssignmentRequirements(options: {
   userInput: string;
   previousRequirements?: AssignmentRequirementsState | null;
+  /**
+   * Server-authoritative class list.
+   * Pass undefined/null when classes are still loading — the resolver will return 'loading'
+   * and we will defer rather than falsely treating it as 'no classes'.
+   * Pass [] only when the server has confirmed the teacher has zero classes.
+   */
   authorizedClasses?: AuthorizedClass[] | null;
   activeClassId?: string | null;
 }): RequirementsEvaluationResult {
-  const { userInput, authorizedClasses = [], activeClassId } = options;
+  const { userInput, authorizedClasses, activeClassId } = options;
+  // We deliberately keep authorizedClasses as-is (may be undefined/null) so that
+  // resolveCanonicalClass can distinguish 'loading' from 'no_classes'.
+  const confirmedClasses: AuthorizedClass[] = Array.isArray(authorizedClasses) ? authorizedClasses : [];
+  // Use undefined (not []) when unloaded so resolver returns 'loading'
+  const classesForResolver: AuthorizedClass[] | undefined =
+    Array.isArray(authorizedClasses) ? authorizedClasses : undefined;
   const prev: AssignmentRequirementsState = options.previousRequirements || {};
   const current: AssignmentRequirementsState = { ...prev };
 
@@ -225,12 +237,17 @@ export function processAssignmentRequirements(options: {
   }
 
   // 7. Class Resolution
-  const hasExplicitClassQuery = /\b(?:for\s+(?:my\s+)?([a-zA-Z0-9\s\-]+?)\s+(?:class|classroom|period|grade)|class\b)/i.test(userInput) || prev.pendingField === 'class';
-  
+  // Detect explicit class reference in the user's message.
+  const hasExplicitClassQuery = /\b(?:for\s+(?:my\s+)?(?:[a-zA-Z0-9\s\-]+?)\s+(?:class|classroom|period|grade)|class\b)/i.test(userInput) || prev.pendingField === 'class';
+
+  // Extract the focused class-name token from the full sentence so we don't
+  // pass the entire paragraph to the resolver's fuzzy match logic.
+  const classToken = hasExplicitClassQuery ? extractClassToken(userInput) : '';
+
   if (current.classId !== 'unassigned_draft') {
     const classRes = resolveCanonicalClass({
-      rawClassRef: userInput,
-      authorizedClasses,
+      rawClassRef: classToken || undefined,
+      authorizedClasses: classesForResolver,
       activeClassId: activeClassId ?? undefined,
     });
 
@@ -243,6 +260,15 @@ export function processAssignmentRequirements(options: {
       if (!current.level && (classRes.classObj.grade || classRes.classObj.level)) {
         current.level = classRes.classObj.grade || classRes.classObj.level;
       }
+    } else if (classRes.status === 'loading') {
+      // Class data is still loading — do not produce 'unknown class'; defer by
+      // returning a transient clarification that will resolve once data is ready.
+      // Do not set pendingField=class yet so we don't permanently wait.
+      return {
+        state: current,
+        isReady: false,
+        prompt: 'Just a moment while I look up your classes…',
+      };
     } else if (classRes.status === 'ambiguous' && hasExplicitClassQuery) {
       current.pendingField = 'class';
       return {
@@ -253,17 +279,20 @@ export function processAssignmentRequirements(options: {
       };
     } else if (classRes.status === 'not_found' && hasExplicitClassQuery) {
       current.pendingField = 'class';
-      const cleanQ = classRes.query.replace(/\b(?:create|make|generate)\s+(?:an?\s+)?(?:assignment|quiz)?\s+(?:for\s+)?(?:my\s+)?/i, '').replace(/\s+(?:class|classroom)\b/i, '').trim();
+      const cleanQ = classRes.query
+        .replace(/\b(?:create|make|generate)\s+(?:an?\s+)?(?:assignment|quiz)?\s+(?:for\s+)?(?:my\s+)?/i, '')
+        .replace(/\s+(?:class|classroom)\b/i, '')
+        .trim();
       return {
         state: current,
         isReady: false,
         prompt: `I couldn't find a class matching "${cleanQ}" in your authorized classes. Would you like to create an unassigned draft?`,
-        chips: ['Create as unassigned draft', ...((authorizedClasses || []).slice(0, 3).map((c) => c.name))],
+        chips: ['Create as unassigned draft', ...confirmedClasses.slice(0, 3).map((c) => c.name)],
       };
     } else if (!current.classId && activeClassId) {
-      // Bind authoritative active class if not explicitly chosen
+      // Bind authoritative active class if user did not explicitly choose one.
       const activeRes = resolveCanonicalClass({
-        authorizedClasses,
+        authorizedClasses: classesForResolver,
         activeClassId,
       });
       if (activeRes.status === 'resolved') {
@@ -281,8 +310,23 @@ export function processAssignmentRequirements(options: {
 
   // 8. Order of Clarification
   // Check 1: Class
+  // We only block on class when:
+  //  (a) classes are still loading (transient — defer),
+  //  (b) teacher genuinely has zero classes (ask them to create one),
+  //  (c) user mentioned a class explicitly but it couldn't be resolved (handled above in section 7).
+  // We do NOT block when:
+  //  - user never mentioned a class + has multiple classes → proceed as unassigned draft (classId stays null),
+  //  - user never mentioned a class + has exactly one class → auto-select it.
   if (!current.classId) {
-    if (authorizedClasses && authorizedClasses.length === 0) {
+    if (classesForResolver === undefined) {
+      // Classes are still loading — defer, do not ask for class yet.
+      return {
+        state: current,
+        isReady: false,
+        prompt: 'Just a moment while I look up your classes…',
+      };
+    }
+    if (confirmedClasses.length === 0) {
       current.pendingField = null;
       return {
         state: current,
@@ -291,14 +335,23 @@ export function processAssignmentRequirements(options: {
         chips: ['Create a class'],
       };
     }
-
-    current.pendingField = 'class';
-    return {
-      state: current,
-      isReady: false,
-      prompt: 'What class should this be for?',
-      chips: (authorizedClasses || []).map((c) => c.name),
-    };
+    if (confirmedClasses.length === 1 && !hasExplicitClassQuery) {
+      // Auto-select the only class when user didn't mention one.
+      const only = confirmedClasses[0];
+      current.classId = only.id;
+      current.className = only.name;
+      if (!current.subject && only.subject) current.subject = only.subject;
+      if (!current.level && (only.grade || only.level)) current.level = only.grade || only.level;
+    } else if (confirmedClasses.length > 1 && !hasExplicitClassQuery) {
+      // Multi-class teacher who didn't mention a class → ask for clarification.
+      current.pendingField = 'class';
+      return {
+        state: current,
+        isReady: false,
+        prompt: 'What class should this be for?',
+        chips: confirmedClasses.map((c) => c.name),
+      };
+    }
   }
 
   // Check 2: Question Type

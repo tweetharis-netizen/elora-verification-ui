@@ -416,21 +416,25 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
     const normalizedTasks = Array.isArray(tasks) ? tasks : [];
     const normalizedTaskObjectives = Array.isArray(taskObjectives) ? taskObjectives : [];
     const normalizedAttachments = Array.isArray(attachments) ? attachments : [];
-    const classIdToSave = class_id || classId || targetClassId || req.body?.classroomId || req.body?.class_id || req.body?.classId || null;
-    if (!classIdToSave || typeof classIdToSave !== 'string' || classIdToSave.trim().length === 0) {
-      return res.status(400).json({ error: 'class_id is required for classroom assignments.' });
-    }
-    const resolvedClassId = classIdToSave.trim();
+    const isExplicitPublish = publish === true || reqStatus === 'published';
+    const finalStatus = isExplicitPublish ? 'published' : 'draft';
 
-    const { isTeacherInClass } = await import('../services/classroomAuth.js');
-    const isAuthorized = await isTeacherInClass(finalTeacherId, resolvedClassId);
-    if (!isAuthorized) {
-      return res.status(403).json({ error: 'Forbidden: You are not authorized to create assignments in this class.' });
+    const classIdToSave = class_id || classId || targetClassId || req.body?.classroomId || req.body?.class_id || req.body?.classId || null;
+    let resolvedClassId: string | null = null;
+
+    if (classIdToSave && typeof classIdToSave === 'string' && classIdToSave.trim().length > 0) {
+      resolvedClassId = classIdToSave.trim();
+      const { isTeacherInClass } = await import('../services/classroomAuth.js');
+      const isAuthorized = await isTeacherInClass(finalTeacherId, resolvedClassId);
+      if (!isAuthorized) {
+        return res.status(403).json({ error: 'Forbidden: You are not authorized to create assignments in this class.' });
+      }
+    } else if (isExplicitPublish) {
+      return res.status(400).json({ error: 'class_id is required for published assignments.' });
     }
     const resolvedSubject = subject || subjectName;
     const finalTitle = title || 'Untitled Assignment';
     const finalDueDate = dueDate || new Date(Date.now() + 86400000).toISOString();
-    const finalStatus = reqStatus || 'draft';
     const finalRewardXp = reward_xp ?? rewardXp ?? (reward && typeof reward.xp === 'number' ? reward.xp : 100);
     const finalRewardBadge = reward_badge ?? rewardBadge ?? (reward && typeof reward.badge === 'string' ? reward.badge : 'Scholar');
     const finalAssignmentMode = assignmentMode || assignment_mode || 'standard';

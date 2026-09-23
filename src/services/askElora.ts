@@ -607,11 +607,16 @@ PIVOT STRATEGY (when a trigger fires):
 
   if (routingResult.capability === 'ASSIGNMENT_GENERATION') {
     systemPrompt += `\n\n<Assignment_Generation_Directive>
-You are tasked with generating a new assignment. 
-If the user's request is missing the required parameters (topic, subject, or grade level), you MUST clarify them conversationally in a natural, supportive way without generating the assignment yet.
-When you have all the necessary requirements (topic, subject, and grade level), you MUST output exactly this JSON block at the end of your response to trigger the generation service:
-<ACTION_PAYLOAD> { "action": "GENERATE_ASSIGNMENT", "topic": "[Topic]", "level": "[Grade Level]", "subject": "[Subject]" } </ACTION_PAYLOAD>
-Also briefly confirm to the user that you are generating their assignment.
+You are tasked with generating a new assignment draft for a teacher.
+CLARIFICATION RULES:
+1. Examine the user's message and history for already-specified parameters (topic, subject, grade level, question count, assignment type, class).
+2. DO NOT ask questions for information that is already present. For example, if the teacher requested "a 10-question hybrid Sec 1 English persuasive-writing assignment", all parameters (count: 10, type: hybrid, level: Sec 1, subject: English, topic: persuasive writing) are already known.
+3. If critical information is genuinely missing (e.g., no topic is specified in "Create an English assignment"), ask ONLY for what is missing in ONE concise, supportive question. Do NOT ask five questions one by one.
+4. DO NOT invent critical educational parameters or unauthorized classes. If no class is specified, draft an unassigned assignment.
+
+ACTION PAYLOAD:
+Once the parameters are known, output a brief confirmation to the teacher, and append this JSON block at the very end of your response:
+<ACTION_PAYLOAD> { "action": "GENERATE_ASSIGNMENT", "topic": "[Topic]", "level": "[Grade Level]", "subject": "[Subject]", "type": "[standard|hybrid|gamified|open_ended]", "questionCount": [Number], "classId": [Class ID or null] } </ACTION_PAYLOAD>
 </Assignment_Generation_Directive>`;
   }
 

@@ -318,24 +318,27 @@ router.post('/', requireAuth, async (req: AuthRequest, res) => {
             return res.status(401).json({ success: false, error: 'Authentication required. Invalid teacher ID.' });
         }
 
-        const classIdToSave = class_id || classId || targetClassId || classroomId || null;
-        if (!classIdToSave || typeof classIdToSave !== 'string' || classIdToSave.trim().length === 0) {
-            return res.status(400).json({ success: false, error: 'class_id is required for classroom assignments.' });
-        }
-        const finalClassId = classIdToSave.trim();
+        const isExplicitPublish = req.body.publish === true || req.body.status === 'published' || status === 'published';
+        const finalStatus = isExplicitPublish ? 'published' : 'draft';
 
-        const { isTeacherInClass } = await import('../services/classroomAuth.js');
-        const isAuthorized = await isTeacherInClass(finalTeacherId, finalClassId);
-        if (!isAuthorized) {
-            return res.status(403).json({ success: false, error: 'Forbidden: You are not authorized to create assignments in this class.' });
+        const classIdToSave = class_id || classId || targetClassId || classroomId || null;
+        let finalClassId: string | null = null;
+
+        if (classIdToSave && typeof classIdToSave === 'string' && classIdToSave.trim().length > 0) {
+            finalClassId = classIdToSave.trim();
+            const { isTeacherInClass } = await import('../services/classroomAuth.js');
+            const isAuthorized = await isTeacherInClass(finalTeacherId, finalClassId);
+            if (!isAuthorized) {
+                return res.status(403).json({ success: false, error: 'Forbidden: You are not authorized to create assignments in this class.' });
+            }
+        } else if (isExplicitPublish) {
+            return res.status(400).json({ success: false, error: 'class_id is required for published assignments.' });
         }
 
         const finalTitle = title || 'Untitled Assignment';
         const finalDueDate = dueDate || new Date(Date.now() + 86400000).toISOString();
         const finalMode = assignment_mode || assignmentMode || 'standard';
         const finalArtifact = artifact_html || artifactHtml || null;
-        const isExplicitPublish = req.body.publish === true || req.body.status === 'published' || status === 'published';
-        const finalStatus = isExplicitPublish ? 'published' : 'draft';
         
         const finalRewardXp = reward_xp ?? rewardXp ?? (reward && typeof reward.xp === 'number' ? reward.xp : 100);
         const finalRewardBadge = reward_badge ?? rewardBadge ?? (reward && typeof reward.badge === 'string' ? reward.badge : 'Scholar');
@@ -1185,20 +1188,27 @@ router.post('/:id/assign-to-class', requireAuth, requireRole('teacher'), async (
         }
 
         // ── 6. Check if assignment already exists in DB ────────────────────────
-        let existing = await db.get(
-            `SELECT id, teacher_id, class_id, status, revision FROM assignments WHERE id = ?`,
-            dbAssignmentId
-        );
+        let existing: any = null;
 
-        if (!existing) {
-            // Backward compatibility check for pre-scoped ID
-            const legacyId = `lib-${libraryItemId}-${safeTeacherSuffix}`;
-            const legacy = await db.get(
+        if (sourceAssignment && !libraryItemId.startsWith('lib-')) {
+            // Direct assignment (e.g., generated or created draft): update in-place without creating a duplicate
+            existing = sourceAssignment;
+        } else {
+            existing = await db.get(
                 `SELECT id, teacher_id, class_id, status, revision FROM assignments WHERE id = ?`,
-                legacyId
+                dbAssignmentId
             );
-            if (legacy && legacy.class_id === finalClassId) {
-                existing = legacy;
+
+            if (!existing) {
+                // Backward compatibility check for pre-scoped ID
+                const legacyId = `lib-${libraryItemId}-${safeTeacherSuffix}`;
+                const legacy = await db.get(
+                    `SELECT id, teacher_id, class_id, status, revision FROM assignments WHERE id = ?`,
+                    legacyId
+                );
+                if (legacy && legacy.class_id === finalClassId) {
+                    existing = legacy;
+                }
             }
         }
 

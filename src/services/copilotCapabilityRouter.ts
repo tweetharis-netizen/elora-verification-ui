@@ -234,7 +234,7 @@ const ASSIGNMENT_REVIEW_PATTERNS = [
 
 const ASSIGNMENT_MUTATION_PATTERNS = [
   /\b(?:make|turn|convert|change|rewrite|simplify|rephrase)\s+(?:q\d+|question\s*\d+|the\s+last\s+(?:two|\d+)\s+questions?|this|it)\s+(?:easier|harder|more challenging|multiple choice|open ended)/i,
-  /\b(?:add|insert)\s+(?:a|two|\d+|some)?\s*(?:new\s+)?questions?\s+(?:about|on|covering|for)/i,
+  /\b(?:add|insert)\s+(?:a|two|\d+|some)?\s*(?:new\s+)?questions?\b/i,
   /\b(?:change|update|edit|rewrite)\s+(?:the\s+)?(?:instructions?|title|description|rubric|objective)/i,
   /\b(?:add|fix|change|update)\s+(?:an?|the)?\s*(?:answer|options?|distractors?|hint|explanation)\s+(?:to|for|on|in)/i,
   /\b(?:make\s+all\s+questions?\s+(?:harder|easier)|add\s+explanations?\s+to\s+(?:all|every)\s+question)\b/i,
@@ -242,9 +242,8 @@ const ASSIGNMENT_MUTATION_PATTERNS = [
 ];
 
 const GENERATE_ASSIGNMENT_PATTERNS = [
-  /\b(create|generate|make|draft|build|design)\s+(a\s+|an\s+)?(whole\s+|brand\s+)?(new\s+)?(\d+[- ](?:question|item|mcq|point)\s+)?(assignment|quiz|exam|test|worksheet|assessment|unit)\b/i,
-  /\b(create|generate|make|draft|build)\s+(a\s+|an\s+)?(year|grade|\d+(th|st|nd|rd)?\s+grade)\s+(\d+[- ](?:question|item|mcq)\s+)?(assignment|quiz|test|assessment)\b/i,
-  /\bstart\s+(a\s+|an\s+)?(new\s+)?(\d+[- ](?:question|item|mcq)\s+)?(assignment|quiz|test)\b/i,
+  /\b(?:create|generate|make(?:\s+me)?|draft|build|design|set\s+up)\s+(?:a\s+|an\s+)?(?:whole\s+|brand\s+)?(?:new\s+)?(?:[a-z0-9\-]+\s+)*(?:assignment|quiz|exam|test|worksheet|assessment|unit)\b/i,
+  /\b(?:start|begin)\s+(?:a\s+|an\s+)?(?:new\s+)?(?:[a-z0-9\-]+\s+)*(?:assignment|quiz|test|assessment)\b/i,
 ];
 
 // ── Cognitive Emotion Detector ───────────────────────────────────────────────
@@ -659,38 +658,7 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
     };
   }
 
-  // Route 3.1: Assignment Generation (Teacher only)
-  const isAssignmentGeneration = role === 'teacher' && GENERATE_ASSIGNMENT_PATTERNS.some(p => p.test(cleanLower));
-  
-  if (isAssignmentGeneration) {
-    return {
-      capability: 'ASSIGNMENT_GENERATION',
-      confidence: 'high',
-      resolvedRole: role,
-      resolvedMentions,
-      targetEntityId,
-      targetEntityType,
-      targetEntityLabel,
-      targetQuestionPosition: null,
-      targetQuestionId: null,
-      emotionalState,
-      hasEmotionalDistress: false,
-      hasTaskIntent: true,
-      isMixedIntent: false,
-      minContextRequirements: ['none'],
-      requiresLlm: true,
-      diagnostics: {
-        chosenCapability: 'ASSIGNMENT_GENERATION',
-        confidence: 'high',
-        routingLatencyMs: Date.now() - startTime,
-        decisionReason: 'Teacher assignment generation intent matched',
-        isDeterministic: false,
-      },
-    };
-  }
-
-  // Route 3.5: Assign Assignment to Class (teacher only, high priority)
-  // This must be checked BEFORE the generic CLASS_CONTEXT route.
+  // Route 3.1: Assign Assignment to Class (teacher only, high priority)
   const isAssignToClassIntent =
     role === 'teacher' &&
     /\b(assign|assign this|assign it|put this in|add (this|it) to)\b.*\b(class|classroom|group)\b/i.test(cleanLower);
@@ -718,6 +686,169 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
         routingLatencyMs: Date.now() - startTime,
         decisionReason: 'Teacher assign-to-class intent matched — deferred to proposeAssignToClass tool',
         isDeterministic: false,
+      },
+    };
+  }
+
+  // Route 3.2: Explicit Assignment Review Queries
+  if (ASSIGNMENT_REVIEW_PATTERNS.some(p => p.test(cleanLower))) {
+    return {
+      capability: 'ASSIGNMENT_REVIEW',
+      confidence: 'high',
+      resolvedRole: role,
+      resolvedMentions,
+      targetQuestionPosition: effectiveQPos,
+      targetQuestionId: effectiveQId,
+      emotionalState,
+      hasEmotionalDistress,
+      hasTaskIntent: true,
+      isMixedIntent: false,
+      minContextRequirements: ['assignment_review'],
+      requiresLlm: true,
+      diagnostics: {
+        chosenCapability: 'ASSIGNMENT_REVIEW',
+        confidence: 'high',
+        routingLatencyMs: Date.now() - startTime,
+        decisionReason: 'Assignment review query matched',
+        isDeterministic: false,
+      },
+    };
+  }
+
+  // Route 3.3: Pedagogical / Conceptual / Definition queries about assignments
+  if (/^what\s+is\s+(?:an?\s+)?(?:assignment|quiz|rubric|assessment)\??$/i.test(cleanLower)) {
+    return {
+      capability: 'QUESTION',
+      confidence: 'high',
+      resolvedRole: role,
+      resolvedMentions,
+      emotionalState,
+      hasEmotionalDistress: false,
+      hasTaskIntent: false,
+      isMixedIntent: false,
+      minContextRequirements: ['none'],
+      requiresLlm: true,
+      diagnostics: {
+        chosenCapability: 'QUESTION',
+        confidence: 'high',
+        routingLatencyMs: Date.now() - startTime,
+        decisionReason: 'Pedagogical definition query about assignment concept',
+        isDeterministic: false,
+      },
+    };
+  }
+
+  if (/^how\s+(?:should|can|do)\s+i\s+(?:structure|design|organize|format|plan)\s+(?:an?\s+)?(?:assignment|quiz|assessment)\??$/i.test(cleanLower)) {
+    return {
+      capability: 'EXPLANATION',
+      confidence: 'high',
+      resolvedRole: role,
+      resolvedMentions,
+      emotionalState,
+      hasEmotionalDistress: false,
+      hasTaskIntent: true,
+      isMixedIntent: false,
+      minContextRequirements: ['none'],
+      requiresLlm: true,
+      diagnostics: {
+        chosenCapability: 'EXPLANATION',
+        confidence: 'high',
+        routingLatencyMs: Date.now() - startTime,
+        decisionReason: 'Pedagogical structuring explanation query',
+        isDeterministic: false,
+      },
+    };
+  }
+
+  if (/^can\s+you\s+help\s+me\s+(?:with\s+)?(?:my\s+|this\s+)?assignment\??$/i.test(cleanLower)) {
+    return {
+      capability: 'CHAT',
+      confidence: 'high',
+      resolvedRole: role,
+      resolvedMentions,
+      emotionalState,
+      hasEmotionalDistress: false,
+      hasTaskIntent: false,
+      isMixedIntent: false,
+      minContextRequirements: ['none'],
+      requiresLlm: true,
+      diagnostics: {
+        chosenCapability: 'CHAT',
+        confidence: 'high',
+        routingLatencyMs: Date.now() - startTime,
+        decisionReason: 'General conversational request for assistance',
+        isDeterministic: false,
+      },
+    };
+  }
+
+  // Route 3.4: Assignment Generation (Teacher only) with class target resolution
+  const isAssignmentGeneration = role === 'teacher' && GENERATE_ASSIGNMENT_PATTERNS.some(p => p.test(cleanLower));
+  
+  if (isAssignmentGeneration) {
+    let resolvedGenClassId: string | null = null;
+    let resolvedGenClassLabel: string | null = null;
+    let classClarificationRequired = false;
+    let classClarificationPrompt: string | undefined = undefined;
+    let classClarificationChips: string[] | undefined = undefined;
+
+    // Check explicit mentions or in-text class targets
+    if (targetEntityType === 'class' && targetEntityId) {
+      resolvedGenClassId = targetEntityId;
+      resolvedGenClassLabel = targetEntityLabel || null;
+    } else {
+      const forClassMatch = cleanText.match(/\bfor\s+(?:my\s+)?([a-zA-Z0-9\s\-]+?)\s+(?:class|classroom|period|grade)\b/i);
+      if (forClassMatch) {
+        const queryTerm = forClassMatch[1].trim().toLowerCase();
+        const authorized = input.authorizedClasses || [];
+        const matchingClasses = authorized.filter(c =>
+          c.name.toLowerCase().includes(queryTerm) ||
+          (c.subject && c.subject.toLowerCase().includes(queryTerm)) ||
+          queryTerm.includes(c.name.toLowerCase())
+        );
+
+        if (matchingClasses.length === 1) {
+          resolvedGenClassId = matchingClasses[0].id;
+          resolvedGenClassLabel = matchingClasses[0].name;
+        } else if (matchingClasses.length > 1) {
+          classClarificationRequired = true;
+          classClarificationPrompt = `You teach multiple ${forClassMatch[1].trim()} classes. Which class would you like to create this for?`;
+          classClarificationChips = matchingClasses.map(c => c.name);
+        } else {
+          classClarificationRequired = true;
+          classClarificationPrompt = `I couldn't find a class matching "${forClassMatch[1].trim()}" in your authorized classes. Would you like to create an unassigned draft?`;
+          classClarificationChips = ['Create as unassigned draft', ...(authorized.slice(0, 3).map(c => c.name))];
+        }
+      }
+    }
+
+    return {
+      capability: 'ASSIGNMENT_GENERATION',
+      confidence: 'high',
+      resolvedRole: role,
+      resolvedMentions,
+      targetEntityId: resolvedGenClassId,
+      targetEntityType: resolvedGenClassId ? 'class' : null,
+      targetEntityLabel: resolvedGenClassLabel,
+      targetQuestionPosition: null,
+      targetQuestionId: null,
+      emotionalState,
+      hasEmotionalDistress: false,
+      hasTaskIntent: true,
+      isMixedIntent: false,
+      clarificationRequired: classClarificationRequired,
+      clarificationPrompt: classClarificationPrompt,
+      clarificationChips: classClarificationChips,
+      minContextRequirements: ['none'],
+      requiresLlm: !classClarificationRequired,
+      diagnostics: {
+        chosenCapability: 'ASSIGNMENT_GENERATION',
+        confidence: 'high',
+        routingLatencyMs: Date.now() - startTime,
+        decisionReason: classClarificationRequired
+          ? 'Teacher assignment generation requires class clarification'
+          : 'Teacher assignment generation intent matched',
+        isDeterministic: classClarificationRequired,
       },
     };
   }

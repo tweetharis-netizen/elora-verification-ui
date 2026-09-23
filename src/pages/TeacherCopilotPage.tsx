@@ -241,6 +241,19 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const [serviceNotice, setServiceNotice] = useState<string | null>(null);
     const [insights, setInsights] = useState<any[]>(isDemo ? demoInsights : []);
     const [teacherStats, setTeacherStats] = useState<any[]>([]);
+    const [lastGeneratedAssignment, setLastGeneratedAssignment] = useState<any | null>(null);
+
+    useEffect(() => {
+        const handleGenerated = (e: Event) => {
+            const detail = (e as CustomEvent).detail;
+            if (detail && detail.id) {
+                setLastGeneratedAssignment(detail);
+            }
+        };
+        window.addEventListener('elora-assignment-generated', handleGenerated);
+        return () => window.removeEventListener('elora-assignment-generated', handleGenerated);
+    }, []);
+
     const artifactState = useArtifactState();
     const { activeArtifact, setActiveArtifact, isBuilding, setIsBuilding, activeVersionId } = artifactState;
 
@@ -849,9 +862,9 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     selectedSubject: selectedClassId ? null : 'all-classes',
                     allClasses: classList,
                     displayName: resolveDisplayName(currentUser, 'teacher') ?? undefined,
-                    mentionedAssignment: taggedAssignment ?? navState?.mentionedAssignment ?? null,
+                    mentionedAssignment: lastGeneratedAssignment ?? navState?.mentionedAssignment ?? null,
                     referenceMentions: referenceMentions ?? [],
-                } : { isDemo, allClasses: classList, mentionedAssignment: taggedAssignment ?? navState?.mentionedAssignment ?? null, referenceMentions: referenceMentions ?? [] },
+                } : { isDemo, allClasses: classList, mentionedAssignment: lastGeneratedAssignment ?? navState?.mentionedAssignment ?? null, referenceMentions: referenceMentions ?? [] },
                 isFirstMessage,
                 recentUserPrompts,
                 lastSelectedClassId: selectedClassId,
@@ -901,7 +914,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 },
                 onAssignmentGenerated: (assignment: any) => {
                     if (assignment && assignment.id) {
-                        navigate(isDemo ? '/teacher/demo/assignments' : '/teacher/assignments');
+                        setLastGeneratedAssignment(assignment);
                     }
                 }
             });

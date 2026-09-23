@@ -1486,8 +1486,18 @@ export const CopilotMessageBubble = memo(({
                 {message.role === 'assistant' && message.metadata && (message.metadata as any).action === 'GENERATE_ASSIGNMENT' && (
                     <div className="mt-4 w-full md:max-w-3xl">
                         <AssignmentGenerationCard 
-                            metadata={message.metadata as any} 
+                            metadata={{
+                                ...(message.metadata as any),
+                                generationId: (message.metadata as any).generationId || `gen_${message.id}`
+                            }} 
                             themeColor={themeColor} 
+                            onAssignmentPersisted={(assignment) => {
+                                if (message.metadata) {
+                                    (message.metadata as any).persistedAssignmentId = assignment.id;
+                                    (message.metadata as any).persistedTitle = assignment.title;
+                                    (message.metadata as any).persistedQuestions = assignment.questions;
+                                }
+                            }}
                         />
                     </div>
                 )}

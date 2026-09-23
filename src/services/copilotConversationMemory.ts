@@ -37,6 +37,8 @@ export interface CopilotConversationMemory {
   lastReviewFindings?: ReviewFinding[];
   activeGoal?: string | null;
   activeEntityId?: string | null;
+  lastGeneratedAssignmentId?: string | null;
+  lastGeneratedAssignmentTitle?: string | null;
 }
 
 /**
@@ -54,6 +56,26 @@ export function createInitialConversationMemory(): CopilotConversationMemory {
     lastReviewFindings: [],
     activeGoal: null,
     activeEntityId: null,
+    lastGeneratedAssignmentId: null,
+    lastGeneratedAssignmentTitle: null,
+  };
+}
+
+/**
+ * Pure function: records a newly generated assignment into memory.
+ */
+export function updateMemoryOnAssignmentGenerated(
+  memory: CopilotConversationMemory,
+  assignmentId: string,
+  assignmentTitle: string
+): CopilotConversationMemory {
+  return {
+    ...memory,
+    lastGeneratedAssignmentId: assignmentId,
+    lastGeneratedAssignmentTitle: assignmentTitle,
+    activeEntityId: assignmentId,
+    lastAppliedSummary: `Generated assignment: ${assignmentTitle}`,
+    recentResponseModes: ['ACTION', ...(memory.recentResponseModes || []).slice(0, 4)],
   };
 }
 

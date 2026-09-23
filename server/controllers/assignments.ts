@@ -425,7 +425,28 @@ export const createAssignment = async (req: AuthRequest, res: Response) => {
     if (classIdToSave && typeof classIdToSave === 'string' && classIdToSave.trim().length > 0) {
       resolvedClassId = classIdToSave.trim();
       const { isTeacherInClass } = await import('../services/classroomAuth.js');
-      const isAuthorized = await isTeacherInClass(finalTeacherId, resolvedClassId);
+      let isAuthorized = await isTeacherInClass(finalTeacherId, resolvedClassId);
+      
+      // Authoritative fallback: if raw string is not a valid class ID, check if authenticated teacher owns a unique class matching name
+      if (!isAuthorized) {
+        try {
+          const ownedClasses: any[] = isDemoContext(req)
+            ? (db.classes || []).filter((c: any) => c.teacher_id === finalTeacherId || c.teacherId === finalTeacherId)
+            : (sqliteDb.prepare ? (sqliteDb.prepare(`SELECT id, name FROM classes WHERE teacher_id = ?`).all(finalTeacherId) as any[]) : []);
+          
+          if (Array.isArray(ownedClasses) && ownedClasses.length > 0) {
+            const query = resolvedClassId.trim().toLowerCase();
+            const matches = ownedClasses.filter((c: any) => c.name && c.name.trim().toLowerCase() === query);
+            if (matches.length === 1) {
+              resolvedClassId = matches[0].id;
+              isAuthorized = true;
+            }
+          }
+        } catch (_) {
+          // Keep isAuthorized false
+        }
+      }
+
       if (!isAuthorized) {
         return res.status(403).json({ error: 'Forbidden: You are not authorized to create assignments in this class.' });
       }

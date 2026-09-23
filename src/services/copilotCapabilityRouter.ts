@@ -24,6 +24,7 @@ import { getAuthoritativeTimeContext, formatRelativeDueDate, AuthoritativeTimeCo
 import { resolveDisplayName } from '../utils/userGreeting';
 import type { AssignmentCopilotContext } from './copilotAssignmentTypes';
 import type { CopilotConversationMemory } from './copilotConversationMemory';
+import { processAssignmentRequirements } from './copilotAssignmentRequirements.js';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -160,6 +161,7 @@ export interface CapabilityRoutingInput {
   authorizedChildren?: Array<{ id: string; name: string }>;
   timeContext?: AuthoritativeTimeContext;
   assignmentDueDate?: string | null;
+  activeClassId?: string | null;
   user?: any;
   userDisplayName?: string | null;
 }
@@ -782,73 +784,103 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
     };
   }
 
-  // Route 3.4: Assignment Generation (Teacher only) with class target resolution
-  const isAssignmentGeneration = role === 'teacher' && GENERATE_ASSIGNMENT_PATTERNS.some(p => p.test(cleanLower));
-  
+  // Route 3.4: Assignment Generation (Teacher only) with natural requirements gathering and canonical resolution
+  const hasActiveGenRequirements = role === 'teacher' &&
+    !!input.conversationMemory?.assignmentRequirements &&
+    !input.conversationMemory.assignmentRequirements.isReady;
+
+  const isExplicitGenerationIntent = role === 'teacher' && GENERATE_ASSIGNMENT_PATTERNS.some(p => p.test(cleanLower));
+  const isBreakout = /^(?:what is|how do|explain|who is|cancel|stop|reset)\b/i.test(cleanLower);
+
+  if (isBreakout && input.conversationMemory?.assignmentRequirements) {
+    input.conversationMemory.assignmentRequirements = null;
+  }
+
+  const isAssignmentGeneration = !isBreakout && (isExplicitGenerationIntent || hasActiveGenRequirements);
+
   if (isAssignmentGeneration) {
-    let resolvedGenClassId: string | null = null;
-    let resolvedGenClassLabel: string | null = null;
-    let classClarificationRequired = false;
-    let classClarificationPrompt: string | undefined = undefined;
-    let classClarificationChips: string[] | undefined = undefined;
+    const activeClassId = input.activeClassId || 
+      (targetEntityType === 'class' ? targetEntityId : null) || 
+      null;
 
-    // Check explicit mentions or in-text class targets
-    if (targetEntityType === 'class' && targetEntityId) {
-      resolvedGenClassId = targetEntityId;
-      resolvedGenClassLabel = targetEntityLabel || null;
-    } else {
-      const forClassMatch = cleanText.match(/\bfor\s+(?:my\s+)?([a-zA-Z0-9\s\-]+?)\s+(?:class|classroom|period|grade)\b/i);
-      if (forClassMatch) {
-        const queryTerm = forClassMatch[1].trim().toLowerCase();
-        const authorized = input.authorizedClasses || [];
-        const matchingClasses = authorized.filter(c =>
-          c.name.toLowerCase().includes(queryTerm) ||
-          (c.subject && c.subject.toLowerCase().includes(queryTerm)) ||
-          queryTerm.includes(c.name.toLowerCase())
-        );
+    const evalResult = processAssignmentRequirements({
+      userInput: cleanText,
+      previousRequirements: input.conversationMemory?.assignmentRequirements,
+      authorizedClasses: input.authorizedClasses as any,
+      activeClassId,
+    });
 
-        if (matchingClasses.length === 1) {
-          resolvedGenClassId = matchingClasses[0].id;
-          resolvedGenClassLabel = matchingClasses[0].name;
-        } else if (matchingClasses.length > 1) {
-          classClarificationRequired = true;
-          classClarificationPrompt = `You teach multiple ${forClassMatch[1].trim()} classes. Which class would you like to create this for?`;
-          classClarificationChips = matchingClasses.map(c => c.name);
-        } else {
-          classClarificationRequired = true;
-          classClarificationPrompt = `I couldn't find a class matching "${forClassMatch[1].trim()}" in your authorized classes. Would you like to create an unassigned draft?`;
-          classClarificationChips = ['Create as unassigned draft', ...(authorized.slice(0, 3).map(c => c.name))];
-        }
+    if (input.conversationMemory) {
+      input.conversationMemory.assignmentRequirements = evalResult.state;
+      input.conversationMemory.activeGoal = 'ASSIGNMENT_GENERATION';
+      if (evalResult.state.classId) {
+        input.conversationMemory.activeEntityId = evalResult.state.classId;
       }
     }
+
+    if (!evalResult.isReady) {
+      const promptText = evalResult.prompt || 'What class should this be for?';
+      const suggestionsText = evalResult.chips && evalResult.chips.length > 0
+        ? `\n\nSuggestions:\n${evalResult.chips.map(c => `- ${c}`).join('\n')}`
+        : '';
+      const deterministicResponse = `${promptText}${suggestionsText}`;
+
+      return {
+        capability: 'ASSIGNMENT_GENERATION',
+        confidence: 'high',
+        resolvedRole: role,
+        resolvedMentions,
+        targetEntityId: evalResult.state.classId || null,
+        targetEntityType: evalResult.state.classId ? 'class' : null,
+        targetEntityLabel: evalResult.state.className || null,
+        targetQuestionPosition: null,
+        targetQuestionId: null,
+        emotionalState,
+        hasEmotionalDistress: false,
+        hasTaskIntent: true,
+        isMixedIntent: false,
+        clarificationRequired: true,
+        clarificationPrompt: evalResult.prompt,
+        clarificationChips: evalResult.chips,
+        minContextRequirements: ['none'],
+        requiresLlm: false,
+        deterministicResponse,
+        diagnostics: {
+          chosenCapability: 'ASSIGNMENT_GENERATION',
+          confidence: 'high',
+          routingLatencyMs: Date.now() - startTime,
+          decisionReason: `Teacher assignment generation clarifying: ${evalResult.state.pendingField || 'missing parameter'}`,
+          isDeterministic: true,
+        },
+      };
+    }
+
+    const deterministicResponse = `${evalResult.prompt}\n\n<ACTION_PAYLOAD> ${JSON.stringify(evalResult.actionPayload)} </ACTION_PAYLOAD>`;
 
     return {
       capability: 'ASSIGNMENT_GENERATION',
       confidence: 'high',
       resolvedRole: role,
       resolvedMentions,
-      targetEntityId: resolvedGenClassId,
-      targetEntityType: resolvedGenClassId ? 'class' : null,
-      targetEntityLabel: resolvedGenClassLabel,
+      targetEntityId: evalResult.state.classId || null,
+      targetEntityType: evalResult.state.classId ? 'class' : null,
+      targetEntityLabel: evalResult.state.className || null,
       targetQuestionPosition: null,
       targetQuestionId: null,
       emotionalState,
       hasEmotionalDistress: false,
       hasTaskIntent: true,
       isMixedIntent: false,
-      clarificationRequired: classClarificationRequired,
-      clarificationPrompt: classClarificationPrompt,
-      clarificationChips: classClarificationChips,
+      clarificationRequired: false,
       minContextRequirements: ['none'],
-      requiresLlm: !classClarificationRequired,
+      requiresLlm: false,
+      deterministicResponse,
       diagnostics: {
         chosenCapability: 'ASSIGNMENT_GENERATION',
         confidence: 'high',
         routingLatencyMs: Date.now() - startTime,
-        decisionReason: classClarificationRequired
-          ? 'Teacher assignment generation requires class clarification'
-          : 'Teacher assignment generation intent matched',
-        isDeterministic: classClarificationRequired,
+        decisionReason: 'Teacher assignment generation requirements complete and ready',
+        isDeterministic: true,
       },
     };
   }

@@ -34,6 +34,9 @@ export interface AssignmentGenerationMetadata {
     type?: 'standard' | 'hybrid' | 'gamified' | 'open_ended' | 'objective' | 'interactive' | string;
     questionCount?: number;
     classId?: string | null;
+    className?: string | null;
+    difficulty?: string | null;
+    duration?: number | null;
     generationId?: string;
     persistedAssignmentId?: string | null;
     persistedTitle?: string;
@@ -260,7 +263,11 @@ export const AssignmentGenerationCard: React.FC<AssignmentGenerationCardProps> =
                 toast('Generation cancelled.');
             } else {
                 setState('error');
-                setErrorMsg(err?.message || 'Failed to generate assignment.');
+                let displayError = err?.message || 'Failed to generate assignment.';
+                if (displayError.includes('not authorized to create assignments in this class') || displayError.includes('Forbidden')) {
+                    displayError = "I couldn't assign this to that class because it isn't one of your authorized classes.";
+                }
+                setErrorMsg(displayError);
                 toast.error('Generation failed');
             }
         } finally {
@@ -283,7 +290,13 @@ export const AssignmentGenerationCard: React.FC<AssignmentGenerationCardProps> =
         }
     };
 
-    const displayType = metadata.type ? metadata.type.replace(/_/g, ' ') : 'Standard';
+    const rawType = (metadata.type || 'standard').toLowerCase();
+    const displayType = rawType === 'objective' ? 'Multiple Choice'
+        : rawType === 'standard' ? 'Multiple Choice'
+        : rawType === 'open_ended' ? 'Open Ended'
+        : rawType === 'interactive' || rawType === 'gamified' ? 'Interactive'
+        : rawType === 'hybrid' ? 'Hybrid'
+        : metadata.type ? metadata.type.replace(/_/g, ' ') : 'Standard';
 
     return (
         <div 
@@ -343,18 +356,26 @@ export const AssignmentGenerationCard: React.FC<AssignmentGenerationCardProps> =
                     </span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3 bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-lg border border-slate-100 dark:border-slate-800 text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-lg border border-slate-100 dark:border-slate-800 text-xs">
                     <div>
-                        <span className="text-slate-400 block font-medium">Subject</span>
-                        <span className="text-slate-700 dark:text-slate-200 font-semibold">{metadata.subject || 'General'}</span>
-                    </div>
-                    <div>
-                        <span className="text-slate-400 block font-medium">Level</span>
-                        <span className="text-slate-700 dark:text-slate-200 font-semibold">{metadata.level || 'Standard'}</span>
+                        <span className="text-slate-400 block font-medium">Class</span>
+                        <span className="text-slate-700 dark:text-slate-200 font-semibold truncate block">
+                            {metadata.className || (metadata.classId ? 'Target Class' : 'Unassigned Draft')}
+                        </span>
                     </div>
                     <div>
                         <span className="text-slate-400 block font-medium">Type</span>
                         <span className="text-slate-700 dark:text-slate-200 font-semibold capitalize">{displayType}</span>
+                    </div>
+                    <div>
+                        <span className="text-slate-400 block font-medium">Difficulty</span>
+                        <span className="text-slate-700 dark:text-slate-200 font-semibold capitalize">{metadata.difficulty || 'Medium'}</span>
+                    </div>
+                    <div>
+                        <span className="text-slate-400 block font-medium">Questions</span>
+                        <span className="text-slate-700 dark:text-slate-200 font-semibold">
+                            {state === 'success' && generatedQuestions.length > 0 ? generatedQuestions.length : (metadata.questionCount || 10)}
+                        </span>
                     </div>
                 </div>
 
@@ -418,17 +439,12 @@ export const AssignmentGenerationCard: React.FC<AssignmentGenerationCardProps> =
                     </div>
                 )}
 
-                {/* Success View: Question count & Canonical ID */}
+                {/* Success View: Question count */}
                 {state === 'success' && (
                     <div className="flex items-center justify-between py-1 text-xs text-slate-600 dark:text-slate-400">
                         <div className="flex items-center gap-1.5 font-medium">
                             <BookOpen className="w-4 h-4 text-teal-600" />
                             <span>{generatedQuestions.length} Questions Drafted</span>
-                            {assignmentId && (
-                                <span className="text-[10px] text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded font-mono">
-                                    ID: {assignmentId.substring(0, 12)}...
-                                </span>
-                            )}
                         </div>
                         {generatedQuestions.length > 0 && (
                             <button

@@ -16,6 +16,7 @@
 
 import type { AssignmentEditHistoryEntry } from './copilotAssignmentTypes';
 import type { ReviewFinding, StructuredReviewResult } from './copilotAssignmentReviewEngine';
+import type { AssignmentRequirementsState } from './copilotAssignmentRequirements';
 
 export type ResponseMode =
   | 'ACTION'
@@ -39,6 +40,7 @@ export interface CopilotConversationMemory {
   activeEntityId?: string | null;
   lastGeneratedAssignmentId?: string | null;
   lastGeneratedAssignmentTitle?: string | null;
+  assignmentRequirements?: AssignmentRequirementsState | null;
 }
 
 /**
@@ -58,6 +60,20 @@ export function createInitialConversationMemory(): CopilotConversationMemory {
     activeEntityId: null,
     lastGeneratedAssignmentId: null,
     lastGeneratedAssignmentTitle: null,
+    assignmentRequirements: null,
+  };
+}
+
+/**
+ * Pure function: records updated assignment requirements in memory.
+ */
+export function updateMemoryOnRequirementsChange(
+  memory: CopilotConversationMemory,
+  requirements: AssignmentRequirementsState | null
+): CopilotConversationMemory {
+  return {
+    ...memory,
+    assignmentRequirements: requirements,
   };
 }
 

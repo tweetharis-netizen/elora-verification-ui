@@ -320,6 +320,18 @@ export type CopilotLayoutShellProps = {
  * 
  * Skips suggestions if the user's last message signals completion.
  */
+export const ACTION_PAYLOAD_REGEX = /<ACTION_PAYLOAD>[\s\S]*?(?:<\/ACTION_PAYLOAD>|$)/gi;
+export const ACTION_PAYLOAD_CAPTURE_REGEX = /<ACTION_PAYLOAD>([\s\S]*?)(?:<\/ACTION_PAYLOAD>|$)/i;
+
+/**
+ * Strips internal <ACTION_PAYLOAD> XML blocks (complete or incomplete/streaming)
+ * from user-facing text.
+ */
+export const stripActionPayload = (text?: string | null): string => {
+    if (!text) return '';
+    return text.replace(ACTION_PAYLOAD_REGEX, '').trim();
+};
+
 export const parseSuggestionsFromResponse = (
     rawText: string,
     userMessage?: string
@@ -327,15 +339,15 @@ export const parseSuggestionsFromResponse = (
     let metadata: Record<string, any> | undefined = undefined;
     let textToProcess = rawText;
 
-    const payloadRegex = /<ACTION_PAYLOAD>([\s\S]*?)<\/ACTION_PAYLOAD>/i;
-    const match = textToProcess.match(payloadRegex);
+    const match = textToProcess.match(ACTION_PAYLOAD_CAPTURE_REGEX);
     if (match) {
         try {
-            metadata = JSON.parse(match[1].trim());
+            const cleanJson = match[1].replace(/<\/ACTION_PAYLOAD>/i, '').trim();
+            metadata = JSON.parse(cleanJson);
         } catch (e) {
             console.error('Failed to parse ACTION_PAYLOAD', e);
         }
-        textToProcess = textToProcess.replace(payloadRegex, '').trim();
+        textToProcess = stripActionPayload(textToProcess);
     }
 
     // Check if user signals they're done: "thanks", "got it", "that's all", "I'm done", "end", etc.
@@ -1189,13 +1201,14 @@ export const CopilotMessageBubble = memo(({
 
     useEffect(() => {
         if (isStreaming && message.role === 'assistant') {
-            typewriter.enqueue(message.content);
+            typewriter.enqueue(stripActionPayload(message.content));
         } else {
             typewriter.flush();
         }
     }, [message.content, isStreaming, message.role]);
 
-    const displayContent = (isStreaming && message.role === 'assistant') ? typewriter.displayedText : message.content;
+    const rawDisplay = (isStreaming && message.role === 'assistant') ? typewriter.displayedText : message.content;
+    const displayContent = message.role === 'assistant' ? stripActionPayload(rawDisplay) : rawDisplay;
 
     useEffect(() => {
         if (!artifactCtx) return;
@@ -1260,8 +1273,9 @@ export const CopilotMessageBubble = memo(({
                             <div className="whitespace-pre-wrap">{displayContent}</div>
                         ) : (
                             (() => {
+                                const cleanWithoutPayload = stripActionPayload(displayContent);
                                 // Extract both citations and home actions from message content
-                                const { cleanContent: contentAfterCitations, citations } = extractTrailingCitations(displayContent);
+                                const { cleanContent: contentAfterCitations, citations } = extractTrailingCitations(cleanWithoutPayload);
                                 const { cleanContent } = extractTrailingHomeActions(contentAfterCitations);
 
                                 // ── HARDENED ARTIFACT EXTRACTOR ──────────────────────────────────────────
@@ -1491,6 +1505,7 @@ export const CopilotMessageBubble = memo(({
                                 generationId: (message.metadata as any).generationId || `gen_${message.id}`
                             }} 
                             themeColor={themeColor} 
+                            autoStart={true}
                             onAssignmentPersisted={(assignment) => {
                                 if (message.metadata) {
                                     (message.metadata as any).persistedAssignmentId = assignment.id;

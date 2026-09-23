@@ -325,14 +325,34 @@ router.post('/', requireAuth, async (req: AuthRequest, res) => {
         let finalClassId: string | null = null;
 
         if (classIdToSave && typeof classIdToSave === 'string' && classIdToSave.trim().length > 0) {
-            finalClassId = classIdToSave.trim();
+            const rawRef = classIdToSave.trim();
             const { isTeacherInClass } = await import('../services/classroomAuth.js');
-            const isAuthorized = await isTeacherInClass(finalTeacherId, finalClassId);
-            if (!isAuthorized) {
-                return res.status(403).json({ success: false, error: 'Forbidden: You are not authorized to create assignments in this class.' });
+            const isAuthorized = await isTeacherInClass(finalTeacherId, rawRef);
+            if (isAuthorized) {
+                finalClassId = rawRef;
+            } else {
+                // Authoritative server-side fallback: check if rawRef is a display name
+                // for a class owned by this authenticated teacher
+                const matchingClasses = await db.all(`
+                    SELECT id FROM classes 
+                    WHERE teacher_id = ? AND LOWER(TRIM(name)) = LOWER(TRIM(?))
+                `, finalTeacherId, rawRef);
+
+                if (matchingClasses && matchingClasses.length === 1) {
+                    finalClassId = matchingClasses[0].id;
+                } else if (matchingClasses && matchingClasses.length > 1) {
+                    return res.status(400).json({ 
+                        success: false, 
+                        error: 'AMBIGUOUS_CLASS_NAME', 
+                        message: 'Multiple classes match that name. Please select a specific class.' 
+                    });
+                } else {
+                    return res.status(403).json({ 
+                        success: false, 
+                        error: 'Forbidden: You are not authorized to create assignments in this class.' 
+                    });
+                }
             }
-        } else if (isExplicitPublish) {
-            return res.status(400).json({ success: false, error: 'class_id is required for published assignments.' });
         }
 
         const finalTitle = title || 'Untitled Assignment';

@@ -36,10 +36,15 @@ import { useAutoTitle } from '../hooks/useAutoTitle';
 import { useTeacherClasses } from '../hooks/useTeacherClasses';
 import type { UseCase } from '../lib/llm/types';
 import { getActiveSkillsForContext } from '../lib/llm/skills';
-import { isTeacherSkillsEnabled } from '../lib/config/featureFlags';
 import { useAssignmentContext } from '../contexts/AssignmentContext';
 import type { MentionedAssignment } from '../lib/llm/types';
 import { resolveDisplayName } from '../utils/userGreeting';
+import {
+    createInitialConversationMemory,
+    type CopilotConversationMemory,
+    updateMemoryOnAssignmentGenerated,
+} from '../services/copilotConversationMemory';
+import { isTeacherSkillsEnabled } from '../lib/config/featureFlags';
 
 // ── Utilities ─────────────────────────────────────────────────────────────────
 
@@ -242,12 +247,18 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const [insights, setInsights] = useState<any[]>(isDemo ? demoInsights : []);
     const [teacherStats, setTeacherStats] = useState<any[]>([]);
     const [lastGeneratedAssignment, setLastGeneratedAssignment] = useState<any | null>(null);
+    const conversationMemoryRef = useRef<CopilotConversationMemory>(createInitialConversationMemory());
 
     useEffect(() => {
         const handleGenerated = (e: Event) => {
             const detail = (e as CustomEvent).detail;
             if (detail && detail.id) {
                 setLastGeneratedAssignment(detail);
+                conversationMemoryRef.current = updateMemoryOnAssignmentGenerated(
+                    conversationMemoryRef.current,
+                    detail.id,
+                    detail.title || 'Assignment'
+                );
             }
         };
         window.addEventListener('elora-assignment-generated', handleGenerated);
@@ -299,6 +310,9 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         },
     });
 
+    useEffect(() => {
+        conversationMemoryRef.current = createInitialConversationMemory();
+    }, [activeThreadId]);
 
     // ── UI helpers ──
     const [showScrollButton, setShowScrollButton] = useState(false);
@@ -871,6 +885,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 lastSelectedStudentId: null,
                 conversationId: ensuredConversationId ?? null,
                 history: messages,
+                conversationMemory: conversationMemoryRef.current,
                 onChunk: (chunkText: string) => {
                     if (!isMountedRef.current || currentRequestIdRef.current !== newRequestId) return;
                     if (isFirstChunk) {

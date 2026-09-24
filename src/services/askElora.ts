@@ -138,6 +138,7 @@ export interface AskEloraOptions {
   signal?: AbortSignal;
   activeQuestionPosition?: number | null;
   conversationMemory?: import('./copilotConversationMemory').CopilotConversationMemory | null;
+  onMemoryUpdate?: (memory: import('./copilotConversationMemory').CopilotConversationMemory) => void;
   assignmentContext?: import('./copilotAssignmentTypes').AssignmentCopilotContext | null;
 }
 
@@ -437,6 +438,10 @@ export async function askElora(
     assignmentDueDate: options?.contextMeta?.assignmentDueDate,
     activeClassId: options?.contextMeta?.selectedClassId || options?.lastSelectedClassId || options?.currentView?.activeClassId || null,
   });
+
+  if (options?.onMemoryUpdate && options.conversationMemory) {
+      options.onMemoryUpdate({ ...options.conversationMemory });
+  }
 
   // Fast deterministic response (0 LLM call, e.g. time/date, trivial greetings/acks, class list)
   if (routingResult.deterministicResponse && !isArtifactTask) {

@@ -912,6 +912,9 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 conversationId: ensuredConversationId ?? null,
                 history: messages,
                 conversationMemory: conversationMemoryRef.current,
+                onMemoryUpdate: (newMemory: any) => {
+                    conversationMemoryRef.current = newMemory;
+                },
                 onChunk: (chunkText: string) => {
                     if (!isMountedRef.current || currentRequestIdRef.current !== newRequestId) return;
                     if (isFirstChunk) {

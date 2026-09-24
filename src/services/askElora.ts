@@ -442,14 +442,14 @@ export async function askElora(
   if (routingResult.deterministicResponse && !isArtifactTask) {
     // Strip any ACTION_PAYLOAD blocks before returning to chat — internal protocol
     // data must never reach rendered content.
-    let reply = routingResult.deterministicResponse
+    let chunkReply = routingResult.deterministicResponse
       .replace(/<ACTION_PAYLOAD>\s*[\s\S]*?\s*<\/ACTION_PAYLOAD>/g, '')
       .trim();
-    if (onChunk) onChunk(reply);
-    if (options?.onChunk) options.onChunk(reply);
-    if (onComplete) onComplete(reply);
-    if (options?.onComplete) options.onComplete(reply);
-    return reply;
+    if (onChunk) onChunk(chunkReply);
+    if (options?.onChunk) options.onChunk(chunkReply);
+    if (onComplete) onComplete(routingResult.deterministicResponse);
+    if (options?.onComplete) options.onComplete(routingResult.deterministicResponse);
+    return routingResult.deterministicResponse;
   }
 
   const isGeneralPedagogical = routingResult.capability === 'QUESTION' || routingResult.capability === 'EXPLANATION';

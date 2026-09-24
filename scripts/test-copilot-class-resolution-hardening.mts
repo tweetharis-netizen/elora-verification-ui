@@ -1,4 +1,4 @@
-﻿/**
+/**
  * scripts/test-copilot-class-resolution-hardening.mts
  *
  * Automated regression suite for Copilot Normal Mode hardening.
@@ -103,18 +103,66 @@ test('ambiguous for duplicate names', () => {
 
 // 5. Active class fallback
 console.log('\n-- Active class fallback');
-test('active class resolves when no ref', () => { const r = resolveCanonicalClass({ authorizedClasses: TEACHER_A_CLASSES, activeClassId: 'cls_math_1' }); assert.equal(r.status,'resolved'); if(r.status==='resolved')assert.equal(r.classId,'cls_math_1'); });
-test('explicit ref overrides active class', () => {
-  const r = resolveCanonicalClass({ rawClassRef: 'Sec 1 English', authorizedClasses: TEACHER_A_CLASSES, activeClassId: 'cls_math_1' });
-  assert.equal(r.status,'resolved'); if(r.status==='resolved')assert.equal(r.classId,'cls_english_1');
+test('1. active class + multiple classes -> resolves active canonical ID, no clarification', () => {
+  const r = resolveCanonicalClass({ authorizedClasses: TEACHER_A_CLASSES, activeClassId: 'cls_math_1' });
+  assert.equal(r.status, 'resolved');
+  if (r.status === 'resolved') assert.equal(r.classId, 'cls_math_1');
 });
-test('stale activeClassId returns missing', () => {
+test('2. active class + explicit different class -> explicit class wins', () => {
+  const r = resolveCanonicalClass({ rawClassRef: 'Sec 1 English', authorizedClasses: TEACHER_A_CLASSES, activeClassId: 'cls_math_1' });
+  assert.equal(r.status, 'resolved');
+  if (r.status === 'resolved') assert.equal(r.classId, 'cls_english_1');
+});
+test('3. stale active class + multiple classes -> missing/clarification', () => {
   const r = resolveCanonicalClass({ authorizedClasses: TEACHER_A_CLASSES, activeClassId: 'cls_stale' });
   assert.equal(r.status, 'missing');
+  const req = processAssignmentRequirements({ userInput: 'Create a quiz about fractions', authorizedClasses: TEACHER_A_CLASSES, activeClassId: 'cls_stale' });
+  assert.equal(req.state.pendingField, 'class');
 });
-test('no ref no active returns missing', () => {
+test('4. no active class + multiple classes -> missing/clarification', () => {
   const r = resolveCanonicalClass({ authorizedClasses: TEACHER_A_CLASSES });
   assert.equal(r.status, 'missing');
+  const req = processAssignmentRequirements({ userInput: 'Create a quiz about fractions', authorizedClasses: TEACHER_A_CLASSES });
+  assert.equal(req.state.pendingField, 'class');
+});
+test('5. no active class + one class -> auto-select single class', () => {
+  const singleClass = [{ id: 'cls_single', name: 'Primary 1 Math', subject: 'Math', grade: 'P1', teacher_id: 'teacher_a' }];
+  const req = processAssignmentRequirements({ userInput: 'Create a quiz about fractions', authorizedClasses: singleClass });
+  assert.equal(req.state.classId, 'cls_single');
+  assert.equal(req.state.className, 'Primary 1 Math');
+});
+test('6. explicit class -> canonical resolution', () => {
+  const r = resolveCanonicalClass({ rawClassRef: 'Sec 1 English', authorizedClasses: TEACHER_A_CLASSES });
+  assert.equal(r.status, 'resolved');
+  if (r.status === 'resolved') assert.equal(r.classId, 'cls_english_1');
+});
+test('7. ambiguous explicit class -> clarification', () => {
+  const dup = [
+    { id: 'c1', name: 'Sec 1 English', teacher_id: 't1' },
+    { id: 'c2', name: 'Sec 1 English', teacher_id: 't1' },
+  ];
+  const r = resolveCanonicalClass({ rawClassRef: 'Sec 1 English', authorizedClasses: dup });
+  assert.equal(r.status, 'ambiguous');
+});
+test('8. unauthorized explicit class -> rejection/not_found', () => {
+  const r = resolveCanonicalClass({ rawClassRef: 'Grade 12 Physics', authorizedClasses: TEACHER_A_CLASSES });
+  assert.equal(r.status, 'not_found');
+});
+test('9. active class belongs to another teacher -> rejected as missing', () => {
+  const r = resolveCanonicalClass({ authorizedClasses: TEACHER_A_CLASSES, activeClassId: 'cls_teacher_b_class' });
+  assert.equal(r.status, 'missing');
+});
+test('10. active class name changes -> canonical active ID remains authoritative and refreshes name', () => {
+  const renamedClasses = [
+    { id: 'cls_english_1', name: 'Sec 1 English Renamed', subject: 'English', grade: 'Sec 1', teacher_id: 'teacher_a' },
+    { id: 'cls_math_1', name: 'Sec 1 Math', subject: 'Math', grade: 'Sec 1', teacher_id: 'teacher_a' },
+  ];
+  const r = resolveCanonicalClass({ authorizedClasses: renamedClasses, activeClassId: 'cls_english_1' });
+  assert.equal(r.status, 'resolved');
+  if (r.status === 'resolved') {
+    assert.equal(r.classId, 'cls_english_1');
+    assert.equal(r.className, 'Sec 1 English Renamed');
+  }
 });
 
 // 6. Extraction helpers

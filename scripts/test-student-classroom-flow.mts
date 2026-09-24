@@ -2,7 +2,14 @@ import { sqliteDb } from '../server/database.js';
 import jwt from 'jsonwebtoken';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'super-secret-dev-key';
-const API_BASE = 'http://localhost:4000/api';
+import express from 'express';
+import http from 'http';
+import classesRoutes from '../server/routes/classes.routes.js';
+import assignmentsRouter from '../server/routes/assignments.js';
+import studentsRoutes from '../server/routes/students.routes.js';
+
+let server: http.Server | null = null;
+let API_BASE = 'http://localhost:4000/api';
 
 function generateToken(payload: { id: string; email: string; role: string; name?: string }) {
     return jwt.sign(payload, JWT_SECRET, { expiresIn: '1h' });
@@ -11,7 +18,22 @@ function generateToken(payload: { id: string; email: string; role: string; name?
 async function run() {
     console.log('=== RUNNING FULL STUDENT CLASSROOM FLOW TEST ===');
 
-    // 1. Setup test teacher and student tokens
+    const app = express();
+    app.use(express.json());
+    app.use('/api/classes', classesRoutes);
+    app.use('/api/assignments', assignmentsRouter);
+    app.use('/api/student', studentsRoutes);
+
+    await new Promise<void>((resolve) => {
+        server = app.listen(0, '127.0.0.1', () => {
+            const addr = server!.address() as any;
+            API_BASE = `http://127.0.0.1:${addr.port}/api`;
+            resolve();
+        });
+    });
+
+    try {
+        // 1. Setup test teacher and student tokens
     const teacherUser = { id: 'teacher_test_flow', email: 'teacher_flow@elora.com', role: 'teacher', name: 'Dr. Flow' };
     const studentUser = { id: 'student_test_flow', email: 'student_flow@elora.com', role: 'student', name: 'Alex Flow' };
     const strangerUser = { id: 'student_stranger', email: 'stranger@elora.com', role: 'student', name: 'Stranger' };
@@ -140,6 +162,11 @@ async function run() {
     console.log(`✓ Post-submission status verified: ${postAsg.attempt_status}`);
 
     console.log('\n=== ALL END-TO-END VERIFICATION CHECKS PASSED SUCCESSFULLY! ===');
+    } finally {
+        if (server) {
+            server.close();
+        }
+    }
 }
 
 run().catch((err) => {

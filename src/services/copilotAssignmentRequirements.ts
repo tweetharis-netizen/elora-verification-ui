@@ -254,10 +254,10 @@ export function processAssignmentRequirements(options: {
     if (classRes.status === 'resolved') {
       current.classId = classRes.classId;
       current.className = classRes.className;
-      if (!current.subject && classRes.classObj.subject) {
+      if (!current.subject && classRes.classObj?.subject) {
         current.subject = classRes.classObj.subject;
       }
-      if (!current.level && (classRes.classObj.grade || classRes.classObj.level)) {
+      if (!current.level && (classRes.classObj?.grade || classRes.classObj?.level)) {
         current.level = classRes.classObj.grade || classRes.classObj.level;
       }
     } else if (classRes.status === 'loading') {
@@ -289,22 +289,6 @@ export function processAssignmentRequirements(options: {
         prompt: `I couldn't find a class matching "${cleanQ}" in your authorized classes. Would you like to create an unassigned draft?`,
         chips: ['Create as unassigned draft', ...confirmedClasses.slice(0, 3).map((c) => c.name)],
       };
-    } else if (!current.classId && activeClassId) {
-      // Bind authoritative active class if user did not explicitly choose one.
-      const activeRes = resolveCanonicalClass({
-        authorizedClasses: classesForResolver,
-        activeClassId,
-      });
-      if (activeRes.status === 'resolved') {
-        current.classId = activeRes.classId;
-        current.className = activeRes.className;
-        if (!current.subject && activeRes.classObj.subject) {
-          current.subject = activeRes.classObj.subject;
-        }
-        if (!current.level && (activeRes.classObj.grade || activeRes.classObj.level)) {
-          current.level = activeRes.classObj.grade || activeRes.classObj.level;
-        }
-      }
     }
   }
 

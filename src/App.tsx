@@ -903,11 +903,7 @@ export const Footer = () => {
           </p>
         </div>
       </div>
-      <div className="max-w-[1400px] mx-auto px-6 pt-8 border-t border-white/10 flex flex-col md:flex-row items-center justify-between text-xs">
-        <div className="flex items-center gap-2.5 text-white mb-4 md:mb-0">
-          <EloraLogo className="w-6 h-6" />
-          <span className="font-bold text-lg tracking-tight">Elora EdTech</span>
-        </div>
+      <div className="max-w-[1400px] mx-auto px-6 pt-8 border-t border-white/10 flex flex-col md:flex-row items-center justify-end text-xs">
         <div className="flex items-center gap-6">
           <Link to="/privacy" className="hover:text-white transition-colors">Privacy Policy</Link>
           <Link to="/terms" className="hover:text-white transition-colors">Terms of Service</Link>

@@ -779,11 +779,11 @@ const FounderSection = () => {
           <p className="text-[#DDB76A] text-xs font-bold uppercase tracking-widest">Built with a Vision</p>
           <h2 className="text-4xl md:text-6xl font-sans font-medium tracking-tight leading-tight">Why Elora exists</h2>
           <div className="w-20 h-px bg-white/20 mx-auto"></div>
-          <p className="text-white/70 text-base max-w-2xl mx-auto leading-relaxed">
-            Elora started from a simple frustration: teachers drowning in dashboards instead of spending time with students.
+          <p className="text-white/90 text-xl md:text-2xl font-serif italic max-w-2xl mx-auto leading-relaxed">
+            "Elora started from a simple frustration: teachers drowning in dashboards instead of spending time with students."
           </p>
-          <p className="text-white/60 text-sm max-w-2xl mx-auto leading-relaxed">
-            Read the full story to see how that frustration became a multi-role Copilot for teachers, students, and parents.
+          <p className="text-white/60 text-sm md:text-base max-w-2xl mx-auto leading-relaxed">
+            Read the full story to see how that frustration became a <strong className="text-white font-semibold">multi-role Copilot</strong> for teachers, students, and parents.
           </p>
           <p className="text-white/40 text-xs font-bold uppercase tracking-widest">
             — <a href="https://www.linkedin.com/in/shaik-haris-107b45391/" target="_blank" rel="noopener noreferrer" className="hover:underline hover:text-white transition-colors">Shaik Haris</a>, Founder & CEO of Elora

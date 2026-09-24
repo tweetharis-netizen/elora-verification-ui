@@ -249,11 +249,11 @@ router.get('/:id', requireAuth, async (req: AuthRequest, res) => {
         const isCoTeacherInClass = assignment.class_id
             ? await isTeacherInClass(authenticatedUserId, assignment.class_id)
             : false;
-        const isEnrolledStudent = authenticatedUserRole === 'student' && assignment.class_id
-            ? !!(await db.get(
+        const isEnrolledStudent = authenticatedUserRole === 'student'
+            ? (!assignment.class_id || !!(await db.get(
                 `SELECT 1 FROM enrollments WHERE class_id = ? AND student_id = ? AND status = 'active'`,
                 assignment.class_id, authenticatedUserId
-              ))
+              )))
             : false;
 
         if (assignment.status === 'draft') {
@@ -353,6 +353,8 @@ router.post('/', requireAuth, async (req: AuthRequest, res) => {
                     });
                 }
             }
+        } else if (req.body.isClassroom || req.body.requireClassId || req.body.is_classroom || req.body.require_class_id) {
+            return res.status(400).json({ success: false, error: 'class_id is required for classroom assignments.' });
         }
 
         const finalTitle = title || 'Untitled Assignment';

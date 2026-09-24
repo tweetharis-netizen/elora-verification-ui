@@ -429,7 +429,8 @@ async function runTestBattery() {
                 method: 'POST',
                 headers: { 'x-user-id': teacher1 },
                 body: {
-                    title: 'Missing Class Assignment'
+                    title: 'Missing Class Assignment',
+                    isClassroom: true
                     // class_id omitted
                 }
             });

@@ -83,12 +83,14 @@ async function runTests() {
             INSERT INTO users (id, name, email, role) VALUES 
             (?, 'Teacher Alice', ?, 'teacher'),
             (?, 'Teacher Bob', ?, 'teacher'),
-            (?, 'Teacher Charlie', ?, 'teacher')
+            (?, 'Teacher Charlie', ?, 'teacher'),
+            (?, 'Student Jordan', ?, 'student')
             ON CONFLICT (id) DO NOTHING
         `).run(
             teacherA, `${teacherA}@elora.test`,
             teacherB, `${teacherB}@elora.test`,
-            teacherC, `${teacherC}@elora.test`
+            teacherC, `${teacherC}@elora.test`,
+            student1, `${student1}@elora.test`
         );
 
         // Teacher A creates class 1

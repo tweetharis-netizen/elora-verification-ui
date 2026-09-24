@@ -25,6 +25,11 @@ import { resolveDisplayName } from '../utils/userGreeting';
 import type { AssignmentCopilotContext } from './copilotAssignmentTypes';
 import type { CopilotConversationMemory } from './copilotConversationMemory';
 import { processAssignmentRequirements } from './copilotAssignmentRequirements.js';
+import {
+  arbitrateGenerationFlowMessage,
+  buildFormatExplanation,
+  type GenerationFlowIntent,
+} from './copilotConversationArbitrator.js';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -790,22 +795,198 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
     !input.conversationMemory.assignmentRequirements.isReady;
 
   const isExplicitGenerationIntent = role === 'teacher' && GENERATE_ASSIGNMENT_PATTERNS.some(p => p.test(cleanLower));
-  const isBreakout = /^(?:what is|how do|explain|who is|cancel|stop|reset)\b/i.test(cleanLower);
 
-  if (isBreakout && input.conversationMemory?.assignmentRequirements) {
-    input.conversationMemory.assignmentRequirements = null;
-  }
+  if (isExplicitGenerationIntent || hasActiveGenRequirements) {
+    const currentRequirements = input.conversationMemory?.assignmentRequirements || {};
 
-  const isAssignmentGeneration = !isBreakout && (isExplicitGenerationIntent || hasActiveGenRequirements);
+    // ── Conversational Arbitration ─────────────────────────────────────────
+    // Before blindly feeding the message to the requirements state machine,
+    // classify the intent. Only REQUIREMENT_VALUE / MULTI_REQUIREMENT_UPDATE /
+    // CORRECTION should reach the state machine.
+    let flowIntent: GenerationFlowIntent = 'REQUIREMENT_VALUE';
+    let arbitrationResult: ReturnType<typeof arbitrateGenerationFlowMessage> | null = null;
 
-  if (isAssignmentGeneration) {
-    const activeClassId = input.activeClassId || 
-      (targetEntityType === 'class' ? targetEntityId : null) || 
+    if (hasActiveGenRequirements) {
+      // Only arbitrate when we're mid-flow (not on the first explicit generation intent)
+      arbitrationResult = arbitrateGenerationFlowMessage(cleanText, currentRequirements);
+      flowIntent = arbitrationResult.intent;
+    }
+
+    // ── CANCEL ──────────────────────────────────────────────────────────────
+    if (flowIntent === 'CANCEL') {
+      if (input.conversationMemory) {
+        input.conversationMemory.assignmentRequirements = null;
+        input.conversationMemory.activeGoal = null;
+        input.conversationMemory.activeEntityId = null;
+      }
+      return {
+        capability: 'CHAT',
+        confidence: 'high',
+        resolvedRole: role,
+        resolvedMentions,
+        emotionalState,
+        hasEmotionalDistress,
+        hasTaskIntent: false,
+        isMixedIntent: false,
+        deterministicResponse: 'No problem — I\'ve cleared that. Let me know when you\'d like to create something new.',
+        minContextRequirements: ['none'],
+        requiresLlm: false,
+        diagnostics: {
+          chosenCapability: 'CHAT',
+          confidence: 'high',
+          routingLatencyMs: Date.now() - startTime,
+          decisionReason: 'Teacher cancelled active assignment generation flow',
+          isDeterministic: true,
+        },
+      };
+    }
+
+    // ── RESUME ───────────────────────────────────────────────────────────────
+    if (flowIntent === 'RESUME') {
+      // Fall through to process requirements with the existing state (re-emit the next question)
+      // We do this by treating it as a REQUIREMENT_VALUE with no new data.
+    }
+
+    // ── NEW TASK ─────────────────────────────────────────────────────────────
+    if (flowIntent === 'NEW_TASK') {
+      // Reset only requirements, preserve conversation history
+      if (input.conversationMemory) {
+        input.conversationMemory.assignmentRequirements = null;
+        input.conversationMemory.activeGoal = 'ASSIGNMENT_GENERATION';
+      }
+      // Fall through to process the new task message fresh
+    }
+
+    // ── RECOMMENDATION ───────────────────────────────────────────────────────
+    if (flowIntent === 'RECOMMENDATION' && arbitrationResult?.recommendationText) {
+      // Requirements state is PRESERVED — we just answer with a recommendation,
+      // then follow up with the same question we were asking.
+      const chips = arbitrationResult.recommendationChips || [];
+      return {
+        capability: 'ASSIGNMENT_GENERATION',
+        confidence: 'high',
+        resolvedRole: role,
+        resolvedMentions,
+        emotionalState,
+        hasEmotionalDistress: false,
+        hasTaskIntent: true,
+        isMixedIntent: false,
+        clarificationRequired: false,
+        clarificationChips: chips.length > 0 ? chips : undefined,
+        deterministicResponse: arbitrationResult.recommendationText,
+        minContextRequirements: ['none'],
+        requiresLlm: false,
+        diagnostics: {
+          chosenCapability: 'ASSIGNMENT_GENERATION',
+          confidence: 'high',
+          routingLatencyMs: Date.now() - startTime,
+          decisionReason: 'Recommendation request during generation flow — responded with contextual advice',
+          isDeterministic: true,
+        },
+      };
+    }
+
+    // ── EXPLANATION ──────────────────────────────────────────────────────────
+    if (flowIntent === 'EXPLANATION') {
+      const topic = arbitrationResult?.explanationTopic;
+      const { text: explText, followUpChips } = buildFormatExplanation(topic, currentRequirements);
+      return {
+        capability: 'EXPLANATION',
+        confidence: 'high',
+        resolvedRole: role,
+        resolvedMentions,
+        emotionalState,
+        hasEmotionalDistress: false,
+        hasTaskIntent: false,
+        isMixedIntent: false,
+        // Pass chips so the UI can render them after the explanation
+        clarificationChips: followUpChips.length > 0 ? followUpChips : undefined,
+        deterministicResponse: explText,
+        minContextRequirements: ['none'],
+        requiresLlm: false,
+        diagnostics: {
+          chosenCapability: 'EXPLANATION',
+          confidence: 'high',
+          routingLatencyMs: Date.now() - startTime,
+          decisionReason: `Explanation request during generation flow for: ${topic || 'format'}`,
+          isDeterministic: true,
+        },
+      };
+    }
+
+    // ── QUESTION (general knowledge side question) ────────────────────────────
+    if (flowIntent === 'QUESTION') {
+      // Route to QUESTION capability WITHOUT touching requirements state
+      return {
+        capability: 'QUESTION',
+        confidence: 'high',
+        resolvedRole: role,
+        resolvedMentions,
+        emotionalState,
+        hasEmotionalDistress,
+        hasTaskIntent: false,
+        isMixedIntent: false,
+        minContextRequirements: ['none'],
+        requiresLlm: true,
+        diagnostics: {
+          chosenCapability: 'QUESTION',
+          confidence: 'high',
+          routingLatencyMs: Date.now() - startTime,
+          decisionReason: 'General knowledge question during generation flow — answered without touching state',
+          isDeterministic: false,
+        },
+      };
+    }
+
+    // ── SMALL TALK ───────────────────────────────────────────────────────────
+    if (flowIntent === 'SMALL_TALK') {
+      // Acknowledge warmly, then re-emit the pending question
+      // We do this by falling through to the requirements state machine
+      // which will re-ask the pending field.
+    }
+
+    // ── NORMAL_CHAT (conversational or general lesson assistance) ────────────
+    if (flowIntent === 'NORMAL_CHAT') {
+      return {
+        capability: 'CHAT',
+        confidence: 'high',
+        resolvedRole: role,
+        resolvedMentions,
+        emotionalState,
+        hasEmotionalDistress,
+        hasTaskIntent: false,
+        isMixedIntent: false,
+        minContextRequirements: ['none'],
+        requiresLlm: true,
+        diagnostics: {
+          chosenCapability: 'CHAT',
+          confidence: 'high',
+          routingLatencyMs: Date.now() - startTime,
+          decisionReason: 'Conversational help or lesson guidance during generation flow — preserved task state',
+          isDeterministic: false,
+        },
+      };
+    }
+
+    // ── OTHER (e.g. ASSIGNMENT_EDIT command during flow) ──────────────────────
+    if (flowIntent === 'OTHER' && !isExplicitGenerationIntent) {
+      // Do not hijack with generation flow; fall through to subsequent routes (e.g. Route 7 ASSIGNMENT_EDIT)
+      // Requirements in conversationMemory remain intact
+    } else {
+    // ── REQUIREMENT_VALUE / MULTI_REQUIREMENT_UPDATE / CORRECTION / RESUME / SMALL_TALK / NEW_TASK ──
+    // All of these reach the state machine.
+
+    const activeClassId = input.activeClassId ||
+      (targetEntityType === 'class' ? targetEntityId : null) ||
       null;
+
+    // For NEW_TASK: reset to null so state machine starts fresh
+    const previousRequirements =
+      flowIntent === 'NEW_TASK' ? null : (input.conversationMemory?.assignmentRequirements || null);
 
     const evalResult = processAssignmentRequirements({
       userInput: cleanText,
-      previousRequirements: input.conversationMemory?.assignmentRequirements,
+      previousRequirements,
       authorizedClasses: input.authorizedClasses as any,
       activeClassId,
     });
@@ -819,14 +1000,21 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
     }
 
     if (!evalResult.isReady) {
-      // Only treat class resolution failures as clarificationRequired=true (blocking).
-      // Type/difficulty prompts are in-conversation turns (clarificationRequired=false).
+      // Determine the natural clarification prompt text.
+      // For SMALL_TALK: add a warm prefix acknowledgment.
+      let promptText = evalResult.prompt || 'What class should this be for?';
+
+      if (flowIntent === 'SMALL_TALK') {
+        // Warm acknowledgment + re-ask, no duplication
+        // Just keep the prompt as-is; UI will show the warm context naturally.
+      }
+
+      // Chips are passed separately — never embedded in the deterministicResponse text.
+      // This prevents the UI from showing both embedded text list AND chip buttons.
+      const chips = evalResult.chips || [];
+
+      // Only class clarification is a hard block (clarificationRequired=true).
       const isClassClarification = evalResult.state.pendingField === 'class';
-      const promptText = evalResult.prompt || 'What class should this be for?';
-      const suggestionsText = evalResult.chips && evalResult.chips.length > 0
-        ? `\n\nSuggestions:\n${evalResult.chips.map(c => `- ${c}`).join('\n')}`
-        : '';
-      const deterministicResponse = `${promptText}${suggestionsText}`;
 
       return {
         capability: 'ASSIGNMENT_GENERATION',
@@ -844,15 +1032,18 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
         isMixedIntent: false,
         clarificationRequired: isClassClarification,
         clarificationPrompt: isClassClarification ? evalResult.prompt : undefined,
-        clarificationChips: isClassClarification ? evalResult.chips : undefined,
+        // ALWAYS pass chips separately so UI renders them as interactive chips,
+        // not duplicated inside a text list.
+        clarificationChips: chips.length > 0 ? chips : undefined,
         minContextRequirements: ['none'],
         requiresLlm: false,
-        deterministicResponse,
+        // deterministicResponse is the plain prompt text ONLY — no embedded chip list.
+        deterministicResponse: promptText,
         diagnostics: {
           chosenCapability: 'ASSIGNMENT_GENERATION',
           confidence: 'high',
           routingLatencyMs: Date.now() - startTime,
-          decisionReason: `Teacher assignment generation clarifying: ${evalResult.state.pendingField || 'missing parameter'}`,
+          decisionReason: `Teacher assignment generation clarifying: ${evalResult.state.pendingField || 'missing parameter'} (arbitrated: ${flowIntent})`,
           isDeterministic: true,
         },
       };
@@ -886,6 +1077,7 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
         isDeterministic: true,
       },
     };
+    }
   }
 
   // Route 4: Learner Intelligence Queries

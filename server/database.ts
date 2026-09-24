@@ -239,10 +239,21 @@ export const initializeDatabase = async (): Promise<void> => {
                 console.warn('[DB Cleanup] Orphaned sentinel assignment cleanup notice:', cleanErr);
             }
 
-            try {
-                localSqlite.prepare(`ALTER TABLE users ADD COLUMN total_xp INTEGER DEFAULT 0`).run();
-            } catch (xpColErr) {
-                // Column already exists
+            const missingUserCols = [
+                'total_xp INTEGER DEFAULT 0',
+                "current_rank TEXT DEFAULT 'Novice'",
+                "timezone TEXT DEFAULT 'UTC'",
+                'device_hash TEXT',
+                'last_login_ip TEXT',
+                'google_refresh_token TEXT',
+                'google_access_token TEXT'
+            ];
+            for (const col of missingUserCols) {
+                try {
+                    localSqlite.prepare(`ALTER TABLE users ADD COLUMN ${col}`).run();
+                } catch (_) {
+                    // Column already exists
+                }
             }
 
             console.log("[DB] Local SQLite database migrations initialized successfully!");

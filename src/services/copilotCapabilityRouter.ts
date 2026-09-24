@@ -24,12 +24,40 @@ import { getAuthoritativeTimeContext, formatRelativeDueDate, AuthoritativeTimeCo
 import { resolveDisplayName } from '../utils/userGreeting';
 import type { AssignmentCopilotContext } from './copilotAssignmentTypes';
 import type { CopilotConversationMemory } from './copilotConversationMemory';
-import { processAssignmentRequirements } from './copilotAssignmentRequirements.js';
+import { processAssignmentRequirements, isVagueGenerationIntent, type AssignmentRequirementsState } from './copilotAssignmentRequirements.js';
+import { isAllClassesSentinel } from './canonicalClassResolver.js';
 import {
   arbitrateGenerationFlowMessage,
   buildFormatExplanation,
   type GenerationFlowIntent,
 } from './copilotConversationArbitrator.js';
+
+/**
+ * Resilient recovery helper: if conversationMemory was lost or upgraded,
+ * infer any pending requirements field by inspecting recent assistant turns.
+ */
+function inferPendingRequirementsFromHistory(history?: any[]): AssignmentRequirementsState | null {
+  if (!history || history.length === 0) return null;
+  for (let i = history.length - 1; i >= 0; i--) {
+    const msg = history[i];
+    if (msg.role === 'assistant' && typeof msg.content === 'string') {
+      const c = msg.content.toLowerCase();
+      if (c.includes('question style') || c.includes('multiple choice, open-ended') || c.includes('multiple choice, open-ended, interactive')) {
+        return { pendingField: 'type' };
+      }
+      if (c.includes('which class') || c.includes('class should this be for')) {
+        return { pendingField: 'class' };
+      }
+      if (c.includes('what should the assignment be about') || c.includes('build it around')) {
+        return { pendingField: 'topic' };
+      }
+      if (c.includes('keep it easy, medium') || c.includes('what difficulty')) {
+        return { pendingField: 'difficulty' };
+      }
+    }
+  }
+  return null;
+}
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -790,14 +818,33 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
   }
 
   // Route 3.4: Assignment Generation (Teacher only) with natural requirements gathering and canonical resolution
-  const hasActiveGenRequirements = role === 'teacher' &&
-    !!input.conversationMemory?.assignmentRequirements &&
-    !input.conversationMemory.assignmentRequirements.isReady;
+  let currentRequirements = input.conversationMemory?.assignmentRequirements || null;
 
-  const isExplicitGenerationIntent = role === 'teacher' && GENERATE_ASSIGNMENT_PATTERNS.some(p => p.test(cleanLower));
+  if (role === 'teacher' && (!currentRequirements || !currentRequirements.pendingField)) {
+    const inferred = inferPendingRequirementsFromHistory(input.history);
+    if (inferred) {
+      if (!currentRequirements) {
+        currentRequirements = inferred;
+        if (input.conversationMemory) {
+          input.conversationMemory.assignmentRequirements = inferred;
+        }
+      } else if (!currentRequirements.pendingField) {
+        currentRequirements.pendingField = inferred.pendingField;
+      }
+    }
+  }
+
+  const hasActiveGenRequirements = role === 'teacher' &&
+    !!currentRequirements &&
+    !currentRequirements.isReady;
+
+  const isExplicitGenerationIntent = role === 'teacher' && (
+    GENERATE_ASSIGNMENT_PATTERNS.some(p => p.test(cleanLower)) ||
+    isVagueGenerationIntent(cleanText)
+  );
 
   if (isExplicitGenerationIntent || hasActiveGenRequirements) {
-    const currentRequirements = input.conversationMemory?.assignmentRequirements || {};
+    const activeReqs = currentRequirements || {};
 
     // ── Conversational Arbitration ─────────────────────────────────────────
     // Before blindly feeding the message to the requirements state machine,
@@ -808,7 +855,7 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
 
     if (hasActiveGenRequirements) {
       // Only arbitrate when we're mid-flow (not on the first explicit generation intent)
-      arbitrationResult = arbitrateGenerationFlowMessage(cleanText, currentRequirements);
+      arbitrationResult = arbitrateGenerationFlowMessage(cleanText, activeReqs);
       flowIntent = arbitrationResult.intent;
     }
 
@@ -862,6 +909,10 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
       // Requirements state is PRESERVED — we just answer with a recommendation,
       // then follow up with the same question we were asking.
       const chips = arbitrationResult.recommendationChips || [];
+      const deterministicResponse = chips.length > 0
+        ? `${arbitrationResult.recommendationText}\n\n<ACTION_PAYLOAD> ${JSON.stringify({ chips, pendingField: activeReqs?.pendingField || 'type' })} </ACTION_PAYLOAD>`
+        : arbitrationResult.recommendationText;
+
       return {
         capability: 'ASSIGNMENT_GENERATION',
         confidence: 'high',
@@ -873,7 +924,7 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
         isMixedIntent: false,
         clarificationRequired: false,
         clarificationChips: chips.length > 0 ? chips : undefined,
-        deterministicResponse: arbitrationResult.recommendationText,
+        deterministicResponse,
         minContextRequirements: ['none'],
         requiresLlm: false,
         diagnostics: {
@@ -889,7 +940,11 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
     // ── EXPLANATION ──────────────────────────────────────────────────────────
     if (flowIntent === 'EXPLANATION') {
       const topic = arbitrationResult?.explanationTopic;
-      const { text: explText, followUpChips } = buildFormatExplanation(topic, currentRequirements);
+      const { text: explText, followUpChips } = buildFormatExplanation(topic, activeReqs);
+      const deterministicResponse = followUpChips.length > 0
+        ? `${explText}\n\n<ACTION_PAYLOAD> ${JSON.stringify({ chips: followUpChips, pendingField: activeReqs?.pendingField || 'type' })} </ACTION_PAYLOAD>`
+        : explText;
+
       return {
         capability: 'EXPLANATION',
         confidence: 'high',
@@ -901,7 +956,7 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
         isMixedIntent: false,
         // Pass chips so the UI can render them after the explanation
         clarificationChips: followUpChips.length > 0 ? followUpChips : undefined,
-        deterministicResponse: explText,
+        deterministicResponse,
         minContextRequirements: ['none'],
         requiresLlm: false,
         diagnostics: {
@@ -976,13 +1031,16 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
     // ── REQUIREMENT_VALUE / MULTI_REQUIREMENT_UPDATE / CORRECTION / RESUME / SMALL_TALK / NEW_TASK ──
     // All of these reach the state machine.
 
-    const activeClassId = input.activeClassId ||
+    const rawActiveClassId = input.activeClassId ||
       (targetEntityType === 'class' ? targetEntityId : null) ||
       null;
+    const activeClassId = (rawActiveClassId && !isAllClassesSentinel(rawActiveClassId))
+      ? rawActiveClassId
+      : null;
 
     // For NEW_TASK: reset to null so state machine starts fresh
     const previousRequirements =
-      flowIntent === 'NEW_TASK' ? null : (input.conversationMemory?.assignmentRequirements || null);
+      flowIntent === 'NEW_TASK' ? null : (input.conversationMemory?.assignmentRequirements || currentRequirements || null);
 
     const evalResult = processAssignmentRequirements({
       userInput: cleanText,
@@ -1009,9 +1067,11 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
         // Just keep the prompt as-is; UI will show the warm context naturally.
       }
 
-      // Chips are passed separately — never embedded in the deterministicResponse text.
-      // This prevents the UI from showing both embedded text list AND chip buttons.
+      // Chips are passed separately and attached via ACTION_PAYLOAD for clean UI rendering.
       const chips = evalResult.chips || [];
+      const deterministicResponse = chips.length > 0
+        ? `${promptText}\n\n<ACTION_PAYLOAD> ${JSON.stringify({ chips, pendingField: evalResult.state.pendingField })} </ACTION_PAYLOAD>`
+        : promptText;
 
       // Only class clarification is a hard block (clarificationRequired=true).
       const isClassClarification = evalResult.state.pendingField === 'class';
@@ -1037,8 +1097,7 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
         clarificationChips: chips.length > 0 ? chips : undefined,
         minContextRequirements: ['none'],
         requiresLlm: false,
-        // deterministicResponse is the plain prompt text ONLY — no embedded chip list.
-        deterministicResponse: promptText,
+        deterministicResponse,
         diagnostics: {
           chosenCapability: 'ASSIGNMENT_GENERATION',
           confidence: 'high',

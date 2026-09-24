@@ -1,4 +1,5 @@
 import type { AskEloraOptions } from './askElora';
+import { isAllClassesSentinel } from './canonicalClassResolver';
 
 export interface ResolvedContext {
   state: 'READY' | 'CLARIFICATION_REQUIRED' | 'INSUFFICIENT_EVIDENCE' | 'UNAUTHORIZED' | 'OUT_OF_SCOPE';
@@ -47,14 +48,15 @@ export function resolveCopilotContext(
     sources.push('explicit_cross_class');
   } else {
     // Current application context overrides conversation memory
-    const selectedClassId = options.contextMeta?.selectedClassId || options.currentView?.activeClassId || options.lastSelectedClassId;
+    const rawSelectedClassId = options.contextMeta?.selectedClassId || options.currentView?.activeClassId || options.lastSelectedClassId;
+    const selectedClassId = isAllClassesSentinel(rawSelectedClassId) ? null : rawSelectedClassId;
     if (selectedClassId) {
       const match = authorizedClasses.find(c => c.id === selectedClassId);
       if (match) {
         activeClasses = [match];
         subject = match.subject || options.contextMeta?.selectedSubject || null;
         sources.push('current_class');
-      } else {
+      } else if (!isAllClassesSentinel(selectedClassId)) {
         const fallbackName = (options.contextMeta as any)?.selectedClassName || options.contextMeta?.selectedSubject || selectedClassId;
         activeClasses = [{ id: selectedClassId, name: fallbackName, subject: options.contextMeta?.selectedSubject }];
         subject = options.contextMeta?.selectedSubject || null;
@@ -65,7 +67,8 @@ export function resolveCopilotContext(
 
   // 2. Goal-Based Clarification Requirements
   // Are they asking for a general recommendation or class summary?
-  const isTeachingRecommendation = /\b(what should i teach|what to do next|recommend|who needs help|how is the class doing)\b/i.test(cleanInput);
+  const hasActiveAssignmentFlow = !!options.conversationMemory?.assignmentRequirements && !options.conversationMemory.assignmentRequirements.isReady;
+  const isTeachingRecommendation = !hasActiveAssignmentFlow && /\b(what should i teach|what to do next|what topic should i teach|who needs help|how is the class doing|what should we cover next)\b/i.test(cleanInput);
   const isPracticeRecommendation = /\b(what should i practice|what to work on|where do i need help)\b/i.test(cleanInput);
   
   if (role === 'teacher' && isTeachingRecommendation) {

@@ -61,8 +61,9 @@ export function evaluateCopilotDecision(
   
   // Keep simple questions simple
   const isGeneralQuestion = GENERAL_KNOWLEDGE_PATTERN.test(cleanInput) && !SPECIFIC_CONTEXT_PATTERN.test(cleanInput);
-  
-  if (resolvedContext.state === 'CLARIFICATION_REQUIRED' && !isGeneralQuestion) {
+  const hasActiveAssignmentFlow = !!memory?.assignmentRequirements && !memory.assignmentRequirements.isReady;
+
+  if (resolvedContext.state === 'CLARIFICATION_REQUIRED' && !isGeneralQuestion && !hasActiveAssignmentFlow) {
     clarificationNeeded = resolvedContext.clarificationPrompt || null;
   }
 

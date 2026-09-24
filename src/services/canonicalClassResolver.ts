@@ -36,6 +36,24 @@ export type ClassResolutionResult =
   | { status: 'loading' }
   | { status: 'missing' };
 
+export const ALL_CLASSES_SENTINELS = new Set([
+  'all',
+  'all-classes',
+  'all_classes',
+  'all classes',
+  'allclasses',
+]);
+
+/**
+ * Checks whether a given class ID or class reference represents the "All Classes" sentinel.
+ * Evaluates true for null, undefined, empty, or any sentinel string like "all", "all-classes", "All Classes".
+ */
+export function isAllClassesSentinel(val: string | null | undefined): boolean {
+  if (!val) return true;
+  const clean = val.trim().toLowerCase();
+  return ALL_CLASSES_SENTINELS.has(clean);
+}
+
 // ---------------------------------------------------------------------------
 // Normalization helpers
 // ---------------------------------------------------------------------------
@@ -143,6 +161,11 @@ export function resolveCanonicalClass(options: {
   const rawRef = options.rawClassRef ? options.rawClassRef.trim() : '';
 
   if (rawRef) {
+    // If the reference is a sentinel for "All Classes", it means no specific class is targeted.
+    if (isAllClassesSentinel(rawRef) || isAllClassesSentinel(normalizeClassQuery(rawRef))) {
+      return { status: 'missing' };
+    }
+
     // 1. Direct canonical ID match — fastest, most authoritative.
     const directMatch = authorized.find((c) => c.id === rawRef);
     if (directMatch) {
@@ -156,6 +179,9 @@ export function resolveCanonicalClass(options: {
 
     // 2. Extract a focused class-name token from the raw sentence.
     const token = extractClassToken(rawRef);
+    if (isAllClassesSentinel(token)) {
+      return { status: 'missing' };
+    }
     const normalizedToken = normalizeClassQuery(token);
     const tokenLower = token.toLowerCase();
     const rawLower = rawRef.toLowerCase();
@@ -222,7 +248,7 @@ export function resolveCanonicalClass(options: {
   }
 
   // 3. Fallback to authoritative active class context when no explicit reference given.
-  if (options.activeClassId) {
+  if (options.activeClassId && !isAllClassesSentinel(options.activeClassId)) {
     const activeMatch = authorized.find((c) => c.id === options.activeClassId);
     if (activeMatch) {
       return {

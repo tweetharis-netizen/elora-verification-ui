@@ -10,7 +10,7 @@
  * 4. Preserves accumulated state across conversation turns.
  */
 
-import { resolveCanonicalClass, extractClassToken, AuthorizedClass } from './canonicalClassResolver';
+import { resolveCanonicalClass, extractClassToken, AuthorizedClass, isAllClassesSentinel } from './canonicalClassResolver';
 
 export interface AssignmentRequirementsState {
   topic?: string | null;
@@ -24,7 +24,7 @@ export interface AssignmentRequirementsState {
   duration?: number | null;
   instructions?: string | null;
   learningObjectives?: string[] | null;
-  pendingField?: 'class' | 'type' | 'difficulty' | null;
+  pendingField?: 'topic' | 'class' | 'type' | 'difficulty' | null;
   isReady?: boolean;
 }
 
@@ -46,6 +46,28 @@ export interface RequirementsEvaluationResult {
     difficulty: string;
     instructions?: string;
   };
+}
+
+const VAGUE_GENERATION_PATTERNS = [
+  /^(?:i\s+(?:want|need|would\s+like)\s+to\s+)?(?:create|generate|make|draft|build|design|set\s+up)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:whole\s+|brand\s+)?(?:new\s+)?(?:assignment|quiz|exam|test|worksheet|assessment|unit)\b.*$/i,
+  /^(?:i\s+(?:want|need|would\s+like)\s+to\s+)?(?:create|generate|make|draft|build)\s+(?:me\s+)?something(?:\s+for\s+my\s+(?:class|students?))?[\s.?!]*$/i,
+  /^(?:can\s+you\s+)?(?:create|generate|make|draft|build)\s+(?:me\s+)?(?:something|an?\s+assignment|a\s+quiz)(?:\s+for\s+my\s+(?:class|students?))?[\s.?!]*$/i,
+  /^(?:help\s+me\s+)?(?:create|generate|make|draft|build)\s+(?:an?\s+assignment|a\s+quiz)[\s.?!]*$/i,
+  /^let'?s\s+(?:make|create|build)\s+something(?:\s+for\s+my\s+students|\s+for\s+class)?[\s.?!]*$/i,
+  /^(?:i\s+need\s+an?\s+assignment|make\s+me\s+an?\s+assignment)[\s.?!]*$/i,
+];
+
+/**
+ * Checks if user message is a minimally specified, vague assignment creation request
+ * that does not yet specify a topic or curriculum subject matter.
+ */
+export function isVagueGenerationIntent(text: string): boolean {
+  const clean = text.trim();
+  // If the sentence explicitly specifies a topic via about/on/covering, it is not vague!
+  if (/\b(?:about|on|covering|focusing\s+on)\s+[a-zA-Z0-9]/i.test(clean)) {
+    return false;
+  }
+  return VAGUE_GENERATION_PATTERNS.some((p) => p.test(clean));
 }
 
 const NUMBER_WORDS: Record<string, number> = {
@@ -77,6 +99,12 @@ export function extractQuestionCount(text: string): number | null {
  * Extracts topic from phrases like "quiz about fractions", "assignment on ecosystems"
  */
 export function extractTopic(text: string): string | null {
+  const changeTopicMatch = text.match(/\b(?:change\s+(?:the\s+)?topic\s+to|set\s+(?:the\s+)?topic\s+to|topic\s+(?:to|should\s+be|is))\s+([a-zA-Z0-9\s\-',]+?)(?:\s+for|\s+with|\s+at|\.|$)/i);
+  if (changeTopicMatch) {
+    const topic = changeTopicMatch[1].trim().replace(/[.,!?;:]+$/, '');
+    if (topic.length > 1) return capitalizeFirst(topic);
+  }
+
   const topicMatch = text.match(/\b(?:about|on|covering|focusing\s+on)\s+([a-zA-Z0-9\s\-',]+?)(?:\s+for|\s+with|\s+at|\.|$)/i);
   if (topicMatch) {
     const topic = topicMatch[1].trim().replace(/[.,!?;:]+$/, '');
@@ -179,6 +207,8 @@ export function processAssignmentRequirements(options: {
   activeClassId?: string | null;
 }): RequirementsEvaluationResult {
   const { userInput, authorizedClasses, activeClassId } = options;
+  const effectiveActiveClassId = isAllClassesSentinel(activeClassId) ? null : activeClassId;
+
   // We deliberately keep authorizedClasses as-is (may be undefined/null) so that
   // resolveCanonicalClass can distinguish 'loading' from 'no_classes'.
   const confirmedClasses: AuthorizedClass[] = Array.isArray(authorizedClasses) ? authorizedClasses : [];
@@ -189,14 +219,34 @@ export function processAssignmentRequirements(options: {
   const current: AssignmentRequirementsState = { ...prev };
 
   // 1. Topic
-  const extractedTop = extractTopic(userInput);
-  if (extractedTop) {
-    current.topic = extractedTop;
-  } else if (!current.topic && prev.pendingField === undefined) {
-    // Fallback topic if simple assignment prompt
-    const simple = userInput.replace(/^(?:create|generate|make|draft)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:\d+\s+questions?\s+)?(?:quiz|assignment)?\s*(?:about|on)?/i, '').trim();
-    if (simple && simple.length > 2 && !simple.match(/^(?:sec|grade|year|medium|easy|hard)/i)) {
-      current.topic = capitalizeFirst(simple.replace(/[.,!?;:]+$/, ''));
+  const isVague = isVagueGenerationIntent(userInput);
+  if (!isVague) {
+    if (prev.pendingField === 'topic') {
+      const cleanAns = userInput.trim()
+        .replace(/^(?:about|on|covering|focusing\s+on|topic\s+is|it\s+should\s+be\s+about|let'?s\s+do|let'?s\s+cover)\s+/i, '')
+        .replace(/[.,!?;:]+$/, '');
+      if (cleanAns.length > 1 && !isVagueGenerationIntent(cleanAns)) {
+        current.topic = capitalizeFirst(cleanAns);
+      }
+    } else {
+      const extractedTop = extractTopic(userInput);
+      if (extractedTop && !isVagueGenerationIntent(extractedTop)) {
+        current.topic = extractedTop;
+      } else if (!current.topic && prev.pendingField === undefined) {
+        // Fallback topic if simple assignment prompt
+        const simple = userInput
+          .replace(/^(?:i\s+(?:want|need|would\s+like)\s+to\s+)?(?:create|generate|make|draft|build)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:\d+\s+questions?\s+)?(?:quiz|assignment)?\s*(?:about|on)?/i, '')
+          .trim();
+        if (
+          simple &&
+          simple.length > 2 &&
+          !simple.match(/^(?:sec|grade|year|medium|easy|hard)/i) &&
+          !/^(?:quiz|assignment|worksheet|test|assessment|something|an?\s+assignment|a\s+quiz)$/i.test(simple) &&
+          !isVagueGenerationIntent(simple)
+        ) {
+          current.topic = capitalizeFirst(simple.replace(/[.,!?;:]+$/, ''));
+        }
+      }
     }
   }
 
@@ -248,7 +298,7 @@ export function processAssignmentRequirements(options: {
     const classRes = resolveCanonicalClass({
       rawClassRef: classToken || undefined,
       authorizedClasses: classesForResolver,
-      activeClassId: activeClassId ?? undefined,
+      activeClassId: effectiveActiveClassId ?? undefined,
     });
 
     if (classRes.status === 'resolved') {
@@ -292,15 +342,36 @@ export function processAssignmentRequirements(options: {
     }
   }
 
+  // Ensure sentinels never linger as classId
+  if (current.classId && isAllClassesSentinel(current.classId)) {
+    current.classId = null;
+    current.className = null;
+  }
+
   // 8. Order of Clarification
-  // Check 1: Class
-  // We only block on class when:
-  //  (a) classes are still loading (transient — defer),
-  //  (b) teacher genuinely has zero classes (ask them to create one),
-  //  (c) user mentioned a class explicitly but it couldn't be resolved (handled above in section 7).
-  // We do NOT block when:
-  //  - user never mentioned a class + has multiple classes → proceed as unassigned draft (classId stays null),
-  //  - user never mentioned a class + has exactly one class → auto-select it.
+  // If teacher has confirmed zero authorized classes, notify them immediately
+  if (classesForResolver !== undefined && confirmedClasses.length === 0) {
+    current.pendingField = null;
+    return {
+      state: current,
+      isReady: false,
+      prompt: "I don't see an assignable class yet. Create or join a class first.",
+      chips: ['Create a class'],
+    };
+  }
+
+  // Check 1: Topic / Subject Matter
+  if (!current.topic) {
+    current.pendingField = 'topic';
+    return {
+      state: current,
+      isReady: false,
+      prompt: "Absolutely! Let's build it together 🚀 What should the assignment be about?",
+      chips: ['Fractions', 'Photosynthesis', 'World War II', 'Creative Writing'],
+    };
+  }
+
+  // Check 2: Class
   if (!current.classId) {
     if (classesForResolver === undefined) {
       // Classes are still loading — defer, do not ask for class yet.
@@ -332,30 +403,30 @@ export function processAssignmentRequirements(options: {
       return {
         state: current,
         isReady: false,
-        prompt: 'What class should this be for?',
+        prompt: 'Nice! What class should this be for?',
         chips: confirmedClasses.map((c) => c.name),
       };
     }
   }
 
-  // Check 2: Question Type
+  // Check 3: Question Type
   if (!current.assignmentType) {
     current.pendingField = 'type';
     return {
       state: current,
       isReady: false,
-      prompt: 'What question style would you like: multiple choice, open-ended, interactive, or mixed?',
-      chips: ['Multiple choice', 'Open-ended', 'Interactive', 'Hybrid'],
+      prompt: 'Great! What question style would you like: multiple choice, open-ended, interactive, or a hybrid?',
+      chips: ['Multiple choice', 'Hybrid', 'Open-ended', 'Interactive'],
     };
   }
 
-  // Check 3: Difficulty
+  // Check 4: Difficulty
   if (!current.difficulty) {
     current.pendingField = 'difficulty';
     return {
       state: current,
       isReady: false,
-      prompt: 'What difficulty should I use: easy, medium, or challenging?',
+      prompt: 'Nice! One last choice: should I keep it easy, medium, or more challenging?',
       chips: ['Easy', 'Medium', 'Challenging'],
     };
   }
@@ -382,7 +453,7 @@ export function processAssignmentRequirements(options: {
   return {
     state: current,
     isReady: true,
-    prompt: "Great, I'm creating it now.",
+    prompt: "Perfect! I'm creating it now 🚀",
     actionPayload: {
       action: 'GENERATE_ASSIGNMENT',
       topic: topicName,
@@ -391,7 +462,7 @@ export function processAssignmentRequirements(options: {
       subject: current.subject || 'English',
       type: canonicalPayloadType,
       questionCount: current.questionCount || 10,
-      classId: current.classId === 'unassigned_draft' ? null : (current.classId || null),
+      classId: (current.classId && current.classId !== 'unassigned_draft' && !isAllClassesSentinel(current.classId)) ? current.classId : null,
       className: current.classId === 'unassigned_draft' ? 'Unassigned' : (current.className || undefined),
       difficulty: current.difficulty || 'medium',
       instructions: `Generated assignment on ${topicName} for ${current.className || 'class'} at ${current.difficulty || 'medium'} difficulty.`,

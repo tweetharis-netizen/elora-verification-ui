@@ -350,6 +350,20 @@ export const parseSuggestionsFromResponse = (
         textToProcess = stripActionPayload(textToProcess);
     }
 
+    // If structured chips were provided in metadata (e.g. from conversational arbitrator or requirements gathering),
+    // use them directly to guarantee ONE natural message bubble + ONE compact chip group without bullet duplication.
+    if (metadata?.chips && Array.isArray(metadata.chips) && metadata.chips.length > 0) {
+        const chipSuggestions: CopilotSuggestion[] = metadata.chips.map((label: string, idx: number) => ({
+            id: `chip-${Date.now()}-${idx}`,
+            label: String(label).trim(),
+        }));
+        return {
+            cleanContent: textToProcess.trim(),
+            suggestions: chipSuggestions,
+            metadata,
+        };
+    }
+
     // Check if user signals they're done: "thanks", "got it", "that's all", "I'm done", "end", etc.
     const doneSignals = /\b(thanks|thank you|got it|that['']s all|all set|all good|done|finished|that['']s it|end of|no more|i['']m good|no thanks|no need|nothing else|don['']t need|don['']t want|that['']s enough)\b/i;
     if (userMessage && doneSignals.test(userMessage)) {

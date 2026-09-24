@@ -68,11 +68,15 @@ export interface ArbitratorResult {
 const RECOMMENDATION_PATTERNS = [
   /\b(?:what\s+would\s+you\s+recommend|what\s+do\s+you\s+recommend|what\s+do\s+you\s+suggest)\b/i,
   /\b(?:which\s+would\s+you\s+(?:use|choose|pick|prefer))\b/i,
+  /\b(?:which\s+(?:one\s+)?(?:would|should)\s+you\s+(?:use|choose|pick|recommend))\b/i,
+  /\b(?:which\s+one\s+should\s+i\s+(?:choose|pick|use))\b/i,
   /\b(?:which\s+one\s+(?:makes?\s+more\s+sense|is\s+better|do\s+you\s+prefer))\b/i,
   /\b(?:what\s+do\s+you\s+think|help\s+me\s+decide|you\s+choose|you\s+decide|you\s+pick)\b/i,
   /\b(?:surprise\s+me|pick\s+(?:for\s+)?me|choose\s+(?:for\s+)?me)\b/i,
   /\b(?:what\s+(?:is\s+)?better\s+for\s+this|what\s+fits?\s+(?:this\s+)?best|what\s+makes?\s+sense\s+(?:here|for\s+this))\b/i,
+  /\bwhat'?s?\s+best(?:\s+for\s+this)?\b/i,
   /\b(?:i\s+(?:'?d?\s+)?(?:rather|prefer)\s+(?:you|elora)\s+decide|let\s+(?:you|elora)\s+decide)\b/i,
+  /\bnot\s+sure\b/i,
   /\booo+\s+what\b/i, // "ooo what would you recommend"
   /^(?:whatever|whichever|either|any(?:thing)?)\s+(?:is\s+)?(?:fine|works?|you\s+think|makes\s+sense)/i,
   /\b(?:recommend|reckon|suggest|advise)\b.*\?/i,
@@ -136,20 +140,37 @@ const MULTI_REQUIREMENT_INDICATORS = [
  * based on available requirements state. Never claims objective truth.
  */
 export function buildContextualRecommendation(
-  pendingField: 'class' | 'type' | 'difficulty' | null | undefined,
+  pendingField: 'topic' | 'class' | 'type' | 'difficulty' | null | undefined,
   requirements: AssignmentRequirementsState
 ): { text: string; chips: string[] } {
-  const topic = requirements.topic || 'this topic';
+  const topic = requirements.topic || null;
   const count = requirements.questionCount || 10;
   const level = requirements.level || requirements.className || null;
   const className = requirements.className || null;
   const existingType = requirements.assignmentType;
   const existingDifficulty = requirements.difficulty;
 
+  // ── Topic recommendation ──────────────────────────────────────────────────
+  if (pendingField === 'topic' || (!pendingField && !topic)) {
+    const subjectPrefix = requirements.subject ? `for ${requirements.subject}` : 'for your students';
+    return {
+      text: `Popular topics ${subjectPrefix} include **Fractions & Decimals**, **Reading Comprehension**, **Ecosystems**, or **Creative Writing**. What concept or theme would you like to focus on?`,
+      chips: ['Fractions', 'Decimals & Percentages', 'Reading Comprehension', 'Ecosystems'],
+    };
+  }
+
+  // ── Class recommendation ──────────────────────────────────────────────────
+  if (pendingField === 'class' || (!pendingField && !requirements.classId)) {
+    return {
+      text: "I can tailor this assignment to any of your classes! Which class should I create this for?",
+      chips: className ? [className] : ['Sec 1 English', 'Sec 2 Math'],
+    };
+  }
+
   // ── Type recommendation ───────────────────────────────────────────────────
   if (pendingField === 'type' || (!pendingField && !existingType)) {
     const contextParts: string[] = [];
-    if (topic !== 'this topic') contextParts.push(`a ${count}-question ${topic} quiz`);
+    if (topic) contextParts.push(`a ${count}-question ${topic} quiz`);
     else contextParts.push(`a ${count}-question quiz`);
     if (className) contextParts.push(`for ${className}`);
 
@@ -164,7 +185,7 @@ export function buildContextualRecommendation(
       text = `For ${contextSummary}, **hybrid** tends to work well — it mixes quick questions with some deeper ones, giving you a fuller picture of understanding. **Multiple choice** is a solid pick if you want fast grading. **Open-ended** is better if reasoning matters more than coverage.`;
     } else {
       // Standard 10-question default
-      text = `For ${contextSummary}, I'd lean **multiple choice** if you want fast practice and straightforward grading. **Hybrid** gives more variety and lets you see a little reasoning too — I'd lean hybrid if you want a broader check of understanding.`;
+      text = `For ${contextSummary}, I'd lean **hybrid** if you want a mix of quick checks and a little deeper thinking. **Multiple choice** is great if you mainly want fast practice and straightforward grading. I'd go with hybrid here.`;
     }
 
     return {
@@ -184,11 +205,11 @@ export function buildContextualRecommendation(
     let text: string;
 
     if (level && /\bsec(?:ondary)?\s*[12]\b/i.test(level)) {
-      text = `For ${topic} with ${typeLabel} questions at ${level} level, I'd suggest **medium** — it's appropriately challenging without being overwhelming. Use **easy** if this is a quick confidence-builder, or **challenging** if you want to stretch their thinking.`;
+      text = `For ${topic || 'this topic'} with ${typeLabel} questions at ${level} level, I'd suggest **medium** — it's appropriately challenging without being overwhelming. Use **easy** if this is a quick confidence-builder, or **challenging** if you want to stretch their thinking.`;
     } else if (level && /\bsec(?:ondary)?\s*[34]\b|year\s*[89]|grade\s*[89]/i.test(level)) {
-      text = `For ${topic} at ${level || 'this level'}, **medium** is a safe baseline. If you want to push students or use this for assessment, **challenging** is worth considering. **Easy** works well for revision or warm-up.`;
+      text = `For ${topic || 'this topic'} at ${level || 'this level'}, **medium** is a safe baseline. If you want to push students or use this for assessment, **challenging** is worth considering. **Easy** works well for revision or warm-up.`;
     } else {
-      text = `For ${topic} with ${count} ${typeLabel} questions, **medium** is usually a good starting point — challenging enough to test understanding without being frustrating. Use **easy** for a warm-up or **challenging** if you want to stretch them.`;
+      text = `For ${topic || 'this topic'} with ${count} ${typeLabel} questions, **medium** is usually a good starting point — challenging enough to test understanding without being frustrating. Use **easy** for a warm-up or **challenging** if you want to stretch them.`;
     }
 
     return {
@@ -230,6 +251,11 @@ function detectCorrectedField(
 ): 'topic' | 'questionCount' | 'assignmentType' | 'difficulty' | 'class' | 'duration' | null {
   const lower = text.toLowerCase();
 
+  // Topic correction: "change the topic to decimals", "actually change topic to fractions"
+  if (/\b(?:actually\s+)?(?:change\s+(?:the\s+)?topic\s+to|set\s+(?:the\s+)?topic\s+to|topic\s+(?:to|should\s+be|is))\s+/i.test(lower)) {
+    return 'topic';
+  }
+
   // Count correction: "actually make it 15", "change it to 20 questions"
   if (/\b(?:actually\s+)?(?:make\s+it|change\s+(?:it\s+)?to|use)\s+\d+(?:\s+questions?)?\b/i.test(lower)) {
     return 'questionCount';
@@ -245,8 +271,8 @@ function detectCorrectedField(
     return 'difficulty';
   }
 
-  // Class correction: "actually use my other class"
-  if (/\b(?:actually\s+)?(?:use|change\s+to)\s+(?:my\s+)?(?:other|different)\s+class\b/i.test(lower)) {
+  // Class correction: "actually use my other class", "put it in my other class"
+  if (/\b(?:actually\s+)?(?:use|change\s+to|put\s+it\s+in|switch\s+to)\s+(?:my\s+)?(?:other|different)\s+class\b/i.test(lower)) {
     return 'class';
   }
 

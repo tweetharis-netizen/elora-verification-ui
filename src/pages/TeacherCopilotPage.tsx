@@ -293,6 +293,8 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         apiRenameThread: async (id, title) => { await dataService.updateTeacherConversationTitle(id, title); },
         onActiveThreadChange: async (nextId, nextTitle) => {
             lastSelectedThreadIdRef.current = nextId;
+            setLastGeneratedAssignment(null);
+            conversationMemoryRef.current = createInitialConversationMemory();
             if (!nextId || nextId.startsWith('local-') || nextId.startsWith('temp-')) {
                 setMessages([]);
                 return;
@@ -310,9 +312,26 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         },
     });
 
+    const previousActiveThreadIdRef = useRef<string | null>(null);
+
     useEffect(() => {
+        const prevId = previousActiveThreadIdRef.current;
+        previousActiveThreadIdRef.current = activeThreadId;
+
+        // If this is a local-to-server swap for the same ongoing thread, preserve conversation memory!
+        const isLocalToServerUpgrade = 
+            (!prevId || prevId.startsWith('local-') || prevId.startsWith('temp-')) &&
+            Boolean(activeThreadId && !activeThreadId.startsWith('local-') && !activeThreadId.startsWith('temp-')) &&
+            messages.length > 0;
+
+        if (isLocalToServerUpgrade) {
+            return;
+        }
+
+        // Genuine thread switch or fresh start: clean reset
         conversationMemoryRef.current = createInitialConversationMemory();
-    }, [activeThreadId]);
+        setLastGeneratedAssignment(null);
+    }, [activeThreadId, messages.length]);
 
     // ── UI helpers ──
     const [showScrollButton, setShowScrollButton] = useState(false);
@@ -606,6 +625,8 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         const title = getThreadTitle(thread, currentClassName);
         setActiveConversationTitle(title);
         setMessages([]);
+        setLastGeneratedAssignment(null);
+        conversationMemoryRef.current = createInitialConversationMemory();
 
         if (id.startsWith('local-') || id.startsWith('temp-')) {
             return;
@@ -648,6 +669,8 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         setActiveThreadId(localId);
         setActiveConversationTitle(preferredTitle);
         setMessages([]);
+        setLastGeneratedAssignment(null);
+        conversationMemoryRef.current = createInitialConversationMemory();
     }, [currentClassName, canStartNewChat, hasMessagesInActiveThread]);
 
     // handleDeleteThread, handleRenameThread, handlePinThread — provided by useCopilotThreads hook

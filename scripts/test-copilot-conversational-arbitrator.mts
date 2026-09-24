@@ -603,7 +603,223 @@ test('Cancel resets requirements but preserves prior generated assignment ID', a
     'Previously generated assignment ID still in memory');
 });
 
-// ── Summary ──────────────────────────────────────────────────────────────────
+// ── 14. Live Regression & Conversational Acceptance Suite ───────────────────
+console.log('\n-- 14. Live Regression & Conversational Acceptance Suite');
+
+test('Live Bug 1: "I want to generate an assignment" asks for topic first, NOT question type', async () => {
+  const memory = createInitialConversationMemory();
+  const res = await routeCapability({
+    message: 'I want to generate an assignment',
+    role: 'teacher',
+    authorizedClasses: TEACHER_CLASSES,
+    conversationMemory: memory,
+  });
+
+  assert.equal(res.capability, 'ASSIGNMENT_GENERATION');
+  assert.equal(memory.assignmentRequirements?.pendingField, 'topic', 'Pending field must be topic');
+  assert.ok(!memory.assignmentRequirements?.topic, 'Topic must not be poisoned by user message');
+  assert.match(res.deterministicResponse || '', /What should the assignment be about/i, 'Must ask for topic first');
+  assert.ok(!res.deterministicResponse?.includes('question style'), 'Must NOT jump to question style');
+});
+
+test('Vague natural creation requests start by asking topic first', async () => {
+  const vagueInputs = [
+    'Make me an assignment',
+    'Can you create a quiz?',
+    'Help me create an assignment',
+    "Let's make something for my students",
+    'I need an assignment',
+  ];
+  for (const input of vagueInputs) {
+    const memory = createInitialConversationMemory();
+    const res = await routeCapability({
+      message: input,
+      role: 'teacher',
+      authorizedClasses: TEACHER_CLASSES,
+      conversationMemory: memory,
+    });
+    assert.equal(res.capability, 'ASSIGNMENT_GENERATION', `Should be ASSIGNMENT_GENERATION for: ${input}`);
+    assert.equal(memory.assignmentRequirements?.pendingField, 'topic', `Should pend topic for: ${input}`);
+    assert.match(res.deterministicResponse || '', /What should the assignment be about/i, `Should ask topic for: ${input}`);
+  }
+});
+
+test('Live Bug 2: "Not sure, what would you recommend?" provides intelligent recommendation, NOT repeated question', async () => {
+  const memory = createInitialConversationMemory();
+  // Simulate active flow where topic and class are already known, awaiting type
+  memory.assignmentRequirements = {
+    topic: 'Fractions',
+    questionCount: 10,
+    classId: 'class_a_eng',
+    className: 'Sec 1 English',
+    pendingField: 'type',
+    isReady: false,
+  };
+
+  const res = await routeCapability({
+    message: 'Not sure, what would you recommend?',
+    role: 'teacher',
+    authorizedClasses: TEACHER_CLASSES,
+    conversationMemory: memory,
+  });
+
+  assert.equal(res.capability, 'ASSIGNMENT_GENERATION');
+  assert.ok(!res.deterministicResponse?.includes('What question style would you like: multiple choice, open-ended'),
+    'Must NOT repeat the unanswered question');
+  assert.match(res.deterministicResponse || '', /hybrid/i, 'Recommendation should mention hybrid');
+  assert.match(res.deterministicResponse || '', /multiple choice/i, 'Recommendation should mention multiple choice');
+  assert.match(res.deterministicResponse || '', /Fractions/i, 'Recommendation should contextualize with Fractions');
+  assert.ok(res.clarificationChips && res.clarificationChips.includes('Hybrid'), 'Must offer Hybrid chip');
+  assert.ok(res.clarificationChips && res.clarificationChips.includes('Multiple choice'), 'Must offer MCQ chip');
+
+  // Verify requirements state was preserved
+  assert.equal(memory.assignmentRequirements?.topic, 'Fractions', 'Topic preserved in memory');
+  assert.equal(memory.assignmentRequirements?.classId, 'class_a_eng', 'Class preserved in memory');
+  assert.equal(memory.assignmentRequirements?.pendingField, 'type', 'Still pending type');
+});
+
+test('Additional natural recommendation phrases trigger recommendation', async () => {
+  const recPhrases = [
+    'What would you recommend?',
+    'Which one should I choose?',
+    'You pick.',
+    'What do you think?',
+    "What's best for this?",
+    'Not sure.',
+    'Which would you use?',
+    'Surprise me.',
+  ];
+
+  for (const phrase of recPhrases) {
+    const memory = createInitialConversationMemory();
+    memory.assignmentRequirements = {
+      topic: 'Fractions',
+      questionCount: 10,
+      classId: 'class_a_eng',
+      className: 'Sec 1 English',
+      pendingField: 'type',
+      isReady: false,
+    };
+
+    const res = await routeCapability({
+      message: phrase,
+      role: 'teacher',
+      authorizedClasses: TEACHER_CLASSES,
+      conversationMemory: memory,
+    });
+
+    assert.equal(res.capability, 'ASSIGNMENT_GENERATION', `Should be ASSIGNMENT_GENERATION for: "${phrase}"`);
+    assert.match(res.deterministicResponse || '', /hybrid|multiple choice/i, `Should give recommendation for: "${phrase}"`);
+  }
+});
+
+test('Full multi-turn conversational progression from vague request to ready payload', async () => {
+  const memory = createInitialConversationMemory();
+
+  // Turn 1: Vague start
+  const t1 = await routeCapability({
+    message: 'I want to generate an assignment',
+    role: 'teacher',
+    authorizedClasses: TEACHER_CLASSES,
+    conversationMemory: memory,
+  });
+  assert.equal(memory.assignmentRequirements?.pendingField, 'topic');
+
+  // Turn 2: Teacher gives topic
+  const t2 = await routeCapability({
+    message: 'Fractions.',
+    role: 'teacher',
+    authorizedClasses: TEACHER_CLASSES,
+    conversationMemory: memory,
+  });
+  assert.equal(memory.assignmentRequirements?.topic, 'Fractions');
+  assert.equal(memory.assignmentRequirements?.pendingField, 'class');
+  assert.match(t2.deterministicResponse || '', /What class should this be for/i);
+
+  // Turn 3: Teacher specifies class
+  const t3 = await routeCapability({
+    message: 'Sec 1 English.',
+    role: 'teacher',
+    authorizedClasses: TEACHER_CLASSES,
+    conversationMemory: memory,
+  });
+  assert.equal(memory.assignmentRequirements?.classId, 'class_a_eng');
+  assert.equal(memory.assignmentRequirements?.pendingField, 'type');
+  assert.match(t3.deterministicResponse || '', /question style/i);
+
+  // Turn 4: Teacher asks for recommendation
+  const t4 = await routeCapability({
+    message: 'Not sure, what would you recommend?',
+    role: 'teacher',
+    authorizedClasses: TEACHER_CLASSES,
+    conversationMemory: memory,
+  });
+  assert.match(t4.deterministicResponse || '', /lean (?:hybrid|\*\*hybrid\*\*)/i);
+
+  // Turn 5: Teacher selects hybrid
+  const t5 = await routeCapability({
+    message: "Let's do hybrid.",
+    role: 'teacher',
+    authorizedClasses: TEACHER_CLASSES,
+    conversationMemory: memory,
+  });
+  assert.equal(memory.assignmentRequirements?.assignmentType, 'hybrid');
+  assert.equal(memory.assignmentRequirements?.pendingField, 'difficulty');
+  assert.match(t5.deterministicResponse || '', /keep it easy, medium, or more challenging/i);
+
+  // Turn 6: Teacher answers difficulty and count in one response
+  const t6 = await routeCapability({
+    message: 'Medium, 10 questions.',
+    role: 'teacher',
+    authorizedClasses: TEACHER_CLASSES,
+    conversationMemory: memory,
+  });
+  assert.equal(memory.assignmentRequirements?.isReady, true);
+  assert.equal(memory.assignmentRequirements?.difficulty, 'medium');
+  assert.equal(memory.assignmentRequirements?.questionCount, 10);
+  assert.match(t6.deterministicResponse || '', /<ACTION_PAYLOAD>/);
+  assert.match(t6.deterministicResponse || '', /GENERATE_ASSIGNMENT/);
+});
+
+test('Resilient history inference: recovers pendingField if memory was temporarily unhydrated', async () => {
+  const memory = createInitialConversationMemory(); // fresh, empty memory
+  const history = [
+    { role: 'user', content: 'Create a fractions quiz for Sec 1 English' },
+    { role: 'assistant', content: 'Great! What question style would you like: multiple choice, open-ended, interactive, or a hybrid?' },
+  ];
+
+  const res = await routeCapability({
+    message: 'Not sure, what would you recommend?',
+    role: 'teacher',
+    authorizedClasses: TEACHER_CLASSES,
+    conversationMemory: memory,
+    history,
+  });
+
+  assert.equal(res.capability, 'ASSIGNMENT_GENERATION');
+  assert.match(res.deterministicResponse || '', /hybrid|multiple choice/i,
+    'Successfully inferred type question from history and provided recommendation');
+});
+
+test('"All Classes" sentinel is NEVER treated as a valid canonical class ID', async () => {
+  const sentinels = ['All Classes', 'all-classes', 'all', 'all_classes'];
+
+  for (const sentinel of sentinels) {
+    const memory = createInitialConversationMemory();
+    const res = await routeCapability({
+      message: 'Create a quiz about fractions',
+      role: 'teacher',
+      authorizedClasses: TEACHER_CLASSES,
+      activeClassId: sentinel,
+      conversationMemory: memory,
+    });
+
+    assert.notEqual(memory.assignmentRequirements?.classId, sentinel,
+      `Sentinel "${sentinel}" must not be saved as classId`);
+    assert.equal(memory.assignmentRequirements?.pendingField, 'class',
+      `Multi-class teacher with sentinel "${sentinel}" must clarify class`);
+  }
+});
 
 console.log('\n===========================');
 console.log(`RESULTS: ${passed} passed, ${failed} failed`);

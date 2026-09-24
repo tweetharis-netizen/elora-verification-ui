@@ -316,13 +316,16 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
 
     useEffect(() => {
         const prevId = previousActiveThreadIdRef.current;
+        if (prevId === activeThreadId) {
+            return;
+        }
+
         previousActiveThreadIdRef.current = activeThreadId;
 
         // If this is a local-to-server swap for the same ongoing thread, preserve conversation memory!
         const isLocalToServerUpgrade = 
             (!prevId || prevId.startsWith('local-') || prevId.startsWith('temp-')) &&
-            Boolean(activeThreadId && !activeThreadId.startsWith('local-') && !activeThreadId.startsWith('temp-')) &&
-            messages.length > 0;
+            Boolean(activeThreadId && !activeThreadId.startsWith('local-') && !activeThreadId.startsWith('temp-'));
 
         if (isLocalToServerUpgrade) {
             return;
@@ -331,7 +334,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         // Genuine thread switch or fresh start: clean reset
         conversationMemoryRef.current = createInitialConversationMemory();
         setLastGeneratedAssignment(null);
-    }, [activeThreadId, messages.length]);
+    }, [activeThreadId]);
 
     // ── UI helpers ──
     const [showScrollButton, setShowScrollButton] = useState(false);
@@ -953,6 +956,13 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                 onAssignmentGenerated: (assignment: any) => {
                     if (assignment && assignment.id) {
                         setLastGeneratedAssignment(assignment);
+                        if (conversationMemoryRef.current) {
+                            conversationMemoryRef.current = updateMemoryOnAssignmentGenerated(
+                                conversationMemoryRef.current,
+                                assignment.id,
+                                assignment.title || assignment.topic || 'Untitled Assignment'
+                            );
+                        }
                     }
                 }
             });

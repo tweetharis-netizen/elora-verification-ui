@@ -1136,7 +1136,7 @@ export const ThinkingStrip: React.FC<{
     steps,
     defaultExpanded,
     themeColor = '#14b8a6',
-    headerText = 'How I figured this out'
+    headerText = 'Why this fits'
 }) => {
         const [expanded, setExpanded] = useState(defaultExpanded ?? (window.innerWidth >= 768));
 

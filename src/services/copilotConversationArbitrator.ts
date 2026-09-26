@@ -128,6 +128,7 @@ const ASSIGNMENT_RECOMMENDATION_PATTERNS = [
   /^(?:whatever|whichever|either|any(?:thing)?)\s+(?:is\s+)?(?:fine|works?|you\s+think|makes\s+sense)/i,
   /\b(?:i(?:'?d|\s+would)?\s*(?:rather|prefer)\s+(?:that\s+)?(?:you|elora)\s+(?:decide|choose|pick)|let\s+(?:you|elora)\s+(?:decide|choose|pick))\b/i,
   /^\s*not\s+sure\s*\.?$/i,
+  /\b(?:i'?m\s+not\s+sure|i\s+don'?t\s+know)\s+(?:what\s+(?:assignment|quiz)\s+to\s+make|what\s+to\s+(?:do|choose|pick|create|make))\b/i,
 ];
 
 /**

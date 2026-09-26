@@ -27,6 +27,12 @@ export type ResponseMode =
   | 'UNDO'
   | 'CORRECTION';
 
+export type ConversationTaskState =
+  | 'NO_ACTIVE_TASK'
+  | 'ACTIVE_ASSIGNMENT_TASK'
+  | 'PAUSED_ASSIGNMENT_TASK'
+  | 'OTHER_TASK';
+
 export interface CopilotConversationMemory {
   lastAppliedSummary: string | null;
   lastAppliedTargetIds: string[];
@@ -41,6 +47,9 @@ export interface CopilotConversationMemory {
   lastGeneratedAssignmentId?: string | null;
   lastGeneratedAssignmentTitle?: string | null;
   assignmentRequirements?: AssignmentRequirementsState | null;
+  taskState?: ConversationTaskState;
+  activeTaskType?: string | null;
+  pausedAssignmentRequirements?: AssignmentRequirementsState | null;
 }
 
 /**
@@ -61,6 +70,9 @@ export function createInitialConversationMemory(): CopilotConversationMemory {
     lastGeneratedAssignmentId: null,
     lastGeneratedAssignmentTitle: null,
     assignmentRequirements: null,
+    taskState: 'NO_ACTIVE_TASK',
+    activeTaskType: null,
+    pausedAssignmentRequirements: null,
   };
 }
 
@@ -71,9 +83,77 @@ export function updateMemoryOnRequirementsChange(
   memory: CopilotConversationMemory,
   requirements: AssignmentRequirementsState | null
 ): CopilotConversationMemory {
+  const isPending = !!requirements && !requirements.isReady;
+  const nextTaskState: ConversationTaskState = isPending
+    ? (memory.taskState === 'PAUSED_ASSIGNMENT_TASK' ? 'PAUSED_ASSIGNMENT_TASK' : 'ACTIVE_ASSIGNMENT_TASK')
+    : (requirements?.isReady ? 'ACTIVE_ASSIGNMENT_TASK' : 'NO_ACTIVE_TASK');
+
   return {
     ...memory,
     assignmentRequirements: requirements,
+    taskState: nextTaskState,
+    activeTaskType: isPending || requirements?.isReady ? 'ASSIGNMENT_GENERATION' : null,
+  };
+}
+
+/**
+ * Pure function: pauses active assignment generation without destroying state.
+ */
+export function pauseAssignmentTask(
+  memory: CopilotConversationMemory
+): CopilotConversationMemory {
+  const currentReqs = memory.assignmentRequirements || memory.pausedAssignmentRequirements || null;
+  return {
+    ...memory,
+    taskState: 'PAUSED_ASSIGNMENT_TASK',
+    pausedAssignmentRequirements: currentReqs ? { ...currentReqs } : null,
+  };
+}
+
+/**
+ * Pure function: resumes paused assignment generation task.
+ */
+export function resumeAssignmentTask(
+  memory: CopilotConversationMemory
+): CopilotConversationMemory {
+  const restored = memory.pausedAssignmentRequirements || memory.assignmentRequirements || null;
+  return {
+    ...memory,
+    taskState: 'ACTIVE_ASSIGNMENT_TASK',
+    activeTaskType: 'ASSIGNMENT_GENERATION',
+    assignmentRequirements: restored ? { ...restored } : null,
+  };
+}
+
+/**
+ * Pure function: transitions to a different task without mutating paused assignment state.
+ */
+export function startOtherTask(
+  memory: CopilotConversationMemory,
+  taskType: string
+): CopilotConversationMemory {
+  const currentReqs = memory.assignmentRequirements || memory.pausedAssignmentRequirements || null;
+  return {
+    ...memory,
+    taskState: 'OTHER_TASK',
+    activeTaskType: taskType,
+    activeGoal: taskType,
+    pausedAssignmentRequirements: currentReqs ? { ...currentReqs } : null,
+  };
+}
+
+/**
+ * Pure function: clears active task state.
+ */
+export function clearActiveTask(
+  memory: CopilotConversationMemory
+): CopilotConversationMemory {
+  return {
+    ...memory,
+    taskState: 'NO_ACTIVE_TASK',
+    activeTaskType: null,
+    assignmentRequirements: null,
+    pausedAssignmentRequirements: null,
   };
 }
 

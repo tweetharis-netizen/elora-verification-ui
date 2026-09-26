@@ -35,6 +35,7 @@ import {
     History,
     ThumbsUp,
     ThumbsDown,
+    X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { EloraLogo } from '../EloraLogo';
@@ -308,6 +309,8 @@ export type CopilotLayoutShellProps = {
     role: 'teacher' | 'student' | 'parent';
     leftRail: React.ReactNode;
     children: React.ReactNode;
+    isMobileSidebarOpen?: boolean;
+    onCloseMobileSidebar?: () => void;
 };
 
 
@@ -758,14 +761,41 @@ export const buildUnifiedGreeting = (userName?: string, timeContext?: Authoritat
     return `${greetingPrefix}, ${clean}`;
 };
 
-export const CopilotLayoutShell: React.FC<CopilotLayoutShellProps> = React.memo(({ role, leftRail, children }) => {
+export const CopilotLayoutShell: React.FC<CopilotLayoutShellProps> = React.memo(({ role, leftRail, children, isMobileSidebarOpen, onCloseMobileSidebar }) => {
     const roleBgClass = 'bg-[#fbfcf8]';
 
     return (
         <div className={`flex flex-1 h-full min-h-0 min-w-0 overflow-hidden ${roleBgClass} dark:bg-[var(--elora-surface-alt)] transition-colors duration-500`}>
-            <aside className="hidden md:flex h-full w-[280px] shrink-0 overflow-hidden border-r border-slate-100 dark:border-[var(--elora-border-subtle)] bg-white dark:bg-[var(--elora-surface-main)] transition-colors duration-500">
+            {/* Desktop / tablet thread sidebar */}
+            <aside className="hidden md:flex h-full w-[240px] lg:w-[280px] shrink-0 overflow-hidden border-r border-slate-100 dark:border-[var(--elora-border-subtle)] bg-white dark:bg-[var(--elora-surface-main)] transition-colors duration-500">
                 {leftRail}
             </aside>
+
+            {/* Mobile thread drawer */}
+            {isMobileSidebarOpen && (
+                <div className="fixed inset-0 z-50 md:hidden flex">
+                    <div 
+                        className="fixed inset-0 bg-black/40 backdrop-blur-sm transition-opacity" 
+                        onClick={onCloseMobileSidebar} 
+                    />
+                    <div className="relative w-4/5 max-w-xs h-full bg-white dark:bg-[var(--elora-surface-main)] z-10 flex flex-col shadow-2xl animate-in slide-in-from-left duration-300">
+                        <div className="flex items-center justify-between p-3 border-b border-slate-100 dark:border-slate-800">
+                            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Conversations</span>
+                            <button 
+                                onClick={onCloseMobileSidebar} 
+                                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                aria-label="Close conversation drawer"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+                        <div className="flex-1 min-h-0 overflow-hidden" onClick={() => onCloseMobileSidebar?.()}>
+                            {leftRail}
+                        </div>
+                    </div>
+                </div>
+            )}
+
             <section className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
                 {children}
             </section>
@@ -1065,16 +1095,28 @@ export const CopilotLayout: React.FC<{
  * Mobile Header with Copilot branding
  */
 export const CopilotMobileHeader: React.FC<{
-    themeColor?: string
+    themeColor?: string;
+    onOpenSidebar?: () => void;
 }> = ({
-    themeColor = '#14b8a6'
+    themeColor = '#14b8a6',
+    onOpenSidebar,
 }) => (
-        <div className="md:hidden px-6 h-16 bg-white dark:bg-[var(--elora-surface-main)] border-b border-slate-100 dark:border-[var(--elora-border-subtle)] flex items-center justify-between shrink-0 sticky top-0 z-30 shadow-sm dark:shadow-md transition-colors duration-500">
-            <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl transition-colors duration-500" style={{ backgroundColor: themeColor + '15', color: themeColor }}>
-                    <Sparkles size={18} />
+        <div className="md:hidden px-4 sm:px-6 h-14 sm:h-16 bg-white dark:bg-[var(--elora-surface-main)] border-b border-slate-100 dark:border-[var(--elora-border-subtle)] flex items-center justify-between shrink-0 sticky top-0 z-30 shadow-sm dark:shadow-md transition-colors duration-500">
+            <div className="flex items-center gap-2 sm:gap-2.5">
+                {onOpenSidebar && (
+                    <button
+                        onClick={onOpenSidebar}
+                        className="p-1.5 -ml-1 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                        aria-label="Open conversation history"
+                        title="Conversation history"
+                    >
+                        <History size={18} />
+                    </button>
+                )}
+                <div className="p-1.5 sm:p-2 rounded-xl transition-colors duration-500" style={{ backgroundColor: themeColor + '15', color: themeColor }}>
+                    <Sparkles size={16} />
                 </div>
-                <h2 className="font-bold text-slate-900 dark:text-[var(--elora-text-strong)] tracking-tight">Copilot</h2>
+                <h2 className="font-bold text-slate-900 dark:text-[var(--elora-text-strong)] tracking-tight text-sm sm:text-base">Copilot</h2>
             </div>
             <div className="text-[10px] font-extrabold px-2.5 py-1 rounded-full border border-teal-100 dark:border-teal-900/50 bg-teal-50 dark:bg-teal-950/30 text-teal-600 dark:text-teal-400 tracking-wider transition-colors duration-500">
                 LIVE
@@ -1135,14 +1177,14 @@ export const CopilotSuggestionsBar: React.FC<{
 }> = ({ suggestions, onSuggestionClick, themeColor = '#14b8a6' }) => {
     if (!suggestions || suggestions.length === 0) return null;
     return (
-        <div className="flex flex-wrap items-center gap-2 mt-3 text-xs animate-in fade-in slide-in-from-bottom-1 duration-400">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mt-3 text-xs animate-in fade-in slide-in-from-bottom-1 duration-400 max-w-full">
             {suggestions.map((s) => {
                 return (
                     <button
                         key={s.id}
                         onClick={() => onSuggestionClick(s.label)}
                         title={s.label}
-                        className="px-4 py-2 text-[12px] font-semibold rounded-full border shadow-sm transition-all duration-300 active:scale-95 max-w-full text-left break-words"
+                        className="px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-[12px] font-semibold rounded-full border shadow-sm transition-all duration-300 active:scale-95 max-w-full text-left break-words min-h-[34px] sm:min-h-[36px] flex items-center"
                         style={{
                             backgroundColor: 'transparent',
                             color: themeColor,
@@ -1270,13 +1312,13 @@ export const CopilotMessageBubble = memo(({
 
     return (
         <div className={`flex w-full ${message.role === 'user' ? 'justify-end' : 'justify-start'} animate-in fade-in slide-in-from-bottom-2 duration-500`}>
-            <div className={`max-w-[95%] md:max-w-3xl flex flex-col min-w-0 max-w-full ${message.role === 'user' ? 'items-end' : 'items-start'}`}>
+            <div className={`max-w-[92%] sm:max-w-[88%] md:max-w-3xl flex flex-col min-w-0 max-w-full ${message.role === 'user' ? 'items-end' : 'items-start'}`}>
                 {message.role === 'assistant' && message.steps && message.steps.length > 0 && (
                     <ThinkingStrip steps={message.steps} defaultExpanded={shouldAutoExpandSteps} themeColor={themeColor} headerText={thinkingStripHeader} />
                 )}
 
                 <div
-                    className={`px-6 py-4 text-[15px] md:text-[16px] leading-[1.6] transition-all max-w-full break-words ${message.role === 'user'
+                    className={`px-4 sm:px-6 py-3 sm:py-4 text-[14px] sm:text-[15px] md:text-[16px] leading-[1.6] transition-all max-w-full break-words ${message.role === 'user'
                         ? 'text-white rounded-[24px] rounded-br-[4px] shadow-lg shadow-teal-500/10'
                         : 'bg-white rounded-[24px] rounded-bl-[4px] border border-slate-100 shadow-sm text-slate-800'
                         }`}

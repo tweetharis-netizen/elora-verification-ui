@@ -8,6 +8,7 @@ import { ArtifactStudio, CopilotContextBar } from '../components/Copilot/Copilot
 import { useAssignmentContext } from '../contexts/AssignmentContext';
 import type { MentionedAssignment } from '../lib/llm/types';
 import { useAuth } from '../auth/AuthContext';
+import { useSidebarState } from '../hooks/useSidebarState';
 import { useDemoMode } from '../hooks/useDemoMode';
 import { shouldGateCopilotAccess } from '../hooks/useAuthGate';
 import { DemoBanner } from '../components/DemoBanner';
@@ -97,7 +98,8 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
     const navigate = useNavigate();
     const location = useLocation();
     const isDemo = useDemoMode();
-    const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+    const [isSidebarOpen, setIsSidebarOpen] = useSidebarState(true);
+    const [isMobileThreadDrawerOpen, setIsMobileThreadDrawerOpen] = useState(false);
 
     const currentRole: 'parent' = 'parent';
     const fallbackName = isDemo ? demoParentName : (currentUser?.preferredName ?? currentUser?.name ?? 'Parent');
@@ -803,20 +805,25 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
             contentMaxWidth="max-w-none"
             chatAreaClassName={isDemo ? undefined : "flex-1 h-full flex flex-col min-w-0 bg-slate-50 relative overflow-hidden"}
         >
-            <CopilotMobileHeader themeColor="#D97706" />
+            <CopilotMobileHeader themeColor="#D97706" onOpenSidebar={() => setIsMobileThreadDrawerOpen(true)} />
 
 
             {showAuthGate ? (
                 <CopilotAuthGate role="Parent" themeColor="#D97706" />
             ) : (
-                <CopilotLayoutShell role="parent" leftRail={sidebarContent}>
+                <CopilotLayoutShell 
+                    role="parent" 
+                    leftRail={sidebarContent}
+                    isMobileSidebarOpen={isMobileThreadDrawerOpen}
+                    onCloseMobileSidebar={() => setIsMobileThreadDrawerOpen(false)}
+                >
                     <ArtifactContext.Provider value={artifactState}>
                         <div className={`flex flex-col lg:flex-row w-full h-[calc(100vh-4rem)] h-[calc(100dvh-4rem)] min-h-0 overflow-hidden bg-gray-50/50 dark:bg-[var(--elora-chat-canvas)] relative transition-colors duration-500 ${activeArtifact ? 'p-3 md:p-5 gap-4' : ''}`}>
                             <div className={`flex flex-col min-h-0 min-w-0 transition-all duration-300 ${activeArtifact ? 'flex-1 lg:w-1/2 xl:w-7/12 border border-slate-200/80 rounded-2xl overflow-hidden shadow-sm bg-white' : 'flex-1 w-full'}`}>
                                 <div
                                     ref={messagesAreaRef}
                                     onScroll={handleMessagesScroll}
-                                    className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden w-full p-4 md:p-6 space-y-6 pb-36 md:pb-40 scroll-smooth"
+                                    className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden w-full p-4 md:p-6 space-y-6 pb-6 md:pb-8 scroll-smooth"
                                 >
                                     <div className="max-w-[720px] mx-auto flex flex-col min-h-full">
                                 {serviceNotice && (
@@ -887,7 +894,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                             </div>
                         </div>
 
-                        <div className="shrink-0 border-t border-slate-200/80 dark:border-[var(--elora-border-subtle)] bg-white dark:bg-[var(--elora-surface-main)] px-6 py-4 z-10 transition-colors duration-500">
+                        <div className="shrink-0 border-t border-slate-200/80 dark:border-[var(--elora-border-subtle)] bg-white dark:bg-[var(--elora-surface-main)] px-3 sm:px-6 py-3 sm:py-4 z-10 transition-colors duration-500">
                             <div className="max-w-3xl mx-auto space-y-4">
 
                                 {attachedFiles.length > 0 && (
@@ -980,7 +987,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                             </div>
 
                             {activeArtifact && (
-                                <div className="w-full lg:w-1/2 xl:w-5/12 h-full min-h-0 animate-in slide-in-from-right-5 duration-300">
+                                <div className="fixed inset-0 z-50 p-2 sm:p-4 bg-black/40 backdrop-blur-sm lg:relative lg:inset-auto lg:z-auto lg:p-0 lg:bg-transparent lg:w-1/2 xl:w-5/12 h-full min-h-0 animate-in slide-in-from-right-5 duration-300">
                                     <InteractiveCanvas 
                                         code={activeArtifact} 
                                         isOpen={!!activeArtifact} 

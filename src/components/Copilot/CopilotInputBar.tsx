@@ -568,20 +568,20 @@ export const CopilotInputBar: React.FC<{
             >
                 {/* File Attachments Area */}
                 {taggedAssignment && (
-                  <div className={`flex items-center gap-2 mt-3 mx-4 px-3 py-1.5 ${rTheme.pillBg} ${rTheme.pillText} text-sm font-medium rounded-lg w-fit border ${rTheme.pillBorder} shadow-sm animate-in fade-in slide-in-from-bottom-2`}>
-                    <span className="font-bold">@</span>
-                    <span>{taggedAssignment.title || taggedAssignment.name || 'Context Tagged'}</span>
-                    <button onClick={() => { setTaggedAssignment(null); setTaggedMentions(prev => prev.filter(m => m.entityId !== (taggedAssignment.id || ''))); }} className={`ml-2 text-slate-400 ${rTheme.pillHover}`}>
-                      <X className="w-4 h-4"/>
+                  <div className={`flex items-center gap-2 mt-3 mx-4 px-3 py-1.5 ${rTheme.pillBg} ${rTheme.pillText} text-xs sm:text-sm font-medium rounded-lg max-w-[calc(100%-2rem)] w-fit border ${rTheme.pillBorder} shadow-sm animate-in fade-in slide-in-from-bottom-2`}>
+                    <span className="font-bold shrink-0">@</span>
+                    <span className="truncate">{taggedAssignment.title || taggedAssignment.name || 'Context Tagged'}</span>
+                    <button onClick={() => { setTaggedAssignment(null); setTaggedMentions(prev => prev.filter(m => m.entityId !== (taggedAssignment.id || ''))); }} className={`ml-1 text-slate-400 shrink-0 ${rTheme.pillHover}`}>
+                      <X className="w-3.5 h-3.5"/>
                     </button>
                   </div>
                 )}
                 {attachedDoc && (
-                  <div className="flex items-center gap-2 mt-3 mx-4 px-3 py-1.5 bg-slate-100 text-slate-700 text-sm font-medium rounded-lg w-fit border border-slate-200 shadow-sm animate-in fade-in slide-in-from-bottom-2">
-                    <FileText className="w-4 h-4 text-slate-500"/>
-                    <span>{attachedDoc}</span>
-                    <button onClick={() => { setAttachedDoc(null); setAttachedFile(null); }} className="ml-2 text-slate-400 hover:text-slate-600">
-                      <X className="w-4 h-4"/>
+                  <div className="flex items-center gap-2 mt-3 mx-4 px-3 py-1.5 bg-slate-100 text-slate-700 text-xs sm:text-sm font-medium rounded-lg max-w-[calc(100%-2rem)] w-fit border border-slate-200 shadow-sm animate-in fade-in slide-in-from-bottom-2">
+                    <FileText className="w-3.5 h-3.5 text-slate-500 shrink-0"/>
+                    <span className="truncate">{attachedDoc}</span>
+                    <button onClick={() => { setAttachedDoc(null); setAttachedFile(null); }} className="ml-1 text-slate-400 hover:text-slate-600 shrink-0">
+                      <X className="w-3.5 h-3.5"/>
                     </button>
                   </div>
                 )}
@@ -613,7 +613,7 @@ export const CopilotInputBar: React.FC<{
                 )}
 
                 <div className="relative min-h-[56px] w-full flex">
-                    <div className="absolute left-2 top-2 z-20">
+                    <div className="absolute left-1.5 sm:left-2 top-1.5 sm:top-2 z-20">
                         <button 
                             type="button"
                             onClick={() => {
@@ -621,9 +621,9 @@ export const CopilotInputBar: React.FC<{
                                 setTimeout(() => setMockToast(null), 3000);
                                 setIsAttachMenuOpen(false);
                             }}
-                            className="p-2 text-slate-400 hover:text-slate-600 transition-colors"
+                            className="p-1.5 sm:p-2 text-slate-400 hover:text-slate-600 transition-colors"
                         >
-                            <Plus className="w-6 h-6"/>
+                            <Plus className="w-5 h-5 sm:w-6 sm:h-6"/>
                         </button>
 
                         {/* Popover Menu */}
@@ -639,7 +639,7 @@ export const CopilotInputBar: React.FC<{
                         )}
                     </div>
                     <div 
-                        className="absolute inset-0 pl-12 py-4 text-base font-medium whitespace-pre-wrap break-words w-full pr-36 pointer-events-none"
+                        className="absolute inset-0 pl-10 sm:pl-12 py-3 sm:py-4 text-sm sm:text-base font-medium whitespace-pre-wrap break-words w-full pr-24 sm:pr-36 pointer-events-none"
                         style={{ fontFamily: 'inherit', lineHeight: 'inherit' }}
                     >
                         {renderHighlights()}
@@ -718,7 +718,7 @@ export const CopilotInputBar: React.FC<{
                             }
                         }}
                         placeholder={dynamicPlaceholder}
-                        className="w-full bg-transparent pl-12 py-4 text-base font-medium outline-none pr-36 resize-none min-h-[56px] max-h-32 z-10 placeholder:text-slate-500 dark:placeholder:text-[var(--elora-text-secondary)]"
+                        className="w-full bg-transparent pl-10 sm:pl-12 py-3 sm:py-4 text-sm sm:text-base font-medium outline-none pr-24 sm:pr-36 resize-none min-h-[48px] sm:min-h-[56px] max-h-32 z-10 placeholder:text-slate-500 dark:placeholder:text-[var(--elora-text-secondary)]"
                         rows={1}
                         style={{ 
                             color: hasMentions ? 'transparent' : 'var(--elora-text-strong, #1e293b)', 
@@ -729,7 +729,7 @@ export const CopilotInputBar: React.FC<{
                 
                 {/* Inline @mention Menu */}
                 {isMentionMenuOpen && (
-                  <div className={`absolute bottom-full left-0 mb-2 w-72 max-h-60 overflow-y-auto z-50 ${rTheme.menuBg} backdrop-blur-md border ${rTheme.menuBorder} rounded-xl ${rTheme.menuShadow} animate-in fade-in slide-in-from-bottom-2`}>
+                  <div className={`absolute bottom-full left-0 mb-2 w-[calc(100vw-2rem)] max-w-xs sm:w-72 max-h-60 overflow-y-auto z-50 ${rTheme.menuBg} backdrop-blur-md border ${rTheme.menuBorder} rounded-xl ${rTheme.menuShadow} animate-in fade-in slide-in-from-bottom-2`}>
                     {/* Role-keyed header */}
                     <div className={`text-[10px] font-bold tracking-wider uppercase ${rTheme.menuHeaderText} px-3 pt-2 pb-1.5 border-b border-slate-100/80`}>
                       Select Context
@@ -754,7 +754,7 @@ export const CopilotInputBar: React.FC<{
                                 if (isDisabled) return;
                                 selectMentionItem(ctx);
                               }}
-                              className={`w-full cursor-pointer p-3 transition-colors flex items-center gap-2.5 rounded-lg text-left ${
+                              className={`w-full cursor-pointer p-2.5 sm:p-3 transition-colors flex items-center gap-2 sm:gap-2.5 rounded-lg text-left ${
                                 isDisabled
                                   ? 'opacity-60 cursor-default'
                                   : `${rTheme.itemHoverBg} ${rTheme.itemHoverText} ${
@@ -768,14 +768,14 @@ export const CopilotInputBar: React.FC<{
                                 {isDisabled ? '✨' : (ctx.type === 'class' ? '🏫' : ctx.type === 'lesson' ? '📋' : ctx.type === 'student' ? '👤' : '📄')}
                               </span>
                               <div className="flex flex-col min-w-0">
-                                <span className={`font-bold text-sm leading-tight truncate ${
+                                <span className={`font-bold text-xs sm:text-sm leading-tight truncate ${
                                   isDisabled ? 'text-gray-400' : 'text-gray-900'
                                 }`}>
                                   {ctx.displayLabel || ctx.label}
                                 </span>
                                 {ctxSubtitle && (
                                   <span
-                                    className="text-gray-400 text-[11px] font-normal leading-tight mt-0.5 truncate"
+                                    className="text-gray-400 text-[10px] sm:text-[11px] font-normal leading-tight mt-0.5 truncate"
                                     title={ctxSubtitle}
                                   >
                                     {ctxSubtitle}
@@ -789,7 +789,7 @@ export const CopilotInputBar: React.FC<{
                   </div>
                 )}
                 
-                <div className="absolute right-2 top-2 flex items-center gap-1.5 z-20">
+                <div className="absolute right-1.5 sm:right-2 top-1.5 sm:top-2 flex items-center gap-1 sm:gap-1.5 z-20">
                     {isSpeechSupported && (
                         <button
                             onClick={() => {
@@ -797,7 +797,7 @@ export const CopilotInputBar: React.FC<{
                                 setTimeout(() => setMockToast(null), 3000);
                             }}
                             disabled={isThinking || isUploading || files.length >= 5}
-                            className={`w-10 h-10 flex items-center justify-center rounded-xl transition-all duration-300 relative ${
+                            className={`w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center rounded-lg sm:rounded-xl transition-all duration-300 relative ${
                                 isListening 
                                     ? 'bg-gradient-to-tr from-teal-500/20 to-fuchsia-500/20 shadow-[0_0_15px_rgba(20,184,166,0.3)] border border-teal-500/30' 
                                     : 'text-slate-400 hover:text-slate-600 hover:bg-slate-50'
@@ -805,9 +805,9 @@ export const CopilotInputBar: React.FC<{
                             title="Voice Input"
                         >
                             {isListening && (
-                                <span className="absolute inset-0 rounded-xl bg-gradient-to-tr from-teal-500 to-fuchsia-500 opacity-20 animate-pulse" />
+                                <span className="absolute inset-0 rounded-lg sm:rounded-xl bg-gradient-to-tr from-teal-500 to-fuchsia-500 opacity-20 animate-pulse" />
                             )}
-                            <Mic size={20} strokeWidth={2} className={isListening ? 'text-teal-600 dark:text-teal-400 drop-shadow-md z-10' : ''} />
+                            <Mic size={16} strokeWidth={2} className={`sm:w-5 sm:h-5 ${isListening ? 'text-teal-600 dark:text-teal-400 drop-shadow-md z-10' : ''}`} />
                         </button>
                     )}
                     <button
@@ -817,22 +817,22 @@ export const CopilotInputBar: React.FC<{
                         }}
                         disabled={isThinking || isUploading || files.length >= 5}
                         aria-label={files.length >= 5 ? "File attachment limit reached" : "Attach a file"}
-                        className="w-10 h-10 flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-50 transition-all duration-300 active:scale-90 disabled:opacity-50"
+                        className="w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center rounded-lg sm:rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-50 transition-all duration-300 active:scale-90 disabled:opacity-50"
                         title={files.length >= 5 ? "Max 5 files per message" : "Attach a file (max 5)"}
                     >
-                        <Paperclip size={20} strokeWidth={2} />
+                        <Paperclip size={16} strokeWidth={2} className="sm:w-5 sm:h-5" />
                     </button>
 
                     {isThinking ? (
                         <button
                             type="button"
                             onClick={() => onStop?.()}
-                            className="w-10 h-10 flex items-center justify-center rounded-xl bg-slate-900 hover:bg-slate-700 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 transition-all duration-200 shadow-sm active:scale-90 shrink-0"
+                            className="w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center rounded-lg sm:rounded-xl bg-slate-900 hover:bg-slate-700 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 transition-all duration-200 shadow-sm active:scale-90 shrink-0"
                             title="Stop generating"
                             aria-label="Stop generating"
                         >
                             {/* Square stop icon */}
-                            <div className="w-3.5 h-3.5 bg-current rounded-[3px]" />
+                            <div className="w-3 h-3 sm:w-3.5 sm:h-3.5 bg-current rounded-[2px] sm:rounded-[3px]" />
                         </button>
                     ) : (
                         <button
@@ -851,19 +851,19 @@ export const CopilotInputBar: React.FC<{
                                     setAttachedDoc(null);
                                     setAttachedFile(null);
                                     setLocalError(null);
-                                    if (textareaRef.current) textareaRef.current.style.height = '56px';
+                                    if (textareaRef.current) textareaRef.current.style.height = window.innerWidth < 640 ? '48px' : '56px';
                                 }
                             }}
                             disabled={(!value.trim() && files.length === 0 && !attachedDoc) || isThinking || isUploading}
                             aria-label="Send message"
-                            className={`w-10 h-10 flex items-center justify-center rounded-xl transition-all duration-300 shadow-sm ${
+                            className={`w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center rounded-lg sm:rounded-xl transition-all duration-300 shadow-sm ${
                                 (value.trim() || files.length > 0 || attachedDoc) && !isThinking && !isUploading
                                     ? `text-white shadow-lg active:scale-90`
                                     : 'bg-slate-50 text-slate-300'
                             }`}
                             style={(value.trim() || files.length > 0 || attachedDoc) && !isThinking && !isUploading ? { backgroundColor: themeColor } : {}}
                         >
-                            <ArrowRight size={20} strokeWidth={2.5} />
+                            <ArrowRight size={16} strokeWidth={2.5} className="sm:w-5 sm:h-5" />
                         </button>
                     )}
                 </div>

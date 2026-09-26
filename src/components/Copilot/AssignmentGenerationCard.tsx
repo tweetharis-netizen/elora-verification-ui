@@ -308,7 +308,7 @@ export const AssignmentGenerationCard: React.FC<AssignmentGenerationCardProps> =
     return (
         <div 
             data-testid="assignment-generation-card"
-            className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col w-full max-w-xl transition-all"
+            className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col w-full max-w-full sm:max-w-xl transition-all"
         >
             {/* Header */}
             <div 
@@ -509,7 +509,7 @@ export const AssignmentGenerationCard: React.FC<AssignmentGenerationCardProps> =
                 {state === 'ready' && (
                     <button
                         onClick={handleStartGeneration}
-                        className="w-full flex items-center justify-center gap-2 px-4 py-2 text-white text-sm font-medium rounded-lg shadow-sm hover:opacity-95 transition-opacity"
+                        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-white text-sm font-medium rounded-lg shadow-sm hover:opacity-95 transition-opacity min-h-[44px]"
                         style={{ backgroundColor: themeColor }}
                     >
                         <Play className="w-4 h-4 fill-current" />
@@ -518,19 +518,19 @@ export const AssignmentGenerationCard: React.FC<AssignmentGenerationCardProps> =
                 )}
 
                 {state === 'success' && (
-                    <>
-                        <span className="text-xs text-slate-500 dark:text-slate-400">
+                    <div className="w-full flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-2">
+                        <span className="text-xs text-slate-500 dark:text-slate-400 text-center sm:text-left">
                             Saved as draft
                         </span>
                         <button
                             onClick={handleOpenStudio}
-                            className="flex items-center gap-2 px-4 py-2 hover:opacity-90 text-white text-sm font-medium rounded-lg shadow-sm transition-opacity"
+                            className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2 hover:opacity-90 text-white text-sm font-medium rounded-lg shadow-sm transition-opacity min-h-[40px]"
                             style={{ backgroundColor: themeColor }}
                         >
                             Open in Assignment Studio
                             <ArrowRight size={16} />
                         </button>
-                    </>
+                    </div>
                 )}
 
                 {(state === 'generating' || state === 'saving') && (

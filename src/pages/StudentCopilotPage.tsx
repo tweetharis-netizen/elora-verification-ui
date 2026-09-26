@@ -206,6 +206,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const isDemo = useDemoMode();
     const showAuthGate = !isDemo && shouldGateCopilotAccess({ isVerified, isGuest });
     const [isSidebarOpen, setIsSidebarOpen] = useSidebarState(true);
+    const [isMobileThreadDrawerOpen, setIsMobileThreadDrawerOpen] = useState(false);
 
     const [studentDisplayName, setStudentDisplayName] = useState<string>(() => {
         if (isDemo) return demoStudentName;
@@ -1144,12 +1145,17 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             chatAreaClassName={isDemo ? undefined : "flex-1 h-full flex flex-col min-w-0 bg-slate-50 dark:bg-[var(--elora-chat-canvas)] relative overflow-hidden transition-colors duration-500"}
         >
 
-            <CopilotMobileHeader themeColor={activeThemeColor} />
+            <CopilotMobileHeader themeColor={activeThemeColor} onOpenSidebar={() => setIsMobileThreadDrawerOpen(true)} />
 
             {showAuthGate ? (
                 <CopilotAuthGate role="Student" themeColor={activeThemeColor} />
             ) : (
-                <CopilotLayoutShell role="student" leftRail={isDemo ? <></> : sidebarContent}>
+                <CopilotLayoutShell 
+                    role="student" 
+                    leftRail={isDemo ? <></> : sidebarContent}
+                    isMobileSidebarOpen={isMobileThreadDrawerOpen}
+                    onCloseMobileSidebar={() => setIsMobileThreadDrawerOpen(false)}
+                >
                     <ArtifactContext.Provider value={artifactState}>
                         <div className={`flex flex-col lg:flex-row w-full h-[calc(100vh-4rem)] h-[calc(100dvh-4rem)] min-h-0 overflow-hidden bg-gray-50/50 dark:bg-[var(--elora-chat-canvas)] relative transition-colors duration-500 ${activeArtifact ? 'p-3 md:p-5 gap-4' : ''}`}>
                             <div className={`flex flex-col min-h-0 min-w-0 transition-all duration-300 ${activeArtifact ? 'flex-1 lg:w-1/2 xl:w-7/12 border border-slate-200/80 rounded-2xl overflow-hidden shadow-sm bg-white' : 'flex-1 w-full'}`}>
@@ -1158,7 +1164,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                 <div
                                     ref={messagesAreaRef}
                                     onScroll={handleMessagesScroll}
-                                    className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden w-full p-4 md:p-6 space-y-6 pb-36 md:pb-40 scroll-smooth"
+                                    className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden w-full p-4 md:p-6 space-y-6 pb-6 md:pb-8 scroll-smooth"
                                 >
                                     <div className="max-w-[720px] mx-auto flex flex-col min-h-full">
                                         {serviceNotice && (
@@ -1246,7 +1252,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                     </div>
                                 </div>
 
-                                <div className="shrink-0 border-t border-slate-200/80 dark:border-[var(--elora-border-subtle)] bg-white dark:bg-[var(--elora-surface-main)] px-6 py-4 z-10 transition-colors duration-500">
+                                <div className="shrink-0 border-t border-slate-200/80 dark:border-[var(--elora-border-subtle)] bg-white dark:bg-[var(--elora-surface-main)] px-3 sm:px-6 py-3 sm:py-4 z-10 transition-colors duration-500">
                                     <div className="max-w-3xl mx-auto space-y-4">
 
                                         <div className="flex-1">
@@ -1324,7 +1330,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                             </div>
 
                             {activeArtifact && (
-                                <div className="w-full lg:w-1/2 xl:w-5/12 h-full min-h-0 animate-in slide-in-from-right-5 duration-300">
+                                <div className="fixed inset-0 z-50 p-2 sm:p-4 bg-black/40 backdrop-blur-sm lg:relative lg:inset-auto lg:z-auto lg:p-0 lg:bg-transparent lg:w-1/2 xl:w-5/12 h-full min-h-0 animate-in slide-in-from-right-5 duration-300">
                                     <InteractiveCanvas 
                                         code={activeArtifact} 
                                         isOpen={!!activeArtifact} 

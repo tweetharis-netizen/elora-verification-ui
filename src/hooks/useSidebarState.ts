@@ -12,6 +12,9 @@ export function useSidebarState(initialState = true) {
         } catch (e) {
             console.warn('localStorage access failed:', e);
         }
+        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+            return false;
+        }
         return initialState;
     });
 

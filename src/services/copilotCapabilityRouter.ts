@@ -23,12 +23,20 @@ import { parseReferenceMentions, normalizeReferenceMentions } from '../lib/menti
 import { getAuthoritativeTimeContext, formatRelativeDueDate, AuthoritativeTimeContext } from '../lib/timeContext';
 import { resolveDisplayName } from '../utils/userGreeting';
 import type { AssignmentCopilotContext } from './copilotAssignmentTypes';
-import type { CopilotConversationMemory } from './copilotConversationMemory';
+import {
+  type CopilotConversationMemory,
+  pauseAssignmentTask,
+  resumeAssignmentTask,
+  startOtherTask,
+  clearActiveTask,
+} from './copilotConversationMemory.js';
 import { processAssignmentRequirements, isVagueGenerationIntent, type AssignmentRequirementsState } from './copilotAssignmentRequirements.js';
 import { isAllClassesSentinel } from './canonicalClassResolver.js';
 import {
   arbitrateGenerationFlowMessage,
   buildFormatExplanation,
+  CLASS_RECOMMENDATION_PATTERNS,
+  PEDAGOGICAL_ADVICE_PATTERNS,
   type GenerationFlowIntent,
 } from './copilotConversationArbitrator.js';
 
@@ -634,8 +642,11 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
   }
 
   // Route 3: Class / Course Context Queries
+  const isClassRecommendationQuery =
+    role === 'teacher' && CLASS_RECOMMENDATION_PATTERNS.some(p => p.test(cleanLower));
+
   const isClassQuery =
-    (role === 'teacher' && TEACHER_CLASS_QUERY_PATTERN.test(cleanLower)) ||
+    (role === 'teacher' && (TEACHER_CLASS_QUERY_PATTERN.test(cleanLower) || isClassRecommendationQuery)) ||
     (role === 'student' && STUDENT_CLASS_QUERY_PATTERN.test(cleanLower)) ||
     (role === 'parent' && PARENT_CLASS_QUERY_PATTERN.test(cleanLower)) ||
     (targetEntityType === 'class');
@@ -664,6 +675,11 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
       } else {
         directResponse = `Your child is not currently enrolled in any classes.`;
       }
+    }
+
+    if (input.conversationMemory?.assignmentRequirements && !input.conversationMemory.assignmentRequirements.isReady) {
+      input.conversationMemory.taskState = 'PAUSED_ASSIGNMENT_TASK';
+      input.conversationMemory.pausedAssignmentRequirements = { ...input.conversationMemory.assignmentRequirements };
     }
 
     return {
@@ -818,7 +834,11 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
   }
 
   // Route 3.4: Assignment Generation (Teacher only) with natural requirements gathering and canonical resolution
-  let currentRequirements = input.conversationMemory?.assignmentRequirements || null;
+  const isTaskPaused =
+    input.conversationMemory?.taskState === 'PAUSED_ASSIGNMENT_TASK' ||
+    input.conversationMemory?.taskState === 'OTHER_TASK';
+  const pausedRequirements = input.conversationMemory?.pausedAssignmentRequirements || null;
+  let currentRequirements = input.conversationMemory?.assignmentRequirements || (isTaskPaused ? pausedRequirements : null);
 
   if (role === 'teacher' && (!currentRequirements || !currentRequirements.pendingField)) {
     const inferred = inferPendingRequirementsFromHistory(input.history);
@@ -827,6 +847,7 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
         currentRequirements = inferred;
         if (input.conversationMemory) {
           input.conversationMemory.assignmentRequirements = inferred;
+          input.conversationMemory.taskState = 'ACTIVE_ASSIGNMENT_TASK';
         }
       } else if (!currentRequirements.pendingField) {
         currentRequirements.pendingField = inferred.pendingField;
@@ -859,10 +880,18 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
       flowIntent = arbitrationResult.intent;
     }
 
+    // When paused, do not let generic non-update messages hijack back to requirements gathering
+    if (isTaskPaused && flowIntent === 'REQUIREMENT_VALUE' && !isExplicitGenerationIntent) {
+      flowIntent = 'NORMAL_CHAT';
+    }
+
     // ── CANCEL ──────────────────────────────────────────────────────────────
     if (flowIntent === 'CANCEL') {
       if (input.conversationMemory) {
+        input.conversationMemory.taskState = 'NO_ACTIVE_TASK';
+        input.conversationMemory.activeTaskType = null;
         input.conversationMemory.assignmentRequirements = null;
+        input.conversationMemory.pausedAssignmentRequirements = null;
         input.conversationMemory.activeGoal = null;
         input.conversationMemory.activeEntityId = null;
       }
@@ -890,18 +919,167 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
 
     // ── RESUME ───────────────────────────────────────────────────────────────
     if (flowIntent === 'RESUME') {
-      // Fall through to process requirements with the existing state (re-emit the next question)
-      // We do this by treating it as a REQUIREMENT_VALUE with no new data.
+      const restored = input.conversationMemory?.pausedAssignmentRequirements ||
+        input.conversationMemory?.assignmentRequirements ||
+        currentRequirements;
+      if (input.conversationMemory) {
+        input.conversationMemory.taskState = 'ACTIVE_ASSIGNMENT_TASK';
+        input.conversationMemory.activeTaskType = 'ASSIGNMENT_GENERATION';
+        input.conversationMemory.pausedAssignmentRequirements = null;
+      }
+
+      const rawActiveClassId = input.activeClassId ||
+        (targetEntityType === 'class' ? targetEntityId : null) ||
+        null;
+      const activeClassId = (rawActiveClassId && !isAllClassesSentinel(rawActiveClassId))
+        ? rawActiveClassId
+        : null;
+
+      const evalResult = processAssignmentRequirements({
+        userInput: '', // Empty input so no new fields are parsed or overwritten
+        previousRequirements: restored,
+        authorizedClasses: input.authorizedClasses as any,
+        activeClassId,
+      });
+
+      if (input.conversationMemory) {
+        input.conversationMemory.assignmentRequirements = evalResult.state;
+      }
+
+      const chips = evalResult.chips || [];
+      const topicPrefix = restored?.topic ? `Continuing with your **${restored.topic}** assignment:` : "Resuming where we left off:";
+      const deterministicResponse = chips.length > 0
+        ? `${topicPrefix} ${evalResult.prompt}\n\n<ACTION_PAYLOAD> ${JSON.stringify({ chips, pendingField: evalResult.state.pendingField })} </ACTION_PAYLOAD>`
+        : `${topicPrefix} ${evalResult.prompt}`;
+
+      return {
+        capability: 'ASSIGNMENT_GENERATION',
+        confidence: 'high',
+        resolvedRole: role,
+        resolvedMentions,
+        targetEntityId: evalResult.state.classId || null,
+        targetEntityType: evalResult.state.classId ? 'class' : null,
+        targetEntityLabel: evalResult.state.className || null,
+        targetQuestionPosition: null,
+        targetQuestionId: null,
+        emotionalState,
+        hasEmotionalDistress: false,
+        hasTaskIntent: true,
+        isMixedIntent: false,
+        clarificationRequired: evalResult.state.pendingField === 'class',
+        clarificationPrompt: evalResult.state.pendingField === 'class' ? evalResult.prompt : undefined,
+        clarificationChips: chips.length > 0 ? chips : undefined,
+        minContextRequirements: ['none'],
+        requiresLlm: false,
+        deterministicResponse,
+        diagnostics: {
+          chosenCapability: 'ASSIGNMENT_GENERATION',
+          confidence: 'high',
+          routingLatencyMs: Date.now() - startTime,
+          decisionReason: 'Resumed paused assignment task',
+          isDeterministic: true,
+        },
+      };
     }
 
     // ── NEW TASK ─────────────────────────────────────────────────────────────
     if (flowIntent === 'NEW_TASK') {
-      // Reset only requirements, preserve conversation history
-      if (input.conversationMemory) {
-        input.conversationMemory.assignmentRequirements = null;
-        input.conversationMemory.activeGoal = 'ASSIGNMENT_GENERATION';
+      if (arbitrationResult?.newTaskType) {
+        // Distinct new task (e.g. lesson plan, communication, rubric)
+        // Transition memory to OTHER_TASK while keeping paused assignment intact
+        if (input.conversationMemory) {
+          input.conversationMemory.taskState = 'OTHER_TASK';
+          input.conversationMemory.activeTaskType = arbitrationResult.newTaskType;
+          input.conversationMemory.activeGoal = arbitrationResult.newTaskType;
+          input.conversationMemory.pausedAssignmentRequirements = activeReqs ? { ...activeReqs } : null;
+          input.conversationMemory.assignmentRequirements = null;
+        }
+        return {
+          capability: 'CHAT',
+          confidence: 'high',
+          resolvedRole: role,
+          resolvedMentions,
+          emotionalState,
+          hasEmotionalDistress: false,
+          hasTaskIntent: true,
+          isMixedIntent: false,
+          minContextRequirements: ['none'],
+          requiresLlm: true,
+          diagnostics: {
+            chosenCapability: 'CHAT',
+            confidence: 'high',
+            routingLatencyMs: Date.now() - startTime,
+            decisionReason: `Distinct new task (${arbitrationResult.newTaskType}) started — paused assignment task preserved`,
+            isDeterministic: false,
+          },
+        };
+      } else {
+        // Reset only requirements, start a fresh assignment
+        if (input.conversationMemory) {
+          input.conversationMemory.assignmentRequirements = null;
+          input.conversationMemory.pausedAssignmentRequirements = null;
+          input.conversationMemory.taskState = 'ACTIVE_ASSIGNMENT_TASK';
+          input.conversationMemory.activeGoal = 'ASSIGNMENT_GENERATION';
+        }
+        // Fall through to process the new assignment message fresh
       }
-      // Fall through to process the new task message fresh
+    }
+
+    // ── CLASS_RECOMMENDATION ──────────────────────────────────────────────────
+    if (flowIntent === 'CLASS_RECOMMENDATION') {
+      if (input.conversationMemory) {
+        input.conversationMemory.taskState = 'PAUSED_ASSIGNMENT_TASK';
+        input.conversationMemory.pausedAssignmentRequirements = activeReqs ? { ...activeReqs } : null;
+      }
+      return {
+        capability: 'CLASS_CONTEXT',
+        confidence: 'high',
+        resolvedRole: role,
+        resolvedMentions,
+        targetEntityId,
+        targetEntityType,
+        targetEntityLabel,
+        emotionalState,
+        hasEmotionalDistress: false,
+        hasTaskIntent: false,
+        isMixedIntent: false,
+        minContextRequirements: ['class_list'],
+        requiresLlm: true,
+        diagnostics: {
+          chosenCapability: 'CLASS_CONTEXT',
+          confidence: 'high',
+          routingLatencyMs: Date.now() - startTime,
+          decisionReason: 'Class recommendation consultation during assignment flow — paused task and provided class context',
+          isDeterministic: false,
+        },
+      };
+    }
+
+    // ── PEDAGOGICAL_ADVICE ────────────────────────────────────────────────────
+    if (flowIntent === 'PEDAGOGICAL_ADVICE') {
+      if (input.conversationMemory) {
+        input.conversationMemory.taskState = 'PAUSED_ASSIGNMENT_TASK';
+        input.conversationMemory.pausedAssignmentRequirements = activeReqs ? { ...activeReqs } : null;
+      }
+      return {
+        capability: 'QUESTION',
+        confidence: 'high',
+        resolvedRole: role,
+        resolvedMentions,
+        emotionalState,
+        hasEmotionalDistress: false,
+        hasTaskIntent: false,
+        isMixedIntent: false,
+        minContextRequirements: ['none'],
+        requiresLlm: true,
+        diagnostics: {
+          chosenCapability: 'QUESTION',
+          confidence: 'high',
+          routingLatencyMs: Date.now() - startTime,
+          decisionReason: 'Pedagogical advice question during assignment flow — paused task and provided guidance',
+          isDeterministic: false,
+        },
+      };
     }
 
     // ── RECOMMENDATION ───────────────────────────────────────────────────────
@@ -971,7 +1149,10 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
 
     // ── QUESTION (general knowledge side question) ────────────────────────────
     if (flowIntent === 'QUESTION') {
-      // Route to QUESTION capability WITHOUT touching requirements state
+      if (input.conversationMemory) {
+        input.conversationMemory.taskState = 'PAUSED_ASSIGNMENT_TASK';
+        input.conversationMemory.pausedAssignmentRequirements = activeReqs ? { ...activeReqs } : null;
+      }
       return {
         capability: 'QUESTION',
         confidence: 'high',
@@ -1002,6 +1183,10 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
 
     // ── NORMAL_CHAT (conversational or general lesson assistance) ────────────
     if (flowIntent === 'NORMAL_CHAT') {
+      if (input.conversationMemory) {
+        input.conversationMemory.taskState = 'PAUSED_ASSIGNMENT_TASK';
+        input.conversationMemory.pausedAssignmentRequirements = activeReqs ? { ...activeReqs } : null;
+      }
       return {
         capability: 'CHAT',
         confidence: 'high',
@@ -1028,8 +1213,13 @@ export async function routeCapability(input: CapabilityRoutingInput): Promise<Ca
       // Do not hijack with generation flow; fall through to subsequent routes (e.g. Route 7 ASSIGNMENT_EDIT)
       // Requirements in conversationMemory remain intact
     } else {
-    // ── REQUIREMENT_VALUE / MULTI_REQUIREMENT_UPDATE / CORRECTION / RESUME / SMALL_TALK / NEW_TASK ──
+    // ── REQUIREMENT_VALUE / MULTI_REQUIREMENT_UPDATE / CORRECTION / SMALL_TALK / NEW_TASK ──
     // All of these reach the state machine.
+    if (input.conversationMemory) {
+      input.conversationMemory.taskState = 'ACTIVE_ASSIGNMENT_TASK';
+      input.conversationMemory.activeTaskType = 'ASSIGNMENT_GENERATION';
+      input.conversationMemory.pausedAssignmentRequirements = null;
+    }
 
     const rawActiveClassId = input.activeClassId ||
       (targetEntityType === 'class' ? targetEntityId : null) ||

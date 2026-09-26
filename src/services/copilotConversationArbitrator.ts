@@ -32,13 +32,15 @@ import type { AssignmentRequirementsState } from './copilotAssignmentRequirement
 
 export type GenerationFlowIntent =
   | 'REQUIREMENT_VALUE'       // User is answering the pending field question
-  | 'RECOMMENDATION'          // User is asking Copilot to recommend / decide
+  | 'RECOMMENDATION'          // Recommendation WITHIN the assignment task (e.g. question type, count)
+  | 'CLASS_RECOMMENDATION'    // General class recommendation / teaching advice (e.g. "What would you suggest for my class?")
+  | 'PEDAGOGICAL_ADVICE'      // Normal pedagogical / teaching advice (e.g. "How can I help weak readers?")
   | 'EXPLANATION'             // User is asking what something means
   | 'MULTI_REQUIREMENT_UPDATE'// User answered multiple fields at once
   | 'CORRECTION'              // User is changing a previously set value
   | 'CONFIRMATION'            // User confirms or agrees with a suggestion
   | 'CANCEL'                  // User wants to cancel the current flow
-  | 'NEW_TASK'                // User wants to create a different assignment
+  | 'NEW_TASK'                // User wants to start a different task or create a different assignment
   | 'RESUME'                  // User wants to continue the paused flow
   | 'QUESTION'                // User asked a general knowledge question
   | 'SMALL_TALK'              // Casual chat, greetings, acknowledgments
@@ -57,6 +59,8 @@ export interface ArbitratorResult {
   correctedField?: 'topic' | 'questionCount' | 'assignmentType' | 'difficulty' | 'class' | 'duration';
   /** For CANCEL/NEW_TASK: whether to reset requirements state */
   shouldResetRequirements?: boolean;
+  /** For NEW_TASK: the name/category of the new task */
+  newTaskType?: string;
   /** For RESUME: whether there is a recoverable pending state */
   canResume?: boolean;
   /** Diagnostic string for logging */
@@ -65,22 +69,73 @@ export interface ArbitratorResult {
 
 // ── Pattern Libraries ─────────────────────────────────────────────────────────
 
-const RECOMMENDATION_PATTERNS = [
-  /\b(?:what\s+would\s+you\s+recommend|what\s+do\s+you\s+recommend|what\s+do\s+you\s+suggest)\b/i,
-  /\b(?:which\s+would\s+you\s+(?:use|choose|pick|prefer))\b/i,
-  /\b(?:which\s+(?:one\s+)?(?:would|should)\s+you\s+(?:use|choose|pick|recommend))\b/i,
-  /\b(?:which\s+one\s+should\s+i\s+(?:choose|pick|use))\b/i,
-  /\b(?:which\s+one\s+(?:makes?\s+more\s+sense|is\s+better|do\s+you\s+prefer))\b/i,
-  /\b(?:what\s+do\s+you\s+think|help\s+me\s+decide|you\s+choose|you\s+decide|you\s+pick)\b/i,
-  /\b(?:surprise\s+me|pick\s+(?:for\s+)?me|choose\s+(?:for\s+)?me)\b/i,
-  /\b(?:what\s+(?:is\s+)?better\s+for\s+this|what\s+fits?\s+(?:this\s+)?best|what\s+makes?\s+sense\s+(?:here|for\s+this))\b/i,
-  /\bwhat'?s?\s+best(?:\s+for\s+this)?\b/i,
-  /\b(?:i\s+(?:'?d?\s+)?(?:rather|prefer)\s+(?:you|elora)\s+decide|let\s+(?:you|elora)\s+decide)\b/i,
-  /\bnot\s+sure\b/i,
-  /\booo+\s+what\b/i, // "ooo what would you recommend"
-  /^(?:whatever|whichever|either|any(?:thing)?)\s+(?:is\s+)?(?:fine|works?|you\s+think|makes\s+sense)/i,
-  /\b(?:recommend|reckon|suggest|advise)\b.*\?/i,
+/**
+ * Class recommendations and general class teaching advice.
+ * These MUST remain normal chat and use class context independently of assignment generation.
+ */
+export const CLASS_RECOMMENDATION_PATTERNS = [
+  /\bwhat\s+(?:would|do)\s+you\s+(?:suggest|recommend)\s+for\s+(?:my\s+|the\s+)?class\b/i,
+  /\bwhat\s+(?:should|can)\s+i\s+(?:teach|do\s+with|plan\s+for)\s+(?:my\s+|the\s+)?class\b/i,
+  /\bwhat\s+are\s+some\s+good\s+activities\s+for\s+(?:sec|primary|grade|year|class)\b/i,
+  /\b(?:recommend|suggest)\s+(?:something\s+)?for\s+(?:my\s+|the\s+)?class\b/i,
+  /\bany\s+(?:recommendations|suggestions|ideas)\s+for\s+(?:my\s+|the\s+)?class\b/i,
+  /\bwhat\s+topics?\s+should\s+i\s+teach(?:\s+this\s+month|\s+next|\s+now)?\b/i,
+  /\bwhat\s+(?:activities|lessons?)\s+would\s+work\s+for\s+(?:my\s+class|sec\s+\d+|grade\s+\d+)\b/i,
 ];
+
+/**
+ * Pedagogical and teaching advice patterns.
+ * e.g. "How can I help weak readers?", "How can I make fractions more engaging?", "What assessment strategies work well here?"
+ */
+export const PEDAGOGICAL_ADVICE_PATTERNS = [
+  /\b(?:how\s+can\s+i|how\s+do\s+i|how\s+to|what\s+are\s+some\s+good\s+ways\s+to)\s+(?:help|teach|support|engage|differentiate|scaffold|reach)\b/i,
+  /\b(?:how\s+can\s+i\s+make\b.*\bengaging)\b/i,
+  /\b(?:how\s+(?:can\s+i|to)\s+help\s+(?:weak|struggling|behind|low.?performing)\s+(?:readers|students|learners))\b/i,
+  /\b(?:any\s+ideas\s+for\s+(?:struggling|weak|behind)\s+students)\b/i,
+  /\b(?:what\s+assessment\s+strategies\s+work\s+well)\b/i,
+  /\b(?:what\s+are\s+some\s+good\s+ways\s+to\s+teach)\b/i,
+  /\b(?:what\s+about\s+supporting\s+(?:weaker|struggling)\s+students)\b/i,
+  /\b(?:how\s+to\s+handle|how\s+to\s+deal\s+with)\s+(?:misconceptions|struggling|falling\s+behind)\b/i,
+];
+
+/**
+ * Recommendations WITHIN an active assignment task (asking about parameters of the assignment being built).
+ */
+const ASSIGNMENT_RECOMMENDATION_PATTERNS = [
+  // Explicitly asking about question type / format / style
+  /\b(?:recommend|suggest|choose|pick|better|use)\b.*\b(?:question\s+type|assignment\s+type|type|format|style|hybrid|multiple\s+choice|mcq|open.?ended|interactive)\b/i,
+  /\b(?:what\s+(?:question\s+)?(?:type|format|style)\s+(?:would|should|do)\s+you\s+(?:recommend|suggest|choose|pick|use))\b/i,
+  /\b(?:which\s+(?:type|format|style)\s+(?:would|should|do)\s+you\s+(?:recommend|suggest|choose|pick|use))\b/i,
+  /\b(?:what\s+would\s+you\s+recommend\s+for\s+the\s+question\s+type)\b/i,
+  /\b(?:which\s+(?:would|should)\s+you\s+(?:use|choose|pick|prefer))\b/i,
+  /\b(?:which\s+one\s+(?:makes?\s+more\s+sense|is\s+better|do\s+you\s+prefer))\b/i,
+  /\b(?:which\s+one\s+should\s+i\s+(?:choose|pick|use))\b/i,
+
+  // Explicitly asking about question count / length
+  /\b(?:how\s+many\s+questions?|what\s+count|what\s+number\s+of\s+questions?|how\s+many\s+items?)\s+(?:would|should|do)\s+you\s+(?:suggest|recommend)\b/i,
+  /\b(?:how\s+many\s+questions?|what\s+number\s+of\s+questions?)\b.*\b(?:suggest|recommend|think|ideal|make\s+sense)\b/i,
+
+  // Explicitly asking about difficulty level
+  /\b(?:what\s+difficulty|which\s+difficulty)\b.*\b(?:suggest|recommend|make\s+sense|ideal)\b/i,
+  /\b(?:what\s+difficulty\s+(?:would\s+make\s+sense|would\s+you\s+suggest|should\s+i\s+use))\b/i,
+
+  // Explicitly asking what makes sense for this assignment/quiz
+  /\b(?:what\s+(?:is\s+)?better\s+for\s+this|what\s+fits?\s+(?:this\s+)?best|what\s+makes?\s+sense\s+for\s+this(?:\s+assignment|\s+quiz)?)\b/i,
+  /\bwhat'?s?\s+best\s+for\s+this(?:\s+assignment|\s+quiz)?\b/i,
+
+  // "You decide" / "you choose" / "surprise me"
+  /^(?:you\s+(?:choose|decide|pick)|surprise\s+me|pick\s+(?:for\s+)?me|choose\s+(?:for\s+)?me|whatever\s+you\s+think|up\s+to\s+you)\.?$/i,
+  /^(?:whatever|whichever|either|any(?:thing)?)\s+(?:is\s+)?(?:fine|works?|you\s+think|makes\s+sense)/i,
+  /\b(?:i(?:'?d|\s+would)?\s*(?:rather|prefer)\s+(?:that\s+)?(?:you|elora)\s+(?:decide|choose|pick)|let\s+(?:you|elora)\s+(?:decide|choose|pick))\b/i,
+  /^\s*not\s+sure\s*\.?$/i,
+];
+
+/**
+ * Fallback recommendation query: e.g. "what would you recommend?" (short, without specifying class/pedagogy).
+ */
+const GENERIC_RECOMMENDATION_PATTERN =
+  /^(?:(?:not\s+sure|hmm+|well|idk|i\s+don'?t\s+know|i'?m\s+not\s+sure|ooo+)[,\s]*)?(?:what\s+(?:would|do|should)\s+you\s+(?:recommend|suggest|choose|pick)|help\s+me\s+decide|what\s+do\s+you\s+think|any\s+recommendations?|any\s+suggestions?)[\s\?\.]*$/i;
+
 
 const EXPLANATION_PATTERNS = [
   // "What is hybrid?" and "What's hybrid?" (contraction form)
@@ -334,8 +389,7 @@ export function arbitrateGenerationFlowMessage(
   }
 
   // ── 5. CORRECTION ─────────────────────────────────────────────────────────
-  // Check CORRECTION before NEW_TASK — "actually make it 15 questions" is a correction,
-  // not a new task. We only classify as CORRECTION if we can detect the specific field.
+  // "make it 15 questions", "change it to hybrid", "use hard difficulty", "actually make this for Sec 2 Math"
   if (CORRECTION_PATTERNS.some(p => p.test(text))) {
     const correctedField = detectCorrectedField(text, requirements);
     if (correctedField) {
@@ -347,8 +401,35 @@ export function arbitrateGenerationFlowMessage(
     }
   }
 
-  // ── 5. NEW TASK ───────────────────────────────────────────────────────────
-  // "Actually start over", "create a different one", "forget about fractions"
+  // ── 6. NEW TASK (distinct tasks like lesson plans, emails, or resetting) ───
+  // Genuine new tasks must not overwrite current assignment into a lesson plan!
+  if (/\b(?:create|plan|design|draft|write)\s+(?:a\s+|an\s+)?(?:lesson\s+plan|unit\s+plan|curriculum)\b/i.test(text)) {
+    return {
+      intent: 'NEW_TASK',
+      newTaskType: 'LESSON_PLAN',
+      shouldResetRequirements: false, // preserve assignment so it can be resumed
+      reason: 'User started a lesson planning task — do not overwrite assignment requirements',
+    };
+  }
+
+  if (/\b(?:draft|write|compose)\s+(?:a\s+|an\s+)?(?:email|message|letter|announcement)\s+(?:to\s+)?(?:parents?|guardians?|students?)\b/i.test(text)) {
+    return {
+      intent: 'NEW_TASK',
+      newTaskType: 'COMMUNICATION',
+      shouldResetRequirements: false,
+      reason: 'User requested communication task — do not overwrite assignment requirements',
+    };
+  }
+
+  if (/\b(?:create|generate|design)\s+(?:a\s+|an\s+)?(?:rubric|scoring\s+guide|grading\s+matrix)\b/i.test(text)) {
+    return {
+      intent: 'NEW_TASK',
+      newTaskType: 'RUBRIC',
+      shouldResetRequirements: false,
+      reason: 'User requested rubric generation — do not overwrite assignment requirements',
+    };
+  }
+
   if (NEW_TASK_PATTERNS.some(p => p.test(text))) {
     return {
       intent: 'NEW_TASK',
@@ -357,8 +438,31 @@ export function arbitrateGenerationFlowMessage(
     };
   }
 
-  // ── 6. RECOMMENDATION ─────────────────────────────────────────────────────
-  if (RECOMMENDATION_PATTERNS.some(p => p.test(text))) {
+  // ── 7. CLASS RECOMMENDATION (MUST remain normal chat / class advice) ────────
+  // "What would you suggest for my class?", "What should I teach my class?", "What are some good activities for Sec 1 English?"
+  if (CLASS_RECOMMENDATION_PATTERNS.some(p => p.test(text))) {
+    return {
+      intent: 'CLASS_RECOMMENDATION',
+      reason: 'Teacher asked for class-level teaching suggestion — handle naturally with class context without mutating assignment state',
+    };
+  }
+
+  // ── 8. PEDAGOGICAL ADVICE (MUST remain normal chat / pedagogical advice) ───
+  // "How can I help weak readers?", "How can I make fractions more engaging?", "What assessment strategies work well here?"
+  if (PEDAGOGICAL_ADVICE_PATTERNS.some(p => p.test(text))) {
+    return {
+      intent: 'PEDAGOGICAL_ADVICE',
+      reason: 'Teacher asked for pedagogical advice — answer naturally without mutating assignment state',
+    };
+  }
+
+  // ── 9. RECOMMENDATION WITHIN ASSIGNMENT TASK ──────────────────────────────
+  // "What question type would you recommend?", "How many questions would you suggest?", "What difficulty would make sense?"
+  const isAssignmentRec =
+    ASSIGNMENT_RECOMMENDATION_PATTERNS.some(p => p.test(text)) ||
+    (GENERIC_RECOMMENDATION_PATTERN.test(text) && !/\b(?:class|students?|readers?|teaching)\b/i.test(text));
+
+  if (isAssignmentRec) {
     const { text: recText, chips: recChips } = buildContextualRecommendation(
       requirements.pendingField,
       requirements
@@ -367,45 +471,17 @@ export function arbitrateGenerationFlowMessage(
       intent: 'RECOMMENDATION',
       recommendationText: recText,
       recommendationChips: recChips,
-      reason: 'User asked for a recommendation — providing contextual advice',
+      reason: 'User asked for a recommendation for an assignment parameter — providing contextual advice',
     };
   }
 
-  // ── 7. EXPLANATION ────────────────────────────────────────────────────────
+  // ── 10. EXPLANATION ───────────────────────────────────────────────────────
   if (EXPLANATION_PATTERNS.some(p => p.test(text))) {
     const topic = extractExplanationTopic(text);
     return {
       intent: 'EXPLANATION',
       explanationTopic: topic || undefined,
       reason: `User asked for an explanation of: ${topic || 'assignment format'}`,
-    };
-  }
-
-  // ── 8. MULTI-REQUIREMENT UPDATE ───────────────────────────────────────────
-  // Check before fallback CORRECTION — "Hybrid, medium, and make it 15 questions"
-  // should be treated as multi-update, not a correction.
-  if (MULTI_REQUIREMENT_INDICATORS.some(p => p.test(text))) {
-    return {
-      intent: 'MULTI_REQUIREMENT_UPDATE',
-      reason: 'Message contains multiple requirement values — pass to state machine to extract all',
-    };
-  }
-
-  // ── 9. CORRECTION (fallback, field unknown) ───────────────────────────────
-  // If correction pattern matches but we couldn't determine the specific field,
-  // still classify as CORRECTION and let the state machine figure it out.
-  if (CORRECTION_PATTERNS.some(p => p.test(text))) {
-    return {
-      intent: 'CORRECTION',
-      reason: 'User is correcting a previously set requirement (field undetermined)',
-    };
-  }
-
-  // ── 10. General lesson or pedagogical assistance (preserve task state) ───
-  if (/\b(?:help\s+(?:me\s+)?with\s+(?:my\s+|a\s+)?lesson|plan\s+(?:a\s+)?lesson|lesson\s+plan(?:ning)?)\b/i.test(text)) {
-    return {
-      intent: 'NORMAL_CHAT',
-      reason: 'General lesson or teaching help request — handle without disrupting generation state',
     };
   }
 
@@ -421,20 +497,68 @@ export function arbitrateGenerationFlowMessage(
     };
   }
 
-  // ── 12. QUESTION (general knowledge during flow) ──────────────────────────
-  // "What is photosynthesis?", "Explain Newton's first law", "What's the weather?"
-  const isGeneralQuestion =
-    /^(?:what(?:'s|\s+is|\s+are)|explain|describe|define|who\s+is|who'?s|when\s+did|why\s+does|how\s+does|how'?s)\b/i.test(text) &&
-    !text.match(/\b(?:quiz|assignment|worksheet|assessment|class|fractions?|algebra|ecosystems?)\b/i);
-
-  if (isGeneralQuestion && text.length > 12) {
+  // ── 12. General lesson assistance (preserve task state) ───────────────────
+  if (/\b(?:help\s+(?:me\s+)?with\s+(?:my\s+|a\s+)?lesson|plan\s+(?:a\s+)?lesson|lesson\s+plan(?:ning)?)\b/i.test(text)) {
     return {
-      intent: 'QUESTION',
-      reason: 'General knowledge question during generation flow — answer without touching state',
+      intent: 'NORMAL_CHAT',
+      reason: 'General lesson or teaching help request — handle without disrupting generation state',
     };
   }
 
-  // ── 13. Default: treat as REQUIREMENT VALUE ───────────────────────────────
+  // ── 13. QUESTION (general knowledge / concept inquiries) ──────────────────
+  // "What is photosynthesis?", "Explain Newton's first law", "What is an ecosystem?"
+  const isQuestionForm =
+    /^(?:what(?:'s|\s+is|\s+are)|explain|describe|define|who\s+is|who'?s|when\s+did|why\s+does|how\s+does|how'?s)\b/i.test(text);
+
+  if (isQuestionForm && !/\b(?:my\s+quiz|this\s+quiz|the\s+quiz|this\s+assignment|the\s+assignment)\b/i.test(text)) {
+    return {
+      intent: 'QUESTION',
+      reason: 'General knowledge or concept question during generation flow — answer without touching state',
+    };
+  }
+
+  // ── 14. REQUIREMENT VALUE VALIDATION ──────────────────────────────────────
+  // Guard against non-requirement questions or conversational phrases being
+  // erroneously treated as answers to pending fields.
+  const isConversationalQuestion =
+    text.endsWith('?') ||
+    /^(?:what|how|why|when|who|where|can\s+you|could\s+you|tell\s+me|give\s+me|any\s+ideas|do\s+you)\b/i.test(text);
+
+  if (isConversationalQuestion) {
+    return {
+      intent: 'NORMAL_CHAT',
+      reason: 'Message is a conversational question, not an answer to the pending requirement field',
+    };
+  }
+
+  // Pending field semantic checks:
+  if (requirements.pendingField === 'count') {
+    const hasCountToken = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|twenty-five|thirty)\b/i.test(text);
+    if (!hasCountToken) {
+      return {
+        intent: 'NORMAL_CHAT',
+        reason: 'Message does not contain a question count — treat as normal chat',
+      };
+    }
+  } else if (requirements.pendingField === 'type') {
+    const hasTypeToken = /\b(?:multiple\s*choice|mcq|hybrid|open.?ended|interactive|gamified|standard)\b/i.test(text);
+    if (!hasTypeToken) {
+      return {
+        intent: 'NORMAL_CHAT',
+        reason: 'Message does not contain an assignment type — treat as normal chat',
+      };
+    }
+  } else if (requirements.pendingField === 'difficulty') {
+    const hasDiffToken = /\b(?:easy|medium|challenging|hard|beginner|intermediate|advanced)\b/i.test(text);
+    if (!hasDiffToken) {
+      return {
+        intent: 'NORMAL_CHAT',
+        reason: 'Message does not contain a difficulty level — treat as normal chat',
+      };
+    }
+  }
+
+  // ── 15. Valid REQUIREMENT VALUE ───────────────────────────────────────────
   return {
     intent: 'REQUIREMENT_VALUE',
     reason: 'Message appears to be answering the pending requirement field',

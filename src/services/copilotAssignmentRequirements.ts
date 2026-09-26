@@ -114,6 +114,18 @@ export function extractTopic(text: string): string | null {
     if (topic.length > 1) return capitalizeFirst(topic);
   }
 
+  const adjunctMatch = text.match(/(?:i\s+(?:want|need|would\s+like)\s+to\s+)?\b(?:create|generate|make|draft|build)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:(?:brand\s+|whole\s+)?new\s+)?([a-zA-Z0-9\s\-']+?)\s+(?:quiz|assignment|worksheet|test|assessment)\b/i);
+  if (adjunctMatch) {
+    const raw = adjunctMatch[1].trim().replace(/^(?:brand\s+|whole\s+)?new\s+/i, '');
+    if (
+      raw.length > 2 &&
+      !raw.match(/^(?:my|the|this|a|an|quick|short|fun)$/i) &&
+      !raw.match(/^(?:sec|grade|year|medium|easy|hard)/i)
+    ) {
+      return capitalizeFirst(raw);
+    }
+  }
+
   const quizForMatch = text.match(/\b(?:quiz|assignment|worksheet|test)\s+([a-zA-Z0-9\s\-']+?)(?:\s+for|\s+with|\s+at|\s+and|,|\.|$)/i);
   if (quizForMatch) {
     const topic = quizForMatch[1].trim().replace(/[.,!?;:]+$/, '');
@@ -239,10 +251,13 @@ export function processAssignmentRequirements(options: {
         current.topic = extractedTop;
       } else if (!current.topic && prev.pendingField === undefined) {
         // Fallback topic if simple assignment prompt
-        const simple = userInput
+        let simple = userInput
           .replace(/^(?:i\s+(?:want|need|would\s+like)\s+to\s+)?(?:create|generate|make|draft|build)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:\d+\s+questions?\s+)?(?:quiz|assignment)?\s*(?:about|on)?/i, '')
           .split(',')[0]
           .trim();
+        // Remove trailing "quiz", "assignment", "for class", etc.
+        simple = simple.replace(/\s+(?:quiz|assignment|worksheet|test|assessment)(?:\s+for\s+.*)?$/i, '').trim();
+        simple = simple.replace(/\s+for\s+(?:sec\s*\d+|grade\s*\d+|year\s*\d+|class\s*.*)$/i, '').trim();
         if (
           simple &&
           simple.length > 2 &&
@@ -290,9 +305,12 @@ export function processAssignmentRequirements(options: {
     current.className = 'Unassigned';
   }
 
-  // 7. Class Resolution
   // Detect explicit class reference in the user's message.
-  const hasExplicitClassQuery = /\b(?:for\s+(?:my\s+)?(?:[a-zA-Z0-9\s\-]+?)\s+(?:class|classroom|period|grade)|class\b)/i.test(userInput) || prev.pendingField === 'class';
+  const hasExplicitClassQuery =
+    /\b(?:for\s+(?:my\s+)?(?:[a-zA-Z0-9\s\-]+?)\s+(?:class|classroom|period|grade)|class\b)/i.test(userInput) ||
+    /\bfor\s+(?:sec(?:ondary)?|year|grade|primary)\s*\d+/i.test(userInput) ||
+    prev.pendingField === 'class' ||
+    (confirmedClasses.length > 0 && confirmedClasses.some(c => new RegExp(`\\b${c.name.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')}\\b`, 'i').test(userInput)));
 
   // Extract the focused class-name token from the full sentence so we don't
   // pass the entire paragraph to the resolver's fuzzy match logic.

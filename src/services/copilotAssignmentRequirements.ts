@@ -24,7 +24,7 @@ export interface AssignmentRequirementsState {
   duration?: number | null;
   instructions?: string | null;
   learningObjectives?: string[] | null;
-  pendingField?: 'topic' | 'class' | 'type' | 'difficulty' | null;
+  pendingField?: 'topic' | 'class' | 'type' | 'difficulty' | 'count' | null;
   isReady?: boolean;
 }
 
@@ -89,8 +89,11 @@ export function extractQuestionCount(text: string): number | null {
     if (val) return val;
   }
 
-  const makeItMatch = text.match(/\b(?:make\s+it|use)\s+(\d+)\b/i);
+  const makeItMatch = text.match(/\b(?:make\s+it|use|do|with)\s+(\d+)\b/i);
   if (makeItMatch) return parseInt(makeItMatch[1], 10);
+
+  // If a number is by itself as the entire message, assume it's the count
+  if (/^\s*(\d+)\s*$/.test(text)) return parseInt(text.trim(), 10);
 
   return null;
 }
@@ -99,19 +102,19 @@ export function extractQuestionCount(text: string): number | null {
  * Extracts topic from phrases like "quiz about fractions", "assignment on ecosystems"
  */
 export function extractTopic(text: string): string | null {
-  const changeTopicMatch = text.match(/\b(?:change\s+(?:the\s+)?topic\s+to|set\s+(?:the\s+)?topic\s+to|topic\s+(?:to|should\s+be|is))\s+([a-zA-Z0-9\s\-',]+?)(?:\s+for|\s+with|\s+at|\.|$)/i);
+  const changeTopicMatch = text.match(/\b(?:change\s+(?:the\s+)?topic\s+to|set\s+(?:the\s+)?topic\s+to|topic\s+(?:to|should\s+be|is))\s+([a-zA-Z0-9\s\-']+?)(?:\s+for|\s+with|\s+at|\s+and|,|\.|$)/i);
   if (changeTopicMatch) {
     const topic = changeTopicMatch[1].trim().replace(/[.,!?;:]+$/, '');
     if (topic.length > 1) return capitalizeFirst(topic);
   }
 
-  const topicMatch = text.match(/\b(?:about|on|covering|focusing\s+on)\s+([a-zA-Z0-9\s\-',]+?)(?:\s+for|\s+with|\s+at|\.|$)/i);
+  const topicMatch = text.match(/\b(?:about|on|covering|focusing\s+on)\s+([a-zA-Z0-9\s\-']+?)(?:\s+for|\s+with|\s+at|\s+and|,|\.|$)/i);
   if (topicMatch) {
     const topic = topicMatch[1].trim().replace(/[.,!?;:]+$/, '');
     if (topic.length > 1) return capitalizeFirst(topic);
   }
 
-  const quizForMatch = text.match(/\b(?:quiz|assignment|worksheet|test)\s+([a-zA-Z0-9\s\-',]+?)(?:\s+for|\.|$)/i);
+  const quizForMatch = text.match(/\b(?:quiz|assignment|worksheet|test)\s+([a-zA-Z0-9\s\-']+?)(?:\s+for|\s+with|\s+at|\s+and|,|\.|$)/i);
   if (quizForMatch) {
     const topic = quizForMatch[1].trim().replace(/[.,!?;:]+$/, '');
     if (topic.length > 2 && !topic.match(/^(?:my|the|this|a|an)$/i)) {
@@ -224,7 +227,9 @@ export function processAssignmentRequirements(options: {
     if (prev.pendingField === 'topic') {
       const cleanAns = userInput.trim()
         .replace(/^(?:about|on|covering|focusing\s+on|topic\s+is|it\s+should\s+be\s+about|let'?s\s+do|let'?s\s+cover)\s+/i, '')
-        .replace(/[.,!?;:]+$/, '');
+        .split(',')[0]
+        .replace(/[.,!?;:]+$/, '')
+        .trim();
       if (cleanAns.length > 1 && !isVagueGenerationIntent(cleanAns)) {
         current.topic = capitalizeFirst(cleanAns);
       }
@@ -236,6 +241,7 @@ export function processAssignmentRequirements(options: {
         // Fallback topic if simple assignment prompt
         const simple = userInput
           .replace(/^(?:i\s+(?:want|need|would\s+like)\s+to\s+)?(?:create|generate|make|draft|build)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:\d+\s+questions?\s+)?(?:quiz|assignment)?\s*(?:about|on)?/i, '')
+          .split(',')[0]
           .trim();
         if (
           simple &&
@@ -254,8 +260,6 @@ export function processAssignmentRequirements(options: {
   const extractedCount = extractQuestionCount(userInput);
   if (extractedCount) {
     current.questionCount = extractedCount;
-  } else if (!current.questionCount) {
-    current.questionCount = 10; // Sensible default
   }
 
   // 3. Level & Subject
@@ -431,6 +435,17 @@ export function processAssignmentRequirements(options: {
     };
   }
 
+  // Check 5: Question Count
+  if (!current.questionCount) {
+    current.pendingField = 'count';
+    return {
+      state: current,
+      isReady: false,
+      prompt: 'How many questions would you like?',
+      chips: ['5 questions', '10 questions', '15 questions'],
+    };
+  }
+
   // All required fields satisfied!
   current.isReady = true;
   current.pendingField = null;
@@ -461,11 +476,11 @@ export function processAssignmentRequirements(options: {
       level: current.level || 'Sec 1',
       subject: current.subject || 'English',
       type: canonicalPayloadType,
-      questionCount: current.questionCount || 10,
+      questionCount: current.questionCount!,
       classId: (current.classId && current.classId !== 'unassigned_draft' && !isAllClassesSentinel(current.classId)) ? current.classId : null,
       className: current.classId === 'unassigned_draft' ? 'Unassigned' : (current.className || undefined),
-      difficulty: current.difficulty || 'medium',
-      instructions: `Generated assignment on ${topicName} for ${current.className || 'class'} at ${current.difficulty || 'medium'} difficulty.`,
+      difficulty: current.difficulty!,
+      instructions: `Generated assignment on ${topicName} for ${current.className || 'class'} at ${current.difficulty!} difficulty.`,
     },
   };
 }

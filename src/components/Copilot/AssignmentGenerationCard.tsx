@@ -171,13 +171,20 @@ export const AssignmentGenerationCard: React.FC<AssignmentGenerationCardProps> =
 
         const execPromise = (async () => {
             // Step 1: Generate questions via existing Assignment Generator
-            const reqCount = typeof metadata.questionCount === 'number' && metadata.questionCount > 0 
-                ? metadata.questionCount 
-                : 4;
+            if (!metadata.questionCount) {
+                throw new Error('Question count is explicitly required before generation can begin.');
+            }
+            if (!metadata.type) {
+                throw new Error('Assignment type is explicitly required before generation can begin.');
+            }
+            if (!metadata.difficulty) {
+                throw new Error('Difficulty is explicitly required before generation can begin.');
+            }
+            const reqCount = metadata.questionCount;
             const context = `Level: ${metadata.level || 'General'}, Subject: ${metadata.subject || 'General'}`;
-            const topicPrompt = `${metadata.topic} (generate ${reqCount} questions, type: ${metadata.type || 'standard'})`;
+            const topicPrompt = `${metadata.topic} (generate exactly ${reqCount} questions, type: ${metadata.type}, difficulty: ${metadata.difficulty})`;
             
-            const rawQuestions = await generateAssignmentQuestions(topicPrompt, context, null);
+            const rawQuestions = await generateAssignmentQuestions(topicPrompt, context, null, reqCount);
 
             if (controller.signal.aborted) {
                 throw new Error('GENERATION_CANCELLED');
@@ -369,12 +376,12 @@ export const AssignmentGenerationCard: React.FC<AssignmentGenerationCardProps> =
                     </div>
                     <div>
                         <span className="text-slate-400 block font-medium">Difficulty</span>
-                        <span className="text-slate-700 dark:text-slate-200 font-semibold capitalize">{metadata.difficulty || 'Medium'}</span>
+                        <span className="text-slate-700 dark:text-slate-200 font-semibold capitalize">{metadata.difficulty}</span>
                     </div>
                     <div>
                         <span className="text-slate-400 block font-medium">Questions</span>
                         <span className="text-slate-700 dark:text-slate-200 font-semibold">
-                            {state === 'success' && generatedQuestions.length > 0 ? generatedQuestions.length : (metadata.questionCount || 10)}
+                            {state === 'success' && generatedQuestions.length > 0 ? generatedQuestions.length : metadata.questionCount}
                         </span>
                     </div>
                 </div>
@@ -474,7 +481,7 @@ export const AssignmentGenerationCard: React.FC<AssignmentGenerationCardProps> =
                                         Q{idx + 1}. {q.questionText || q.question}
                                     </span>
                                     <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                                        {q.type || 'multiple_choice'}
+                                        {q.type || 'unknown'}
                                     </span>
                                 </div>
                                 {q.options && q.options.length > 0 && (

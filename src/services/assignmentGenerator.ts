@@ -23,7 +23,10 @@ export interface GeneratedQuestion {
   misconceptions?: string[];
 }
 
-export function getTopicAwareFallbackQuestions(topic: string, count: number = 4): GeneratedQuestion[] {
+export function getTopicAwareFallbackQuestions(topic: string, count?: number | null): GeneratedQuestion[] {
+  if (count == null) {
+    throw new Error('Generation rejected: explicit questionCount is required. No implicit fallbacks are permitted.');
+  }
   const cleanTopic = (topic || 'General Practice').trim();
   const lowerTopic = cleanTopic.toLowerCase();
 
@@ -321,13 +324,21 @@ export function getTopicAwareFallbackQuestions(topic: string, count: number = 4)
     }
   ];
 
-  return sourceQuestions.slice(0, Math.max(1, Math.min(count, sourceQuestions.length))).map((q, idx) => ({
-    ...q,
-    id: q.id || `fallback-${idx}-${Date.now()}`
-  }));
+  const results: GeneratedQuestion[] = [];
+  for (let i = 0; i < count; i++) {
+    const q = sourceQuestions[i % sourceQuestions.length];
+    results.push({
+      ...q,
+      id: q.id ? `${q.id}-${i}-${Date.now()}` : `fallback-${i}-${Date.now()}`
+    });
+  }
+  return results;
 }
 
-export async function generateAssignmentQuestions(topic: string, contextString?: string, classDescription?: string | null): Promise<GeneratedQuestion[]> {
+export async function generateAssignmentQuestions(topic: string, contextString?: string, classDescription?: string | null, questionCount?: number | null): Promise<GeneratedQuestion[]> {
+  if (questionCount == null) {
+    throw new Error('Generation rejected: questionCount is explicitly required.');
+  }
   const systemPrompt = `You are Elora, an elite pedagogical architect.
 
 STRICT ADHERENCE: You MUST read and execute every detail of the user's request. If they specify a number of questions, a specific scenario, or a difficulty, you must follow it flawlessly.
@@ -400,7 +411,7 @@ The JSON array must contain objects where each object strictly matches this JSON
       }
     } catch (error) {
       console.warn("Failed to parse LLM JSON. Returning topic-aware fallback questions.");
-      return getTopicAwareFallbackQuestions(topic, 4);
+      return getTopicAwareFallbackQuestions(topic, questionCount);
     }
     
     return normalizeGeneratedQuestions(parsed);
@@ -410,6 +421,6 @@ The JSON array must contain objects where each object strictly matches this JSON
     if (error instanceof Error) {
         console.error('Error Message:', error.message);
     }
-    return getTopicAwareFallbackQuestions(topic, 4);
+    return getTopicAwareFallbackQuestions(topic, questionCount);
   }
 }

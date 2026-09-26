@@ -85,7 +85,7 @@ export function normalizeGeneratedQuestion(
       id: existing.id || generateQuestionId(),
       questionText: existing.questionText || existing.question || 'Untitled Question',
       question: existing.question || existing.questionText || 'Untitled Question',
-      type: existing.type || 'multiple_choice',
+      type: existing.type || (Array.isArray(existing.options) && existing.options.length > 0 ? 'multiple_choice' : 'open_ended'),
       options: Array.isArray(existing.options) ? [...existing.options] : [],
       correctAnswer: existing.correctAnswer || '',
       correctOptionIndex: typeof existing.correctOptionIndex === 'number' ? existing.correctOptionIndex : 0,
@@ -308,7 +308,7 @@ export function mergeNormalizedQuestion(
   const rawType = raw.type;
   const newType = rawType !== undefined && rawType !== null
     ? normalizeQuestionType(rawType, newOptions.length > 0)
-    : (existing.type || 'multiple_choice');
+    : (existing.type || (newOptions.length > 0 ? 'multiple_choice' : 'open_ended'));
 
   // 4. Correct answer update
   const rawAns = raw.correctAnswer !== undefined ? raw.correctAnswer : raw.answer;

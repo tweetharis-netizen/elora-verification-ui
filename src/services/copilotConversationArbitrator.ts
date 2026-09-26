@@ -140,11 +140,11 @@ const MULTI_REQUIREMENT_INDICATORS = [
  * based on available requirements state. Never claims objective truth.
  */
 export function buildContextualRecommendation(
-  pendingField: 'topic' | 'class' | 'type' | 'difficulty' | null | undefined,
+  pendingField: 'topic' | 'class' | 'type' | 'difficulty' | 'count' | null | undefined,
   requirements: AssignmentRequirementsState
 ): { text: string; chips: string[] } {
   const topic = requirements.topic || null;
-  const count = requirements.questionCount || 10;
+  const count = requirements.questionCount;
   const level = requirements.level || requirements.className || null;
   const className = requirements.className || null;
   const existingType = requirements.assignmentType;
@@ -170,8 +170,8 @@ export function buildContextualRecommendation(
   // ── Type recommendation ───────────────────────────────────────────────────
   if (pendingField === 'type' || (!pendingField && !existingType)) {
     const contextParts: string[] = [];
-    if (topic) contextParts.push(`a ${count}-question ${topic} quiz`);
-    else contextParts.push(`a ${count}-question quiz`);
+    if (topic) contextParts.push(count ? `a ${count}-question ${topic} quiz` : `a ${topic} quiz`);
+    else contextParts.push(count ? `a ${count}-question quiz` : `a quiz`);
     if (className) contextParts.push(`for ${className}`);
 
     const contextSummary = contextParts.join(' ');
@@ -179,12 +179,12 @@ export function buildContextualRecommendation(
     let text: string;
 
     // Give context-sensitive advice
-    if (count <= 5) {
+    if (count && count <= 5) {
       text = `For ${contextSummary}, I'd lean toward **multiple choice** for a quick focused check — it's fast to answer and easy to grade. **Hybrid** adds a bit more variety if you want some short reasoning too. Either works well at this length.`;
-    } else if (count >= 15) {
+    } else if (count && count >= 15) {
       text = `For ${contextSummary}, **hybrid** tends to work well — it mixes quick questions with some deeper ones, giving you a fuller picture of understanding. **Multiple choice** is a solid pick if you want fast grading. **Open-ended** is better if reasoning matters more than coverage.`;
     } else {
-      // Standard 10-question default
+      // Standard default recommendation
       text = `For ${contextSummary}, I'd lean **hybrid** if you want a mix of quick checks and a little deeper thinking. **Multiple choice** is great if you mainly want fast practice and straightforward grading. I'd go with hybrid here.`;
     }
 
@@ -209,7 +209,8 @@ export function buildContextualRecommendation(
     } else if (level && /\bsec(?:ondary)?\s*[34]\b|year\s*[89]|grade\s*[89]/i.test(level)) {
       text = `For ${topic || 'this topic'} at ${level || 'this level'}, **medium** is a safe baseline. If you want to push students or use this for assessment, **challenging** is worth considering. **Easy** works well for revision or warm-up.`;
     } else {
-      text = `For ${topic || 'this topic'} with ${count} ${typeLabel} questions, **medium** is usually a good starting point — challenging enough to test understanding without being frustrating. Use **easy** for a warm-up or **challenging** if you want to stretch them.`;
+      const countStr = count ? ` with ${count} ${typeLabel} questions` : ` with ${typeLabel} questions`;
+      text = `For ${topic || 'this topic'}${countStr}, **medium** is usually a good starting point — challenging enough to test understanding without being frustrating. Use **easy** for a warm-up or **challenging** if you want to stretch them.`;
     }
 
     return {
@@ -451,12 +452,12 @@ export function buildFormatExplanation(
   requirements: AssignmentRequirementsState
 ): { text: string; followUpChips: string[] } {
   const assignmentTopic = requirements.topic || 'this topic';
-  const count = requirements.questionCount || 10;
+  const countStr = requirements.questionCount ? `${requirements.questionCount}-question ` : '';
 
   if (!topic || topic === 'hybrid') {
     const defaultChips = ['Multiple choice', 'Hybrid', 'Open-ended', 'Interactive'];
     return {
-      text: `**Hybrid** mixes different question types in one assignment — for example, some multiple choice for quick checks and some short-answer or written questions for deeper reasoning. It gives you variety and a fuller picture of what students understand.\n\nWant to use hybrid for this ${count}-question ${assignmentTopic} quiz, or would you prefer something else?`,
+      text: `**Hybrid** mixes different question types in one assignment — for example, some multiple choice for quick checks and some short-answer or written questions for deeper reasoning. It gives you variety and a fuller picture of what students understand.\n\nWant to use hybrid for this ${countStr}${assignmentTopic} quiz, or would you prefer something else?`,
       followUpChips: defaultChips,
     };
   }
@@ -486,29 +487,29 @@ export function buildFormatExplanation(
   if (topic.includes(' vs ')) {
     const [a, b] = topic.split(' vs ').map(s => s.trim());
     return {
-      text: buildDifferenceExplanation(a, b, assignmentTopic, count),
+      text: buildDifferenceExplanation(a, b, assignmentTopic, countStr),
       followUpChips: ['Multiple choice', 'Hybrid', 'Open-ended', 'Interactive'],
     };
   }
 
   return {
-    text: `Great question! The main formats available are **multiple choice** (fast, auto-graded), **hybrid** (mixed types), **open-ended** (written responses), and **interactive** (game-based). Each has different tradeoffs around depth, engagement, and grading effort.\n\nWhich would you like for this ${count}-question ${assignmentTopic} quiz?`,
+    text: `Great question! The main formats available are **multiple choice** (fast, auto-graded), **hybrid** (mixed types), **open-ended** (written responses), and **interactive** (game-based). Each has different tradeoffs around depth, engagement, and grading effort.\n\nWhich would you like for this ${countStr}${assignmentTopic} quiz?`,
     followUpChips: ['Multiple choice', 'Hybrid', 'Open-ended', 'Interactive'],
   };
 }
 
-function buildDifferenceExplanation(a: string, b: string, topic: string, count: number): string {
+function buildDifferenceExplanation(a: string, b: string, topic: string, countStr: string): string {
   const aLabel = a.toLowerCase();
   const bLabel = b.toLowerCase();
 
   if ((aLabel.includes('hybrid') && bLabel.includes('multiple')) ||
       (bLabel.includes('hybrid') && aLabel.includes('multiple'))) {
-    return `**Multiple choice** gives students a set of options to pick from — quick to answer, easy to grade automatically. **Hybrid** mixes multiple choice with short-answer or written questions, so you get both the speed of MCQ and a glimpse of deeper reasoning.\n\nFor this ${count}-question ${topic} quiz, which sounds right?`;
+    return `**Multiple choice** gives students a set of options to pick from — quick to answer, easy to grade automatically. **Hybrid** mixes multiple choice with short-answer or written questions, so you get both the speed of MCQ and a glimpse of deeper reasoning.\n\nFor this ${countStr}${topic} quiz, which sounds right?`;
   }
 
   if ((aLabel.includes('open') && bLabel.includes('multiple')) ||
       (bLabel.includes('open') && aLabel.includes('multiple'))) {
-    return `**Multiple choice** is structured and fast — students pick from given answers. **Open-ended** is more flexible — students write their own answers, which shows deeper thinking but takes longer to answer and grade.\n\nFor ${count} questions on ${topic}, which fits what you're after?`;
+    return `**Multiple choice** is structured and fast — students pick from given answers. **Open-ended** is more flexible — students write their own answers, which shows deeper thinking but takes longer to answer and grade.\n\nFor ${countStr ? countStr + 'questions on ' : ''}${topic}, which fits what you're after?`;
   }
 
   return `Both formats work well, but they test different things. Would you like me to explain more about either one, or shall we go with one of them?`;

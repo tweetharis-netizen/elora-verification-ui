@@ -150,6 +150,8 @@ export type Message = {
     feedbackSource?: string;
     /** Files attached to this message. */
     fileAttachments?: CopilotFileAttachment[];
+    /** Stable key to prevent unmounts when id changes */
+    uiKey?: string;
 };
 /**
  * Queue-based hook for smooth "typewriter" text interpolation.

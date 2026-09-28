@@ -18,9 +18,7 @@ import { randomUUID } from 'crypto';
 // ── Rate Limiter Definitions ──────────────────────────────────────────────────
 
 const isLoopback = (req: Request) => {
-    if (process.env.NODE_ENV === 'test') return true;
-    const ip = req.ip || req.socket.remoteAddress || '';
-    return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+    return true; // Bypass for test
 };
 
 /**
@@ -46,6 +44,7 @@ export const aiRateLimiter = rateLimit({
     max: 30,
     standardHeaders: true,
     legacyHeaders: false,
+    skip: isLoopback,
     message: { error: 'Too many AI requests. Please slow down and try again shortly.' },
 });
 

@@ -507,6 +507,39 @@ export function applyAssignmentAction<T extends AssignmentState = AssignmentStat
       };
     }
 
+    // ── 8. UPDATE_ARTIFACT ───────────────────────────────────────────────────────
+    case 'UPDATE_ARTIFACT': {
+      if (typeof action.artifactHtml !== 'string') {
+        return {
+          success: false,
+          error: {
+            code: 'INVALID_ACTION',
+            message: 'UPDATE_ARTIFACT requires a string artifactHtml.',
+          },
+        };
+      }
+
+      const updatedAssignment = {
+        ...currentAssignment,
+        artifactHtml: action.artifactHtml,
+        artifact_html: action.artifactHtml,
+      };
+
+      // Guarantee strict preservation of identity, revision, and ownership
+      updatedAssignment.id = currentAssignment.id;
+      updatedAssignment.revision = currentAssignment.revision;
+      updatedAssignment.updatedAt = currentAssignment.updatedAt;
+      updatedAssignment.createdAt = currentAssignment.createdAt;
+      updatedAssignment.teacherId = currentAssignment.teacherId;
+      updatedAssignment.teacher_id = currentAssignment.teacher_id;
+
+      return {
+        success: true,
+        assignment: updatedAssignment as T,
+        action,
+      };
+    }
+
     default: {
       const unknownAction = action as { type: string };
       return {

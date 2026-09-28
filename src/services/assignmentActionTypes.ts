@@ -80,6 +80,13 @@ export interface UpdateRubricAction {
   reason?: string;
 }
 
+/** Action 8: Update game or interactive artifact */
+export interface UpdateArtifactAction {
+  type: 'UPDATE_ARTIFACT';
+  artifactHtml: string;
+  reason?: string;
+}
+
 /** Discriminated union of all supported assignment actions */
 export type AssignmentAction =
   | AddQuestionAction
@@ -88,7 +95,8 @@ export type AssignmentAction =
   | DeleteQuestionAction
   | ReorderQuestionsAction
   | UpdateAssignmentMetadataAction
-  | UpdateRubricAction;
+  | UpdateRubricAction
+  | UpdateArtifactAction;
 
 /** Standardized error codes for controlled engine failures */
 export type AssignmentActionErrorCode =

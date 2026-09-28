@@ -70,6 +70,10 @@ export interface AssignmentCopilotContext {
   assignmentMode?: string;
   mode?: string;
   gameTemplate?: string;
+  /** Self-contained HTML5 artifact string or document for gamified/hybrid assignments */
+  artifactHtml?: string | null;
+  /** Optional document text if the assignment is based on a reading */
+  documentText?: string | null;
   questions: GeneratedQuestion[];
   rubric?: unknown;
   /** Optional: learning objectives for the assignment */

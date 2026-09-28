@@ -335,7 +335,7 @@ export function getTopicAwareFallbackQuestions(topic: string, count?: number | n
   return results;
 }
 
-export async function generateAssignmentQuestions(topic: string, contextString?: string, classDescription?: string | null, questionCount?: number | null): Promise<GeneratedQuestion[]> {
+export async function generateAssignmentQuestions(topic: string, contextString?: string, classDescription?: string | null, questionCount?: number | null, abortSignal?: AbortSignal): Promise<GeneratedQuestion[]> {
   if (questionCount == null) {
     throw new Error('Generation rejected: questionCount is explicitly required.');
   }
@@ -386,6 +386,7 @@ The JSON array must contain objects where each object strictly matches this JSON
       role: 'teacher',
       useCase: 'teacher_chat',
       temperature: 0.1,
+      signal: abortSignal,
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userMessage },
@@ -410,12 +411,18 @@ The JSON array must contain objects where each object strictly matches this JSON
         throw new Error('LLM did not return an array of questions.');
       }
     } catch (error) {
+      if (rawResponse === "Network connection stalled. Please try your prompt again.") {
+        throw new Error("Elora is taking longer than expected. Please try again.");
+      }
       console.warn("Failed to parse LLM JSON. Returning topic-aware fallback questions.");
       return getTopicAwareFallbackQuestions(topic, questionCount);
     }
     
     return normalizeGeneratedQuestions(parsed);
-  } catch (error) {
+  } catch (error: any) {
+    if (error?.name === 'AbortError' || abortSignal?.aborted || error?.message === "Elora is taking longer than expected. Please try again.") {
+      throw error;
+    }
     console.error('API Fetch or Parsing Failed in generateAssignmentQuestions:');
     console.error(error);
     if (error instanceof Error) {

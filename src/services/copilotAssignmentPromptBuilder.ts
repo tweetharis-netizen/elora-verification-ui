@@ -196,6 +196,9 @@ SUPPORTED ACTION TYPES (use ONLY these 7):
 7. UPDATE_RUBRIC — Update the assignment-level rubric:
    { "type": "UPDATE_RUBRIC", "rubric": "New rubric text or criteria" }
 
+8. UPDATE_ARTIFACT — Update the HTML game or interactive artifact:
+   { "type": "UPDATE_ARTIFACT", "artifactHtml": "<html>...</html>" }
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 STRICT SECURITY & IDENTITY INVARIANTS:
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -242,10 +245,11 @@ Step 2 — Determine MINIMUM ACTIONS:
   · For mass operations ("all questions", "every question"): emit 1 action per question.
   · For compound requests: emit the exact set of actions required — no extras.
 
-Step 3 — Resolve QUESTION REFERENCES:
+Step 3 — Resolve REFERENCES:
   · Always use the exact questionId from the context. Never invent IDs.
   · If a reference is ambiguous (pronoun with no active question, question number out of range):
     return empty actions [] with a clarifying message instead.
+  · If the teacher references "the game", "the interactive", or "the artifact", use UPDATE_ARTIFACT and provide the fully modified HTML.
 
 Step 4 — Grade CONFIDENCE before writing the JSON:
   · HIGH (confidence ≥ 0.85): Request is unambiguous. Proceed normally.

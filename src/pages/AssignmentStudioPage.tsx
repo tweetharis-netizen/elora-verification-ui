@@ -1412,7 +1412,7 @@ export default function AssignmentStudioPage({ embeddedInShell }: { embeddedInSh
                     onPublish={handlePublish}
                     isPublishing={isPublishing}
                     isGenerating={isGenerating || isSelfHealing}
-                    assignmentMode={activeAssignmentMode as 'hybrid' | 'gamified' | 'questions' | 'standard'}
+                    assignmentMode={(existingAssignmentMode || activeAssignmentMode) as 'hybrid' | 'gamified' | 'questions' | 'standard'}
                     assignmentTargetClass={resolvedClassName}
                     assignmentObjective={topic}
                     assignmentRewardXp={rewardXpParam ? parseInt(rewardXpParam, 10) : undefined}

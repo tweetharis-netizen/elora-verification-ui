@@ -20,7 +20,10 @@ export type GenerationState =
     | 'idle'
     | 'clarifying'
     | 'ready'
+    | 'pre_flight'
     | 'generating'
+    | 'validating'
+    | 'repairing'
     | 'saving'
     | 'success'
     | 'error'
@@ -166,11 +169,11 @@ export const AssignmentGenerationCard: React.FC<AssignmentGenerationCardProps> =
         const controller = new AbortController();
         abortControllerRef.current = controller;
 
-        setState('generating');
+        setState('pre_flight');
         setErrorMsg(null);
 
         const execPromise = (async () => {
-            // Step 1: Generate questions via existing Assignment Generator
+            // Step 1: Pre-flight validation
             if (!metadata.questionCount) {
                 throw new Error('Question count is explicitly required before generation can begin.');
             }
@@ -180,14 +183,41 @@ export const AssignmentGenerationCard: React.FC<AssignmentGenerationCardProps> =
             if (!metadata.difficulty) {
                 throw new Error('Difficulty is explicitly required before generation can begin.');
             }
+            
+            // UX delay to show analyzing
+            await new Promise(resolve => setTimeout(resolve, 500));
+            if (controller.signal.aborted) throw new Error('GENERATION_CANCELLED');
+
+            // Step 2: Generating
+            setState('generating');
             const reqCount = metadata.questionCount;
             const context = `Level: ${metadata.level || 'General'}, Subject: ${metadata.subject || 'General'}`;
             const topicPrompt = `${metadata.topic} (generate exactly ${reqCount} questions, type: ${metadata.type}, difficulty: ${metadata.difficulty})`;
             
-            const rawQuestions = await generateAssignmentQuestions(topicPrompt, context, null, reqCount);
+            let rawQuestions = await generateAssignmentQuestions(topicPrompt, context, null, reqCount, controller.signal);
 
             if (controller.signal.aborted) {
                 throw new Error('GENERATION_CANCELLED');
+            }
+
+            // Step 3: Validating
+            setState('validating');
+            await new Promise(resolve => setTimeout(resolve, 600)); // UX delay
+
+            let isValid = true;
+            if (!rawQuestions || rawQuestions.length === 0) isValid = false;
+            if (rawQuestions.some(q => !q.questionText || q.questionText.trim() === '')) isValid = false;
+
+            // Step 4: Repairing (Bounded attempt)
+            if (!isValid) {
+                setState('repairing');
+                // One retry
+                rawQuestions = await generateAssignmentQuestions(topicPrompt + " (Ensure valid JSON array of questions)", context, null, reqCount, controller.signal);
+                if (controller.signal.aborted) throw new Error('GENERATION_CANCELLED');
+                
+                if (!rawQuestions || rawQuestions.length === 0 || rawQuestions.some(q => !q.questionText || q.questionText.trim() === '')) {
+                     throw new Error('Failed to generate valid questions after repair attempt.');
+                }
             }
 
             if (!isMountedRef.current) {
@@ -195,6 +225,7 @@ export const AssignmentGenerationCard: React.FC<AssignmentGenerationCardProps> =
                 throw new Error('GENERATION_CANCELLED');
             }
 
+            // Step 5: Persisting (Saving)
             setState('saving');
 
             // Step 2: Determine canonical mode
@@ -263,6 +294,7 @@ export const AssignmentGenerationCard: React.FC<AssignmentGenerationCardProps> =
                 onAssignmentPersisted(result.assignment);
             }
         } catch (err: any) {
+            console.error('Assignment Generation Error:', err);
             if (!isMountedRef.current) return;
 
             if (err?.message === 'GENERATION_CANCELLED' || controller.signal.aborted) {
@@ -327,10 +359,10 @@ export const AssignmentGenerationCard: React.FC<AssignmentGenerationCardProps> =
                         DRAFT SAVED
                     </span>
                 )}
-                {(state === 'generating' || state === 'saving') && (
+                {(state === 'pre_flight' || state === 'generating' || state === 'validating' || state === 'repairing' || state === 'saving') && (
                     <span className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        {state === 'generating' ? 'Drafting...' : 'Saving...'}
+                        {state === 'pre_flight' ? 'Analyzing...' : state === 'generating' ? 'Drafting...' : state === 'validating' ? 'Validating...' : state === 'repairing' ? 'Refining...' : 'Saving...'}
                     </span>
                 )}
                 {state === 'ready' && (
@@ -393,6 +425,15 @@ export const AssignmentGenerationCard: React.FC<AssignmentGenerationCardProps> =
                     </div>
                 )}
 
+                {state === 'pre_flight' && (
+                    <div className="bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 rounded-lg p-3 text-xs text-slate-700 dark:text-slate-300 flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                            <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
+                            <span>🔍 Analyzing assignment requirements...</span>
+                        </div>
+                    </div>
+                )}
+
                 {state === 'generating' && (
                     <div className="bg-teal-50/50 dark:bg-teal-950/20 border border-teal-100 dark:border-teal-900/40 rounded-lg p-3 text-xs text-teal-800 dark:text-teal-300 flex items-center justify-between">
                         <div className="flex items-center gap-2">
@@ -405,6 +446,20 @@ export const AssignmentGenerationCard: React.FC<AssignmentGenerationCardProps> =
                         >
                             Cancel
                         </button>
+                    </div>
+                )}
+
+                {state === 'validating' && (
+                    <div className="bg-blue-50/50 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/40 rounded-lg p-3 text-xs text-blue-800 dark:text-blue-300 flex items-center gap-2">
+                        <Loader2 className="w-4 h-4 animate-spin text-blue-600 dark:text-blue-400" />
+                        <span>🛡️ Validating question quality and structure...</span>
+                    </div>
+                )}
+
+                {state === 'repairing' && (
+                    <div className="bg-amber-50/50 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/40 rounded-lg p-3 text-xs text-amber-800 dark:text-amber-300 flex items-center gap-2">
+                        <Loader2 className="w-4 h-4 animate-spin text-amber-600 dark:text-amber-400" />
+                        <span>🔧 Refining generated questions...</span>
                     </div>
                 )}
 
@@ -533,7 +588,7 @@ export const AssignmentGenerationCard: React.FC<AssignmentGenerationCardProps> =
                     </div>
                 )}
 
-                {(state === 'generating' || state === 'saving') && (
+                {(state === 'pre_flight' || state === 'generating' || state === 'validating' || state === 'repairing' || state === 'saving') && (
                     <div className="w-full flex justify-between items-center">
                         <span className="text-xs text-slate-500">Processing request...</span>
                         <button

@@ -140,7 +140,7 @@ export async function callEloraCopilot(params: {
   const prunedMessages = conversationMessages.slice(-MAX_CONTEXT_MESSAGES);
   const payloadMessages = [...systemMessage, ...prunedMessages];
 
-  const FAILSAFE_TIMEOUT_MS = 90000;
+  const FAILSAFE_TIMEOUT_MS = (typeof window !== 'undefined' && (window as any).__TEST_TIMEOUT_MS) || 90000;
   const controller = new AbortController();
   let timedOut = false;
   let inactivityTimeoutId: any;

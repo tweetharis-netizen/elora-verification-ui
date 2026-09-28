@@ -126,6 +126,8 @@ export function buildAssignmentCopilotContext(
   const learningObjectives = Array.isArray(asgn.learningObjectives)
     ? asgn.learningObjectives.map(String)
     : undefined;
+  const artifactHtml = asgn.artifactHtml ? String(asgn.artifactHtml) : undefined;
+  const documentText = asgn.documentText ? String(asgn.documentText) : undefined;
 
   // Estimate duration: ~2 min per MCQ, ~5 min per open-ended
   let estimatedDurationMinutes: number | undefined;
@@ -315,6 +317,8 @@ export function buildAssignmentCopilotContext(
     assignmentMode,
     questions: clonedQuestions,
     rubric,
+    artifactHtml,
+    documentText,
     learningObjectives,
     topic,
     estimatedDurationMinutes,
@@ -431,6 +435,17 @@ export function serializeAssignmentCopilotContext(context: AssignmentCopilotCont
     } else {
       lines.push(`Rubric: ${JSON.stringify(context.rubric)}`);
     }
+  }
+
+  if (context.artifactHtml) {
+    lines.push(`\n=== INTERACTIVE GAME ARTIFACT ===`);
+    lines.push(`The assignment contains an interactive HTML game/artifact.`);
+    lines.push(`Code:\n\`\`\`html\n${context.artifactHtml}\n\`\`\``);
+  }
+
+  if (context.documentText) {
+    lines.push(`\n=== SOURCE DOCUMENT ===`);
+    lines.push(context.documentText);
   }
 
   // ── V2.3: Active Question section (surfaced prominently for targeted requests) ──

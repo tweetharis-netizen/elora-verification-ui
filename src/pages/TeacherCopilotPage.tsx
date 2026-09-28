@@ -854,6 +854,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
 
             const initialAssistantMsg: Message = {
                 id: streamingMessageId,
+                uiKey: streamingMessageId, // Stays stable even after id changes to persisted UUID
                 role: 'assistant',
                 content: '',
                 steps: [contextStep],
@@ -989,6 +990,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
 
             const assistantMsg: Message = {
                 id: streamingMessageId,
+                uiKey: streamingMessageId,
                 role: 'assistant',
                 steps: [contextStep, ...telemetrySteps],
                 content: cleanContent,
@@ -1020,8 +1022,8 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     if (!isMountedRef.current) return;
                     setMessages((prev) =>
                         prev.map((m) =>
-                            m.id === streamingMessageId
-                                ? { ...m, id: persisted.id, persistedAt: persisted.createdAt }
+                            m.id === streamingMessageId || m.uiKey === streamingMessageId
+                                ? { ...m, id: persisted.id, persistedAt: persisted.createdAt, uiKey: streamingMessageId }
                                 : m
                         )
                     );
@@ -1189,7 +1191,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                             const isLastAsst = message.role === 'assistant' && messages.indexOf(message) === lastAsstIdx;
                                             return (
                                                 <CopilotMessageBubble
-                                                    key={message.id}
+                                                    key={message.uiKey || message.id}
                                                     message={message}
                                                     themeColor="#14b8a6"
                                                     copilotRole="teacher"

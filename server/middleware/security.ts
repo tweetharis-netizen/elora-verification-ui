@@ -17,8 +17,35 @@ import { randomUUID } from 'crypto';
 
 // ── Rate Limiter Definitions ──────────────────────────────────────────────────
 
-const isLoopback = (req: Request) => {
-    return true; // Bypass for test
+/**
+ * Returns true ONLY when the TCP connection genuinely originates from the
+ * loopback interface (127.x.x.x / ::1 / ::ffff:127.x.x.x).
+ *
+ * We intentionally read `req.socket.remoteAddress` — the actual IP assigned
+ * by the OS for this TCP connection — instead of any header.  Headers such as
+ * X-Forwarded-For, X-Real-IP, CF-Connecting-IP etc. are trivially spoofable
+ * by any remote client and MUST NOT be trusted for security decisions.
+ *
+ * An optional ELORA_LOOPBACK_BYPASS=1 env-var allows local QA automation
+ * (e.g. Playwright running against http://localhost) to opt-in explicitly.
+ * That env-var is never set in production; the check is therefore safe.
+ */
+const isLoopback = (req: Request): boolean => {
+    const addr = req.socket?.remoteAddress ?? '';
+
+    // IPv4 loopback: 127.0.0.1 … 127.255.255.255
+    const isIPv4Loopback = /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(addr);
+    // IPv6 loopback
+    const isIPv6Loopback = addr === '::1';
+    // IPv4-mapped IPv6 loopback (Node default when IPv6 is enabled)
+    const isMappedLoopback = /^::ffff:127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(addr);
+
+    const socketIsLoopback = isIPv4Loopback || isIPv6Loopback || isMappedLoopback;
+
+    // Explicit opt-in for local QA environments.  Never set in production.
+    const qaBypassEnabled = process.env.ELORA_LOOPBACK_BYPASS === '1';
+
+    return socketIsLoopback && (process.env.NODE_ENV !== 'production' || qaBypassEnabled);
 };
 
 /**

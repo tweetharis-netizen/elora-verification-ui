@@ -1,4 +1,7 @@
-import { demoChildren } from '../demo/demoParentScenarioA';
+// NOTE: parentChildrenService is used ONLY in demo mode (isDemo === true).
+// Real parent users get their children from useParentChildren → dataService.getParentChildren()
+// → GET /api/parent/children (server-authoritative, JWT-protected).
+// Do NOT add a backend fetch here; this service is intentionally demo-only local state.
 
 export interface ChildProfile {
     id: string;
@@ -22,20 +25,12 @@ class ParentChildrenService {
             try {
                 this.children = JSON.parse(saved);
             } catch {
-                this.children = this.getDefaultChildren();
+                // Corrupted value — start fresh rather than falling back to demo data
+                this.children = [];
             }
-        } else {
-            this.children = this.getDefaultChildren();
-            this.saveToStorage();
         }
-    }
-
-    private getDefaultChildren(): ChildProfile[] {
-        return demoChildren.map(c => ({
-            id: c.id,
-            name: c.name,
-            level: (c as any).grade || 'Sec 3'
-        }));
+        // No else-branch: start empty. Demo children are injected by the demo
+        // parent page directly; we must never seed them for real users.
     }
 
     private saveToStorage() {

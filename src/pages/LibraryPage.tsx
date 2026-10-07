@@ -1,7 +1,8 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useAuth } from '@/auth/AuthContext';
-import { mockLibraryContent, LibraryResource } from '@/data/mockLibraryContent';
-import { MonitorPlay, Search, X, Play, Sparkles, School, CheckCircle2, XCircle, Lightbulb, Save, Cloud } from 'lucide-react';
+import type { LibraryResource } from '@/data/mockLibraryContent';
+import { getLibraryCatalog } from '@/services/dataService';
+import { MonitorPlay, Search, X, Play, Sparkles, School, CheckCircle2, XCircle, Lightbulb, Save, Cloud, AlertCircle, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/components/ui/Toast';
 import AssignToClassModal from '@/components/assignments/AssignToClassModal';
@@ -52,6 +53,29 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
   const { role: authRole } = useAuth();
   // Authoritative authenticated role takes precedence over propRole / URL
   const role = authRole ?? propRole ?? 'student';
+
+  const [resources, setResources] = useState<LibraryResource[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const fetchLibraryCatalog = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(null);
+    try {
+      const data = await getLibraryCatalog();
+      setResources(Array.isArray(data) ? data : []);
+    } catch (err: any) {
+      console.error('[LibraryPage] Error loading catalog:', err);
+      setLoadError(err?.message || 'Failed to load library catalog.');
+      setResources([]); // Explicitly empty — NO fake fallback!
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchLibraryCatalog();
+  }, [fetchLibraryCatalog]);
 
   const [activeVideo, setActiveVideo] = useState<LibraryResource | null>(null);
   const [activeAssignment, setActiveAssignment] = useState<LibraryResource | null>(null);
@@ -144,11 +168,11 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const targetVideoId = params.get('videoId');
-    if (targetVideoId) {
-      const targetVideo = mockLibraryContent.find(v => getYouTubeId(v.yt_id) === targetVideoId);
+    if (targetVideoId && resources.length > 0) {
+      const targetVideo = resources.find(v => getYouTubeId(v.yt_id) === targetVideoId);
       if (targetVideo) setActiveVideo(targetVideo);
     }
-  }, []);
+  }, [resources]);
 
   const ROLE_ACTIVE_CONTEXT: Record<string, { title: string; tags: string[] }> = {
     teacher: { title: 'Curriculum & AI Integration', tags: ['Pedagogy', 'AI Integration', 'Curriculum'] },
@@ -159,15 +183,15 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
   const activeContext = ROLE_ACTIVE_CONTEXT[role] || ROLE_ACTIVE_CONTEXT.student;
 
   // ─── Derive unique category tabs dynamically from tag data ─────────────────
-  const categoryTabs = useMemo(() => {
-    const allTags = mockLibraryContent.flatMap((r) => r.tags);
-    const unique = Array.from(new Set(allTags)).sort();
+  const categoryTabs = useMemo<string[]>(() => {
+    const allTags = resources.flatMap((r) => r.tags || []);
+    const unique = Array.from(new Set(allTags)).filter((t): t is string => typeof t === 'string' && t.trim().length > 0).sort();
     return ['All', ...unique];
-  }, []);
+  }, [resources]);
 
   // ─── Dual-axis filter: search term, category tab, AND role ────────────────
   const filteredContent = useMemo(() => {
-    return mockLibraryContent.filter((r) => {
+    return resources.filter((r) => {
       if (filter === 'assignment' && r.type !== 'assignment') return false;
 
       // Role-based filtering: assignments without a role field are shown to all.
@@ -177,22 +201,22 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
       const matchesSearch =
         searchTerm === '' ||
         r.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        r.channel.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        r.tags.some((t) => t.toLowerCase().includes(searchTerm.toLowerCase())) ||
-        r.category.toLowerCase().includes(searchTerm.toLowerCase());
+        (r.channel || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (r.tags || []).some((t) => t.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        (r.category || '').toLowerCase().includes(searchTerm.toLowerCase());
 
       const matchesCategory =
         activeCategory === 'All' ||
-        r.tags.some((t) => t.toLowerCase() === activeCategory.toLowerCase());
+        (r.tags || []).some((t) => t.toLowerCase() === activeCategory.toLowerCase());
 
       return matchesSearch && matchesCategory;
     });
-  }, [searchTerm, activeCategory, filter, role]);
+  }, [resources, searchTerm, activeCategory, filter, role]);
 
   const filterByCategory = (cats: string[]) =>
     filteredContent.filter((r) => cats.includes(r.category));
 
-  const curatedContent = filteredContent.filter(r => r.tags.some(t => activeContext.tags.includes(t)));
+  const curatedContent = filteredContent.filter(r => (r.tags || []).some(t => activeContext.tags.includes(t)));
 
   // ─── Row sections per role ────────────────────────────────────────────────────
   const rowConfig: { title: string; categories: string[] }[] =
@@ -460,8 +484,28 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
           </div>
         </div>
 
-        {/* Content Rows / Premium Empty State */}
-        {hasResults ? (
+        {/* Honest Loading / Error / Empty States / Content Rows */}
+        {isLoading ? (
+          <div className="flex flex-col items-center justify-center py-24 text-center">
+            <RefreshCw className="w-8 h-8 text-slate-400 animate-spin mb-4" />
+            <p className="text-base font-semibold text-slate-700">Loading library catalog...</p>
+            <p className="text-xs text-slate-400 mt-1">Fetching resources from the server</p>
+          </div>
+        ) : loadError ? (
+          <div className="flex flex-col items-center justify-center py-24 text-center">
+            <div className="w-16 h-16 rounded-2xl bg-rose-50 flex items-center justify-center mb-4 text-rose-500 border border-rose-100 shadow-sm">
+              <AlertCircle className="w-8 h-8" />
+            </div>
+            <p className="text-base font-semibold text-slate-800 mb-1">Failed to load library catalog</p>
+            <p className="text-sm text-slate-500 max-w-sm mb-5">{loadError}</p>
+            <button
+              onClick={() => fetchLibraryCatalog()}
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition-colors flex items-center gap-2"
+            >
+              <RefreshCw className="w-3.5 h-3.5" /> Retry
+            </button>
+          </div>
+        ) : hasResults ? (
           <>
             {hasResults && searchTerm === '' && activeCategory === 'All' && curatedContent.length > 0 && (
               <div className="mb-12 bg-slate-50 p-6 rounded-[24px] border border-slate-100">
@@ -488,14 +532,18 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                 ? (
                   <>No resources found for <span className="text-[#68507B]">"{searchTerm}"</span></>
                 )
-                : (
+                : activeCategory !== 'All'
+                ? (
                   <>No resources in <span className="text-[#68507B]">{activeCategory}</span></>
-                )}
+                )
+                : 'No library resources currently available.'}
             </p>
             <p className="text-sm text-slate-400 max-w-xs mt-1">
               {searchTerm
                 ? 'Try adjusting your search - different keywords, a channel name, or a subject tag.'
-                : 'Try selecting a different category or clearing your filters.'}
+                : activeCategory !== 'All'
+                ? 'Try selecting a different category or clearing your filters.'
+                : 'Check back later for newly added assignments and educational materials.'}
             </p>
             <div className="flex items-center gap-3 mt-6">
               {searchTerm && (
@@ -586,7 +634,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                     {activeVideo.series.nextVideoId && (
                       <button
                         onClick={() => {
-                          const nextVid = mockLibraryContent.find(v => v.yt_id === activeVideo.series!.nextVideoId);
+                          const nextVid = resources.find(v => v.yt_id === activeVideo.series!.nextVideoId);
                           if (nextVid) setActiveVideo(nextVid);
                         }}
                         className={cn(

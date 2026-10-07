@@ -19,8 +19,10 @@
     "test:assignment-leak": "tsx scripts/test-assignment-leak.mts",
     "test:auth-integration": "tsx scripts/test-auth-integration.mts",
     "test:auth-hydration": "tsx scripts/test-auth-hydration.tsx",
+    "test:deletion-lifecycle": "tsx scripts/test-deletion-lifecycle-regression.mts",
+    "test:audit-bugs": "tsx scripts/test-audit-bug-regressions.mts",
     "predeploy:copilot": "npm run lint && npm run build && npm run test:copilot",
-    "test": "npm run test:copilot && npm run test:auth-integration && npm run test:auth-hydration && npm run test:assignment-leak"
+    "test": "npm run test:copilot && npm run test:auth-integration && npm run test:auth-hydration && npm run test:assignment-leak && npm run test:deletion-lifecycle && npm run test:audit-bugs"
   },
   "dependencies": {
     "@codesandbox/sandpack-react": "^2.20.0",

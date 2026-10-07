@@ -45,6 +45,7 @@ import type { AssignmentMode } from '../lib/llm/types';
 import { useAuth } from '../auth/AuthContext';
 import { generateAssignmentQuestions, GeneratedQuestion } from '../services/assignmentGenerator';
 import * as dataService from '../services/dataService';
+import { assignmentSyncService } from '../services/assignmentSyncService';
 import { NotificationsPopover, PopoverNotificationItem } from '../components/NotificationsPopover';
 import { useNotifications } from '../hooks/useNotifications';
 import { getNotificationDefaultDestination } from '../utils/notificationUi';
@@ -755,6 +756,7 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
             setLiveClassAssignments(prev => prev.filter(a => a.id !== id));
             if (selectedAssignmentId === id) {
                 setSelectedAssignmentId(null);
+                setSelectedAssignmentData(null); // BUG-2 FIX: clear cached detail state
                 setAssignmentResults(null);
             }
             setDeleteConfirmAssignment(null);
@@ -823,6 +825,49 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
     useEffect(() => {
         setMyClasses(rosterTeacherClasses);
     }, [rosterTeacherClasses]);
+
+    // BUG-1 FIX: React to assignment deletion/update events from any surface
+    // (Studio exit, DocsPage bulk-delete, etc.) so the teacher dashboard never
+    // shows stale ghost assignments after a deletion it didn't initiate.
+    useEffect(() => {
+        // Immediate filter via sync service (same-tab BroadcastChannel)
+        const unsubSync = assignmentSyncService.subscribe((event) => {
+            if (event?.type === 'ASSIGNMENT_DELETED') {
+                const ids = event.ids ?? (event.id ? [event.id] : []);
+                const deleted = new Set<string>(ids);
+                setUpcomingAssignments(prev => prev.filter(a => !deleted.has(a.id)));
+                setAssignments(prev => prev.filter((a: any) => !deleted.has(a.id)));
+                setReviewItems(prev => prev.filter((a: any) => !deleted.has(a.id)));
+                setLiveClassAssignments(prev => prev.filter((a: any) => !deleted.has(a.id)));
+                setSelectedAssignmentId(prev => (prev && deleted.has(prev) ? null : prev));
+                setSelectedAssignmentData((prev: any) => (prev && deleted.has(prev?.id) ? null : prev));
+                setAssignmentResults(prev => (prev && deleted.has((prev as any)?.assignmentId) ? null : prev));
+            }
+        });
+
+        // Re-fetch from server when any assignment changes (covers cross-tab, SSE, navigation)
+        const handleAssignmentsUpdated = () => {
+            dataService.getTeacherDashboardAnalytics().then((analyticsData: any) => {
+                setUpcomingAssignments((analyticsData.upcomingAssignments || []).map((a: any) => ({
+                    id: a.id,
+                    title: a.title,
+                    class: a.className,
+                    due: a.statusLabel,
+                    status: a.status,
+                    submitted: parseInt(a.count?.split(' / ')[0] || '0', 10),
+                    total: parseInt(a.count?.split(' / ')[1] || '0', 10),
+                    ...a
+                })));
+            }).catch(() => {/* soft-fail: stale data is acceptable over crashing */});
+        };
+        window.addEventListener('elora_assignments_updated', handleAssignmentsUpdated);
+
+        return () => {
+            unsubSync();
+            window.removeEventListener('elora_assignments_updated', handleAssignmentsUpdated);
+        };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     // ── Drill Down State ──
     const assignmentsSectionRef = React.useRef<HTMLElement>(null);

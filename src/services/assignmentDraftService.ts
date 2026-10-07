@@ -154,7 +154,9 @@ export const assignmentDraftService = {
 
   /**
    * Purges all local storage drafts associated with a specific assignment ID.
-   * Scans all keys starting with DRAFT_PREFIX to prevent orphaned drafts from resurrecting deleted assignments.
+   * Scans all keys starting with DRAFT_PREFIX and matches on draft content
+   * (draft.assignmentId or draft.draftId), NOT on key format — the real key
+   * format encodes userId/classId/topic, never the assignment UUID directly.
    */
   clearDraftsForAssignment(assignmentId: string): void {
     if (!assignmentId || typeof localStorage === 'undefined') return;
@@ -162,15 +164,18 @@ export const assignmentDraftService = {
       const keysToRemove: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
-        if (key && (key.startsWith(DRAFT_PREFIX) || key.startsWith('elora_temp_'))) {
-          if (key === assignmentId || key === `${DRAFT_PREFIX}${assignmentId}` || key.slice(DRAFT_PREFIX.length) === assignmentId) {
-            keysToRemove.push(key);
-            continue;
-          }
-          const draft = safeStorage.getJson<any>(key, null);
-          if (draft && (draft.assignmentId === assignmentId || draft.draftId === assignmentId || draft.id === assignmentId)) {
-            keysToRemove.push(key);
-          }
+        if (!key) continue;
+        if (!key.startsWith(DRAFT_PREFIX) && !key.startsWith('elora_temp_')) continue;
+        const draft = safeStorage.getJson<any>(key, null);
+        if (
+          draft &&
+          (
+            draft.assignmentId === assignmentId ||
+            draft.draftId === assignmentId ||
+            draft.id === assignmentId
+          )
+        ) {
+          keysToRemove.push(key);
         }
       }
       keysToRemove.forEach(k => safeStorage.removeItem(k));
@@ -205,6 +210,28 @@ export const assignmentDraftService = {
     } catch (e) {
       console.warn('[assignmentDraftService] Error clearing drafts for assignments:', assignmentIds, e);
     }
-  }
+  },
+
+  /**
+   * Nullifies the assignmentId field in any stored draft that references the given
+   * (now-deleted) assignment ID. Preserves all other draft content so the teacher
+   * does not lose their work — they just won't accidentally PATCH a deleted record.
+   */
+  clearAssignmentId(deletedAssignmentId: string): void {
+    if (!deletedAssignmentId || typeof localStorage === 'undefined') return;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key || !key.startsWith(DRAFT_PREFIX)) continue;
+        const draft = safeStorage.getJson<any>(key, null);
+        if (draft && draft.assignmentId === deletedAssignmentId) {
+          safeStorage.setJson(key, { ...draft, assignmentId: null });
+        }
+      }
+    } catch (e) {
+      console.warn('[assignmentDraftService] Error clearing stale assignmentId from drafts:', e);
+    }
+  },
 };
+
 

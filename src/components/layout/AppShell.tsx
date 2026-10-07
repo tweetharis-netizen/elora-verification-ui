@@ -11,9 +11,8 @@ import { navigationConfig, type EloraRole } from '@/config/navigation';
 import { useEloraTheme } from '@/theme/ThemeProvider';
 import { GlobalCopilot } from './GlobalCopilot';
 import { getUserGreetingName } from '@/utils/userGreeting';
-import { demoTeacherName } from '@/demo/demoTeacherScenarioA';
-import { demoStudentName } from '@/demo/demoStudentScenarioA';
-import { demoParentName } from '@/demo/demoParentScenarioA';
+// Demo persona names are intentionally NOT imported here so they cannot
+// leak into the real-user shell. Demo pages supply their own context.
 
 interface AppShellProps {
   role: EloraRole;
@@ -30,11 +29,9 @@ export function AppShell({ role, searchPlaceholder, showCopilot }: AppShellProps
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const { theme } = useEloraTheme();
 
-  // Derive user info
-  const demoFallback = role === 'teacher' ? demoTeacherName : role === 'student' ? demoStudentName : demoParentName;
-  const userName = isDemo
-    ? demoFallback
-    : getUserGreetingName(currentUser, role, currentUser?.preferredName ?? currentUser?.name ?? 'User');
+  // Derive user info — never fall back to a demo persona name for real users
+  const roleBasedFallback = role === 'teacher' ? 'Teacher' : role === 'student' ? 'Student' : 'Parent';
+  const userName = getUserGreetingName(currentUser, role, currentUser?.preferredName ?? currentUser?.name ?? roleBasedFallback);
 
   const roleLabel = role.toUpperCase();
   const navItems = navigationConfig[role];

@@ -11,6 +11,8 @@ import { DemoBanner } from '../components/DemoBanner';
 import { demoTeacherName, demoInsights } from '../demo/demoTeacherScenarioA';
 import { getUserGreetingName } from '../utils/userGreeting';
 import * as dataService from '../services/dataService';
+import { assignmentSyncService } from '../services/assignmentSyncService';
+import { _deletedAssignmentIds } from '../services/dataService';
 import {
     CopilotLayout,
     CopilotLayoutShell,
@@ -264,6 +266,36 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         };
         window.addEventListener('elora-assignment-generated', handleGenerated);
         return () => window.removeEventListener('elora-assignment-generated', handleGenerated);
+    }, []);
+
+    // BUG-7 FIX: Invalidate lastGeneratedAssignment when the assignment is deleted
+    // from any surface (Dashboard, Studio exit, DocsPage bulk-delete, etc.).
+    // Without this the copilot would show a stale "Open assignment" chip that
+    // navigates to a 404 page.
+    useEffect(() => {
+        const unsubSync = assignmentSyncService.subscribe((event) => {
+            if (event?.type !== 'ASSIGNMENT_DELETED') return;
+            const ids = event.ids ?? (event.id ? [event.id] : []);
+            setLastGeneratedAssignment((prev: any) => {
+                if (prev && ids.includes(prev.id)) return null;
+                return prev;
+            });
+        });
+
+        // Belt-and-suspenders: also react to the global window event so
+        // cross-tab deletions (storage fallback path) are caught.
+        const handleUpdated = () => {
+            setLastGeneratedAssignment((prev: any) => {
+                if (prev && _deletedAssignmentIds.has(prev.id)) return null;
+                return prev;
+            });
+        };
+        window.addEventListener('elora_assignments_updated', handleUpdated);
+
+        return () => {
+            unsubSync();
+            window.removeEventListener('elora_assignments_updated', handleUpdated);
+        };
     }, []);
 
     const artifactState = useArtifactState();

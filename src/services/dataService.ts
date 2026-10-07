@@ -26,6 +26,30 @@ let _currentUser: CurrentUser | null = null;
 let _accessToken: string | null = null;
 
 /**
+ * In-memory registry of assignment IDs that have been confirmed deleted in
+ * this browser session. Invariant: once an ID is in this set it must NEVER
+ * resurface through a cached read or a stale server response.
+ * Persisted across the lifetime of the module (i.e. until hard refresh).
+ */
+export const _deletedAssignmentIds = new Set<string>();
+
+/**
+ * Sentinel error thrown by getAssignmentById when the server returns 404.
+ * Allows callers (e.g. draft recovery) to distinguish a confirmed deletion
+ * from a transient network failure and act accordingly:
+ *   - AssignmentNotFoundError  → the assignment is gone; unlink the draft ID.
+ *   - Any other Error          → transient fault; preserve the draft link.
+ */
+export class AssignmentNotFoundError extends Error {
+    readonly assignmentId: string;
+    constructor(id: string) {
+        super(`Assignment not found: ${id}`);
+        this.name = 'AssignmentNotFoundError';
+        this.assignmentId = id;
+    }
+}
+
+/**
  * Safely parses JWT payload without external library dependencies or exposing secrets.
  */
 function parseJwtPayload(token: string): any {
@@ -106,7 +130,16 @@ export function clearAuthToken(): void {
         const toRemove: string[] = [];
         for (let i = 0; i < localStorage.length; i++) {
             const k = localStorage.key(i);
-            if (k && (k.startsWith('sb-') || k.includes('auth-token') || k.includes('token'))) {
+            if (k && (
+                k.startsWith('sb-') ||
+                k.includes('auth-token') ||
+                k.includes('token') ||
+                k === 'elora_current_user' ||
+                k === 'user' ||
+                k === 'currentUser' ||
+                k === 'role' ||
+                k === 'elora_selected_role'
+            )) {
                 toRemove.push(k);
             }
         }
@@ -2181,12 +2214,21 @@ export const updateAssignment = async (
 };
 
 export const getAssignmentById = async (id: string): Promise<any> => {
+    // Fast-path: if we already confirmed this ID deleted in-session, skip the round-trip
+    if (_deletedAssignmentIds.has(id)) {
+        throw new AssignmentNotFoundError(id);
+    }
     const res = await fetch(`${API_BASE}/assignments/${id}`, {
         headers: authHeaders()
     });
     if (!res.ok) {
-        if (res.status === 404) throw new Error('Assignment not found');
-        throw new Error('Failed to fetch assignment details');
+        if (res.status === 404) {
+            // Server-confirmed deletion — record in registry so subsequent reads stay gone
+            _deletedAssignmentIds.add(id);
+            throw new AssignmentNotFoundError(id);
+        }
+        // 5xx / timeout / network: do NOT treat as deleted
+        throw new Error(`Failed to fetch assignment details (status ${res.status})`);
     }
     const json = await res.json();
     return json.data || json;
@@ -2199,6 +2241,10 @@ export const getAssignmentById = async (id: string): Promise<any> => {
 export function syncLocalAssignmentDeletion(ids: string[]): void {
     if (!Array.isArray(ids) || ids.length === 0) return;
     const targetSet = new Set(ids.filter(Boolean));
+
+    // Record in the module-level registry — prevents cache resurrection
+    ids.forEach(id => { if (id) _deletedAssignmentIds.add(id); });
+
     try {
         if (typeof localStorage !== 'undefined') {
             const cached = localStorage.getItem('elora_assignments');
@@ -2339,6 +2385,41 @@ export const renameAssignment = async (
     });
 };
 
+/**
+ * BUG-3 FIX: Computes authoritative due date for duplicated assignments.
+ * Product semantics:
+ * 1. If original due date is still in the future, preserve it (teacher's intentional target).
+ * 2. If original due date is past/expired, renew relative to now preserving the original duration (created_at -> due_date).
+ * 3. If no valid duration or date exists, default to +1 day from now.
+ */
+export function computeDuplicateDueDate(existing: {
+    due_date?: string | null;
+    dueDate?: string | null;
+    created_at?: string | null;
+    createdAt?: string | null;
+}): string {
+    const rawDue = existing.due_date || existing.dueDate;
+    const now = Date.now();
+    if (rawDue) {
+        const dueTime = new Date(rawDue).getTime();
+        // If the original assignment's due date is still in the future, preserve it
+        if (!isNaN(dueTime) && dueTime > now) {
+            return new Date(dueTime).toISOString();
+        }
+        // If the original due date is in the past, renew it preserving the original duration if available
+        const rawCreated = existing.created_at || existing.createdAt;
+        if (rawCreated) {
+            const createdTime = new Date(rawCreated).getTime();
+            const originalDuration = dueTime - createdTime;
+            if (!isNaN(originalDuration) && originalDuration > 0) {
+                return new Date(now + originalDuration).toISOString();
+            }
+        }
+    }
+    // Default fallback if no due date or past date with no duration: +1 day from now
+    return new Date(now + 86400000).toISOString();
+}
+
 export const duplicateAssignment = async (id: string): Promise<any> => {
     const existing = await getAssignmentById(id);
     if (!existing) throw new Error('Original assignment not found');
@@ -2356,7 +2437,7 @@ export const duplicateAssignment = async (id: string): Promise<any> => {
         class_id: existing.class_id || existing.classId || null,
         classId: existing.class_id || existing.classId || null,
         targetClassId: existing.class_id || existing.classId || null,
-        dueDate: existing.due_date || existing.dueDate || new Date(Date.now() + 86400000).toISOString(),
+        dueDate: computeDuplicateDueDate(existing),
         status: 'draft',
         questions: Array.isArray(questions) ? questions : [],
         reward_xp: existing.reward_xp ?? 100,
@@ -2375,7 +2456,13 @@ export const getAssignments = async (role: string, targetId?: string): Promise<a
         });
         if (!res.ok) throw new Error('Failed to fetch assignments');
         const json = await res.json();
-        const data = json.data || [];
+        const rawData: any[] = json.data || [];
+        // BUG-4 FIX: Strip any IDs confirmed deleted this session before caching.
+        // A stale server response (propagation lag) must never resurrect a deleted
+        // assignment in localStorage or in the return value seen by UI consumers.
+        const data = Array.isArray(rawData)
+            ? rawData.filter((item: any) => !_deletedAssignmentIds.has(item?.id))
+            : rawData;
         if (Array.isArray(data)) {
             try { localStorage.setItem('elora_assignments', JSON.stringify(data)); } catch {}
         }
@@ -2427,20 +2514,92 @@ export const getClassroomData = async (role: string): Promise<any> => {
 };
 
 
-export const executeWidgetAction = async (payload: any): Promise<{ ok: boolean; result?: any; payload?: any }> => {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      console.log('Widget Action Executed:', payload);
-      
-      const targetClassId = payload?.targetClassId || null;
-      const enrichedPayload = {
-          ...payload,
-          targetClassId
-      };
-      
-      console.log('Enriched Payload mapped:', enrichedPayload);
-      resolve({ ok: true, result: 'Success', payload: enrichedPayload });
-    }, 1500);
-  });
+export interface WidgetActionResult {
+    ok: boolean;
+    result?: string;
+    action?: string;
+    payload?: any;
+    error?: string;
+    message?: string;
+}
+
+/**
+ * Executes or validates an interactive widget action from copilot/cards.
+ * Returns explicit failure on invalid/unknown actions; never silently succeeds.
+ */
+export const executeWidgetAction = async (payload: any): Promise<WidgetActionResult> => {
+    if (!payload || typeof payload !== 'object') {
+        return {
+            ok: false,
+            error: 'INVALID_PAYLOAD',
+            message: 'Widget action rejected: payload must be a non-empty object',
+        };
+    }
+
+    const action = payload.action;
+    if (!action || typeof action !== 'string') {
+        return {
+            ok: false,
+            error: 'MISSING_ACTION',
+            message: 'Widget action rejected: payload.action is required',
+        };
+    }
+
+    switch (action) {
+        case 'CREATE_ASSIGNMENT': {
+            const targetClassId = payload.targetClassId || payload.classId || null;
+            const title = payload.title || payload.intent || 'New Assignment';
+            const enriched = {
+                ...payload,
+                title,
+                targetClassId,
+                action: 'CREATE_ASSIGNMENT',
+            };
+            return {
+                ok: true,
+                result: 'ASSIGNMENT_CREATED_PENDING_STUDIO',
+                action,
+                payload: enriched,
+            };
+        }
+        case 'NAVIGATE': {
+            const destination = payload.destination || payload.url || payload.path;
+            if (!destination) {
+                return {
+                    ok: false,
+                    error: 'MISSING_DESTINATION',
+                    message: 'NAVIGATE action requires a destination path',
+                };
+            }
+            return {
+                ok: true,
+                result: 'NAVIGATION_PROCESSED',
+                action,
+                payload: { destination },
+            };
+        }
+        default: {
+            return {
+                ok: false,
+                error: 'UNKNOWN_ACTION',
+                message: `Unknown or unhandled widget action: ${action}`,
+            };
+        }
+    }
+};
+
+/**
+ * Fetches the authoritative library catalog resources from the server.
+ * Returns genuine assignments, templates, and video resources.
+ */
+export const getLibraryCatalog = async (): Promise<any[]> => {
+    const res = await fetch(`${API_BASE}/assignments/catalog`, {
+        headers: authHeaders(),
+    });
+    if (!res.ok) {
+        throw new Error(`Failed to load library catalog (status ${res.status})`);
+    }
+    const json = await res.json();
+    return json.data || [];
 };
 

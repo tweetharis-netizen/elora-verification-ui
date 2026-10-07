@@ -221,6 +221,48 @@ router.get('/:id/results', requireAuth, async (req: AuthRequest, res) => {
     }
 });
 
+// ─── GET /catalog — Authoritative Library Catalog ────────────────────────────
+// Accessible to any authenticated user (teacher, student, parent).
+// Serves canonical curated assignments, templates, and video resources.
+router.get('/catalog', requireAuth, async (req: AuthRequest, res) => {
+    try {
+        const catalogItems = Object.entries(LIBRARY_CATALOG).map(([id, item]) => ({
+            id,
+            title: item.title,
+            description: item.description,
+            type: 'assignment' as const,
+            format: item.format || 'objective',
+            role: item.role || 'student',
+            channel: 'Elora Curriculum',
+            category: item.subject ? item.subject.toLowerCase() : 'curriculum',
+            tags: [item.subject || 'General', item.difficulty || 'Foundational'],
+            yt_id: '',
+            difficulty: item.difficulty || 'Foundational',
+            xp: item.reward_xp || 100,
+            questions: item.questions || [],
+        }));
+
+        const videoResources = [
+            { id: 'res-series-1', title: 'But what is a neural network? | Chapter 1, Deep learning', channel: '3Blue1Brown', category: 'advanced', tags: ['Math', 'Computer Science', 'AI'], yt_id: 'aircAruvnKk', type: 'video' as const, series: { title: 'Deep Learning', part: 1, totalParts: 4, nextVideoId: 'IHZwWFHWa-w' } },
+            { id: 'res-series-2', title: 'Gradient descent, how neural networks learn | Chapter 2', channel: '3Blue1Brown', category: 'advanced', tags: ['Math', 'Computer Science', 'AI'], yt_id: 'IHZwWFHWa-w', type: 'video' as const, series: { title: 'Deep Learning', part: 2, totalParts: 4, nextVideoId: 'Ilg3gGewQ5U' } },
+            { id: 'res-series-3', title: 'What is backpropagation really doing? | Chapter 3', channel: '3Blue1Brown', category: 'advanced', tags: ['Math', 'Computer Science', 'AI'], yt_id: 'Ilg3gGewQ5U', type: 'video' as const, series: { title: 'Deep Learning', part: 3, totalParts: 4, nextVideoId: 'tIeHLnjs5U8' } },
+            { id: 'res-series-4', title: 'Backpropagation calculus | Chapter 4', channel: '3Blue1Brown', category: 'advanced', tags: ['Math', 'Computer Science', 'AI'], yt_id: 'tIeHLnjs5U8', type: 'video' as const, series: { title: 'Deep Learning', part: 4, totalParts: 4, nextVideoId: null } },
+            { id: 'res-2', title: "Math's Fatal Flaw", channel: 'Veritasium', category: 'enrichment', tags: ['Math', 'Logic'], yt_id: 'HeQX2HjkcNo', type: 'video' as const },
+            { id: 'res-3', title: "Newton's Laws: Crash Course Physics #5", channel: 'CrashCourse', category: 'remediation', tags: ['Physics', 'Science'], yt_id: 'kKKM8Y-u7ds', type: 'video' as const },
+            { id: 'res-4', title: 'The Immune System Explained I – Bacteria Infection', channel: 'Kurzgesagt', category: 'foundational', tags: ['Biology', 'Health'], yt_id: 'lXfEK8G8CUI', type: 'video' as const },
+            { id: 'res-5', title: 'Ecology: Crash Course History of Science #38', channel: 'CrashCourse', category: 'remediation', tags: ['Ecology', 'Science', 'History'], yt_id: 'Yvt0_U5x1gQ', type: 'video' as const }
+        ];
+
+        return res.status(200).json({
+            success: true,
+            data: [...catalogItems, ...videoResources]
+        });
+    } catch (err: any) {
+        console.error('[GET /api/assignments/catalog] Error:', err);
+        return res.status(500).json({ success: false, error: 'CATALOG_ERROR', message: 'Failed to load library catalog.' });
+    }
+});
+
 // GET /:id - Fetch a single assignment by ID
 // SECURITY: requireAuth mandatory. All reads require a valid session.
 // Authorization:

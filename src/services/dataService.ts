@@ -2514,80 +2514,6 @@ export const getClassroomData = async (role: string): Promise<any> => {
 };
 
 
-export interface WidgetActionResult {
-    ok: boolean;
-    result?: string;
-    action?: string;
-    payload?: any;
-    error?: string;
-    message?: string;
-}
-
-/**
- * Executes or validates an interactive widget action from copilot/cards.
- * Returns explicit failure on invalid/unknown actions; never silently succeeds.
- */
-export const executeWidgetAction = async (payload: any): Promise<WidgetActionResult> => {
-    if (!payload || typeof payload !== 'object') {
-        return {
-            ok: false,
-            error: 'INVALID_PAYLOAD',
-            message: 'Widget action rejected: payload must be a non-empty object',
-        };
-    }
-
-    const action = payload.action;
-    if (!action || typeof action !== 'string') {
-        return {
-            ok: false,
-            error: 'MISSING_ACTION',
-            message: 'Widget action rejected: payload.action is required',
-        };
-    }
-
-    switch (action) {
-        case 'CREATE_ASSIGNMENT': {
-            const targetClassId = payload.targetClassId || payload.classId || null;
-            const title = payload.title || payload.intent || 'New Assignment';
-            const enriched = {
-                ...payload,
-                title,
-                targetClassId,
-                action: 'CREATE_ASSIGNMENT',
-            };
-            return {
-                ok: true,
-                result: 'ASSIGNMENT_CREATED_PENDING_STUDIO',
-                action,
-                payload: enriched,
-            };
-        }
-        case 'NAVIGATE': {
-            const destination = payload.destination || payload.url || payload.path;
-            if (!destination) {
-                return {
-                    ok: false,
-                    error: 'MISSING_DESTINATION',
-                    message: 'NAVIGATE action requires a destination path',
-                };
-            }
-            return {
-                ok: true,
-                result: 'NAVIGATION_PROCESSED',
-                action,
-                payload: { destination },
-            };
-        }
-        default: {
-            return {
-                ok: false,
-                error: 'UNKNOWN_ACTION',
-                message: `Unknown or unhandled widget action: ${action}`,
-            };
-        }
-    }
-};
-
 /**
  * Fetches the authoritative library catalog resources from the server.
  * Returns genuine assignments, templates, and video resources.
@@ -2602,4 +2528,3 @@ export const getLibraryCatalog = async (): Promise<any[]> => {
     const json = await res.json();
     return json.data || [];
 };
-

@@ -220,6 +220,10 @@ async function runRegressionSuite() {
   const address = server.address() as any;
   const baseUrl = `http://127.0.0.1:${address.port}`;
   const teacherId = 'test-teacher-regression';
+  await db.run(
+    `INSERT INTO users (id, name, email, role) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,
+    teacherId, 'Test Teacher Regression', 'teacher_regression@test.com', 'teacher'
+  );
   const headers = getAuthHeaders(teacherId);
 
   try {

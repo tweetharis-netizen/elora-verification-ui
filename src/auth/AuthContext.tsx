@@ -600,9 +600,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             // Store the backend JWT immediately so authHeaders() sends it as
             // Authorization: Bearer on all subsequent API requests.
             // Without this, email/password users never send a Bearer token.
-            if (resUser.token && typeof resUser.token === 'string') {
-                setAccessToken(resUser.token);
-            }
             user = {
                 id: resUser.id,
                 name: resUser.name || data.name || 'User',
@@ -612,6 +609,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 preferredName: resUser.name || data.name || 'User',
                 assistantName: 'Elora',
             };
+            // Install the user before validating the new JWT. Otherwise
+            // setAccessToken() compares it with the previous account and
+            // rejects a valid login for a different user.
+            setCurrentUser(user);
+            if (resUser.token && typeof resUser.token === 'string') {
+                setAccessToken(resUser.token);
+            }
         } else {
             // Demo/mock fallback or non-password login
             const baseUser = DEMO_USERS[role];
@@ -710,6 +714,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const logout = async () => {
         const previousUserId = currentUser?.id || 'none';
+        const previousToken = typeof localStorage !== 'undefined'
+            ? (localStorage.getItem('token') || localStorage.getItem('auth_token'))
+            : null;
         console.info('[AuthDebug] event: logout', { previousUserId });
 
         // 1. Sign out from Supabase (try global with timeout, then force local)
@@ -750,11 +757,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // 3. Clear backend caches for this user
         if (previousUserId !== 'none') {
             try {
-                const token = typeof localStorage !== 'undefined' ? (localStorage.getItem('token') || localStorage.getItem('auth_token')) : null;
-                if (token) {
+                if (previousToken) {
                     await fetch(`${API_BASE}/auth/logout`, {
                         method: 'POST',
-                        headers: { 'Authorization': `Bearer ${token}` }
+                        headers: { 'Authorization': `Bearer ${previousToken}` }
                     }).catch(() => {});
                 }
             } catch (_) {}

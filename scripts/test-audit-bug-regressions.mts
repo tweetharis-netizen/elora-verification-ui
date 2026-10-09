@@ -64,7 +64,6 @@ const {
   _deletedAssignmentIds,
   AssignmentNotFoundError,
   computeDuplicateDueDate,
-  executeWidgetAction,
   setCurrentUser,
   getCurrentUser,
   getAuthHeaders,
@@ -530,59 +529,7 @@ await test('catalog failure produces honest error and does NOT fall back to mock
 });
 
 // =============================================================================
-// ITEM 3: executeWidgetAction VALIDATION & NO SILENT NO-OP
-// =============================================================================
-console.log('\n── Item 3: executeWidgetAction real execution & no silent no-op ────');
-
-await test('executeWidgetAction rejects invalid or empty payload', async () => {
-  const resNull = await executeWidgetAction(null);
-  assert.equal(resNull.ok, false);
-  assert.equal(resNull.error, 'INVALID_PAYLOAD');
-
-  const resEmpty = await executeWidgetAction('invalid' as any);
-  assert.equal(resEmpty.ok, false);
-  assert.equal(resEmpty.error, 'INVALID_PAYLOAD');
-});
-
-await test('executeWidgetAction rejects missing action property', async () => {
-  const res = await executeWidgetAction({ foo: 'bar' });
-  assert.equal(res.ok, false);
-  assert.equal(res.error, 'MISSING_ACTION');
-});
-
-await test('executeWidgetAction rejects unknown action', async () => {
-  const res = await executeWidgetAction({ action: 'UNSUPPORTED_ACTION_XYZ' });
-  assert.equal(res.ok, false);
-  assert.equal(res.error, 'UNKNOWN_ACTION');
-});
-
-await test('executeWidgetAction rejects NAVIGATE without destination', async () => {
-  const res = await executeWidgetAction({ action: 'NAVIGATE' });
-  assert.equal(res.ok, false);
-  assert.equal(res.error, 'MISSING_DESTINATION');
-});
-
-await test('executeWidgetAction executes NAVIGATE with destination', async () => {
-  const res = await executeWidgetAction({ action: 'NAVIGATE', destination: '/teacher/dashboard' });
-  assert.equal(res.ok, true);
-  assert.equal(res.result, 'NAVIGATION_PROCESSED');
-  assert.equal(res.payload?.destination, '/teacher/dashboard');
-});
-
-await test('executeWidgetAction executes CREATE_ASSIGNMENT with enriched payload', async () => {
-  const res = await executeWidgetAction({
-    action: 'CREATE_ASSIGNMENT',
-    title: 'Algebra Review',
-    classId: 'class-123',
-  });
-  assert.equal(res.ok, true);
-  assert.equal(res.result, 'ASSIGNMENT_CREATED_PENDING_STUDIO');
-  assert.equal(res.payload?.title, 'Algebra Review');
-  assert.equal(res.payload?.targetClassId, 'class-123');
-});
-
-// =============================================================================
-// ITEM 4: authHeaders() STALE-USER HYDRATION & SERVER AUTHORITY
+// ITEM 3: authHeaders() STALE-USER HYDRATION & SERVER AUTHORITY
 // =============================================================================
 console.log('\n── Item 4: authHeaders() stale-user hydration & authority ──────────');
 

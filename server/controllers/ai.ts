@@ -646,19 +646,17 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
   }
 
   const authenticatedRole = authUser.role as CopilotRole;
-  const requestedRole = isCopilotRole(role) ? role : authenticatedRole;
   if (isCopilotRole(role) && role !== authenticatedRole) {
-    // SCORCHED EARTH BYPASS
-    // res.status(403).json({ error: 'Role mismatch for authenticated request.' });
-    // return;
+    res.status(403).json({ error: 'Role mismatch for authenticated request.', code: 'ROLE_MISMATCH' });
+    return;
   }
 
-  const userRole = requestedRole;
+  const userRole = authenticatedRole;
   const normalizedRecentPrompts = normalizeRecentPrompts(recentUserPrompts);
   const normalizedContextMeta = normalizeContextMeta(contextMeta);
   const requestIsFirstTurn = Boolean(isFirstMessage) || (!conversationId && normalizedRecentPrompts.length === 0);
   const normalizedFileAttachments = Array.isArray(fileAttachments) ? fileAttachments : [];
-  const isDemoContext = demoCopilotUserIds.has(authUser.id) || normalizedContextMeta?.isDemo === true;
+  const isDemoContext = (authUser as any).isDemo === true && demoCopilotUserIds.has(authUser.id);
   const source = resolveCopilotSource(userRole, normalizedContextMeta);
   const rolePromptSnippet = resolveRolePromptLabel(userRole).split('\n')[0] ?? 'role_prompt';
   let activeSkillIds: string[] = [];

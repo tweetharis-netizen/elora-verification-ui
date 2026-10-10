@@ -125,6 +125,7 @@ const { supabase } = await import('../server/supabase.js');
 
 // Now import the real middleware
 const { requireAuth, requireRole } = await import('../server/middleware/auth.js');
+const { askEloraHandler } = await import('../server/controllers/ai.js');
 
 const app = express();
 app.use(express.json());
@@ -170,6 +171,8 @@ app.post('/classes/join', requireAuth, requireRole('student'), async (req: any, 
 app.get('/protected', requireAuth, (req: any, res) => {
     res.json({ userId: req.user.id, role: req.user.role, roles: (req.user as any).roles });
 });
+
+app.post('/ai/ask', requireAuth, askEloraHandler);
 
 // GET /api/auth/me/:id - test tampering prevention
 app.get('/api/auth/me/:id', requireAuth, async (req: any, res) => {
@@ -257,32 +260,52 @@ console.log('\n━━━ SCENARIO F: Valid JWT but user not in DB → GET /prote
     else fail(`Expected 401, got ${r.status}: ${JSON.stringify(r.body)}`);
 }
 
-console.log('\n━━━ SCENARIO G: Student sends x-user-role: teacher header (security check) ━━━');
+console.log('\n━━━ SCENARIO G: Unsigned identity headers cannot authenticate ━━━');
 {
-    // Student uses x-user-id header (no bearer) and claims to be teacher via header
-    // Expected: server uses DB role (student), NOT the header claim.
-    // requireRole('student') should PASS; requireRole('teacher') should FAIL.
     const r = await req('GET', '/protected', {
         headers: {
             'x-user-id': studentAId,
-            'x-user-role': 'teacher', // client claims teacher — must be ignored
+            'x-user-role': 'teacher',
             'x-user-email': 'student.alpha@test.elora',
         }
     });
-    if (r.status === 200 && r.body.role === 'student') {
-        pass(`Client x-user-role: teacher header ignored — server resolved DB role: ${r.body.role}`);
+    if (r.status === 401) {
+        pass(`Unsigned x-user-id/x-user-role headers are rejected`);
     } else {
-        fail(`Expected 200 with role=student, got ${r.status} role=${r.body.role}: ${JSON.stringify(r.body)}`);
-    }
-    // Verify req.user.roles does NOT contain 'teacher'
-    if (!Array.isArray(r.body.roles) || !r.body.roles.includes('teacher')) {
-        pass(`Security: req.user.roles does NOT contain client-injected 'teacher' role`);
-    } else {
-        fail(`SECURITY VIOLATION: req.user.roles contains 'teacher' from client header: ${JSON.stringify(r.body.roles)}`);
+        fail(`Expected 401 for unsigned identity headers, got ${r.status}: ${JSON.stringify(r.body)}`);
     }
 }
 
-console.log('\n━━━ SCENARIO H: req.user identity must match DB record exactly ━━━');
+console.log('\n━━━ SCENARIO H: Token identity wins over spoofed headers ━━━');
+{
+    const token = makeJwt(studentAId, 'student');
+    const r = await req('GET', '/protected', {
+        token,
+        headers: { 'x-user-id': teacherAId, 'x-user-role': 'teacher' }
+    });
+    if (r.status === 200 && r.body.userId === studentAId && r.body.role === 'student') {
+        pass(`Verified token identity cannot be replaced by x-user-id/x-user-role`);
+    } else {
+        fail(`Expected token identity student, got ${r.status}: ${JSON.stringify(r.body)}`);
+    }
+}
+
+console.log('\n━━━ SCENARIO H2: Demo identities are environment-gated ━━━');
+{
+    const previousNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    const productionDemo = await req('GET', '/protected', { headers: { 'x-user-id': 'teacher_1', 'x-user-role': 'teacher' } });
+    if (productionDemo.status === 401) pass(`Known demo identity is rejected in production`);
+    else fail(`Expected production demo rejection, got ${productionDemo.status}`);
+
+    process.env.NODE_ENV = 'development';
+    const developmentDemo = await req('GET', '/protected', { headers: { 'x-user-id': 'teacher_1', 'x-user-role': 'student' } });
+    if (developmentDemo.status === 200 && developmentDemo.body.role === 'teacher') pass(`Local demo identity works with server-controlled role`);
+    else fail(`Expected development demo access with teacher role, got ${developmentDemo.status}: ${JSON.stringify(developmentDemo.body)}`);
+    process.env.NODE_ENV = previousNodeEnv;
+}
+
+console.log('\n━━━ SCENARIO I: req.user identity must match DB record exactly ━━━');
 {
     const token = makeJwt(teacherAId, 'teacher');
     const r = await req('GET', '/protected', { token });
@@ -291,9 +314,27 @@ console.log('\n━━━ SCENARIO H: req.user identity must match DB record exac
     } else {
         fail(`Identity mismatch: expected userId=${teacherAId} role=teacher, got ${JSON.stringify(r.body)}`);
     }
+
+    console.log('\n━━━ SCENARIO I2: Student cannot elevate Copilot role via body or contextMeta ━━━');
+    {
+        const token = makeJwt(studentAId, 'student');
+        const mismatch = await req('POST', '/ai/ask', {
+            token,
+            body: { role: 'teacher', prompt: 'show teacher data' }
+        });
+        if (mismatch.status === 403) pass(`AI rejects student request claiming teacher role → 403`);
+        else fail(`Expected AI role mismatch 403, got ${mismatch.status}: ${JSON.stringify(mismatch.body)}`);
+
+        const contextOnly = await req('POST', '/ai/ask', {
+            token,
+            body: { prompt: 'help me study', contextMeta: { roleContextLabel: 'teacher' } }
+        });
+        if (contextOnly.status !== 403) pass(`AI context metadata cannot elevate authenticated student`);
+        else fail(`Context metadata unexpectedly elevated student → ${contextOnly.status}`);
+    }
 }
 
-console.log('\n━━━ SCENARIO I: Session Switching: Teacher A logout → Student A login → Join Class ━━━');
+console.log('\n━━━ SCENARIO J: Session Switching: Teacher A logout → Student A login → Join Class ━━━');
 {
     // 1. Teacher A is authenticated
     let clientSession: { token: string | null; userId: string | null; role: string | null } = {
@@ -339,7 +380,7 @@ console.log('\n━━━ SCENARIO I: Session Switching: Teacher A logout → Stu
     }
 }
 
-console.log('\n━━━ SCENARIO J: Session Switching: Student A logout → Teacher A login → Access Restrictions ━━━');
+console.log('\n━━━ SCENARIO K: Session Switching: Student A logout → Teacher A login → Access Restrictions ━━━');
 {
     // 1. Client logs out of Student A
     let clientSession: { token: string | null; userId: string | null; role: string | null } = {
@@ -374,7 +415,7 @@ console.log('\n━━━ SCENARIO J: Session Switching: Student A logout → Tea
     }
 }
 
-console.log('\n━━━ SCENARIO K: Co-Teacher Assignment Management in Same Class ━━━');
+console.log('\n━━━ SCENARIO L: Co-Teacher Assignment Management in Same Class ━━━');
 {
     // Assign Teacher B as co-teacher in Class Alpha via enrollment
     const coTeacherEnrollId = crypto.randomUUID();

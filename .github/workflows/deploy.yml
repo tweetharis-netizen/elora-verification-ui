@@ -10,6 +10,8 @@ jobs:
   stage_a_static_type_checking:
     name: Stage A - Static Type Checking
     runs-on: ubuntu-latest
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,6 +24,8 @@ jobs:
   stage_b_asset_bundling:
     name: Stage B - Production Asset Bundling
     runs-on: ubuntu-latest
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,6 +39,8 @@ jobs:
     name: Stage C - Automated Database Migration & Schema Health Check
     runs-on: ubuntu-latest
     env:
+      NODE_OPTIONS: --max-old-space-size=4096
+    env:
       MCP_ENABLED: 'true'
       MCP_SERVER_URL: ${{ secrets.MCP_SERVER_URL }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -46,4 +52,4 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      - run: node check_db.js || true
+      - run: node check_db.js

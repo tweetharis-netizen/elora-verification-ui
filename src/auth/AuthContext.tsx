@@ -233,91 +233,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             console.warn('[AuthContext] Failed to query backend auth/me for role:', e);
         }
 
-        // 2. Check if the user explicitly selected a different role on the login screen
-        //    (stored in sessionStorage/localStorage before the OAuth redirect).
-        const pendingRole = (
-            sessionStorage.getItem('pending_signup_role') ||
-            localStorage.getItem('elora_selected_role')
-        ) as UserRole | null;
-        const isValidPendingRole = pendingRole === 'teacher' || pendingRole === 'student' || pendingRole === 'parent';
-
-        // 3. Fallback to Supabase profiles table if backend user not found (yet)
-        const profileRole: UserRole | null = await fetchUserProfileRole(sbUser.id);
-        const authoritativeRole = backendRole || profileRole;
-
-        let resolvedRole: UserRole | null = null;
-
-        // CRITICAL LOGIC: If the user explicitly selected a role AND it differs
-        // from the DB-authoritative role, we must update the DB NOW so the
-        // backend middleware sees the correct role on subsequent requests.
-        // This is the only way to fix the OAuth role-switch 403 bug: the
-        // Supabase JWT carries no role claims of its own — the middleware
-        // reads the DB every request, so we must update the DB here.
-        if (isValidPendingRole && authoritativeRole && pendingRole !== authoritativeRole) {
-            console.info('[AuthContext] OAuth role-switch: updating DB role', {
-                userId: sbUser.id,
-                currentDbRole: authoritativeRole,
-                selectedRole: pendingRole,
-            });
-            try {
-                let bearerToken = accessToken;
-                if (!bearerToken) {
-                    const { data: sessData } = await supabase.auth.getSession();
-                    bearerToken = sessData?.session?.access_token ?? undefined;
-                }
-                const roleHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
-                if (bearerToken) roleHeaders['Authorization'] = `Bearer ${bearerToken}`;
-                const roleRes = await fetch(`${API_BASE}/auth/role`, {
-                    method: 'PUT',
-                    headers: roleHeaders,
-                    body: JSON.stringify({ role: pendingRole }),
-                });
-                if (roleRes.ok) {
-                    resolvedRole = pendingRole!;
-                    console.info('[AuthContext] DB role updated via OAuth role-switch', { userId: sbUser.id, newRole: resolvedRole });
-                } else {
-                    console.warn('[AuthContext] PUT /auth/role failed, falling back to DB role', { status: roleRes.status });
-                    resolvedRole = authoritativeRole;
-                }
-            } catch (e) {
-                console.warn('[AuthContext] PUT /auth/role error, falling back to DB role:', e);
-                resolvedRole = authoritativeRole;
-            }
-        } else if (authoritativeRole && (authoritativeRole === 'teacher' || authoritativeRole === 'student' || authoritativeRole === 'parent')) {
-            // No role switch requested — use the DB role as-is.
-            resolvedRole = authoritativeRole;
-        } else if (isValidPendingRole) {
-            // New user with no DB record yet — use the pre-OAuth selected role.
-            resolvedRole = pendingRole!;
-        } else if (meta.role && (meta.role === 'teacher' || meta.role === 'student' || meta.role === 'parent')) {
-            resolvedRole = meta.role as UserRole;
-        } else {
-            const storedRole = localStorage.getItem('role') as UserRole | null;
-            if (storedRole && (storedRole === 'teacher' || storedRole === 'student' || storedRole === 'parent')) {
-                resolvedRole = storedRole;
-            }
-        }
-
-        // 4. Sync resolved role to profiles table & clear pending state
+        // Role selection is onboarding UI state only. A role is usable only after
+        // the backend has provisioned it in its authoritative users table.
+        const resolvedRole: UserRole | null = backendRole;
         if (resolvedRole) {
-            try {
-                await supabase
-                    .from('profiles')
-                    .upsert({
-                        id: sbUser.id,
-                        role: resolvedRole,
-                        full_name: fullName,
-                        avatar_url: avatarUrl,
-                        updated_at: new Date().toISOString(),
-                    }, { onConflict: 'id' });
-            } catch (e) {
-                // Gracefully ignore offline/table errors
-            }
             localStorage.setItem('role', resolvedRole);
             localStorage.removeItem('elora_selected_role');
             sessionStorage.removeItem('pending_signup_role');
         } else {
-            // Missing/unresolved role: do NOT default to 'teacher' or 'student'
             localStorage.removeItem('role');
             localStorage.removeItem('elora_selected_role');
             sessionStorage.removeItem('pending_signup_role');

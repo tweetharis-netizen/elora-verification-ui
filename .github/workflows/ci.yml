@@ -13,6 +13,8 @@ on:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
 
     steps:
       - name: Checkout
@@ -29,3 +31,11 @@ jobs:
 
       - name: Lint, build, and run Copilot tests
         run: npm run predeploy:copilot
+
+      - name: Run authentication boundary tests
+        run: |
+          npm run test:auth-integration
+          npm run test:auth-hydration
+          npm run test:auth-login-role-boundary
+          npx tsx scripts/test-auth-timeout.mts
+          npx tsx scripts/test-auth-role-routing.mts

@@ -18,6 +18,14 @@ const DEMO_USERS: Record<string, any> = {
     'parent@elora.com': { id: 'parent_1', name: 'David Jenkins', role: 'parent', roles: ['parent'], is_verified: 1 }
 };
 
+function getJwtSecret(): string {
+    const secret = process.env.JWT_SECRET;
+    if (!secret) {
+        throw new Error('JWT_SECRET must be configured before issuing authentication tokens');
+    }
+    return secret;
+}
+
 // Helper: Ensure password_reset_otps table exists in SQLite / DB
 async function ensurePasswordResetOtpsTable() {
     try {
@@ -39,11 +47,18 @@ async function ensurePasswordResetOtpsTable() {
 
 // POST /api/auth/signup
 router.post('/signup', async (req: Request, res: Response) => {
-    const { id, name, email, role, password } = req.body;
+    const { name, email, role, password } = req.body;
     
-    if (!id || !name || !email || !role || !password) {
+    if (!name || !email || !role || !password) {
         return res.status(400).json({ error: 'Missing required fields' });
     }
+    if (!['teacher', 'student', 'parent'].includes(role)) {
+        return res.status(400).json({ error: 'Invalid role' });
+    }
+    if (role === 'teacher') {
+        return res.status(403).json({ error: 'Teacher accounts require server-side verification before activation.' });
+    }
+    const id = crypto.randomUUID();
 
     const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
     if (!cleanEmail) {
@@ -116,7 +131,7 @@ router.post('/signup', async (req: Request, res: Response) => {
             console.warn('[Auth Signup] Non-blocking welcome email warning:', err);
         });
 
-        const token = jwt.sign({ id, role }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
+        const token = jwt.sign({ id, role }, getJwtSecret(), { expiresIn: '1d' });
         res.status(201).json({ id, name, email: cleanEmail, role, token, is_verified: 0 });
     } catch (err: any) {
         console.error('[Auth Error]', err);
@@ -156,9 +171,8 @@ router.post('/login', async (req: Request, res: Response) => {
         if (process.env.NODE_ENV !== 'production' && !isSupabaseConfigured()) {
             const demoUser = DEMO_USERS[cleanEmail];
             if (demoUser) {
-                const effectiveRole = cleanSelectedRole || demoUser.role;
-                const token = jwt.sign({ id: demoUser.id, role: effectiveRole, roles: [effectiveRole] }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
-                return res.json({ id: demoUser.id, name: demoUser.name, email: cleanEmail, role: effectiveRole, roles: [effectiveRole], token, is_verified: demoUser.is_verified });
+                const token = jwt.sign({ id: demoUser.id, role: demoUser.role, roles: demoUser.roles }, getJwtSecret(), { expiresIn: '1d' });
+                return res.json({ id: demoUser.id, name: demoUser.name, email: cleanEmail, role: demoUser.role, roles: demoUser.roles, token, is_verified: demoUser.is_verified });
             }
         }
 
@@ -201,14 +215,13 @@ router.post('/login', async (req: Request, res: Response) => {
                 // If it's a known demo email, use that explicitly just in case we missed it earlier
                 if (DEMO_USERS[cleanEmail]) {
                     const fallbackDemo = DEMO_USERS[cleanEmail];
-                    const effectiveRole = cleanSelectedRole || fallbackDemo.role;
-                    const token = jwt.sign({ id: fallbackDemo.id, role: effectiveRole, roles: [effectiveRole] }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
-                    return res.json({ id: fallbackDemo.id, name: fallbackDemo.name, email: cleanEmail, role: effectiveRole, roles: [effectiveRole], token, is_verified: fallbackDemo.is_verified });
+                    const token = jwt.sign({ id: fallbackDemo.id, role: fallbackDemo.role, roles: fallbackDemo.roles }, getJwtSecret(), { expiresIn: '1d' });
+                    return res.json({ id: fallbackDemo.id, name: fallbackDemo.name, email: cleanEmail, role: fallbackDemo.role, roles: fallbackDemo.roles, token, is_verified: fallbackDemo.is_verified });
                 }
 
                 // Otherwise, create a mock user
-                const fallbackRole = cleanSelectedRole || (cleanEmail.includes('student') ? 'student' : (cleanEmail.includes('parent') ? 'parent' : 'teacher'));
-                const token = jwt.sign({ id: `local_${fallbackRole}_1`, role: fallbackRole, roles: [fallbackRole] }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
+                const fallbackRole = cleanSelectedRole === 'teacher' ? 'student' : (cleanSelectedRole || (cleanEmail.includes('student') ? 'student' : 'parent'));
+                const token = jwt.sign({ id: `local_${fallbackRole}_1`, role: fallbackRole, roles: [fallbackRole] }, getJwtSecret(), { expiresIn: '1d' });
                 return res.json({ id: `local_${fallbackRole}_1`, name: 'Local User', email: cleanEmail, role: fallbackRole, roles: [fallbackRole], token, is_verified: 1 });
             }
             return res.status(401).json({ error: 'Invalid email or password' });
@@ -219,36 +232,9 @@ router.post('/login', async (req: Request, res: Response) => {
             return res.status(401).json({ error: 'Invalid email or password' });
         }
 
-        // ── Role reconciliation ──────────────────────────────────────────────────
-        // If the user selected a different role than what's in the DB, update the
-        // DB record NOW so the JWT and all subsequent requireRole checks agree.
-        // This is the authoritative fix for the teacher-logs-in-as-student 403 bug.
-        let effectiveRole = user.role;
-        if (cleanSelectedRole && cleanSelectedRole !== user.role) {
-            console.info('[Auth Login] User role override requested', {
-                userId: user.id,
-                currentDbRole: user.role,
-                selectedRole: cleanSelectedRole,
-            });
-            try {
-                if (isSupabaseConfigured()) {
-                    const { error: roleUpdateErr } = await supabase
-                        .from('users')
-                        .update({ role: cleanSelectedRole })
-                        .eq('id', user.id);
-                    if (roleUpdateErr) {
-                        console.warn('[Auth Login] Supabase role update failed:', roleUpdateErr);
-                    }
-                }
-                // Always mirror to SQLite to keep both stores in sync
-                await db.run('UPDATE users SET role = ? WHERE id = ?', cleanSelectedRole, user.id);
-                effectiveRole = cleanSelectedRole;
-                console.info('[Auth Login] DB role updated successfully', { userId: user.id, newRole: effectiveRole });
-            } catch (roleErr) {
-                console.warn('[Auth Login] Role update failed, proceeding with existing DB role:', roleErr);
-                // effectiveRole stays as user.role — safer than signing a mis-matched JWT
-            }
-        }
+        // The selector is presentation-only. Authorization comes from the
+        // server-side account record and is never changed during login.
+        const effectiveRole = user.role;
 
         // Asynchronously update device context in database with cryptographic hash (non-blocking)
         updateDeviceContext(user.id, {
@@ -260,7 +246,7 @@ router.post('/login', async (req: Request, res: Response) => {
         });
 
         const userRoles = [effectiveRole];
-        const token = jwt.sign({ id: user.id, role: effectiveRole, roles: userRoles }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
+        const token = jwt.sign({ id: user.id, role: effectiveRole, roles: userRoles }, getJwtSecret(), { expiresIn: '1d' });
         res.json({ id: user.id, name: user.name, email: user.email, role: effectiveRole, roles: userRoles, token, is_verified: user.is_verified });
     } catch (err: any) {
         console.error('[Auth Error]', err);
@@ -363,36 +349,17 @@ router.post('/resend-verification', async (req: Request, res: Response) => {
 });
 
 // PUT /api/auth/role
-// Allows an authenticated user to update their own role in the DB.
-// Called by the frontend after OAuth login when the UI-selected role
-// differs from the DB role. This is the authoritative fix for the OAuth
-// role-switch 403 bug: the middleware reads the DB on every request, so
-// the DB must be updated here before any student/teacher endpoints are hit.
+// Role membership is provisioned by trusted server-side processes, not users.
 router.put('/role', requireAuth, async (req: AuthRequest, res: Response) => {
     const { role } = req.body;
     const VALID_ROLES = ['teacher', 'student', 'parent'] as const;
     if (!role || !VALID_ROLES.includes(role)) {
         return res.status(400).json({ error: 'Invalid role. Must be teacher, student, or parent.' });
     }
-    const userId = req.user!.id;
-    try {
-        if (isSupabaseConfigured()) {
-            const { error } = await supabase
-                .from('users')
-                .update({ role })
-                .eq('id', userId);
-            if (error) {
-                console.warn('[Auth PUT /role] Supabase update failed:', error);
-            }
-        }
-        // Always mirror to SQLite
-        await db.run('UPDATE users SET role = ? WHERE id = ?', role, userId);
-        console.info('[Auth PUT /role] Role updated', { userId, newRole: role });
-        res.json({ success: true, role });
-    } catch (err: any) {
-        console.error('[Auth PUT /role] Error:', err);
-        res.status(500).json({ error: 'Internal server error' });
+    if (req.user!.role !== role) {
+        return res.status(403).json({ error: 'Role membership must be approved by an administrator.' });
     }
+    return res.json({ success: true, role: req.user!.role });
 });
 
 // GET /api/auth/me/:id

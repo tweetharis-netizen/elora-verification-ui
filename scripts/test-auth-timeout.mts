@@ -52,8 +52,8 @@ async function runTests() {
     assert.equal(req.user?.role, 'teacher');
     assert.equal(req.user?.name, 'Real Teacher');
 
-    // B. DB lookup times out -> headers cannot override identity
-    console.log('Test B: DB lookup times out for JWT -> uses JWT identity, no header escalation');
+    // B. DB lookup times out -> privileged authorization fails closed
+    console.log('Test B: DB lookup times out for JWT -> fails closed');
     mockSupabaseUser = { id: 'uuid-123', email: 'user@test.com', user_metadata: { role: 'student' } };
     dbLookupError = new Error('DB timeout');
     mockUser = null;
@@ -62,29 +62,27 @@ async function runTests() {
         'x-user-role': 'teacher' // Attempt privilege escalation via header
     }));
     proceeded = await runMiddleware(req, res);
-    assert.equal(proceeded, true); // Should proceed with JWT
-    assert.equal(req.user?.role, 'student', 'Should not allow escalation via x-user-role');
-    assert.equal(req.user?.id, 'uuid-123');
+    assert.equal(proceeded, false);
+    assert.equal((res as any).statusCode, 503);
 
-    // C. DB unavailable for header-only auth -> fails safely (503)
-    console.log('Test C: DB unavailable for header-only auth -> fails safely');
+    // C. Header-only auth is rejected before any database identity lookup
+    console.log('Test C: Header-only auth fails closed');
     mockSupabaseUser = null;
     mockSupabaseError = new Error('Invalid token');
     dbLookupError = new Error('DB timeout');
     ({ req, res } = mockReqRes({ 'x-user-id': 'uuid-123', 'x-user-role': 'teacher' }));
     proceeded = await runMiddleware(req, res);
     assert.equal(proceeded, false);
-    assert.equal((res as any).statusCode, 503);
-    assert.ok((res as any).jsonData?.error.includes('unavailable'));
+    assert.equal((res as any).statusCode, 401);
 
-    // D. Header auth succeeds -> uses DB identity
-    console.log('Test D: Header auth succeeds -> uses DB identity');
+    // D. Header-only auth is never sufficient for real users
+    console.log('Test D: Header-only auth is rejected');
     mockUser = { id: 'uuid-123', role: 'teacher', name: 'Real Teacher' };
     dbLookupError = null;
     ({ req, res } = mockReqRes({ 'x-user-id': 'uuid-123' }));
     proceeded = await runMiddleware(req, res);
-    assert.equal(proceeded, true);
-    assert.equal(req.user?.role, 'teacher');
+    assert.equal(proceeded, false);
+    assert.equal((res as any).statusCode, 401);
 
     // E. Invalid header session -> rejected (401)
     console.log('Test E: Invalid header session -> rejected');
@@ -122,8 +120,7 @@ async function runTests() {
     ({ req, res } = mockReqRes({ 'x-user-id': 'valid-user-id' }));
     proceeded = await runMiddleware(req, res);
     assert.equal(proceeded, false);
-    assert.equal((res as any).statusCode, 503);
-    assert.ok((res as any).jsonData?.error.includes('unavailable'));
+    assert.equal((res as any).statusCode, 401);
 
     console.log('✓ All auth security tests passed successfully!');
     process.exit(0);

@@ -20,7 +20,7 @@ import React, {
     ReactNode,
 } from 'react';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
-import { setCurrentUser as dsSetCurrentUser, clearAuthToken, setAccessToken, API_BASE } from '../services/dataService';
+import { setCurrentUser as dsSetCurrentUser, clearAuthToken, setAccessToken, getAuthHeaders, API_BASE } from '../services/dataService';
 import { isDemoUserId } from '../utils/demoContext';
 import { supabase } from '../lib/supabase';
 import { getTimezone } from '../lib/deviceContext';
@@ -396,10 +396,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const fetchCanonicalProfile = async () => {
             try {
                 const res = await fetch(`${API_BASE}/user/profile`, {
-                    headers: {
-                        'x-user-id': currentUser.id,
-                        'x-user-role': currentUser.role || 'teacher',
-                    }
+                    headers: getAuthHeaders(),
                 });
                 if (res.ok) {
                     const json = await res.json();
@@ -610,11 +607,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (newName) {
                 fetch(`${API_BASE}/user/profile`, {
                     method: 'PATCH',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'x-user-id': userToPersist.id,
-                        'x-user-role': userToPersist.role || 'teacher',
-                    },
+                    headers: getAuthHeaders(),
                     body: JSON.stringify({ displayName: newName, name: newName }),
                 }).catch((err) => {
                     console.warn('[AuthContext] Failed to persist profile update to backend:', err);

@@ -11,28 +11,34 @@ import { sqliteDb } from '../database.js';
 const DEMO_USER_IDS = new Set(['teacher_1', 'student_1', 'parent_1']);
 
 async function getClassDetails(classId: string, teacherId: string) {
-    if (DEMO_USER_IDS.has(teacherId)) {
-        const c = db.classes.find(cls => cls.id === classId);
-        if (!c) return null;
+    // Demo fixtures are never read for real users or in production, and class
+    // details are scoped to the authenticated teacher in both storage paths.
+    if (process.env.NODE_ENV !== 'production' && DEMO_USER_IDS.has(teacherId)) {
+        const classroom = db.classes.find(cls => cls.id === classId && cls.teacherId === teacherId);
+        if (!classroom) return null;
         return {
-            id: c.id,
-            name: c.name,
-            subject: c.subject,
-            studentCount: c.studentIds.length,
-        };
-    } else {
-        const c = await sqliteDb.prepare(`SELECT * FROM classes WHERE id = ?`).get(classId) as any;
-        if (!c) return null;
-        const enrollCount = await sqliteDb.prepare(
-                    `SELECT COUNT(*) as count FROM enrollments WHERE class_id = ? AND status = 'active'`
-                ).get(classId) as any;
-        return {
-            id: c.id,
-            name: c.name,
-            subject: c.subject,
-            studentCount: enrollCount?.count ?? 0,
+            id: classroom.id,
+            name: classroom.name,
+            subject: classroom.subject,
+            studentCount: classroom.studentIds.length,
         };
     }
+
+    const classroom = await sqliteDb.prepare(
+        `SELECT id, name, subject FROM classes WHERE id = ? AND teacher_id = ?`
+    ).get(classId, teacherId) as any;
+    if (!classroom) return null;
+
+    const enrollmentCount = await sqliteDb.prepare(
+        `SELECT COUNT(*) as count FROM enrollments WHERE class_id = ? AND status = 'active'`
+    ).get(classId) as any;
+
+    return {
+        id: classroom.id,
+        name: classroom.name,
+        subject: classroom.subject,
+        studentCount: enrollmentCount?.count ?? 0,
+    };
 }
 
 

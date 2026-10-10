@@ -335,7 +335,6 @@ export default function Login() {
 
             let user: any = null;
             let userName = '';
-            let supabaseToken: string | null = null;
 
             // 1. Attempt Supabase Auth Verification if configured
             if (isSupabaseConfigured) {
@@ -346,7 +345,6 @@ export default function Login() {
                     });
                     if (!authError && authData?.user && authData?.session) {
                         user = authData.user;
-                        supabaseToken = authData.session.access_token || null;
                         const fallbackName = normalizedEmail.split('@')[0];
                         userName = user?.user_metadata?.preferred_name || user?.user_metadata?.name || user?.user_metadata?.full_name || fallbackName;
                     }
@@ -361,10 +359,6 @@ export default function Login() {
             let authenticatedRole: UserRole = userRole;
 
             if (user) {
-                if (supabaseToken) {
-                    setAccessToken(supabaseToken);
-                }
-
                 // A Supabase-authenticated identity must also resolve to a trusted
                 // application account. Never fall back to the role picker if the
                 // backend cannot establish that account's canonical role.
@@ -386,6 +380,11 @@ export default function Login() {
                 if (!['teacher', 'student', 'parent'].includes(backendData.role)) {
                     await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
                     throw new Error('Your account role has not been approved yet. Please contact support.');
+                }
+
+                if (backendData.id !== user.id) {
+                    await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+                    throw new Error('This account has an identity mismatch. Please contact support.');
                 }
 
                 authenticatedRole = backendData.role as UserRole;
@@ -411,7 +410,7 @@ export default function Login() {
                     password,
                 });
                 if (loggedInUser?.name) {
-                    settingsService.updateSettings(userRole, { displayName: loggedInUser.name });
+                    settingsService.updateSettings(loggedInUser.role || userRole, { displayName: loggedInUser.name });
                 }
 
                 // CRITICAL: trust the DB role returned by the backend, NOT the UI selection.

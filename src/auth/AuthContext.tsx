@@ -261,6 +261,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setCurrentUser(oauthUser);
         localStorage.setItem(LS_KEY, JSON.stringify(oauthUser));
         dsSetCurrentUser(oauthUser);
+        // Keep API requests authenticated after OAuth hydration. The token is
+        // installed only after the canonical backend role has been resolved.
+        if (resolvedRole && accessToken) {
+            setAccessToken(accessToken);
+        }
         setIsGuest(false);
         return oauthUser;
     }

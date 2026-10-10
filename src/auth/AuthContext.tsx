@@ -444,29 +444,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
 
     const setRole = async (newRole: UserRole): Promise<void> => {
-        if (supabaseUser) {
-            try {
-                await supabase
-                    .from('profiles')
-                    .upsert({
-                        id: supabaseUser.id,
-                        role: newRole,
-                        full_name: currentUser?.name || supabaseUser.user_metadata?.full_name || 'User',
-                        avatar_url: currentUser?.avatar_url || supabaseUser.user_metadata?.avatar_url || '',
-                        updated_at: new Date().toISOString(),
-                    }, { onConflict: 'id' });
-            } catch (e) {
-                console.warn('[AuthContext] Failed to upsert profile in Supabase:', e);
-            }
+        const activeUser = currentUser;
+        if (!activeUser) return;
+
+        // Only switch among roles already provisioned by the backend. A client
+        // cannot add membership by writing to Supabase profiles or localStorage.
+        const authorizedRoles = Array.isArray(activeUser.roles) && activeUser.roles.length > 0
+            ? activeUser.roles
+            : (activeUser.role ? [activeUser.role] : []);
+
+        if (!authorizedRoles.includes(newRole)) {
+            console.warn('[AuthContext] Ignoring unprovisioned client role switch', {
+                userId: activeUser.id,
+                requestedRole: newRole,
+            });
+            return;
         }
 
         setCurrentUser((prev) => {
-            if (!prev) return prev;
-            const updated: CurrentUser = {
-                ...prev,
-                role: newRole,
-                roles: Array.from(new Set([...(prev.roles || []), newRole])),
-            };
+            if (!prev || !authorizedRoles.includes(newRole)) return prev;
+            const updated: CurrentUser = { ...prev, role: newRole, roles: authorizedRoles };
             localStorage.setItem(LS_KEY, JSON.stringify(updated));
             localStorage.setItem('role', newRole);
             dsSetCurrentUser(updated);

@@ -59,7 +59,7 @@ router.post('/signup', authRateLimiter, async (req: Request, res: Response) => {
         return res.status(400).json({ error: 'Enter a name, valid email, and password between 8 and 128 characters.' });
     }
     const cleanName = name.trim();
-    const emailPattern = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailPattern.test(email.trim())) {
         return res.status(400).json({ error: 'Enter a valid email address.' });
     }
@@ -390,14 +390,14 @@ router.get('/me/:id', requireAuth, async (req: AuthRequest, res: Response) => {
 
         if (isSupabaseConfigured()) {
             try {
-                const { data, error } = await supabase.from('users').select('*').eq('id', id).maybeSingle();
+                const { data, error } = await supabase.from('users').select('id, name, email, role, is_verified, created_at, timezone').eq('id', id).maybeSingle();
                 if (!error && data) user = data;
             } catch (_) {}
         }
 
         if (!user) {
             try {
-                user = await db.get('SELECT * FROM users WHERE id = ?', id);
+                user = await db.get('SELECT id, name, email, role, is_verified, created_at, timezone FROM users WHERE id = ?', id);
             } catch (_) {}
         }
 

@@ -284,7 +284,11 @@ export const getAssignmentObjectiveSuggestions = async (req: Request, res: Respo
             return;
         }
 
-        const teacherId = (req.headers['x-user-id'] as string) || 'teacher_1';
+        const teacherId = (req as any).user?.id as string | undefined;
+        if (!teacherId) {
+            res.status(401).json({ error: 'Authentication required.' });
+            return;
+        }
         let className: string | undefined = undefined;
         let studentCount: number | undefined = undefined;
 
@@ -376,7 +380,11 @@ export const getAssignmentTaskSuggestions = async (req: Request, res: Response):
                 .slice(0, 10);
         }
 
-        const teacherId = (req.headers['x-user-id'] as string) || 'teacher_1';
+        const teacherId = (req as any).user?.id as string | undefined;
+        if (!teacherId) {
+            res.status(401).json({ error: 'Authentication required.' });
+            return;
+        }
         let className: string | undefined = undefined;
         let studentCount: number | undefined = undefined;
 
@@ -545,7 +553,11 @@ export const getWizardCopilotSuggestion = async (req: Request, res: Response): P
 
         const classId = typeof enrichedClass?.id === 'string' ? enrichedClass.id : undefined;
         if (classId) {
-            const teacherId = (req.headers['x-user-id'] as string) || 'teacher_1';
+            const teacherId = (req as any).user?.id as string | undefined;
+        if (!teacherId) {
+            res.status(401).json({ error: 'Authentication required.' });
+            return;
+        }
             const classInfo = await getClassDetails(classId, teacherId);
             if (classInfo && enrichedClass) {
                 if (!enrichedClass.name) enrichedClass.name = classInfo.name;

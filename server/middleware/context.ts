@@ -2,8 +2,10 @@ import { Request, Response, NextFunction } from 'express';
 
 export const FOUNDER_BYPASS_UUID = '00000000-0000-0000-0000-000000000000';
 
+const DEMO_USER_IDS = new Set(['teacher_1', 'student_1', 'parent_1']);
+
 /**
- * Normalizes user IDs. Validates real IDs and rejects empty/sentinel bypasses.
+ * Normalizes user IDs and rejects empty/sentinel bypasses.
  */
 export const normalizeUserId = (id?: string | null): string => {
     if (!id || typeof id !== 'string') return '';
@@ -13,38 +15,25 @@ export const normalizeUserId = (id?: string | null): string => {
 };
 
 /**
- * Determines if the given request belongs to a demo context
- * based on the user ID prefix or environment configuration.
- *
- * Demo IDs typically start with:
- * 'teacher_', 'student_', or 'parent_'
+ * Demo behavior is permitted only for the exact seeded demo identities in
+ * non-production, and request objects must already have passed requireAuth.
+ * Unsigned identity headers and ID prefixes are never sufficient to establish
+ * a demo context.
  */
 export const isDemoContext = (req: Request | string): boolean => {
-    const rawUserId = typeof req === 'string' ? req : (
-        (req as any).user?.id || req.headers['x-user-id'] as string
-    );
-    const userId = normalizeUserId(rawUserId);
-    
-    if (!userId) return false;
-    
-    // Explicit demo user prefixes
-    if (userId.startsWith('teacher_') || 
-        userId.startsWith('student_') || 
-        userId.startsWith('parent_')) {
-        return true;
+    if (process.env.NODE_ENV === 'production') return false;
+
+    if (typeof req === 'string') {
+        return DEMO_USER_IDS.has(normalizeUserId(req));
     }
-    
-    // Fallback if environment mandates demo behavior globally
-    if (process.env.DEMO_MODE === 'true' || process.env.NODE_ENV !== 'production') {
-        // Only if it's a known generic demo string, we might enforce it, 
-        // but typically we rely strictly on the ID prefix for the boundary.
-    }
-    
-    return false;
+
+    const authUser = (req as any).user;
+    return authUser?.isDemo === true &&
+        DEMO_USER_IDS.has(normalizeUserId(authUser.id));
 };
 
 /**
- * Validates whether a string is a standard 36-character UUID v4 format.
+ * Validates whether a string is a standard UUID format.
  */
 export const isValidUuid = (id?: string | null): boolean => {
     if (!id || typeof id !== 'string') return false;
@@ -52,10 +41,9 @@ export const isValidUuid = (id?: string | null): boolean => {
 };
 
 /**
- * Middleware to enforce a strict boundary preventing demo accounts
- * from hitting production database flows.
+ * Middleware to mark an already-authenticated request as demo context.
  */
-export const enforceDemoBoundary = (req: Request, res: Response, next: NextFunction) => {
+export const enforceDemoBoundary = (req: Request, _res: Response, next: NextFunction) => {
     (req as any).isDemoContext = isDemoContext(req);
     next();
 };

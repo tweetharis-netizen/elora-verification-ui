@@ -126,6 +126,7 @@ const { supabase } = await import('../server/supabase.js');
 // Now import the real middleware
 const { requireAuth, requireRole } = await import('../server/middleware/auth.js');
 const { askEloraHandler } = await import('../server/controllers/ai.js');
+const { postUseCaseLLMHandler } = await import('../server/controllers/llm.js');
 
 const app = express();
 app.use(express.json());
@@ -173,6 +174,7 @@ app.get('/protected', requireAuth, (req: any, res) => {
 });
 
 app.post('/ai/ask', requireAuth, askEloraHandler);
+app.post('/llm/:useCase', requireAuth, postUseCaseLLMHandler);
 
 // GET /api/auth/me/:id - test tampering prevention
 app.get('/api/auth/me/:id', requireAuth, async (req: any, res) => {
@@ -331,6 +333,20 @@ console.log('\n━━━ SCENARIO I: req.user identity must match DB record exac
         });
         if (contextOnly.status !== 403) pass(`AI context metadata cannot elevate authenticated student`);
         else fail(`Context metadata unexpectedly elevated student → ${contextOnly.status}`);
+
+        const llmRoleMismatch = await req('POST', '/llm/student_chat', {
+            token,
+            body: {
+                role: 'teacher',
+                messages: [{ role: 'user', content: 'Help me understand fractions.' }],
+                userId: teacherAId,
+            }
+        });
+        if (llmRoleMismatch.status === 403) {
+            pass(`LLM use-case API rejects body role and userId spoofing`);
+        } else {
+            fail(`Expected LLM role mismatch 403, got ${llmRoleMismatch.status}: ${JSON.stringify(llmRoleMismatch.body)}`);
+        }
     }
 }
 

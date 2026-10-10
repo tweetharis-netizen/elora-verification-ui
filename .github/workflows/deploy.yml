@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
       - run: npx tsc --project tsconfig.json --noEmit
@@ -30,17 +30,19 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run build
 
+  # Only run database checks/migrations on a push to main. Never give PR builds
+  # access to database credentials or let an unreviewed diff touch a live schema.
   stage_c_database_migration:
     name: Stage C - Automated Database Migration & Schema Health Check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       NODE_OPTIONS: --max-old-space-size=4096
-    env:
       MCP_ENABLED: 'true'
       MCP_SERVER_URL: ${{ secrets.MCP_SERVER_URL }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -49,7 +51,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
       - run: node check_db.js

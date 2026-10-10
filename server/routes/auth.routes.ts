@@ -8,6 +8,7 @@ import { sendWelcomeEmail, sendPasswordResetOtpEmail } from '../utils/resendServ
 import { generateDeviceHash, normalizeTimezone, updateDeviceContext } from '../services/deviceContext.js';
 import { db } from '../database.js';
 import { requireAuth, AuthRequest } from '../middleware/auth.js';
+import { authRateLimiter } from '../middleware/security.js';
 
 const router = Router();
 
@@ -46,11 +47,21 @@ async function ensurePasswordResetOtpsTable() {
 }
 
 // POST /api/auth/signup
-router.post('/signup', async (req: Request, res: Response) => {
+router.post('/signup', authRateLimiter, async (req: Request, res: Response) => {
     const { name, email, role, password } = req.body;
     
-    if (!name || !email || !role || !password) {
-        return res.status(400).json({ error: 'Missing required fields' });
+    if (
+        typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 100 ||
+        typeof email !== 'string' || email.trim().length > 254 ||
+        typeof password !== 'string' || password.length < 8 || password.length > 128 ||
+        !role
+    ) {
+        return res.status(400).json({ error: 'Enter a name, valid email, and password between 8 and 128 characters.' });
+    }
+    const cleanName = name.trim();
+    const emailPattern = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+    if (!emailPattern.test(email.trim())) {
+        return res.status(400).json({ error: 'Enter a valid email address.' });
     }
     if (!['teacher', 'student', 'parent'].includes(role)) {
         return res.status(400).json({ error: 'Invalid role' });
@@ -79,7 +90,7 @@ router.post('/signup', async (req: Request, res: Response) => {
         if (isSupabaseConfigured()) {
             const { error } = await supabase.from('users').insert({
                 id,
-                name,
+                name: cleanName,
                 email: cleanEmail,
                 role,
                 password_hash,
@@ -104,7 +115,7 @@ router.post('/signup', async (req: Request, res: Response) => {
                     `INSERT INTO users (id, name, email, role, password_hash, verification_token, timezone, device_hash, last_login_ip)
                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                     id,
-                    name,
+                    cleanName,
                     cleanEmail,
                     role,
                     password_hash,
@@ -127,12 +138,12 @@ router.post('/signup', async (req: Request, res: Response) => {
         });
 
         // Fire welcome email non-blocking – do not let a Resend failure abort signup
-        sendWelcomeEmail(cleanEmail, name).catch((err) => {
+        sendWelcomeEmail(cleanEmail, cleanName).catch((err) => {
             console.warn('[Auth Signup] Non-blocking welcome email warning:', err);
         });
 
         const token = jwt.sign({ id, role }, getJwtSecret(), { expiresIn: '1d' });
-        res.status(201).json({ id, name, email: cleanEmail, role, token, is_verified: 0 });
+        res.status(201).json({ id, name: cleanName, email: cleanEmail, role, token, is_verified: 0 });
     } catch (err: any) {
         console.error('[Auth Error]', err);
         if (err.message && err.message.includes('UNIQUE constraint failed')) {
@@ -143,7 +154,7 @@ router.post('/signup', async (req: Request, res: Response) => {
 });
 
 // POST /api/auth/login
-router.post('/login', async (req: Request, res: Response) => {
+router.post('/login', authRateLimiter, async (req: Request, res: Response) => {
     // selectedRole: the role the user explicitly chose in the UI login picker.
     // When present and valid, we UPDATE the DB record so the JWT reflects their intent.
     const { email, password, selectedRole } = req.body;
@@ -231,6 +242,9 @@ router.post('/login', async (req: Request, res: Response) => {
         if (!isMatch) {
             return res.status(401).json({ error: 'Invalid email or password' });
         }
+        if (user.is_verified === 0 || user.is_verified === false || user.is_verified === '0') {
+            return res.status(403).json({ error: 'Please verify your email before signing in.' });
+        }
 
         // The selector is presentation-only. Authorization comes from the
         // server-side account record and is never changed during login.
@@ -255,7 +269,7 @@ router.post('/login', async (req: Request, res: Response) => {
 });
 
 // GET /api/auth/verify
-router.get('/verify', async (req: Request, res: Response) => {
+router.get('/verify', authRateLimiter, async (req: Request, res: Response) => {
     const { token } = req.query;
     if (!token || typeof token !== 'string') {
         return res.status(400).send('Invalid or missing token.');
@@ -280,7 +294,7 @@ router.get('/verify', async (req: Request, res: Response) => {
 });
 
 // POST /api/auth/resend-verification
-router.post('/resend-verification', async (req: Request, res: Response) => {
+router.post('/resend-verification', authRateLimiter, async (req: Request, res: Response) => {
     const { email } = req.body;
     if (!email || typeof email !== 'string') {
         return res.status(400).json({ error: 'Missing email' });
@@ -399,7 +413,7 @@ router.get('/me/:id', requireAuth, async (req: AuthRequest, res: Response) => {
 
 // ─── POST /api/auth/forgot-password ──────────────────────────────────────────
 // Generates a 6-digit OTP, stores it with a 30-minute expiry, and emails it.
-router.post('/forgot-password', async (req: Request, res: Response) => {
+router.post('/forgot-password', authRateLimiter, async (req: Request, res: Response) => {
     const { email } = req.body;
     if (!email || typeof email !== 'string') {
         return res.status(400).json({ error: 'Missing email' });
@@ -470,7 +484,7 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
         }
 
         // Generate 6-digit OTP
-        const otp = String(Math.floor(100000 + Math.random() * 900000));
+        const otp = String(crypto.randomInt(100000, 1000000));
         const expiresAt = new Date(Date.now() + 30 * 60 * 1000); // 30 minutes from now
 
         // Invalidate any previous unused OTPs for this email
@@ -506,7 +520,7 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
 
 // ─── POST /api/auth/verify-otp ──────────────────────────────────────────────
 // Validates that an OTP code for the given email exists, matches, and is not expired.
-router.post('/verify-otp', async (req: Request, res: Response) => {
+router.post('/verify-otp', authRateLimiter, async (req: Request, res: Response) => {
     const { email, otp } = req.body;
 
     if (!email || !otp) {
@@ -547,7 +561,7 @@ router.post('/verify-otp', async (req: Request, res: Response) => {
 
 // ─── POST /api/auth/reset-password ───────────────────────────────────────────
 // Verifies the OTP, hashes the new password, updates the user, deletes the OTP.
-router.post('/reset-password', async (req: Request, res: Response) => {
+router.post('/reset-password', authRateLimiter, async (req: Request, res: Response) => {
     const { email, otp, newPassword } = req.body;
 
     if (!email || !otp || !newPassword) {

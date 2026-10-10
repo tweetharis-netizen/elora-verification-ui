@@ -335,6 +335,7 @@ export default function Login() {
 
             let user: any = null;
             let userName = '';
+            let supabaseToken: string | null = null;
 
             // 1. Attempt Supabase Auth Verification if configured
             if (isSupabaseConfigured) {
@@ -345,6 +346,7 @@ export default function Login() {
                     });
                     if (!authError && authData?.user && authData?.session) {
                         user = authData.user;
+                        supabaseToken = authData.session.access_token || null;
                         const fallbackName = normalizedEmail.split('@')[0];
                         userName = user?.user_metadata?.preferred_name || user?.user_metadata?.name || user?.user_metadata?.full_name || fallbackName;
                     }
@@ -359,32 +361,25 @@ export default function Login() {
             let authenticatedRole: UserRole = userRole;
 
             if (user) {
-                // A Supabase-authenticated identity must also resolve to a trusted
-                // application account. Never fall back to the role picker if the
-                // backend cannot establish that account's canonical role.
-                const backendLoginRes = await fetch(`${API_BASE}/auth/login`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        email: normalizedEmail,
-                        password,
-                    }),
-                });
-
-                const backendData = await backendLoginRes.json().catch(() => ({}));
-                if (!backendLoginRes.ok) {
+                if (!supabaseToken) {
                     await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
-                    throw new Error(backendData.error || 'This account is not provisioned for Elora yet. Please contact support.');
+                    throw new Error('Authentication did not return a valid session. Please try again.');
+                }
+
+                // Resolve this Supabase identity against the trusted backend account
+                // record. Do not require a second password database or use the UI role.
+                const profileResponse = await fetch(`${API_BASE}/auth/me/${encodeURIComponent(user.id)}`, {
+                    headers: { Authorization: `Bearer ${supabaseToken}` },
+                });
+                const backendData = await profileResponse.json().catch(() => ({}));
+                if (!profileResponse.ok || backendData.id !== user.id) {
+                    await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+                    throw new Error('This account is not provisioned for Elora yet. Please contact support.');
                 }
 
                 if (!['teacher', 'student', 'parent'].includes(backendData.role)) {
                     await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
                     throw new Error('Your account role has not been approved yet. Please contact support.');
-                }
-
-                if (backendData.id !== user.id) {
-                    await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
-                    throw new Error('This account has an identity mismatch. Please contact support.');
                 }
 
                 authenticatedRole = backendData.role as UserRole;
@@ -393,12 +388,12 @@ export default function Login() {
                     name: backendData.name || userName,
                     preferredName: backendData.name || userName,
                     email: backendData.email || user.email || normalizedEmail,
-                    roles: Array.isArray(backendData.roles) ? backendData.roles : [authenticatedRole],
+                    roles: [authenticatedRole],
                 });
 
-                // Set the backend JWT only after AuthContext has installed the
-                // matching authoritative account ID in dataService.
-                if (backendData.token) setAccessToken(backendData.token);
+                // Set the verified Supabase token after AuthContext has installed
+                // the matching canonical account ID in dataService.
+                setAccessToken(supabaseToken);
                 settingsService.updateSettings(authenticatedRole, { displayName: backendData.name || userName });
             } else {
                 // Ensure Supabase client is cleanly empty so no old session resurrects on reload

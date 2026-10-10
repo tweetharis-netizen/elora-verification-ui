@@ -222,12 +222,13 @@ export default function Login() {
     const navigate = useNavigate();
     const { login, googleSignIn, currentUser, isAuthLoading } = useAuth();
     const location = useLocation();
-    const prefilledRole = (location.state as { role?: UserRole } | null)?.role ?? 'teacher';
+    const loginRouteState = location.state as { role?: UserRole; message?: string } | null;
+    const prefilledRole = loginRouteState?.role ?? 'teacher';
     const [selectedRole, setSelectedRole] = useState<UserRole>(prefilledRole);
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
-    const [successMsg, setSuccessMsg] = useState('');
+    const [successMsg, setSuccessMsg] = useState(loginRouteState?.message ?? '');
     const [showPassword, setShowPassword] = useState(false);
 
     // Password reset UI state — strict multi-step flow: forgot → otp → reset
@@ -313,14 +314,10 @@ export default function Login() {
         const targetDashboard = selectedRole ? selectedRole.toLowerCase() : 'teacher';
         const userRole = targetDashboard as UserRole;
 
-        // ── ROLE INTENT FENCE ────────────────────────────────────────────────────
-        // Seed the user's selected role into storage BEFORE any auth call so that
-        // _hydrateFromSupabaseUser (fired by the SIGNED_IN event) finds it via
-        // the pendingRole path and updates the DB — preventing the old DB role
-        // from silently overwriting the user's selection during hydration.
-        sessionStorage.setItem('pending_signup_role', userRole);
-        localStorage.setItem('elora_selected_role', userRole);
-        // ─────────────────────────────────────────────────────────────────────────
+        // The role picker is a navigation preference only. The server's account
+        // record is authoritative and determines the dashboard after authentication.
+        sessionStorage.removeItem('pending_signup_role');
+        localStorage.removeItem('elora_selected_role');
 
         try {
             // Clean slate: Flush any previous session from storage/client before authenticating as new user
@@ -361,50 +358,49 @@ export default function Login() {
             // Clear any lingering pitch bypass state to avoid AuthContext conflicts
             sessionStorage.setItem('elora_session_role_selected', 'true');
             
+            let authenticatedRole: UserRole = userRole;
+
             if (user) {
                 if (supabaseToken) {
                     setAccessToken(supabaseToken);
                 }
 
-                // ── AUTHORITATIVE DB ROLE UPDATE (Supabase Auth Path) ─────────────
-                // When Supabase auth succeeds the SIGNED_IN event fires and
-                // _hydrateFromSupabaseUser() re-reads the DB role via /auth/me.
-                // If the DB role differs from userRole, hydration overwrites the
-                // selection and ProtectedRoute redirects to the wrong dashboard.
-                // Fix: call /auth/login with selectedRole so the backend updates
-                // the DB record immediately — same reconciliation the backend-only
-                // path already performs via the cleanSelectedRole logic in auth.routes.ts.
-                try {
-                    const backendLoginRes = await fetch(`${API_BASE}/auth/login`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            email: normalizedEmail,
-                            password,
-                            selectedRole: userRole,
-                        }),
-                    });
-                    if (backendLoginRes.ok) {
-                        const backendData = await backendLoginRes.json();
-                        if (backendData?.token) setAccessToken(backendData.token);
-                        console.info('[Login] Backend DB role synced for Supabase user', { userId: user.id, role: userRole });
-                    } else {
-                        console.warn('[Login] Backend role sync returned non-ok, hydration fallback will handle it', { status: backendLoginRes.status });
-                    }
-                } catch (syncErr) {
-                    // Non-fatal: pending_signup_role already seeded above as a fallback
-                    console.warn('[Login] Backend role sync failed, relying on pending_signup_role fallback:', syncErr);
-                }
-                // ─────────────────────────────────────────────────────────────────
-
-                await login(userRole, {
-                    id: user.id,
-                    name: userName,
-                    preferredName: userName,
-                    email: user.email || normalizedEmail,
-                    roles: [userRole],
+                // A Supabase-authenticated identity must also resolve to a trusted
+                // application account. Never fall back to the role picker if the
+                // backend cannot establish that account's canonical role.
+                const backendLoginRes = await fetch(`${API_BASE}/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: normalizedEmail,
+                        password,
+                    }),
                 });
-                settingsService.updateSettings(userRole, { displayName: userName });
+
+                const backendData = await backendLoginRes.json().catch(() => ({}));
+                if (!backendLoginRes.ok) {
+                    await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+                    throw new Error(backendData.error || 'This account is not provisioned for Elora yet. Please contact support.');
+                }
+
+                if (!['teacher', 'student', 'parent'].includes(backendData.role)) {
+                    await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+                    throw new Error('Your account role has not been approved yet. Please contact support.');
+                }
+
+                authenticatedRole = backendData.role as UserRole;
+                await login(authenticatedRole, {
+                    id: backendData.id,
+                    name: backendData.name || userName,
+                    preferredName: backendData.name || userName,
+                    email: backendData.email || user.email || normalizedEmail,
+                    roles: Array.isArray(backendData.roles) ? backendData.roles : [authenticatedRole],
+                });
+
+                // Set the backend JWT only after AuthContext has installed the
+                // matching authoritative account ID in dataService.
+                if (backendData.token) setAccessToken(backendData.token);
+                settingsService.updateSettings(authenticatedRole, { displayName: backendData.name || userName });
             } else {
                 // Ensure Supabase client is cleanly empty so no old session resurrects on reload
                 await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
@@ -423,19 +419,12 @@ export default function Login() {
                 // returns "teacher" and we must redirect them to /teacher/dashboard —
                 // otherwise they land on the student dashboard with a teacher JWT and hit
                 // 403 Forbidden on every student-only API endpoint.
-                if (loggedInUser?.role && loggedInUser.role !== userRole) {
-                    console.warn(
-                        `[Login] Selected role "${userRole}" does not match DB role "${loggedInUser.role}". ` +
-                        `Redirecting to authoritative dashboard.`
-                    );
-                    localStorage.setItem('role', loggedInUser.role);
-                    await new Promise((r) => setTimeout(r, Math.max(0, 1800 - (Date.now() - startTime))));
-                    window.location.href = `/${loggedInUser.role}/dashboard`;
-                    return;
+                if (loggedInUser?.role && ['teacher', 'student', 'parent'].includes(loggedInUser.role)) {
+                    authenticatedRole = loggedInUser.role;
                 }
             }
             // Persist the confirmed role (matches DB for backend users).
-            localStorage.setItem('role', userRole);
+            localStorage.setItem('role', authenticatedRole);
 
             // Ensure minimum loading time
             const elapsed = Date.now() - startTime;
@@ -444,7 +433,7 @@ export default function Login() {
             }
 
             // 3. Route to the exact dashboard (Hard navigation to clear state)
-            window.location.href = `/${targetDashboard}/dashboard`;
+            window.location.href = `/${authenticatedRole}/dashboard`;
         } catch (err: any) {
             setIsAuthenticating(false);
             setError(err.message || "Invalid email or password.");

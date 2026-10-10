@@ -103,13 +103,13 @@ export const Header = () => {
       {/* Mobile Menu */}
       {isOpen && (
         <div className="md:hidden bg-elora-400 border-b border-white/10 px-6 py-4 space-y-4">
-          <a href={onHome ? '#features' : '/#features'} onClick={() => setIsOpen(false)} className="block text-white/80 hover:text-white font-medium">Platform</a>
-          <a href={onHome ? '#roles' : '/#roles'} onClick={() => setIsOpen(false)} className="block text-white/80 hover:text-white font-medium">Roles</a>
-          <Link to="/articles" onClick={() => setIsOpen(false)} className="block text-white/80 hover:text-white font-medium">Articles</Link>
-          <Link to="/our-story" onClick={() => setIsOpen(false)} className="block text-white/80 hover:text-white font-medium">Story</Link>
+          <a href={onHome ? '#features' : '/#features'} onClick={() => setIsOpen(false)} className="block text-white/80 hover:text-white font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100 rounded">Platform</a>
+          <a href={onHome ? '#roles' : '/#roles'} onClick={() => setIsOpen(false)} className="block text-white/80 hover:text-white font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100 rounded">Roles</a>
+          <Link to="/articles" onClick={() => setIsOpen(false)} className="block text-white/80 hover:text-white font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100 rounded">Articles</Link>
+          <Link to="/our-story" onClick={() => setIsOpen(false)} className="block text-white/80 hover:text-white font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100 rounded">Story</Link>
           <div className="pt-4 border-t border-white/10 flex flex-col gap-3">
-            <Link to="/login" onClick={() => setIsOpen(false)} className="block text-white/80 hover:text-white font-medium text-center">Log in</Link>
-            <Link to="/signup" onClick={() => setIsOpen(false)} className="block w-full bg-white text-elora-400 px-4 py-2 rounded-md text-sm font-medium text-center">
+            <Link to="/login" onClick={() => setIsOpen(false)} className="block text-white/80 hover:text-white font-medium text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100 rounded">Log in</Link>
+            <Link to="/signup" onClick={() => setIsOpen(false)} className="block w-full bg-white text-elora-400 px-4 py-2 rounded-md text-sm font-medium text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100">
               Create account
             </Link>
           </div>
@@ -131,26 +131,27 @@ const Hero = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, ease: "easeOut" }}
         >
+          <p className="text-[#DDB76A] text-xs font-bold uppercase tracking-widest mb-5">Built in Singapore, for Singapore students</p>
           <h1 className="text-5xl md:text-7xl font-sans font-medium tracking-tight leading-[1.05] mb-6">
             The intelligent <br />
             <span className="font-serif italic text-elora-100">platform</span> for education
           </h1>
           <p className="text-lg text-white/70 mb-8 max-w-xl leading-relaxed">
-            Connect classrooms and restore calm to the learning experience. Elora brings teachers, students, and parents together with role-scoped workflows and clear insights—reducing administrative load so educators can focus on mentoring.
+            Elora helps Singapore secondary school students make sense of tricky topics, practise step by step and figure out what to revise next.
           </p>
           <div className="flex flex-wrap items-center gap-4">
             <a
-              href="#roles"
+              href="/demo/student"
               className="bg-white text-elora-400 px-8 py-3 rounded-lg font-medium transition-all hover:-translate-y-0.5 shadow-md hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
             >
-              Explore role demos
+              Try Elora
             </a>
-            <Link
-              to="/our-story"
+            <a
+              href="#features"
               className="flex items-center justify-center bg-transparent hover:bg-white/5 text-white px-8 py-3 rounded-lg font-medium transition-all hover:-translate-y-0.5 border border-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
             >
-              Our Story
-            </Link>
+              See how it works
+            </a>
           </div>
         </motion.div>
 
@@ -161,31 +162,24 @@ const Hero = () => {
           transition={{ delay: 0.3, duration: 0.8 }}
           className="relative h-[500px] w-full hidden lg:block perspective-1000"
         >
-          {/* Tile 1: Leaderboard */}
+          {/* Illustrative student prompt */}
           <motion.div
             initial={{ opacity: 0, y: 20, rotateX: 10 }}
             animate={{ opacity: 1, y: 0, rotateX: 0 }}
             transition={{ duration: 0.5, delay: 0.1, ease: "easeOut" }}
-            className="absolute top-10 right-10 w-64 bg-white rounded-xl border border-elora-400/10 shadow-2xl p-5 text-elora-400 z-20 hover:-translate-y-2 transition-transform duration-300"
+            className="absolute top-16 right-10 w-80 bg-white rounded-xl border border-elora-400/10 shadow-2xl p-5 text-elora-400 z-20"
           >
             <div className="flex items-center justify-between mb-4 pb-3 border-b border-elora-400/10">
-              <h3 className="font-semibold text-sm">Class 3E Leaderboard</h3>
-              <span className="text-[10px] uppercase tracking-wider bg-accent-green/20 text-accent-green px-2 py-1 rounded font-bold">Live</span>
+              <h3 className="font-semibold text-sm">A question to work through</h3>
+              <BookOpen className="w-4 h-4 text-elora-100" />
             </div>
-            <div className="space-y-3">
-              {[
-                { name: 'Alex M.', score: '2,450 XP', rank: 1 },
-                { name: 'Priya K.', score: '2,310 XP', rank: 2 },
-                { name: 'Sam T.', score: '2,100 XP', rank: 3 },
-              ].map((student, i) => (
-                <div key={i} className="flex items-center justify-between text-sm">
-                  <div className="flex items-center gap-3">
-                    <span className="text-elora-100 font-mono text-xs font-medium w-4">{student.rank}</span>
-                    <span className="font-medium">{student.name}</span>
-                  </div>
-                  <span className="text-elora-200 font-mono text-xs bg-elora-100/10 px-2 py-1 rounded">{student.score}</span>
-                </div>
-              ))}
+            <div className="space-y-3 text-sm">
+              <div className="bg-[#f8f9fa] p-3 rounded-lg rounded-tl-none border border-elora-400/5 text-elora-400/80">
+                I keep mixing up the steps in this question.
+              </div>
+              <div className="bg-elora-100/10 p-3 rounded-lg rounded-tr-none border border-elora-100/20 ml-6 font-medium">
+                Let’s slow it down and work through the first step together.
+              </div>
             </div>
           </motion.div>
 
@@ -197,7 +191,7 @@ const Hero = () => {
             className="absolute top-48 left-0 w-72 bg-white rounded-xl border border-elora-400/10 shadow-2xl p-5 text-elora-400 z-30 hover:-translate-y-2 transition-transform duration-300"
           >
             <div className="flex items-center justify-between mb-4 pb-3 border-b border-elora-400/10">
-              <h3 className="font-semibold text-sm">Active Assignments</h3>
+              <h3 className="font-semibold text-sm">Study support</h3>
               <BookOpen className="w-4 h-4 text-elora-100" />
             </div>
             <div className="space-y-3">
@@ -205,32 +199,32 @@ const Hero = () => {
                 <CheckCircle2 className="w-4 h-4 text-accent-green mt-0.5 shrink-0" />
                 <div>
                   <p className="text-sm font-medium">Biology Quiz</p>
-                  <p className="text-xs text-elora-200 mt-1">24/30 submitted</p>
+                  <p className="text-xs text-elora-200 mt-1">Understand a topic, then practise it</p>
                 </div>
               </div>
               <div className="flex items-start gap-3 p-3 rounded-lg border border-elora-400/10">
                 <Clock className="w-4 h-4 text-accent-orange mt-0.5 shrink-0" />
                 <div>
                   <p className="text-sm font-medium">History Essay</p>
-                  <p className="text-xs text-elora-200 mt-1">Due in 2 days</p>
+                  <p className="text-xs text-elora-200 mt-1">Plan what to revise next</p>
                 </div>
               </div>
             </div>
           </motion.div>
 
-          {/* Tile 3: Chart */}
+          {/* Illustrative bar chart */}
           <motion.div
             initial={{ opacity: 0, y: 20, rotateX: 10 }}
             animate={{ opacity: 1, y: 0, rotateX: 0 }}
             transition={{ duration: 0.5, delay: 0.3, ease: "easeOut" }}
-            className="absolute bottom-4 right-24 w-80 bg-white rounded-xl border border-elora-400/10 shadow-2xl p-5 text-elora-400 z-10 hover:-translate-y-2 transition-transform duration-300"
+            className="absolute bottom-0 right-0 w-80 bg-white rounded-xl border border-elora-400/10 shadow-2xl p-5 text-elora-400 z-20 hover:-translate-y-2 transition-transform duration-300"
           >
             <div className="flex items-center justify-between mb-6">
               <h3 className="font-semibold text-sm">Weekly Engagement</h3>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-accent-green bg-accent-green/10 px-2 py-1 rounded">+12% vs last week</span>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-accent-green bg-accent-green/10 px-2 py-1 rounded">Illustrative</span>
             </div>
             <div className="h-32 w-full min-w-[280px] overflow-hidden flex items-end justify-between px-2 pt-2">
-              <svg viewBox="0 0 280 128" className="w-full h-full" preserveAspectRatio="none">
+              <svg viewBox="0 0 280 128" className="w-full h-full" preserveAspectRatio="none" aria-label="Illustrative bar chart">
                 <rect x="18" y={128 - (40 / 100) * 128} width="32" height={(40 / 100) * 128} rx="4" fill="var(--color-elora-100)" />
                 <rect x="74" y={128 - (65 / 100) * 128} width="32" height={(65 / 100) * 128} rx="4" fill="var(--color-elora-100)" />
                 <rect x="130" y={128 - (85 / 100) * 128} width="32" height={(85 / 100) * 128} rx="4" fill="var(--color-accent-pink)" />
@@ -239,6 +233,7 @@ const Hero = () => {
               </svg>
             </div>
           </motion.div>
+
         </motion.div>
       </div>
     </section>
@@ -249,6 +244,21 @@ const Hero = () => {
 
 const PerspectivesSection = () => {
   const perspectives = [
+    {
+      title: 'Student',
+      subtitle: 'Start here',
+      icon: BookOpen,
+      color: 'text-accent-green',
+      bg: 'bg-accent-green/20',
+      border: 'border-accent-green/20',
+      bullets: [
+        'Ask about a topic when you are not sure where to begin.',
+        'Work through practice step by step instead of jumping to an answer.',
+        'Turn questions into a clearer plan for revision.',
+      ],
+      link: '/demo/student',
+      cta: 'Try the student demo'
+    },
     {
       title: 'Teacher',
       subtitle: 'Co-Pilot',
@@ -263,21 +273,6 @@ const PerspectivesSection = () => {
       ],
       link: '/coming-soon',
       cta: 'Enter Teacher Demo'
-    },
-    {
-      title: 'Student',
-      subtitle: 'Guide',
-      icon: BookOpen,
-      color: 'text-accent-green',
-      bg: 'bg-accent-green/20',
-      border: 'border-accent-green/20',
-      bullets: [
-        'Ask questions and receive explanations calibrated to your level.',
-        'Reinforce understanding with step-by-step guided practice.',
-        'Review bite-sized summaries to consolidate what you have learned.',
-      ],
-      link: '/coming-soon',
-      cta: 'Enter Student Demo'
     },
     {
       title: 'Parent',
@@ -301,12 +296,12 @@ const PerspectivesSection = () => {
       <div className="absolute inset-0 bg-grid pointer-events-none opacity-40"></div>
       <div className="max-w-[1400px] mx-auto px-6 relative z-10">
         <div className="text-center max-w-3xl mx-auto mb-20">
-          <p className="text-[#DDB76A] text-xs font-bold uppercase tracking-widest mb-4">One Platform</p>
+          <p className="text-[#DDB76A] text-xs font-bold uppercase tracking-widest mb-4">For students first, with support for the adults around them</p>
           <h2 className="text-4xl md:text-5xl font-sans font-medium mb-6 tracking-tight">
-            One platform. <span className="font-serif italic text-accent-pink">Three perspectives.</span>
+            Start with the help <span className="font-serif italic text-accent-pink">you need.</span>
           </h2>
           <p className="text-white/70 text-lg leading-relaxed">
-            Choose a profile below to learn more about the end-to-end flow exactly as it's used in the classroom.
+            Students can try Elora directly. Teachers and parents have their own spaces when they need to support learning.
           </p>
         </div>
 
@@ -361,16 +356,16 @@ const ProductUISection = () => {
           <div>
             <p className="text-elora-300 text-xs font-bold uppercase tracking-widest mb-4 opacity-60">Platform</p>
             <h2 className="text-4xl md:text-5xl font-sans font-medium mb-6 tracking-tight">
-              Copilot workflows that turn <span className="font-serif italic text-white">school data into action.</span>
+              Make a tricky topic <span className="font-serif italic text-white">feel more manageable.</span>
             </h2>
             <p className="text-elora-400/80 text-lg mb-8">
-              Elora provides dedicated AI copilots for teachers, students, and parents. It transforms raw classroom information into clear, constructive next steps for every stakeholder.
+              Ask a question, get an explanation, practise the idea and decide what to revise next. Elora is being built in Singapore with secondary school students in mind.
             </p>
             <ul className="space-y-4 mb-8">
               {[
-                'Teacher Copilot: Converts raw assessment data into actionable student summaries and lesson drafts.',
-                'Student Copilot: Guides active practice and step-by-step explanations tailored to student understanding.',
-                'Parent Copilot: Translates school progress into structured questions and practical support strategies.',
+                'Understand: break down concepts and ask follow-up questions in plain language.',
+                'Practise: work through questions with guidance rather than just receiving an answer.',
+                'Revise: use the conversation to spot a useful next step for your study.',
               ].map((item, i) => (
                 <li key={i} className="flex items-center gap-3 font-medium">
                   <div className="w-6 h-6 rounded-full bg-elora-200 flex items-center justify-center text-white">
@@ -381,10 +376,10 @@ const ProductUISection = () => {
               ))}
             </ul>
             <p className="text-elora-400/70 text-sm mb-8">
-              Role-scoped interactions provide visibility into learning progress while keeping student data private and secure.
+              The student experience is one part of Elora. Separate teacher and parent spaces support the wider learning journey.
             </p>
             <a
-              href="#pilot"
+              href="/demo/student"
               className="inline-block bg-elora-400 text-white px-6 py-3 rounded-lg font-medium transition-all hover:-translate-y-0.5 shadow-md hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-300"
             >
               See how it works
@@ -411,44 +406,14 @@ const ProductUISection = () => {
               </div>
               <div className="space-y-3 text-sm">
                 <div className="bg-[#f8f9fa] p-3 rounded-lg rounded-tl-none border border-elora-400/5 w-5/6 text-elora-400/80">
-                  Can you draft a progress report for Alex M.?
+                  I do not understand how to start this question.
                 </div>
                 <div className="bg-elora-100/10 p-3 rounded-lg rounded-tr-none border border-elora-100/20 w-5/6 ml-auto font-medium">
-                  Drafting report... Alex has improved by 15% in Science this term.
+                  Let’s identify what the question is asking, then take it one step at a time.
                 </div>
               </div>
             </motion.div>
 
-            {/* Status Tile */}
-            <motion.div
-              initial={{ opacity: 0, x: -20, rotateY: 10 }}
-              whileInView={{ opacity: 1, x: 0, rotateY: 0 }}
-              viewport={{ once: true, margin: "-100px" }}
-              transition={{ duration: 0.5, delay: 0.2 }}
-              className="absolute bottom-10 left-0 w-72 bg-white rounded-xl border border-elora-400/10 shadow-2xl p-6 z-10 hover:-translate-y-2 transition-transform duration-300"
-            >
-              <h3 className="font-semibold text-sm mb-5">System Status</h3>
-              <div className="space-y-5">
-                <div>
-                  <div className="flex justify-between text-xs mb-2">
-                    <span className="font-medium">Syncing SIS Data</span>
-                    <span className="text-accent-green font-mono">98%</span>
-                  </div>
-                  <div className="h-2 w-full bg-elora-400/5 rounded-full overflow-hidden">
-                    <div className="h-full bg-accent-green w-[98%] rounded-full"></div>
-                  </div>
-                </div>
-                <div>
-                  <div className="flex justify-between text-xs mb-2">
-                    <span className="font-medium">Generating Insights</span>
-                    <span className="text-accent-orange font-mono">45%</span>
-                  </div>
-                  <div className="h-2 w-full bg-elora-400/5 rounded-full overflow-hidden">
-                    <div className="h-full bg-accent-orange w-[45%] rounded-full"></div>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
           </div>
         </div>
       </div>
@@ -520,28 +485,28 @@ const FAQSection = () => {
 
   const faqs = [
     {
-      question: "Is my data shared or used to train public AI models?",
-      answer: "No. Elora is built with strict privacy controls. Student, teacher, and parent spaces are entirely role-scoped — data is never shared across different conversations or users. We do not use your sensitive content to train public AI models."
+      question: "What is Elora?",
+      answer: "Elora is a learning platform being built in Singapore. It helps secondary school students understand difficult topics, practise with guidance and decide what to revise next."
     },
     {
-      question: "Can Elora predict my grades or exam scores?",
-      answer: "Elora focuses on high-quality feedback, guidance, and learning support. To maintain academic integrity, Elora is explicitly programmed not to predict grades or exam scores."
+      question: "Who is Elora for?",
+      answer: "The homepage is designed with Singapore secondary school students in mind. Elora also has separate teacher and parent spaces, so each role can use the parts that are relevant to them."
     },
     {
-      question: "How does Elora adapt to each student's learning style?",
-      answer: "Elora uses bounded feedback signals — like how you respond to explanations and how long you engage — to adjust the style and depth of its responses. This adaptation never compromises your privacy or data security."
+      question: "How can Elora help with schoolwork?",
+      answer: "You can ask questions about a topic, request a clearer explanation and work through practice step by step. It is intended to support your thinking, not replace your own work."
     },
     {
-      question: "Who can see student conversations with Elora?",
-      answer: "Only the student and authorised staff within that school account can access conversation summaries. Parents and teachers see structured insights, not raw chat logs, and no data crosses between school accounts."
+      question: "How does the learning support work?",
+      answer: "Elora uses the context of your conversation to respond with explanations and prompts for the next step. As with any AI tool, check important details against your notes, textbook or teacher."
     },
     {
-      question: "Is Elora suitable for primary school students?",
-      answer: "Yes. Elora's language models are tuned to adjust complexity based on the assigned year level, and all guardrails apply uniformly regardless of age group."
+      question: "How can I try it?",
+      answer: "Use the student demo from the homepage to explore the existing experience. You can also create an account if you are ready to set up a learning space."
     },
     {
-      question: "How do I get my school started on Elora?",
-      answer: "Join the pilot programme by entering your email in the section below. Our team will reach out within two business days to walk you through onboarding, integrations, and pricing."
+      question: "What should I know about accuracy and privacy?",
+      answer: "Elora can make mistakes, so check important explanations with a trusted school source. The app uses role-scoped spaces and the site's privacy policy explains how information is handled. Do not share sensitive personal information in a question."
     }
   ];
 
@@ -581,7 +546,7 @@ const FAQSection = () => {
           <p className="text-[#DDB76A] text-xs font-bold uppercase tracking-widest mb-2">Still curious?</p>
           <h3 className="text-2xl md:text-3xl font-sans font-medium tracking-tight mb-4 text-white">Have a question not answered here?</h3>
           <p className="text-white/70 text-sm md:text-base max-w-md mx-auto mb-8 leading-relaxed">
-            Reach out directly and our team will get back to you within 24 hours.
+            If you still have a question, send it to the team and they will get back to you.
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 mb-6">
@@ -685,10 +650,10 @@ const PilotProgramSection = () => {
             </div>
             <h3 className="text-4xl font-serif italic mb-6">You're on the list!</h3>
             <p className="text-white/80 text-lg max-w-sm mx-auto leading-relaxed">
-              We've received your interest. Shaik will reach out shortly to discuss bringing Elora to your classroom.
+              We've received your interest. Shaik will be in touch when there is more to share about the school pilot.
             </p>
             <div className="mt-10 pt-10 border-t border-white/10">
-              <p className="text-white/40 text-[10px] font-bold uppercase tracking-[0.2em]">Singapore Pilot Program 2027</p>
+              <p className="text-white/40 text-[10px] font-bold uppercase tracking-[0.2em]">School pilot expression of interest</p>
             </div>
           </motion.div>
         ) : (
@@ -699,29 +664,28 @@ const PilotProgramSection = () => {
             transition={{ duration: 0.5 }}
             className="space-y-8"
           >
-          {/* Verified Badge */}
           <div className="flex justify-center">
             <div className="inline-flex items-center px-4 py-1.5 rounded-full border border-white/20 bg-white/5 text-[11px] font-bold uppercase tracking-wider text-white/90 backdrop-blur-sm">
               <CheckCircle2 className="w-3.5 h-3.5 mr-2 text-accent-green" />
-              Verified Education Partner
+              A proposed school pilot
             </div>
           </div>
 
           <div>
-            <p className="text-[#DDB76A] text-xs font-bold uppercase tracking-widest mb-4">Singapore Pilot</p>
+            <p className="text-[#DDB76A] text-xs font-bold uppercase tracking-widest mb-4">For teachers and schools</p>
             <h2 className="text-4xl md:text-6xl font-sans font-medium tracking-tight leading-tight mb-6">
-              The Elora <span className="font-serif italic text-accent-pink">Pilot</span> Program.
+              Help shape the next <span className="font-serif italic text-accent-pink">step.</span>
             </h2>
             <p className="text-white/70 text-lg max-w-2xl mx-auto leading-relaxed">
-              I'm looking for 5 innovative classrooms in Singapore to help shape the future of Elora. Join a community moving away from <span className="font-serif italic">dashboard fatigue</span> and toward human-first learning.
+              We are exploring a small Singapore school pilot and speaking with teachers and school teams who want to share what would make learning support more useful. This is an expression-of-interest form, not an announcement of an existing partnership.
             </p>
           </div>
 
           <div className="grid sm:grid-cols-3 gap-6 max-w-2xl mx-auto text-left">
             {[
-              { icon: GraduationCap, label: '5 Classrooms', sub: 'Singapore-based schools' },
+              { icon: GraduationCap, label: 'Singapore focus', sub: 'Built with local context in mind' },
               { icon: Heart, label: 'Human-first', sub: 'Mentor, don\'t manage' },
-              { icon: Sparkles, label: 'Shape Elora', sub: 'Direct product input' },
+              { icon: Sparkles, label: 'Shape Elora', sub: 'Share practical feedback' },
             ].map((item, i) => (
               <div key={i} className="flex items-start gap-3 p-4 rounded-2xl bg-white/5 border border-white/10">
                 <item.icon className="w-5 h-5 text-[#DDB76A] mt-0.5 shrink-0" />
@@ -752,10 +716,10 @@ const PilotProgramSection = () => {
                 disabled={loading || !captchaToken}
                 className="bg-white text-elora-400 px-8 py-3.5 rounded-xl font-bold text-sm uppercase tracking-widest hover:bg-[#DDB76A] hover:text-[#28193D] transition-all hover:-translate-y-1 shadow-[0_10px_20px_rgba(0,0,0,0.1)] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
               >
-                {loading ? 'Joining...' : 'Join the Pilot'}
+                {loading ? 'Sending...' : 'Register interest'}
               </button>
             </form>
-            <p className="text-white/30 text-[10px] uppercase tracking-widest mt-4 text-center">No commitment required. We respect your privacy.</p>
+            <p className="text-white/30 text-[10px] uppercase tracking-widest mt-4 text-center">For teachers and school teams. No commitment required.</p>
           </div>
         </motion.div>
         )}
@@ -776,14 +740,14 @@ const FounderSection = () => {
           viewport={{ once: true }}
           className="space-y-8"
         >
-          <p className="text-[#DDB76A] text-xs font-bold uppercase tracking-widest">Built with a Vision</p>
+          <p className="text-[#DDB76A] text-xs font-bold uppercase tracking-widest">A Singapore-built idea</p>
           <h2 className="text-4xl md:text-6xl font-sans font-medium tracking-tight leading-tight">Why Elora exists</h2>
           <div className="w-20 h-px bg-white/20 mx-auto"></div>
           <p className="text-white/70 text-base max-w-2xl mx-auto leading-relaxed">
-            Elora started from a simple frustration: teachers drowning in dashboards instead of spending time with students.
+            Elora started from a simple frustration: schoolwork can feel difficult to navigate when you do not know what to try next.
           </p>
           <p className="text-white/80 font-medium text-sm max-w-2xl mx-auto leading-relaxed">
-            Read the full story to see how that frustration became a multi-role Copilot for teachers, students, and parents.
+            Read the full story to see how that idea became a learning platform for students, with teacher and parent spaces too.
           </p>
           <p className="text-white/40 text-xs font-bold uppercase tracking-widest">
             — <a href="https://www.linkedin.com/in/shaik-haris-107b45391/" target="_blank" rel="noopener noreferrer" className="hover:underline hover:text-white transition-colors">Shaik Haris</a>, Founder & CEO of Elora
@@ -818,24 +782,24 @@ const FinalCTA = () => {
           transition={{ duration: 0.5 }}
         >
           <h2 className="text-4xl md:text-6xl font-sans font-medium mb-8 tracking-tight">
-            Education as it <br className="hidden md:block" />
-            <span className="font-serif italic text-accent-pink">should be.</span>
+            Ready to work through <br className="hidden md:block" />
+            <span className="font-serif italic text-accent-pink">a topic?</span>
           </h2>
           <p className="text-white/70 text-lg mb-12 max-w-xl mx-auto leading-relaxed">
-            Start with the role that matters most to you: Teacher, Student, or Parent, and expand into the rest when you are ready.
+            Try the student experience first, or create an account when you are ready to set up your own space.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-6">
-            <Link
-              to="/signup"
+            <a
+              href="/demo/student"
               className="flex items-center justify-center w-full sm:w-auto bg-white text-elora-400 hover:bg-white/90 px-10 py-4 rounded-xl font-bold transition-all hover:-translate-y-1 shadow-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
             >
-              Get Started for Free
-            </Link>
+              Try Elora
+            </a>
             <Link
               to="/our-story"
               className="flex items-center justify-center w-full sm:w-auto bg-white/5 border border-white/20 hover:bg-white/10 text-white px-10 py-4 rounded-xl font-medium transition-all hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
             >
-              Read Our Vision
+              Our Story
             </Link>
           </div>
         </motion.div>
@@ -899,7 +863,7 @@ export const Footer = () => {
             <span className="font-bold text-lg tracking-tight">Elora EdTech</span>
           </div>
           <p className="text-xs text-white/40 leading-relaxed">
-            Building human-first educational technology for teachers, students, and parents.
+          A learning platform being built in Singapore for students, teachers and parents.
           </p>
         </div>
       </div>

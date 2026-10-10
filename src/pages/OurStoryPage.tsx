@@ -109,7 +109,7 @@ const OurStoryPage = () => {
             >
               <div className="inline-flex items-center px-4 py-1.5 rounded-full border border-white/20 bg-white/5 text-[11px] font-bold uppercase tracking-wider text-white/90 mb-8 backdrop-blur-sm">
                 <CheckCircle2 className="w-3.5 h-3.5 mr-2 text-accent-green" />
-                Verified Education Partner
+                Built in Singapore
               </div>
               <h1 className="text-5xl md:text-8xl font-sans font-medium mb-8 tracking-tighter leading-[1.05]">
                 Where teachers, students, and parents <br />
@@ -398,4 +398,3 @@ const OurStoryPage = () => {
 };
 
 export default OurStoryPage;
-

@@ -1,20 +1,20 @@
-# Elora EdTech
-> The intelligent, role-scoped educational platform for teachers, students, and parents.
+# Elora
+> Study help for Singapore secondary students, with teacher and parent spaces too.
 
 ## Overview
-Elora EdTech (https://e-lora.dev/) is an educational technology platform featuring dedicated, role-scoped AI copilots. It connects teachers, students, and parents into a unified, privacy-first ecosystem to reduce administrative burnout and deliver tailored learning support.
+Elora (https://e-lora.dev/) is a learning platform being built in Singapore. Its public homepage is student-first: it helps secondary school students understand difficult topics, practise with guidance and work out what to revise next. The product also includes separate teacher and parent experiences.
 
 ## Key Capabilities
-- **Teacher Copilot**: Automates lesson plan generation, drafts unit outlines, and synthesizes assessment data into actionable student summaries to save educators 5–10 hours per week.
-- **Student Copilot**: Calibrates explanations to student comprehension levels and guides step-by-step active practice without hallucinating exam scores or providing unauthorized answers.
-- **Parent Copilot**: Translates academic concerns into structured, actionable home support strategies and generates meaningful questions for parent-teacher conferences.
+- **Student experience**: Students can ask questions, receive explanations and work through guided practice.
+- **Teacher experience**: The teacher area supports lesson and assignment workflows and classroom-related insights.
+- **Parent experience**: The parent area provides role-specific learning support and progress context.
 
 ## Data Privacy & Guardrails
-- **Zero Public Model Training**: User and student data is strictly isolated and never used to train public foundation models.
-- **Role-Scoped Access**: Conversation summaries are strictly segregated between teacher, student, and parent roles.
-- **Academic Integrity**: Programmed not to predict grades or test scores; focuses strictly on formative guidance.
+- **Role-scoped access**: Student, teacher and parent areas use separate role-based access controls.
+- **Privacy**: See the current [Privacy Policy](https://e-lora.dev/privacy) for details about data handling.
+- **Academic support**: Elora is intended to support learning and practice; important explanations should still be checked with a trusted school source.
 
 ## Contact & Pilot
-- Pilot Program: 5-classroom pilot in Singapore schools.
+- School pilot: The site is collecting expressions of interest for a proposed Singapore school pilot. This is not an announcement of an existing partnership.
 - Website: https://e-lora.dev/
 - Contact: tweetharis@gmail.com

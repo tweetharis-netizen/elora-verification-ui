@@ -13,6 +13,8 @@ on:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
 
     steps:
       - name: Checkout
@@ -21,7 +23,7 @@ jobs:
       - name: Use Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install dependencies
@@ -29,3 +31,12 @@ jobs:
 
       - name: Lint, build, and run Copilot tests
         run: npm run predeploy:copilot
+
+      - name: Run authentication boundary tests
+        run: |
+          npm run test:auth-integration
+          npm run test:auth-hydration
+          npm run test:auth-login-role-boundary
+          npm run test:auth-api-route-guards
+          npx tsx scripts/test-auth-timeout.mts
+          npx tsx scripts/test-auth-role-routing.mts

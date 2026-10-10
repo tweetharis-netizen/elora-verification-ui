@@ -79,26 +79,6 @@ export async function callEloraCopilot(params: {
     // Graceful fallback for Pitch Bypass users without strict dataService session
   }
   
-  // Find Supabase token if not already in headers
-  if (!authHeaders['Authorization'] && typeof localStorage !== 'undefined') {
-    let fallbackToken = localStorage.getItem('token') || localStorage.getItem('auth_token');
-    if (!fallbackToken) {
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (key && key.startsWith('sb-') && key.endsWith('-auth-token')) {
-          try {
-            const val = JSON.parse(localStorage.getItem(key) || '{}');
-            fallbackToken = val?.access_token;
-            break;
-          } catch (e) {}
-        }
-      }
-    }
-    if (fallbackToken) {
-      authHeaders['Authorization'] = `Bearer ${fallbackToken}`;
-    }
-  }
-
   const resolvedUserId = params.userId || authHeaders['x-user-id'] || (() => {
     try {
       if (typeof localStorage !== 'undefined') {
@@ -109,9 +89,8 @@ export async function callEloraCopilot(params: {
     return undefined;
   })();
 
-  if (resolvedUserId && !authHeaders['x-user-id']) {
-    authHeaders['x-user-id'] = resolvedUserId;
-  }
+  // User identity is resolved from the verified token on the server. The
+  // optional client ID below is not sent as an authentication header.
 
   const { onChunk, onTelemetry, messages, ...restParams } = params;
 

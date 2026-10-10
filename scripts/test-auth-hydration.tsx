@@ -140,23 +140,23 @@ async function runTest() {
   await renderApp();
   assert.equal(currentContext.role, 'student', 'Case B: Student role must prevail over stale teacher role');
 
-  // CASE D: Brand-new OAuth user with pending_signup_role=student -> student
+  // CASE D: Brand-new OAuth user with no provisioned backend role -> no role
   console.log('Running Case D...');
   resetState();
   currentSession = { session: { user: { id: 'u3', email: 'new@elora.com', user_metadata: {} } } };
   mockSessionStorage.set('pending_signup_role', 'student');
 
   await renderApp();
-  assert.equal(currentContext.role, 'student', 'Case D: New user inherits pending student role');
+  assert.equal(currentContext.role, null, 'Case D: New user cannot self-assign a role from pending state');
 
-  // CASE E: Brand-new OAuth user with pending_signup_role=teacher -> teacher
+  // CASE E: Brand-new OAuth user with pending_signup_role=teacher -> no role
   console.log('Running Case E...');
   resetState();
   currentSession = { session: { user: { id: 'u4', email: 'new@elora.com', user_metadata: {} } } };
   mockSessionStorage.set('pending_signup_role', 'teacher');
 
   await renderApp();
-  assert.equal(currentContext.role, 'teacher', 'Case E: New user inherits pending teacher role');
+  assert.equal(currentContext.role, null, 'Case E: New user cannot self-assign teacher role');
 
   // CASE F: Teacher logout -> student login -> no teacher role remains
   console.log('Running Case F...');
@@ -198,7 +198,7 @@ async function runTest() {
     await authStateCallback('SIGNED_IN', currentSession.session);
   });
   
-  assert.equal(currentContext.role, 'teacher', 'Race: Final role MUST be teacher, ignoring stale student fallback');
+  assert.equal(currentContext.role, 'teacher', 'Race: Final role MUST be teacher from backend authorization');
 
   console.log('✅ AuthContext Hydration Tests Passed');
 }

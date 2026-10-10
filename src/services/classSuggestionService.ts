@@ -12,7 +12,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { TeacherInsight } from './dataService';
-import { API_BASE } from './dataService';
+import { API_BASE, getAuthHeaders } from './dataService';
 
 // ── Public types ──────────────────────────────────────────────────────────────
 
@@ -71,9 +71,7 @@ export async function getClassSupportSuggestion(
     try {
         const response = await fetch(`${API_BASE}/elora/suggestions/class`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
+            headers: getAuthHeaders(),
             body: JSON.stringify({
                 classId,
                 className,

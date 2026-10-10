@@ -2,6 +2,7 @@ import { useCallback, useEffect } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import posthog from 'posthog-js';
 import { API_BASE } from '../config/api';
+import { getAuthHeaders } from '../services/dataService';
 
 export function useAnalytics() {
     const { currentUser } = useAuth();
@@ -23,11 +24,7 @@ export function useAnalytics() {
         // Non-blocking fire-and-forget fetch
         fetch(`${API_BASE}/analytics/track`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'x-user-id': currentUser.id,
-                'x-user-role': currentUser.role
-            },
+            headers: getAuthHeaders(),
             body: JSON.stringify({
                 eventName,
                 userId: currentUser.id,
@@ -45,11 +42,7 @@ export function useAnalytics() {
         // Non-blocking fire-and-forget fetch
         fetch(`${API_BASE}/analytics/feedback`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'x-user-id': currentUser.id,
-                'x-user-role': currentUser.role
-            },
+            headers: getAuthHeaders(),
             body: JSON.stringify({
                 messageId,
                 rating,

@@ -48,8 +48,8 @@ const normalizeSource = (value: unknown): string | undefined => {
 
 export const submitCopilotFeedbackHandler = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const authUserId = req.user?.id ?? normalize(req.headers['x-user-id']);
-    const authRole = req.user?.role ?? normalize(req.headers['x-user-role']);
+    const authUserId = req.user?.id;
+    const authRole = req.user?.role;
 
     if (!authUserId) {
       res.status(401).json({ ok: false, error: 'Authentication required.' });
@@ -132,8 +132,14 @@ export const postCopilotMessageHandler = async (req: AuthRequest, res: Response)
   }
 
   try {
-    const { input, role, metadata } = req.body;
-    const authUserId = req.user?.id ?? normalize(req.headers['x-user-id']) ?? 'anonymous';
+    const { input, metadata } = req.body;
+    const authUserId = req.user?.id;
+    const authRole = req.user?.role;
+
+    if (!authUserId || !authRole) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
 
     if (!input) {
       res.status(400).json({ error: 'input is required' });
@@ -186,7 +192,7 @@ export const postCopilotMessageHandler = async (req: AuthRequest, res: Response)
           .from('cognitive_memory')
           .insert({
               user_id: authUserId,
-              role: role || 'student',
+              role: authRole,
               content: input,
               embedding,
               metadata: metadata || {}
@@ -196,7 +202,7 @@ export const postCopilotMessageHandler = async (req: AuthRequest, res: Response)
           if (error.code === 'PGRST204' || (error as any).status === 400 || error.message?.includes('metadata')) {
                await supabase.from('cognitive_memory').insert({
                   user_id: authUserId,
-                  role: role || 'student',
+                  role: authRole,
                   content: input,
                   embedding
               });
@@ -234,7 +240,13 @@ export const postCopilotRetrieveHandler = async (req: AuthRequest, res: Response
   }
 
   try {
-    const { input, userId } = req.body;
+    const { input } = req.body;
+    const authUserId = req.user?.id;
+
+    if (!authUserId) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
 
     if (!input) {
       res.status(400).json({ error: 'input is required' });
@@ -292,7 +304,7 @@ export const postCopilotRetrieveHandler = async (req: AuthRequest, res: Response
           query_embedding,
           match_threshold: 0.78,
           match_count: 3,
-          p_user_id: userId
+          p_user_id: authUserId
       });
       matchedData = result.data;
       error = result.error;

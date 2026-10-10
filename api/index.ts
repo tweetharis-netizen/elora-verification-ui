@@ -29,7 +29,6 @@ import copilotFeedbackRoutes from '../server/routes/copilotFeedback.routes.js';
 import copilotInsightsRoutes from '../server/routes/copilotInsights.routes.js';
 import notificationRoutes from '../server/routes/notifications.routes.js';
 import eloraRoutes from '../server/routes/elora.routes.js';
-import remediationRoutes from '../server/routes/remediation.routes.js';
 import geminiRoutes from '../server/routes/geminiRoutes.js';
 import authRoutes from '../server/routes/auth.routes.js';
 import waitlistRoutes from '../server/routes/waitlist.routes.js';
@@ -279,7 +278,6 @@ app.use('/api/parent', parentsRoutes);
 app.use('/api/copilot', copilotFeedbackRoutes);
 app.use('/api/internal/copilot', copilotInsightsRoutes);
 app.use('/api/elora', eloraRoutes);
-app.use('/api/remediation', remediationRoutes);
 app.use('/api/notes', notesRoutes);
 app.use('/api', geminiRoutes);
 

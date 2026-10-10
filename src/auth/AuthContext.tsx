@@ -428,11 +428,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // ── Actions ────────────────────────────────────────────────────────────────
 
-    const googleSignIn = async (roleHint?: UserRole): Promise<void> => {
-        if (roleHint && (roleHint === 'teacher' || roleHint === 'student' || roleHint === 'parent')) {
-            localStorage.setItem('elora_selected_role', roleHint);
-            sessionStorage.setItem('pending_signup_role', roleHint);
-        }
+    const googleSignIn = async (_roleHint?: UserRole): Promise<void> => {
+        // OAuth metadata or the role picker is not allowed to provision a role.
+        localStorage.removeItem('elora_selected_role');
+        sessionStorage.removeItem('pending_signup_role');
         localStorage.setItem('elora_oauth_redirect_pending', 'true');
         const { error } = await supabase.auth.signInWithOAuth({
             provider: 'google',

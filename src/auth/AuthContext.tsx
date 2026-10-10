@@ -195,8 +195,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     /**
      * Hydrates the app's CurrentUser from a Supabase OAuth user object.
-     * Intercepts database `profiles` table to check for an authoritative role.
-     * If no profile exists yet, uses the role selected on the login/signup screen.
+     * Resolves the account role from the backend's authoritative users table.
+     * Client role selectors and editable Supabase metadata are not authorization sources.
      */
     async function _hydrateFromSupabaseUser(sbUser: SupabaseUser, accessToken?: string): Promise<CurrentUser> {
         const meta = sbUser.user_metadata ?? {};
@@ -208,7 +208,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // IMPORTANT: We must pass the Supabase JWT as a Bearer token so
         // requireAuth can cryptographically verify the caller's identity.
         // Without this the endpoint returns 401 and backendRole stays null,
-        // causing the system to silently fall through to stale pending_signup_role.
+        // and therefore fails closed when the backend cannot authorize the account.
         let backendRole: UserRole | null = null;
         try {
             // Prefer the token passed in; fall back to the live Supabase session.

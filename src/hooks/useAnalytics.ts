@@ -42,11 +42,7 @@ export function useAnalytics() {
         // Non-blocking fire-and-forget fetch
         fetch(`${API_BASE}/analytics/feedback`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'x-user-id': currentUser.id,
-                'x-user-role': currentUser.role
-            },
+            headers: getAuthHeaders(),
             body: JSON.stringify({
                 messageId,
                 rating,

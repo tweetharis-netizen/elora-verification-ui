@@ -596,6 +596,53 @@ const FAQSection = () => {
 };
 
 
+// ─── Student, parent and teacher feedback ─────────────────────────────────────
+
+const FeedbackSurveySection = () => {
+  return (
+    <section id="feedback" className="bg-elora-100 text-elora-400 py-20 md:py-24 border-b border-elora-400/10 relative overflow-hidden">
+      <div className="absolute inset-0 bg-grid-dark pointer-events-none opacity-15"></div>
+      <div className="max-w-5xl mx-auto px-6 relative z-10">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-80px' }}
+          transition={{ duration: 0.45 }}
+          className="rounded-3xl border border-elora-400/10 bg-white/70 p-7 sm:p-10 md:p-12 shadow-sm flex flex-col md:flex-row md:items-center gap-8 md:gap-12"
+        >
+          <div className="flex-1">
+            <div className="w-11 h-11 rounded-xl bg-elora-200/70 text-elora-400 flex items-center justify-center border border-elora-400/10 mb-5">
+              <MessageSquare className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <p className="text-elora-300 text-xs font-bold uppercase tracking-widest mb-3">Help us improve</p>
+            <h2 className="text-3xl md:text-4xl font-sans font-medium tracking-tight leading-tight mb-4">
+              Help shape what Elora <span className="font-serif italic text-elora-300">becomes.</span>
+            </h2>
+            <p className="text-elora-400/75 text-base md:text-lg leading-relaxed max-w-2xl">
+              Whether you're a student, parent or teacher, your perspective matters. Share what makes learning difficult and what would make Elora more useful for Singapore students.
+            </p>
+            <p className="text-elora-400/55 text-sm mt-3">A short survey. Honest feedback. Better learning support.</p>
+          </div>
+          <div className="shrink-0 md:w-auto">
+            <a
+              href="https://tally.so/r/5B6zYZ"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-2.5 bg-elora-400 text-white px-6 py-3.5 rounded-xl font-semibold text-sm transition-all hover:bg-elora-300 hover:-translate-y-0.5 shadow-sm hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-300 focus-visible:ring-offset-2 focus-visible:ring-offset-elora-100"
+              aria-label="Open Elora's feedback survey in a new tab"
+            >
+              Share your feedback
+              <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+            </a>
+            <p className="text-xs text-elora-400/50 mt-3 text-center md:text-left">Students · Parents · Teachers</p>
+          </div>
+        </motion.div>
+      </div>
+    </section>
+  );
+};
+
+
 
 // ─── 5) Pilot ─────────────────────────────────────────────────────────────────
 
@@ -890,6 +937,7 @@ const Home = () => {
         <PerspectivesSection />
         <ProductUISection />
         <FAQSection />
+        <FeedbackSurveySection />
         <PilotProgramSection />
         <FounderSection />
         <FinalCTA />

@@ -243,6 +243,55 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                     });
                     continue;
                 }
+                const studentAnswerText = String(answer.value ?? answer.studentAnswer ?? '').trim();
+                const expectedAnswer = question.modelAnswer || question.correctAnswer;
+                const hasProvider = Boolean(process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY);
+                if (!hasProvider) {
+                    const semantic = expectedAnswer
+                        ? checkSemanticEquivalence(studentAnswerText, String(expectedAnswer))
+                        : null;
+                    if (semantic?.isEquivalent && semantic.confidence >= 90) {
+                        score = 100;
+                        isCorrect = true;
+                        needsReview = false;
+                        confidenceScore = semantic.confidence;
+                        aiFeedback = 'Your response matches the expected answer.';
+                        totalScore += score;
+                    } else {
+                        score = 0;
+                        isCorrect = null;
+                        needsReview = true;
+                        confidenceScore = semantic?.confidence ?? null;
+                        aiFeedback = 'Automated grading is unavailable, so this response is awaiting review.';
+                    }
+                    evaluatedAnswers.push({
+                        id: \`ans_\${Date.now()}_\${crypto.randomBytes(4).toString('hex')}\`,
+                        submissionId,
+                        questionId: question.id || \`q_\${i}\`,
+                        type: question.type || 'open_ended',
+                        answerText: studentAnswerText,
+                        isCorrect,
+                        score,
+                        aiFeedback,
+                        confidenceScore,
+                        needsReview,
+                        misconceptionSignal: null,
+                        missingElements: null,
+                        createdAt: new Date().toISOString()
+                    });
+                    if (isCorrect === false) {
+                        const wrongItem = {
+                            id: String(question.id || \`q_\${i}\`),
+                            questionText: question.text || question.prompt || question.title || 'Question',
+                            studentAnswer: studentAnswerText,
+                            correctAnswer: String(expectedAnswer || 'N/A'),
+                            explanation: aiFeedback,
+                        };
+                        wrongItems.push(wrongItem);
+                    }
+                    continue;
+                }
+
                 try {
                     const aiResult = await evaluateSubmission(
                         rubric,
@@ -264,7 +313,14 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                     misconceptionSignal = aiResult.misconception_signal || null;
                     missingElements = aiResult.missing_elements || null;
 
-                    if (needsReview || (confidenceScore !== null && confidenceScore < 70)) {
+                    if (
+                        needsReview ||
+                        confidenceScore === null ||
+                        !Number.isFinite(confidenceScore) ||
+                        confidenceScore < 70 ||
+                        aiResult.score === null ||
+                        !Number.isFinite(Number(aiResult.score))
+                    ) {
                         score = 0; // Don't penalize, teacher will grade
                         isCorrect = null; // null means needs review
                         aiFeedback = aiResult.ai_feedback;
@@ -282,9 +338,12 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                     isCorrect = null;
                 }
             } else {
-                isCorrect = Boolean(answer.isCorrect);
-                score = isCorrect ? 100 : 0;
-                totalScore += score;
+                // Unknown question formats have no trusted scoring contract.
+                // Never accept client-supplied isCorrect as authoritative.
+                score = 0;
+                isCorrect = null;
+                needsReview = true;
+                aiFeedback = 'This response is awaiting review because Elora does not have a trusted scoring rule for this question type.';
             }
 
             if (isCorrect === false) {

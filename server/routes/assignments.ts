@@ -13,9 +13,10 @@ const router = Router();
 
 const STUDENT_QUESTION_KEYS = new Set([
     'correctanswer', 'correctoptionindex', 'correctindex', 'correctchoice',
-    'answer', 'answerkey', 'expectedanswer', 'expectedoptionindex', 'iscorrect', 'correctness',
-    'modelanswer', 'modelsolution', 'solution', 'explanation', 'reasoning', 'correctexplanation', 'answerexplanation', 'solutionsteps', 'workedsolution', 'rubric', 'rubriccriteria',
-    'gradingrubric', 'gradingkey',
+    'answer', 'answertext', 'studentanswer', 'answerkey', 'expectedanswer', 'expectedoptionindex',
+    'iscorrect', 'correctness', 'modelanswer', 'modelsolution', 'solution',
+    'explanation', 'reasoning', 'correctexplanation', 'answerexplanation',
+    'solutionsteps', 'workedsolution', 'rubric', 'rubriccriteria', 'gradingrubric', 'gradingkey',
 ]);
 
 function toStudentQuestion(question: any): Record<string, unknown> {
@@ -25,8 +26,19 @@ function toStudentQuestion(question: any): Record<string, unknown> {
         return Object.fromEntries(
             Object.entries(value)
                 .filter(([key]) => {
-                    const normalized = key.toLowerCase().replace(/[_\s-]/g, '');
-                    return !STUDENT_QUESTION_KEYS.has(normalized) && !normalized.includes('rubric');
+                    const normalized = key.toLowerCase().replace(/[_\\s-]/g, '');
+                    return !STUDENT_QUESTION_KEYS.has(normalized)
+                        && !normalized.includes('correct')
+                        && !normalized.includes('rubric')
+                        && !normalized.includes('modelanswer')
+                        && !normalized.includes('modelsolution')
+                        && !normalized.includes('expectedanswer')
+                        && !normalized.includes('expectedoption')
+                        && !normalized.includes('answerkey')
+                        && !normalized.includes('explanation')
+                        && !normalized.includes('reasoning')
+                        && !normalized.includes('solution')
+                        && !normalized.startsWith('grading');
                 })
                 .map(([key, nested]) => [key, strip(nested)]),
         );

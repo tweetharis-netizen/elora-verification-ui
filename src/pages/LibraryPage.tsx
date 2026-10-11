@@ -1,7 +1,8 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useAuth } from '@/auth/AuthContext';
 import type { LibraryResource } from '@/data/mockLibraryContent';
-import { getLibraryCatalog } from '@/services/dataService';
+import { getLibraryCatalog, getAuthHeaders } from '@/services/dataService';
+import { API_BASE } from '@/config/api';
 import { MonitorPlay, Search, X, Play, Sparkles, School, CheckCircle2, XCircle, Lightbulb, Save, Cloud, AlertCircle, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/components/ui/Toast';
@@ -116,46 +117,41 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
     setActiveAssignment(item);
   };
 
-  const handleSubmitAssignment = () => {
+  const handleSubmitAssignment = async () => {
+    if (!activeAssignment || isGrading || gradingResult) return;
     setIsGrading(true);
-    
-    // Simulate grading delay
-    setTimeout(() => {
-      let correctMCQ = 0;
-      let totalMCQ = 0;
-      let openEndedScore = 0;
-      
-      const questions = activeAssignment?.questions || [];
-      
-      questions.forEach(q => {
-        if (q.type === 'mcq' || q.type === 'interactive') {
-          totalMCQ++;
-          if (answers[q.id] === q.correctAnswer) {
-            correctMCQ++;
-          }
-        } else if (q.type === 'open-ended') {
-          const ans = answers[q.id] || '';
-          openEndedScore += Math.min(ans.length / 50, 1.0);
-        }
+    try {
+      const submissionId = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const response = await fetch(`${API_BASE}/assignments/catalog/${encodeURIComponent(activeAssignment.id)}/submit`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          submissionId,
+          answers: Object.entries(answers).map(([questionId, value]) => ({ questionId, value })),
+        }),
       });
-      
-      let mcqRatio = totalMCQ > 0 ? correctMCQ / totalMCQ : 1;
-      let openEndedRatio = questions.some(q => q.type === 'open-ended') 
-        ? openEndedScore / questions.filter(q => q.type === 'open-ended').length
-        : 1;
-        
-      const overallRatio = (mcqRatio + openEndedRatio) / 2;
-      const baseXP = activeAssignment?.xp || 0;
-      const earnedXP = Math.round(baseXP * overallRatio);
-      
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload?.error || 'Unable to submit assessment. Please try again.');
+      const totalMCQ = (activeAssignment.questions || []).filter(q => q.type === 'mcq' || q.type === 'interactive').length;
       setGradingResult({
-        earnedXP,
-        correctMCQ,
+        earnedXP: Number(payload.score || 0) * 10,
+        correctMCQ: Number(payload.score || 0),
         totalMCQ,
-        feedback: earnedXP >= baseXP * 0.8 ? 'Excellent work! You demonstrated strong understanding.' : 'Good effort! Review the hints and try again to improve your score.',
+        feedback: payload.status === 'awaiting_review'
+          ? 'Your objective responses were recorded. Open-ended responses are awaiting review because a reliable rubric was not available.'
+          : 'Your assessment was submitted and scored by Elora.',
       });
+      setAssignmentDrafts(prev => {
+        const next = { ...prev };
+        delete next[activeAssignment.id];
+        return next;
+      });
+    } catch (error: any) {
+      console.error('[LibraryPage] Assessment submission failed:', error);
+      showToast(error?.message || 'Unable to submit assessment. Your draft is preserved; please retry.');
+    } finally {
       setIsGrading(false);
-    }, 2500);
+    }
   };
 
   const handleAssignToClassClick = () => {
@@ -770,9 +766,9 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                         </div>
                         <Sparkles className="absolute -top-2 -right-2 w-8 h-8 text-[#68507B] animate-pulse" />
                       </div>
-                      <h3 className="text-2xl font-bold text-slate-800 mb-3">Elora AI is grading your work...</h3>
+                      <h3 className="text-2xl font-bold text-slate-800 mb-3">Submitting your work securely...</h3>
                       <p className="text-slate-500 max-w-sm mx-auto text-sm leading-relaxed">
-                        Analyzing your MCQ responses and evaluating open-ended answers against the rubric criteria.
+                        Your answers are being sent to Elora for authoritative scoring. Do not close this window.
                       </p>
                     </div>
                   ) : gradingResult ? (
@@ -952,7 +948,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                               onClick={handleSubmitAssignment} 
                               className={cn("flex items-center gap-2 px-6 py-2.5 text-white text-sm font-semibold rounded-full shadow-lg transition-transform hover:-translate-y-0.5", accent.submitBtn)}
                             >
-                              <Sparkles className="w-4 h-4"/> Submit for {activeAssignment.xp} XP
+                              <Sparkles className="w-4 h-4"/> Submit assessment
                             </button>
                           )}
                         </div>

@@ -202,7 +202,7 @@ router.post('/submit', requireAuth, requireRole('student'), async (req: any, res
             if (!attempt) {
                 return { status: 404, body: { error: 'Practice attempt not found' } };
             }
-            if (attempt.status === 'submitted') {
+            if (attempt.status === 'submitted' || attempt.status === 'needs_review') {
                 const awaitingReview = attempt.percentage === null || attempt.percentage === undefined;
                 return {
                     status: 200,
@@ -266,12 +266,12 @@ router.post('/submit', requireAuth, requireRole('student'), async (req: any, res
             );
             await db.run(
                 `UPDATE practice_attempts
-                 SET status = 'submitted', score = ?, total_questions = ?, percentage = ?,
+                 SET status = 'submitted', answers = ?, score = ?, total_questions = ?, percentage = ?,
                      submission_id = ?, objective_correct = ?, objective_total = ?, earned_xp = ?,
                      submitted_at = CURRENT_TIMESTAMP
                  WHERE id = ? AND student_id = ? AND status = 'open'`,
-                correct, totalQuestions, percentage, submissionId, correct, totalQuestions, earnedXP,
-                attemptId.trim(), studentId,
+                JSON.stringify(answers), correct, totalQuestions, percentage, submissionId,
+                correct, totalQuestions, earnedXP, attemptId.trim(), studentId,
             );
             await db.run(
                 `UPDATE users SET total_xp = COALESCE(total_xp, 0) + ?

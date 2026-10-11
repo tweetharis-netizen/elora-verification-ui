@@ -150,7 +150,7 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
 
         if (!isDemoContext(req)) {
             const existingSubmission = await sqliteDb.prepare(`
-                SELECT id FROM submissions WHERE assignment_id = ? AND student_id = ? AND status IN ('completed', 'graded')
+                SELECT id FROM submissions WHERE assignment_id = ? AND student_id = ? AND status IN ('submitted', 'completed', 'graded')
             `).get(assignmentId, studentId);
             
             if (existingSubmission) {

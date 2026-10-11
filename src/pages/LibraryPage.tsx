@@ -51,7 +51,7 @@ const ROLE_ACCENT: Record<string, {
 };
 
 export default function LibraryPage({ role: propRole, embeddedInShell }: LibraryPageProps) {
-  const { role: authRole } = useAuth();
+  const { role: authRole, currentUser } = useAuth();
   // Authoritative authenticated role takes precedence over propRole / URL
   const role = authRole ?? propRole ?? 'student';
 
@@ -130,8 +130,11 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
     if (!activeAssignment || isGrading || gradingResult) return;
     setIsGrading(true);
     try {
-      const submissionId = activeSubmissionIdRef.current || globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const storageKey = `elora_library_submission:${currentUser?.id || 'unknown'}:${activeAssignment.id}`;
+      const storedSubmissionId = sessionStorage.getItem(storageKey);
+      const submissionId = activeSubmissionIdRef.current || storedSubmissionId || globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       activeSubmissionIdRef.current = submissionId;
+      sessionStorage.setItem(storageKey, submissionId);
       const response = await fetch(`${API_BASE}/assignments/catalog/${encodeURIComponent(activeAssignment.id)}/submit`, {
         method: 'POST',
         headers: getAuthHeaders(),
@@ -157,6 +160,8 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
           ? 'Your answers were saved. Some responses need a reliable grading result or review, so Elora has not issued a final assessment score or mastery update.'
           : 'Your assessment was submitted and scored against the canonical questions on Elora’s server.',
       });
+      sessionStorage.removeItem(storageKey);
+      activeSubmissionIdRef.current = null;
       setAssignmentDrafts(prev => {
         const next = { ...prev };
         delete next[activeAssignment.id];

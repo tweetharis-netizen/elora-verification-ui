@@ -1638,6 +1638,7 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
     const result: any = {
       questionId: String(question.id ?? index),
       questionIndex: index,
+      type: String(question.type || ((Array.isArray(question.options) || Array.isArray(question.choices)) ? "multiple_choice" : "open_ended")),
       questionText,
       studentAnswer: String(studentAnswer ?? ""),
       topicTag,
@@ -1647,6 +1648,10 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
       score: 0,
       outcome: "needs_review",
       needsReview: true,
+      confidenceScore: null,
+      gradingSource: "system",
+      misconceptionSignal: null,
+      missingElements: null,
       aiFeedback: "This response needs review because a reliable answer key or grading rubric was not available.",
       correctAnswer: question.correctAnswer || (
         Array.isArray(question.options) && Number.isInteger(question.correctOptionIndex)
@@ -1683,6 +1688,8 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
         const correct = selectedIndex >= 0 && selectedIndex === expectedIndex;
         result.isCorrect = correct;
         result.score = correct ? 100 : 0;
+        result.confidenceScore = 100;
+        result.gradingSource = "system";
         result.outcome = correct ? "correct" : "incorrect";
         result.needsReview = false;
         result.aiFeedback = correct ? "Correct answer." : "Review this concept and try a similar question.";
@@ -1720,6 +1727,10 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
               }
             );
             const confidence = Number(aiResult.confidence_score);
+            result.confidenceScore = Number.isFinite(confidence) ? confidence : null;
+            result.gradingSource = "ai";
+            result.misconceptionSignal = aiResult.misconception_signal || null;
+            result.missingElements = Array.isArray(aiResult.missing_elements) ? aiResult.missing_elements : null;
             const grade = aiResult.score === null || aiResult.score === undefined ? null : Number(aiResult.score);
             if (aiResult.needs_review === true || !Number.isFinite(confidence) || confidence < 70 || grade === null || !Number.isFinite(grade)) {
               result.outcome = "needs_review";
@@ -1837,17 +1848,48 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
       }
 
       const submissionStatus = awaitingReview ? "submitted" : "completed";
+      let persistedSubmissionId: string;
       const existingSub = await sqliteDb.prepare(
         "SELECT id FROM submissions WHERE assignment_id = ? AND student_id = ?"
       ).get(attempt.assignment_id, rawStudentId) as any;
       if (existingSub) {
+        persistedSubmissionId = String(existingSub.id);
         await sqliteDb.prepare(
           "UPDATE submissions SET status = ?, total_score = ?, submitted_at = CURRENT_TIMESTAMP WHERE id = ?"
         ).run(submissionStatus, scorePercent, existingSub.id);
+        await sqliteDb.prepare("DELETE FROM submission_answers WHERE submission_id = ?")
+          .run(persistedSubmissionId);
       } else {
+        persistedSubmissionId = randomUUID();
         await sqliteDb.prepare(
           "INSERT INTO submissions (id, assignment_id, student_id, total_score, status, submitted_at) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)"
-        ).run(randomUUID(), attempt.assignment_id, rawStudentId, scorePercent, submissionStatus);
+        ).run(persistedSubmissionId, attempt.assignment_id, rawStudentId, scorePercent, submissionStatus);
+      }
+
+      // Preserve the actual submitted work, including unresolved answers, so a
+      // teacher can review them even when the overall attempt has no final score.
+      for (const result of resultsList) {
+        await sqliteDb.prepare(`
+          INSERT INTO submission_answers
+            (id, submission_id, question_id, type, answer_text, is_correct, score,
+             ai_feedback, confidence_score, needs_review, grading_source,
+             misconception_signal, missing_elements, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        `).run(
+          randomUUID(),
+          persistedSubmissionId,
+          String(result.questionId),
+          String(result.type || "unknown"),
+          String(result.studentAnswer ?? ""),
+          result.isCorrect === null || result.isCorrect === undefined ? null : (result.isCorrect ? 1 : 0),
+          Number.isFinite(Number(result.score)) ? Number(result.score) : null,
+          String(result.aiFeedback || ""),
+          Number.isFinite(Number(result.confidenceScore)) ? Number(result.confidenceScore) : null,
+          result.needsReview === true ? 1 : 0,
+          String(result.gradingSource || "system"),
+          result.misconceptionSignal || null,
+          Array.isArray(result.missingElements) ? JSON.stringify(result.missingElements) : null,
+        );
       }
     });
 

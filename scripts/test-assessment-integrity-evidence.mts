@@ -117,6 +117,68 @@ try {
         }
     }
 
+    // An open-ended answer without a rubric must be persisted for teacher review
+    // and must not inherit the score/correctness claimed by the browser.
+    const reviewAssignmentId = `assessment-review-${randomUUID()}`;
+    const reviewAttemptId = `assessment-review-attempt-${randomUUID()}`;
+    const reviewAnswerText = 'I explained the underlying concept in my own words.';
+    await db.run(
+        `INSERT INTO assignments (id, teacher_id, title, due_date, status, questions, reward_xp)
+         VALUES (?, ?, ?, ?, 'published', ?, 100)`,
+        reviewAssignmentId,
+        'teacher_1',
+        'Assessment integrity teacher-review regression',
+        new Date(Date.now() + 86400000).toISOString(),
+        JSON.stringify([{
+            id: 'open-review-q1',
+            type: 'open_ended',
+            text: 'Explain the concept in your own words.',
+            options: [],
+        }]),
+    );
+    await db.run(
+        `INSERT INTO assignment_attempts (id, assignment_id, student_id, status, updated_at)
+         VALUES (?, ?, ?, 'in_progress', CURRENT_TIMESTAMP)`,
+        reviewAttemptId,
+        reviewAssignmentId,
+        testStudentId,
+    );
+    const reviewBeforeXp = await db.get('SELECT total_xp FROM users WHERE id = ?', testStudentId) as any;
+    const pendingReview = await request(base, `/api/assignments/attempt/${reviewAttemptId}/submit`, {
+        method: 'POST',
+        body: JSON.stringify({
+            score: 100,
+            results: [{
+                questionId: 'open-review-q1',
+                studentAnswer: reviewAnswerText,
+                isCorrect: true,
+                score: 100,
+            }],
+        }),
+    });
+    check(pendingReview.status === 200 && pendingReview.body.awaitingReview === true && pendingReview.body.scorePercent === null,
+        'Open-ended work without a rubric stays unscored despite client-claimed correctness');
+    const savedReviewSubmission = await db.get(
+        'SELECT id, status, total_score FROM submissions WHERE assignment_id = ? AND student_id = ?',
+        reviewAssignmentId,
+        testStudentId,
+    ) as any;
+    const savedReviewAnswer = savedReviewSubmission
+        ? await db.get(
+            'SELECT answer_text, is_correct, needs_review, score FROM submission_answers WHERE submission_id = ? AND question_id = ?',
+            savedReviewSubmission.id,
+            'open-review-q1',
+        ) as any
+        : null;
+    check(Boolean(savedReviewAnswer) &&
+        savedReviewAnswer.answer_text === reviewAnswerText &&
+        (savedReviewAnswer.is_correct === null || savedReviewAnswer.is_correct === undefined) &&
+        Number(savedReviewAnswer.needs_review) === 1,
+        'Pending-review responses are persisted with their answer text and review state for teachers');
+    const reviewAfterXp = await db.get('SELECT total_xp FROM users WHERE id = ?', testStudentId) as any;
+    check(Number(reviewAfterXp?.total_xp || 0) === Number(reviewBeforeXp?.total_xp || 0),
+        'Unscored open-ended work does not award XP');
+
     const generated = await request(base, '/api/practice/generate', {
         method: 'POST',
         body: JSON.stringify({ concept: practiceTopic, conceptId: practiceTopic }),
@@ -165,6 +227,23 @@ try {
     check(invalid.status === 404, 'Missing attempts are rejected');
 } finally {
     server.close();
+    // Remove the dedicated teacher-review fixture and its submission rows.
+    try {
+        const reviewSubmission = await db.get(
+            'SELECT id FROM submissions WHERE assignment_id = ? AND student_id = ?',
+            reviewAssignmentId,
+            testStudentId,
+        ) as any;
+        if (reviewSubmission?.id) {
+            await db.run('DELETE FROM submission_answers WHERE submission_id = ?', reviewSubmission.id);
+            await db.run('DELETE FROM submissions WHERE id = ?', reviewSubmission.id);
+        }
+        await db.run('DELETE FROM assignment_attempts WHERE id = ?', reviewAttemptId);
+        await db.run('DELETE FROM assignments WHERE id = ?', reviewAssignmentId);
+    } catch (cleanupError) {
+        console.warn('Targeted teacher-review cleanup warning:', cleanupError);
+    }
+
     // Only remove rows created by this run. Never wipe all attempts from a shared demo account.
     for (const attemptId of [...practiceAttemptIds, ...libraryAttemptIds]) {
         try {

@@ -11,19 +11,27 @@ import { recordLearnerEvidence } from '../services/learningProfileService.js';
 const router = Router();
 
 const STUDENT_QUESTION_KEYS = new Set([
-    'correctAnswer',
-    'correctOptionIndex',
-    'correctIndex',
-    'modelAnswer',
-    'answerKey',
+    'correctanswer',
+    'correctoptionindex',
+    'correctindex',
+    'correct_answer',
+    'correct_option_index',
+    'correct_index',
+    'modelanswer',
+    'model_answer',
+    'answerkey',
+    'answer_key',
     'rubric',
-    'rubricCriteria',
+    'rubriccriteria',
+    'rubric_criteria',
+    'gradingrubric',
+    'grading_rubric',
 ]);
 
 function toStudentQuestion(question: any): Record<string, unknown> {
     if (!question || typeof question !== 'object') return {};
     return Object.fromEntries(
-        Object.entries(question).filter(([key]) => !STUDENT_QUESTION_KEYS.has(key)),
+        Object.entries(question).filter(([key]) => !STUDENT_QUESTION_KEYS.has(key.toLowerCase())),
     );
 }
 
@@ -97,7 +105,7 @@ router.get('/', requireAuth, async (req: AuthRequest, res) => {
 
                 return {
                     ...row,
-                    questions: parsedQuestions,
+                    questions: (req.user as any)?.isDemo === true ? parsedQuestions : parsedQuestions.map(toStudentQuestion),
                     rubric: parsedRubric,
                     revision: Number(row.revision ?? 1),
                     updatedAt: row.updated_at || row.created_at || new Date().toISOString(),
@@ -465,7 +473,7 @@ router.get('/:id', requireAuth, async (req: AuthRequest, res) => {
         const result = {
             ...assignment,
             className: assignment.class_name || 'General Class',
-            questions: parsedQuestions,
+            questions: (authenticatedUserRole === 'teacher' || (req.user as any)?.isDemo === true) ? parsedQuestions : parsedQuestions.map(toStudentQuestion),
             revision: Number(assignment.revision ?? 1),
             updatedAt: assignment.updated_at || assignment.created_at || new Date().toISOString(),
         };

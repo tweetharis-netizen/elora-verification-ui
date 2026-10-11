@@ -25,7 +25,7 @@ function toStudentQuestion(question: any): Record<string, unknown> {
         return Object.fromEntries(
             Object.entries(value)
                 .filter(([key]) => {
-                    const normalized = key.toLowerCase().replace(/[_\\-\\s]/g, '');
+                    const normalized = key.toLowerCase().replace(/[_\s-]/g, '');
                     return !STUDENT_QUESTION_KEYS.has(normalized) && !normalized.includes('rubric');
                 })
                 .map(([key, nested]) => [key, strip(nested)]),

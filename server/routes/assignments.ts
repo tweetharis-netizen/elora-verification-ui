@@ -13,7 +13,7 @@ const router = Router();
 
 const STUDENT_QUESTION_KEYS = new Set([
     'correctanswer', 'correctoptionindex', 'correctindex', 'correctchoice',
-    'answer', 'answerkey', 'expectedanswer', 'expectedoptionindex',
+    'answer', 'answerkey', 'expectedanswer', 'expectedoptionindex', 'iscorrect', 'correctness',
     'modelanswer', 'modelsolution', 'solution', 'rubric', 'rubriccriteria',
     'gradingrubric', 'gradingkey',
 ]);
@@ -102,10 +102,12 @@ router.get('/', requireAuth, async (req: AuthRequest, res) => {
                     // preserve string
                 }
 
+                // The student response omits assignment-wide rubrics and all grading keys.
+                // Demo scenarios remain explicit and are not used for real accounts.
+                const safeRow = (req.user as any)?.isDemo === true ? row : toStudentQuestion(row);
                 return {
-                    ...row,
+                    ...safeRow,
                     questions: (req.user as any)?.isDemo === true ? parsedQuestions : parsedQuestions.map(toStudentQuestion),
-                    rubric: parsedRubric,
                     revision: Number(row.revision ?? 1),
                     updatedAt: row.updated_at || row.created_at || new Date().toISOString(),
                 };
@@ -612,7 +614,9 @@ router.get('/:id', requireAuth, async (req: AuthRequest, res) => {
             updatedAt: assignment.updated_at || assignment.created_at || new Date().toISOString(),
         };
 
-        res.status(200).json({ success: true, ...result, data: result });
+        const isTrustedTeacherOrDemo = authenticatedUserRole === 'teacher' || (req.user as any)?.isDemo === true;
+        const publicResult = isTrustedTeacherOrDemo ? result : toStudentQuestion(result);
+        res.status(200).json({ success: true, ...publicResult, data: publicResult });
     } catch (error: any) {
         console.error('[DB] Error fetching assignment by ID:', error);
         res.status(500).json({ success: false, error: 'Internal server error fetching assignment' });

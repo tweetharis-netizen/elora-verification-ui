@@ -258,13 +258,7 @@ router.post('/submit', requireAuth, requireRole('student'), async (req: any, res
             const submissionId = crypto.randomUUID();
             const earnedXP = correct > 0 ? correct * 10 : 0;
 
-            await db.run(
-                `INSERT INTO assessment_submissions
-                    (id, student_id, class_id, topic, score, total_questions, created_at)
-                 VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
-                submissionId, studentId, attempt.class_id, attempt.topic, correct, totalQuestions,
-            );
-            await db.run(
+            const updateResult = await db.run(
                 `UPDATE practice_attempts
                  SET status = 'submitted', answers = ?, score = ?, total_questions = ?, percentage = ?,
                      submission_id = ?, objective_correct = ?, objective_total = ?, earned_xp = ?,
@@ -272,6 +266,35 @@ router.post('/submit', requireAuth, requireRole('student'), async (req: any, res
                  WHERE id = ? AND student_id = ? AND status = 'open'`,
                 JSON.stringify(answers), correct, totalQuestions, percentage, submissionId,
                 correct, totalQuestions, earnedXP, attemptId.trim(), studentId,
+            );
+            const savedAttempt = await db.get(
+                `SELECT * FROM practice_attempts WHERE id = ? AND student_id = ?`,
+                attemptId.trim(), studentId,
+            ) as any;
+            if (!savedAttempt || savedAttempt.submission_id !== submissionId) {
+                return {
+                    status: 200,
+                    body: {
+                        submissionId: savedAttempt?.submission_id,
+                        score: savedAttempt?.score,
+                        correctCount: Number(savedAttempt?.objective_correct ?? savedAttempt?.score ?? 0),
+                        objectiveTotal: Number(savedAttempt?.objective_total ?? savedAttempt?.total_questions ?? 0),
+                        totalQuestions: savedAttempt?.total_questions,
+                        percentage: savedAttempt?.percentage ?? null,
+                        earnedXP: Number(savedAttempt?.earned_xp || 0),
+                        awaitingReview: savedAttempt?.percentage === null || savedAttempt?.percentage === undefined,
+                        status: savedAttempt?.percentage === null || savedAttempt?.percentage === undefined ? 'awaiting_review' : 'submitted',
+                        topic: savedAttempt?.topic || attempt.topic,
+                        idempotent: true,
+                    },
+                };
+            }
+
+            await db.run(
+                `INSERT INTO assessment_submissions
+                    (id, student_id, class_id, topic, score, total_questions, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+                submissionId, studentId, attempt.class_id, attempt.topic, correct, totalQuestions,
             );
             await db.run(
                 `UPDATE users SET total_xp = COALESCE(total_xp, 0) + ?

@@ -46,7 +46,7 @@ export const getStudentGameSessions = async (req: AuthRequest, res: Response): P
         const rows = await sqliteDb.prepare(`
             SELECT id, student_id, pack_id, class_id, score, results, played_at
             FROM game_sessions
-            WHERE student_id = ? AND assignment_id IS NOT NULL
+            WHERE student_id = ? AND assignment_id IS NOT NULL AND score_verified = TRUE
             ORDER BY played_at DESC
             LIMIT 50
         `).all(studentId) as any[];

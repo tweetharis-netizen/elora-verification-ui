@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { API_BASE } from '../config/api';
+import { getAuthHeaders } from '../services/dataService';
 
 export default function TeacherSubmissionDetail() {
     const { assignmentId = 'test-assignment' } = useParams<{ assignmentId: string }>();
@@ -9,7 +10,7 @@ export default function TeacherSubmissionDetail() {
     useEffect(() => {
         const fetchHistory = async () => {
             try {
-                const res = await fetch(`${API_BASE}/submissions/assignment/${assignmentId}`);
+                const res = await fetch(`${API_BASE}/submissions/assignment/${assignmentId}`, { headers: getAuthHeaders() });
                 if (res.ok) {
                     const data = await res.json();
                     setHistory(data);

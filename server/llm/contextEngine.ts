@@ -16,7 +16,7 @@ export const getClassContextForAi = async (classId: string): Promise<string> => 
         const flaggedInsights = await sqliteDb.prepare(`
             SELECT student_id, score, played_at
             FROM game_sessions
-            WHERE class_id = ? AND score < 70 AND played_at >= CURRENT_TIMESTAMP - INTERVAL '14 days'
+            WHERE class_id = ? AND score_verified = TRUE AND score < 70 AND played_at >= CURRENT_TIMESTAMP - INTERVAL '14 days'
             ORDER BY played_at DESC LIMIT 3
         `).all(classId) as any[];
 

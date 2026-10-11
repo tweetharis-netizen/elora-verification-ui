@@ -14,7 +14,7 @@ const router = Router();
 const STUDENT_QUESTION_KEYS = new Set([
     'correctanswer', 'correctoptionindex', 'correctindex', 'correctchoice',
     'answer', 'answerkey', 'expectedanswer', 'expectedoptionindex', 'iscorrect', 'correctness',
-    'modelanswer', 'modelsolution', 'solution', 'rubric', 'rubriccriteria',
+    'modelanswer', 'modelsolution', 'solution', 'explanation', 'reasoning', 'correctexplanation', 'answerexplanation', 'solutionsteps', 'workedsolution', 'rubric', 'rubriccriteria',
     'gradingrubric', 'gradingkey',
 ]);
 

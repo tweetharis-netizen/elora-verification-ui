@@ -432,16 +432,16 @@ router.post('/catalog/:id/submit', requireAuth, requireRole('student'), async (r
             .reduce((sum, result) => sum + result.points / 100, 0));
         await executeTransaction(async () => {
             await db.run(
-                \`INSERT INTO assessment_submissions (id, student_id, topic, score, total_questions)
-                 VALUES (?, ?, ?, ?, ?)\`,
+                `INSERT INTO assessment_submissions (id, student_id, topic, score, total_questions)
+                 VALUES (?, ?, ?, ?, ?)`,
                 submissionId, req.user!.id, catalogItem.title, scoreForStorage, questions.length,
             );
             await db.run(
-                \`UPDATE practice_attempts
+                `UPDATE practice_attempts
                  SET status = 'submitted', score = ?, total_questions = ?, percentage = ?,
                      submission_id = ?, objective_correct = ?, objective_total = ?, earned_xp = ?,
                      submitted_at = CURRENT_TIMESTAMP
-                 WHERE id = ? AND student_id = ? AND status = 'open'\`,
+                 WHERE id = ? AND student_id = ? AND status = 'open'`,
                 scoreForStorage, questions.length, percentage, submissionId,
                 objectiveCorrect, objectiveResults.length, earnedXP,
                 attemptId, req.user!.id,
@@ -466,7 +466,7 @@ router.post('/catalog/:id/submit', requireAuth, requireRole('student'), async (r
             }
             if (earnedXP > 0) {
                 await db.run(
-                    \`UPDATE users SET total_xp = COALESCE(total_xp, 0) + ? WHERE id = ?\`,
+                    `UPDATE users SET total_xp = COALESCE(total_xp, 0) + ? WHERE id = ?`,
                     earnedXP,
                     req.user!.id,
                 );

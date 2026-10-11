@@ -1,13 +1,31 @@
 import { Router } from 'express';
 import { randomUUID } from 'crypto';
-import { db, withTransaction } from '../database.js';
+import { db, withTransaction, executeTransaction } from '../database.js';
 import { db as memoryDb } from '../db.js';
 import { isValidUuid } from '../middleware/context.js';
 import { requireAuth, requireRole, type AuthRequest } from '../middleware/auth.js';
 import { getTeacherDashboardAnalytics, submitAssignment, submitAssignmentAttempt } from '../controllers/assignments.js';
 import { canTeacherManageAssignment, isTeacherInClass } from '../services/classroomAuth.js';
+import { recordLearnerEvidence } from '../services/learningProfileService.js';
 
 const router = Router();
+
+const STUDENT_QUESTION_KEYS = new Set([
+    'correctAnswer',
+    'correctOptionIndex',
+    'correctIndex',
+    'modelAnswer',
+    'answerKey',
+    'rubric',
+    'rubricCriteria',
+]);
+
+function toStudentQuestion(question: any): Record<string, unknown> {
+    if (!question || typeof question !== 'object') return {};
+    return Object.fromEntries(
+        Object.entries(question).filter(([key]) => !STUDENT_QUESTION_KEYS.has(key)),
+    );
+}
 
 // student submits a quiz-based assignment attempt
 router.post('/attempt/:attemptId/submit', requireAuth, requireRole('student'), submitAssignmentAttempt);
@@ -224,6 +242,118 @@ router.get('/:id/results', requireAuth, async (req: AuthRequest, res) => {
 // ─── GET /catalog — Authoritative Library Catalog ────────────────────────────
 // Accessible to any authenticated user (teacher, student, parent).
 // Serves canonical curated assignments, templates, and video resources.
+// Student library submissions always resolve the template on the server. The
+// browser sends only answers, never a question set or grading key.
+router.post('/catalog/:id/submit', requireAuth, requireRole('student'), async (req: AuthRequest, res) => {
+    try {
+        const catalogItem = LIBRARY_CATALOG[req.params.id];
+        const answers = req.body?.answers;
+        const clientSubmissionId = req.body?.submissionId;
+        if (!catalogItem || !Array.isArray(answers) || typeof clientSubmissionId !== 'string' || !clientSubmissionId.trim()) {
+            return res.status(400).json({ error: 'A valid template, submissionId and answers array are required' });
+        }
+        if (answers.some((answer: any) => !answer || typeof answer.questionId !== 'string')) {
+            return res.status(400).json({ error: 'Each answer must identify a question' });
+        }
+
+        const attemptId = `library-${req.user!.id}-${req.params.id}-${clientSubmissionId.trim()}`;
+        const existing = await db.get(
+            `SELECT * FROM practice_attempts WHERE id = ? AND student_id = ?`,
+            attemptId, req.user!.id,
+        ) as any;
+        if (existing?.status === 'submitted') {
+            return res.json({
+                submissionId: existing.submission_id,
+                score: existing.score,
+                totalQuestions: existing.total_questions,
+                percentage: existing.percentage,
+                status: 'submitted',
+                idempotent: true,
+            });
+        }
+
+        const questions = catalogItem.questions;
+        const answerMap = new Map(answers.map((answer: any) => [answer.questionId, answer.value]));
+        const unknownQuestion = answers.some((answer: any) => !questions.some(question => question.id === answer.questionId));
+        if (unknownQuestion || answers.length > questions.length) {
+            return res.status(400).json({ error: 'Unknown or duplicate question submitted' });
+        }
+
+        for (const question of questions) {
+            const value = answerMap.get(question.id);
+            if (value === undefined || value === null || value === '') continue;
+            if ((question.type === 'mcq' || question.type === 'interactive') &&
+                typeof value !== 'string' && (!Number.isInteger(value) || Number(value) < 0 || Number(value) >= question.options.length)) {
+                return res.status(400).json({ error: 'Invalid option value' });
+            }
+        }
+
+        await db.run(
+            `INSERT INTO practice_attempts (id, student_id, topic, questions, status)
+             VALUES (?, ?, ?, ?, 'open') ON CONFLICT (id, student_id) DO NOTHING`,
+            attemptId, req.user!.id, catalogItem.title, JSON.stringify(questions),
+        );
+        const submissionId = randomUUID();
+        let score = 0;
+        const scoredQuestions = questions.filter(question => question.type === 'mcq' || question.type === 'interactive');
+        const results = questions.map(question => {
+            const value = answerMap.get(question.id);
+            if (question.type === 'mcq' || question.type === 'interactive') {
+                const expected = question.correctOptionIndex ?? question.options.indexOf(question.correctAnswer);
+                const correct = value === expected || value === question.options[expected];
+                if (correct) score += 100;
+                return { question, value, outcome: correct ? 'correct' as const : 'incorrect' as const, points: correct ? 100 : 0 };
+            }
+            return { question, value, outcome: 'needs_review' as const, points: 0 };
+        });
+        const percentage = scoredQuestions.length > 0 ? Math.round(score / (scoredQuestions.length * 100) * 100) : 0;
+        await executeTransaction(async () => {
+            await db.run(
+                `INSERT INTO assessment_submissions (id, student_id, topic, score, total_questions)
+                 VALUES (?, ?, ?, ?, ?)`,
+                submissionId, req.user!.id, catalogItem.title, Math.round(score / 100), questions.length,
+            );
+            await db.run(
+                `UPDATE practice_attempts
+                 SET status = 'submitted', score = ?, total_questions = ?, percentage = ?, submission_id = ?, submitted_at = CURRENT_TIMESTAMP
+                 WHERE id = ? AND student_id = ? AND status = 'open'`,
+                Math.round(score / 100), questions.length, percentage, submissionId, attemptId, req.user!.id,
+            );
+            if (score > 0) {
+                await db.run(`UPDATE users SET total_xp = COALESCE(total_xp, 0) + ? WHERE id = ?`, Math.round(score / 100) * 10, req.user!.id);
+            }
+            for (const result of results) {
+                await recordLearnerEvidence({
+                    studentId: req.user!.id,
+                    assignmentId: req.params.id,
+                    questionId: result.question.id,
+                    attemptId,
+                    conceptId: result.question.conceptId || catalogItem.subject || catalogItem.title,
+                    outcome: result.outcome,
+                    awardedPoints: result.points,
+                    maxPoints: 100,
+                    sourceType: 'library',
+                    gradingSource: 'system',
+                    confidenceClass: result.outcome === 'needs_review' ? 'low' : 'high',
+                    feedback: result.outcome === 'needs_review'
+                        ? 'This response is awaiting teacher review because no reliable rubric was provided.'
+                        : null,
+                });
+            }
+        });
+        return res.status(201).json({
+            submissionId,
+            score: Math.round(score / 100),
+            totalQuestions: questions.length,
+            percentage,
+            status: results.some(result => result.outcome === 'needs_review') ? 'awaiting_review' : 'submitted',
+        });
+    } catch (error) {
+        console.error('[POST /api/assignments/catalog/:id/submit] Error:', error);
+        return res.status(500).json({ error: 'Unable to submit library assessment' });
+    }
+});
+
 router.get('/catalog', requireAuth, async (req: AuthRequest, res) => {
     try {
         const catalogItems = Object.entries(LIBRARY_CATALOG).map(([id, item]) => ({
@@ -239,7 +369,9 @@ router.get('/catalog', requireAuth, async (req: AuthRequest, res) => {
             yt_id: '',
             difficulty: item.difficulty || 'Foundational',
             xp: item.reward_xp || 100,
-            questions: item.questions || [],
+            questions: req.user?.role === 'teacher'
+                ? item.questions || []
+                : (item.questions || []).map(toStudentQuestion),
         }));
 
         const videoResources = [
@@ -257,6 +389,8 @@ router.get('/catalog', requireAuth, async (req: AuthRequest, res) => {
             success: true,
             data: [...catalogItems, ...videoResources]
         });
+
+
     } catch (err: any) {
         console.error('[GET /api/assignments/catalog] Error:', err);
         return res.status(500).json({ success: false, error: 'CATALOG_ERROR', message: 'Failed to load library catalog.' });
@@ -1416,4 +1550,3 @@ router.post('/:id/assign-to-class', requireAuth, requireRole('teacher'), async (
 });
 
 export default router;
-

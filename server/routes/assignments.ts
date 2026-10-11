@@ -449,7 +449,7 @@ router.post('/catalog/:id/submit', requireAuth, requireRole('student'), async (r
                      submission_id = ?, objective_correct = ?, objective_total = ?, earned_xp = ?,
                      submitted_at = CURRENT_TIMESTAMP
                  WHERE id = ? AND student_id = ? AND status = 'open'`,
-                awaitingReview ? 'needs_review' : 'submitted',
+                'submitted',
                 JSON.stringify(answers),
                 scoreForStorage, questions.length, percentage, submissionId,
                 objectiveCorrect, objectiveResults.length, earnedXP,

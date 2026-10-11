@@ -7,6 +7,7 @@ import { requireAuth, requireRole, type AuthRequest } from '../middleware/auth.j
 import { getTeacherDashboardAnalytics, submitAssignment, submitAssignmentAttempt } from '../controllers/assignments.js';
 import { canTeacherManageAssignment, isTeacherInClass } from '../services/classroomAuth.js';
 import { recordLearnerEvidence } from '../services/learningProfileService.js';
+import { evaluateSubmission, checkSemanticEquivalence } from '../services/aiGradingService.js';
 
 const router = Router();
 
@@ -307,19 +308,130 @@ router.post('/catalog/:id/submit', requireAuth, requireRole('student'), async (r
             attemptId, req.user!.id, catalogItem.title, JSON.stringify(questions),
         );
         const submissionId = randomUUID();
-        let score = 0;
-        const scoredQuestions = questions.filter(question => question.type === 'mcq' || question.type === 'interactive');
-        const results = questions.map(question => {
+        const isObjective = (question: any) =>
+            ['mcq', 'interactive', 'multiple_choice', 'multiple-choice'].includes(String(question.type || '').toLowerCase()) ||
+            (Array.isArray(question.options) && question.options.length > 0);
+
+        const results = await Promise.all(questions.map(async (question: any) => {
             const value = answerMap.get(question.id);
-            if (question.type === 'mcq' || question.type === 'interactive') {
-                const expected = question.correctOptionIndex ?? question.options.indexOf(question.correctAnswer);
-                const correct = value === expected || value === question.options[expected];
-                if (correct) score += 100;
-                return { question, value, outcome: correct ? 'correct' as const : 'incorrect' as const, points: correct ? 100 : 0 };
+            if (isObjective(question)) {
+                const options: string[] = Array.isArray(question.options) ? question.options.map(String) : [];
+                let expected = Number.isInteger(question.correctOptionIndex)
+                    ? Number(question.correctOptionIndex)
+                    : (Number.isInteger(question.correctIndex) ? Number(question.correctIndex) : -1);
+                if ((expected < 0 || expected >= options.length) && question.correctAnswer !== undefined) {
+                    expected = options.findIndex(option => option === String(question.correctAnswer));
+                }
+                if (expected < 0 || expected >= options.length) {
+                    return {
+                        question, value, kind: 'objective' as const, outcome: 'needs_review' as const,
+                        points: 0, confidenceClass: 'low' as const, gradingSource: 'system' as const,
+                        feedback: 'This question is awaiting review because a valid answer key is not configured.',
+                    };
+                }
+                const hasAnswer = value !== undefined && value !== null && String(value).trim() !== '';
+                const correct = hasAnswer && (value === expected || value === options[expected]);
+                return {
+                    question, value, kind: 'objective' as const,
+                    outcome: correct ? 'correct' as const : 'incorrect' as const,
+                    points: correct ? 100 : 0,
+                    confidenceClass: 'high' as const, gradingSource: 'system' as const,
+                    feedback: hasAnswer ? (correct ? 'Correct answer.' : 'Review this concept and try a similar question.')
+                        : 'No answer was submitted for this question.',
+                };
             }
-            return { question, value, outcome: 'needs_review' as const, points: 0 };
-        });
-        const percentage = scoredQuestions.length > 0 ? Math.round(score / (scoredQuestions.length * 100) * 100) : 0;
+
+            const answerText = String(value ?? '').trim();
+            if (!answerText) {
+                return {
+                    question, value, kind: 'open_ended' as const, outcome: 'incorrect' as const,
+                    points: 0, confidenceClass: 'high' as const, gradingSource: 'system' as const,
+                    feedback: 'No response was submitted for this question.',
+                };
+            }
+
+            const rubric = String(question.rubric || question.rubricCriteria || '').trim();
+            const hasRubric = rubric.length >= 20 &&
+                !/^no rubric provided\.?$/i.test(rubric) &&
+                !['n/a', 'none', 'no rubric', 'not provided'].includes(rubric.toLowerCase());
+            if (!hasRubric) {
+                return {
+                    question, value, kind: 'open_ended' as const, outcome: 'needs_review' as const,
+                    points: 0, confidenceClass: 'low' as const, gradingSource: 'ai' as const,
+                    feedback: 'This response is awaiting review because a usable grading rubric was not provided.',
+                };
+            }
+
+            const expectedAnswer = question.modelAnswer || question.correctAnswer;
+            const hasProvider = Boolean(process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY);
+            if (!hasProvider) {
+                const semantic = expectedAnswer ? checkSemanticEquivalence(answerText, String(expectedAnswer)) : null;
+                if (semantic?.isEquivalent && semantic.confidence >= 90) {
+                    return {
+                        question, value, kind: 'open_ended' as const, outcome: 'correct' as const,
+                        points: 100, confidenceClass: 'high' as const, gradingSource: 'system' as const,
+                        feedback: 'Your response matches the expected answer.',
+                    };
+                }
+                return {
+                    question, value, kind: 'open_ended' as const, outcome: 'needs_review' as const,
+                    points: 0, confidenceClass: 'low' as const, gradingSource: 'ai' as const,
+                    feedback: 'A grading provider is unavailable, so Elora has not assigned a numeric score.',
+                };
+            }
+
+            try {
+                const graded = await evaluateSubmission(rubric, answerText, false, {
+                    id: String(question.id),
+                    text: question.text || question.prompt || question.questionText,
+                    rubric,
+                    modelAnswer: expectedAnswer,
+                    correctAnswer: question.correctAnswer,
+                    maxPoints: 100,
+                    conceptId: question.conceptId || catalogItem.subject || catalogItem.title,
+                    topicTag: catalogItem.subject || catalogItem.title,
+                });
+                const confidence = Number(graded.confidence_score);
+                const grade = graded.score === null || graded.score === undefined ? null : Number(graded.score);
+                if (graded.needs_review === true || !Number.isFinite(confidence) || confidence < 70 || grade === null || !Number.isFinite(grade)) {
+                    return {
+                        question, value, kind: 'open_ended' as const, outcome: 'needs_review' as const,
+                        points: 0, confidenceClass: 'low' as const, gradingSource: 'ai' as const,
+                        feedback: graded.ai_feedback || 'Elora could not grade this response confidently. It is awaiting review.',
+                    };
+                }
+                const points = Math.max(0, Math.min(100, grade));
+                const outcome = ['correct', 'partial', 'incorrect'].includes(String(graded.outcome))
+                    ? String(graded.outcome) as 'correct' | 'partial' | 'incorrect'
+                    : (points >= 80 ? 'correct' as const : points > 0 ? 'partial' as const : 'incorrect' as const);
+                return {
+                    question, value, kind: 'open_ended' as const, outcome, points,
+                    confidenceClass: confidence >= 85 ? 'high' as const : 'medium' as const,
+                    gradingSource: 'ai' as const,
+                    feedback: String(graded.ai_feedback || 'Your answer was assessed against the rubric.'),
+                };
+            } catch (gradingError) {
+                console.error('[Library assessment] Open-ended grading requires review:', gradingError);
+                return {
+                    question, value, kind: 'open_ended' as const, outcome: 'needs_review' as const,
+                    points: 0, confidenceClass: 'low' as const, gradingSource: 'ai' as const,
+                    feedback: 'Automated grading was unavailable. This response is awaiting review.',
+                };
+            }
+        }));
+
+        const objectiveResults = results.filter(result => result.kind === 'objective');
+        const objectiveCorrect = objectiveResults.filter(result => result.outcome === 'correct').length;
+        const awaitingReview = results.some(result => result.outcome === 'needs_review');
+        const totalPoints = results.reduce((sum, result) => sum + result.points, 0);
+        const percentage = awaitingReview || questions.length === 0
+            ? null
+            : Math.round(totalPoints / (questions.length * 100) * 100);
+        const baseXP = Number(catalogItem.reward_xp || 100);
+        const earnedXP = percentage === null ? 0 : Math.round(baseXP * percentage / 100);
+        const scoreForStorage = Math.round(objectiveCorrect + results
+            .filter(result => result.kind === 'open_ended' && result.outcome !== 'needs_review')
+            .reduce((sum, result) => sum + result.points / 100, 0));
         await executeTransaction(async () => {
             await db.run(
                 `INSERT INTO assessment_submissions (id, student_id, topic, score, total_questions)

@@ -18,27 +18,41 @@ router.get('/student-evidence', requireAuth, requireRole('student'), async (req:
         `).all(studentId) as any[];
         const evidence = await Promise.all(rows.map(async row => {
             const records = await sqliteDb.prepare(`
-                SELECT awarded_points, max_points
+                SELECT awarded_points, max_points, created_at
                 FROM learner_evidence_records
                 WHERE student_id = ? AND concept_id = ? AND outcome != 'needs_review'
                 ORDER BY created_at ASC
             `).all(studentId, row.concept_id) as any[];
-            const values = records
-                .map(record => Number(record.max_points) > 0
-                    ? (Number(record.awarded_points) / Number(record.max_points)) * 100
-                    : null)
-                .filter((value): value is number => Number.isFinite(value));
-            const hasBaseline = values.length >= 4;
-            const midpoint = Math.floor(values.length / 2);
+            const datedValues = records
+                .map(record => ({
+                    value: Number(record.max_points) > 0
+                        ? (Number(record.awarded_points) / Number(record.max_points)) * 100
+                        : null,
+                    timestamp: new Date(record.created_at).getTime(),
+                }))
+                .filter((record): record is { value: number; timestamp: number } =>
+                    Number.isFinite(record.value) && Number.isFinite(record.timestamp));
+            const values = datedValues.map(record => record.value);
+            const now = new Date();
+            const currentWeekStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+            currentWeekStart.setUTCDate(currentWeekStart.getUTCDate() - ((currentWeekStart.getUTCDay() + 6) % 7));
+            const previousWeekStart = new Date(currentWeekStart);
+            previousWeekStart.setUTCDate(previousWeekStart.getUTCDate() - 7);
+            const currentWeekValues = datedValues
+                .filter(record => record.timestamp >= currentWeekStart.getTime())
+                .map(record => record.value);
+            const previousWeekValues = datedValues
+                .filter(record => record.timestamp >= previousWeekStart.getTime() && record.timestamp < currentWeekStart.getTime())
+                .map(record => record.value);
             const average = (items: number[]) => items.length === 0
                 ? null
                 : Math.round(items.reduce((sum, value) => sum + value, 0) / items.length);
             return {
                 conceptId: row.concept_id,
                 subject: row.concept_name || row.concept_id,
-                currentWeek: average(hasBaseline ? values.slice(midpoint) : values),
-                previousWeek: hasBaseline ? average(values.slice(0, midpoint)) : null,
-                personalBest: hasBaseline ? Math.round(Math.max(...values)) : null,
+                currentWeek: average(currentWeekValues),
+                previousWeek: average(previousWeekValues),
+                personalBest: values.length >= 4 ? Math.round(Math.max(...values)) : null,
                 signalStatus: row.signal_status || 'INSUFFICIENT_EVIDENCE',
                 trend: row.trend || 'INSUFFICIENT_DATA',
                 confidence: row.confidence || 'low',

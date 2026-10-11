@@ -201,7 +201,7 @@ export const fetchTeacherClassContext = async (
             await Promise.all(activeStudents.map(async (row) => {
                 const sessions = await db.all(`
                     SELECT results FROM game_sessions 
-                    WHERE student_id = ? 
+                    WHERE student_id = ? AND score_verified = TRUE
                     ORDER BY played_at DESC 
                     LIMIT ?
                 `, row.student_id, RECENT_SESSIONS_WINDOW) as any[];

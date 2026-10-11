@@ -16,7 +16,7 @@ import { updateLearnerEvidence, recordLearnerEvidence, formatConceptName } from 
 const STUDENT_VISIBLE_QUESTION_KEYS = new Set([
   'correctanswer', 'correctoptionindex', 'correctindex', 'correctchoice',
   'answer', 'answerkey', 'expectedanswer', 'expectedoptionindex',
-  'modelanswer', 'modelsolution', 'solution', 'rubric', 'rubriccriteria',
+  'modelanswer', 'modelsolution', 'solution', 'explanation', 'reasoning', 'correctexplanation', 'answerexplanation', 'solutionsteps', 'workedsolution', 'iscorrect', 'correctness', 'rubric', 'rubriccriteria',
   'gradingrubric', 'gradingkey',
 ]);
 
@@ -26,7 +26,7 @@ function toStudentVisibleQuestion(question: any): any {
     if (!value || typeof value !== 'object') return value;
     return Object.fromEntries(Object.entries(value)
       .filter(([key]) => {
-        const normalized = key.toLowerCase().replace(/[_\\-\\s]/g, '');
+        const normalized = key.toLowerCase().replace(/[_\s-]/g, '');
         return !STUDENT_VISIBLE_QUESTION_KEYS.has(normalized) && !normalized.includes('rubric');
       })
       .map(([key, nested]) => [key, strip(nested)]));

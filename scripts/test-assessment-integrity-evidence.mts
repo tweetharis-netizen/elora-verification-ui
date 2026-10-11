@@ -37,6 +37,9 @@ const practiceTopic = `assessment-integrity-test-${randomUUID()}`;
 const practiceAttemptIds: string[] = [];
 const libraryAttemptIds: string[] = [];
 const assessmentSubmissionIds: string[] = [];
+const reviewAssignmentId = `assessment-review-${randomUUID()}`;
+const reviewAttemptId = `assessment-review-attempt-${randomUUID()}`;
+const reviewAnswerText = 'I explained the underlying concept in my own words.';
 const originalUser = await db.get('SELECT total_xp FROM users WHERE id = ?', testStudentId) as any;
 const app = express();
 app.use(express.json());
@@ -119,9 +122,6 @@ try {
 
     // An open-ended answer without a rubric must be persisted for teacher review
     // and must not inherit the score/correctness claimed by the browser.
-    const reviewAssignmentId = `assessment-review-${randomUUID()}`;
-    const reviewAttemptId = `assessment-review-attempt-${randomUUID()}`;
-    const reviewAnswerText = 'I explained the underlying concept in my own words.';
     await db.run(
         `INSERT INTO assignments (id, teacher_id, title, due_date, status, questions, reward_xp)
          VALUES (?, ?, ?, ?, 'published', ?, 100)`,

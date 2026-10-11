@@ -491,6 +491,12 @@ CREATE INDEX IF NOT EXISTS idx_practice_attempts_student
     '010_verified_game_sessions': `
 ALTER TABLE game_sessions
   ADD COLUMN score_verified BOOLEAN NOT NULL DEFAULT false;
+`,
+    '011_practice_attempt_metadata': `
+ALTER TABLE practice_attempts ADD COLUMN IF NOT EXISTS answers TEXT;
+ALTER TABLE practice_attempts ADD COLUMN IF NOT EXISTS objective_correct INTEGER;
+ALTER TABLE practice_attempts ADD COLUMN IF NOT EXISTS objective_total INTEGER;
+ALTER TABLE practice_attempts ADD COLUMN IF NOT EXISTS earned_xp INTEGER NOT NULL DEFAULT 0;
 `
 };
 
@@ -538,13 +544,6 @@ export function loadMigrationFiles(): MigrationFile[] {
     return Object.keys(EMBEDDED_MIGRATIONS).sort().map(id => ({
         id,
         name: `${id}.sql`,
-    '011_practice_attempt_metadata': `
-ALTER TABLE practice_attempts ADD COLUMN IF NOT EXISTS answers TEXT;
-ALTER TABLE practice_attempts ADD COLUMN IF NOT EXISTS objective_correct INTEGER;
-ALTER TABLE practice_attempts ADD COLUMN IF NOT EXISTS objective_total INTEGER;
-ALTER TABLE practice_attempts ADD COLUMN IF NOT EXISTS earned_xp INTEGER NOT NULL DEFAULT 0;
-`,
-    
         sql: EMBEDDED_MIGRATIONS[id],
     }));
 }

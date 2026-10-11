@@ -1726,9 +1726,15 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
           .run(xpToAward, rawStudentId);
       }
 
-      if (gameSessionId) {
-        await sqliteDb.prepare("UPDATE game_sessions SET results = ? WHERE id = ? AND student_id = ?")
-          .run(JSON.stringify(resultsList), gameSessionId, rawStudentId);
+      if (gameSessionId && awaitingReview) {
+        // Do not leave the client's provisional score in performance history while
+        // an open-ended response is unresolved. The assignment submission itself
+        // remains persisted with a null score and explicit needs-review outcomes.
+        await sqliteDb.prepare("DELETE FROM game_sessions WHERE id = ? AND student_id = ?")
+          .run(gameSessionId, rawStudentId);
+      } else if (gameSessionId && scorePercent !== null) {
+        await sqliteDb.prepare("UPDATE game_sessions SET score = ?, results = ? WHERE id = ? AND student_id = ?")
+          .run(scorePercent, JSON.stringify(resultsList), gameSessionId, rawStudentId);
       }
 
       const submissionStatus = awaitingReview ? "submitted" : "completed";

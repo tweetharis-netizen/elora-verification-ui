@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { db as mockDb } from '../db.js';
 import { AuthRequest } from '../middleware/auth.js';
+import { isDemoContext } from '../middleware/context.js';
 import { DEMO_USER_IDS, sqliteDb, db } from '../database.js';
 
 export const getStudentAssignments = (req: AuthRequest, res: Response) => {
@@ -39,50 +40,51 @@ export const getStudentGameSessions = (req: AuthRequest, res: Response) => {
 
 export const createStudentGameSession = async (req: AuthRequest, res: Response): Promise<any> => {
     const studentId = req.user!.id;
+    const isDemo = isDemoContext(req);
     const { packId, classId, score, totalQuestions, accuracy, startTime, endTime, status, results } = req.body;
 
     if (!packId || typeof score !== 'number' || typeof totalQuestions !== 'number' || typeof accuracy !== 'number') {
         return res.status(400).json({ error: 'Missing or invalid fields in request body' });
     }
 
+    const playedAt = new Date().toISOString();
     const newSession = {
         id: `gs_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
         studentId,
         packId,
-        classId,
-        score,
+        classId: isDemo ? classId : null,
+        // Real-user scores and answers are provisional client input, never evidence.
+        // The trusted assignment-submit handler will replace these fields after grading.
+        score: isDemo ? score : 0,
         totalQuestions,
-        accuracy,
-        playedAt: new Date().toISOString(),
-        startTime: startTime || new Date().toISOString(),
-        endTime: endTime || new Date().toISOString(),
-        status: status || 'completed',
-        results: results || []
+        accuracy: isDemo ? accuracy : 0,
+        playedAt,
+        startTime: startTime || playedAt,
+        endTime: endTime || playedAt,
+        status: isDemo ? (status || 'completed') : 'completed',
+        results: isDemo && Array.isArray(results) ? results : [],
     };
 
-    mockDb.gameSessions.push(newSession);
-
-    // Persist to SQLite for real users
-    if (!DEMO_USER_IDS.has(studentId)) {
+    if (isDemo) {
+        mockDb.gameSessions.push(newSession);
+    } else {
         try {
-            const topicTags = Array.from(new Set((results || []).map((r: any) => r.topicTag).filter(Boolean)));
-            const scorePercentage = totalQuestions > 0 ? Math.round((score / totalQuestions) * 100) : 0;
-            
             await sqliteDb.prepare(`
                 INSERT INTO game_sessions (id, student_id, pack_id, class_id, score, topic_tags, results, played_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             `).run(
-                            newSession.id,
-                            studentId,
-                            packId,
-                            classId || null,
-                            scorePercentage,
-                            JSON.stringify(topicTags),
-                            JSON.stringify(results || []),
-                            newSession.playedAt
-                        );
+                newSession.id,
+                studentId,
+                packId,
+                null,
+                0,
+                JSON.stringify([]),
+                JSON.stringify([]),
+                newSession.playedAt,
+            );
         } catch (error) {
-            console.error('Error persisting game session to SQLite:', error);
+            console.error('Error persisting provisional game session to SQLite:', error);
+            return res.status(500).json({ error: 'Unable to persist provisional session before grading' });
         }
     }
 

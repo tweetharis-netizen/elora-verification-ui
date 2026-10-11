@@ -304,6 +304,8 @@ router.post('/submit', requireAuth, requireRole('student'), async (req: any, res
             );
             for (const [index, question] of canonicalQuestions.entries()) {
                 const answer = answerFor(question, index);
+                // An omitted response is not evidence that the learner holds a misconception.
+                if (answer === null || answer === undefined) continue;
                 await recordLearnerEvidence({
                     studentId,
                     assignmentId: `practice:${attemptId.trim()}`,

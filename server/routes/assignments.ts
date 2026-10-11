@@ -93,15 +93,6 @@ router.get('/', requireAuth, async (req: AuthRequest, res) => {
                     console.error('Failed to parse questions for assignment', row.id, e);
                 }
 
-                let parsedRubric = row.rubric;
-                try {
-                    if (row.rubric && typeof row.rubric === 'string' && (row.rubric.startsWith('{') || row.rubric.startsWith('['))) {
-                        parsedRubric = JSON.parse(row.rubric);
-                    }
-                } catch {
-                    // preserve string
-                }
-
                 // The student response omits assignment-wide rubrics and all grading keys.
                 // Demo scenarios remain explicit and are not used for real accounts.
                 const safeRow = (req.user as any)?.isDemo === true ? row : toStudentQuestion(row);

@@ -36,11 +36,13 @@ export interface SubjectGrowth {
 export interface SelfReferentialMasteryCardProps {
     className?: string;
     data?: SubjectGrowth[];
+    status?: 'loading' | 'error' | 'demo' | 'ready';
 }
 
 export const SelfReferentialMasteryCard: React.FC<SelfReferentialMasteryCardProps> = ({
     className = '',
-    data = []
+    data = [],
+    status = 'ready'
 }) => {
     let themeObj;
     try {
@@ -71,10 +73,19 @@ export const SelfReferentialMasteryCard: React.FC<SelfReferentialMasteryCardProp
                         <Compass className="w-5 h-5" />
                     </div>
                     <div>
-                        <h3 className="text-base font-bold" style={{ color: themeObj.textPrimary }}>Your Growth Path</h3>
+                        <h3 className="text-base font-bold" style={{ color: themeObj.textPrimary }}>
+                            {status === 'loading' ? 'Loading learning evidence' :
+                                status === 'error' ? 'Learning evidence unavailable' :
+                                    status === 'demo' ? 'Demo activity' : 'Your Growth Path'}
+                        </h3>
                         <p className="text-sm mt-2 leading-relaxed" style={{ color: themeObj.textSecondary }}>
-                            Complete meaningful practice or an assessment before Elora can show a reliable learning profile.
-                            There is not enough evidence yet to estimate mastery or growth.
+                            {status === 'loading'
+                                ? 'Loading your saved assessment evidence. No progress estimates are shown until the data is available.'
+                                : status === 'error'
+                                    ? 'Elora could not load your saved learning evidence. Refresh the dashboard to try again. No mastery estimate is being shown.'
+                                    : status === 'demo'
+                                        ? 'Demo activity is kept separate from verified academic progress. Sign in with a provisioned student account to see evidence-backed results.'
+                                        : 'Complete meaningful practice or an assessment before Elora can show a reliable learning profile. There is not enough evidence yet to estimate mastery or growth.'}
                         </p>
                     </div>
                 </div>

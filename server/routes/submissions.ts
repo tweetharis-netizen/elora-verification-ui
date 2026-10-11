@@ -111,7 +111,7 @@ router.post("/", requireAuth, requireRole("student"), async (req: AuthRequest, r
         }
 
         const updated = await db.get(
-            "SELECT id, assignment_id, student_id, content, status, created_at, updated_at FROM submissions WHERE id = ? AND student_id = ?",
+            "SELECT id, assignment_id, student_id, content, status, score, total_score, feedback, submitted_at FROM submissions WHERE id = ? AND student_id = ?",
             submissionId, studentId,
         );
         return res.status(existing ? 200 : 201).json(updated);

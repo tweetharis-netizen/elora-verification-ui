@@ -14,13 +14,24 @@ import { cacheService } from '../services/cacheService.js';
 import { updateLearnerEvidence, recordLearnerEvidence, formatConceptName } from '../services/learningProfileService.js';
 
 const STUDENT_VISIBLE_QUESTION_KEYS = new Set([
-  'correctAnswer', 'correctOptionIndex', 'correctIndex', 'modelAnswer',
-  'answerKey', 'rubric', 'rubricCriteria',
+  'correctanswer', 'correctoptionindex', 'correctindex', 'correctchoice',
+  'answer', 'answerkey', 'expectedanswer', 'expectedoptionindex',
+  'modelanswer', 'modelsolution', 'solution', 'rubric', 'rubriccriteria',
+  'gradingrubric', 'gradingkey',
 ]);
 
 function toStudentVisibleQuestion(question: any): any {
-  if (!question || typeof question !== 'object') return {};
-  return Object.fromEntries(Object.entries(question).filter(([key]) => !STUDENT_VISIBLE_QUESTION_KEYS.has(key)));
+  const strip = (value: any): any => {
+    if (Array.isArray(value)) return value.map(strip);
+    if (!value || typeof value !== 'object') return value;
+    return Object.fromEntries(Object.entries(value)
+      .filter(([key]) => {
+        const normalized = key.toLowerCase().replace(/[_\\-\\s]/g, '');
+        return !STUDENT_VISIBLE_QUESTION_KEYS.has(normalized) && !normalized.includes('rubric');
+      })
+      .map(([key, nested]) => [key, strip(nested)]));
+  };
+  return strip(question && typeof question === 'object' ? question : {});
 }
 
 export const getAssignments = async (req: AuthRequest, res: Response) => {

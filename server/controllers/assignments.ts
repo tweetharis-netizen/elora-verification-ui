@@ -1810,7 +1810,7 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
 
         if (existingGameSession) {
           await sqliteDb.prepare(
-            "UPDATE game_sessions SET assignment_id = ?, class_id = ?, score = ?, topic_tags = ?, results = ? WHERE id = ? AND student_id = ?"
+            "UPDATE game_sessions SET assignment_id = ?, class_id = ?, score = ?, topic_tags = ?, results = ?, score_verified = TRUE WHERE id = ? AND student_id = ?"
           ).run(
             attempt.assignment_id,
             assignment.class_id || null,
@@ -1822,7 +1822,7 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
           );
         } else {
           await sqliteDb.prepare(
-            "INSERT INTO game_sessions (id, student_id, assignment_id, class_id, pack_id, score, topic_tags, results, played_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)"
+            "INSERT INTO game_sessions (id, student_id, assignment_id, class_id, pack_id, score, topic_tags, results, score_verified, played_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, TRUE, CURRENT_TIMESTAMP)"
           ).run(
             gameSessionId,
             rawStudentId,

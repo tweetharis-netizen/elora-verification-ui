@@ -17,46 +17,73 @@ router.get('/student-evidence', requireAuth, requireRole('student'), async (req:
             ORDER BY last_assessed_at DESC
         `).all(studentId) as any[];
         const evidence = await Promise.all(rows.map(async row => {
+            // Compare complete, distinct attempts rather than treating every
+            // question as an independent assessment or a personal best.
             const records = await sqliteDb.prepare(`
-                SELECT awarded_points, max_points, created_at
-                FROM learner_evidence_records
-                WHERE student_id = ? AND concept_id = ? AND outcome != 'needs_review'
-                ORDER BY created_at ASC
+                SELECT ev.attempt_id, ev.awarded_points, ev.max_points, ev.created_at
+                FROM learner_evidence_records ev
+                WHERE ev.student_id = ?
+                  AND ev.concept_id = ?
+                  AND ev.outcome != 'needs_review'
+                  AND ev.attempt_id IS NOT NULL
+                  AND TRIM(ev.attempt_id) != ''
+                  AND NOT EXISTS (
+                    SELECT 1 FROM practice_attempts pa
+                    WHERE pa.id = ev.attempt_id AND pa.status = 'needs_review'
+                  )
+                  AND NOT EXISTS (
+                    SELECT 1 FROM assignment_attempts aa
+                    WHERE aa.id = ev.attempt_id AND aa.status = 'submitted' AND aa.score IS NULL
+                  )
+                ORDER BY ev.created_at ASC
             `).all(studentId, row.concept_id) as any[];
-            const datedValues = records
-                .map(record => ({
-                    value: Number(record.max_points) > 0
-                        ? (Number(record.awarded_points) / Number(record.max_points)) * 100
-                        : null,
-                    timestamp: new Date(record.created_at).getTime(),
-                }))
-                .filter((record): record is { value: number; timestamp: number } =>
-                    Number.isFinite(record.value) && Number.isFinite(record.timestamp));
-            const values = datedValues.map(record => record.value);
+
+            const byAttempt = new Map<string, { awarded: number; possible: number; timestamp: number }>();
+            for (const record of records) {
+                const attemptId = String(record.attempt_id);
+                const maxPoints = Number(record.max_points);
+                const awardedPoints = Number(record.awarded_points);
+                const timestamp = new Date(record.created_at).getTime();
+                if (!attemptId || maxPoints <= 0 || !Number.isFinite(maxPoints) ||
+                    !Number.isFinite(awardedPoints) || !Number.isFinite(timestamp)) continue;
+                const attempt = byAttempt.get(attemptId) || { awarded: 0, possible: 0, timestamp };
+                attempt.awarded += awardedPoints;
+                attempt.possible += maxPoints;
+                attempt.timestamp = Math.max(attempt.timestamp, timestamp);
+                byAttempt.set(attemptId, attempt);
+            }
+
+            const attempts = Array.from(byAttempt.values())
+                .filter(attempt => attempt.possible > 0)
+                .map(attempt => ({
+                    value: Math.max(0, Math.min(100, Math.round(attempt.awarded / attempt.possible * 100))),
+                    timestamp: attempt.timestamp,
+                }));
             const now = new Date();
             const currentWeekStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
             currentWeekStart.setUTCDate(currentWeekStart.getUTCDate() - ((currentWeekStart.getUTCDay() + 6) % 7));
             const previousWeekStart = new Date(currentWeekStart);
             previousWeekStart.setUTCDate(previousWeekStart.getUTCDate() - 7);
-            const currentWeekValues = datedValues
-                .filter(record => record.timestamp >= currentWeekStart.getTime())
-                .map(record => record.value);
-            const previousWeekValues = datedValues
-                .filter(record => record.timestamp >= previousWeekStart.getTime() && record.timestamp < currentWeekStart.getTime())
-                .map(record => record.value);
+            const currentWeekValues = attempts
+                .filter(attempt => attempt.timestamp >= currentWeekStart.getTime() && attempt.timestamp <= now.getTime())
+                .map(attempt => attempt.value);
+            const previousWeekValues = attempts
+                .filter(attempt => attempt.timestamp >= previousWeekStart.getTime() && attempt.timestamp < currentWeekStart.getTime())
+                .map(attempt => attempt.value);
             const average = (items: number[]) => items.length === 0
                 ? null
                 : Math.round(items.reduce((sum, value) => sum + value, 0) / items.length);
+            const enoughBaseline = attempts.length >= 4;
             return {
                 conceptId: row.concept_id,
                 subject: row.concept_name || row.concept_id,
                 currentWeek: currentWeekValues.length >= 2 ? average(currentWeekValues) : null,
                 previousWeek: previousWeekValues.length >= 2 ? average(previousWeekValues) : null,
-                personalBest: values.length >= 4 ? Math.round(Math.max(...values)) : null,
+                personalBest: enoughBaseline ? Math.max(...attempts.map(attempt => attempt.value)) : null,
                 signalStatus: row.signal_status || 'INSUFFICIENT_EVIDENCE',
                 trend: row.trend || 'INSUFFICIENT_DATA',
                 confidence: row.confidence || 'low',
-                attempts: Number(row.total_attempts || 0),
+                attempts: attempts.length,
                 lastAssessedAt: row.last_assessed_at,
             };
         }));

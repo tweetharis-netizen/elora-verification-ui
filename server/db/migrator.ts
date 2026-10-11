@@ -476,15 +476,11 @@ CREATE TABLE IF NOT EXISTS practice_attempts (
   topic TEXT NOT NULL,
   concept_id TEXT,
   questions TEXT NOT NULL,
-  answers TEXT,
-  status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','submitted','needs_review')),
+  status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','submitted')),
   score INTEGER,
   total_questions INTEGER,
   percentage INTEGER,
   submission_id TEXT,
-  objective_correct INTEGER,
-  objective_total INTEGER,
-  earned_xp INTEGER NOT NULL DEFAULT 0,
   submitted_at TIMESTAMP,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE(id, student_id)
@@ -542,6 +538,13 @@ export function loadMigrationFiles(): MigrationFile[] {
     return Object.keys(EMBEDDED_MIGRATIONS).sort().map(id => ({
         id,
         name: `${id}.sql`,
+    '011_practice_attempt_metadata': `
+ALTER TABLE practice_attempts ADD COLUMN IF NOT EXISTS answers TEXT;
+ALTER TABLE practice_attempts ADD COLUMN IF NOT EXISTS objective_correct INTEGER;
+ALTER TABLE practice_attempts ADD COLUMN IF NOT EXISTS objective_total INTEGER;
+ALTER TABLE practice_attempts ADD COLUMN IF NOT EXISTS earned_xp INTEGER NOT NULL DEFAULT 0;
+`,
+    
         sql: EMBEDDED_MIGRATIONS[id],
     }));
 }

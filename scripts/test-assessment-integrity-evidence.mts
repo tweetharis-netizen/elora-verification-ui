@@ -145,13 +145,13 @@ try {
     // The separately mounted legacy submissions router must enforce the same trust boundary.
     const noAuthSubmissionRead = await request(
         base,
-        \`/api/submissions/assignment/\${reviewAssignmentId}/student/\${testStudentId}\`,
+        `/api/submissions/assignment/${reviewAssignmentId}/student/${testStudentId}`,
         {},
         null,
     );
     check(noAuthSubmissionRead.status === 401, 'Legacy submission-detail route rejects unauthenticated reads');
 
-    const noAuthSubmissionList = await request(base, \`/api/submissions/assignment/\${reviewAssignmentId}\`, {}, null);
+    const noAuthSubmissionList = await request(base, `/api/submissions/assignment/${reviewAssignmentId}`, {}, null);
     check(noAuthSubmissionList.status === 401, 'Legacy submission-list route rejects unauthenticated reads');
 
     const noAuthAiCheck = await request(base, '/api/submissions/nonexistent/ai-check', { method: 'POST' }, null);
@@ -175,7 +175,7 @@ try {
     if (draftSubmissionId) draftSubmissionIds.push(draftSubmissionId);
 
     if (draftSubmissionId) {
-        const ownDetail = await request(base, \`/api/submissions/assignment/\${reviewAssignmentId}/student/\${testStudentId}\`);
+        const ownDetail = await request(base, `/api/submissions/assignment/${reviewAssignmentId}/student/${testStudentId}`);
         check(ownDetail.status === 200, 'Student can read their own submission');
         const ownQuestionHasKey = (ownDetail.body.questions || []).some((q: any) =>
             Object.keys(q || {}).some((key: string) => /correct|answerkey|rubric/i.test(key))
@@ -184,26 +184,26 @@ try {
 
         const otherStudentDetail = await request(
             base,
-            \`/api/submissions/assignment/\${reviewAssignmentId}/student/parent_1\`,
+            `/api/submissions/assignment/${reviewAssignmentId}/student/parent_1`,
         );
         check(otherStudentDetail.status === 404, 'Student cannot read another user’s submission');
 
-        const studentList = await request(base, \`/api/submissions/assignment/\${reviewAssignmentId}\`);
+        const studentList = await request(base, `/api/submissions/assignment/${reviewAssignmentId}`);
         check(studentList.status === 403, 'Students cannot list every submission for an assignment');
 
-        const ownAiCheck = await request(base, \`/api/submissions/\${draftSubmissionId}/ai-check\`, { method: 'POST' });
+        const ownAiCheck = await request(base, `/api/submissions/${draftSubmissionId}/ai-check`, { method: 'POST' });
         check([200, 422].includes(ownAiCheck.status), 'Own draft AI-check is scoped to the owner and rubric readiness');
     }
 
     const foreignOwner = await db.get('SELECT id FROM users WHERE id = ?', 'parent_1') as any;
     if (foreignOwner && draftSubmissionId) {
-        const foreignId = \`assessment-foreign-submission-\${randomUUID()}\`;
+        const foreignId = `assessment-foreign-submission-${randomUUID()}`;
         foreignSubmissionIds.push(foreignId);
         await db.run(
             "INSERT INTO submissions (id, assignment_id, student_id, content, status) VALUES (?, ?, ?, ?, 'draft')",
             foreignId, reviewAssignmentId, 'parent_1', 'Foreign user submission',
         );
-        const foreignSubmit = await request(base, \`/api/submissions/\${foreignId}/submit\`, { method: 'POST' });
+        const foreignSubmit = await request(base, `/api/submissions/${foreignId}/submit`, { method: 'POST' });
         check(foreignSubmit.status === 404, 'Student cannot submit or trigger grading for another user’s submission');
     }
 

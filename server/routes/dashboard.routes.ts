@@ -50,8 +50,8 @@ router.get('/student-evidence', requireAuth, requireRole('student'), async (req:
             return {
                 conceptId: row.concept_id,
                 subject: row.concept_name || row.concept_id,
-                currentWeek: average(currentWeekValues),
-                previousWeek: average(previousWeekValues),
+                currentWeek: currentWeekValues.length >= 2 ? average(currentWeekValues) : null,
+                previousWeek: previousWeekValues.length >= 2 ? average(previousWeekValues) : null,
                 personalBest: values.length >= 4 ? Math.round(Math.max(...values)) : null,
                 signalStatus: row.signal_status || 'INSUFFICIENT_EVIDENCE',
                 trend: row.trend || 'INSUFFICIENT_DATA',

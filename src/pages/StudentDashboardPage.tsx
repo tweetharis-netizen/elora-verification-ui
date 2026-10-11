@@ -236,6 +236,7 @@ export default function StudentDashboardPage({
 
     const [totalXP, setTotalXP] = useState(0);
     const [masteryData, setMasteryData] = useState<any[]>([]);
+    const [masteryStatus, setMasteryStatus] = useState<'loading' | 'error' | 'demo' | 'ready'>('loading');
 
     useEffect(() => {
       if (isDemo) {
@@ -249,9 +250,11 @@ export default function StudentDashboardPage({
     useEffect(() => {
       if (isDemo) {
         setMasteryData([]);
+        setMasteryStatus('demo');
         return;
       }
       let cancelled = false;
+      setMasteryStatus('loading');
       fetch(`${API_BASE}/dashboard/student-evidence`, { headers: dataService.getAuthHeaders() })
         .then(response => response.ok ? response.json() : Promise.reject(new Error(`Evidence request failed: ${response.status}`)))
         .then(payload => {
@@ -268,14 +271,18 @@ export default function StudentDashboardPage({
                 note: `${item.attempts} scored evidence records`,
                 color: ['#68507B', '#0EA5E9', '#10B981', '#F59E0B'][index % 4],
               })));
+            setMasteryStatus('ready');
           }
         })
         .catch(error => {
           console.error('[StudentDashboard] Failed to load learning evidence:', error);
-          if (!cancelled) setMasteryData([]);
+          if (!cancelled) {
+            setMasteryData([]);
+            setMasteryStatus('error');
+          }
         });
       return () => { cancelled = true; };
-    }, [isDemo]);
+    }, [isDemo, currentUser?.id]);
 
     const getRankDetails = (xp: number) => {
       const tiers = [
@@ -1859,7 +1866,7 @@ export default function StudentDashboardPage({
                                             </section>
 
                                             {/* SELF-REFERENTIAL MASTERY RADAR (Anxiety-Free Growth) */}
-                                            <SelfReferentialMasteryCard className="mt-10" data={masteryData} />
+                                            <SelfReferentialMasteryCard className="mt-10" data={masteryData} status={masteryStatus} />
                                         </div>
 
                                         {/* RIGHT SIDEBAR COLUMN */}

@@ -331,12 +331,12 @@ const PerspectivesSection = () => {
                 ))}
               </ul>
               
-              <Link
-                to={p.link}
+              <a
+                href={p.link}
                 className="inline-flex items-center gap-1.5 text-neutral-400 hover:text-white transition-colors duration-200 font-bold text-sm mt-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100 rounded"
               >
                 {p.cta} <ChevronRight className="w-4 h-4 shrink-0" />
-              </Link>
+              </a>
             </motion.div>
           ))}
         </div>

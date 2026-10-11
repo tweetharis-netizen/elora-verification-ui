@@ -92,7 +92,7 @@ export const getTeacherClassInsights = async (teacherId: string): Promise<ClassI
 
             const attempts = await sqliteDb.prepare(`SELECT best_session_id FROM assignment_attempts WHERE assignment_id = ? AND best_session_id IS NOT NULL`).all(assignment.id) as any[];
             for (const attempt of attempts) {
-              const session = await sqliteDb.prepare(`SELECT accuracy FROM game_sessions WHERE id = ?`).get(attempt.best_session_id) as any;
+              const session = await sqliteDb.prepare(`SELECT accuracy FROM game_sessions WHERE id = ? AND score_verified = TRUE`).get(attempt.best_session_id) as any;
               if (session && typeof session.accuracy === 'number') {
                  totalAccuracy += session.accuracy;
                  validAttemptCount++;
@@ -178,7 +178,7 @@ export const getStudentClassInsights = async (studentId: string): Promise<ClassI
             }
 
             if (attempt && attempt.best_session_id) {
-              const session = await sqliteDb.prepare(`SELECT accuracy FROM game_sessions WHERE id = ?`).get(attempt.best_session_id) as any;
+              const session = await sqliteDb.prepare(`SELECT accuracy FROM game_sessions WHERE id = ? AND score_verified = TRUE`).get(attempt.best_session_id) as any;
               if (session && typeof session.accuracy === 'number') {
                 totalAccuracy += session.accuracy;
                 validAttemptCount++;

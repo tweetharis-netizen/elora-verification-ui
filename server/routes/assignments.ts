@@ -258,8 +258,15 @@ router.post('/catalog/:id/submit', requireAuth, requireRole('student'), async (r
         if (!catalogItem || !Array.isArray(answers) || typeof clientSubmissionId !== 'string' || !clientSubmissionId.trim()) {
             return res.status(400).json({ error: 'A valid template, submissionId and answers array are required' });
         }
-        if (answers.some((answer: any) => !answer || typeof answer.questionId !== 'string')) {
-            return res.status(400).json({ error: 'Each answer must identify a question' });
+        if (
+            answers.length > 100 ||
+            answers.some((answer: any) => !answer || typeof answer.questionId !== 'string' || !answer.questionId.trim()) ||
+            new Set(answers.map((answer: any) => answer.questionId)).size !== answers.length
+        ) {
+            return res.status(400).json({ error: 'Answers must contain unique, valid question IDs' });
+        }
+        if (clientSubmissionId.trim().length > 100 || !/^[a-zA-Z0-9_-]+$/.test(clientSubmissionId.trim())) {
+            return res.status(400).json({ error: 'Invalid submission identifier' });
         }
 
         const attemptId = `library-${req.user!.id}-${req.params.id}-${clientSubmissionId.trim()}`;
@@ -325,8 +332,10 @@ router.post('/catalog/:id/submit', requireAuth, requireRole('student'), async (r
                  WHERE id = ? AND student_id = ? AND status = 'open'`,
                 Math.round(score / 100), questions.length, percentage, submissionId, attemptId, req.user!.id,
             );
-            if (score > 0) {
-                await db.run(`UPDATE users SET total_xp = COALESCE(total_xp, 0) + ? WHERE id = ?`, Math.round(score / 100) * 10, req.user!.id);
+            const awaitingReview = results.some(result => result.outcome === 'needs_review');
+            const earnedXP = awaitingReview ? 0 : Math.round(score / 100) * 10;
+            if (earnedXP > 0) {
+                await db.run(`UPDATE users SET total_xp = COALESCE(total_xp, 0) + ? WHERE id = ?`, earnedXP, req.user!.id);
             }
             for (const result of results) {
                 await recordLearnerEvidence({
@@ -347,12 +356,14 @@ router.post('/catalog/:id/submit', requireAuth, requireRole('student'), async (r
                 });
             }
         });
+        const awaitingReview = results.some(result => result.outcome === 'needs_review');
         return res.status(201).json({
             submissionId,
             score: Math.round(score / 100),
             totalQuestions: questions.length,
             percentage,
-            status: results.some(result => result.outcome === 'needs_review') ? 'awaiting_review' : 'submitted',
+            earnedXP: awaitingReview ? 0 : Math.round(score / 100) * 10,
+            status: awaitingReview ? 'awaiting_review' : 'submitted',
         });
     } catch (error) {
         console.error('[POST /api/assignments/catalog/:id/submit] Error:', error);

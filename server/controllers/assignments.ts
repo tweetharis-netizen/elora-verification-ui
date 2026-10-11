@@ -1210,7 +1210,11 @@ export const getStudentAssignments = async (req: AuthRequest, res: Response) => 
           return 0;
         }
       })(),
-      questions: r.questions ? (typeof r.questions === 'string' ? JSON.parse(r.questions) : r.questions) : [],
+      questions: r.questions
+        ? (Array.isArray(typeof r.questions === 'string' ? JSON.parse(r.questions) : r.questions)
+            ? (typeof r.questions === 'string' ? JSON.parse(r.questions) : r.questions).map(toStudentVisibleQuestion)
+            : [])
+        : [],
       metrics: {
         completed: r.attempt_status === 'submitted' ? (() => {
           try {

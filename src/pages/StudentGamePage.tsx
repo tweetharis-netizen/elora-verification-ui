@@ -7,10 +7,11 @@ import toast from 'react-hot-toast';
 import { Trophy, Flame, Star, ArrowRight, RotateCcw } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { API_BASE } from '../config/api';
+import { isDemoUserId } from '../utils/demoContext';
 
 export default function StudentGamePage() {
     const navigate = useNavigate();
-    const { updateProfile } = useAuth();
+    const { updateProfile, currentUser } = useAuth();
     const { packId, id } = useParams();
     const [searchParams] = useSearchParams();
     // If launched from an assignment: ?attemptId=aa_1
@@ -30,6 +31,8 @@ export default function StudentGamePage() {
 
     const [awardedXp, setAwardedXp] = useState<number | null>(null);
     const [awardedBadge, setAwardedBadge] = useState<string | undefined>(undefined);
+    const [awaitingReview, setAwaitingReview] = useState(false);
+    const [unscoredPractice, setUnscoredPractice] = useState(false);
 
     // Gameplay state
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
@@ -90,8 +93,8 @@ export default function StudentGamePage() {
                     }
                     
                     const mappedQuestions = parsedQuestions.map((q: any, index: number) => {
-                        let correctIndex = 0;
-                        if (typeof q.correctIndex === 'number') {
+                        let correctIndex = -1;
+                        if (typeof q.correctIndex === 'number' && q.correctIndex >= 0) {
                             correctIndex = q.correctIndex;
                         } else if (typeof q.correctOptionIndex === 'number') {
                             correctIndex = q.correctOptionIndex;
@@ -189,6 +192,17 @@ export default function StudentGamePage() {
         if (!isOpenEnded && selectedOptionIndex === null) return;
         if (isOpenEnded && !openEndedAnswer.trim()) return;
 
+        // Real learners must not receive right/wrong signals from client-held
+        // question objects. Their canonical result is returned after submission.
+        if (!isDemoUserId(currentUser?.id)) {
+            setIsAnswerChecked(true);
+            setRetryAvailable(false);
+            setRetryMessage(isOpenEnded
+                ? 'Response recorded. Elora will assess it against the server-side rubric after submission.'
+                : 'Answer recorded. Elora will confirm correctness after you submit.');
+            return;
+        }
+
         if (isOpenEnded) {
             setIsAnswerChecked(true);
             setRetryAvailable(false);
@@ -198,43 +212,42 @@ export default function StudentGamePage() {
         }
 
         const selectedOption = question.options[selectedOptionIndex];
-        const isCorrect = 
-            (question.correctOptionIndex !== undefined && selectedOptionIndex === question.correctOptionIndex) || 
+        const isCorrect =
+            (question.correctOptionIndex !== undefined && selectedOptionIndex === question.correctOptionIndex) ||
             (question.correctAnswer !== undefined && selectedOption === question.correctAnswer) ||
-            (selectedOptionIndex === question.correctIndex);
+            (question.correctIndex >= 0 && selectedOptionIndex === question.correctIndex);
 
         if (isCorrect) {
             setIsAnswerChecked(true);
             setRetryAvailable(false);
             setRetryMessage(null);
             setScore(prev => prev + 1);
+        } else if (!retryAvailable) {
+            setRetryAvailable(true);
+            setRetryMessage('Not quite. Try again, one attempt left.');
         } else {
-            if (!retryAvailable) {
-                setRetryAvailable(true);
-                setRetryMessage("Not quite. Try again — 1 attempt left.");
-            } else {
-                setIsAnswerChecked(true);
-                setRetryAvailable(false);
-                setRetryMessage(null);
-                setLivesLeft(prev => Math.max(0, prev - 1));
-            }
+            setIsAnswerChecked(true);
+            setRetryAvailable(false);
+            setRetryMessage(null);
+            setLivesLeft(prev => Math.max(0, prev - 1));
         }
     };
 
     const handleNext = async () => {
         const timeSpentSeconds = Math.round((Date.now() - questionStartTime) / 1000);
         const selectedOption = question?.options[selectedOptionIndex ?? 0];
-        const isCorrect = isOpenEnded ? true : (
-            (question.correctOptionIndex !== undefined && selectedOptionIndex === question.correctOptionIndex) || 
+        const isCorrect = isDemoUserId(currentUser?.id) && (isOpenEnded ? true : (
+            (question.correctOptionIndex !== undefined && selectedOptionIndex === question.correctOptionIndex) ||
             (question.correctAnswer !== undefined && selectedOption === question.correctAnswer) ||
-            (selectedOptionIndex === question.correctIndex)
-        );
+            (question.correctIndex >= 0 && selectedOptionIndex === question.correctIndex)
+        ));
 
         const newResult: QuestionResult = {
             questionId: currentQuestionIndex,
             isCorrect,
             timeSpentSeconds,
             studentAnswer: isOpenEnded ? openEndedAnswer : (question?.options[selectedOptionIndex ?? 0] || ''),
+            selectedIndex: selectedOptionIndex,
             topicTag: question?.topic || '',
             explanation: question?.explanation || 'No explanation available.'
         };
@@ -246,7 +259,8 @@ export default function StudentGamePage() {
         const willEnd = isLastQuestion || (livesLeft === 0 && !isCorrect && isAnswerChecked);
 
         if (willEnd) {
-            setIsFinished(true);
+            // Wait for the server-authoritative result before rendering completion.
+            // A failed request leaves the final response available for retry.
 
             // Note: modal is available via DeepFocusAssignmentView but not auto-opened — student sees calm completion screen.
 
@@ -256,18 +270,27 @@ export default function StudentGamePage() {
             const endTime = new Date().toISOString();
             const status = (livesLeft === 0 && !isCorrect && !isLastQuestion) ? 'abandoned' : 'completed';
 
+            if (!effectiveAttemptId && !isDemoUserId(currentUser?.id)) {
+                setIsFinished(true);
+                setAwardedXp(null);
+                setUnscoredPractice(true);
+                setResults([]);
+                toast('Practice complete. This standalone activity is not connected to a server-validated assessment, so Elora has not issued a score or XP reward.');
+                return;
+            }
+
             try {
                 setIsSubmitting(true);
                 // 1. Save the game session
                 const session = await createStudentGameSession({
                     packId: gamePack?.id || '',
-                    score: finalScore,
+                    score: isDemoUserId(currentUser?.id) ? finalScore : 0,
                     totalQuestions: totalQuestions,
-                    accuracy: finalScore / totalQuestions,
+                    accuracy: isDemoUserId(currentUser?.id) ? finalScore / totalQuestions : 0,
                     startTime: sessionStartTime,
                     endTime,
                     status,
-                    results: updatedResults
+                    results: isDemoUserId(currentUser?.id) ? updatedResults : []
                 });
 
                 // 2. If this was launched from an assignment, mark the attempt as submitted
@@ -281,9 +304,6 @@ export default function StudentGamePage() {
                         setIsSubmitting(false);
                         return;
                     }
-                    isSubmittedRef.current = true;
-                    sessionStorage.setItem(`elora_submitted_${effectiveAttemptId}`, '1');
-
                     let calculatedNewTotal: number | null = null;
                     try {
                         const response = await submitAssignmentAttempt(effectiveAttemptId, {
@@ -291,53 +311,61 @@ export default function StudentGamePage() {
                             score: scorePercent,
                             results: updatedResults
                         });
-                        if (response) {
-                            if (response.wrongItems && response.wrongItems.length > 0) {
-                                setWrongItems(response.wrongItems);
-                                // Note: modal available but not auto-opened.
-                            }
-                            if (response.awarded_xp !== undefined) {
-                                setAwardedXp(response.awarded_xp);
-                            } else {
-                                setAwardedXp(calculatedXp);
-                            }
-                            if (response.badge !== undefined) {
-                                setAwardedBadge(response.badge);
-                            }
-                            if (response.new_total_xp !== undefined) {
-                                calculatedNewTotal = response.new_total_xp;
-                            }
+                        if (!response || response.success === false) {
+                            throw new Error('The server did not confirm assessment submission.');
                         }
-                    } catch (submitErr) {
-                        console.warn('API assignment submit error, falling back to local XP sync:', submitErr);
-                        setAwardedXp(calculatedXp);
+                        if (response.wrongItems && response.wrongItems.length > 0) {
+                            setWrongItems(response.wrongItems);
+                            // Note: modal available but not auto-opened.
+                        }
+                        if (response.badge !== undefined) {
+                            setAwardedBadge(response.badge);
+                        }
+                        if (response.new_total_xp !== undefined) {
+                            calculatedNewTotal = response.new_total_xp;
+                        }
+                        const reviewRequired = response.awaitingReview === true || response.scorePercent === null;
+                        setAwaitingReview(reviewRequired);
+                        setUnscoredPractice(false);
+                        setAwardedXp(Number(response.awarded_xp ?? 0));
+                        if (Array.isArray(response.results)) {
+                            setResults(response.results.map((item: any) => ({
+                                questionId: Number(item.questionIndex ?? 0),
+                                isCorrect: item.outcome === 'correct',
+                                outcome: item.outcome,
+                                aiFeedback: String(item.aiFeedback || ''),
+                                timeSpentSeconds: Number(item.timeSpentSeconds || 0),
+                                studentAnswer: String(item.studentAnswer || ''),
+                                topicTag: String(item.topicTag || ''),
+                                explanation: String(item.aiFeedback || item.explanation || ''),
+                            })));
+                        }
+                        setScore(response.score === null || response.score === undefined ? 0 : Number(response.score));
+                        setIsFinished(true);
+                    } catch (submitErr: any) {
+                        isSubmittedRef.current = false;
+                        console.error('[StudentGamePage] Authoritative assignment submission failed:', submitErr);
+                        setIsFinished(false);
+                        toast.error('Your result was not saved. Please retry while your game result is still available.');
+                        setIsSubmitting(false);
+                        return;
                     }
 
-                    if (calculatedNewTotal === null) {
-                        const currentXp = parseInt(localStorage.getItem('elora_student_xp') || '0', 10);
-                        calculatedNewTotal = currentXp + calculatedXp;
-                    }
-
-                    if (updateProfile) {
+                    isSubmittedRef.current = true;
+                    sessionStorage.setItem(`elora_submitted_${effectiveAttemptId}`, '1');
+                    if (calculatedNewTotal !== null && updateProfile) {
                         updateProfile({ total_xp: calculatedNewTotal, totalXp: calculatedNewTotal } as any);
                     }
-                    try {
-                        const rawUser = localStorage.getItem('elora_current_user') || localStorage.getItem('user');
-                        if (rawUser) {
-                            const parsed = JSON.parse(rawUser);
-                            parsed.total_xp = calculatedNewTotal;
-                            parsed.totalXp = calculatedNewTotal;
-                            localStorage.setItem('elora_current_user', JSON.stringify(parsed));
-                            localStorage.setItem('user', JSON.stringify(parsed));
-                        }
-                        localStorage.setItem('elora_student_xp', String(calculatedNewTotal));
-                    } catch (e) {
-                        console.error('Failed to sync XP to localStorage', e);
-                    }
-
                     setIsSubmitting(false);
                 } else {
-                    // Practice / standalone game session without attemptId
+                    // Practice / standalone game session without an assigned assessment.
+                    setIsFinished(true);
+                    if (!isDemoUserId(currentUser?.id)) {
+                        setAwardedXp(null);
+                        toast('Practice saved. XP is awarded only after an authoritative assessment submission.');
+                        setIsSubmitting(false);
+                        return;
+                    }
                     setAwardedXp(calculatedXp);
                     const currentXp = parseInt(localStorage.getItem('elora_student_xp') || '0', 10);
                     const newTotal = currentXp + calculatedXp;
@@ -388,6 +416,8 @@ export default function StudentGamePage() {
         questionText: questions[r.questionId]?.prompt || '',
         studentAnswer: r.studentAnswer,
         isCorrect: r.isCorrect,
+        outcome: r.outcome,
+        aiFeedback: r.aiFeedback,
         topicTag: r.topicTag,
         explanation: r.explanation
     }));
@@ -424,13 +454,17 @@ export default function StudentGamePage() {
                     text: question.prompt || 'No question text',
                     choices: question.options || [],
                     selectedIndex: selectedOptionIndex,
-                    correctIndex: question.correctIndex || 0,
+                    correctIndex: question.correctIndex ?? -1,
                     correctOptionIndex: question.correctOptionIndex,
                     correctAnswer: question.correctAnswer,
                     explanation: question.explanation || 'No explanation available.',
                     reasoning: question.reasoning,
                     hint: question.hint
                 } : undefined}
+                revealCorrectAnswer={isDemoUserId(currentUser?.id)}
+                awaitingReview={awaitingReview}
+                unscoredPractice={unscoredPractice}
+                confirmedXp={awardedXp}
                 status={status}
                 onSelectChoice={handleOptionSelect}
                 textValue={openEndedAnswer}

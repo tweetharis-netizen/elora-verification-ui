@@ -1,7 +1,8 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '@/auth/AuthContext';
 import type { LibraryResource } from '@/data/mockLibraryContent';
-import { getLibraryCatalog } from '@/services/dataService';
+import { getLibraryCatalog, getAuthHeaders } from '@/services/dataService';
+import { API_BASE } from '@/config/api';
 import { MonitorPlay, Search, X, Play, Sparkles, School, CheckCircle2, XCircle, Lightbulb, Save, Cloud, AlertCircle, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/components/ui/Toast';
@@ -97,7 +98,15 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
 
   const [showHintBtn, setShowHintBtn] = useState(false);
   const [isGrading, setIsGrading] = useState(false);
-  const [gradingResult, setGradingResult] = useState<{ earnedXP: number, correctMCQ: number, totalMCQ: number, feedback: string } | null>(null);
+  const [gradingResult, setGradingResult] = useState<{
+    earnedXP: number;
+    correctMCQ: number;
+    totalMCQ: number;
+    feedback: string;
+    awaitingReview?: boolean;
+    scorePercent?: number | null;
+  } | null>(null);
+  const activeSubmissionIdRef = useRef<string | null>(null);
   useEffect(() => {
     // Reset hint visibility on step change
     setShowHintBtn(false); 
@@ -113,49 +122,52 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
     setAnswers(draft ? draft.answers : {});
     setGradingResult(null);
     setIsGrading(false);
+    activeSubmissionIdRef.current = null;
     setActiveAssignment(item);
   };
 
-  const handleSubmitAssignment = () => {
+  const handleSubmitAssignment = async () => {
+    if (!activeAssignment || isGrading || gradingResult) return;
     setIsGrading(true);
-    
-    // Simulate grading delay
-    setTimeout(() => {
-      let correctMCQ = 0;
-      let totalMCQ = 0;
-      let openEndedScore = 0;
-      
-      const questions = activeAssignment?.questions || [];
-      
-      questions.forEach(q => {
-        if (q.type === 'mcq' || q.type === 'interactive') {
-          totalMCQ++;
-          if (answers[q.id] === q.correctAnswer) {
-            correctMCQ++;
-          }
-        } else if (q.type === 'open-ended') {
-          const ans = answers[q.id] || '';
-          openEndedScore += Math.min(ans.length / 50, 1.0);
-        }
+    try {
+      const submissionId = activeSubmissionIdRef.current || globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      activeSubmissionIdRef.current = submissionId;
+      const response = await fetch(`${API_BASE}/assignments/catalog/${encodeURIComponent(activeAssignment.id)}/submit`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          submissionId,
+          answers: Object.entries(answers).map(([questionId, value]) => ({ questionId, value })),
+        }),
       });
-      
-      let mcqRatio = totalMCQ > 0 ? correctMCQ / totalMCQ : 1;
-      let openEndedRatio = questions.some(q => q.type === 'open-ended') 
-        ? openEndedScore / questions.filter(q => q.type === 'open-ended').length
-        : 1;
-        
-      const overallRatio = (mcqRatio + openEndedRatio) / 2;
-      const baseXP = activeAssignment?.xp || 0;
-      const earnedXP = Math.round(baseXP * overallRatio);
-      
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload?.error || 'Unable to submit assessment. Please try again.');
+      const objectiveTotal = Number(payload.objectiveTotal ?? (activeAssignment.questions || []).filter(q =>
+        ['mcq', 'interactive', 'multiple_choice', 'multiple-choice'].includes(String(q.type || '').toLowerCase()) ||
+        ('options' in q && Array.isArray(q.options) && q.options.length > 0)
+      ).length);
+      const awaitingReview = payload.awaitingReview === true || payload.status === 'awaiting_review';
       setGradingResult({
-        earnedXP,
-        correctMCQ,
-        totalMCQ,
-        feedback: earnedXP >= baseXP * 0.8 ? 'Excellent work! You demonstrated strong understanding.' : 'Good effort! Review the hints and try again to improve your score.',
+        earnedXP: Number(payload.earnedXP || 0),
+        correctMCQ: Number(payload.correctCount ?? payload.score ?? 0),
+        totalMCQ: objectiveTotal,
+        scorePercent: payload.percentage === null || payload.percentage === undefined ? null : Number(payload.percentage),
+        awaitingReview,
+        feedback: awaitingReview
+          ? 'Your answers were saved. Some responses need a reliable grading result or review, so Elora has not issued a final assessment score or mastery update.'
+          : 'Your assessment was submitted and scored against the canonical questions on Elora’s server.',
       });
+      setAssignmentDrafts(prev => {
+        const next = { ...prev };
+        delete next[activeAssignment.id];
+        return next;
+      });
+    } catch (error: any) {
+      console.error('[LibraryPage] Assessment submission failed:', error);
+      showToast(error?.message || 'Unable to submit assessment. Your draft is preserved; please retry.');
+    } finally {
       setIsGrading(false);
-    }, 2500);
+    }
   };
 
   const handleAssignToClassClick = () => {
@@ -770,9 +782,9 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                         </div>
                         <Sparkles className="absolute -top-2 -right-2 w-8 h-8 text-[#68507B] animate-pulse" />
                       </div>
-                      <h3 className="text-2xl font-bold text-slate-800 mb-3">Elora AI is grading your work...</h3>
+                      <h3 className="text-2xl font-bold text-slate-800 mb-3">Submitting your work securely...</h3>
                       <p className="text-slate-500 max-w-sm mx-auto text-sm leading-relaxed">
-                        Analyzing your MCQ responses and evaluating open-ended answers against the rubric criteria.
+                        Your answers are being sent to Elora for authoritative scoring. Do not close this window.
                       </p>
                     </div>
                   ) : gradingResult ? (
@@ -780,23 +792,28 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                       <div className="w-24 h-24 rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center mb-6 shadow-xl shadow-teal-500/20">
                         <CheckCircle2 className="w-12 h-12 text-white" />
                       </div>
-                      <h3 className="text-3xl font-extrabold text-slate-800 mb-2">Assignment Complete!</h3>
+                      <h3 className="text-3xl font-extrabold text-slate-800 mb-2">{gradingResult.awaitingReview ? 'Submitted for Review' : 'Assignment Complete!'}</h3>
                       <p className="text-slate-600 mb-8">{gradingResult.feedback}</p>
                       
                       <div className="flex gap-4 mb-8">
                         <div className="px-6 py-4 bg-slate-50 rounded-2xl border border-slate-200 min-w-[140px]">
-                          <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Score</p>
-                          <p className="text-2xl font-black text-slate-800">{gradingResult.correctMCQ} <span className="text-sm font-semibold text-slate-400">/ {gradingResult.totalMCQ}</span></p>
+                          <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">{gradingResult.awaitingReview ? 'Objective answers (partial)' : 'Verified score'}</p>
+                          <p className="text-2xl font-black text-slate-800">
+                            {gradingResult.awaitingReview
+                              ? (gradingResult.totalMCQ > 0 ? <>{gradingResult.correctMCQ} <span className="text-sm font-semibold text-slate-400">/ {gradingResult.totalMCQ}</span></> : 'Awaiting review')
+                              : `${gradingResult.scorePercent ?? 0}%`}
+                          </p>
                         </div>
                         <div className="px-6 py-4 bg-gradient-to-br from-[#68507B]/10 to-[#8E79A1]/10 rounded-2xl border border-[#68507B]/20 min-w-[140px]">
-                          <p className="text-xs font-bold text-[#68507B]/60 uppercase tracking-widest mb-1">XP Earned</p>
-                          <p className="text-2xl font-black text-[#68507B]">+{gradingResult.earnedXP}</p>
+                          <p className="text-xs font-bold text-[#68507B]/60 uppercase tracking-widest mb-1">{gradingResult.awaitingReview ? 'XP status' : 'XP Earned'}</p>
+                          <p className="text-2xl font-black text-[#68507B]">{gradingResult.awaitingReview ? 'Pending' : `+${gradingResult.earnedXP}`}</p>
                         </div>
                       </div>
                       
                       <button 
                         onClick={() => {
                           setGradingResult(null);
+                          activeSubmissionIdRef.current = null;
                           setActiveAssignment(null);
                           setCurrentStep(0);
                           setAnswers({});
@@ -952,7 +969,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                               onClick={handleSubmitAssignment} 
                               className={cn("flex items-center gap-2 px-6 py-2.5 text-white text-sm font-semibold rounded-full shadow-lg transition-transform hover:-translate-y-0.5", accent.submitBtn)}
                             >
-                              <Sparkles className="w-4 h-4"/> Submit for {activeAssignment.xp} XP
+                              <Sparkles className="w-4 h-4"/> Submit assessment
                             </button>
                           )}
                         </div>

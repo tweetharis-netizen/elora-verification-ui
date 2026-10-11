@@ -5,6 +5,95 @@ import { sqliteDb } from '../database.js';
 
 const router = Router();
 
+// Student-only evidence summary. Identity is always taken from the session.
+router.get('/student-evidence', requireAuth, requireRole('student'), async (req: Request, res: Response): Promise<void> => {
+    try {
+        const studentId = (req as any).user.id;
+        const rows = await sqliteDb.prepare(`
+            SELECT concept_id, concept_name, mastery_score, total_attempts,
+                   signal_status, trend, confidence, recent_accuracy, last_assessed_at
+            FROM learner_evidence
+            WHERE student_id = ?
+            ORDER BY last_assessed_at DESC
+        `).all(studentId) as any[];
+        const evidence = await Promise.all(rows.map(async row => {
+            // Compare complete, distinct attempts rather than treating every
+            // question as an independent assessment or a personal best.
+            const records = await sqliteDb.prepare(`
+                SELECT ev.attempt_id, ev.awarded_points, ev.max_points, ev.created_at
+                FROM learner_evidence_records ev
+                WHERE ev.student_id = ?
+                  AND ev.concept_id = ?
+                  AND ev.outcome != 'needs_review'
+                  AND ev.attempt_id IS NOT NULL
+                  AND TRIM(ev.attempt_id) != ''
+                  AND NOT EXISTS (
+                    SELECT 1 FROM practice_attempts pa
+                    WHERE pa.id = ev.attempt_id AND pa.status = 'needs_review'
+                  )
+                  AND NOT EXISTS (
+                    SELECT 1 FROM assignment_attempts aa
+                    WHERE aa.id = ev.attempt_id AND aa.status = 'submitted' AND aa.score IS NULL
+                  )
+                ORDER BY ev.created_at ASC
+            `).all(studentId, row.concept_id) as any[];
+
+            const byAttempt = new Map<string, { awarded: number; possible: number; timestamp: number }>();
+            for (const record of records) {
+                const attemptId = String(record.attempt_id);
+                const maxPoints = Number(record.max_points);
+                const awardedPoints = Number(record.awarded_points);
+                const timestamp = new Date(record.created_at).getTime();
+                if (!attemptId || maxPoints <= 0 || !Number.isFinite(maxPoints) ||
+                    !Number.isFinite(awardedPoints) || !Number.isFinite(timestamp)) continue;
+                const attempt = byAttempt.get(attemptId) || { awarded: 0, possible: 0, timestamp };
+                attempt.awarded += awardedPoints;
+                attempt.possible += maxPoints;
+                attempt.timestamp = Math.max(attempt.timestamp, timestamp);
+                byAttempt.set(attemptId, attempt);
+            }
+
+            const attempts = Array.from(byAttempt.values())
+                .filter(attempt => attempt.possible > 0)
+                .map(attempt => ({
+                    value: Math.max(0, Math.min(100, Math.round(attempt.awarded / attempt.possible * 100))),
+                    timestamp: attempt.timestamp,
+                }));
+            const now = new Date();
+            const currentWeekStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+            currentWeekStart.setUTCDate(currentWeekStart.getUTCDate() - ((currentWeekStart.getUTCDay() + 6) % 7));
+            const previousWeekStart = new Date(currentWeekStart);
+            previousWeekStart.setUTCDate(previousWeekStart.getUTCDate() - 7);
+            const currentWeekValues = attempts
+                .filter(attempt => attempt.timestamp >= currentWeekStart.getTime() && attempt.timestamp <= now.getTime())
+                .map(attempt => attempt.value);
+            const previousWeekValues = attempts
+                .filter(attempt => attempt.timestamp >= previousWeekStart.getTime() && attempt.timestamp < currentWeekStart.getTime())
+                .map(attempt => attempt.value);
+            const average = (items: number[]) => items.length === 0
+                ? null
+                : Math.round(items.reduce((sum, value) => sum + value, 0) / items.length);
+            const enoughBaseline = attempts.length >= 4;
+            return {
+                conceptId: row.concept_id,
+                subject: row.concept_name || row.concept_id,
+                currentWeek: currentWeekValues.length >= 2 ? average(currentWeekValues) : null,
+                previousWeek: previousWeekValues.length >= 2 ? average(previousWeekValues) : null,
+                personalBest: enoughBaseline ? Math.max(...attempts.map(attempt => attempt.value)) : null,
+                signalStatus: row.signal_status || 'INSUFFICIENT_EVIDENCE',
+                trend: row.trend || 'INSUFFICIENT_DATA',
+                confidence: row.confidence || 'low',
+                attempts: attempts.length,
+                lastAssessedAt: row.last_assessed_at,
+            };
+        }));
+        res.json({ evidence });
+    } catch (error) {
+        console.error('[dashboard] Failed to fetch student evidence:', error);
+        res.status(500).json({ error: 'Unable to load learning evidence' });
+    }
+});
+
 // GET /api/dashboard/teacher-metrics
 router.get('/teacher-metrics', requireAuth, requireRole('teacher'), async (req: Request, res: Response): Promise<void> => {
     try {
@@ -173,7 +262,7 @@ router.get('/teacher-metrics', requireAuth, requireRole('teacher'), async (req: 
             try {
                 const sessionRows = await sqliteDb.prepare(`
                     SELECT student_id, results FROM game_sessions
-                    WHERE student_id IN (${studentPlaceholders})
+                    WHERE score_verified = TRUE AND student_id IN (${studentPlaceholders})
                     ORDER BY played_at DESC
                     LIMIT 50
                 `).all(...activeStudentIds) as any[];
@@ -264,4 +353,3 @@ router.get('/teacher-metrics', requireAuth, requireRole('teacher'), async (req: 
 });
 
 export default router;
-

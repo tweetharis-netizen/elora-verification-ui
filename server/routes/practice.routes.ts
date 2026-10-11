@@ -12,31 +12,37 @@ import crypto from 'crypto';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { db, executeTransaction } from '../database.js';
 import { callModel } from '../llm/eloraLlmClient.js';
+import { recordLearnerEvidence } from '../services/learningProfileService.js';
 
 const router = Router();
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 interface PracticeQuestion {
+    id: string;
     questionText: string;
     options: string[];
     correctOptionIndex: number;
+    conceptId?: string | null;
 }
 
 // ── Deterministic fallback questions (used when no synthesis / LLM unavailable) ──
 
 const FALLBACK_QUESTIONS: PracticeQuestion[] = [
     {
+        id: 'fallback-q1',
         questionText: 'Which of the following correctly factorises x² + 5x + 6?',
         options: ['(x + 1)(x + 6)', '(x + 2)(x + 3)', '(x − 2)(x − 3)', '(x + 3)(x + 2) — same as B'],
         correctOptionIndex: 1,
     },
     {
+        id: 'fallback-q2',
         questionText: 'Using the quadratic formula, how many solutions does x² − 4 = 0 have?',
         options: ['None', 'Exactly one', 'Exactly two', 'Infinitely many'],
         correctOptionIndex: 2,
     },
     {
+        id: 'fallback-q3',
         questionText: 'What is the value of the discriminant (b² − 4ac) for 2x² + 3x − 2 = 0?',
         options: ['7', '9', '17', '25'],
         correctOptionIndex: 3,
@@ -70,12 +76,16 @@ function parsePracticeQuestions(raw: string): PracticeQuestion[] {
             typeof item?.questionText === 'string' &&
             Array.isArray(item?.options) &&
             item.options.length >= 2 &&
-            typeof item?.correctOptionIndex === 'number'
+            Number.isInteger(item?.correctOptionIndex) &&
+            item.correctOptionIndex >= 0 &&
+            item.correctOptionIndex < item.options.length
         ) {
             questions.push({
+                id: typeof item.id === 'string' && item.id.trim() ? item.id.trim() : crypto.randomUUID(),
                 questionText: String(item.questionText),
                 options: item.options.map(String),
                 correctOptionIndex: Number(item.correctOptionIndex),
+                conceptId: typeof item.conceptId === 'string' ? item.conceptId : null,
             });
         }
     }
@@ -139,12 +149,26 @@ router.post('/generate', requireAuth, requireRole('student'), async (req: any, r
             rawOutput = JSON.stringify(FALLBACK_QUESTIONS);
         }
 
-        // 4. Parse and return
+        // 4. Parse and persist the canonical attempt before returning any questions.
         const questions = parsePracticeQuestions(rawOutput);
+        const attemptId = crypto.randomUUID();
+        const topicLabel = targetTopic || 'Today\'s Synthesis Review';
+        await db.run(
+            `INSERT INTO practice_attempts
+                (id, student_id, class_id, topic, concept_id, questions, status)
+             VALUES (?, ?, ?, ?, ?, ?, 'open')`,
+            attemptId,
+            studentId,
+            synthesis?.class_id ?? null,
+            topicLabel,
+            req.body?.conceptId || targetTopic || null,
+            JSON.stringify(questions),
+        );
         res.json({
-            questions,
+            attemptId,
+            questions: questions.map(({ correctOptionIndex: _key, ...question }) => question),
             classId: synthesis?.class_id ?? null,
-            topic: targetTopic || 'Today\'s Synthesis Review',
+            topic: topicLabel,
             conceptId: req.body?.conceptId || targetTopic || null,
         });
     } catch (error: any) {
@@ -158,56 +182,158 @@ router.post('/generate', requireAuth, requireRole('student'), async (req: any, r
 router.post('/submit', requireAuth, requireRole('student'), async (req: any, res: any) => {
     try {
         const studentId: string = req.user!.id;
-        const { answers, questions, classId, topic } = req.body as {
-            answers: number[];
-            questions: PracticeQuestion[];
-            classId?: string | null;
-            topic?: string;
+        const { answers, attemptId } = req.body as {
+            answers: number[] | Record<string, number | null>;
+            attemptId: string;
         };
 
-        if (!Array.isArray(answers) || !Array.isArray(questions) || questions.length === 0) {
-            return res.status(400).json({ error: 'answers and questions arrays are required' });
+        const answersAreArray = Array.isArray(answers);
+        const answersAreMap = answers !== null && typeof answers === 'object' && !answersAreArray;
+        if (typeof attemptId !== 'string' || !attemptId.trim() || (!answersAreArray && !answersAreMap)) {
+            return res.status(400).json({ error: 'attemptId and a valid answers array or map are required' });
         }
 
-        // 1. Score
-        let correct = 0;
-        for (let i = 0; i < questions.length; i++) {
-            if (answers[i] === questions[i].correctOptionIndex) correct++;
-        }
+        const result = await executeTransaction(async () => {
+            const attempt = await db.get(
+                `SELECT * FROM practice_attempts WHERE id = ? AND student_id = ?`,
+                attemptId.trim(),
+                studentId,
+            ) as any;
+            if (!attempt) {
+                return { status: 404, body: { error: 'Practice attempt not found' } };
+            }
+            if (attempt.status === 'submitted' || attempt.status === 'needs_review') {
+                const awaitingReview = attempt.percentage === null || attempt.percentage === undefined;
+                return {
+                    status: 200,
+                    body: {
+                        submissionId: attempt.submission_id,
+                        score: attempt.score,
+                        correctCount: Number(attempt.objective_correct ?? attempt.score ?? 0),
+                        objectiveTotal: Number(attempt.objective_total ?? attempt.total_questions ?? 0),
+                        totalQuestions: attempt.total_questions,
+                        percentage: awaitingReview ? null : attempt.percentage,
+                        earnedXP: Number(attempt.earned_xp || 0),
+                        awaitingReview,
+                        status: awaitingReview ? 'awaiting_review' : 'submitted',
+                        topic: attempt.topic,
+                        idempotent: true,
+                    },
+                };
+            }
 
-        const totalQuestions = questions.length;
-        const submissionId = crypto.randomUUID();
-        const topicLabel = topic || 'General Practice';
+            let canonicalQuestions: PracticeQuestion[];
+            try {
+                canonicalQuestions = JSON.parse(attempt.questions);
+            } catch {
+                return { status: 500, body: { error: 'Stored practice attempt is invalid' } };
+            }
+            if (!Array.isArray(canonicalQuestions) || canonicalQuestions.length === 0) {
+                return { status: 500, body: { error: 'Stored practice attempt has no questions' } };
+            }
 
-        // 2. Verify class_id FK exists and persist within a single transaction
-        const safeClassId = await executeTransaction(async () => {
-                    let sId: string | null = classId ?? null;
-                    if (sId) {
-                        const classExists = await db.get('SELECT id FROM classes WHERE id = ?', sId);
-                        if (!classExists) sId = null;
-                    }
+            const answerFor = (question: PracticeQuestion, index: number): unknown =>
+                Array.isArray(answers) ? answers[index] : (answers as Record<string, number | null>)[question.id];
+            if (Array.isArray(answers) && answers.length > canonicalQuestions.length) {
+                return { status: 400, body: { error: 'Too many answers submitted' } };
+            }
+            if (!Array.isArray(answers)) {
+                const knownIds = new Set(canonicalQuestions.map(question => question.id));
+                if (Object.keys(answers as Record<string, number | null>).some(questionId => !knownIds.has(questionId))) {
+                    return { status: 400, body: { error: 'Unknown question ID submitted' } };
+                }
+            }
+            for (let i = 0; i < canonicalQuestions.length; i++) {
+                const value = answerFor(canonicalQuestions[i], i);
+                if (value !== null && value !== undefined &&
+                    (!Number.isInteger(value) || Number(value) < 0 || Number(value) >= canonicalQuestions[i].options.length)) {
+                    return { status: 400, body: { error: 'Invalid option index' } };
+                }
+            }
 
-                    await db.run(
-                                    `INSERT INTO assessment_submissions (id, student_id, class_id, topic, score, total_questions, created_at)
+            const correct = canonicalQuestions.reduce((count, question, index) =>
+                answerFor(question, index) === question.correctOptionIndex ? count + 1 : count, 0);
+            const totalQuestions = canonicalQuestions.length;
+            const percentage = Math.round((correct / totalQuestions) * 100);
+            const submissionId = crypto.randomUUID();
+            const earnedXP = correct > 0 ? correct * 10 : 0;
+
+            const updateResult = await db.run(
+                `UPDATE practice_attempts
+                 SET status = 'submitted', answers = ?, score = ?, total_questions = ?, percentage = ?,
+                     submission_id = ?, objective_correct = ?, objective_total = ?, earned_xp = ?,
+                     submitted_at = CURRENT_TIMESTAMP
+                 WHERE id = ? AND student_id = ? AND status = 'open'`,
+                JSON.stringify(answers), correct, totalQuestions, percentage, submissionId,
+                correct, totalQuestions, earnedXP, attemptId.trim(), studentId,
+            );
+            const savedAttempt = await db.get(
+                `SELECT * FROM practice_attempts WHERE id = ? AND student_id = ?`,
+                attemptId.trim(), studentId,
+            ) as any;
+            if (!savedAttempt || savedAttempt.submission_id !== submissionId) {
+                return {
+                    status: 200,
+                    body: {
+                        submissionId: savedAttempt?.submission_id,
+                        score: savedAttempt?.score,
+                        correctCount: Number(savedAttempt?.objective_correct ?? savedAttempt?.score ?? 0),
+                        objectiveTotal: Number(savedAttempt?.objective_total ?? savedAttempt?.total_questions ?? 0),
+                        totalQuestions: savedAttempt?.total_questions,
+                        percentage: savedAttempt?.percentage ?? null,
+                        earnedXP: Number(savedAttempt?.earned_xp || 0),
+                        awaitingReview: savedAttempt?.percentage === null || savedAttempt?.percentage === undefined,
+                        status: savedAttempt?.percentage === null || savedAttempt?.percentage === undefined ? 'awaiting_review' : 'submitted',
+                        topic: savedAttempt?.topic || attempt.topic,
+                        idempotent: true,
+                    },
+                };
+            }
+
+            await db.run(
+                `INSERT INTO assessment_submissions
+                    (id, student_id, class_id, topic, score, total_questions, created_at)
                  VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
-                                    submissionId,
-                                    studentId,
-                                    sId,
-                                    topicLabel,
-                                    correct,
-                                    totalQuestions,
-                                );
-                    return sId;
+                submissionId, studentId, attempt.class_id, attempt.topic, correct, totalQuestions,
+            );
+            await db.run(
+                `UPDATE users SET total_xp = COALESCE(total_xp, 0) + ?
+                 WHERE id = ?`,
+                earnedXP,
+                studentId,
+            );
+            for (const [index, question] of canonicalQuestions.entries()) {
+                const answer = answerFor(question, index);
+                await recordLearnerEvidence({
+                    studentId,
+                    assignmentId: `practice:${attemptId.trim()}`,
+                    questionId: question.id,
+                    attemptId: attemptId.trim(),
+                    conceptId: question.conceptId || attempt.concept_id || attempt.topic,
+                    outcome: answer === question.correctOptionIndex ? 'correct' : 'incorrect',
+                    awardedPoints: answer === question.correctOptionIndex ? 100 : 0,
+                    maxPoints: 100,
+                    sourceType: 'mcq',
+                    gradingSource: 'system',
                 });
-
-        // 4. Respond
-        res.json({
-            submissionId,
-            score: correct,
-            totalQuestions,
-            percentage: Math.round((correct / totalQuestions) * 100),
-            topic: topicLabel,
+            }
+            return {
+                status: 200,
+                body: {
+                    submissionId,
+                    score: correct,
+                    correctCount: correct,
+                    objectiveTotal: totalQuestions,
+                    totalQuestions,
+                    percentage,
+                    earnedXP,
+                    awaitingReview: false,
+                    status: 'submitted',
+                    topic: attempt.topic,
+                },
+            };
         });
+        return res.status(result.status).json(result.body);
     } catch (error: any) {
         console.error('[practice/submit] Unexpected error:', error);
         res.status(500).json({ error: error.message || 'Failed to submit practice' });

@@ -235,12 +235,47 @@ export default function StudentDashboardPage({
     const [isCreatingDocument, setIsCreatingDocument] = useState(false);
 
     const [totalXP, setTotalXP] = useState(0);
+    const [masteryData, setMasteryData] = useState<any[]>([]);
 
     useEffect(() => {
-      const storedXP = localStorage.getItem('elora_student_xp');
-      const val = storedXP !== null ? parseInt(storedXP, 10) : ((currentUser as any)?.total_xp || (currentUser as any)?.totalXp || 0);
-      setTotalXP(val || 0);
-    }, [currentUser]);
+      if (isDemo) {
+        const storedXP = localStorage.getItem('elora_student_xp');
+        setTotalXP(storedXP !== null ? parseInt(storedXP, 10) || 0 : 0);
+        return;
+      }
+      setTotalXP(Number((currentUser as any)?.total_xp ?? (currentUser as any)?.totalXp ?? 0));
+    }, [currentUser, isDemo]);
+
+    useEffect(() => {
+      if (isDemo) {
+        setMasteryData([]);
+        return;
+      }
+      let cancelled = false;
+      fetch(`${API_BASE}/dashboard/student-evidence`, { headers: dataService.getAuthHeaders() })
+        .then(response => response.ok ? response.json() : Promise.reject(new Error(`Evidence request failed: ${response.status}`)))
+        .then(payload => {
+          if (!cancelled) {
+            // The card only renders comparisons when both values are persisted;
+            // never manufacture a baseline from the current score.
+            setMasteryData((payload.evidence || [])
+              .filter((item: any) => Number.isFinite(item.currentWeek) && Number.isFinite(item.previousWeek) && Number.isFinite(item.personalBest))
+              .map((item: any, index: number) => ({
+                subject: item.subject,
+                previousWeek: item.previousWeek,
+                currentWeek: item.currentWeek,
+                personalBest: item.personalBest,
+                note: `${item.attempts} scored evidence records`,
+                color: ['#68507B', '#0EA5E9', '#10B981', '#F59E0B'][index % 4],
+              })));
+          }
+        })
+        .catch(error => {
+          console.error('[StudentDashboard] Failed to load learning evidence:', error);
+          if (!cancelled) setMasteryData([]);
+        });
+      return () => { cancelled = true; };
+    }, [isDemo]);
 
     const getRankDetails = (xp: number) => {
       const tiers = [
@@ -551,7 +586,6 @@ export default function StudentDashboardPage({
                     }
 
                     const isSubmitted = derivedStatus === 'submitted';
-                    const isInProgress = derivedStatus === 'in_progress';
 
                     return {
                         id: a.id,
@@ -566,8 +600,8 @@ export default function StudentDashboardPage({
                         gamePackId: a.gamePackId || a.game_pack_id || 'practice-general',
                         questions: parsedQuestions,
                         metrics: a.metrics || {
-                            completed: isSubmitted ? parsedQuestions.length : (isInProgress ? Math.max(1, Math.floor(parsedQuestions.length / 2)) : 0),
-                            progress: isSubmitted ? 100 : (isInProgress ? 50 : 0)
+                            completed: isSubmitted ? parsedQuestions.length : 0,
+                            progress: isSubmitted ? 100 : 0
                         }
                     };
                 });
@@ -806,7 +840,6 @@ export default function StudentDashboardPage({
                         }
 
                         const isSubmitted = derivedStatus === 'submitted';
-                        const isInProgress = derivedStatus === 'in_progress';
 
                         return {
                             id: a.id,
@@ -821,8 +854,8 @@ export default function StudentDashboardPage({
                             gamePackId: a.gamePackId || a.game_pack_id || 'practice-general',
                             questions: parsedQuestions,
                             metrics: a.metrics || {
-                                completed: isSubmitted ? parsedQuestions.length : (isInProgress ? Math.max(1, Math.floor(parsedQuestions.length / 2)) : 0),
-                                progress: isSubmitted ? 100 : (isInProgress ? 50 : 0)
+                                completed: isSubmitted ? parsedQuestions.length : 0,
+                                progress: isSubmitted ? 100 : 0
                             }
                         };
                     });
@@ -1121,7 +1154,7 @@ export default function StudentDashboardPage({
 
     // Derived objects for modernized UI sections
     const performanceSummary = {
-        topicsMastered: completedAssignments.length,
+        completedAssignments: completedAssignments.length,
         xpReward: isDemo ? 12450 : 0,
         weeklyRank: 'Bronze 1',
         streak: streakData?.streakWeeks ?? 0
@@ -1443,15 +1476,14 @@ export default function StudentDashboardPage({
                                                         </div>
                                                         <h3 className="text-sm font-semibold tracking-tight" style={{ color: theme.textPrimary }}>Performance Snapshot</h3>
                                                     </div>
-                                                    <div className="bg-emerald-50 text-emerald-700 text-[10px] font-semibold px-2 py-0.5 rounded-full uppercase tracking-tight">On Track</div>
+                                                    <div className="bg-slate-100 text-slate-600 text-[10px] font-semibold px-2 py-0.5 rounded-full uppercase tracking-tight">Learning overview</div>
                                                 </div>
 
                                                 <div className="grid grid-cols-2 gap-x-8 gap-y-6">
                                                     <div>
-                                                        <label className="text-[11px] font-medium text-slate-500 uppercase tracking-widest block mb-1.5 opacity-80">Topics Mastered</label>
+                                                        <label className="text-[11px] font-medium text-slate-500 uppercase tracking-widest block mb-1.5 opacity-80">Completed Assignments</label>
                                                         <div className="flex items-baseline gap-2">
-                                                            <span className="text-2xl font-semibold text-slate-900 tracking-tighter tabular-nums truncate">{performanceSummary.topicsMastered}</span>
-                                                            <span className="text-[11px] font-semibold text-emerald-500">+2</span>
+                                                            <span className="text-2xl font-semibold text-slate-900 tracking-tighter tabular-nums truncate">{performanceSummary.completedAssignments}</span>
                                                         </div>
                                                     </div>
                                                     <div>
@@ -1827,7 +1859,7 @@ export default function StudentDashboardPage({
                                             </section>
 
                                             {/* SELF-REFERENTIAL MASTERY RADAR (Anxiety-Free Growth) */}
-                                            <SelfReferentialMasteryCard className="mt-10" />
+                                            <SelfReferentialMasteryCard className="mt-10" data={masteryData} />
                                         </div>
 
                                         {/* RIGHT SIDEBAR COLUMN */}

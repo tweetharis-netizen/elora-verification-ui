@@ -1,13 +1,38 @@
 import { Router } from 'express';
 import { randomUUID } from 'crypto';
-import { db, withTransaction } from '../database.js';
+import { db, withTransaction, executeTransaction } from '../database.js';
 import { db as memoryDb } from '../db.js';
 import { isValidUuid } from '../middleware/context.js';
 import { requireAuth, requireRole, type AuthRequest } from '../middleware/auth.js';
 import { getTeacherDashboardAnalytics, submitAssignment, submitAssignmentAttempt } from '../controllers/assignments.js';
 import { canTeacherManageAssignment, isTeacherInClass } from '../services/classroomAuth.js';
+import { recordLearnerEvidence } from '../services/learningProfileService.js';
+import { evaluateSubmission } from '../services/aiGradingService.js';
 
 const router = Router();
+
+const STUDENT_QUESTION_KEYS = new Set([
+    'correctanswer', 'correctoptionindex', 'correctindex', 'correctchoice',
+    'answer', 'answerkey', 'expectedanswer', 'expectedoptionindex', 'iscorrect', 'correctness',
+    'modelanswer', 'modelsolution', 'solution', 'explanation', 'reasoning', 'correctexplanation', 'answerexplanation', 'solutionsteps', 'workedsolution', 'rubric', 'rubriccriteria',
+    'gradingrubric', 'gradingkey',
+]);
+
+function toStudentQuestion(question: any): Record<string, unknown> {
+    const strip = (value: any): any => {
+        if (Array.isArray(value)) return value.map(strip);
+        if (!value || typeof value !== 'object') return value;
+        return Object.fromEntries(
+            Object.entries(value)
+                .filter(([key]) => {
+                    const normalized = key.toLowerCase().replace(/[_\s-]/g, '');
+                    return !STUDENT_QUESTION_KEYS.has(normalized) && !normalized.includes('rubric');
+                })
+                .map(([key, nested]) => [key, strip(nested)]),
+        );
+    };
+    return strip(question && typeof question === 'object' ? question : {}) as Record<string, unknown>;
+}
 
 // student submits a quiz-based assignment attempt
 router.post('/attempt/:attemptId/submit', requireAuth, requireRole('student'), submitAssignmentAttempt);
@@ -68,19 +93,12 @@ router.get('/', requireAuth, async (req: AuthRequest, res) => {
                     console.error('Failed to parse questions for assignment', row.id, e);
                 }
 
-                let parsedRubric = row.rubric;
-                try {
-                    if (row.rubric && typeof row.rubric === 'string' && (row.rubric.startsWith('{') || row.rubric.startsWith('['))) {
-                        parsedRubric = JSON.parse(row.rubric);
-                    }
-                } catch {
-                    // preserve string
-                }
-
+                // The student response omits assignment-wide rubrics and all grading keys.
+                // Demo scenarios remain explicit and are not used for real accounts.
+                const safeRow = (req.user as any)?.isDemo === true ? row : toStudentQuestion(row);
                 return {
-                    ...row,
-                    questions: parsedQuestions,
-                    rubric: parsedRubric,
+                    ...safeRow,
+                    questions: (req.user as any)?.isDemo === true ? parsedQuestions : parsedQuestions.map(toStudentQuestion),
                     revision: Number(row.revision ?? 1),
                     updatedAt: row.updated_at || row.created_at || new Date().toISOString(),
                 };
@@ -224,6 +242,253 @@ router.get('/:id/results', requireAuth, async (req: AuthRequest, res) => {
 // ─── GET /catalog — Authoritative Library Catalog ────────────────────────────
 // Accessible to any authenticated user (teacher, student, parent).
 // Serves canonical curated assignments, templates, and video resources.
+// Student library submissions always resolve the template on the server. The
+// browser sends only answers, never a question set or grading key.
+router.post('/catalog/:id/submit', requireAuth, requireRole('student'), async (req: AuthRequest, res) => {
+    try {
+        const catalogItem = LIBRARY_CATALOG[req.params.id];
+        const answers = req.body?.answers;
+        const clientSubmissionId = req.body?.submissionId;
+        if (!catalogItem || !Array.isArray(answers) || typeof clientSubmissionId !== 'string' || !clientSubmissionId.trim()) {
+            return res.status(400).json({ error: 'A valid template, submissionId and answers array are required' });
+        }
+        if (
+            answers.length > 100 ||
+            answers.some((answer: any) => !answer || typeof answer.questionId !== 'string' || !answer.questionId.trim()) ||
+            new Set(answers.map((answer: any) => answer.questionId)).size !== answers.length
+        ) {
+            return res.status(400).json({ error: 'Answers must contain unique, valid question IDs' });
+        }
+        if (clientSubmissionId.trim().length > 100 || !/^[a-zA-Z0-9_-]+$/.test(clientSubmissionId.trim())) {
+            return res.status(400).json({ error: 'Invalid submission identifier' });
+        }
+
+        const attemptId = `library-${req.user!.id}-${req.params.id}-${clientSubmissionId.trim()}`;
+        const existing = await db.get(
+            `SELECT * FROM practice_attempts WHERE id = ? AND student_id = ?`,
+            attemptId, req.user!.id,
+        ) as any;
+        if (existing?.status === 'submitted' || existing?.status === 'needs_review') {
+            const awaitingReview = existing.percentage === null || existing.percentage === undefined;
+            return res.json({
+                submissionId: existing.submission_id,
+                score: existing.score,
+                correctCount: Number(existing.objective_correct ?? existing.score ?? 0),
+                objectiveTotal: Number(existing.objective_total ?? existing.total_questions ?? 0),
+                totalQuestions: existing.total_questions,
+                percentage: awaitingReview ? null : existing.percentage,
+                earnedXP: Number(existing.earned_xp || 0),
+                awaitingReview,
+                status: awaitingReview ? 'awaiting_review' : 'submitted',
+                idempotent: true,
+            });
+        }
+
+        const questions = catalogItem.questions;
+        const answerMap = new Map(answers.map((answer: any) => [answer.questionId, answer.value]));
+        const unknownQuestion = answers.some((answer: any) => !questions.some(question => question.id === answer.questionId));
+        if (unknownQuestion || answers.length > questions.length) {
+            return res.status(400).json({ error: 'Unknown or duplicate question submitted' });
+        }
+
+        for (const question of questions) {
+            const value = answerMap.get(question.id);
+            if (value === undefined || value === null || value === '') continue;
+            if ((question.type === 'mcq' || question.type === 'interactive') &&
+                typeof value !== 'string' && (!Number.isInteger(value) || Number(value) < 0 || Number(value) >= question.options.length)) {
+                return res.status(400).json({ error: 'Invalid option value' });
+            }
+        }
+
+        await db.run(
+            `INSERT INTO practice_attempts (id, student_id, topic, questions, status)
+             VALUES (?, ?, ?, ?, 'open') ON CONFLICT (id, student_id) DO NOTHING`,
+            attemptId, req.user!.id, catalogItem.title, JSON.stringify(questions),
+        );
+        const submissionId = randomUUID();
+        const isObjective = (question: any) =>
+            ['mcq', 'interactive', 'multiple_choice', 'multiple-choice'].includes(String(question.type || '').toLowerCase()) ||
+            (Array.isArray(question.options) && question.options.length > 0);
+
+        const results = await Promise.all(questions.map(async (question: any) => {
+            const value = answerMap.get(question.id);
+            if (isObjective(question)) {
+                const options: string[] = Array.isArray(question.options) ? question.options.map(String) : [];
+                let expected = Number.isInteger(question.correctOptionIndex)
+                    ? Number(question.correctOptionIndex)
+                    : (Number.isInteger(question.correctIndex) ? Number(question.correctIndex) : -1);
+                if ((expected < 0 || expected >= options.length) && question.correctAnswer !== undefined) {
+                    expected = options.findIndex(option => option === String(question.correctAnswer));
+                }
+                if (expected < 0 || expected >= options.length) {
+                    return {
+                        question, value, kind: 'objective' as const, outcome: 'needs_review' as const,
+                        points: 0, confidenceClass: 'low' as const, gradingSource: 'system' as const,
+                        feedback: 'This question is awaiting review because a valid answer key is not configured.',
+                    };
+                }
+                const hasAnswer = value !== undefined && value !== null && String(value).trim() !== '';
+                const correct = hasAnswer && (value === expected || value === options[expected]);
+                return {
+                    question, value, kind: 'objective' as const,
+                    outcome: correct ? 'correct' as const : 'incorrect' as const,
+                    points: correct ? 100 : 0,
+                    confidenceClass: 'high' as const, gradingSource: 'system' as const,
+                    feedback: hasAnswer ? (correct ? 'Correct answer.' : 'Review this concept and try a similar question.')
+                        : 'No answer was submitted for this question.',
+                };
+            }
+
+            const answerText = String(value ?? '').trim();
+            if (!answerText) {
+                return {
+                    question, value, kind: 'open_ended' as const, outcome: 'incorrect' as const,
+                    points: 0, confidenceClass: 'high' as const, gradingSource: 'system' as const,
+                    feedback: 'No response was submitted for this question.',
+                };
+            }
+
+            const rubric = String(question.rubric || question.rubricCriteria || '').trim();
+            const hasRubric = rubric.length >= 20 &&
+                !/^no rubric provided\.?$/i.test(rubric) &&
+                !['n/a', 'none', 'no rubric', 'not provided'].includes(rubric.toLowerCase());
+            if (!hasRubric) {
+                return {
+                    question, value, kind: 'open_ended' as const, outcome: 'needs_review' as const,
+                    points: 0, confidenceClass: 'low' as const, gradingSource: 'ai' as const,
+                    feedback: 'This response is awaiting review because a usable grading rubric was not provided.',
+                };
+            }
+
+            const expectedAnswer = question.modelAnswer || question.correctAnswer;
+            const hasProvider = Boolean(process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY);
+            if (!hasProvider) {
+                return {
+                    question, value, kind: 'open_ended' as const, outcome: 'needs_review' as const,
+                    points: 0, confidenceClass: 'low' as const, gradingSource: 'ai' as const,
+                    feedback: 'A grading provider is unavailable, so Elora has not assigned a numeric score.',
+                };
+            }
+
+            try {
+                const graded = await evaluateSubmission(rubric, answerText, false, {
+                    id: String(question.id),
+                    text: question.text || question.prompt || question.questionText,
+                    rubric,
+                    modelAnswer: expectedAnswer,
+                    correctAnswer: question.correctAnswer,
+                    maxPoints: 100,
+                    conceptId: question.conceptId || catalogItem.subject || catalogItem.title,
+                    topicTag: catalogItem.subject || catalogItem.title,
+                });
+                const confidence = Number(graded.confidence_score);
+                const grade = graded.score === null || graded.score === undefined ? null : Number(graded.score);
+                if (graded.needs_review === true || !Number.isFinite(confidence) || confidence < 70 || grade === null || !Number.isFinite(grade)) {
+                    return {
+                        question, value, kind: 'open_ended' as const, outcome: 'needs_review' as const,
+                        points: 0, confidenceClass: 'low' as const, gradingSource: 'ai' as const,
+                        feedback: graded.ai_feedback || 'Elora could not grade this response confidently. It is awaiting review.',
+                    };
+                }
+                const points = Math.max(0, Math.min(100, grade));
+                const outcome = ['correct', 'partial', 'incorrect'].includes(String(graded.outcome))
+                    ? String(graded.outcome) as 'correct' | 'partial' | 'incorrect'
+                    : (points >= 80 ? 'correct' as const : points > 0 ? 'partial' as const : 'incorrect' as const);
+                return {
+                    question, value, kind: 'open_ended' as const, outcome, points,
+                    confidenceClass: confidence >= 85 ? 'high' as const : 'medium' as const,
+                    gradingSource: 'ai' as const,
+                    feedback: String(graded.ai_feedback || 'Your answer was assessed against the rubric.'),
+                };
+            } catch (gradingError) {
+                console.error('[Library assessment] Open-ended grading requires review:', gradingError);
+                return {
+                    question, value, kind: 'open_ended' as const, outcome: 'needs_review' as const,
+                    points: 0, confidenceClass: 'low' as const, gradingSource: 'ai' as const,
+                    feedback: 'Automated grading was unavailable. This response is awaiting review.',
+                };
+            }
+        }));
+
+        const objectiveResults = results.filter(result => result.kind === 'objective');
+        const objectiveCorrect = objectiveResults.filter(result => result.outcome === 'correct').length;
+        const awaitingReview = results.some(result => result.outcome === 'needs_review');
+        const totalPoints = results.reduce((sum, result) => sum + result.points, 0);
+        const percentage = awaitingReview || questions.length === 0
+            ? null
+            : Math.round(totalPoints / (questions.length * 100) * 100);
+        const baseXP = Number(catalogItem.reward_xp || 100);
+        const earnedXP = percentage === null ? 0 : Math.round(baseXP * percentage / 100);
+        const scoreForStorage = Math.round(objectiveCorrect + results
+            .filter(result => result.kind === 'open_ended' && result.outcome !== 'needs_review')
+            .reduce((sum, result) => sum + result.points / 100, 0));
+        await executeTransaction(async () => {
+            // A pending-review result is persisted as an attempt, not a scored grade.
+            if (!awaitingReview && percentage !== null) {
+                await db.run(
+                    `INSERT INTO assessment_submissions (id, student_id, topic, score, total_questions)
+                     VALUES (?, ?, ?, ?, ?)`,
+                    submissionId, req.user!.id, catalogItem.title, scoreForStorage, questions.length,
+                );
+            }
+            const updateResult = await db.run(
+                `UPDATE practice_attempts
+                 SET status = ?, answers = ?, score = ?, total_questions = ?, percentage = ?,
+                     submission_id = ?, objective_correct = ?, objective_total = ?, earned_xp = ?,
+                     submitted_at = CURRENT_TIMESTAMP
+                 WHERE id = ? AND student_id = ? AND status = 'open'`,
+                awaitingReview ? 'needs_review' : 'submitted',
+                JSON.stringify(answers),
+                scoreForStorage, questions.length, percentage, submissionId,
+                objectiveCorrect, objectiveResults.length, earnedXP,
+                attemptId, req.user!.id,
+            );
+            if (updateResult?.changes === 0 || updateResult?.rowCount === 0) {
+                throw new Error('Assessment attempt was already submitted. Retry to retrieve its saved result.');
+            }
+            for (const result of results) {
+                // Pending-review responses do not become mastery evidence.
+                if (result.outcome === 'needs_review') continue;
+                await recordLearnerEvidence({
+                    studentId: req.user!.id,
+                    assignmentId: req.params.id,
+                    questionId: result.question.id,
+                    attemptId,
+                    conceptId: result.question.conceptId || catalogItem.subject || catalogItem.title,
+                    outcome: result.outcome,
+                    awardedPoints: result.points,
+                    maxPoints: 100,
+                    sourceType: result.kind === 'open_ended' ? 'open_ended_rubric' : 'library',
+                    gradingSource: result.gradingSource,
+                    confidenceClass: result.confidenceClass,
+                    feedback: result.feedback || null,
+                });
+            }
+            if (earnedXP > 0) {
+                await db.run(
+                    `UPDATE users SET total_xp = COALESCE(total_xp, 0) + ? WHERE id = ?`,
+                    earnedXP,
+                    req.user!.id,
+                );
+            }
+        });
+        return res.status(201).json({
+            submissionId,
+            score: scoreForStorage,
+            correctCount: objectiveCorrect,
+            objectiveTotal: objectiveResults.length,
+            totalQuestions: questions.length,
+            percentage,
+            earnedXP,
+            awaitingReview,
+            status: awaitingReview ? 'awaiting_review' : 'submitted',
+        });
+    } catch (error) {
+        console.error('[POST /api/assignments/catalog/:id/submit] Error:', error);
+        return res.status(500).json({ error: 'Unable to submit library assessment' });
+    }
+});
+
 router.get('/catalog', requireAuth, async (req: AuthRequest, res) => {
     try {
         const catalogItems = Object.entries(LIBRARY_CATALOG).map(([id, item]) => ({
@@ -239,7 +504,9 @@ router.get('/catalog', requireAuth, async (req: AuthRequest, res) => {
             yt_id: '',
             difficulty: item.difficulty || 'Foundational',
             xp: item.reward_xp || 100,
-            questions: item.questions || [],
+            questions: req.user?.role === 'teacher'
+                ? item.questions || []
+                : (item.questions || []).map(toStudentQuestion),
         }));
 
         const videoResources = [
@@ -257,6 +524,8 @@ router.get('/catalog', requireAuth, async (req: AuthRequest, res) => {
             success: true,
             data: [...catalogItems, ...videoResources]
         });
+
+
     } catch (err: any) {
         console.error('[GET /api/assignments/catalog] Error:', err);
         return res.status(500).json({ success: false, error: 'CATALOG_ERROR', message: 'Failed to load library catalog.' });
@@ -331,12 +600,14 @@ router.get('/:id', requireAuth, async (req: AuthRequest, res) => {
         const result = {
             ...assignment,
             className: assignment.class_name || 'General Class',
-            questions: parsedQuestions,
+            questions: (authenticatedUserRole === 'teacher' || (req.user as any)?.isDemo === true) ? parsedQuestions : parsedQuestions.map(toStudentQuestion),
             revision: Number(assignment.revision ?? 1),
             updatedAt: assignment.updated_at || assignment.created_at || new Date().toISOString(),
         };
 
-        res.status(200).json({ success: true, ...result, data: result });
+        const isTrustedTeacherOrDemo = authenticatedUserRole === 'teacher' || (req.user as any)?.isDemo === true;
+        const publicResult = isTrustedTeacherOrDemo ? result : toStudentQuestion(result);
+        res.status(200).json({ success: true, ...publicResult, data: publicResult });
     } catch (error: any) {
         console.error('[DB] Error fetching assignment by ID:', error);
         res.status(500).json({ success: false, error: 'Internal server error fetching assignment' });
@@ -1416,4 +1687,3 @@ router.post('/:id/assign-to-class', requireAuth, requireRole('teacher'), async (
 });
 
 export default router;
-

@@ -2005,22 +2005,23 @@ export const triggerSynthesisGeneration = async (): Promise<any> => {
 // ── Adaptive Practice API ─────────────────────────────────────────────────────
 
 export interface PracticeQuestion {
+    id: string;
     questionText: string;
     options: string[];
-    correctOptionIndex: number;
+    conceptId?: string | null;
 }
 
 export interface GeneratePracticeResponse {
+    attemptId: string;
     questions: PracticeQuestion[];
     classId: string | null;
     topic: string;
+    conceptId?: string | null;
 }
 
 export interface SubmitPracticePayload {
-    answers: number[];
-    questions: PracticeQuestion[];
-    classId?: string | null;
-    topic?: string;
+    attemptId: string;
+    answers: Array<number | null> | Record<string, number | null>;
 }
 
 export interface SubmitPracticeResponse {
@@ -2029,6 +2030,7 @@ export interface SubmitPracticeResponse {
     totalQuestions: number;
     percentage: number;
     topic: string;
+    idempotent?: boolean;
 }
 
 export const generatePractice = async (): Promise<GeneratePracticeResponse> => {

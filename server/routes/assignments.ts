@@ -459,8 +459,10 @@ router.post('/catalog/:id/submit', requireAuth, requireRole('student'), async (r
                 throw new Error('Assessment attempt was already submitted. Retry to retrieve its saved result.');
             }
             for (const result of results) {
-                // Pending-review responses do not become mastery evidence.
-                if (result.outcome === 'needs_review') continue;
+                // Pending-review and unanswered responses do not become mastery evidence.
+                if (result.outcome === 'needs_review' ||
+                    result.value === undefined || result.value === null ||
+                    String(result.value).trim() === '') continue;
                 await recordLearnerEvidence({
                     studentId: req.user!.id,
                     assignmentId: req.params.id,

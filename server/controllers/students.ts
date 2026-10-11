@@ -65,28 +65,10 @@ export const createStudentGameSession = async (req: AuthRequest, res: Response):
         results: isDemo && Array.isArray(results) ? results : [],
     };
 
-    if (isDemo) {
-        mockDb.gameSessions.push(newSession);
-    } else {
-        try {
-            await sqliteDb.prepare(`
-                INSERT INTO game_sessions (id, student_id, pack_id, class_id, score, topic_tags, results, played_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            `).run(
-                newSession.id,
-                studentId,
-                packId,
-                null,
-                0,
-                JSON.stringify([]),
-                JSON.stringify([]),
-                newSession.playedAt,
-            );
-        } catch (error) {
-            console.error('Error persisting provisional game session to SQLite:', error);
-            return res.status(500).json({ error: 'Unable to persist provisional session before grading' });
-        }
-    }
+    // Demo sessions can be stored immediately. For real users this is only a
+    // provisional response containing an opaque session ID; do not persist any
+    // activity until submitAssignmentAttempt validates the canonical questions.
+    if (isDemo) mockDb.gameSessions.push(newSession);
 
     return res.status(201).json(newSession);
 };

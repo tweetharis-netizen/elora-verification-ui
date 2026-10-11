@@ -276,12 +276,17 @@ router.post('/catalog/:id/submit', requireAuth, requireRole('student'), async (r
             attemptId, req.user!.id,
         ) as any;
         if (existing?.status === 'submitted') {
+            const awaitingReview = existing.percentage === null || existing.percentage === undefined;
             return res.json({
                 submissionId: existing.submission_id,
                 score: existing.score,
+                correctCount: Number(existing.objective_correct ?? existing.score ?? 0),
+                objectiveTotal: Number(existing.objective_total ?? existing.total_questions ?? 0),
                 totalQuestions: existing.total_questions,
-                percentage: existing.percentage,
-                status: 'submitted',
+                percentage: awaitingReview ? null : existing.percentage,
+                earnedXP: Number(existing.earned_xp || 0),
+                awaitingReview,
+                status: awaitingReview ? 'awaiting_review' : 'submitted',
                 idempotent: true,
             });
         }
@@ -434,22 +439,23 @@ router.post('/catalog/:id/submit', requireAuth, requireRole('student'), async (r
             .reduce((sum, result) => sum + result.points / 100, 0));
         await executeTransaction(async () => {
             await db.run(
-                `INSERT INTO assessment_submissions (id, student_id, topic, score, total_questions)
-                 VALUES (?, ?, ?, ?, ?)`,
-                submissionId, req.user!.id, catalogItem.title, Math.round(score / 100), questions.length,
+                \`INSERT INTO assessment_submissions (id, student_id, topic, score, total_questions)
+                 VALUES (?, ?, ?, ?, ?)\`,
+                submissionId, req.user!.id, catalogItem.title, scoreForStorage, questions.length,
             );
             await db.run(
-                `UPDATE practice_attempts
-                 SET status = 'submitted', score = ?, total_questions = ?, percentage = ?, submission_id = ?, submitted_at = CURRENT_TIMESTAMP
-                 WHERE id = ? AND student_id = ? AND status = 'open'`,
-                Math.round(score / 100), questions.length, percentage, submissionId, attemptId, req.user!.id,
+                \`UPDATE practice_attempts
+                 SET status = 'submitted', score = ?, total_questions = ?, percentage = ?,
+                     submission_id = ?, objective_correct = ?, objective_total = ?, earned_xp = ?,
+                     submitted_at = CURRENT_TIMESTAMP
+                 WHERE id = ? AND student_id = ? AND status = 'open'\`,
+                scoreForStorage, questions.length, percentage, submissionId,
+                objectiveCorrect, objectiveResults.length, earnedXP,
+                attemptId, req.user!.id,
             );
-            const awaitingReview = results.some(result => result.outcome === 'needs_review');
-            const earnedXP = awaitingReview ? 0 : Math.round(score / 100) * 10;
-            if (earnedXP > 0) {
-                await db.run(`UPDATE users SET total_xp = COALESCE(total_xp, 0) + ? WHERE id = ?`, earnedXP, req.user!.id);
-            }
             for (const result of results) {
+                // Pending-review responses do not become mastery evidence.
+                if (result.outcome === 'needs_review') continue;
                 await recordLearnerEvidence({
                     studentId: req.user!.id,
                     assignmentId: req.params.id,
@@ -460,21 +466,28 @@ router.post('/catalog/:id/submit', requireAuth, requireRole('student'), async (r
                     awardedPoints: result.points,
                     maxPoints: 100,
                     sourceType: 'library',
-                    gradingSource: 'system',
-                    confidenceClass: result.outcome === 'needs_review' ? 'low' : 'high',
-                    feedback: result.outcome === 'needs_review'
-                        ? 'This response is awaiting teacher review because no reliable rubric was provided.'
-                        : null,
+                    gradingSource: result.gradingSource,
+                    confidenceClass: result.confidenceClass,
+                    feedback: result.feedback || null,
                 });
             }
+            if (earnedXP > 0) {
+                await db.run(
+                    \`UPDATE users SET total_xp = COALESCE(total_xp, 0) + ? WHERE id = ?\`,
+                    earnedXP,
+                    req.user!.id,
+                );
+            }
         });
-        const awaitingReview = results.some(result => result.outcome === 'needs_review');
         return res.status(201).json({
             submissionId,
-            score: Math.round(score / 100),
+            score: scoreForStorage,
+            correctCount: objectiveCorrect,
+            objectiveTotal: objectiveResults.length,
             totalQuestions: questions.length,
             percentage,
-            earnedXP: awaitingReview ? 0 : Math.round(score / 100) * 10,
+            earnedXP,
+            awaitingReview,
             status: awaitingReview ? 'awaiting_review' : 'submitted',
         });
     } catch (error) {

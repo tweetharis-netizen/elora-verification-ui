@@ -140,12 +140,12 @@ const Hero = () => {
             Elora helps Singapore secondary school students make sense of tricky topics, practise step by step and figure out what to revise next.
           </p>
           <div className="flex flex-wrap items-center gap-4">
-            <a
-              href="/demo/student"
+            <Link
+              to="/demo/student"
               className="bg-white text-elora-400 px-8 py-3 rounded-lg font-medium transition-all hover:-translate-y-0.5 shadow-md hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
             >
               Try Elora
-            </a>
+            </Link>
             <a
               href="#features"
               className="flex items-center justify-center bg-transparent hover:bg-white/5 text-white px-8 py-3 rounded-lg font-medium transition-all hover:-translate-y-0.5 border border-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
@@ -271,7 +271,7 @@ const PerspectivesSection = () => {
         'Identify where students need support without drowning in raw data.',
         'Draft clear, constructive parent updates ready for quick review.',
       ],
-      link: '/coming-soon',
+      link: '/demo/teacher',
       cta: 'Enter Teacher Demo'
     },
     {
@@ -286,7 +286,7 @@ const PerspectivesSection = () => {
         'Turn academic concerns into actionable next steps at home.',
         'Understand classroom progress without navigating complex dashboards.',
       ],
-      link: '/coming-soon',
+      link: '/demo/parent',
       cta: 'Enter Parent Demo'
     },
   ];
@@ -378,12 +378,12 @@ const ProductUISection = () => {
             <p className="text-elora-400/70 text-sm mb-8">
               The student experience is one part of Elora. Separate teacher and parent spaces support the wider learning journey.
             </p>
-            <a
-              href="/demo/student"
+            <Link
+              to="/demo/student"
               className="inline-block bg-elora-400 text-white px-6 py-3 rounded-lg font-medium transition-all hover:-translate-y-0.5 shadow-md hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-300"
             >
               See how it works
-            </a>
+            </Link>
           </div>
 
           <div className="relative h-[450px] w-full perspective-1000">
@@ -836,12 +836,12 @@ const FinalCTA = () => {
             Try the student experience first, or create an account when you are ready to set up your own space.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-6">
-            <a
-              href="/demo/student"
+            <Link
+              to="/demo/student"
               className="flex items-center justify-center w-full sm:w-auto bg-white text-elora-400 hover:bg-white/90 px-10 py-4 rounded-xl font-bold transition-all hover:-translate-y-1 shadow-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
             >
               Try Elora
-            </a>
+            </Link>
             <Link
               to="/our-story"
               className="flex items-center justify-center w-full sm:w-auto bg-white/5 border border-white/20 hover:bg-white/10 text-white px-10 py-4 rounded-xl font-medium transition-all hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"

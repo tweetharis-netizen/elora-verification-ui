@@ -35,6 +35,7 @@ await runMigrations();
 const testStudentId = 'student_1';
 const practiceTopic = `assessment-integrity-test-${randomUUID()}`;
 const practiceAttemptIds: string[] = [];
+const libraryAttemptIds: string[] = [];
 const assessmentSubmissionIds: string[] = [];
 const originalUser = await db.get('SELECT total_xp FROM users WHERE id = ?', testStudentId) as any;
 const app = express();
@@ -68,6 +69,45 @@ try {
     });
     check(hiddenKeyResponse.status === 400, 'Library submit route is registered and rejects unknown templates without writing data');
 
+    const libraryItem = catalog.body.data.find((item: any) =>
+        item.type === 'assignment' && Array.isArray(item.questions) && item.questions.length > 0 &&
+        item.questions.every((question: any, index: number) => typeof (question.id ?? String(index)) === 'string')
+    );
+    check(Boolean(libraryItem), 'A canonical Library assessment template is available for submission testing');
+    if (libraryItem) {
+        const libraryToken = `library-test-${randomUUID().replace(/-/g, '')}`;
+        const libraryAttemptId = `library-${testStudentId}-${libraryItem.id}-${libraryToken}`;
+        libraryAttemptIds.push(libraryAttemptId);
+        const libraryAnswers = libraryItem.questions.map((question: any, index: number) => ({
+            questionId: String(question.id ?? index),
+            value: Array.isArray(question.options) && question.options.length > 0
+                ? question.options[0]
+                : 'A written response for review',
+            // These malicious fields must never influence canonical grading.
+            isCorrect: true,
+            correctAnswer: 'attacker-controlled',
+            answerKey: 'attacker-controlled',
+        }));
+        const beforeLibraryXp = await db.get('SELECT total_xp FROM users WHERE id = ?', testStudentId) as any;
+        const librarySubmission = await request(base, `/api/assignments/catalog/${encodeURIComponent(libraryItem.id)}/submit`, {
+            method: 'POST',
+            body: JSON.stringify({ submissionId: libraryToken, answers: libraryAnswers }),
+        });
+        check(librarySubmission.status === 201, 'Library submission is graded from the canonical server template');
+        if (librarySubmission.status === 201 && typeof librarySubmission.body.submissionId === 'string') {
+            if (librarySubmission.body.status === 'submitted') assessmentSubmissionIds.push(librarySubmission.body.submissionId);
+            const xpAfterFirst = await db.get('SELECT total_xp FROM users WHERE id = ?', testStudentId) as any;
+            const libraryRetry = await request(base, `/api/assignments/catalog/${encodeURIComponent(libraryItem.id)}/submit`, {
+                method: 'POST',
+                body: JSON.stringify({ submissionId: libraryToken, answers: libraryAnswers }),
+            });
+            const xpAfterRetry = await db.get('SELECT total_xp FROM users WHERE id = ?', testStudentId) as any;
+            check(libraryRetry.status === 200 && libraryRetry.body.idempotent === true, 'Library retry returns the original saved result');
+            check(Number(xpAfterRetry?.total_xp || 0) === Number(xpAfterFirst?.total_xp || 0), 'Library retry does not award XP twice');
+            check(Number(xpAfterFirst?.total_xp || 0) >= Number(beforeLibraryXp?.total_xp || 0), 'Library XP is only changed by server-validated scoring');
+        }
+    }
+
     const generated = await request(base, '/api/practice/generate', {
         method: 'POST',
         body: JSON.stringify({ concept: practiceTopic, conceptId: practiceTopic }),
@@ -87,12 +127,15 @@ try {
     });
     check(submitted.status === 200 && submitted.body.totalQuestions === generated.body.questions.length, 'Submission ignores client-supplied question data');
     if (typeof submitted.body.submissionId === 'string') assessmentSubmissionIds.push(submitted.body.submissionId);
+    const xpAfterPracticeSubmit = await db.get('SELECT total_xp FROM users WHERE id = ?', testStudentId) as any;
 
     const duplicate = await request(base, '/api/practice/submit', {
         method: 'POST',
         body: JSON.stringify({ attemptId: generated.body.attemptId, answers: answers.map(() => 999) }),
     });
     check(duplicate.status === 200 && duplicate.body.idempotent === true, 'Duplicate submission is idempotent');
+    const xpAfterPracticeRetry = await db.get('SELECT total_xp FROM users WHERE id = ?', testStudentId) as any;
+    check(Number(xpAfterPracticeRetry?.total_xp || 0) === Number(xpAfterPracticeSubmit?.total_xp || 0), 'Adaptive-practice retry does not award XP twice');
 
     const wrongOwner = await request(base, '/api/practice/submit', {
         method: 'POST',
@@ -114,12 +157,12 @@ try {
 } finally {
     server.close();
     // Only remove rows created by this run. Never wipe all attempts from a shared demo account.
-    for (const attemptId of practiceAttemptIds) {
+    for (const attemptId of [...practiceAttemptIds, ...libraryAttemptIds]) {
         try {
             await db.run('DELETE FROM learner_evidence_records WHERE attempt_id = ?', attemptId);
             await db.run('DELETE FROM practice_attempts WHERE id = ? AND student_id = ?', attemptId, testStudentId);
         } catch (cleanupError) {
-            console.warn('Targeted practice cleanup warning:', cleanupError);
+            console.warn('Targeted assessment cleanup warning:', cleanupError);
         }
     }
     for (const submissionId of assessmentSubmissionIds) {

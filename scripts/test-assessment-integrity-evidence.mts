@@ -5,6 +5,7 @@ import { db } from '../server/database.js';
 import { runMigrations } from '../server/db/migrator.js';
 import assignmentsRouter from '../server/routes/assignments.js';
 import practiceRouter from '../server/routes/practice.routes.js';
+import submissionsRouter from '../server/routes/submissions.js';
 
 const PASS = '\x1b[32m✓\x1b[0m';
 const FAIL = '\x1b[31m✗\x1b[0m';
@@ -18,12 +19,12 @@ function check(condition: boolean, message: string): void {
     }
 }
 
-async function request(base: string, path: string, options: RequestInit = {}, user = 'student_1'): Promise<{ status: number; body: any }> {
+async function request(base: string, path: string, options: RequestInit = {}, user: string | null = 'student_1'): Promise<{ status: number; body: any }> {
     const response = await fetch(`${base}${path}`, {
         ...options,
         headers: {
             'Content-Type': 'application/json',
-            'x-user-id': user,
+            ...(user ? { 'x-user-id': user } : {}),
             ...(options.headers || {}),
         },
     });
@@ -37,6 +38,8 @@ const practiceTopic = `assessment-integrity-test-${randomUUID()}`;
 const practiceAttemptIds: string[] = [];
 const libraryAttemptIds: string[] = [];
 const assessmentSubmissionIds: string[] = [];
+const draftSubmissionIds: string[] = [];
+const foreignSubmissionIds: string[] = [];
 const reviewAssignmentId = `assessment-review-${randomUUID()}`;
 const reviewAttemptId = `assessment-review-attempt-${randomUUID()}`;
 const reviewAnswerText = 'I explained the underlying concept in my own words.';
@@ -45,6 +48,7 @@ const app = express();
 app.use(express.json());
 app.use('/api/assignments', assignmentsRouter);
 app.use('/api/practice', practiceRouter);
+app.use('/api/submissions', submissionsRouter);
 const server = await new Promise<http.Server>(resolve => {
     const instance = app.listen(0, () => resolve(instance));
 });
@@ -134,8 +138,75 @@ try {
             type: 'open_ended',
             text: 'Explain the concept in your own words.',
             options: [],
+            correctAnswer: 'PRIVATE_GRADING_KEY_DO_NOT_LEAK',
+            correctOptionIndex: 0,
         }]),
     );
+    // The separately mounted legacy submissions router must enforce the same trust boundary.
+    const noAuthSubmissionRead = await request(
+        base,
+        \`/api/submissions/assignment/\${reviewAssignmentId}/student/\${testStudentId}\`,
+        {},
+        null,
+    );
+    check(noAuthSubmissionRead.status === 401, 'Legacy submission-detail route rejects unauthenticated reads');
+
+    const noAuthSubmissionList = await request(base, \`/api/submissions/assignment/\${reviewAssignmentId}\`, {}, null);
+    check(noAuthSubmissionList.status === 401, 'Legacy submission-list route rejects unauthenticated reads');
+
+    const noAuthAiCheck = await request(base, '/api/submissions/nonexistent/ai-check', { method: 'POST' }, null);
+    check(noAuthAiCheck.status === 401, 'Legacy AI-check route rejects unauthenticated requests');
+
+    const noAuthTurnIn = await request(base, '/api/submissions/nonexistent/submit', { method: 'POST' }, null);
+    check(noAuthTurnIn.status === 401, 'Legacy turn-in/grading route rejects unauthenticated requests');
+
+    const draft = await request(base, '/api/submissions', {
+        method: 'POST',
+        body: JSON.stringify({
+            assignment_id: reviewAssignmentId,
+            student_id: 'parent_1',
+            status: 'graded',
+            content: 'My draft answer belongs to the authenticated student.',
+        }),
+    });
+    check(draft.status === 201 && draft.body.student_id === testStudentId && draft.body.status === 'draft',
+        'Draft creation binds ownership and status to the authenticated student');
+    const draftSubmissionId = String(draft.body?.id || '');
+    if (draftSubmissionId) draftSubmissionIds.push(draftSubmissionId);
+
+    if (draftSubmissionId) {
+        const ownDetail = await request(base, \`/api/submissions/assignment/\${reviewAssignmentId}/student/\${testStudentId}\`);
+        check(ownDetail.status === 200, 'Student can read their own submission');
+        const ownQuestionHasKey = (ownDetail.body.questions || []).some((q: any) =>
+            Object.keys(q || {}).some((key: string) => /correct|answerkey|rubric/i.test(key))
+        );
+        check(!ownQuestionHasKey, 'Legacy submission detail hides grading keys from students');
+
+        const otherStudentDetail = await request(
+            base,
+            \`/api/submissions/assignment/\${reviewAssignmentId}/student/parent_1\`,
+        );
+        check(otherStudentDetail.status === 404, 'Student cannot read another user’s submission');
+
+        const studentList = await request(base, \`/api/submissions/assignment/\${reviewAssignmentId}\`);
+        check(studentList.status === 403, 'Students cannot list every submission for an assignment');
+
+        const ownAiCheck = await request(base, \`/api/submissions/\${draftSubmissionId}/ai-check\`, { method: 'POST' });
+        check([200, 422].includes(ownAiCheck.status), 'Own draft AI-check is scoped to the owner and rubric readiness');
+    }
+
+    const foreignOwner = await db.get('SELECT id FROM users WHERE id = ?', 'parent_1') as any;
+    if (foreignOwner && draftSubmissionId) {
+        const foreignId = \`assessment-foreign-submission-\${randomUUID()}\`;
+        foreignSubmissionIds.push(foreignId);
+        await db.run(
+            "INSERT INTO submissions (id, assignment_id, student_id, content, status) VALUES (?, ?, ?, ?, 'draft')",
+            foreignId, reviewAssignmentId, 'parent_1', 'Foreign user submission',
+        );
+        const foreignSubmit = await request(base, \`/api/submissions/\${foreignId}/submit\`, { method: 'POST' });
+        check(foreignSubmit.status === 404, 'Student cannot submit or trigger grading for another user’s submission');
+    }
+
     await db.run(
         `INSERT INTO assignment_attempts (id, assignment_id, student_id, status, updated_at)
          VALUES (?, ?, ?, 'in_progress', CURRENT_TIMESTAMP)`,
@@ -257,6 +328,14 @@ try {
         if (reviewSubmission?.id) {
             await db.run('DELETE FROM submission_answers WHERE submission_id = ?', reviewSubmission.id);
             await db.run('DELETE FROM submissions WHERE id = ?', reviewSubmission.id);
+        }
+        for (const id of draftSubmissionIds) {
+            await db.run('DELETE FROM evaluations WHERE submission_id = ?', id);
+            await db.run('DELETE FROM submissions WHERE id = ?', id);
+        }
+        for (const id of foreignSubmissionIds) {
+            await db.run('DELETE FROM evaluations WHERE submission_id = ?', id);
+            await db.run('DELETE FROM submissions WHERE id = ?', id);
         }
         await db.run('DELETE FROM assignment_attempts WHERE id = ?', reviewAttemptId);
         await db.run('DELETE FROM assignments WHERE id = ?', reviewAssignmentId);

@@ -1792,9 +1792,7 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
       }
 
       if (gameSessionId && awaitingReview) {
-        // Do not leave the client's provisional score in performance history while
-        // an open-ended response is unresolved. The assignment submission itself
-        // remains persisted with a null score and explicit needs-review outcomes.
+        // Do not persist a session if this submission does not have a trusted score.
         await sqliteDb.prepare("DELETE FROM game_sessions WHERE id = ? AND student_id = ?")
           .run(gameSessionId, rawStudentId);
       } else if (gameSessionId && scorePercent !== null) {
@@ -1802,17 +1800,36 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
           resultsList.map((item: any) => item.topicTag)
             .filter((tag: any): tag is string => typeof tag === "string" && tag.trim().length > 0)
         ));
-        await sqliteDb.prepare(
-          "UPDATE game_sessions SET assignment_id = ?, class_id = ?, score = ?, topic_tags = ?, results = ? WHERE id = ? AND student_id = ?"
-        ).run(
-          attempt.assignment_id,
-          assignment.class_id || null,
-          scorePercent,
-          JSON.stringify(topicTags),
-          JSON.stringify(resultsList),
-          gameSessionId,
-          rawStudentId,
-        );
+        const existingGameSession = await sqliteDb.prepare(
+          "SELECT id FROM game_sessions WHERE id = ? AND student_id = ?"
+        ).get(gameSessionId, rawStudentId) as any;
+
+        if (existingGameSession) {
+          await sqliteDb.prepare(
+            "UPDATE game_sessions SET assignment_id = ?, class_id = ?, score = ?, topic_tags = ?, results = ? WHERE id = ? AND student_id = ?"
+          ).run(
+            attempt.assignment_id,
+            assignment.class_id || null,
+            scorePercent,
+            JSON.stringify(topicTags),
+            JSON.stringify(resultsList),
+            gameSessionId,
+            rawStudentId,
+          );
+        } else {
+          await sqliteDb.prepare(
+            "INSERT INTO game_sessions (id, student_id, assignment_id, class_id, pack_id, score, topic_tags, results, played_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)"
+          ).run(
+            gameSessionId,
+            rawStudentId,
+            attempt.assignment_id,
+            assignment.class_id || null,
+            assignment.game_pack_id || null,
+            scorePercent,
+            JSON.stringify(topicTags),
+            JSON.stringify(resultsList),
+          );
+        }
       }
 
       const submissionStatus = awaitingReview ? "submitted" : "completed";

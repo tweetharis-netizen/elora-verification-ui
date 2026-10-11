@@ -144,7 +144,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
       if (!response.ok) throw new Error(payload?.error || 'Unable to submit assessment. Please try again.');
       const objectiveTotal = Number(payload.objectiveTotal ?? (activeAssignment.questions || []).filter(q =>
         ['mcq', 'interactive', 'multiple_choice', 'multiple-choice'].includes(String(q.type || '').toLowerCase()) ||
-        (Array.isArray(q.options) && q.options.length > 0)
+        ('options' in q && Array.isArray(q.options) && q.options.length > 0)
       ).length);
       const awaitingReview = payload.awaitingReview === true || payload.status === 'awaiting_review';
       setGradingResult({

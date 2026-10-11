@@ -32,6 +32,7 @@ export default function StudentGamePage() {
     const [awardedXp, setAwardedXp] = useState<number | null>(null);
     const [awardedBadge, setAwardedBadge] = useState<string | undefined>(undefined);
     const [awaitingReview, setAwaitingReview] = useState(false);
+    const [unscoredPractice, setUnscoredPractice] = useState(false);
 
     // Gameplay state
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
@@ -269,18 +270,27 @@ export default function StudentGamePage() {
             const endTime = new Date().toISOString();
             const status = (livesLeft === 0 && !isCorrect && !isLastQuestion) ? 'abandoned' : 'completed';
 
+            if (!effectiveAttemptId && !isDemoUserId(currentUser?.id)) {
+                setIsFinished(true);
+                setAwardedXp(null);
+                setUnscoredPractice(true);
+                setResults([]);
+                toast('Practice complete. This standalone activity is not connected to a server-validated assessment, so Elora has not issued a score or XP reward.');
+                return;
+            }
+
             try {
                 setIsSubmitting(true);
                 // 1. Save the game session
                 const session = await createStudentGameSession({
                     packId: gamePack?.id || '',
-                    score: finalScore,
+                    score: isDemoUserId(currentUser?.id) ? finalScore : 0,
                     totalQuestions: totalQuestions,
-                    accuracy: finalScore / totalQuestions,
+                    accuracy: isDemoUserId(currentUser?.id) ? finalScore / totalQuestions : 0,
                     startTime: sessionStartTime,
                     endTime,
                     status,
-                    results: updatedResults
+                    results: isDemoUserId(currentUser?.id) ? updatedResults : []
                 });
 
                 // 2. If this was launched from an assignment, mark the attempt as submitted
@@ -316,6 +326,7 @@ export default function StudentGamePage() {
                         }
                         const reviewRequired = response.awaitingReview === true || response.scorePercent === null;
                         setAwaitingReview(reviewRequired);
+                        setUnscoredPractice(false);
                         setAwardedXp(Number(response.awarded_xp ?? 0));
                         if (Array.isArray(response.results)) {
                             setResults(response.results.map((item: any) => ({
@@ -452,6 +463,7 @@ export default function StudentGamePage() {
                 } : undefined}
                 revealCorrectAnswer={isDemoUserId(currentUser?.id)}
                 awaitingReview={awaitingReview}
+                unscoredPractice={unscoredPractice}
                 confirmedXp={awardedXp}
                 status={status}
                 onSelectChoice={handleOptionSelect}

@@ -30,12 +30,55 @@ export const getStudentAssignments = (req: AuthRequest, res: Response) => {
     res.json(uiAssignments);
 };
 
-export const getStudentGameSessions = (req: AuthRequest, res: Response) => {
+export const getStudentGameSessions = async (req: AuthRequest, res: Response): Promise<any> => {
     const studentId = req.user!.id;
-    const sessions = mockDb.gameSessions
-        .filter(s => s.studentId === studentId)
-        .sort((a, b) => new Date(b.playedAt).getTime() - new Date(a.playedAt).getTime());
-    res.json(sessions);
+
+    if (isDemoContext(req)) {
+        const sessions = mockDb.gameSessions
+            .filter(s => s.studentId === studentId)
+            .sort((a, b) => new Date(b.playedAt).getTime() - new Date(a.playedAt).getTime());
+        return res.json(sessions);
+    }
+
+    try {
+        // Only show sessions linked to an assignment with a server-validated
+        // result. Legacy standalone rows may contain scores supplied by the client.
+        const rows = await sqliteDb.prepare(`
+            SELECT id, student_id, pack_id, class_id, score, results, played_at
+            FROM game_sessions
+            WHERE student_id = ? AND assignment_id IS NOT NULL
+            ORDER BY played_at DESC
+            LIMIT 50
+        `).all(studentId) as any[];
+
+        const sessions = rows.map(row => {
+            let results: any[] = [];
+            try {
+                const parsed = typeof row.results === 'string' ? JSON.parse(row.results) : row.results;
+                if (Array.isArray(parsed)) results = parsed;
+            } catch {
+                results = [];
+            }
+            const totalQuestions = results.length;
+            const accuracy = Math.max(0, Math.min(1, Number(row.score || 0) / 100));
+            return {
+                id: row.id,
+                studentId: row.student_id,
+                packId: row.pack_id || '',
+                classId: row.class_id || null,
+                score: totalQuestions > 0 ? Math.round(accuracy * totalQuestions * 100) / 100 : 0,
+                totalQuestions,
+                accuracy,
+                playedAt: row.played_at,
+                status: 'completed',
+                results,
+            };
+        });
+        return res.json(sessions);
+    } catch (error) {
+        console.error('[student/game-sessions] Failed to load verified sessions:', error);
+        return res.status(500).json({ error: 'Unable to load verified game sessions' });
+    }
 };
 
 export const createStudentGameSession = async (req: AuthRequest, res: Response): Promise<any> => {

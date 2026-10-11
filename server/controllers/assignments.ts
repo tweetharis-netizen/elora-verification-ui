@@ -397,7 +397,7 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                 studentId,
                 totalScore: finalScore,
                 submittedAt: new Date().toISOString(),
-                status: awaitingReview ? 'submitted' as const : 'completed' as const
+                status: awaitingReview ? 'pending' as const : 'completed' as const
             };
             db.submissions.push(newSubmission);
             cacheService.invalidatePattern(`copilot-context-${studentId}`);

@@ -556,6 +556,9 @@ export interface QuestionResult {
     studentAnswer: string;
     topicTag: string;
     explanation: string;
+    selectedIndex?: number | null;
+    outcome?: 'correct' | 'partial' | 'incorrect' | 'needs_review';
+    aiFeedback?: string;
 }
 
 export interface GameSession {

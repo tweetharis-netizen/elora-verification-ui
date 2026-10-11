@@ -252,7 +252,13 @@ export default function StudentGamePage() {
             explanation: question?.explanation || 'No explanation available.'
         };
 
-        const updatedResults = [...results, newResult];
+        // A submission can fail after this result has already entered state. On retry,
+        // replace the current question's result instead of appending a duplicate that
+        // the canonical server endpoint correctly rejects.
+        const updatedResults = [
+            ...results.filter(result => result.questionId !== currentQuestionIndex),
+            newResult,
+        ];
         setResults(updatedResults);
 
         // Calculate if game ends this turn

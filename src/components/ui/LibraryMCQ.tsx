@@ -83,6 +83,8 @@ export interface LibraryMCQProps {
   // ─── Grading & robust hint mapping ───────────────────────────────────────
   correctOptionIndex?: number;
   correctAnswer?: string;
+  /** Prevent client-side right/wrong reveal until the server has graded the response. */
+  revealCorrectAnswer?: boolean;
   explanation?: string;
   reasoning?: string;
 }
@@ -251,6 +253,7 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
   borderless = false,
   correctOptionIndex,
   correctAnswer,
+  revealCorrectAnswer = true,
   explanation,
   reasoning,
 }) => {
@@ -274,6 +277,7 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
 
   // Safely compute correct option index with range validation
   const actualCorrectIndex = (() => {
+    if (!revealCorrectAnswer) return -1;
     if (typeof correctOptionIndex === 'number' && !isNaN(correctOptionIndex) && correctOptionIndex >= 0) {
       return correctOptionIndex;
     }
@@ -289,6 +293,7 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
 
   // Safely extract string for correct text label
   const correctText = (() => {
+    if (!revealCorrectAnswer) return '';
     if (typeof correctOptionIndex === 'number' && safeOptions[correctOptionIndex] !== undefined) {
       return safeOptions[correctOptionIndex];
     }
@@ -314,6 +319,9 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
   // ─── Option styling helpers ──────────────────────────────────────────────────
 
   const resolveOptionClass = (idx: number): string => {
+    if (isChecked && !revealCorrectAnswer) {
+      return idx === activeSelectedIndex ? t.optionSelected : t.optionBase;
+    }
     if (isChecked) {
       if (idx === actualCorrectIndex) return t.optionCorrect;
       if (idx === activeSelectedIndex && idx !== actualCorrectIndex) return t.optionWrong;
@@ -324,6 +332,9 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
   };
 
   const resolveIndicatorClass = (idx: number): string => {
+    if (isChecked && !revealCorrectAnswer) {
+      return idx === activeSelectedIndex ? t.indicatorSelected : t.indicator;
+    }
     if (isChecked) {
       if (idx === actualCorrectIndex) return t.indicatorCorrect;
       if (idx === activeSelectedIndex && idx !== actualCorrectIndex) return t.indicatorWrong;
@@ -334,6 +345,7 @@ export const LibraryMCQ: React.FC<LibraryMCQProps> = ({
   };
 
   const showDot = (idx: number): boolean => {
+    if (isChecked && !revealCorrectAnswer) return idx === activeSelectedIndex;
     if (isChecked)
       return idx === actualCorrectIndex || (idx === activeSelectedIndex && idx !== actualCorrectIndex);
     return activeSelectedIndex === idx;

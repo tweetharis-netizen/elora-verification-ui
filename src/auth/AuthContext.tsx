@@ -20,7 +20,7 @@ import React, {
     ReactNode,
 } from 'react';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
-import { setCurrentUser as dsSetCurrentUser, clearAuthToken, setAccessToken, API_BASE } from '../services/dataService';
+import { setCurrentUser as dsSetCurrentUser, clearAuthToken, setAccessToken, getAuthHeaders, API_BASE } from '../services/dataService';
 import { isDemoUserId } from '../utils/demoContext';
 import { supabase } from '../lib/supabase';
 import { getTimezone } from '../lib/deviceContext';
@@ -195,8 +195,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     /**
      * Hydrates the app's CurrentUser from a Supabase OAuth user object.
-     * Intercepts database `profiles` table to check for an authoritative role.
-     * If no profile exists yet, uses the role selected on the login/signup screen.
+     * Resolves the account role from the backend's authoritative users table.
+     * Client role selectors and editable Supabase metadata are not authorization sources.
      */
     async function _hydrateFromSupabaseUser(sbUser: SupabaseUser, accessToken?: string): Promise<CurrentUser> {
         const meta = sbUser.user_metadata ?? {};
@@ -208,7 +208,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // IMPORTANT: We must pass the Supabase JWT as a Bearer token so
         // requireAuth can cryptographically verify the caller's identity.
         // Without this the endpoint returns 401 and backendRole stays null,
-        // causing the system to silently fall through to stale pending_signup_role.
+        // and therefore fails closed when the backend cannot authorize the account.
         let backendRole: UserRole | null = null;
         try {
             // Prefer the token passed in; fall back to the live Supabase session.
@@ -261,6 +261,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setCurrentUser(oauthUser);
         localStorage.setItem(LS_KEY, JSON.stringify(oauthUser));
         dsSetCurrentUser(oauthUser);
+        // Keep API requests authenticated after OAuth hydration. The token is
+        // installed only after the canonical backend role has been resolved.
+        if (resolvedRole && accessToken) {
+            setAccessToken(accessToken);
+        }
         setIsGuest(false);
         return oauthUser;
     }
@@ -396,10 +401,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const fetchCanonicalProfile = async () => {
             try {
                 const res = await fetch(`${API_BASE}/user/profile`, {
-                    headers: {
-                        'x-user-id': currentUser.id,
-                        'x-user-role': currentUser.role || 'teacher',
-                    }
+                    headers: getAuthHeaders(),
                 });
                 if (res.ok) {
                     const json = await res.json();
@@ -431,11 +433,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // ── Actions ────────────────────────────────────────────────────────────────
 
-    const googleSignIn = async (roleHint?: UserRole): Promise<void> => {
-        if (roleHint && (roleHint === 'teacher' || roleHint === 'student' || roleHint === 'parent')) {
-            localStorage.setItem('elora_selected_role', roleHint);
-            sessionStorage.setItem('pending_signup_role', roleHint);
-        }
+    const googleSignIn = async (_roleHint?: UserRole): Promise<void> => {
+        // OAuth metadata or the role picker is not allowed to provision a role.
+        localStorage.removeItem('elora_selected_role');
+        sessionStorage.removeItem('pending_signup_role');
         localStorage.setItem('elora_oauth_redirect_pending', 'true');
         const { error } = await supabase.auth.signInWithOAuth({
             provider: 'google',
@@ -447,29 +448,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
 
     const setRole = async (newRole: UserRole): Promise<void> => {
-        if (supabaseUser) {
-            try {
-                await supabase
-                    .from('profiles')
-                    .upsert({
-                        id: supabaseUser.id,
-                        role: newRole,
-                        full_name: currentUser?.name || supabaseUser.user_metadata?.full_name || 'User',
-                        avatar_url: currentUser?.avatar_url || supabaseUser.user_metadata?.avatar_url || '',
-                        updated_at: new Date().toISOString(),
-                    }, { onConflict: 'id' });
-            } catch (e) {
-                console.warn('[AuthContext] Failed to upsert profile in Supabase:', e);
-            }
+        const activeUser = currentUser;
+        if (!activeUser) return;
+
+        // Only switch among roles already provisioned by the backend. A client
+        // cannot add membership by writing to Supabase profiles or localStorage.
+        const authorizedRoles = Array.isArray(activeUser.roles) && activeUser.roles.length > 0
+            ? activeUser.roles
+            : (activeUser.role ? [activeUser.role] : []);
+
+        if (!authorizedRoles.includes(newRole)) {
+            console.warn('[AuthContext] Ignoring unprovisioned client role switch', {
+                userId: activeUser.id,
+                requestedRole: newRole,
+            });
+            return;
         }
 
         setCurrentUser((prev) => {
-            if (!prev) return prev;
-            const updated: CurrentUser = {
-                ...prev,
-                role: newRole,
-                roles: Array.from(new Set([...(prev.roles || []), newRole])),
-            };
+            if (!prev || !authorizedRoles.includes(newRole)) return prev;
+            const updated: CurrentUser = { ...prev, role: newRole, roles: authorizedRoles };
             localStorage.setItem(LS_KEY, JSON.stringify(updated));
             localStorage.setItem('role', newRole);
             dsSetCurrentUser(updated);
@@ -610,11 +608,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (newName) {
                 fetch(`${API_BASE}/user/profile`, {
                     method: 'PATCH',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'x-user-id': userToPersist.id,
-                        'x-user-role': userToPersist.role || 'teacher',
-                    },
+                    headers: getAuthHeaders(),
                     body: JSON.stringify({ displayName: newName, name: newName }),
                 }).catch((err) => {
                     console.warn('[AuthContext] Failed to persist profile update to backend:', err);

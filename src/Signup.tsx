@@ -3,14 +3,14 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { useAuth, UserRole } from './auth/AuthContext';
-import { supabase } from './lib/supabase';
+import { API_BASE } from './services/dataService';
 
 // Signup no longer receives setIsAuthenticated – auth state is managed by AuthContext.
 // The selected role is passed to /verify via navigation state so VerifyPage can pre-fill it.
 export default function Signup() {
   const navigate = useNavigate();
   const { currentUser, isAuthLoading } = useAuth();
-  const [selectedRole, setSelectedRole] = useState<UserRole>('teacher');
+  const [selectedRole, setSelectedRole] = useState<UserRole>('student');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -34,26 +34,29 @@ export default function Signup() {
     }
 
     try {
-        const { error: signUpError } = await supabase.auth.signUp({
-            email,
-            password,
-            options: {
-                data: {
-                    role: selectedRole,
-                    name: fullName
-                }
-            }
+        const response = await fetch(`${API_BASE}/auth/signup`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                name: fullName.trim(),
+                email: email.trim().toLowerCase(),
+                password,
+                role: selectedRole,
+            }),
         });
 
-        if (signUpError) {
-            if (signUpError.message.toLowerCase().includes('already exists') || signUpError.message.toLowerCase().includes('already registered')) {
-                throw new Error("An account with this email already exists. Please log in.");
-            }
-            throw signUpError;
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(payload.error || 'Signup failed. Please try again.');
         }
 
-        // Navigate to login page
-        navigate('/login', { state: { email, role: selectedRole } });
+        navigate('/login', {
+            state: {
+                email: email.trim().toLowerCase(),
+                role: selectedRole,
+                message: 'Your account has been created. Check your email for the verification link before signing in.',
+            },
+        });
     } catch (err: any) {
         console.error('Signup failed', err);
         setError(err.message || 'Signup failed. Please try again.');
@@ -112,8 +115,8 @@ export default function Signup() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-elora-400 mb-2">I am joining as a...</label>
-              <div className="grid grid-cols-3 gap-2.5">
-                {(['teacher', 'student', 'parent'] as UserRole[]).map((r) => (
+              <div className="grid grid-cols-2 gap-2.5">
+                {(['student', 'parent'] as UserRole[]).map((r) => (
                   <label key={r} className="flex-1 cursor-pointer">
                     <input
                       type="radio"
@@ -129,6 +132,7 @@ export default function Signup() {
                   </label>
                 ))}
               </div>
+              <p className="mt-2 text-xs text-gray-500">Teacher accounts are invitation-only during the pilot. Student and parent accounts can register here.</p>
             </div>
 
             <div>

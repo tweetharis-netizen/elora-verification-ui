@@ -254,6 +254,12 @@ function authHeaders(): Record<string, string> {
         // Continue without device context - not critical
     }
     
+    // Only local development can use the server's exact-ID demo allowlist.
+    // Never send identity headers for real users or to production.
+    if (isDemo && import.meta.env.DEV) {
+        headers['x-user-id'] = _currentUser.id;
+    }
+
     if (_accessToken) {
         headers['Authorization'] = `Bearer ${_accessToken}`;
     }

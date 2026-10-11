@@ -399,78 +399,87 @@ router.post('/:id/grade', requireAuth, requireRole('teacher'), async (req, res) 
             finalFeedback = aiResult.feedback;
         }
 
+        const isTeacherExplicit = reqScore !== undefined && reqScore !== null;
         if (finalScore === null) {
-            const evalId = randomUUID();
-            await db.run(
-                `INSERT INTO evaluations (id, submission_id, score, ai_feedback, evaluation_type) VALUES (?, ?, ?, ?, ?)`,
-                evalId, submissionId, null, finalFeedback || '', 'summative'
-            );
+            const persisted = await executeTransaction(async () => {
+                const update = await db.run(
+                    "UPDATE submissions SET status = 'pending', score = NULL, total_score = NULL, feedback = ? WHERE id = ? AND status NOT IN ('graded', 'completed')",
+                    finalFeedback || '', submissionId,
+                ) as any;
+                const changed = typeof update?.changes === "number" ? update.changes : update?.rowCount;
+                if (changed === 0) return false;
 
-            await db.run(
-                `UPDATE submissions SET status = 'pending', score = NULL, total_score = NULL, feedback = ? WHERE id = ?`,
-                finalFeedback || '', submissionId
-            );
-
+                const evalId = randomUUID();
+                await db.run(
+                    "INSERT INTO evaluations (id, submission_id, score, ai_feedback, evaluation_type) VALUES (?, ?, ?, ?, ?)",
+                    evalId, submissionId, null, finalFeedback || "", "summative",
+                );
+                return true;
+            });
+            if (!persisted) {
+                return res.status(409).json({ error: "This submission was already finalized by another request" });
+            }
             return res.json({
                 evaluation: { score: null, ai_feedback: finalFeedback },
                 score: null,
                 feedback: finalFeedback,
                 xpAwarded: 0,
-                status: 'pending'
+                status: "pending",
             });
         }
 
         const numScore = Number(finalScore);
         if (!Number.isFinite(numScore) || numScore < 0 || numScore > 100) {
-            return res.status(400).json({ error: 'Teacher score must be between 0 and 100' });
+            return res.status(400).json({ error: "Teacher score must be between 0 and 100" });
         }
 
-        // Record the summative evaluation
-        const evalId = randomUUID();
-        await db.run(
-            `INSERT INTO evaluations (id, submission_id, score, ai_feedback, evaluation_type) VALUES (?, ?, ?, ?, ?)`,
-            evalId, submissionId, numScore, finalFeedback || '', 'summative'
-        );
+        const conceptId = assignment?.topic_tag || assignment?.subject || "Core Concept";
+        const rewardXp = Number(assignment?.reward_xp || 100);
+        const xpToAward = Math.round(Math.max(0, Math.min(100, numScore)) / 100 * rewardXp);
+        // Claim the grade and award XP in one transaction, so concurrent requests
+        // cannot both grade the same pending submission and award duplicate rewards.
+        const persisted = await executeTransaction(async () => {
+            const update = await db.run(
+                "UPDATE submissions SET status = 'graded', score = ?, total_score = ?, feedback = ? WHERE id = ? AND status NOT IN ('graded', 'completed')",
+                numScore, numScore, finalFeedback || "", submissionId,
+            ) as any;
+            const changed = typeof update?.changes === "number" ? update.changes : update?.rowCount;
+            if (changed === 0) return false;
 
-        // Update submission status, score, and feedback in submissions table
-        await db.run(
-            `UPDATE submissions SET status = 'graded', score = ?, total_score = ?, feedback = ? WHERE id = ?`,
-            numScore, numScore, finalFeedback || '', submissionId
-        );
+            const evalId = randomUUID();
+            await db.run(
+                "INSERT INTO evaluations (id, submission_id, score, ai_feedback, evaluation_type) VALUES (?, ?, ?, ?, ?)",
+                evalId, submissionId, numScore, finalFeedback || "", "summative",
+            );
+            await db.run(
+                "UPDATE users SET total_xp = COALESCE(total_xp, 0) + ? WHERE id = ?",
+                xpToAward, submission.student_id,
+            );
+            return true;
+        });
+        if (!persisted) {
+            return res.status(409).json({ error: "This submission was already graded by another request" });
+        }
 
-        // Record authoritative learner evidence
-        const isTeacherExplicit = reqScore !== undefined && reqScore !== null;
-        const conceptId = assignment?.topic_tag || assignment?.subject || 'Core Concept';
         await recordLearnerEvidence({
             studentId: submission.student_id,
             assignmentId: submission.assignment_id,
-            questionId: 'overall',
+            questionId: "overall",
             attemptId: submissionId,
             conceptId,
-            outcome: numScore >= 80 ? 'correct' : (numScore >= 40 ? 'partial' : 'incorrect'),
+            outcome: numScore >= 80 ? "correct" : (numScore >= 40 ? "partial" : "incorrect"),
             awardedPoints: numScore,
             maxPoints: 100,
-            sourceType: isTeacherExplicit ? 'teacher_review' : 'open_ended_rubric',
-            gradingSource: isTeacherExplicit ? 'teacher' : 'ai',
-            confidenceClass: 'high',
+            sourceType: isTeacherExplicit ? "teacher_review" : "open_ended_rubric",
+            gradingSource: isTeacherExplicit ? "teacher" : "ai",
+            confidenceClass: "high",
             isTeacherOverride: isTeacherExplicit,
             feedback: finalFeedback,
         });
 
-        // STEP 2: Conditional XP Distribution
-        const isFirstTimeGrading = submission.status !== 'graded';
         const isPassing = numScore >= 50;
-        const rewardXp = assignment?.reward_xp || 100;
-        const scorePercent = Math.max(0, Math.min(100, Number(numScore || 0)));
-        const xpToAward = Math.round(rewardXp * (scorePercent / 100));
-
-        if (isFirstTimeGrading) {
-            await db.run(
-                `UPDATE users SET total_xp = total_xp + ? WHERE id = ?`,
-                xpToAward, submission.student_id
-            );
-        }
-        const updatedUser = await db.prepare('SELECT total_xp FROM users WHERE id = ?').get(submission.student_id);
+        const scorePercent = numScore;
+        const updatedUser = await db.get("SELECT total_xp FROM users WHERE id = ?", submission.student_id) as any;
 
         // If assignment is synced to Google Classroom, push grade back to Google Classroom in background
         if (assignment?.google_coursework_id) {

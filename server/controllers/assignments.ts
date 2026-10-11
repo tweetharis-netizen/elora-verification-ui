@@ -265,9 +265,9 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                         aiFeedback = 'Automated grading is unavailable, so this response is awaiting review.';
                     }
                     evaluatedAnswers.push({
-                        id: \`ans_\${Date.now()}_\${crypto.randomBytes(4).toString('hex')}\`,
+                        id: `ans_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`,
                         submissionId,
-                        questionId: question.id || \`q_\${i}\`,
+                        questionId: question.id || `q_${i}`,
                         type: question.type || 'open_ended',
                         answerText: studentAnswerText,
                         isCorrect,
@@ -281,7 +281,7 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                     });
                     if (isCorrect === false) {
                         const wrongItem = {
-                            id: String(question.id || \`q_\${i}\`),
+                            id: String(question.id || `q_${i}`),
                             questionText: question.text || question.prompt || question.title || 'Question',
                             studentAnswer: studentAnswerText,
                             correctAnswer: String(expectedAnswer || 'N/A'),

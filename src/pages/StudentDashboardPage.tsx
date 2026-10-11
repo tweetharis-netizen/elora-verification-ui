@@ -235,12 +235,47 @@ export default function StudentDashboardPage({
     const [isCreatingDocument, setIsCreatingDocument] = useState(false);
 
     const [totalXP, setTotalXP] = useState(0);
+    const [masteryData, setMasteryData] = useState<any[]>([]);
 
     useEffect(() => {
-      const storedXP = localStorage.getItem('elora_student_xp');
-      const val = storedXP !== null ? parseInt(storedXP, 10) : ((currentUser as any)?.total_xp || (currentUser as any)?.totalXp || 0);
-      setTotalXP(val || 0);
-    }, [currentUser]);
+      if (isDemo) {
+        const storedXP = localStorage.getItem('elora_student_xp');
+        setTotalXP(storedXP !== null ? parseInt(storedXP, 10) || 0 : 0);
+        return;
+      }
+      setTotalXP(Number((currentUser as any)?.total_xp ?? (currentUser as any)?.totalXp ?? 0));
+    }, [currentUser, isDemo]);
+
+    useEffect(() => {
+      if (isDemo) {
+        setMasteryData([]);
+        return;
+      }
+      let cancelled = false;
+      fetch(`${API_BASE}/dashboard/student-evidence`, { headers: dataService.getAuthHeaders() })
+        .then(response => response.ok ? response.json() : Promise.reject(new Error(`Evidence request failed: ${response.status}`)))
+        .then(payload => {
+          if (!cancelled) {
+            // The card only renders comparisons when both values are persisted;
+            // never manufacture a baseline from the current score.
+            setMasteryData((payload.evidence || [])
+              .filter((item: any) => Number.isFinite(item.previousWeek) && Number.isFinite(item.personalBest))
+              .map((item: any, index: number) => ({
+                subject: item.subject,
+                previousWeek: item.previousWeek,
+                currentWeek: item.currentWeek,
+                personalBest: item.personalBest,
+                note: `${item.attempts} scored evidence records`,
+                color: ['#68507B', '#0EA5E9', '#10B981', '#F59E0B'][index % 4],
+              })));
+          }
+        })
+        .catch(error => {
+          console.error('[StudentDashboard] Failed to load learning evidence:', error);
+          if (!cancelled) setMasteryData([]);
+        });
+      return () => { cancelled = true; };
+    }, [isDemo]);
 
     const getRankDetails = (xp: number) => {
       const tiers = [
@@ -1827,7 +1862,7 @@ export default function StudentDashboardPage({
                                             </section>
 
                                             {/* SELF-REFERENTIAL MASTERY RADAR (Anxiety-Free Growth) */}
-                                            <SelfReferentialMasteryCard className="mt-10" />
+                                            <SelfReferentialMasteryCard className="mt-10" data={masteryData} />
                                         </div>
 
                                         {/* RIGHT SIDEBAR COLUMN */}

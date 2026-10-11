@@ -38,44 +38,9 @@ export interface SelfReferentialMasteryCardProps {
     data?: SubjectGrowth[];
 }
 
-const DEFAULT_SUBJECT_DATA: SubjectGrowth[] = [
-    {
-        subject: 'Math',
-        previousWeek: 72,
-        currentWeek: 86,
-        personalBest: 90,
-        note: '+14% gain in problem solving & calculus',
-        color: '#68507B'
-    },
-    {
-        subject: 'Physics',
-        previousWeek: 65,
-        currentWeek: 78,
-        personalBest: 82,
-        note: '+13% growth in mechanics & kinematics',
-        color: '#0EA5E9'
-    },
-    {
-        subject: 'Chemistry',
-        previousWeek: 80,
-        currentWeek: 88,
-        personalBest: 92,
-        note: '+8% improvement in stoichiometry & bonding',
-        color: '#10B981'
-    },
-    {
-        subject: 'Humanities',
-        previousWeek: 85,
-        currentWeek: 91,
-        personalBest: 95,
-        note: '+6% accuracy in thematic & document synthesis',
-        color: '#F59E0B'
-    }
-];
-
 export const SelfReferentialMasteryCard: React.FC<SelfReferentialMasteryCardProps> = ({
     className = '',
-    data = DEFAULT_SUBJECT_DATA
+    data = []
 }) => {
     let themeObj;
     try {
@@ -93,6 +58,29 @@ export const SelfReferentialMasteryCard: React.FC<SelfReferentialMasteryCardProp
     }
 
     const [activeTab, setActiveTab] = useState<'radar' | 'breakdown'>('radar');
+
+    if (data.length === 0) {
+        return (
+            <section
+                id="self-referential-mastery-card"
+                className={`rounded-2xl border shadow-sm p-6 sm:p-7 ${className}`}
+                style={{ backgroundColor: themeObj.cardBg, borderColor: themeObj.cardBorder }}
+            >
+                <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-purple-500/10 text-[#68507B] flex items-center justify-center shrink-0">
+                        <Compass className="w-5 h-5" />
+                    </div>
+                    <div>
+                        <h3 className="text-base font-bold" style={{ color: themeObj.textPrimary }}>Your Growth Path</h3>
+                        <p className="text-sm mt-2 leading-relaxed" style={{ color: themeObj.textSecondary }}>
+                            Complete meaningful practice or an assessment before Elora can show a reliable learning profile.
+                            There is not enough evidence yet to estimate mastery or growth.
+                        </p>
+                    </div>
+                </div>
+            </section>
+        );
+    }
 
     // Calculate personal stats
     const totalCurrent = data.reduce((acc, item) => acc + item.currentWeek, 0);

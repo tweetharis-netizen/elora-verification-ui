@@ -386,7 +386,8 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
             });
         }
 
-        const finalScore = maxScore > 0 ? Math.round((totalScore / maxScore) * 100) : 0;
+        const awaitingReview = evaluatedAnswers.some((answer: any) => answer.needsReview === true || answer.isCorrect === null);
+        const finalScore = awaitingReview ? null : (maxScore > 0 ? Math.round((totalScore / maxScore) * 100) : null);
 
         if (isDemoContext(req)) {
             // Update in-memory fallback
@@ -396,7 +397,7 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                 studentId,
                 totalScore: finalScore,
                 submittedAt: new Date().toISOString(),
-                status: 'completed' as const
+                status: awaitingReview ? 'submitted' as const : 'completed' as const
             };
             db.submissions.push(newSubmission);
             cacheService.invalidatePattern(`copilot-context-${studentId}`);
@@ -407,8 +408,8 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
         await executeTransaction(async () => {
             await sqliteDb.prepare(`
                 INSERT INTO submissions (id, assignment_id, student_id, total_score, status, submitted_at)
-                VALUES (?, ?, ?, ?, 'completed', CURRENT_TIMESTAMP)
-            `).run(submissionId, assignmentId, studentId, finalScore);
+                VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            `).run(submissionId, assignmentId, studentId, finalScore, awaitingReview ? 'submitted' : 'completed');
 
             for (const ans of evaluatedAnswers) {
                 await sqliteDb.prepare(`
@@ -448,6 +449,9 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                 const outcome = ans.needsReview || ans.isCorrect === null
                     ? 'needs_review'
                     : (ans.isCorrect ? 'correct' : (ans.score > 0 ? 'partial' : 'incorrect'));
+                // Unresolved responses remain in submission_answers for teacher review,
+                // but do not become learner mastery evidence.
+                if (outcome === 'needs_review') continue;
 
                 await recordLearnerEvidence({
                     studentId,
@@ -479,6 +483,8 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
             submissionId,
             score: finalScore,
             totalQuestions: questions.length,
+            awaitingReview,
+            status: awaitingReview ? 'submitted' : 'completed',
             answers: evaluatedAnswers,
             wrongItems
         });

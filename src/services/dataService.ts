@@ -556,6 +556,9 @@ export interface QuestionResult {
     studentAnswer: string;
     topicTag: string;
     explanation: string;
+    selectedIndex?: number | null;
+    outcome?: 'correct' | 'partial' | 'incorrect' | 'needs_review';
+    aiFeedback?: string;
 }
 
 export interface GameSession {
@@ -568,7 +571,7 @@ export interface GameSession {
     playedAt: string;
     startTime?: string;
     endTime?: string;
-    status?: 'completed' | 'abandoned';
+    status?: 'completed' | 'abandoned' | 'pending_verification';
     results?: QuestionResult[];
 }
 
@@ -2005,22 +2008,23 @@ export const triggerSynthesisGeneration = async (): Promise<any> => {
 // ── Adaptive Practice API ─────────────────────────────────────────────────────
 
 export interface PracticeQuestion {
+    id: string;
     questionText: string;
     options: string[];
-    correctOptionIndex: number;
+    conceptId?: string | null;
 }
 
 export interface GeneratePracticeResponse {
+    attemptId: string;
     questions: PracticeQuestion[];
     classId: string | null;
     topic: string;
+    conceptId?: string | null;
 }
 
 export interface SubmitPracticePayload {
-    answers: number[];
-    questions: PracticeQuestion[];
-    classId?: string | null;
-    topic?: string;
+    attemptId: string;
+    answers: Array<number | null> | Record<string, number | null>;
 }
 
 export interface SubmitPracticeResponse {
@@ -2029,6 +2033,7 @@ export interface SubmitPracticeResponse {
     totalQuestions: number;
     percentage: number;
     topic: string;
+    idempotent?: boolean;
 }
 
 export const generatePractice = async (): Promise<GeneratePracticeResponse> => {

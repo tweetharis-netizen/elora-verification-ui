@@ -1309,7 +1309,7 @@ export const getStudentAssignments = async (req: AuthRequest, res: Response) => 
   const studentSessions = await sqliteDb.prepare(`
     SELECT score, played_at, results
     FROM game_sessions
-    WHERE student_id = ?
+    WHERE student_id = ? AND score_verified = TRUE
     ORDER BY played_at DESC
     LIMIT 10
   `).all(studentId) as any[];

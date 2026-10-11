@@ -268,7 +268,7 @@ router.post('/catalog/:id/submit', requireAuth, requireRole('student'), async (r
             `SELECT * FROM practice_attempts WHERE id = ? AND student_id = ?`,
             attemptId, req.user!.id,
         ) as any;
-        if (existing?.status === 'submitted') {
+        if (existing?.status === 'submitted' || existing?.status === 'needs_review') {
             const awaitingReview = existing.percentage === null || existing.percentage === undefined;
             return res.json({
                 submissionId: existing.submission_id,
@@ -431,21 +431,29 @@ router.post('/catalog/:id/submit', requireAuth, requireRole('student'), async (r
             .filter(result => result.kind === 'open_ended' && result.outcome !== 'needs_review')
             .reduce((sum, result) => sum + result.points / 100, 0));
         await executeTransaction(async () => {
-            await db.run(
-                `INSERT INTO assessment_submissions (id, student_id, topic, score, total_questions)
-                 VALUES (?, ?, ?, ?, ?)`,
-                submissionId, req.user!.id, catalogItem.title, scoreForStorage, questions.length,
-            );
-            await db.run(
+            // A pending-review result is persisted as an attempt, not a scored grade.
+            if (!awaitingReview && percentage !== null) {
+                await db.run(
+                    `INSERT INTO assessment_submissions (id, student_id, topic, score, total_questions)
+                     VALUES (?, ?, ?, ?, ?)`,
+                    submissionId, req.user!.id, catalogItem.title, scoreForStorage, questions.length,
+                );
+            }
+            const updateResult = await db.run(
                 `UPDATE practice_attempts
-                 SET status = 'submitted', score = ?, total_questions = ?, percentage = ?,
+                 SET status = ?, answers = ?, score = ?, total_questions = ?, percentage = ?,
                      submission_id = ?, objective_correct = ?, objective_total = ?, earned_xp = ?,
                      submitted_at = CURRENT_TIMESTAMP
                  WHERE id = ? AND student_id = ? AND status = 'open'`,
+                awaitingReview ? 'needs_review' : 'submitted',
+                JSON.stringify(answers),
                 scoreForStorage, questions.length, percentage, submissionId,
                 objectiveCorrect, objectiveResults.length, earnedXP,
                 attemptId, req.user!.id,
             );
+            if (updateResult?.changes === 0 || updateResult?.rowCount === 0) {
+                throw new Error('Assessment attempt was already submitted. Retry to retrieve its saved result.');
+            }
             for (const result of results) {
                 // Pending-review responses do not become mastery evidence.
                 if (result.outcome === 'needs_review') continue;
@@ -458,7 +466,7 @@ router.post('/catalog/:id/submit', requireAuth, requireRole('student'), async (r
                     outcome: result.outcome,
                     awardedPoints: result.points,
                     maxPoints: 100,
-                    sourceType: 'library',
+                    sourceType: result.kind === 'open_ended' ? 'open_ended_rubric' : 'library',
                     gradingSource: result.gradingSource,
                     confidenceClass: result.confidenceClass,
                     feedback: result.feedback || null,

@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Response } from 'express';
 import { db, executeTransaction } from '../database.js';
 import { evaluateSubmission, gradeSubmissionWithAI } from '../services/aiGradingService.js';
 import { randomUUID } from 'crypto';

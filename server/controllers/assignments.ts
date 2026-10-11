@@ -1798,8 +1798,21 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
         await sqliteDb.prepare("DELETE FROM game_sessions WHERE id = ? AND student_id = ?")
           .run(gameSessionId, rawStudentId);
       } else if (gameSessionId && scorePercent !== null) {
-        await sqliteDb.prepare("UPDATE game_sessions SET score = ?, results = ? WHERE id = ? AND student_id = ?")
-          .run(scorePercent, JSON.stringify(resultsList), gameSessionId, rawStudentId);
+        const topicTags = Array.from(new Set(
+          resultsList.map((item: any) => item.topicTag)
+            .filter((tag: any): tag is string => typeof tag === "string" && tag.trim().length > 0)
+        ));
+        await sqliteDb.prepare(
+          "UPDATE game_sessions SET assignment_id = ?, class_id = ?, score = ?, topic_tags = ?, results = ? WHERE id = ? AND student_id = ?"
+        ).run(
+          attempt.assignment_id,
+          assignment.class_id || null,
+          scorePercent,
+          JSON.stringify(topicTags),
+          JSON.stringify(resultsList),
+          gameSessionId,
+          rawStudentId,
+        );
       }
 
       const submissionStatus = awaitingReview ? "submitted" : "completed";

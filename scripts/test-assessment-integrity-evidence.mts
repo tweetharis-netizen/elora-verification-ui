@@ -1,5 +1,6 @@
 import express from 'express';
 import http from 'node:http';
+import { randomUUID } from 'node:crypto';
 import { db } from '../server/database.js';
 import { runMigrations } from '../server/db/migrator.js';
 import assignmentsRouter from '../server/routes/assignments.js';
@@ -31,6 +32,11 @@ async function request(base: string, path: string, options: RequestInit = {}, us
 }
 
 await runMigrations();
+const testStudentId = 'student_1';
+const practiceTopic = `assessment-integrity-test-${randomUUID()}`;
+const practiceAttemptIds: string[] = [];
+const assessmentSubmissionIds: string[] = [];
+const originalUser = await db.get('SELECT total_xp FROM users WHERE id = ?', testStudentId) as any;
 const app = express();
 app.use(express.json());
 app.use('/api/assignments', assignmentsRouter);
@@ -48,8 +54,18 @@ try {
     check(catalog.status === 200, 'Student catalog is available');
     check(!Object.keys(studentQuestion).some(key => /correct|answerKey|rubric/i.test(key)), 'Student catalog omits grading keys');
 
-    const generated = await request(base, '/api/practice/generate', { method: 'POST', body: '{}' });
+    const hiddenKeyResponse = await request(base, '/api/assignments/catalog/__missing_library_item__/submit', {
+        method: 'POST',
+        body: JSON.stringify({ submissionId: 'route-registration-test', answers: [] }),
+    });
+    check(hiddenKeyResponse.status === 400, 'Library submit route is registered and rejects unknown templates without writing data');
+
+    const generated = await request(base, '/api/practice/generate', {
+        method: 'POST',
+        body: JSON.stringify({ concept: practiceTopic, conceptId: practiceTopic }),
+    });
     check(generated.status === 200 && typeof generated.body.attemptId === 'string', 'Practice generation persists and returns an attempt ID');
+    if (typeof generated.body.attemptId === 'string') practiceAttemptIds.push(generated.body.attemptId);
     check(!Object.keys(generated.body.questions?.[0] || {}).some(key => /correct|answerKey/i.test(key)), 'Generated practice omits answer keys');
 
     const answers = (generated.body.questions || []).map(() => 0);
@@ -62,12 +78,19 @@ try {
         }),
     });
     check(submitted.status === 200 && submitted.body.totalQuestions === generated.body.questions.length, 'Submission ignores client-supplied question data');
+    if (typeof submitted.body.submissionId === 'string') assessmentSubmissionIds.push(submitted.body.submissionId);
 
     const duplicate = await request(base, '/api/practice/submit', {
         method: 'POST',
         body: JSON.stringify({ attemptId: generated.body.attemptId, answers: answers.map(() => 999) }),
     });
     check(duplicate.status === 200 && duplicate.body.idempotent === true, 'Duplicate submission is idempotent');
+
+    const wrongOwner = await request(base, '/api/practice/submit', {
+        method: 'POST',
+        body: JSON.stringify({ attemptId: generated.body.attemptId, answers }),
+    }, 'student_2');
+    check([401, 403, 404].includes(wrongOwner.status), 'A different account cannot submit another student attempt');
 
     const wrongRole = await request(base, '/api/practice/submit', {
         method: 'POST',
@@ -82,8 +105,18 @@ try {
     check(invalid.status === 404, 'Missing attempts are rejected');
 } finally {
     server.close();
-    await db.run(`DELETE FROM practice_attempts WHERE student_id = 'student_1'`);
-    await db.run(`DELETE FROM assessment_submissions WHERE student_id = 'student_1'`);
+    // Only remove rows created by this run. Never wipe all attempts from a shared demo account.
+    for (const attemptId of practiceAttemptIds) {
+        await db.run('DELETE FROM learner_evidence_records WHERE attempt_id = ?', attemptId).catch(() => {});
+        await db.run('DELETE FROM practice_attempts WHERE id = ? AND student_id = ?', attemptId, testStudentId).catch(() => {});
+    }
+    for (const submissionId of assessmentSubmissionIds) {
+        await db.run('DELETE FROM assessment_submissions WHERE id = ?', submissionId).catch(() => {});
+    }
+    await db.run('DELETE FROM learner_evidence WHERE student_id = ? AND concept_id = ?', testStudentId, practiceTopic).catch(() => {});
+    if (originalUser) {
+        await db.run('UPDATE users SET total_xp = ? WHERE id = ?', Number(originalUser.total_xp || 0), testStudentId).catch(() => {});
+    }
 }
 
 if (failed > 0) process.exitCode = 1;

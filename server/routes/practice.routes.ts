@@ -203,13 +203,19 @@ router.post('/submit', requireAuth, requireRole('student'), async (req: any, res
                 return { status: 404, body: { error: 'Practice attempt not found' } };
             }
             if (attempt.status === 'submitted') {
+                const awaitingReview = attempt.percentage === null || attempt.percentage === undefined;
                 return {
                     status: 200,
                     body: {
                         submissionId: attempt.submission_id,
                         score: attempt.score,
+                        correctCount: Number(attempt.objective_correct ?? attempt.score ?? 0),
+                        objectiveTotal: Number(attempt.objective_total ?? attempt.total_questions ?? 0),
                         totalQuestions: attempt.total_questions,
-                        percentage: attempt.percentage,
+                        percentage: awaitingReview ? null : attempt.percentage,
+                        earnedXP: Number(attempt.earned_xp || 0),
+                        awaitingReview,
+                        status: awaitingReview ? 'awaiting_review' : 'submitted',
                         topic: attempt.topic,
                         idempotent: true,
                     },
@@ -250,6 +256,7 @@ router.post('/submit', requireAuth, requireRole('student'), async (req: any, res
             const totalQuestions = canonicalQuestions.length;
             const percentage = Math.round((correct / totalQuestions) * 100);
             const submissionId = crypto.randomUUID();
+            const earnedXP = correct > 0 ? correct * 10 : 0;
 
             await db.run(
                 `INSERT INTO assessment_submissions
@@ -260,14 +267,16 @@ router.post('/submit', requireAuth, requireRole('student'), async (req: any, res
             await db.run(
                 `UPDATE practice_attempts
                  SET status = 'submitted', score = ?, total_questions = ?, percentage = ?,
-                     submission_id = ?, submitted_at = CURRENT_TIMESTAMP
+                     submission_id = ?, objective_correct = ?, objective_total = ?, earned_xp = ?,
+                     submitted_at = CURRENT_TIMESTAMP
                  WHERE id = ? AND student_id = ? AND status = 'open'`,
-                correct, totalQuestions, percentage, submissionId, attemptId.trim(), studentId,
+                correct, totalQuestions, percentage, submissionId, correct, totalQuestions, earnedXP,
+                attemptId.trim(), studentId,
             );
             await db.run(
                 `UPDATE users SET total_xp = COALESCE(total_xp, 0) + ?
                  WHERE id = ?`,
-                correct > 0 ? correct * 10 : 0,
+                earnedXP,
                 studentId,
             );
             for (const [index, question] of canonicalQuestions.entries()) {
@@ -287,7 +296,18 @@ router.post('/submit', requireAuth, requireRole('student'), async (req: any, res
             }
             return {
                 status: 200,
-                body: { submissionId, score: correct, totalQuestions, percentage, topic: attempt.topic },
+                body: {
+                    submissionId,
+                    score: correct,
+                    correctCount: correct,
+                    objectiveTotal: totalQuestions,
+                    totalQuestions,
+                    percentage,
+                    earnedXP,
+                    awaitingReview: false,
+                    status: 'submitted',
+                    topic: attempt.topic,
+                },
             };
         });
         return res.status(result.status).json(result.body);

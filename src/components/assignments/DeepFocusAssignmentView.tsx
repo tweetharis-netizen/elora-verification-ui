@@ -56,6 +56,8 @@ export interface DeepFocusAssignmentViewProps {
   confirmedXp?: number | null;
   /** Hide any final numeric score while responses remain under review. */
   awaitingReview?: boolean;
+  /** True when standalone practice is complete but has no server-validated score. */
+  unscoredPractice?: boolean;
   /** Keep interim selections neutral until a trusted grading result is returned. */
   revealCorrectAnswer?: boolean;
   textValue?: string;
@@ -98,6 +100,7 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
   xp,
   confirmedXp,
   awaitingReview = false,
+  unscoredPractice = false,
   revealCorrectAnswer = true,
   textValue,
   onTextChange,
@@ -391,28 +394,30 @@ Student message: "${messageText}"]
           <div className="flex items-center gap-3">
             <CheckCircle className="w-6 h-6 text-[var(--elora-accent,#68507B)] shrink-0" aria-hidden="true" />
             <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-              {awaitingReview ? 'Work submitted for review' : 'Assignment completed'}
+              {unscoredPractice ? 'Practice completed, not scored' : awaitingReview ? 'Work submitted for review' : 'Assignment completed'}
             </h1>
           </div>
 
           <p className="text-sm text-zinc-500 dark:text-zinc-400 -mt-4">
-            {awaitingReview
-              ? 'Some responses need a reliable rubric or teacher review. Elora has not issued a final score or mastery result yet.'
-              : 'Your work has been submitted and the result below is based on the server-verified assessment.'}
+            {unscoredPractice
+              ? 'This standalone activity is not connected to a server-validated assessment. It has not changed your academic progress or XP.'
+              : awaitingReview
+                ? 'Some responses need a reliable rubric or teacher review. Elora has not issued a final score or mastery result yet.'
+                : 'Your work has been submitted and the result below is based on the server-verified assessment.'}
           </p>
 
           {/* Score card */}
           <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col gap-1" data-testid="completion-score">
-            <span className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">{awaitingReview ? 'Assessment status' : 'Verified score'}</span>
-            <span className="text-2xl font-extrabold text-zinc-900 dark:text-zinc-100">{awaitingReview ? 'Awaiting review' : `${scorePercent}%`}</span>
-            {!awaitingReview && xpEarned > 0 && (
+            <span className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">{unscoredPractice ? 'Score status' : awaitingReview ? 'Assessment status' : 'Verified score'}</span>
+            <span className="text-2xl font-extrabold text-zinc-900 dark:text-zinc-100">{unscoredPractice ? 'Not scored' : awaitingReview ? 'Awaiting review' : `${scorePercent}%`}</span>
+            {!unscoredPractice && !awaitingReview && xpEarned > 0 && (
               <span className="text-xs text-[var(--elora-accent,#68507B)] font-semibold mt-1">+{xpEarned} XP earned</span>
             )}
           </div>
 
           {/* Action buttons */}
           <div className="flex flex-col gap-3">
-            {safeResults.length > 0 && (
+            {!unscoredPractice && safeResults.length > 0 && (
               <button
                 id="btn-view-answers"
                 onClick={() => setShowAnswerReview(v => !v)}

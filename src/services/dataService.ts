@@ -571,7 +571,7 @@ export interface GameSession {
     playedAt: string;
     startTime?: string;
     endTime?: string;
-    status?: 'completed' | 'abandoned';
+    status?: 'completed' | 'abandoned' | 'pending_verification';
     results?: QuestionResult[];
 }
 

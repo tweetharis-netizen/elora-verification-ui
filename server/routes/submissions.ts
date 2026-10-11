@@ -145,10 +145,20 @@ router.get("/assignment/:assignmentId/student/:studentId", requireAuth, async (r
         ) as any;
         if (!submission) return res.status(404).json({ error: "Submission not found" });
 
-        const evaluation = await db.get(
-            "SELECT * FROM evaluations WHERE submission_id = ? ORDER BY created_at DESC LIMIT 1",
-            submission.id,
-        );
+        // Evaluation records are optional in some supported database fixtures
+        // and older installs. Submission detail must still return the saved work.
+        let evaluation: any = null;
+        try {
+            evaluation = await db.get(
+                "SELECT * FROM evaluations WHERE submission_id = ? ORDER BY created_at DESC LIMIT 1",
+                submission.id,
+            );
+        } catch (evaluationError: any) {
+            const message = String(evaluationError?.message || evaluationError || '').toLowerCase();
+            if (!message.includes('no such table') && !message.includes('does not exist')) {
+                throw evaluationError;
+            }
+        }
         const questions = assignment.questions
             ? (typeof assignment.questions === "string" ? JSON.parse(assignment.questions) : assignment.questions)
             : [];

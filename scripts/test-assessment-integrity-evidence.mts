@@ -144,9 +144,11 @@ try {
         testStudentId,
     );
     const reviewBeforeXp = await db.get('SELECT total_xp FROM users WHERE id = ?', testStudentId) as any;
+    const reviewGameSessionId = `gs_pending_review_${randomUUID().replace(/-/g, '')}`;
     const pendingReview = await request(base, `/api/assignments/attempt/${reviewAttemptId}/submit`, {
         method: 'POST',
         body: JSON.stringify({
+            gameSessionId: reviewGameSessionId,
             score: 100,
             results: [{
                 questionId: 'open-review-q1',
@@ -178,6 +180,24 @@ try {
     const reviewAfterXp = await db.get('SELECT total_xp FROM users WHERE id = ?', testStudentId) as any;
     check(Number(reviewAfterXp?.total_xp || 0) === Number(reviewBeforeXp?.total_xp || 0),
         'Unscored open-ended work does not award XP');
+    const pendingReviewGameSession = await db.get(
+        'SELECT id, score, score_verified FROM game_sessions WHERE id = ?',
+        reviewGameSessionId,
+    ) as any;
+    check(!pendingReviewGameSession, 'Pending-review assignment does not persist a client-supplied game score as a verified session');
+    const pendingReviewRetry = await request(base, `/api/assignments/attempt/${reviewAttemptId}/submit`, {
+        method: 'POST',
+        body: JSON.stringify({
+            gameSessionId: reviewGameSessionId,
+            score: 100,
+            results: [{ questionId: 'open-review-q1', studentAnswer: reviewAnswerText, isCorrect: true, score: 100 }],
+        }),
+    });
+    check(pendingReviewRetry.status === 200 && pendingReviewRetry.body.idempotent === true,
+        'Retrying a pending-review submission returns the saved unscored result');
+    const reviewAfterRetryXp = await db.get('SELECT total_xp FROM users WHERE id = ?', testStudentId) as any;
+    check(Number(reviewAfterRetryXp?.total_xp || 0) === Number(reviewBeforeXp?.total_xp || 0),
+        'Retrying pending-review work still does not award XP');
 
     const generated = await request(base, '/api/practice/generate', {
         method: 'POST',

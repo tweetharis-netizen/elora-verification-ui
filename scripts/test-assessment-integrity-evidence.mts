@@ -50,6 +50,15 @@ const base = `http://127.0.0.1:${(server.address() as any).port}`;
 try {
     console.log('\nAssessment integrity regression checks');
 
+    let verifiedSessionColumnAvailable = false;
+    try {
+        await db.all('SELECT score_verified FROM game_sessions LIMIT 0');
+        verifiedSessionColumnAvailable = true;
+    } catch {
+        verifiedSessionColumnAvailable = false;
+    }
+    check(verifiedSessionColumnAvailable, 'Migration adds the provenance flag used to distinguish verified scores from legacy client scores');
+
     const catalog = await request(base, '/api/assignments/catalog');
     const studentQuestion = catalog.body.data.find((item: any) => item.type === 'assignment')?.questions?.[0] || {};
     const hasForbiddenGradingField = (value: any): boolean => {

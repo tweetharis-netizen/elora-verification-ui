@@ -481,6 +481,9 @@ CREATE TABLE IF NOT EXISTS practice_attempts (
   total_questions INTEGER,
   percentage INTEGER,
   submission_id TEXT,
+  objective_correct INTEGER,
+  objective_total INTEGER,
+  earned_xp INTEGER NOT NULL DEFAULT 0,
   submitted_at TIMESTAMP,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE(id, student_id)

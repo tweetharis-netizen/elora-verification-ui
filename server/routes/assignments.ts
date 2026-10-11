@@ -11,28 +11,26 @@ import { recordLearnerEvidence } from '../services/learningProfileService.js';
 const router = Router();
 
 const STUDENT_QUESTION_KEYS = new Set([
-    'correctanswer',
-    'correctoptionindex',
-    'correctindex',
-    'correct_answer',
-    'correct_option_index',
-    'correct_index',
-    'modelanswer',
-    'model_answer',
-    'answerkey',
-    'answer_key',
-    'rubric',
-    'rubriccriteria',
-    'rubric_criteria',
-    'gradingrubric',
-    'grading_rubric',
+    'correctanswer', 'correctoptionindex', 'correctindex', 'correctchoice',
+    'answer', 'answerkey', 'expectedanswer', 'expectedoptionindex',
+    'modelanswer', 'modelsolution', 'solution', 'rubric', 'rubriccriteria',
+    'gradingrubric', 'gradingkey',
 ]);
 
 function toStudentQuestion(question: any): Record<string, unknown> {
-    if (!question || typeof question !== 'object') return {};
-    return Object.fromEntries(
-        Object.entries(question).filter(([key]) => !STUDENT_QUESTION_KEYS.has(key.toLowerCase())),
-    );
+    const strip = (value: any): any => {
+        if (Array.isArray(value)) return value.map(strip);
+        if (!value || typeof value !== 'object') return value;
+        return Object.fromEntries(
+            Object.entries(value)
+                .filter(([key]) => {
+                    const normalized = key.toLowerCase().replace(/[_\\-\\s]/g, '');
+                    return !STUDENT_QUESTION_KEYS.has(normalized) && !normalized.includes('rubric');
+                })
+                .map(([key, nested]) => [key, strip(nested)]),
+        );
+    };
+    return strip(question && typeof question === 'object' ? question : {}) as Record<string, unknown>;
 }
 
 // student submits a quiz-based assignment attempt

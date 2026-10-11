@@ -104,13 +104,14 @@ export const createStudentGameSession = async (req: AuthRequest, res: Response):
         playedAt,
         startTime: startTime || playedAt,
         endTime: endTime || playedAt,
-        status: isDemo ? (status || 'completed') : 'completed',
+        status: isDemo ? (status || 'completed') : 'pending_verification',
         results: isDemo && Array.isArray(results) ? results : [],
     };
 
     // Demo sessions can be stored immediately. For real users this is only a
     // provisional response containing an opaque session ID; do not persist any
     // activity until submitAssignmentAttempt validates the canonical questions.
+    // The status explicitly says this is not a completed, verified session.
     if (isDemo) mockDb.gameSessions.push(newSession);
 
     return res.status(201).json(newSession);

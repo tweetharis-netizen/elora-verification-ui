@@ -125,7 +125,7 @@ export function AssignmentRowBase({
     let primaryActionLabel = "View details";
     if (role === 'student') {
         if (status === 'completed') primaryActionLabel = "Review Feedback";
-        else if (progressPercent > 0) primaryActionLabel = "Continue";
+        else if (progressPercent > 0 || statusLabel.toLowerCase().replace(/[_-]/g, ' ') === 'in progress') primaryActionLabel = "Continue";
         else primaryActionLabel = "Start Assignment";
     } else if (role === 'teacher') {
         if (status === 'completed') primaryActionLabel = "Review Results";

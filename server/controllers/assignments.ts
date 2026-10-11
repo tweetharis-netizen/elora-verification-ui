@@ -1787,7 +1787,7 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
     : 0;
 
   const wrongItems: any[] = resultsList
-    .filter((result: any) => result.outcome === "incorrect")
+    .filter((result: any) => result.outcome === "incorrect" && String(result.studentAnswer ?? "").trim().length > 0)
     .map((result: any) => ({
       id: String(result.questionId),
       questionText: result.questionText,
@@ -1942,7 +1942,8 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
 
   (async () => {
     for (const result of resultsList) {
-      if (result.outcome === "needs_review" || result.needsReview === true) continue;
+      if (result.outcome === "needs_review" || result.needsReview === true ||
+          String(result.studentAnswer ?? "").trim().length === 0) continue;
       const conceptId = result.conceptId || result.topicTag || assignment.topic_tag || "Core Concept";
       const conceptName = formatConceptName(conceptId);
       const sourceType = ["open_ended", "open-ended"].includes(String(canonicalQuestions[result.questionIndex]?.type || "").toLowerCase())

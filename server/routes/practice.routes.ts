@@ -187,8 +187,10 @@ router.post('/submit', requireAuth, requireRole('student'), async (req: any, res
             attemptId: string;
         };
 
-        if (typeof attemptId !== 'string' || !attemptId.trim() || (!Array.isArray(answers) && !answers)) {
-            return res.status(400).json({ error: 'attemptId and answers are required' });
+        const answersAreArray = Array.isArray(answers);
+        const answersAreMap = answers !== null && typeof answers === 'object' && !answersAreArray;
+        if (typeof attemptId !== 'string' || !attemptId.trim() || (!answersAreArray && !answersAreMap)) {
+            return res.status(400).json({ error: 'attemptId and a valid answers array or map are required' });
         }
 
         const result = await executeTransaction(async () => {
@@ -225,7 +227,16 @@ router.post('/submit', requireAuth, requireRole('student'), async (req: any, res
             }
 
             const answerFor = (question: PracticeQuestion, index: number): unknown =>
-                Array.isArray(answers) ? answers[index] : answers[question.id];
+                Array.isArray(answers) ? answers[index] : (answers as Record<string, number | null>)[question.id];
+            if (Array.isArray(answers) && answers.length > canonicalQuestions.length) {
+                return { status: 400, body: { error: 'Too many answers submitted' } };
+            }
+            if (!Array.isArray(answers)) {
+                const knownIds = new Set(canonicalQuestions.map(question => question.id));
+                if (Object.keys(answers as Record<string, number | null>).some(questionId => !knownIds.has(questionId))) {
+                    return { status: 400, body: { error: 'Unknown question ID submitted' } };
+                }
+            }
             for (let i = 0; i < canonicalQuestions.length; i++) {
                 const value = answerFor(canonicalQuestions[i], i);
                 if (value !== null && value !== undefined &&

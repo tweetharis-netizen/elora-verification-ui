@@ -14,13 +14,36 @@ import { cacheService } from '../services/cacheService.js';
 import { updateLearnerEvidence, recordLearnerEvidence, formatConceptName } from '../services/learningProfileService.js';
 
 const STUDENT_VISIBLE_QUESTION_KEYS = new Set([
-  'correctAnswer', 'correctOptionIndex', 'correctIndex', 'modelAnswer',
-  'answerKey', 'rubric', 'rubricCriteria',
+  'correctanswer', 'correctoptionindex', 'correctindex', 'correctchoice',
+  'answer', 'answertext', 'studentanswer', 'answerkey', 'expectedanswer', 'expectedoptionindex',
+  'modelanswer', 'modelsolution', 'solution', 'explanation', 'reasoning',
+  'correctexplanation', 'answerexplanation', 'solutionsteps', 'workedsolution',
+  'iscorrect', 'correctness', 'rubric', 'rubriccriteria', 'gradingrubric', 'gradingkey',
 ]);
 
 function toStudentVisibleQuestion(question: any): any {
-  if (!question || typeof question !== 'object') return {};
-  return Object.fromEntries(Object.entries(question).filter(([key]) => !STUDENT_VISIBLE_QUESTION_KEYS.has(key)));
+  const strip = (value: any): any => {
+    if (Array.isArray(value)) return value.map(strip);
+    if (!value || typeof value !== 'object') return value;
+    return Object.fromEntries(Object.entries(value)
+      .filter(([key]) => {
+        const normalized = key.toLowerCase().replace(/[_\\s-]/g, '');
+        return !STUDENT_VISIBLE_QUESTION_KEYS.has(normalized)
+          && !normalized.includes('correct')
+          && !normalized.includes('rubric')
+          && !normalized.includes('modelanswer')
+          && !normalized.includes('modelsolution')
+          && !normalized.includes('expectedanswer')
+          && !normalized.includes('expectedoption')
+          && !normalized.includes('answerkey')
+          && !normalized.includes('explanation')
+          && !normalized.includes('reasoning')
+          && !normalized.includes('solution')
+          && !normalized.startsWith('grading');
+      })
+      .map(([key, nested]) => [key, strip(nested)]));
+  };
+  return strip(question && typeof question === 'object' ? question : {});
 }
 
 export const getAssignments = async (req: AuthRequest, res: Response) => {
@@ -139,7 +162,7 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
 
         if (!isDemoContext(req)) {
             const existingSubmission = await sqliteDb.prepare(`
-                SELECT id FROM submissions WHERE assignment_id = ? AND student_id = ? AND status IN ('completed', 'graded')
+                SELECT id FROM submissions WHERE assignment_id = ? AND student_id = ? AND status IN ('submitted', 'completed', 'graded')
             `).get(assignmentId, studentId);
             
             if (existingSubmission) {
@@ -232,6 +255,55 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                     });
                     continue;
                 }
+                const studentAnswerText = String(answer.value ?? answer.studentAnswer ?? '').trim();
+                const expectedAnswer = question.modelAnswer || question.correctAnswer;
+                const hasProvider = Boolean(process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY);
+                if (!hasProvider) {
+                    const semantic = expectedAnswer
+                        ? checkSemanticEquivalence(studentAnswerText, String(expectedAnswer))
+                        : null;
+                    if (semantic?.isEquivalent && semantic.confidence >= 90) {
+                        score = 100;
+                        isCorrect = true;
+                        needsReview = false;
+                        confidenceScore = semantic.confidence;
+                        aiFeedback = 'Your response matches the expected answer.';
+                        totalScore += score;
+                    } else {
+                        score = 0;
+                        isCorrect = null;
+                        needsReview = true;
+                        confidenceScore = semantic?.confidence ?? null;
+                        aiFeedback = 'Automated grading is unavailable, so this response is awaiting review.';
+                    }
+                    evaluatedAnswers.push({
+                        id: `ans_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`,
+                        submissionId,
+                        questionId: question.id || `q_${i}`,
+                        type: question.type || 'open_ended',
+                        answerText: studentAnswerText,
+                        isCorrect,
+                        score,
+                        aiFeedback,
+                        confidenceScore,
+                        needsReview,
+                        misconceptionSignal: null,
+                        missingElements: null,
+                        createdAt: new Date().toISOString()
+                    });
+                    if (isCorrect === false) {
+                        const wrongItem = {
+                            id: String(question.id || `q_${i}`),
+                            questionText: question.text || question.prompt || question.title || 'Question',
+                            studentAnswer: studentAnswerText,
+                            correctAnswer: String(expectedAnswer || 'N/A'),
+                            explanation: aiFeedback,
+                        };
+                        wrongItems.push(wrongItem);
+                    }
+                    continue;
+                }
+
                 try {
                     const aiResult = await evaluateSubmission(
                         rubric,
@@ -253,7 +325,14 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                     misconceptionSignal = aiResult.misconception_signal || null;
                     missingElements = aiResult.missing_elements || null;
 
-                    if (needsReview || (confidenceScore !== null && confidenceScore < 70)) {
+                    if (
+                        needsReview ||
+                        confidenceScore === null ||
+                        !Number.isFinite(confidenceScore) ||
+                        confidenceScore < 70 ||
+                        aiResult.score === null ||
+                        !Number.isFinite(Number(aiResult.score))
+                    ) {
                         score = 0; // Don't penalize, teacher will grade
                         isCorrect = null; // null means needs review
                         aiFeedback = aiResult.ai_feedback;
@@ -271,9 +350,12 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                     isCorrect = null;
                 }
             } else {
-                isCorrect = Boolean(answer.isCorrect);
-                score = isCorrect ? 100 : 0;
-                totalScore += score;
+                // Unknown question formats have no trusted scoring contract.
+                // Never accept client-supplied isCorrect as authoritative.
+                score = 0;
+                isCorrect = null;
+                needsReview = true;
+                aiFeedback = 'This response is awaiting review because Elora does not have a trusted scoring rule for this question type.';
             }
 
             if (isCorrect === false) {
@@ -316,7 +398,8 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
             });
         }
 
-        const finalScore = maxScore > 0 ? Math.round((totalScore / maxScore) * 100) : 0;
+        const awaitingReview = evaluatedAnswers.some((answer: any) => answer.needsReview === true || answer.isCorrect === null);
+        const finalScore = awaitingReview ? null : (maxScore > 0 ? Math.round((totalScore / maxScore) * 100) : null);
 
         if (isDemoContext(req)) {
             // Update in-memory fallback
@@ -326,7 +409,7 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                 studentId,
                 totalScore: finalScore,
                 submittedAt: new Date().toISOString(),
-                status: 'completed' as const
+                status: awaitingReview ? 'pending' as const : 'completed' as const
             };
             db.submissions.push(newSubmission);
             cacheService.invalidatePattern(`copilot-context-${studentId}`);
@@ -337,8 +420,8 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
         await executeTransaction(async () => {
             await sqliteDb.prepare(`
                 INSERT INTO submissions (id, assignment_id, student_id, total_score, status, submitted_at)
-                VALUES (?, ?, ?, ?, 'completed', CURRENT_TIMESTAMP)
-            `).run(submissionId, assignmentId, studentId, finalScore);
+                VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            `).run(submissionId, assignmentId, studentId, finalScore, awaitingReview ? 'submitted' : 'completed');
 
             for (const ans of evaluatedAnswers) {
                 await sqliteDb.prepare(`
@@ -378,6 +461,9 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
                 const outcome = ans.needsReview || ans.isCorrect === null
                     ? 'needs_review'
                     : (ans.isCorrect ? 'correct' : (ans.score > 0 ? 'partial' : 'incorrect'));
+                // Unresolved responses remain in submission_answers for teacher review,
+                // but do not become learner mastery evidence.
+                if (outcome === 'needs_review') continue;
 
                 await recordLearnerEvidence({
                     studentId,
@@ -409,6 +495,8 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
             submissionId,
             score: finalScore,
             totalQuestions: questions.length,
+            awaitingReview,
+            status: awaitingReview ? 'submitted' : 'completed',
             answers: evaluatedAnswers,
             wrongItems
         });
@@ -1210,7 +1298,11 @@ export const getStudentAssignments = async (req: AuthRequest, res: Response) => 
           return 0;
         }
       })(),
-      questions: r.questions ? (typeof r.questions === 'string' ? JSON.parse(r.questions) : r.questions) : [],
+      questions: r.questions
+        ? (Array.isArray(typeof r.questions === 'string' ? JSON.parse(r.questions) : r.questions)
+            ? (typeof r.questions === 'string' ? JSON.parse(r.questions) : r.questions).map(toStudentVisibleQuestion)
+            : [])
+        : [],
       metrics: {
         completed: r.attempt_status === 'submitted' ? (() => {
           try {
@@ -1229,7 +1321,7 @@ export const getStudentAssignments = async (req: AuthRequest, res: Response) => 
   const studentSessions = await sqliteDb.prepare(`
     SELECT score, played_at, results
     FROM game_sessions
-    WHERE student_id = ?
+    WHERE student_id = ? AND score_verified = TRUE
     ORDER BY played_at DESC
     LIMIT 10
   `).all(studentId) as any[];
@@ -1494,164 +1586,541 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
     return res.status(404).json({ error: 'Attempt not found' });
   }
 
-  const assignment = await sqliteDb.prepare('SELECT reward_xp, reward_badge, subject FROM assignments WHERE id = ?').get(attempt.assignment_id) as any;
-  const rewardXp = assignment?.reward_xp || 100;
-  const scorePercent = Math.max(0, Math.min(100, Number(score || 0)));
-  const xpToAward = Math.round(rewardXp * (scorePercent / 100));
-  const isFirstTimeSubmitting = attempt.status !== 'submitted';
+  const assignment = await sqliteDb.prepare("SELECT * FROM assignments WHERE id = ?").get(attempt.assignment_id) as any;
+  if (!assignment) return res.status(404).json({ error: "Assignment not found" });
 
-  const wrongItems: any[] = [];
-  const resultsList = Array.isArray(req.body.results) ? req.body.results : (Array.isArray(req.body.answers) ? req.body.answers : []);
-  for (const r of resultsList) {
-    const isItemCorrect = r.isCorrect ?? (r.score && r.score >= 50);
-    if (!isItemCorrect) {
-      const wrongItem = {
-        id: String(r.questionId ?? r.id ?? wrongItems.length),
-        questionText: r.questionText || r.prompt || r.text || 'Question',
-        studentAnswer: String(r.studentAnswer || r.answerText || r.value || ''),
-        correctAnswer: r.correctAnswer || 'N/A',
-        explanation: r.explanation || 'Concept breakdown available.',
-      };
-      wrongItems.push(wrongItem);
-      handleIncorrectSubmission({
-        userId: studentId,
-        questionId: ensureValidUuid(wrongItem.id),
-        questionText: wrongItem.questionText,
-        studentAnswer: wrongItem.studentAnswer,
-        correctAnswer: wrongItem.correctAnswer,
-        explanation: wrongItem.explanation,
-        subject: assignment?.subject || 'General',
-        topicTag: r.topicTag || 'Core Concept',
-      }).catch(err => console.warn('[ErrorCardService] Non-blocking background card generation failed:', err));
-    }
+  let canonicalQuestions: any[] = [];
+  try {
+    canonicalQuestions = typeof assignment.questions === "string"
+      ? JSON.parse(assignment.questions || "[]")
+      : (assignment.questions || []);
+  } catch {
+    return res.status(422).json({ error: "Assignment questions are invalid." });
   }
+  if (!Array.isArray(canonicalQuestions) || canonicalQuestions.length === 0) {
+    return res.status(422).json({ error: "Assignment has no scoreable questions." });
+  }
+
+  if (attempt.status === "submitted") {
+    const currentUser = await sqliteDb.prepare("SELECT total_xp FROM users WHERE id = ?").get(rawStudentId) as any;
+    const savedPercent = attempt.score === null || attempt.score === undefined ? null : Number(attempt.score);
+    return res.json({
+      success: true,
+      attemptId: attempt.id,
+      status: "submitted",
+      score: savedPercent === null ? null : (savedPercent * canonicalQuestions.length) / 100,
+      scorePercent: savedPercent,
+      totalQuestions: canonicalQuestions.length,
+      awaitingReview: savedPercent === null,
+      awarded_xp: 0,
+      new_total_xp: Number(currentUser?.total_xp || 0),
+      badge: assignment.reward_badge,
+      wrongItems: [],
+      idempotent: true,
+    });
+  }
+
+  // Results are accepted only as answer content. Client-supplied score,
+  // isCorrect, correctness, and answer-key fields are deliberately ignored.
+  const incomingResults = Array.isArray(req.body.results)
+    ? req.body.results
+    : (Array.isArray(req.body.answers) ? req.body.answers : []);
+  const answerByIndex = new Map<number, any>();
+  for (const raw of incomingResults) {
+    if (!raw || typeof raw !== "object") {
+      return res.status(400).json({ error: "Malformed submitted answer." });
+    }
+    const ref = raw.questionId ?? raw.id;
+    const questionIndex = canonicalQuestions.findIndex((question: any, index: number) =>
+      String(question.id ?? index) === String(ref) || String(index) === String(ref)
+    );
+    if (questionIndex < 0 || answerByIndex.has(questionIndex)) {
+      return res.status(400).json({ error: "Unknown or duplicate question submitted." });
+    }
+    answerByIndex.set(questionIndex, raw);
+  }
+
+  const resultsList: any[] = [];
+  for (const [index, question] of canonicalQuestions.entries()) {
+    const raw = answerByIndex.get(index) || {};
+    const rawAnswer = raw.studentAnswer ?? raw.answerText ?? raw.value ?? raw.answer ?? "";
+    const studentAnswer = typeof rawAnswer === "string" ? rawAnswer.trim() : rawAnswer;
+    const questionText = String(question.text || question.prompt || question.questionText || ("Question " + (index + 1)));
+    const topicTag = String(question.topicTag || question.conceptId || assignment.topic_tag || assignment.subject || "Core Concept");
+    const result: any = {
+      questionId: String(question.id ?? index),
+      questionIndex: index,
+      type: String(question.type || ((Array.isArray(question.options) || Array.isArray(question.choices)) ? "multiple_choice" : "open_ended")),
+      questionText,
+      studentAnswer: String(studentAnswer ?? ""),
+      topicTag,
+      conceptId: question.conceptId || topicTag,
+      explanation: String(question.explanation || question.hint || ""),
+      isCorrect: null,
+      score: 0,
+      outcome: "needs_review",
+      needsReview: true,
+      confidenceScore: null,
+      gradingSource: "system",
+      misconceptionSignal: null,
+      missingElements: null,
+      aiFeedback: "This response needs review because a reliable answer key or grading rubric was not available.",
+      correctAnswer: question.correctAnswer || (
+        Array.isArray(question.options) && Number.isInteger(question.correctOptionIndex)
+          ? question.options[question.correctOptionIndex]
+          : undefined
+      ),
+      timeSpentSeconds: Number(raw.timeSpentSeconds || 0),
+    };
+
+    const options: string[] = Array.isArray(question.options)
+      ? question.options.map(String)
+      : (Array.isArray(question.choices) ? question.choices.map(String) : []);
+    const questionType = String(question.type || "").toLowerCase();
+    const isObjective = ["mcq", "multiple_choice", "multiple-choice", "interactive"].includes(questionType)
+      || options.length > 0;
+
+    if (isObjective) {
+      let expectedIndex = Number.isInteger(question.correctOptionIndex)
+        ? Number(question.correctOptionIndex)
+        : (Number.isInteger(question.correctIndex) ? Number(question.correctIndex) : -1);
+      if ((expectedIndex < 0 || expectedIndex >= options.length) && question.correctAnswer !== undefined) {
+        expectedIndex = options.findIndex(option => option === String(question.correctAnswer));
+      }
+
+      if (expectedIndex >= 0 && expectedIndex < options.length) {
+        let selectedIndex = -1;
+        if (Number.isInteger(raw.selectedIndex) && raw.selectedIndex >= 0 && raw.selectedIndex < options.length) {
+          selectedIndex = Number(raw.selectedIndex);
+        } else if (Number.isInteger(studentAnswer) && Number(studentAnswer) >= 0 && Number(studentAnswer) < options.length) {
+          selectedIndex = Number(studentAnswer);
+        } else {
+          selectedIndex = options.findIndex(option => option === String(studentAnswer));
+        }
+        const correct = selectedIndex >= 0 && selectedIndex === expectedIndex;
+        result.isCorrect = correct;
+        result.score = correct ? 100 : 0;
+        result.confidenceScore = 100;
+        result.gradingSource = "system";
+        result.outcome = correct ? "correct" : "incorrect";
+        result.needsReview = false;
+        result.aiFeedback = correct ? "Correct answer." : "Review this concept and try a similar question.";
+        result.correctAnswer = options[expectedIndex];
+      }
+    } else {
+      const answerText = String(studentAnswer ?? "").trim();
+      if (!answerText) {
+        result.isCorrect = false;
+        result.score = 0;
+        result.outcome = "incorrect";
+        result.needsReview = false;
+        result.aiFeedback = "No response was submitted for this question.";
+      } else {
+        const rubric = String(question.rubric || question.rubricCriteria || "").trim();
+        const hasRubric = rubric.length >= 20
+          && !/^no rubric provided\.?$/i.test(rubric)
+          && rubric.toLowerCase() !== "n/a"
+          && rubric.toLowerCase() !== "none";
+        if (hasRubric) {
+          try {
+            const aiResult = await evaluateSubmission(
+              rubric,
+              answerText,
+              false,
+              {
+                id: String(question.id ?? index),
+                text: question.text || question.prompt || question.questionText,
+                rubric,
+                modelAnswer: question.modelAnswer || question.correctAnswer,
+                correctAnswer: question.correctAnswer,
+                maxPoints: 100,
+                conceptId: question.conceptId || topicTag,
+                topicTag,
+              }
+            );
+            const confidence = Number(aiResult.confidence_score);
+            result.confidenceScore = Number.isFinite(confidence) ? confidence : null;
+            result.gradingSource = "ai";
+            result.misconceptionSignal = aiResult.misconception_signal || null;
+            result.missingElements = Array.isArray(aiResult.missing_elements) ? aiResult.missing_elements : null;
+            const grade = aiResult.score === null || aiResult.score === undefined ? null : Number(aiResult.score);
+            if (aiResult.needs_review === true || !Number.isFinite(confidence) || confidence < 70 || grade === null || !Number.isFinite(grade)) {
+              result.outcome = "needs_review";
+              result.needsReview = true;
+              result.isCorrect = null;
+              result.score = 0;
+              result.aiFeedback = aiResult.ai_feedback || "This response is awaiting review because Elora could not grade it confidently.";
+            } else {
+              const safeScore = Math.max(0, Math.min(100, grade));
+              const outcome = ["correct", "partial", "incorrect"].includes(String(aiResult.outcome))
+                ? String(aiResult.outcome)
+                : (safeScore >= 80 ? "correct" : safeScore > 0 ? "partial" : "incorrect");
+              result.score = safeScore;
+              result.outcome = outcome;
+              result.isCorrect = outcome === "correct";
+              result.needsReview = false;
+              result.aiFeedback = String(aiResult.ai_feedback || "Your response was assessed against the rubric.");
+            }
+          } catch (gradingError) {
+            console.error("[submitAssignmentAttempt] Open-ended grading requires review:", gradingError);
+            result.outcome = "needs_review";
+            result.needsReview = true;
+            result.isCorrect = null;
+            result.score = 0;
+            result.aiFeedback = "This response is awaiting review because automated grading was unavailable.";
+          }
+        }
+      }
+    }
+    resultsList.push(result);
+  }
+
+  const awaitingReview = resultsList.some((result: any) => result.needsReview === true || result.outcome === "needs_review");
+  const totalPoints = resultsList.reduce((sum: number, result: any) => sum + Number(result.score || 0), 0);
+  const scoreUnits = totalPoints / 100;
+  const scorePercent = awaitingReview
+    ? null
+    : (canonicalQuestions.length > 0 ? Math.round(totalPoints / (canonicalQuestions.length * 100) * 100) : null);
+  const rewardXp = Number(assignment.reward_xp || assignment.rewardXp || 100);
+  const xpToAward = !awaitingReview && scorePercent !== null
+    ? Math.round(rewardXp * (scorePercent / 100))
+    : 0;
+
+  const wrongItems: any[] = resultsList
+    .filter((result: any) => result.outcome === "incorrect" && String(result.studentAnswer ?? "").trim().length > 0)
+    .map((result: any) => ({
+      id: String(result.questionId),
+      questionText: result.questionText,
+      studentAnswer: result.studentAnswer,
+      correctAnswer: String(result.correctAnswer || "Review the explanation."),
+      explanation: result.aiFeedback || result.explanation || "Concept review recommended.",
+    }));
 
   const requestId = (req as any).requestId;
   try {
     await executeTransaction(async () => {
-      await sqliteDb.prepare(`
-        UPDATE assignment_attempts
-        SET status = 'submitted',
-            best_session_id = ?,
-            score = ?,
-            submitted_at = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `).run(gameSessionId || null, score !== undefined && score !== null ? score : scorePercent, attempt.id);
+      const latestAttempt = await sqliteDb.prepare(
+        "SELECT status FROM assignment_attempts WHERE id = ? AND student_id = ?"
+      ).get(attempt.id, rawStudentId) as any;
+      if (!latestAttempt) throw new Error("Attempt no longer exists.");
+      if (latestAttempt.status === "submitted") throw new Error("Attempt has already been submitted.");
 
-      if (isFirstTimeSubmitting) {
-        try {
-          await sqliteDb.prepare(`UPDATE users SET total_xp = COALESCE(total_xp, 0) + ? WHERE id = ?`).run(xpToAward, rawStudentId);
-        } catch (xpErr: any) {
-          console.warn('[submitAssignmentAttempt] total_xp update notice:', xpErr?.message);
+      const claimedAttempt = await sqliteDb.prepare(
+        "UPDATE assignment_attempts SET status = ?, best_session_id = ?, score = ?, submitted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND student_id = ? AND status != 'submitted'"
+      ).run("submitted", gameSessionId || null, scorePercent, attempt.id, rawStudentId) as any;
+      const affectedRows = typeof claimedAttempt?.changes === "number"
+        ? claimedAttempt.changes
+        : (typeof claimedAttempt?.rowCount === "number" ? claimedAttempt.rowCount : null);
+      if (affectedRows === 0) throw new Error("Attempt has already been submitted.");
+
+      if (xpToAward > 0) {
+        await sqliteDb.prepare("UPDATE users SET total_xp = COALESCE(total_xp, 0) + ? WHERE id = ?")
+          .run(xpToAward, rawStudentId);
+      }
+
+      if (gameSessionId && awaitingReview) {
+        // Do not persist a session if this submission does not have a trusted score.
+        await sqliteDb.prepare("DELETE FROM game_sessions WHERE id = ? AND student_id = ?")
+          .run(gameSessionId, rawStudentId);
+      } else if (gameSessionId && scorePercent !== null) {
+        const topicTags = Array.from(new Set(
+          resultsList.map((item: any) => item.topicTag)
+            .filter((tag: any): tag is string => typeof tag === "string" && tag.trim().length > 0)
+        ));
+        const existingGameSession = await sqliteDb.prepare(
+          "SELECT id FROM game_sessions WHERE id = ? AND student_id = ?"
+        ).get(gameSessionId, rawStudentId) as any;
+
+        if (existingGameSession) {
+          await sqliteDb.prepare(
+            "UPDATE game_sessions SET assignment_id = ?, class_id = ?, score = ?, topic_tags = ?, results = ?, score_verified = TRUE WHERE id = ? AND student_id = ?"
+          ).run(
+            attempt.assignment_id,
+            assignment.class_id || null,
+            scorePercent,
+            JSON.stringify(topicTags),
+            JSON.stringify(resultsList),
+            gameSessionId,
+            rawStudentId,
+          );
+        } else {
+          await sqliteDb.prepare(
+            "INSERT INTO game_sessions (id, student_id, assignment_id, class_id, pack_id, score, topic_tags, results, score_verified, played_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, TRUE, CURRENT_TIMESTAMP)"
+          ).run(
+            gameSessionId,
+            rawStudentId,
+            attempt.assignment_id,
+            assignment.class_id || null,
+            assignment.game_pack_id || null,
+            scorePercent,
+            JSON.stringify(topicTags),
+            JSON.stringify(resultsList),
+          );
         }
       }
 
-      // Link game session to assignment and class for real users
-      if (gameSessionId && !isDemoContext(req)) {
-        const attemptInfo = await sqliteDb.prepare(`
-            SELECT aa.assignment_id, a.class_id 
-            FROM assignment_attempts aa
-            JOIN assignments a ON a.id = aa.assignment_id
-            WHERE aa.id = ?
-        `).get(attempt.id) as any;
-
-        if (attemptInfo) {
-            await sqliteDb.prepare(`
-                UPDATE game_sessions 
-                SET assignment_id = ?, class_id = ?
-                WHERE id = ?
-            `).run(attemptInfo.assignment_id, attemptInfo.class_id, gameSessionId);
-        }
-      }
-
-      // Sync submissions table
-      const subScore = scorePercent;
-      const existingSub = await sqliteDb.prepare(`
-        SELECT id FROM submissions WHERE assignment_id = ? AND student_id = ?
-      `).get(attempt.assignment_id, rawStudentId) as any;
+      const submissionStatus = awaitingReview ? "submitted" : "completed";
+      let persistedSubmissionId: string;
+      const existingSub = await sqliteDb.prepare(
+        "SELECT id FROM submissions WHERE assignment_id = ? AND student_id = ?"
+      ).get(attempt.assignment_id, rawStudentId) as any;
       if (existingSub) {
-        await sqliteDb.prepare(`
-          UPDATE submissions SET status = 'completed', total_score = ?, submitted_at = CURRENT_TIMESTAMP WHERE id = ?
-        `).run(subScore, existingSub.id);
+        persistedSubmissionId = String(existingSub.id);
+        await sqliteDb.prepare(
+          "UPDATE submissions SET status = ?, total_score = ?, submitted_at = CURRENT_TIMESTAMP WHERE id = ?"
+        ).run(submissionStatus, scorePercent, existingSub.id);
+        await sqliteDb.prepare("DELETE FROM submission_answers WHERE submission_id = ?")
+          .run(persistedSubmissionId);
       } else {
+        persistedSubmissionId = randomUUID();
+        await sqliteDb.prepare(
+          "INSERT INTO submissions (id, assignment_id, student_id, total_score, status, submitted_at) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)"
+        ).run(persistedSubmissionId, attempt.assignment_id, rawStudentId, scorePercent, submissionStatus);
+      }
+
+      // Preserve the actual submitted work, including unresolved answers, so a
+      // teacher can review them even when the overall attempt has no final score.
+      for (const result of resultsList) {
         await sqliteDb.prepare(`
-          INSERT INTO submissions (id, assignment_id, student_id, total_score, status, submitted_at)
-          VALUES (?, ?, ?, ?, 'completed', CURRENT_TIMESTAMP)
-        `).run(randomUUID(), attempt.assignment_id, rawStudentId, subScore);
+          INSERT INTO submission_answers
+            (id, submission_id, question_id, type, answer_text, is_correct, score,
+             ai_feedback, confidence_score, needs_review, grading_source,
+             misconception_signal, missing_elements, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        `).run(
+          randomUUID(),
+          persistedSubmissionId,
+          String(result.questionId),
+          String(result.type || "unknown"),
+          String(result.studentAnswer ?? ""),
+          result.isCorrect === null || result.isCorrect === undefined ? null : (result.isCorrect ? 1 : 0),
+          Number.isFinite(Number(result.score)) ? Number(result.score) : null,
+          String(result.aiFeedback || ""),
+          result.confidenceScore !== null && result.confidenceScore !== undefined && Number.isFinite(Number(result.confidenceScore)) ? Number(result.confidenceScore) : null,
+          result.needsReview === true ? 1 : 0,
+          String(result.gradingSource || "system"),
+          result.misconceptionSignal || null,
+          Array.isArray(result.missingElements) ? JSON.stringify(result.missingElements) : null,
+        );
       }
     });
 
-    console.log('[DB-WRITE-SUCCESS]', JSON.stringify({
+    console.log("[DB-WRITE-SUCCESS]", JSON.stringify({
       requestId,
       userId: studentId,
-      table: 'assignment_attempts',
-      action: 'update',
+      table: "assignment_attempts",
+      action: "update",
       recordId: attempt.id,
       gameSessionId,
       timestamp: new Date().toISOString()
     }));
   } catch (error: any) {
-    console.error('[DB-WRITE-FAILURE]', JSON.stringify({
+    console.error("[DB-WRITE-FAILURE]", JSON.stringify({
       requestId,
       userId: studentId,
-      table: 'assignment_attempts',
-      action: 'update',
+      table: "assignment_attempts",
+      action: "update",
       recordId: attempt.id,
       error: error.message || String(error),
       timestamp: new Date().toISOString()
     }));
-    return res.status(500).json({ error: 'Failed to submit assignment attempt' });
+    if (error?.message === "Attempt has already been submitted.") {
+      const latest = await sqliteDb.prepare("SELECT * FROM assignment_attempts WHERE id = ? AND student_id = ?").get(attempt.id, rawStudentId) as any;
+      return res.json({
+        success: true, attemptId: attempt.id, status: "submitted",
+        scorePercent: latest?.score ?? null, score: latest?.score == null ? null : (Number(latest.score) * canonicalQuestions.length) / 100,
+        totalQuestions: canonicalQuestions.length, awaitingReview: latest?.score == null,
+        awarded_xp: 0, new_total_xp: Number((await sqliteDb.prepare("SELECT total_xp FROM users WHERE id = ?").get(rawStudentId) as any)?.total_xp || 0),
+        badge: assignment.reward_badge, wrongItems: [], idempotent: true
+      });
+    }
+    return res.status(500).json({ error: "Failed to submit assignment attempt" });
   }
 
-  let updatedUserTotalXp = 0;
-  try {
-    const updatedUser = await sqliteDb.prepare('SELECT total_xp FROM users WHERE id = ?').get(rawStudentId) as any;
-    updatedUserTotalXp = updatedUser?.total_xp || 0;
-  } catch (err: any) {
-    // Ignore schema discrepancy
-  }
+  const updatedUser = await sqliteDb.prepare("SELECT total_xp FROM users WHERE id = ?").get(rawStudentId) as any;
+  const updatedUserTotalXp = Number(updatedUser?.total_xp || 0);
 
-  // Fire background learner evidence update for attempt results
   (async () => {
-    for (const r of resultsList) {
-      const isItemCorrect = r.isCorrect ?? (r.score && r.score >= 50);
-      const conceptId = r.topicTag || r.conceptId || assignment?.topic_tag || 'Core Concept';
-      const conceptName = r.conceptName || formatConceptName(conceptId);
-      const isGameOnly = Boolean(gameSessionId && !r.questionText);
+    for (const result of resultsList) {
+      if (result.outcome === "needs_review" || result.needsReview === true ||
+          String(result.studentAnswer ?? "").trim().length === 0) continue;
+      const conceptId = result.conceptId || result.topicTag || assignment.topic_tag || "Core Concept";
+      const conceptName = formatConceptName(conceptId);
+      const sourceType = ["open_ended", "open-ended"].includes(String(canonicalQuestions[result.questionIndex]?.type || "").toLowerCase())
+        ? "open_ended_rubric"
+        : "mcq";
       await recordLearnerEvidence({
         studentId,
         assignmentId: attempt.assignment_id,
-        questionId: String(r.questionId ?? r.id ?? 'q_attempt'),
-        attemptId: attemptId,
+        questionId: String(result.questionId),
+        attemptId: attempt.id,
         conceptId,
         conceptName,
-        outcome: isItemCorrect ? 'correct' : (r.score && r.score > 0 ? 'partial' : 'incorrect'),
-        awardedPoints: r.score ?? (isItemCorrect ? 100 : 0),
+        outcome: result.outcome,
+        awardedPoints: Number(result.score || 0),
         maxPoints: 100,
-        sourceType: isGameOnly ? 'game' : 'hybrid',
-        gradingSource: 'system',
-        confidenceClass: 'high',
+        sourceType,
+        gradingSource: sourceType === "open_ended_rubric" ? "ai" : "system",
+        confidenceClass: "high",
         isTeacherOverride: false,
-        feedback: r.explanation || null,
+        misconceptionSignal: null,
+        missingElements: null,
+        feedback: result.aiFeedback || result.explanation || null,
       });
     }
-  })().catch(err => console.warn('[LearnerEvidence Attempt] Background update failed:', err));
+  })().catch(err => console.warn("[LearnerEvidence Attempt] Background update failed:", err));
 
-  cacheService.invalidatePattern(`copilot-context-${studentId}`);
+  for (const result of resultsList.filter((item: any) => item.outcome === "incorrect")) {
+    handleIncorrectSubmission({
+      userId: studentId,
+      questionId: ensureValidUuid(String(result.questionId)),
+      questionText: result.questionText,
+      studentAnswer: result.studentAnswer,
+      correctAnswer: String(result.correctAnswer || "N/A"),
+      explanation: result.aiFeedback || result.explanation || "Concept review recommended.",
+      subject: assignment.subject || "General",
+      topicTag: result.topicTag || "Core Concept",
+    }).catch(err => console.warn("[ErrorCardService] Non-blocking background card generation failed:", err));
+  }
 
+  cacheService.invalidatePattern("copilot-context-" + studentId);
   res.json({
     success: true,
     attemptId: attempt.id,
-    status: 'submitted',
-    score,
-    totalQuestions: resultsList.length || 1,
-    awarded_xp: isFirstTimeSubmitting ? xpToAward : 0,
+    status: "submitted",
+    score: scorePercent === null ? null : (scorePercent * canonicalQuestions.length) / 100,
+    scorePercent,
+    totalQuestions: canonicalQuestions.length,
+    awaitingReview,
+    results: resultsList,
+    awarded_xp: xpToAward,
     new_total_xp: updatedUserTotalXp,
-    badge: assignment?.reward_badge,
+    badge: assignment.reward_badge,
     wrongItems,
   });
+};export const getAttemptsByAssignment = async (req: AuthRequest, res: Response) => {
+  const teacherId = req.user!.id;
+  const { id: assignmentId } = req.params;
 
+  if (isDemoContext(req)) {
+    const attempts = db.assignmentAttempts.filter(aa => aa.assignmentId === assignmentId);
+    return res.json(attempts.map(aa => ({
+      id: aa.id,
+      studentId: aa.studentId,
+      status: aa.status,
+      bestScore: null,
+      submittedAt: null,
+    })));
+  }
+
+  const rows = await sqliteDb.prepare(`
+    SELECT 
+      aa.id,
+      aa.student_id as studentId,
+      aa.status,
+      aa.score as bestScore,
+      aa.submitted_at as submittedAt
+    FROM assignment_attempts aa
+    WHERE aa.assignment_id = ?
+  `).all(assignmentId) as any[];
+
+  res.json(rows);
+};
+
+export const getTeacherDashboardAnalytics = async (req: AuthRequest, res: Response) => {
+  const teacherId = req.user!.id;
+  const classId = typeof req.query.classId === 'string' && req.query.classId.trim() ? req.query.classId.trim() : null;
+
+  if (isDemoContext(req)) {
+     return res.json({
+        averageScore: 82,
+        pendingGrading: 3,
+        upcomingAssignments: db.assignments.filter(a => a.teacherId === teacherId && (!classId || a.classroomId === classId)).slice(0, 5)
+     });
+  }
+
+  const classFilterSql = classId ? 'AND a.class_id = ?' : '';
+  const queryParams = classId ? [teacherId, classId] : [teacherId];
+
+  const avgScoreRow = await sqliteDb.prepare(`
+    SELECT AVG(COALESCE(s.total_score, s.score)) as avg_score, COUNT(*) as graded_count
+    FROM submissions s
+    JOIN assignments a ON a.id = s.assignment_id
+    WHERE a.teacher_id = ? ${classFilterSql} AND (s.total_score IS NOT NULL OR s.score IS NOT NULL)
+  `).get(...queryParams) as any;
+
+  const pendingGradingRow = await sqliteDb.prepare(`
+    SELECT COUNT(*) as count 
+    FROM submissions s
+    JOIN assignments a ON a.id = s.assignment_id
+    WHERE a.teacher_id = ? ${classFilterSql} AND s.status IN ('pending', 'submitted')
+  `).get(...queryParams) as any;
+
+  const upcomingAssignments = await sqliteDb.prepare(`
+    SELECT a.*, c.name as class_name,
+      (SELECT COUNT(*) FROM assignment_attempts aa WHERE aa.assignment_id = a.id) as total_students,
+      (SELECT COUNT(*) FROM assignment_attempts aa WHERE aa.assignment_id = a.id AND aa.status = 'submitted') as submitted_count
+    FROM assignments a
+    LEFT JOIN classes c ON c.id = a.class_id
+    WHERE a.teacher_id = ? ${classFilterSql}
+    ORDER BY a.created_at DESC
+    LIMIT 5
+  `).all(...queryParams) as any[];
+
+  const mappedUpcoming = upcomingAssignments.map(r => ({
+    id: r.id,
+    classroomId: r.class_id,
+    teacherId: r.teacher_id,
+    gamePackId: r.game_pack_id,
+    title: r.title,
+    description: r.description,
+    questionCount: (() => {
+      try {
+        const q = typeof r.questions === 'string' ? JSON.parse(r.questions) : r.questions;
+        return Array.isArray(q) ? q.length : 0;
+      } catch {
+        return 0;
+      }
+    })(),
+    questions: (() => {
+      try {
+        return r.questions ? (typeof r.questions === 'string' ? JSON.parse(r.questions) : r.questions) : [];
+      } catch {
+        return [];
+      }
+    })(),
+    dueDate: r.due_date,
+    isPublished: r.status === 'published',
+    createdAt: r.created_at,
+    className: r.class_name,
+    status: r.status === 'draft' ? 'info' : 
+            new Date(r.due_date) < new Date() ? 'warning' : 'info',
+    statusLabel: r.status === 'draft' ? 'DRAFT' : 
+                 new Date(r.due_date) < new Date() ? 'OVERDUE' : 'DUE SOON',
+    count: `${r.submitted_count} / ${r.total_students} submitted`,
+    missionType: r.mission_type || undefined,
+    difficulty: r.difficulty || undefined,
+    reward: r.reward_xp ? {
+      xp: r.reward_xp,
+      badge: r.reward_badge || undefined,
+      label: r.reward_label,
+    } : undefined,
+    standardIds: r.standard_ids ? (() => {
+      try {
+        return JSON.parse(r.standard_ids);
+      } catch {
+        return [];
+      }
+    })() : undefined,
+  }));
+
+  const hasGraded = Number(avgScoreRow?.graded_count || 0) > 0 && avgScoreRow?.avg_score !== null && avgScoreRow?.avg_score !== undefined;
+
+  res.json({
+    averageScore: hasGraded ? Math.round(Number(avgScoreRow.avg_score)) : null,
+    pendingGrading: pendingGradingRow?.count || 0,
+    upcomingAssignments: mappedUpcoming
+  });
 };
 
 export const getAttemptsByAssignment = async (req: AuthRequest, res: Response) => {

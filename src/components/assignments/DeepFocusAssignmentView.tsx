@@ -52,6 +52,12 @@ export interface DeepFocusAssignmentViewProps {
   onReplayVariant?: () => void;
   description?: string;
   xp?: number;
+  /** Authoritative XP awarded by the server after submission. */
+  confirmedXp?: number | null;
+  /** Hide any final numeric score while responses remain under review. */
+  awaitingReview?: boolean;
+  /** Keep interim selections neutral until a trusted grading result is returned. */
+  revealCorrectAnswer?: boolean;
   textValue?: string;
   onTextChange?: (value: string) => void;
   isSubmitting?: boolean;
@@ -90,6 +96,9 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
   // onReplayVariant intentionally not surfaced in completion screen
   description,
   xp,
+  confirmedXp,
+  awaitingReview = false,
+  revealCorrectAnswer = true,
   textValue,
   onTextChange,
   isSubmitting: isParentSubmitting = false,
@@ -348,7 +357,9 @@ Student message: "${messageText}"]
     const accuracyRatio = Math.max(0, Math.min(1, score / totalQ));
     const scorePercent = Math.round(accuracyRatio * 100);
     const maxXP = xp || 100;
-    const xpEarned = Math.min(maxXP, Math.max(0, Math.round(maxXP * accuracyRatio)));
+    const xpEarned = confirmedXp !== undefined && confirmedXp !== null
+      ? Math.max(0, Number(confirmedXp) || 0)
+      : Math.min(maxXP, Math.max(0, Math.round(maxXP * accuracyRatio)));
     const safeResults = Array.isArray(results) ? results : [];
 
     const derivedWrongItems = safeResults
@@ -380,19 +391,21 @@ Student message: "${messageText}"]
           <div className="flex items-center gap-3">
             <CheckCircle className="w-6 h-6 text-[var(--elora-accent,#68507B)] shrink-0" aria-hidden="true" />
             <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-              Assignment completed
+              {awaitingReview ? 'Work submitted for review' : 'Assignment completed'}
             </h1>
           </div>
 
           <p className="text-sm text-zinc-500 dark:text-zinc-400 -mt-4">
-            Your work has been submitted.
+            {awaitingReview
+              ? 'Some responses need a reliable rubric or teacher review. Elora has not issued a final score or mastery result yet.'
+              : 'Your work has been submitted and the result below is based on the server-verified assessment.'}
           </p>
 
           {/* Score card */}
           <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col gap-1" data-testid="completion-score">
-            <span className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">Score</span>
-            <span className="text-4xl font-extrabold text-zinc-900 dark:text-zinc-100">{scorePercent}%</span>
-            {xpEarned > 0 && (
+            <span className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">{awaitingReview ? 'Assessment status' : 'Verified score'}</span>
+            <span className="text-2xl font-extrabold text-zinc-900 dark:text-zinc-100">{awaitingReview ? 'Awaiting review' : `${scorePercent}%`}</span>
+            {!awaitingReview && xpEarned > 0 && (
               <span className="text-xs text-[var(--elora-accent,#68507B)] font-semibold mt-1">+{xpEarned} XP earned</span>
             )}
           </div>
@@ -702,7 +715,8 @@ Student message: "${messageText}"]
                 progressPercentage={progressPercent}
                 role="student"
                 status={status === 'checked' ? 'checked' : status === 'answering' || currentQuestion?.selectedIndex !== null ? 'answering' : 'idle'}
-                correctIndex={currentQuestion?.correctIndex || 0}
+                revealCorrectAnswer={revealCorrectAnswer}
+                correctIndex={currentQuestion?.correctIndex ?? -1}
                 correctOptionIndex={currentQuestion?.correctOptionIndex}
                 correctAnswer={currentQuestion?.correctAnswer}
                 explanation={currentQuestion?.explanation}

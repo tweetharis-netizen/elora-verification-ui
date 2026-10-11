@@ -360,7 +360,7 @@ router.post("/:id/submit", requireAuth, requireRole("student"), async (req: Auth
 });
 
 // POST /:id/grade - Summative grading by teacher (auth required: teacher only)
-router.post('/:id/grade', requireAuth, requireRole('teacher'), async (req, res) => {
+router.post('/:id/grade', requireAuth, requireRole('teacher'), async (req: AuthRequest, res: Response) => {
     try {
         const submissionId = req.params.id;
         const { score: reqScore, feedback: reqFeedback } = req.body || {};

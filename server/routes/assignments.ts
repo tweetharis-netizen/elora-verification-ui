@@ -7,7 +7,7 @@ import { requireAuth, requireRole, type AuthRequest } from '../middleware/auth.j
 import { getTeacherDashboardAnalytics, submitAssignment, submitAssignmentAttempt } from '../controllers/assignments.js';
 import { canTeacherManageAssignment, isTeacherInClass } from '../services/classroomAuth.js';
 import { recordLearnerEvidence } from '../services/learningProfileService.js';
-import { evaluateSubmission, checkSemanticEquivalence } from '../services/aiGradingService.js';
+import { evaluateSubmission } from '../services/aiGradingService.js';
 
 const router = Router();
 
@@ -363,14 +363,6 @@ router.post('/catalog/:id/submit', requireAuth, requireRole('student'), async (r
             const expectedAnswer = question.modelAnswer || question.correctAnswer;
             const hasProvider = Boolean(process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY);
             if (!hasProvider) {
-                const semantic = expectedAnswer ? checkSemanticEquivalence(answerText, String(expectedAnswer)) : null;
-                if (semantic?.isEquivalent && semantic.confidence >= 90) {
-                    return {
-                        question, value, kind: 'open_ended' as const, outcome: 'correct' as const,
-                        points: 100, confidenceClass: 'high' as const, gradingSource: 'system' as const,
-                        feedback: 'Your response matches the expected answer.',
-                    };
-                }
                 return {
                     question, value, kind: 'open_ended' as const, outcome: 'needs_review' as const,
                     points: 0, confidenceClass: 'low' as const, gradingSource: 'ai' as const,

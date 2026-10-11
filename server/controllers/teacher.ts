@@ -243,7 +243,7 @@ export const getInsightsNeedsAttention = async (req: AuthRequest, res: Response)
             // Get last N sessions for this student
             const sessions = await db.all(`
                 SELECT results FROM game_sessions 
-                WHERE student_id = ? 
+                WHERE student_id = ? AND score_verified = TRUE
                 ORDER BY played_at DESC 
                 LIMIT ?
             `, row.student_id, RECENT_SESSIONS_WINDOW) as any[];
@@ -927,7 +927,7 @@ export const generateInterventionPlan = async (req: AuthRequest, res: Response) 
 
             const recentSessions = await db.all(
                 `SELECT topic_tags, score FROM game_sessions
-                 WHERE student_id = ? ORDER BY created_at DESC LIMIT 5`,
+                 WHERE student_id = ? AND score_verified = TRUE ORDER BY created_at DESC LIMIT 5`,
                 studentId
             ) as Array<{ topic_tags: string | null; score: number }>;
 

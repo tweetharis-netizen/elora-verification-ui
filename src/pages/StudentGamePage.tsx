@@ -31,6 +31,7 @@ export default function StudentGamePage() {
 
     const [awardedXp, setAwardedXp] = useState<number | null>(null);
     const [awardedBadge, setAwardedBadge] = useState<string | undefined>(undefined);
+    const [awaitingReview, setAwaitingReview] = useState(false);
 
     // Gameplay state
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
@@ -91,8 +92,8 @@ export default function StudentGamePage() {
                     }
                     
                     const mappedQuestions = parsedQuestions.map((q: any, index: number) => {
-                        let correctIndex = 0;
-                        if (typeof q.correctIndex === 'number') {
+                        let correctIndex = -1;
+                        if (typeof q.correctIndex === 'number' && q.correctIndex >= 0) {
                             correctIndex = q.correctIndex;
                         } else if (typeof q.correctOptionIndex === 'number') {
                             correctIndex = q.correctOptionIndex;
@@ -190,6 +191,17 @@ export default function StudentGamePage() {
         if (!isOpenEnded && selectedOptionIndex === null) return;
         if (isOpenEnded && !openEndedAnswer.trim()) return;
 
+        // Real learners must not receive right/wrong signals from client-held
+        // question objects. Their canonical result is returned after submission.
+        if (!isDemoUserId(currentUser?.id)) {
+            setIsAnswerChecked(true);
+            setRetryAvailable(false);
+            setRetryMessage(isOpenEnded
+                ? 'Response recorded. Elora will assess it against the server-side rubric after submission.'
+                : 'Answer recorded. Elora will confirm correctness after you submit.');
+            return;
+        }
+
         if (isOpenEnded) {
             setIsAnswerChecked(true);
             setRetryAvailable(false);
@@ -199,43 +211,42 @@ export default function StudentGamePage() {
         }
 
         const selectedOption = question.options[selectedOptionIndex];
-        const isCorrect = 
-            (question.correctOptionIndex !== undefined && selectedOptionIndex === question.correctOptionIndex) || 
+        const isCorrect =
+            (question.correctOptionIndex !== undefined && selectedOptionIndex === question.correctOptionIndex) ||
             (question.correctAnswer !== undefined && selectedOption === question.correctAnswer) ||
-            (selectedOptionIndex === question.correctIndex);
+            (question.correctIndex >= 0 && selectedOptionIndex === question.correctIndex);
 
         if (isCorrect) {
             setIsAnswerChecked(true);
             setRetryAvailable(false);
             setRetryMessage(null);
             setScore(prev => prev + 1);
+        } else if (!retryAvailable) {
+            setRetryAvailable(true);
+            setRetryMessage('Not quite. Try again, one attempt left.');
         } else {
-            if (!retryAvailable) {
-                setRetryAvailable(true);
-                setRetryMessage("Not quite. Try again — 1 attempt left.");
-            } else {
-                setIsAnswerChecked(true);
-                setRetryAvailable(false);
-                setRetryMessage(null);
-                setLivesLeft(prev => Math.max(0, prev - 1));
-            }
+            setIsAnswerChecked(true);
+            setRetryAvailable(false);
+            setRetryMessage(null);
+            setLivesLeft(prev => Math.max(0, prev - 1));
         }
     };
 
     const handleNext = async () => {
         const timeSpentSeconds = Math.round((Date.now() - questionStartTime) / 1000);
         const selectedOption = question?.options[selectedOptionIndex ?? 0];
-        const isCorrect = isOpenEnded ? true : (
-            (question.correctOptionIndex !== undefined && selectedOptionIndex === question.correctOptionIndex) || 
+        const isCorrect = isDemoUserId(currentUser?.id) && (isOpenEnded ? true : (
+            (question.correctOptionIndex !== undefined && selectedOptionIndex === question.correctOptionIndex) ||
             (question.correctAnswer !== undefined && selectedOption === question.correctAnswer) ||
-            (selectedOptionIndex === question.correctIndex)
-        );
+            (question.correctIndex >= 0 && selectedOptionIndex === question.correctIndex)
+        ));
 
         const newResult: QuestionResult = {
             questionId: currentQuestionIndex,
             isCorrect,
             timeSpentSeconds,
             studentAnswer: isOpenEnded ? openEndedAnswer : (question?.options[selectedOptionIndex ?? 0] || ''),
+            selectedIndex: selectedOptionIndex,
             topicTag: question?.topic || '',
             explanation: question?.explanation || 'No explanation available.'
         };
@@ -247,7 +258,8 @@ export default function StudentGamePage() {
         const willEnd = isLastQuestion || (livesLeft === 0 && !isCorrect && isAnswerChecked);
 
         if (willEnd) {
-            setIsFinished(true);
+            // Wait for the server-authoritative result before rendering completion.
+            // A failed request leaves the final response available for retry.
 
             // Note: modal is available via DeepFocusAssignmentView but not auto-opened — student sees calm completion screen.
 
@@ -289,26 +301,40 @@ export default function StudentGamePage() {
                             score: scorePercent,
                             results: updatedResults
                         });
-                        if (response) {
-                            if (response.wrongItems && response.wrongItems.length > 0) {
-                                setWrongItems(response.wrongItems);
-                                // Note: modal available but not auto-opened.
-                            }
-                            if (response.awarded_xp !== undefined) {
-                                setAwardedXp(response.awarded_xp);
-                            } else {
-                                setAwardedXp(calculatedXp);
-                            }
-                            if (response.badge !== undefined) {
-                                setAwardedBadge(response.badge);
-                            }
-                            if (response.new_total_xp !== undefined) {
-                                calculatedNewTotal = response.new_total_xp;
-                            }
+                        if (!response || response.success === false) {
+                            throw new Error('The server did not confirm assessment submission.');
                         }
+                        if (response.wrongItems && response.wrongItems.length > 0) {
+                            setWrongItems(response.wrongItems);
+                            // Note: modal available but not auto-opened.
+                        }
+                        if (response.badge !== undefined) {
+                            setAwardedBadge(response.badge);
+                        }
+                        if (response.new_total_xp !== undefined) {
+                            calculatedNewTotal = response.new_total_xp;
+                        }
+                        const reviewRequired = response.awaitingReview === true || response.scorePercent === null;
+                        setAwaitingReview(reviewRequired);
+                        setAwardedXp(Number(response.awarded_xp ?? 0));
+                        if (Array.isArray(response.results)) {
+                            setResults(response.results.map((item: any) => ({
+                                questionId: Number(item.questionIndex ?? 0),
+                                isCorrect: item.outcome === 'correct',
+                                outcome: item.outcome,
+                                aiFeedback: String(item.aiFeedback || ''),
+                                timeSpentSeconds: Number(item.timeSpentSeconds || 0),
+                                studentAnswer: String(item.studentAnswer || ''),
+                                topicTag: String(item.topicTag || ''),
+                                explanation: String(item.aiFeedback || item.explanation || ''),
+                            })));
+                        }
+                        setScore(response.score === null || response.score === undefined ? 0 : Number(response.score));
+                        setIsFinished(true);
                     } catch (submitErr: any) {
                         isSubmittedRef.current = false;
                         console.error('[StudentGamePage] Authoritative assignment submission failed:', submitErr);
+                        setIsFinished(false);
                         toast.error('Your result was not saved. Please retry while your game result is still available.');
                         setIsSubmitting(false);
                         return;
@@ -321,7 +347,8 @@ export default function StudentGamePage() {
                     }
                     setIsSubmitting(false);
                 } else {
-                    // Practice / standalone game session without attemptId
+                    // Practice / standalone game session without an assigned assessment.
+                    setIsFinished(true);
                     if (!isDemoUserId(currentUser?.id)) {
                         setAwardedXp(null);
                         toast('Practice saved. XP is awarded only after an authoritative assessment submission.');
@@ -378,6 +405,8 @@ export default function StudentGamePage() {
         questionText: questions[r.questionId]?.prompt || '',
         studentAnswer: r.studentAnswer,
         isCorrect: r.isCorrect,
+        outcome: r.outcome,
+        aiFeedback: r.aiFeedback,
         topicTag: r.topicTag,
         explanation: r.explanation
     }));
@@ -414,13 +443,16 @@ export default function StudentGamePage() {
                     text: question.prompt || 'No question text',
                     choices: question.options || [],
                     selectedIndex: selectedOptionIndex,
-                    correctIndex: question.correctIndex || 0,
+                    correctIndex: question.correctIndex ?? -1,
                     correctOptionIndex: question.correctOptionIndex,
                     correctAnswer: question.correctAnswer,
                     explanation: question.explanation || 'No explanation available.',
                     reasoning: question.reasoning,
                     hint: question.hint
                 } : undefined}
+                revealCorrectAnswer={isDemoUserId(currentUser?.id)}
+                awaitingReview={awaitingReview}
+                confirmedXp={awardedXp}
                 status={status}
                 onSelectChoice={handleOptionSelect}
                 textValue={openEndedAnswer}

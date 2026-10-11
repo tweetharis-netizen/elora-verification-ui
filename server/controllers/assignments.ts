@@ -1782,9 +1782,13 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
       if (!latestAttempt) throw new Error("Attempt no longer exists.");
       if (latestAttempt.status === "submitted") throw new Error("Attempt has already been submitted.");
 
-      await sqliteDb.prepare(
+      const claimedAttempt = await sqliteDb.prepare(
         "UPDATE assignment_attempts SET status = ?, best_session_id = ?, score = ?, submitted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND student_id = ? AND status != 'submitted'"
-      ).run("submitted", gameSessionId || null, scorePercent, attempt.id, rawStudentId);
+      ).run("submitted", gameSessionId || null, scorePercent, attempt.id, rawStudentId) as any;
+      const affectedRows = typeof claimedAttempt?.changes === "number"
+        ? claimedAttempt.changes
+        : (typeof claimedAttempt?.rowCount === "number" ? claimedAttempt.rowCount : null);
+      if (affectedRows === 0) throw new Error("Attempt has already been submitted.");
 
       if (xpToAward > 0) {
         await sqliteDb.prepare("UPDATE users SET total_xp = COALESCE(total_xp, 0) + ? WHERE id = ?")

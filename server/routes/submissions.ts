@@ -507,8 +507,8 @@ router.post('/:id/grade', requireAuth, requireRole('teacher'), async (req, res) 
             evaluation: { score: numScore, ai_feedback: finalFeedback },
             score: numScore,
             feedback: finalFeedback,
-            xpAwarded: isFirstTimeGrading ? xpToAward : 0,
-            awarded_xp: isFirstTimeGrading ? xpToAward : 0,
+            xpAwarded: xpToAward,
+            awarded_xp: xpToAward,
             new_total_xp: updatedUser?.total_xp || 0,
             badge: assignment?.reward_badge,
             status: 'graded'

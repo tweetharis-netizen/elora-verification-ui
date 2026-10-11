@@ -491,7 +491,7 @@ CREATE TABLE IF NOT EXISTS practice_attempts (
 );
 CREATE INDEX IF NOT EXISTS idx_practice_attempts_student
   ON practice_attempts(student_id, created_at DESC);
-`,,
+`,
     '010_verified_game_sessions': `
 ALTER TABLE game_sessions
   ADD COLUMN score_verified BOOLEAN NOT NULL DEFAULT false;

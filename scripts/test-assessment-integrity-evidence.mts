@@ -65,6 +65,14 @@ try {
         verifiedSessionColumnAvailable = false;
     }
     check(verifiedSessionColumnAvailable, 'Migration adds the provenance flag used to distinguish verified scores from legacy client scores');
+    let attemptMetadataColumnsAvailable = false;
+    try {
+        await db.all('SELECT answers, objective_correct, objective_total, earned_xp FROM practice_attempts LIMIT 0');
+        attemptMetadataColumnsAvailable = true;
+    } catch {
+        attemptMetadataColumnsAvailable = false;
+    }
+    check(attemptMetadataColumnsAvailable, 'Forward migration adds all metadata columns required by existing practice-attempt tables');
 
     const catalog = await request(base, '/api/assignments/catalog');
     const studentQuestion = catalog.body.data.find((item: any) => item.type === 'assignment')?.questions?.[0] || {};

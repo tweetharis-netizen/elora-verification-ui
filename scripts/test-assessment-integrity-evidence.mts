@@ -338,11 +338,11 @@ try {
             await db.run('DELETE FROM submissions WHERE id = ?', reviewSubmission.id);
         }
         for (const id of draftSubmissionIds) {
-            await db.run('DELETE FROM evaluations WHERE submission_id = ?', id);
+            try { await db.run('DELETE FROM evaluations WHERE submission_id = ?', id); } catch {}
             await db.run('DELETE FROM submissions WHERE id = ?', id);
         }
         for (const id of foreignSubmissionIds) {
-            await db.run('DELETE FROM evaluations WHERE submission_id = ?', id);
+            try { await db.run('DELETE FROM evaluations WHERE submission_id = ?', id); } catch {}
             await db.run('DELETE FROM submissions WHERE id = ?', id);
         }
         await db.run('DELETE FROM assignment_attempts WHERE id = ?', reviewAttemptId);

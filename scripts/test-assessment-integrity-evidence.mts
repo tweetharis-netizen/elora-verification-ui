@@ -51,8 +51,16 @@ try {
 
     const catalog = await request(base, '/api/assignments/catalog');
     const studentQuestion = catalog.body.data.find((item: any) => item.type === 'assignment')?.questions?.[0] || {};
+    const hasForbiddenGradingField = (value: any): boolean => {
+        if (Array.isArray(value)) return value.some(hasForbiddenGradingField);
+        if (!value || typeof value !== 'object') return false;
+        return Object.entries(value).some(([key, nested]) =>
+            /correct|answerkey|rubric|modelanswer|solutionsteps|workedsolution|answerexplanation/i.test(key) ||
+            hasForbiddenGradingField(nested)
+        );
+    };
     check(catalog.status === 200, 'Student catalog is available');
-    check(!Object.keys(studentQuestion).some(key => /correct|answerKey|rubric/i.test(key)), 'Student catalog omits grading keys');
+    check(!hasForbiddenGradingField(catalog.body.data), 'Student catalog omits answer keys, rubrics, explanations and nested grading fields');
 
     const hiddenKeyResponse = await request(base, '/api/assignments/catalog/__missing_library_item__/submit', {
         method: 'POST',
@@ -107,15 +115,27 @@ try {
     server.close();
     // Only remove rows created by this run. Never wipe all attempts from a shared demo account.
     for (const attemptId of practiceAttemptIds) {
-        await db.run('DELETE FROM learner_evidence_records WHERE attempt_id = ?', attemptId).catch(() => {});
-        await db.run('DELETE FROM practice_attempts WHERE id = ? AND student_id = ?', attemptId, testStudentId).catch(() => {});
+        try {
+            await db.run('DELETE FROM learner_evidence_records WHERE attempt_id = ?', attemptId);
+            await db.run('DELETE FROM practice_attempts WHERE id = ? AND student_id = ?', attemptId, testStudentId);
+        } catch (cleanupError) {
+            console.warn('Targeted practice cleanup warning:', cleanupError);
+        }
     }
     for (const submissionId of assessmentSubmissionIds) {
-        await db.run('DELETE FROM assessment_submissions WHERE id = ?', submissionId).catch(() => {});
+        try {
+            await db.run('DELETE FROM assessment_submissions WHERE id = ?', submissionId);
+        } catch (cleanupError) {
+            console.warn('Targeted submission cleanup warning:', cleanupError);
+        }
     }
-    await db.run('DELETE FROM learner_evidence WHERE student_id = ? AND concept_id = ?', testStudentId, practiceTopic).catch(() => {});
-    if (originalUser) {
-        await db.run('UPDATE users SET total_xp = ? WHERE id = ?', Number(originalUser.total_xp || 0), testStudentId).catch(() => {});
+    try {
+        await db.run('DELETE FROM learner_evidence WHERE student_id = ? AND concept_id = ?', testStudentId, practiceTopic);
+        if (originalUser) {
+            await db.run('UPDATE users SET total_xp = ? WHERE id = ?', Number(originalUser.total_xp || 0), testStudentId);
+        }
+    } catch (cleanupError) {
+        console.warn('Targeted evidence cleanup warning:', cleanupError);
     }
 }
 

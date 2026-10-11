@@ -262,7 +262,7 @@ router.get('/teacher-metrics', requireAuth, requireRole('teacher'), async (req: 
             try {
                 const sessionRows = await sqliteDb.prepare(`
                     SELECT student_id, results FROM game_sessions
-                    WHERE student_id IN (${studentPlaceholders})
+                    WHERE score_verified = TRUE AND student_id IN (${studentPlaceholders})
                     ORDER BY played_at DESC
                     LIMIT 50
                 `).all(...activeStudentIds) as any[];

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '@/auth/AuthContext';
 import type { LibraryResource } from '@/data/mockLibraryContent';
 import { getLibraryCatalog, getAuthHeaders } from '@/services/dataService';
@@ -98,7 +98,15 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
 
   const [showHintBtn, setShowHintBtn] = useState(false);
   const [isGrading, setIsGrading] = useState(false);
-  const [gradingResult, setGradingResult] = useState<{ earnedXP: number, correctMCQ: number, totalMCQ: number, feedback: string } | null>(null);
+  const [gradingResult, setGradingResult] = useState<{
+    earnedXP: number;
+    correctMCQ: number;
+    totalMCQ: number;
+    feedback: string;
+    awaitingReview?: boolean;
+    scorePercent?: number | null;
+  } | null>(null);
+  const activeSubmissionIdRef = useRef<string | null>(null);
   useEffect(() => {
     // Reset hint visibility on step change
     setShowHintBtn(false); 
@@ -114,6 +122,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
     setAnswers(draft ? draft.answers : {});
     setGradingResult(null);
     setIsGrading(false);
+    activeSubmissionIdRef.current = null;
     setActiveAssignment(item);
   };
 
@@ -121,7 +130,8 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
     if (!activeAssignment || isGrading || gradingResult) return;
     setIsGrading(true);
     try {
-      const submissionId = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const submissionId = activeSubmissionIdRef.current || globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      activeSubmissionIdRef.current = submissionId;
       const response = await fetch(`${API_BASE}/assignments/catalog/${encodeURIComponent(activeAssignment.id)}/submit`, {
         method: 'POST',
         headers: getAuthHeaders(),
@@ -132,14 +142,20 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload?.error || 'Unable to submit assessment. Please try again.');
-      const totalMCQ = (activeAssignment.questions || []).filter(q => q.type === 'mcq' || q.type === 'interactive').length;
+      const objectiveTotal = Number(payload.objectiveTotal ?? (activeAssignment.questions || []).filter(q =>
+        ['mcq', 'interactive', 'multiple_choice', 'multiple-choice'].includes(String(q.type || '').toLowerCase()) ||
+        ('options' in q && Array.isArray(q.options) && q.options.length > 0)
+      ).length);
+      const awaitingReview = payload.awaitingReview === true || payload.status === 'awaiting_review';
       setGradingResult({
-        earnedXP: Number(payload.score || 0) * 10,
-        correctMCQ: Number(payload.score || 0),
-        totalMCQ,
-        feedback: payload.status === 'awaiting_review'
-          ? 'Your objective responses were recorded. Open-ended responses are awaiting review because a reliable rubric was not available.'
-          : 'Your assessment was submitted and scored by Elora.',
+        earnedXP: Number(payload.earnedXP || 0),
+        correctMCQ: Number(payload.correctCount ?? payload.score ?? 0),
+        totalMCQ: objectiveTotal,
+        scorePercent: payload.percentage === null || payload.percentage === undefined ? null : Number(payload.percentage),
+        awaitingReview,
+        feedback: awaitingReview
+          ? 'Your answers were saved. Some responses need a reliable grading result or review, so Elora has not issued a final assessment score or mastery update.'
+          : 'Your assessment was submitted and scored against the canonical questions on Elora’s server.',
       });
       setAssignmentDrafts(prev => {
         const next = { ...prev };
@@ -776,23 +792,28 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
                       <div className="w-24 h-24 rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center mb-6 shadow-xl shadow-teal-500/20">
                         <CheckCircle2 className="w-12 h-12 text-white" />
                       </div>
-                      <h3 className="text-3xl font-extrabold text-slate-800 mb-2">Assignment Complete!</h3>
+                      <h3 className="text-3xl font-extrabold text-slate-800 mb-2">{gradingResult.awaitingReview ? 'Submitted for Review' : 'Assignment Complete!'}</h3>
                       <p className="text-slate-600 mb-8">{gradingResult.feedback}</p>
                       
                       <div className="flex gap-4 mb-8">
                         <div className="px-6 py-4 bg-slate-50 rounded-2xl border border-slate-200 min-w-[140px]">
-                          <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Score</p>
-                          <p className="text-2xl font-black text-slate-800">{gradingResult.correctMCQ} <span className="text-sm font-semibold text-slate-400">/ {gradingResult.totalMCQ}</span></p>
+                          <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">{gradingResult.awaitingReview ? 'Objective answers (partial)' : 'Verified score'}</p>
+                          <p className="text-2xl font-black text-slate-800">
+                            {gradingResult.awaitingReview
+                              ? (gradingResult.totalMCQ > 0 ? <>{gradingResult.correctMCQ} <span className="text-sm font-semibold text-slate-400">/ {gradingResult.totalMCQ}</span></> : 'Awaiting review')
+                              : `${gradingResult.scorePercent ?? 0}%`}
+                          </p>
                         </div>
                         <div className="px-6 py-4 bg-gradient-to-br from-[#68507B]/10 to-[#8E79A1]/10 rounded-2xl border border-[#68507B]/20 min-w-[140px]">
-                          <p className="text-xs font-bold text-[#68507B]/60 uppercase tracking-widest mb-1">XP Earned</p>
-                          <p className="text-2xl font-black text-[#68507B]">+{gradingResult.earnedXP}</p>
+                          <p className="text-xs font-bold text-[#68507B]/60 uppercase tracking-widest mb-1">{gradingResult.awaitingReview ? 'XP status' : 'XP Earned'}</p>
+                          <p className="text-2xl font-black text-[#68507B]">{gradingResult.awaitingReview ? 'Pending' : `+${gradingResult.earnedXP}`}</p>
                         </div>
                       </div>
                       
                       <button 
                         onClick={() => {
                           setGradingResult(null);
+                          activeSubmissionIdRef.current = null;
                           setActiveAssignment(null);
                           setCurrentStep(0);
                           setAnswers({});

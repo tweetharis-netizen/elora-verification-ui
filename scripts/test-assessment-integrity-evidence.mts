@@ -55,7 +55,7 @@ try {
         if (Array.isArray(value)) return value.some(hasForbiddenGradingField);
         if (!value || typeof value !== 'object') return false;
         return Object.entries(value).some(([key, nested]) =>
-            /correct|answerkey|rubric|modelanswer|solutionsteps|workedsolution|answerexplanation/i.test(key) ||
+            /^answer$|correct|answerkey|rubric|modelanswer|solutionsteps|workedsolution|answerexplanation|reasoning|explanation/i.test(key) ||
             hasForbiddenGradingField(nested)
         );
     };

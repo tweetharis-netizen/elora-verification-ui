@@ -1884,7 +1884,7 @@ export const submitAssignmentAttempt = async (req: AuthRequest, res: Response) =
           result.isCorrect === null || result.isCorrect === undefined ? null : (result.isCorrect ? 1 : 0),
           Number.isFinite(Number(result.score)) ? Number(result.score) : null,
           String(result.aiFeedback || ""),
-          Number.isFinite(Number(result.confidenceScore)) ? Number(result.confidenceScore) : null,
+          result.confidenceScore !== null && result.confidenceScore !== undefined && Number.isFinite(Number(result.confidenceScore)) ? Number(result.confidenceScore) : null,
           result.needsReview === true ? 1 : 0,
           String(result.gradingSource || "system"),
           result.misconceptionSignal || null,

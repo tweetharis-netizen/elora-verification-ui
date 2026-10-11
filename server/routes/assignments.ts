@@ -497,7 +497,37 @@ router.post('/catalog/:id/submit', requireAuth, requireRole('student'), async (r
             awaitingReview,
             status: awaitingReview ? 'awaiting_review' : 'submitted',
         });
-    } catch (error) {
+    } catch (error: any) {
+        const message = String(error?.message || error || '');
+        if (message.includes('Assessment attempt was already submitted')) {
+            try {
+                // Concurrent retries can both pass the initial read. Once one wins
+                // the conditional update, the other returns the committed result
+                // instead of a spurious 500 or a second reward.
+                const attemptId = `library-${req.user!.id}-${req.params.id}-${String(req.body?.submissionId || '').trim()}`;
+                const existing = await db.get(
+                    `SELECT * FROM practice_attempts WHERE id = ? AND student_id = ?`,
+                    attemptId, req.user!.id,
+                ) as any;
+                if (existing && ['submitted', 'needs_review'].includes(existing.status)) {
+                    const awaitingReview = existing.percentage === null || existing.percentage === undefined;
+                    return res.status(200).json({
+                        submissionId: existing.submission_id,
+                        score: existing.score,
+                        correctCount: Number(existing.objective_correct ?? existing.score ?? 0),
+                        objectiveTotal: Number(existing.objective_total ?? existing.total_questions ?? 0),
+                        totalQuestions: existing.total_questions,
+                        percentage: awaitingReview ? null : existing.percentage,
+                        earnedXP: Number(existing.earned_xp || 0),
+                        awaitingReview,
+                        status: awaitingReview ? 'awaiting_review' : 'submitted',
+                        idempotent: true,
+                    });
+                }
+            } catch (readError) {
+                console.error('[Library assessment] Failed to load concurrent submission result:', readError);
+            }
+        }
         console.error('[POST /api/assignments/catalog/:id/submit] Error:', error);
         return res.status(500).json({ error: 'Unable to submit library assessment' });
     }

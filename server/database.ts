@@ -20,7 +20,11 @@ try {
         max_lifetime: 1800,    // recycle connections every 30 min to avoid stale sockets
     });
 } catch (error) {
-    console.warn("[WARN] Failed to initialize Supabase connection:", error);
+    console.warn("[WARN] Failed to initialize PostgreSQL connection:", error);
+    if (process.env.NODE_ENV === 'production') {
+        console.error('[DB] Refusing to fall back to local SQLite in production. Configure DATABASE_URL or SUPABASE_DB_URL.');
+        throw error;
+    }
     try {
         localSqlite = new Database(path.resolve(process.cwd(), 'elora.db'));
         localSqlite.pragma('journal_mode = WAL');

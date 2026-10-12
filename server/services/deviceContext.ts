@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { supabase } from '../supabase.js';
+import { anonymizeIpForLogging } from '../middleware/security.js';
 
 export interface DeviceContextPayload {
     userAgent?: string;
@@ -17,12 +18,17 @@ export interface DeviceContextPayload {
  */
 export function generateDeviceHash(userAgent?: string, ip?: string): string {
     const rawUa = (userAgent || '').trim();
-    const rawIp = (ip || '').trim();
-    const salt = process.env.DEVICE_HASH_SALT || 'elora_device_footprint_salt_2026';
+    const coarseIp = anonymizeIpForLogging(ip) || '';
+    const configuredSalt = process.env.DEVICE_HASH_SALT;
+    const salt = configuredSalt || (process.env.NODE_ENV === 'production' ? '' : 'elora_dev_only_device_hash_salt');
+
+    // Without a configured production secret, disable cross-session fingerprinting
+    // rather than relying on a public, hard-coded salt.
+    if (!salt) return crypto.randomUUID();
 
     return crypto
-        .createHash('sha256')
-        .update(`${salt}:${rawUa}:${rawIp}`)
+        .createHmac('sha256', salt)
+        .update(`${rawUa}:${coarseIp}`)
         .digest('hex');
 }
 
@@ -71,7 +77,7 @@ export async function updateDeviceContext(
 
         const validTimezone = normalizeTimezone(context.timezone);
         const deviceHash = generateDeviceHash(context.userAgent, context.ipAddress);
-        const ipAddress = (context.ipAddress || 'unknown').trim();
+        const ipAddress = anonymizeIpForLogging(context.ipAddress) || 'unknown';
 
         const updateData: {
             timezone: string;

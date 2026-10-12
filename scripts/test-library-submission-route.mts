@@ -4,8 +4,8 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-const PASS = '\\x1b[32m✓\\x1b[0m';
-const FAIL = '\\x1b[31m✗\\x1b[0m';
+const PASS = '\x1b[32m✓\x1b[0m';
+const FAIL = '\x1b[31m✗\x1b[0m';
 let failed = 0;
 
 function check(condition: boolean, message: string): void {
@@ -84,7 +84,7 @@ try {
         return { status: response.status, body };
     }
 
-    console.log('\\nLibrary submission route regression checks');
+    console.log('\nLibrary submission route regression checks');
 
     const catalog = await request('/api/assignments/catalog', studentId);
     const item = catalog.body?.data?.find((entry: any) => entry.id === 'lib-assign-mcq-1');
@@ -148,4 +148,4 @@ try {
 }
 
 if (failed > 0) process.exitCode = 1;
-console.log(`\\n${failed === 0 ? 'All' : failed} library submission route checks completed.`);
+console.log(`\n${failed === 0 ? 'All' : failed} library submission route checks completed.`);

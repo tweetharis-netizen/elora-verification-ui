@@ -23,7 +23,6 @@ const remediationRoutes = (await import('../server/routes/remediation.routes.js'
 const eloraRoutes = (await import('../server/routes/elora.routes.js')).default;
 const googleRoutes = (await import('../server/routes/google.routes.js')).default;
 const { db } = await import('../server/db.js');
-const previousNodeEnv = originalEnv.NODE_ENV;
 const app = express();
 app.use(express.json());
 app.use('/api/copilot', copilotRoutes);

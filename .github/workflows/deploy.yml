@@ -35,18 +35,14 @@ jobs:
       - run: npm ci
       - run: npm run build
 
-  # Only run database checks/migrations on a push to main. Never give PR builds
-  # access to database credentials or let an unreviewed diff touch a live schema.
-  stage_c_database_migration:
-    name: Stage C - Automated Database Migration & Schema Health Check
+  # check_db.js inspects the checked-in SQLite fixture only. It does not
+  # connect to production, so this job deliberately receives no database secrets.
+  stage_c_sqlite_fixture_check:
+    name: Stage C - Repository SQLite Fixture Check
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       NODE_OPTIONS: --max-old-space-size=4096
-      MCP_ENABLED: 'true'
-      MCP_SERVER_URL: ${{ secrets.MCP_SERVER_URL }}
-      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

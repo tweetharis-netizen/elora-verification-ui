@@ -254,7 +254,7 @@ export function anonymizeIpForLogging(ip?: string): string | undefined {
 
 export function securityLog(event: SecurityEvent, ip?: string, meta?: Record<string, unknown>): void {
     const timestamp = new Date().toISOString();
-    const entry = { timestamp, event, ip: anonymizeIpForLogging(ip) ?? 'unknown', ...meta };
+    const entry = { timestamp, event, ...meta, ip: anonymizeIpForLogging(ip) ?? 'unknown' };
     // Use stderr so security events are always visible regardless of log level.
     // IPs are truncated before writing to logs to match the platform's privacy promise.
     console.error(`[SECURITY] ${JSON.stringify(entry)}`);

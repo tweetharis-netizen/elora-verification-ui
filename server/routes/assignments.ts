@@ -7,6 +7,7 @@ import { requireAuth, requireRole, type AuthRequest } from '../middleware/auth.j
 import { getTeacherDashboardAnalytics, submitAssignment, submitAssignmentAttempt } from '../controllers/assignments.js';
 import { canTeacherManageAssignment, isTeacherInClass } from '../services/classroomAuth.js';
 import { recordLearnerEvidence } from '../services/learningProfileService.js';
+import { evaluateSubmission } from '../services/aiGradingService.js';
 
 const router = Router();
 

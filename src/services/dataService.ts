@@ -554,6 +554,9 @@ export interface QuestionResult {
     isCorrect: boolean;
     timeSpentSeconds: number;
     studentAnswer: string;
+    selectedIndex?: number | null;
+    outcome?: 'correct' | 'partial' | 'incorrect' | 'needs_review';
+    aiFeedback?: string;
     topicTag: string;
     explanation: string;
 }

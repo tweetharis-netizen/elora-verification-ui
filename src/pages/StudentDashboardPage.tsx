@@ -259,7 +259,7 @@ export default function StudentDashboardPage({
             // The card only renders comparisons when both values are persisted;
             // never manufacture a baseline from the current score.
             setMasteryData((payload.evidence || [])
-              .filter((item: any) => Number.isFinite(item.previousWeek) && Number.isFinite(item.personalBest))
+              .filter((item: any) => Number.isFinite(item.currentWeek) && Number.isFinite(item.previousWeek) && Number.isFinite(item.personalBest))
               .map((item: any, index: number) => ({
                 subject: item.subject,
                 previousWeek: item.previousWeek,

@@ -166,6 +166,11 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
                         return res.status(401).json({ error: 'Authentication required. User not found.' });
                     }
 
+                    const isVerified = dbUser.is_verified === 1 || dbUser.is_verified === true || dbUser.is_verified === '1';
+                    if (!isVerified) {
+                        return res.status(403).json({ error: 'Email verification required.' });
+                    }
+
                     req.user = buildUserFromDb(dbUser, decoded.id, req.deviceContext, {
                         email: dbUser.email,
                     });

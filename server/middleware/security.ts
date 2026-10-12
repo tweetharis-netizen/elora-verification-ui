@@ -171,7 +171,7 @@ export async function verifyTurnstileToken(token: string, remoteip?: string): Pr
 
     try {
         const params = new URLSearchParams({ secret, response: token });
-        if (remoteip) params.append('remoteip', remoteip);
+        // remoteip is optional in Turnstile Siteverify; do not disclose full IPs to Cloudflare.
 
         const res = await fetch(TURNSTILE_VERIFY_URL, {
             method: 'POST',
@@ -234,9 +234,28 @@ type SecurityEvent =
  * Lightweight security event logger.
  * In production, pipe this to a SIEM or logging service (e.g. Datadog, Logtail).
  */
+export function anonymizeIpForLogging(ip?: string): string | undefined {
+    if (!ip || typeof ip !== 'string') return undefined;
+    const value = ip.trim();
+
+    const mappedV4 = value.match(/^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}$/i);
+    if (mappedV4) return `${mappedV4[1]}.0`;
+
+    const ipv4 = value.match(/^(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}$/);
+    if (ipv4) return `${ipv4[1]}.0`;
+
+    if (value.includes(':')) {
+        const groups = value.split(':').filter(Boolean);
+        return groups.length > 0 ? `${groups.slice(0, 2).join(':')}::` : '::';
+    }
+
+    return 'redacted';
+}
+
 export function securityLog(event: SecurityEvent, ip?: string, meta?: Record<string, unknown>): void {
     const timestamp = new Date().toISOString();
-    const entry = { timestamp, event, ip: ip ?? 'unknown', ...meta };
-    // Use stderr so security events are always visible regardless of log level
+    const entry = { timestamp, event, ip: anonymizeIpForLogging(ip) ?? 'unknown', ...meta };
+    // Use stderr so security events are always visible regardless of log level.
+    // IPs are truncated before writing to logs to match the platform's privacy promise.
     console.error(`[SECURITY] ${JSON.stringify(entry)}`);
 }

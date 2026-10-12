@@ -264,6 +264,14 @@ console.log('\n━━━ SCENARIO F: Valid JWT but user not in DB → GET /prote
     else fail(`Expected 401, got ${r.status}: ${JSON.stringify(r.body)}`);
 }
 
+console.log('\\n━━━ SCENARIO F2: Unverified backend JWT is rejected ━━━');
+{
+    const token = makeJwt(unverifiedId, 'student');
+    const r = await req('GET', '/protected', { token });
+    if (r.status === 403) pass('Unverified account JWT is rejected → 403');
+    else fail(`Expected 403 for unverified JWT, got ${r.status}: ${JSON.stringify(r.body)}`);
+}
+
 console.log('\n━━━ SCENARIO G: Unsigned identity headers cannot authenticate ━━━');
 {
     const r = await req('GET', '/protected', {

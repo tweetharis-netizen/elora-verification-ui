@@ -4,8 +4,8 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-const PASS = '\x1b[32m✓\x1b[0m';
-const FAIL = '\x1b[31m✗\x1b[0m';
+const PASS = '\\x1b[32m✓\\x1b[0m';
+const FAIL = '\\x1b[31m✗\\x1b[0m';
 let failed = 0;
 
 function check(condition: boolean, message: string): void {
@@ -17,27 +17,36 @@ function check(condition: boolean, message: string): void {
 }
 
 const originalCwd = process.cwd();
+const originalEnvironment = {
+    databaseUrl: process.env.DATABASE_URL,
+    supabaseDbUrl: process.env.SUPABASE_DB_URL,
+    nodeEnv: process.env.NODE_ENV,
+};
 const temporaryDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'elora-library-route-'));
 let server: http.Server | undefined;
 let closeDatabase: (() => Promise<void>) | undefined;
 
 try {
-    // database.ts opens its SQLite fallback during module initialization. Change
-    // cwd before importing it so this test can never touch the repository DB.
     process.chdir(temporaryDirectory);
-    const [{ db, closeDatabase: close }, { runMigrations }, { default: assignmentsRouter }] = await Promise.all([
-        import('../server/database.js'),
+
+    // Force the database wrapper to choose its disposable SQLite fallback.
+    // These must be set before importing any module that imports database.ts.
+    delete process.env.DATABASE_URL;
+    delete process.env.SUPABASE_DB_URL;
+    process.env.NODE_ENV = 'test';
+
+    const { db, closeDatabase: close } = await import('../server/database.js');
+    closeDatabase = close;
+    const [{ runMigrations }, { default: assignmentsRouter }] = await Promise.all([
         import('../server/db/migrator.js'),
         import('../server/routes/assignments.js'),
     ]);
-    closeDatabase = close;
 
     await runMigrations();
 
     const studentId = 'student_1';
     const parentId = 'parent_1';
     const submissionId = `library-route-submission-${Date.now()}`;
-    const attemptId = `library-${studentId}-lib-assign-mcq-1-${submissionId}`;
 
     await db.run(
         `INSERT INTO users (id, name, email, role) VALUES (?, ?, ?, 'student')`,
@@ -75,7 +84,7 @@ try {
         return { status: response.status, body };
     }
 
-    console.log('\nLibrary submission route regression checks');
+    console.log('\\nLibrary submission route regression checks');
 
     const catalog = await request('/api/assignments/catalog', studentId);
     const item = catalog.body?.data?.find((entry: any) => entry.id === 'lib-assign-mcq-1');
@@ -91,7 +100,6 @@ try {
         method: 'POST',
         body: JSON.stringify({ submissionId, answers }),
     });
-    const createdSubmissionId = submitted.body?.submissionId || null;
     check(submitted.status === 201 && typeof submitted.body?.submissionId === 'string', 'Valid student submission is accepted');
     check(submitted.body?.totalQuestions === answers.length, 'Submission response matches the catalog question count');
 
@@ -116,13 +124,28 @@ try {
     });
     check(wrongRole.status === 403, 'Non-students cannot submit library assessments');
 } finally {
-    if (server) {
-        await new Promise<void>(resolve => server!.close(() => resolve()));
+    try {
+        if (server) {
+            await new Promise<void>(resolve => server!.close(() => resolve()));
+        }
+    } finally {
+        try {
+            await closeDatabase?.();
+        } finally {
+            // Restore the caller's environment even if server/database cleanup
+            // fails, then return to the original directory and remove the fixture.
+            if (originalEnvironment.databaseUrl === undefined) delete process.env.DATABASE_URL;
+            else process.env.DATABASE_URL = originalEnvironment.databaseUrl;
+            if (originalEnvironment.supabaseDbUrl === undefined) delete process.env.SUPABASE_DB_URL;
+            else process.env.SUPABASE_DB_URL = originalEnvironment.supabaseDbUrl;
+            if (originalEnvironment.nodeEnv === undefined) delete process.env.NODE_ENV;
+            else process.env.NODE_ENV = originalEnvironment.nodeEnv;
+
+            process.chdir(originalCwd);
+            await fs.rm(temporaryDirectory, { recursive: true, force: true });
+        }
     }
-    await closeDatabase?.();
-    process.chdir(originalCwd);
-    await fs.rm(temporaryDirectory, { recursive: true, force: true });
 }
 
 if (failed > 0) process.exitCode = 1;
-console.log(`\n${failed === 0 ? 'All' : failed} library submission route checks completed.`);
+console.log(`\\n${failed === 0 ? 'All' : failed} library submission route checks completed.`);

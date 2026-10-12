@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import copilotRoutes from '../server/routes/copilotFeedback.routes.js';
 import remediationRoutes from '../server/routes/remediation.routes.js';
 import eloraRoutes from '../server/routes/elora.routes.js';
+import googleRoutes from '../server/routes/google.routes.js';
 import { db } from '../server/db.js';
 
 const previousNodeEnv = process.env.NODE_ENV;
@@ -12,6 +13,7 @@ app.use(express.json());
 app.use('/api/copilot', copilotRoutes);
 app.use('/api/remediation', remediationRoutes);
 app.use('/api/elora', eloraRoutes);
+app.use('/api/auth/google', googleRoutes);
 
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
@@ -37,6 +39,8 @@ try {
   process.env.NODE_ENV = 'production';
   const protectedRequests = [
     ['GET', '/api/remediation', undefined],
+    ['GET', '/api/auth/google?teacherId=teacher_1', undefined],
+    ['POST', '/api/auth/google/start', undefined],
     ['POST', '/api/remediation/dispatch', { bundleId: 'anything' }],
     ['POST', '/api/remediation/resolve', { bundleId: 'anything' }],
     ['POST', '/api/copilot/message', { input: 'test', role: 'teacher' }],

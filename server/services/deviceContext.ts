@@ -9,12 +9,13 @@ export interface DeviceContextPayload {
 }
 
 /**
- * Creates a deterministic, salted SHA-256 hash of the user's device footprint.
- * Ensures raw user-agent strings or raw device fingerprints are never stored in the database.
+ * Creates a keyed HMAC-SHA-256 fingerprint from the user-agent and a coarse IP prefix.
+ * Raw IPs are never stored. If a production secret is absent, a random ID is used
+ * instead of a stable fingerprint so the app does not silently use a public salt.
  *
  * @param userAgent Raw User-Agent string from request headers
  * @param ip Client IP address
- * @returns Deterministic 64-character hex-encoded SHA-256 string
+ * @returns A 64-character keyed fingerprint, or a random UUID when production hashing is not configured
  */
 export function generateDeviceHash(userAgent?: string, ip?: string): string {
     const rawUa = (userAgent || '').trim();
@@ -58,7 +59,7 @@ export function normalizeTimezone(timezone?: string): string {
  * Refactored, secure device context updater.
  * 
  * Guarantees:
- * 1. Cryptographic Device Hashing: Hashes (User-Agent + IP) via SHA-256 into `device_hash`.
+ * 1. Keyed Device Fingerprinting: HMAC-SHA-256 uses a secret and coarse IP prefix; production has no stable fallback if the secret is missing.
  * 2. Strictly Parameterized Queries: Utilizes native Supabase client `.update()` avoiding SQL injection risks.
  * 3. Regression-Free Error Handling: Safe Try/Catch wraps execution, logging non-fatal warnings without crashing login or auth threads.
  *

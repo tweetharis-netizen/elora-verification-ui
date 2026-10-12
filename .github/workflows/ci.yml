@@ -37,6 +37,7 @@ jobs:
           npm run test:auth-integration
           npm run test:auth-hydration
           npm run test:auth-login-role-boundary
+          npm run test:google-oauth-state
           npm run test:auth-api-route-guards
           npx tsx scripts/test-auth-timeout.mts
           npx tsx scripts/test-auth-role-routing.mts

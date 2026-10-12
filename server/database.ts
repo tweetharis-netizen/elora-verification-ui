@@ -194,6 +194,17 @@ export let getWithTimeout = async (query: string, timeoutMs: number, ...params: 
 
 export const isPostgres = (): boolean => Boolean(sql);
 
+export async function closeDatabase(): Promise<void> {
+    if (localSqlite) {
+        localSqlite.close();
+        localSqlite = null;
+    }
+    if (sql) {
+        await sql.end({ timeout: 1 });
+        sql = null;
+    }
+}
+
 /**
  * Executes an asynchronous function while holding a PostgreSQL session advisory lock.
  * Guaranteed to execute lock and unlock on the same dedicated connection from the connection pool.
@@ -304,4 +315,3 @@ export const initializeDatabase = async (): Promise<void> => {
 
     console.log("Database initialized successfully!");
 };
-

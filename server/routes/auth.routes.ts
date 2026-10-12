@@ -142,8 +142,7 @@ router.post('/signup', authRateLimiter, async (req: Request, res: Response) => {
             console.warn('[Auth Signup] Non-blocking welcome email warning:', err);
         });
 
-        const token = jwt.sign({ id, role }, getJwtSecret(), { expiresIn: '1d' });
-        res.status(201).json({ id, name: cleanName, email: cleanEmail, role, token, is_verified: 0 });
+        res.status(201).json({ id, name: cleanName, email: cleanEmail, role, is_verified: 0, verificationRequired: true });
     } catch (err: any) {
         console.error('[Auth Error]', err);
         if (err.message && err.message.includes('UNIQUE constraint failed')) {

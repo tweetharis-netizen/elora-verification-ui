@@ -128,6 +128,12 @@ export const handleCallback = async (req: Request, res: Response): Promise<void>
     }
 
     try {
+        const teacher = await db.get('SELECT id, role FROM users WHERE id = ?', teacherId) as any;
+        if (!teacher || teacher.role !== 'teacher') {
+            res.redirect(`${frontendUrl}/teacher/dashboard?sync=error&reason=teacher_not_authorized`);
+            return;
+        }
+
         const oauth2Client = getOAuth2Client();
         const { tokens } = await oauth2Client.getToken(code);
         oauth2Client.setCredentials(tokens);

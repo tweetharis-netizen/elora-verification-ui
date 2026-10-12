@@ -13,7 +13,7 @@ globalThis.fetch = (async () => {
 }) as typeof fetch;
 
 try {
-    const { verifyTurnstileToken } = await import('../server/middleware/security.js');
+    const { verifyTurnstileToken, anonymizeIpForLogging } = await import('../server/middleware/security.js');
 
     assert.equal(await verifyTurnstileToken('arbitrary-token'), false, 'Missing production secret must fail closed');
     assert.equal(fetchCalled, false, 'Missing production secret must not call the verifier');
@@ -25,7 +25,24 @@ try {
     process.env.NODE_ENV = 'test';
     delete process.env.TURNSTILE_SECRET_KEY;
     assert.equal(await verifyTurnstileToken('local-test-token'), true, 'Non-production may use the documented test secret');
-    console.log('Turnstile production configuration tests passed.');
+
+    assert.equal(anonymizeIpForLogging('203.0.113.42'), '203.0.113.0', 'IPv4 logs truncate the final octet');
+    assert.equal(anonymizeIpForLogging('2001:db8:abcd:1::1'), '2001:db8::', 'IPv6 logs retain only a coarse prefix');
+
+    process.env.NODE_ENV = 'production';
+    process.env.TURNSTILE_SECRET_KEY = 'real-production-secret';
+    let verificationBody = '';
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+        verificationBody = String(init?.body ?? '');
+        return new Response(JSON.stringify({ success: true }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+        });
+    }) as typeof fetch;
+    assert.equal(await verifyTurnstileToken('single-use-token', '203.0.113.42'), true, 'A configured production secret calls Siteverify');
+    assert.equal(verificationBody.includes('remoteip'), false, 'Full client IP is not sent to Cloudflare Siteverify');
+
+    console.log('Turnstile production configuration and privacy tests passed.');
 } finally {
     globalThis.fetch = originalFetch;
     if (originalNodeEnv === undefined) delete process.env.NODE_ENV;

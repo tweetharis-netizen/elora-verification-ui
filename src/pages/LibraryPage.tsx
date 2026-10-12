@@ -149,7 +149,7 @@ export default function LibraryPage({ role: propRole, embeddedInShell }: Library
 
       const awaitingReview = payload.awaitingReview === true || payload.status === 'awaiting_review';
       const objectiveCount = (activeAssignment.questions || [])
-        .filter(q => ['mcq', 'interactive', 'multiple_choice', 'multiple-choice'].includes(String(q.type || '').toLowerCase()) || (Array.isArray(q.options) && q.options.length > 0))
+        .filter(q => ['mcq', 'interactive', 'multiple_choice', 'multiple-choice'].includes(String(q.type || '').toLowerCase()) || (Array.isArray((q as any).options) && (q as any).options.length > 0))
         .length;
       setGradingResult({
         earnedXP: awaitingReview ? 0 : Number(payload.earnedXP || 0),

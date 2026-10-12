@@ -90,6 +90,10 @@ export const generateAuthUrl = (req: AuthRequest, res: Response) => {
         'https://www.googleapis.com/auth/classroom.coursework.me'
       ],
     });
+    if (req.method === 'POST') {
+      res.json({ url });
+      return;
+    }
     res.redirect(url);
   } catch (error) {
     console.error('[Google OAuth] Unable to start OAuth flow:', error);

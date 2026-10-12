@@ -29,7 +29,7 @@ router.get('/student-evidence', requireAuth, requireRole('student'), async (req:
                   AND TRIM(ev.attempt_id) != ''
                   AND NOT EXISTS (
                     SELECT 1 FROM practice_attempts pa
-                    WHERE pa.id = ev.attempt_id AND pa.status = 'needs_review'
+                    WHERE pa.id = ev.attempt_id AND (pa.status != 'submitted' OR pa.percentage IS NULL)
                   )
                   AND NOT EXISTS (
                     SELECT 1 FROM assignment_attempts aa

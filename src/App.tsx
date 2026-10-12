@@ -753,8 +753,8 @@ const PilotProgramSection = () => {
 
           {/* Waitlist Form */}
           <div className="max-w-md mx-auto pt-4">
-            <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-3">
-              <div className="flex-1 relative group">
+            <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] gap-3">
+              <div className="relative group min-w-0">
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40 group-focus-within:text-white/60 transition-colors" />
                 <input
                   type="email"
@@ -766,7 +766,7 @@ const PilotProgramSection = () => {
                 />
               </div>
               {captchaSiteKey ? (
-                <div className="flex justify-center sm:col-span-2">
+                <div className="w-full flex justify-center sm:col-span-2">
                   <Turnstile
                     ref={turnstileRef}
                     siteKey={captchaSiteKey}
@@ -776,14 +776,16 @@ const PilotProgramSection = () => {
                   />
                 </div>
               ) : (
-                <p role="alert" className="text-rose-100/90 text-xs text-center sm:col-span-2">
+                <p role="alert" className="w-full text-rose-100/90 text-xs text-center sm:col-span-2">
                   Secure form verification is not configured. Please try again later.
                 </p>
               )}
               <button
                 type="submit"
                 disabled={loading || !captchaSiteKey || !captchaToken}
-                className="bg-white text-elora-400 px-8 py-3.5 rounded-xl font-bold text-sm uppercase tracking-widest hover:bg-[#DDB76A] hover:text-[#28193D] transition-all hover:-translate-y-1 shadow-[0_10px_20px_rgba(0,0,0,0.1)] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
+                className="sm:col-start-2 sm:row-start-1 bg-white text-elora-400 px-8 py-3.5 rounded-xl font-bold text-sm uppercase tracking-widest hover:bg-[#DDB76A] hover:text-[#28193D] transition-all hover:-translate-y-1 shadow-[0_10px_20px_rgba(0,0,0,0.1)] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
+              >
+                className="sm:col-start-2 sm:row-start-1 bg-white text-elora-400 px-8 py-3.5 rounded-xl font-bold text-sm uppercase tracking-widest hover:bg-[#DDB76A] hover:text-[#28193D] transition-all hover:-translate-y-1 shadow-[0_10px_20px_rgba(0,0,0,0.1)] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
               >
                 {loading ? 'Sending...' : 'Register interest'}
               </button>

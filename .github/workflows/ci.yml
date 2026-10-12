@@ -38,5 +38,6 @@ jobs:
           npm run test:auth-hydration
           npm run test:auth-login-role-boundary
           npm run test:auth-api-route-guards
+          npm run test:library-submission-route
           npx tsx scripts/test-auth-timeout.mts
           npx tsx scripts/test-auth-role-routing.mts

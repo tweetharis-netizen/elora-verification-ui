@@ -19,6 +19,7 @@
     "test:assignment-leak": "tsx scripts/test-assignment-leak.mts",
     "test:auth-integration": "tsx scripts/test-auth-integration.mts",
     "test:auth-login-role-boundary": "tsx scripts/test-auth-login-role-boundary.mts",
+    "test:google-oauth-state": "tsx scripts/test-google-oauth-state.mts",
     "test:auth-hydration": "tsx scripts/test-auth-hydration.tsx",
     "test:assessment-integrity": "tsx scripts/test-assessment-integrity-evidence.mts",
     "test:deletion-lifecycle": "tsx scripts/test-deletion-lifecycle-regression.mts",

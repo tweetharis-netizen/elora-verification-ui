@@ -2,7 +2,7 @@ import postgres from 'postgres';
 import Database from 'better-sqlite3';
 import path from 'path';
 
-export const DEMO_USER_IDS = new Set(['teacher_1', 'student_1', 'parent_1']);
+export const DEMO_USER_IDS = new Set(process.env.NODE_ENV === 'production' ? [] : ['teacher_1', 'student_1', 'parent_1']);
 
 let sql: any;
 let localSqlite: any = null;

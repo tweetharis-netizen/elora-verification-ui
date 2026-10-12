@@ -40,5 +40,6 @@ jobs:
           npm run test:google-oauth-state
           npm run test:auth-api-route-guards
           npm run test:assessment-integrity
+          npm run test:turnstile-production-config
           npx tsx scripts/test-auth-timeout.mts
           npx tsx scripts/test-auth-role-routing.mts

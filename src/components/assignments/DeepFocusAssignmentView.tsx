@@ -101,7 +101,7 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
   confirmedXp,
   awaitingReview = false,
   unscoredPractice = false,
-  revealCorrectAnswer = true,
+  revealCorrectAnswer = false,
   textValue,
   onTextChange,
   isSubmitting: isParentSubmitting = false,

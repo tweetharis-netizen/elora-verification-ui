@@ -222,12 +222,12 @@ export default function Login() {
     const navigate = useNavigate();
     const { login, googleSignIn, currentUser, isAuthLoading } = useAuth();
     const location = useLocation();
-    const loginRouteState = location.state as { role?: UserRole; message?: string } | null;
+    const loginRouteState = location.state as { role?: UserRole; message?: string; error?: string; email?: string } | null;
     const prefilledRole = loginRouteState?.role ?? 'teacher';
     const [selectedRole, setSelectedRole] = useState<UserRole>(prefilledRole);
-    const [email, setEmail] = useState('');
+    const [email, setEmail] = useState(loginRouteState?.email ?? '');
     const [password, setPassword] = useState('');
-    const [error, setError] = useState('');
+    const [error, setError] = useState(loginRouteState?.error ?? '');
     const [successMsg, setSuccessMsg] = useState(loginRouteState?.message ?? '');
     const [showPassword, setShowPassword] = useState(false);
 

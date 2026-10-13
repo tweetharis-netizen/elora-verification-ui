@@ -49,6 +49,7 @@ import mcpStatusRoutes from './routes/mcpStatus.routes.js';
 import geminiRoutes from './routes/geminiRoutes.js';
 import remediationRoutes from './routes/remediation.routes.js';
 import authRoutes from './routes/auth.routes.js';
+import demoRoutes from './routes/demo.routes.js';
 import googleRoutes from './routes/google.routes.js';
 import waitlistRoutes from './routes/waitlist.routes.js';
 import contactRoutes from './routes/contact.routes.js';
@@ -72,6 +73,20 @@ import { semanticRouter } from './services/semanticRouter.js';
 
 const app = express();
 app.set('trust proxy', 1);
+
+// Render HTTP health check. The server only starts listening after initDb()
+// succeeds, so this endpoint reports readiness rather than merely an open port.
+let serverReady = false;
+app.get('/health', (_req, res) => {
+    if (!serverReady) {
+        return res.status(503).json({ status: 'starting' });
+    }
+    return res.status(200).json({
+        status: 'ok',
+        service: 'elora',
+        uptimeSeconds: Math.floor(process.uptime()),
+    });
+});
 
 // Suppress server technology disclosure
 app.disable('x-powered-by');
@@ -307,6 +322,7 @@ app.use('/api/copilot', copilotFeedbackRoutes);
 app.use('/api/internal/copilot', copilotInsightsRoutes);
 app.use('/api/ml/feedback', mlFeedbackRoutes);
 app.use('/api/elora', eloraRoutes);
+app.use('/api/demo', demoRoutes);
 app.use('/api', geminiRoutes);
 app.use('/api/remediation', remediationRoutes);
 app.use('/api/user', userRoutes);
@@ -432,6 +448,7 @@ async function startServer() {
             }
         }
 
+        serverReady = true;
         const server = app.listen(PORT, HOST, () => {
             console.log(`[ELORA SERVER] Actively listening on http://${HOST}:${PORT}`);
         });

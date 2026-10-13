@@ -77,154 +77,143 @@ export interface GenerateGameRequest {
  * In the future, this function can be replaced with an actual LLM call
  * (e.g. OpenAI, vertex AI) to dynamically generate content.
  */
-const generateGamePackFromLLM = async (params: GenerateGameRequest): Promise<GamePack> => {
-    const { topic, level, questionCount = 5, difficulty = "mixed" } = params;
+const generateGamePackFromLLM = async (
+    params: GenerateGameRequest,
+    teacherId: string,
+): Promise<GamePack> => {
+    const topic = params.topic.trim();
+    const level = params.level.trim();
+    const questionCount = Math.min(10, Math.max(1, Math.floor(Number(params.questionCount ?? 5))));
+    const difficulty = params.difficulty ?? 'mixed';
 
-    const questions: GameQuestion[] = [];
-    const t = topic.toLowerCase();
+    const systemPrompt = [
+        'You generate accurate classroom practice questions for teachers.',
+        'Return only one valid JSON object. Do not wrap it in Markdown or add commentary.',
+        'The object must have this shape: {"title":"...","questions":[{"prompt":"...","options":["A","B","C","D"],"correctIndex":0,"difficulty":"easy","explanation":"..."}]}.',
+        'Create exactly the requested number of questions. Each question must have exactly four distinct answer options and exactly one correct option.',
+        'correctIndex is a zero-based integer from 0 to 3. difficulty must be easy, medium, or hard.',
+        'Explanations should teach the reasoning in one or two clear sentences. Avoid ambiguous wording and unsupported facts.',
+        'Never include real student names, grades, or private information.',
+    ].join(' ');
 
-    // Categorize
-    const isMath = ['math', 'algebra', 'fraction', 'geometry', 'calculus', 'addition', 'subtraction', 'number'].some(k => t.includes(k));
-    const isScience = ['science', 'solar', 'matter', 'physics', 'chemistry', 'biology', 'gravity', 'planet'].some(k => t.includes(k));
+    const userPrompt = [
+        `Topic: ${topic}`,
+        `Learner level: ${level}`,
+        `Question count: ${questionCount}`,
+        `Requested difficulty: ${difficulty}`,
+        'Use this topic and level precisely. For mixed difficulty, include a reasonable mix of easy, medium, and hard questions.',
+    ].join('\n');
 
-    for (let i = 0; i < questionCount; i++) {
-        const qDifficulty = difficulty === "mixed"
-            ? (i % 3 === 0 ? "hard" : i % 2 === 0 ? "medium" : "easy")
-            : difficulty;
+    const response = await llmRouter({
+        role: 'teacher',
+        useCase: 'content_generation',
+        userId: teacherId,
+        context: { source: 'teacher_practice_generator', isDemo: false },
+        temperature: 0.25,
+        messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+        ],
+    });
 
-        let prompt = "";
-        let options: string[] = [];
-        let correctIndex = 0;
-        let explanation = "";
-
-        if (isMath) {
-            // Seed a realistic math question
-            const a = Math.floor(Math.random() * 20) + 2;
-            const b = Math.floor(Math.random() * 15) + 2;
-
-            if (i % 3 === 0) {
-                // Word problem
-                const ans = (a * 10) * b;
-                prompt = `If a train travels at ${a * 10} km/h for ${b} hours, what is the total distance covered?`;
-                options = [`${ans - 10} km`, `${ans} km`, `${ans + 20} km`, `${ans + 10} km`];
-                correctIndex = 1;
-                explanation = `Distance is calculated by multiplying speed (${a * 10} km/h) by time (${b} hours), which equals ${ans} km.`;
-            } else if (i % 3 === 1) {
-                // Equation
-                prompt = `Solve for x in the equation: ${a}x - ${b} = ${a * 3 - b}`;
-                options = ['1', '2', '3', '4'];
-                correctIndex = 2; // ans is 3
-                explanation = `Adding ${b} to both sides gives ${a}x = ${a * 3}. Dividing by ${a} leaves x = 3.`;
-            } else {
-                // Comparison / Fractions
-                prompt = `Which fraction is larger: 1/${a} or 1/${b}?`;
-                const isALarger = (1 / a) > (1 / b);
-                options = [`1/${a}`, `1/${b}`, `They are equal`, `Cannot be determined`];
-                correctIndex = isALarger ? 0 : 1;
-                explanation = `When two fractions have the same numerator (1), the one with the smaller denominator is the larger fraction.`;
-            }
-        } else if (isScience) {
-            if (i % 3 === 0) {
-                prompt = `In the context of ${topic}, which of the following best describes the principle of conservation?`;
-                options = [
-                    `It can be created and destroyed freely.`,
-                    `It changes form but is neither created nor destroyed.`,
-                    `It naturally degrades into nothing over time.`,
-                    `It increases exponentially in a closed system.`
-                ];
-                correctIndex = 1;
-                explanation = `The principle of conservation states that the total amount remains constant even as it changes from one form to another.`;
-            } else if (i % 3 === 1) {
-                prompt = `What is a common misconception regarding ${topic}?`;
-                options = [
-                    `That it is universally applicable across all conditions.`,
-                    `That it is affected by standard atmospheric pressure.`,
-                    `That it remains constant at absolute zero.`,
-                    `That it does not interact with other materials.`
-                ];
-                correctIndex = 0;
-                explanation = `In science, many concepts that seem universal actually only apply within specific boundary conditions or scales.`;
-            } else {
-                prompt = `Which phenomenon is most directly related to the study of ${topic}?`;
-                options = [
-                    `Quantum entanglement`,
-                    `Thermal expansion`,
-                    `Cellular mitosis`,
-                    `It depends on the specific environmental variables.`
-                ];
-                correctIndex = 3;
-                explanation = `Many scientific observations in ${topic} are highly dependent on the physical context and external variables of the system.`;
-            }
-        } else {
-            // General Knowledge / Language
-            if (i % 2 === 0) {
-                prompt = `What is the primary significance of ${topic} when studying ${level} materials?`;
-                options = [
-                    `It provides a foundational understanding of the core concepts.`,
-                    `It is mostly a historical footnote with little modern use.`,
-                    `It only applies to advanced, theoretical applications.`,
-                    `It is the only correct framework for analyzing the subject.`
-                ];
-                correctIndex = 0;
-                explanation = `${topic} is crucial because it forms the basic building blocks required to understand more complex ${level} topics.`;
-            } else {
-                prompt = `Which term is most synonymous with the key ideas of ${topic}?`;
-                options = [
-                    `Fundamental principles`,
-                    `Secondary observations`,
-                    `Anecdotal evidence`,
-                    `Hypothetical approximations`
-                ];
-                correctIndex = 0;
-                explanation = `The key ideas of ${topic} are considered "fundamental principles" because they are the essential underlying truths of the subject.`;
-            }
-        }
-
-        // Shuffle options to randomize the correct index
-        const shuffled = options.map((opt, idx) => ({ opt, isCorrect: idx === correctIndex })).sort(() => Math.random() - 0.5);
-
-        questions.push({
-            id: `q_${Date.now()}_${i}`,
-            prompt: prompt,
-            options: shuffled.map(s => s.opt),
-            correctIndex: shuffled.findIndex(s => s.isCorrect),
-            difficulty: qDifficulty as "easy" | "medium" | "hard",
-            topic,
-            explanation
-        });
+    const raw = response.content.trim().replace(/^\`\`\`(?:json)?\s*/i, '').replace(/\s*\`\`\`$/, '');
+    const jsonStart = raw.indexOf('{');
+    const jsonEnd = raw.lastIndexOf('}');
+    if (jsonStart < 0 || jsonEnd <= jsonStart) {
+        throw new Error('The model did not return a JSON practice pack.');
     }
 
+    const parsed = JSON.parse(raw.slice(jsonStart, jsonEnd + 1)) as {
+        title?: unknown;
+        questions?: unknown;
+    };
+    if (!Array.isArray(parsed.questions) || parsed.questions.length < questionCount) {
+        throw new Error('The model returned too few practice questions.');
+    }
+
+    const questions: GameQuestion[] = parsed.questions.slice(0, questionCount).map((entry: any, index: number) => {
+        if (!entry || typeof entry !== 'object') {
+            throw new Error('The model returned an invalid question.');
+        }
+        const prompt = typeof entry.prompt === 'string' ? entry.prompt.trim().slice(0, 600) : '';
+        const options = Array.isArray(entry.options)
+            ? entry.options.filter((option: unknown): option is string => typeof option === 'string')
+                .map((option: string) => option.trim().slice(0, 240))
+                .filter(Boolean)
+                .slice(0, 4)
+            : [];
+        const correctIndex = Number(entry.correctIndex);
+        if (!prompt || options.length !== 4 || new Set(options).size !== 4 ||
+            !Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex > 3) {
+            throw new Error('The model returned a malformed question.');
+        }
+
+        const allowedDifficulty = ['easy', 'medium', 'hard'].includes(entry.difficulty)
+            ? entry.difficulty as GameQuestion['difficulty']
+            : (difficulty === 'mixed' ? (['easy', 'medium', 'hard'][index % 3] as GameQuestion['difficulty']) : difficulty as GameQuestion['difficulty']);
+
+        return {
+            id: `q_${randomUUID()}`,
+            prompt,
+            options,
+            correctIndex,
+            difficulty: allowedDifficulty,
+            topic,
+            explanation: typeof entry.explanation === 'string' ? entry.explanation.trim().slice(0, 1200) : '',
+        };
+    });
+
+    const title = typeof parsed.title === 'string' && parsed.title.trim()
+        ? parsed.title.trim().slice(0, 120)
+        : `${topic} Practice Set`;
+
     return {
-        id: `pack_${Date.now()}`,
-        title: `${topic.charAt(0).toUpperCase() + topic.slice(1)} Challenge`,
+        id: `pack_${randomUUID()}`,
+        title,
         topic,
         level,
-        questions
+        questions,
     };
 };
 
 // ── Controller ─────────────────────────────────────────────────────────────
 
-export const generateGame = async (req: Request, res: Response): Promise<void> => {
+export const generateGame = async (req: AuthRequest, res: Response): Promise<void> => {
+    const { topic, level, questionCount, difficulty } = req.body ?? {};
+    if (typeof topic !== 'string' || topic.trim().length < 2 || topic.trim().length > 160 ||
+        typeof level !== 'string' || level.trim().length < 1 || level.trim().length > 100) {
+        res.status(400).json({ error: 'Enter a topic and learner level.' });
+        return;
+    }
+    if (questionCount !== undefined && (!Number.isInteger(questionCount) || questionCount < 1 || questionCount > 10)) {
+        res.status(400).json({ error: 'Question count must be an integer between 1 and 10.' });
+        return;
+    }
+    if (difficulty !== undefined && !['easy', 'medium', 'hard', 'mixed'].includes(difficulty)) {
+        res.status(400).json({ error: 'Choose easy, medium, hard, or mixed difficulty.' });
+        return;
+    }
+    if (!req.user?.id || req.user.role !== 'teacher') {
+        res.status(401).json({ error: 'Teacher authentication is required.' });
+        return;
+    }
+
     try {
-        const { topic, level, questionCount, difficulty } = req.body as GenerateGameRequest;
-
-        if (!topic || !level) {
-            res.status(400).json({ error: 'Fields "topic" and "level" are required.' });
-            return;
-        }
-
         const gamePack = await generateGamePackFromLLM({
-            topic,
-            level,
+            topic: topic.trim(),
+            level: level.trim(),
             questionCount,
-            difficulty
-        });
-
+            difficulty,
+        }, req.user.id);
         res.status(200).json(gamePack);
-    } catch (error: any) {
-        console.error('Error in AI generateGame controller:', error);
-        res.status(500).json({ error: 'Failed to generate game pack via AI' });
+    } catch (error: unknown) {
+        const unavailable = error instanceof LLMTemporarilyUnavailableError;
+        console.error('[Practice Generation] Failed:', error instanceof Error ? error.message : 'unknown error');
+        res.status(unavailable ? 503 : 502).json({
+            error: unavailable
+                ? 'AI practice generation is temporarily unavailable. Please try again shortly.'
+                : 'Elora could not create a valid practice set. Please try again.',
+        });
     }
 };
 

@@ -142,7 +142,7 @@ const Hero = () => {
           </p>
           <div className="flex flex-wrap items-center gap-4">
             <a
-              href="https://e-lora.dev/coming-soon"
+              href="/demo/student"
               className="bg-white text-elora-400 px-8 py-3 rounded-lg font-medium transition-all hover:-translate-y-0.5 shadow-md hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
             >
               Try Elora
@@ -257,7 +257,7 @@ const PerspectivesSection = () => {
         'Work through practice step by step instead of jumping to an answer.',
         'Turn questions into a clearer plan for revision.',
       ],
-      link: 'https://e-lora.dev/coming-soon',
+      link: '/demo/student',
       cta: 'Try the student demo'
     },
     {
@@ -272,7 +272,7 @@ const PerspectivesSection = () => {
         'Identify where students need support without drowning in raw data.',
         'Draft clear, constructive parent updates ready for quick review.',
       ],
-      link: 'https://e-lora.dev/coming-soon',
+      link: '/demo/teacher',
       cta: 'Enter Teacher Demo'
     },
     {
@@ -287,7 +287,7 @@ const PerspectivesSection = () => {
         'Turn academic concerns into actionable next steps at home.',
         'Understand classroom progress without navigating complex dashboards.',
       ],
-      link: 'https://e-lora.dev/coming-soon',
+      link: '/demo/parent',
       cta: 'Enter Parent Demo'
     },
   ];
@@ -380,7 +380,7 @@ const ProductUISection = () => {
               The student experience is one part of Elora. Separate teacher and parent spaces support the wider learning journey.
             </p>
             <a
-              href="https://e-lora.dev/coming-soon"
+              href="/demo/student"
               className="inline-block bg-elora-400 text-white px-6 py-3 rounded-lg font-medium transition-all hover:-translate-y-0.5 shadow-md hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-300"
             >
               See how it works
@@ -859,7 +859,7 @@ const FinalCTA = () => {
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-6">
             <a
-              href="https://e-lora.dev/coming-soon"
+              href="/demo/student"
               className="flex items-center justify-center w-full sm:w-auto bg-white text-elora-400 hover:bg-white/90 px-10 py-4 rounded-xl font-bold transition-all hover:-translate-y-1 shadow-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
             >
               Try Elora

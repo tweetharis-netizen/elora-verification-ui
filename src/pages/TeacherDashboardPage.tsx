@@ -1203,7 +1203,8 @@ export default function TeacherDashboardPage(props: TeacherDashboardProps = {}) 
                 gamePackId: finalPackId,
                 title: finalPackTitle,
                 dueDate: assignDueDate,
-                description: assignDescription
+                description: assignDescription,
+                ...(packToAssign?.questions?.length ? { questions: packToAssign.questions } : {}),
             });
             setShowAssignModal(false);
             setPackToAssign(null);

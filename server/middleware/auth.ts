@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { db, UserRole, User } from '../db.js';
 import { getWithTimeout } from '../database.js';
-import { supabase } from '../supabase.js';
+import { supabase, isSupabaseConfigured } from '../supabase.js';
 import { normalizeUserId } from './context.js';
 import type { DeviceContext } from './deviceContext.js';
 import { updateDeviceContext } from '../services/deviceContext.js';
@@ -67,69 +67,71 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
             const token = authHeader.split(' ')[1];
 
             // 1a. Try Supabase token verification first (OAuth / Supabase auth users)
-            try {
-                const { data: { user }, error } = await supabase.auth.getUser(token);
-                if (user && !error) {
-                    let dbUser: any = null;
-                    try {
-                        dbUser = await getWithTimeout(
-                            'SELECT * FROM users WHERE id = ?',
-                            DB_AUTH_TIMEOUT_MS,
-                            user.id
-                        );
-                        if (!dbUser && user.email) {
+            if (isSupabaseConfigured()) {
+                try {
+                    const { data: { user }, error } = await supabase.auth.getUser(token);
+                    if (user && !error) {
+                        let dbUser: any = null;
+                        try {
                             dbUser = await getWithTimeout(
-                                'SELECT * FROM users WHERE LOWER(email) = LOWER(?)',
+                                'SELECT * FROM users WHERE id = ?',
                                 DB_AUTH_TIMEOUT_MS,
-                                user.email
+                                user.id
+                            );
+                            if (!dbUser && user.email) {
+                                dbUser = await getWithTimeout(
+                                    'SELECT * FROM users WHERE LOWER(email) = LOWER(?)',
+                                    DB_AUTH_TIMEOUT_MS,
+                                    user.email
+                                );
+                            }
+                        } catch (err: any) {
+                            if (err.message === 'DB timeout' || err.code === '57014' || err.message?.includes('timeout')) {
+                                console.warn('[Auth] Database timeout during Supabase JWT user lookup. Proceeding with cryptographically verified identity only.');
+                            }
+                        }
+
+                        if (!dbUser) {
+                            return res.status(503).json({ error: 'Service unavailable: unable to verify account authorization.' });
+                        }
+                        req.user = buildUserFromDb(
+                            dbUser,
+                            user.id,
+                            req.deviceContext,
+                            {
+                                email: user.email,
+                                name: user.user_metadata?.full_name || user.user_metadata?.name || user.user_metadata?.preferred_name,
+                                timezone: user.user_metadata?.timezone,
+                                deviceType: user.user_metadata?.deviceType,
+                                locale: user.user_metadata?.locale,
+                            }
+                        );
+
+                        console.info('[Auth] Supabase JWT verified', {
+                            requestId: req.requestId,
+                            endpoint: `${req.method} ${req.path}`,
+                            userId: req.user.id,
+                            role: req.user.role,
+                            roles: (req.user as any).roles,
+                            source: 'supabase-jwt',
+                        });
+
+                        if (req.deviceContext) {
+                            updateDeviceContext(req.user.id, {
+                                timezone: req.deviceContext.timezone,
+                                userAgent: req.deviceContext.userAgent,
+                                ipAddress: req.deviceContext.ipAddress,
+                            }).catch(err =>
+                                console.warn('[Auth] Failed to update device context:', err)
                             );
                         }
-                    } catch (err: any) {
-                        if (err.message === 'DB timeout' || err.code === '57014' || err.message?.includes('timeout')) {
-                            console.warn('[Auth] Database timeout during Supabase JWT user lookup. Proceeding with cryptographically verified identity only.');
-                        }
+
+                        return next();
                     }
-
-                    if (!dbUser) {
-                        return res.status(503).json({ error: 'Service unavailable: unable to verify account authorization.' });
-                    }
-                    req.user = buildUserFromDb(
-                        dbUser,
-                        user.id,
-                        req.deviceContext,
-                        {
-                            email: user.email,
-                            name: user.user_metadata?.full_name || user.user_metadata?.name || user.user_metadata?.preferred_name,
-                            timezone: user.user_metadata?.timezone,
-                            deviceType: user.user_metadata?.deviceType,
-                            locale: user.user_metadata?.locale,
-                        }
-                    );
-
-                    console.info('[Auth] Supabase JWT verified', {
-                        requestId: req.requestId,
-                        endpoint: `${req.method} ${req.path}`,
-                        userId: req.user.id,
-                        role: req.user.role,
-                        roles: (req.user as any).roles,
-                        source: 'supabase-jwt',
-                    });
-
-                    if (req.deviceContext) {
-                        updateDeviceContext(req.user.id, {
-                            timezone: req.deviceContext.timezone,
-                            userAgent: req.deviceContext.userAgent,
-                            ipAddress: req.deviceContext.ipAddress,
-                        }).catch(err =>
-                            console.warn('[Auth] Failed to update device context:', err)
-                        );
-                    }
-
-                    return next();
+                } catch (supaErr) {
+                    // Supabase rejected it — try as a backend-issued JWT below
+                    console.warn('[Auth] Supabase token verification failed, trying backend JWT:', (supaErr as any)?.message);
                 }
-            } catch (supaErr) {
-                // Supabase rejected it — try as a backend-issued JWT below
-                console.warn('[Auth] Supabase token verification failed, trying backend JWT:', (supaErr as any)?.message);
             }
 
             // 1b. Try verifying as a backend-issued JWT (email/password login users)

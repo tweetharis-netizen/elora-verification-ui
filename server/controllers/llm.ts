@@ -5,7 +5,7 @@ import { llmRouter, LLMTemporarilyUnavailableError } from '../../src/lib/llm/rou
 import type { LLMMessage, UseCase, UserRole } from '../../src/lib/llm/types.js';
 import { normalizeReferenceMentions } from '../../src/lib/mentions/referenceMentions.js';
 import type { AuthRequest } from '../middleware/auth.js';
-import { getAuthorizedClassKnowledge } from '../services/classKnowledge.js';
+import { getAuthorizedClassKnowledge, buildClassKnowledgePrompt } from '../services/classKnowledge.js';
 import { compileSystemPrompt } from '../services/promptEngine.js';
 import { privacyFirewall } from '../services/securityFirewall.js';
 import { semanticRouter } from '../services/semanticRouter.js';
@@ -476,23 +476,11 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
 
     const classId = req.body.classId || req.body.appContext?.selectedClassId || req.body.appContext?.classId || (normalizedContext as any)?.classId || (normalizedContext as any)?.selectedClassId;
 
-    let documentContext = "";
-    try {
-      const docs = await getAuthorizedClassKnowledge(req.user!.id, role, typeof classId === 'string' ? classId : undefined);
-      if (docs && docs.length > 0) {
-        if (role === 'student') {
-          documentContext = "\n\n<KNOWLEDGE_BASE>\nThe following syllabus and course materials have been provided by the teacher for this class. Rely strictly on these documents to answer the student's questions regarding class rules, schedules, and materials:\n" +
-            docs.map(d => `--- DOCUMENT: ${d.file_name || d.filename || 'Untitled'} ---\n${d.extracted_text.slice(0, 15000)}`).join('\n\n') +
-            "\n</KNOWLEDGE_BASE>";
-        } else {
-          documentContext = "\n\n<KNOWLEDGE_BASE>\nThe following uploaded syllabus/documents are available for this class:\n" +
-            docs.map(d => `--- DOCUMENT: ${d.file_name || d.filename || 'Untitled'} ---\n${d.extracted_text.slice(0, 15000)}`).join('\n\n') +
-            "\n</KNOWLEDGE_BASE>";
-        }
-      }
-    } catch (err) {
-      console.warn('[llm-route] Knowledge base context injection skipped:', err);
-    }
+    const documentContext = await buildClassKnowledgePrompt(
+      req.user!.id,
+      role,
+      typeof classId === 'string' ? classId : undefined
+    );
 
     // ── Context Hierarchy: Priority Weighting for Active Screen Context ─────
     let systemContextPriorityBlock = "";

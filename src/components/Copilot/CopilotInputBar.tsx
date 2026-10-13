@@ -360,13 +360,25 @@ export const CopilotInputBar: React.FC<{
         try {
             setMockToast('Indexing document...');
             setLocalError(null);
-            
+
+            // Resolve class from URL param or tagged class assignment.
+            // Never fall back to a synthetic "general" value — a missing classId
+            // would cause the backend to reject the upload or associate the document
+            // with a non-existent class that no teacher manages.
             const urlParams = new URLSearchParams(window.location.search);
-            let classId = urlParams.get('class') || urlParams.get('classId') || 'general';
+            const urlClassId = urlParams.get('class') || urlParams.get('classId');
+            let classId: string | null = urlClassId || null;
             if (taggedAssignment && taggedAssignment.type === 'class') {
                 classId = taggedAssignment.id;
             } else if (taggedAssignment && taggedAssignment.classId) {
                 classId = taggedAssignment.classId;
+            }
+
+            if (!classId) {
+                setMockToast(null);
+                setLocalError('Please select a class before uploading a document. Use the @mention menu or navigate to a class page.');
+                setTimeout(() => setLocalError(null), 5000);
+                return;
             }
 
             const formData = new FormData();

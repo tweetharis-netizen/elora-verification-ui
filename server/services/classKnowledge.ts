@@ -22,3 +22,30 @@ export async function getAuthorizedClassKnowledge(
     return [];
   }
 }
+
+export async function buildClassKnowledgePrompt(
+  userId: string,
+  role: string,
+  classId: string | undefined
+): Promise<string> {
+  try {
+    const docs = await getAuthorizedClassKnowledge(userId, role, classId);
+    if (!docs || docs.length === 0) return '';
+    const header = role === 'student'
+      ? "\n\n<KNOWLEDGE_BASE>\nThe following syllabus and course materials have been provided by the teacher for this class. Rely strictly on these documents to answer the student's questions regarding class rules, schedules, and materials:\n"
+      : "\n\n<KNOWLEDGE_BASE>\nThe following uploaded syllabus/documents are available for this class:\n";
+    return (
+      header +
+      docs
+        .map(
+          (d) =>
+            `--- DOCUMENT: ${d.file_name || d.filename || 'Untitled'} ---\n${d.extracted_text.slice(0, 15000)}`
+        )
+        .join('\n\n') +
+      '\n</KNOWLEDGE_BASE>'
+    );
+  } catch (err) {
+    console.warn('[classKnowledge] Knowledge base context injection skipped:', err);
+    return '';
+  }
+}

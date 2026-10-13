@@ -6,6 +6,24 @@ import unzipper from 'unzipper';
 const DEFAULT_DOCUMENT_UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
 const DEFAULT_ASSIGNMENT_ATTACHMENT_MAX_BYTES = 15 * 1024 * 1024;
 
+/**
+ * DOCX decompression safety limits.
+ *
+ * Each required XML entry is capped at DOCX_ENTRY_MAX_BYTES to prevent zip-bomb
+ * amplification. The total decompressed bytes consumed across all required entries
+ * during validation is capped at DOCX_VALIDATION_BUDGET_BYTES.
+ *
+ * These limits are deliberately independent of the upload size limit: a 10 MB
+ * compressed file could expand to many times that size. We stop reading from the
+ * stream as soon as the per-entry or total budget is exceeded, so we never buffer
+ * the fully expanded content.
+ *
+ * Both limits are well above any plausible document header/manifest size
+ * (typical [Content_Types].xml < 4 KB; word/document.xml < 1 MB for large docs).
+ */
+export const DOCX_ENTRY_MAX_BYTES = 2 * 1024 * 1024; // 2 MB per required entry
+export const DOCX_VALIDATION_BUDGET_BYTES = 4 * 1024 * 1024; // 4 MB total across all entries
+
 export function parseUploadLimit(raw: string | undefined, fallback: number): number {
   if (raw === undefined || raw.trim() === '') return fallback;
   const value = Number(raw);
@@ -25,6 +43,10 @@ const PDF_SIGNATURE = Buffer.from('%PDF-');
 const ZIP_SIGNATURE = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
 const DOC_SIGNATURE = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
 
+// WebP: RIFF....WEBP (bytes 0-3 = "RIFF", bytes 8-11 = "WEBP")
+const RIFF_SIGNATURE = Buffer.from('RIFF');
+const WEBP_MARKER = Buffer.from('WEBP');
+
 export function hasPdfSignature(buffer: Buffer): boolean {
   return buffer.length >= PDF_SIGNATURE.length && buffer.subarray(0, PDF_SIGNATURE.length).equals(PDF_SIGNATURE);
 }
@@ -40,27 +62,107 @@ export async function isValidPdf(buffer: Buffer): Promise<boolean> {
   }
 }
 
+/**
+ * Reads at most `limit` bytes from an unzipper Entry stream.
+ * Returns the bytes read and whether the limit was exceeded.
+ */
+async function readEntryBounded(
+  entryStream: any,
+  limit: number,
+  remainingBudget: { value: number }
+): Promise<{ data: Buffer; limitExceeded: boolean }> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let totalRead = 0;
+    let limitExceeded = false;
+
+    entryStream.on('data', (chunk: Buffer) => {
+      if (limitExceeded) return;
+      const available = Math.min(limit - totalRead, remainingBudget.value, chunk.length);
+      if (available <= 0) {
+        limitExceeded = true;
+        entryStream.destroy();
+        return;
+      }
+      const slice = chunk.subarray(0, available);
+      chunks.push(slice);
+      totalRead += slice.length;
+      remainingBudget.value -= slice.length;
+      if (totalRead >= limit || remainingBudget.value <= 0) {
+        limitExceeded = true;
+        entryStream.destroy();
+      }
+    });
+    entryStream.on('end', () => resolve({ data: Buffer.concat(chunks), limitExceeded }));
+    entryStream.on('error', (err: any) => {
+      // Suppress errors from early destroy()
+      if (limitExceeded) {
+        resolve({ data: Buffer.concat(chunks), limitExceeded: true });
+      } else {
+        reject(err);
+      }
+    });
+    entryStream.on('close', () => {
+      if (limitExceeded) resolve({ data: Buffer.concat(chunks), limitExceeded: true });
+    });
+  });
+}
+
+/**
+ * Validates a DOCX buffer with bounded decompression.
+ *
+ * Required entries validated:
+ *   - [Content_Types].xml  — must contain <Types and wordprocessingml.document.main+xml
+ *   - _rels/.rels          — must exist as a File entry
+ *   - word/document.xml    — must contain <w:document
+ *
+ * Each entry is read up to DOCX_ENTRY_MAX_BYTES. The total decompressed bytes
+ * consumed across all entries is capped at DOCX_VALIDATION_BUDGET_BYTES.
+ * Reading stops the moment either limit is reached; the full decompressed content
+ * is never buffered.
+ */
 export async function isValidDocx(buffer: Buffer): Promise<boolean> {
   if (!buffer.subarray(0, ZIP_SIGNATURE.length).equals(ZIP_SIGNATURE)) return false;
   try {
     const directory = await unzipper.Open.buffer(buffer);
     const entries = new Map(directory.files.map((entry) => [entry.path, entry]));
     const required = ['[Content_Types].xml', '_rels/.rels', 'word/document.xml'];
-    if (!required.every((name) => entries.get(name)?.type === 'File')) return false;
-    const contentTypes = await entries.get('[Content_Types].xml')!.buffer();
-    const documentXml = await entries.get('word/document.xml')!.buffer();
-    return (
-      contentTypes.includes(Buffer.from('<Types')) &&
-      contentTypes.includes(Buffer.from('wordprocessingml.document.main+xml')) &&
-      documentXml.includes(Buffer.from('<w:document'))
+    if (!required.every((name) => (entries.get(name) as any)?.type === 'File')) return false;
+
+    const budget = { value: DOCX_VALIDATION_BUDGET_BYTES };
+
+    // Read [Content_Types].xml — bounded
+    const contentTypesEntry = entries.get('[Content_Types].xml')!;
+    const { data: contentTypes, limitExceeded: ctExceeded } = await readEntryBounded(
+      (contentTypesEntry as any).stream(),
+      DOCX_ENTRY_MAX_BYTES,
+      budget
     );
+    // If limit exceeded the snippet we have is enough to check — but a valid
+    // manifest won't exceed 2 MB, so treat exceeded as suspicious/invalid.
+    if (ctExceeded) return false;
+    if (
+      !contentTypes.includes(Buffer.from('<Types')) ||
+      !contentTypes.includes(Buffer.from('wordprocessingml.document.main+xml'))
+    ) {
+      return false;
+    }
+
+    // Skip reading _rels/.rels content — existence as 'File' type is sufficient
+    // for structure validation. This avoids spending budget on it.
+
+    // Read word/document.xml — bounded
+    const documentEntry = entries.get('word/document.xml')!;
+    const { data: documentXml, limitExceeded: docExceeded } = await readEntryBounded(
+      (documentEntry as any).stream(),
+      DOCX_ENTRY_MAX_BYTES,
+      budget
+    );
+    if (docExceeded) return false;
+    return documentXml.includes(Buffer.from('<w:document'));
   } catch {
     return false;
   }
-}
-
-export async function isSupportedDocument(buffer: Buffer): Promise<boolean> {
-  return isValidPdf(buffer) || isValidDocx(buffer) || isValidLegacyDoc(buffer);
 }
 
 export function isValidLegacyDoc(buffer: Buffer): boolean {
@@ -73,6 +175,19 @@ export function isValidLegacyDoc(buffer: Buffer): boolean {
   }
 }
 
+/**
+ * Validates a WebP buffer by checking the RIFF....WEBP header.
+ * Layout: bytes 0-3 = "RIFF", bytes 4-7 = file size (LE u32, ignored),
+ * bytes 8-11 = "WEBP".
+ */
+export function isValidWebP(buffer: Buffer): boolean {
+  if (buffer.length < 12) return false;
+  return (
+    buffer.subarray(0, 4).equals(RIFF_SIGNATURE) &&
+    buffer.subarray(8, 12).equals(WEBP_MARKER)
+  );
+}
+
 function isValidUtf8Text(buffer: Buffer): boolean {
   try {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
@@ -83,6 +198,16 @@ function isValidUtf8Text(buffer: Buffer): boolean {
 }
 
 function isValidTextFormat(buffer: Buffer, fileName: string, mimeType: string): boolean {
+  if (
+    hasPdfSignature(buffer) ||
+    buffer.subarray(0, ZIP_SIGNATURE.length).equals(ZIP_SIGNATURE) ||
+    buffer.subarray(0, DOC_SIGNATURE.length).equals(DOC_SIGNATURE) ||
+    isValidWebP(buffer) ||
+    (buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) ||
+    (buffer.length >= 3 && buffer.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])))
+  ) {
+    return false;
+  }
   if (!isValidUtf8Text(buffer)) return false;
   const text = buffer.toString('utf8').trim();
   if (mimeType === 'application/json' || fileName.toLowerCase().endsWith('.json')) {
@@ -99,6 +224,22 @@ function isValidTextFormat(buffer: Buffer, fileName: string, mimeType: string): 
   return true;
 }
 
+/**
+ * Returns true if the buffer is a supported class-knowledge document
+ * (PDF, DOCX, or legacy DOC). Each async validator is awaited in sequence;
+ * a Promise is never coerced to a boolean.
+ */
+export async function isSupportedDocument(buffer: Buffer): Promise<boolean> {
+  if (await isValidPdf(buffer)) return true;
+  if (await isValidDocx(buffer)) return true;
+  if (isValidLegacyDoc(buffer)) return true;
+  return false;
+}
+
+/**
+ * Returns true if the buffer passes format validation for the given Copilot
+ * file type. All async validators are explicitly awaited.
+ */
 export async function isSupportedCopilotFile(
   buffer: Buffer,
   fileType: 'pdf' | 'image' | 'doc' | 'text',
@@ -106,13 +247,20 @@ export async function isSupportedCopilotFile(
   mimeType = ''
 ): Promise<boolean> {
   if (fileType === 'pdf') return isValidPdf(buffer);
-  if (fileType === 'doc') return isValidDocx(buffer) || isValidLegacyDoc(buffer);
+  if (fileType === 'doc') {
+    // DOCX and legacy DOC each execute as intended — both are awaited/called.
+    const docxValid = await isValidDocx(buffer);
+    if (docxValid) return true;
+    return isValidLegacyDoc(buffer);
+  }
   if (fileType === 'text') return isValidTextFormat(buffer, fileName, mimeType);
+  // image: PNG, JPEG, GIF, BMP, WebP
   return (
     (buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) ||
     (buffer.length >= 3 && buffer.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) ||
     (buffer.length >= 6 && (buffer.subarray(0, 6).equals(Buffer.from('GIF87a')) || buffer.subarray(0, 6).equals(Buffer.from('GIF89a')))) ||
-    (buffer.length >= 2 && buffer.subarray(0, 2).equals(Buffer.from('BM')))
+    (buffer.length >= 2 && buffer.subarray(0, 2).equals(Buffer.from('BM'))) ||
+    isValidWebP(buffer)
   );
 }
 

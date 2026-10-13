@@ -3,8 +3,7 @@ import { requireAuth, requireRole, AuthRequest } from '../server/middleware/auth
 import { supabase } from '../server/supabase.js';
 import { Response } from 'express';
 
-// This test stubs Supabase auth locally; mark Supabase configured so the
-// middleware exercises the mocked Supabase JWT path without any network calls.
+// Keep this hermetic test on the mocked Supabase path without network access.
 process.env.SUPABASE_URL = 'https://auth-test.invalid';
 
 console.log('🧪 Starting Auth Timeout & Security Smoke Tests');
@@ -24,6 +23,8 @@ function mockReqRes(headers: any = {}): { req: AuthRequest, res: Response, next:
 
 async function runTests() {
     let mockUser: any = null;
+    let mockOnboarding: any = null;
+    let failOnboardingLookup = false;
     let dbLookupError: Error | null = null;
     let mockSupabaseUser: any = null;
     let mockSupabaseError: any = null;
@@ -31,6 +32,10 @@ async function runTests() {
     // Stub getWithTimeout
     (global as any).__mockGetWithTimeout = async (query: string, timeoutMs: number, ...params: any[]) => {
         if (dbLookupError) throw dbLookupError;
+        if (query.toLowerCase().includes('teacher_onboardings')) {
+            if (failOnboardingLookup) throw new Error('mock onboarding lookup failure');
+            return mockOnboarding;
+        }
         return mockUser;
     };
 
@@ -125,6 +130,26 @@ async function runTests() {
     proceeded = await runMiddleware(req, res);
     assert.equal(proceeded, false);
     assert.equal((res as any).statusCode, 401);
+
+    // Marked teachers require an explicit activated row, and lookup outages deny access.
+    console.log('Test I: Teacher activation lookup fails closed');
+    dbLookupError = null; // Reset the simulated timeout from Test H before this independent case.
+    mockUser = { id: 'uuid-456', email: 'pending@test.com', role: 'teacher', name: 'Pending Teacher', teacher_access_code_required: true };
+    mockOnboarding = null;
+    failOnboardingLookup = false;
+    mockSupabaseUser = { id: 'uuid-456', email: 'pending@test.com', user_metadata: {} };
+    mockSupabaseError = null;
+    ({ req, res } = mockReqRes({ authorization: 'Bearer VALID_TOKEN' }));
+    proceeded = await runMiddleware(req, res);
+    assert.equal(proceeded, false);
+    assert.equal((res as any).statusCode, 403);
+
+    failOnboardingLookup = true;
+    ({ req, res } = mockReqRes({ authorization: 'Bearer VALID_TOKEN' }));
+    proceeded = await runMiddleware(req, res);
+    assert.equal(proceeded, false);
+    assert.equal((res as any).statusCode, 503);
+    failOnboardingLookup = false;
 
     console.log('✓ All auth security tests passed successfully!');
     process.exit(0);

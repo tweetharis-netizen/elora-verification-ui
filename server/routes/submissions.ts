@@ -4,96 +4,152 @@ import { evaluateSubmission, gradeSubmissionWithAI } from '../services/aiGrading
 import { randomUUID } from 'crypto';
 import { syncStudentSubmissionToGoogle } from '../controllers/googleClassroom.js';
 import { recordLearnerEvidence } from '../services/learningProfileService.js';
-import { requireAuth, requireRole } from '../middleware/auth.js';
+import { requireAuth, requireRole, type AuthRequest } from '../middleware/auth.js';
+import { canTeacherManageAssignment } from '../services/classroomAuth.js';
 
 const router = Router();
 
-// POST / - Create or update a draft submission
-router.post('/', async (req, res) => {
+// Every submission endpoint handles private student work or grading data.
+router.use(requireAuth);
+
+async function canManageAssignment(userId: string, assignment: any): Promise<boolean> {
+    return Boolean(assignment && await canTeacherManageAssignment(userId, assignment));
+}
+
+async function canAccessSubmission(user: AuthRequest['user'], submission: any): Promise<boolean> {
+    if (!user || !submission) return false;
+    if (user.role === 'student') return submission.student_id === user.id;
+    if (user.role !== 'teacher') return false;
+    const assignment = await db.get('SELECT * FROM assignments WHERE id = ?', submission.assignment_id);
+    return canManageAssignment(user.id, assignment);
+}
+
+// POST / - Create or update a student's draft submission.
+router.post('/', requireRole('student'), async (req, res) => {
+    const authReq = req as AuthRequest;
     try {
-        const { id, assignment_id, student_id, content, status } = req.body;
-        if (!assignment_id || !student_id || !content) {
+        const { id, assignment_id, student_id, content, status } = req.body || {};
+        const studentId = authReq.user!.id;
+
+        if (!assignment_id || typeof assignment_id !== 'string' || typeof content !== 'string' || !content.trim()) {
             return res.status(400).json({ error: 'Missing required fields' });
         }
-
-        const submissionId = id || randomUUID();
-        const submissionStatus = status || 'draft';
-
-        // Check if submission exists
-        const existing = await db.get(`SELECT * FROM submissions WHERE id = ?`, submissionId);
-        
-        if (existing) {
-            await db.run(
-                `UPDATE submissions SET content = ?, status = ? WHERE id = ?`,
-                content, submissionStatus, submissionId
-            );
-        } else {
-            await db.run(
-                `INSERT INTO submissions (id, assignment_id, student_id, content, status) VALUES (?, ?, ?, ?, ?)`,
-                submissionId, assignment_id, student_id, content, submissionStatus
-            );
+        if (student_id && student_id !== studentId) {
+            return res.status(403).json({ error: 'You cannot create a submission for another student' });
         }
 
-        const updated = await db.get(`SELECT * FROM submissions WHERE id = ?`, submissionId);
-        res.json(updated);
+        const existing = typeof id === 'string' && id.trim()
+            ? await db.get('SELECT * FROM submissions WHERE id = ?', id)
+            : null;
+
+        if (existing) {
+            if (existing.student_id !== studentId) {
+                return res.status(404).json({ error: 'Submission not found' });
+            }
+            if (existing.assignment_id !== assignment_id) {
+                return res.status(400).json({ error: 'Submission assignment cannot be changed' });
+            }
+            if (['submitted', 'completed', 'graded'].includes(String(existing.status).toLowerCase())) {
+                return res.status(409).json({ error: 'Submitted work cannot be edited as a draft' });
+            }
+
+            const requestedStatus = status === 'in_progress' ? 'in_progress' : 'draft';
+            await db.run(
+                'UPDATE submissions SET content = ?, status = ? WHERE id = ? AND student_id = ?',
+                content, requestedStatus, existing.id, studentId
+            );
+            const updated = await db.get('SELECT * FROM submissions WHERE id = ? AND student_id = ?', existing.id, studentId);
+            return res.json(updated);
+        }
+
+        const assignment = await db.get('SELECT id, class_id, status FROM assignments WHERE id = ?', assignment_id);
+        if (!assignment || !assignment.class_id || String(assignment.status).toLowerCase() !== 'published') {
+            return res.status(404).json({ error: 'Assignment not found' });
+        }
+
+        const enrollment = await db.get(
+            "SELECT 1 FROM enrollments WHERE class_id = ? AND student_id = ? AND status = 'active'",
+            assignment.class_id,
+            studentId
+        );
+        if (!enrollment) {
+            return res.status(404).json({ error: 'Assignment not found' });
+        }
+
+        const submissionId = randomUUID();
+        const submissionStatus = status === 'in_progress' ? 'in_progress' : 'draft';
+        await db.run(
+            'INSERT INTO submissions (id, assignment_id, student_id, content, status) VALUES (?, ?, ?, ?, ?)',
+            submissionId, assignment_id, studentId, content, submissionStatus
+        );
+
+        const created = await db.get('SELECT * FROM submissions WHERE id = ? AND student_id = ?', submissionId, studentId);
+        return res.status(201).json(created);
     } catch (error: any) {
         console.error('Error saving submission:', error);
-        res.status(500).json({ error: 'Failed to save submission' });
+        return res.status(500).json({ error: 'Failed to save submission' });
     }
 });
 
-// GET /assignment/:assignmentId/student/:studentId - Fetch a specific student's submission with evaluation
+// GET /assignment/:assignmentId/student/:studentId - Fetch a submission only for its student or managing teacher.
 router.get('/assignment/:assignmentId/student/:studentId', async (req, res) => {
+    const authReq = req as AuthRequest;
     try {
         const { assignmentId, studentId } = req.params;
         const submission = await db.get(
-            `SELECT * FROM submissions WHERE assignment_id = ? AND student_id = ?`,
+            'SELECT * FROM submissions WHERE assignment_id = ? AND student_id = ?',
             assignmentId, studentId
         );
-        
-        if (!submission) {
+
+        if (!submission || !(await canAccessSubmission(authReq.user, submission))) {
             return res.status(404).json({ error: 'Submission not found' });
         }
 
-        const assignment = await db.get(`SELECT questions FROM assignments WHERE id = ?`, assignmentId);
-        
+        const assignment = await db.get('SELECT questions FROM assignments WHERE id = ?', assignmentId);
         const evaluation = await db.get(
-            `SELECT * FROM evaluations WHERE submission_id = ? ORDER BY created_at DESC LIMIT 1`,
+            'SELECT * FROM evaluations WHERE submission_id = ? ORDER BY created_at DESC LIMIT 1',
             submission.id
         );
 
-        res.json({
+        return res.json({
             submission,
             questions: assignment?.questions ? JSON.parse(assignment.questions) : [],
             evaluation: evaluation || null
         });
     } catch (error: any) {
         console.error('Error fetching submission detail:', error);
-        res.status(500).json({ error: 'Failed to fetch submission detail' });
+        return res.status(500).json({ error: 'Failed to fetch submission detail' });
     }
 });
 
-// GET /assignment/:assignmentId - Fetch all submissions for an assignment
-router.get('/assignment/:assignmentId', async (req, res) => {
+// GET /assignment/:assignmentId - Teacher-only list, scoped to the teacher's assignment.
+router.get('/assignment/:assignmentId', requireRole('teacher'), async (req, res) => {
+    const authReq = req as AuthRequest;
     try {
+        const assignment = await db.get('SELECT * FROM assignments WHERE id = ?', req.params.assignmentId);
+        if (!assignment || !(await canManageAssignment(authReq.user!.id, assignment))) {
+            return res.status(404).json({ error: 'Assignment not found' });
+        }
+
         const submissions = await db.all(
-            `SELECT * FROM submissions WHERE assignment_id = ?`,
+            'SELECT * FROM submissions WHERE assignment_id = ?',
             req.params.assignmentId
         );
-        res.json(submissions);
+        return res.json(submissions);
     } catch (error: any) {
         console.error('Error fetching submissions:', error);
-        res.status(500).json({ error: 'Failed to fetch submissions' });
+        return res.status(500).json({ error: 'Failed to fetch submissions' });
     }
 });
 
 // POST /:id/ai-check - Formative loop request
-router.post('/:id/ai-check', async (req, res) => {
+router.post('/:id/ai-check', requireRole('student'), async (req, res) => {
+    const authReq = req as AuthRequest;
     try {
         const submissionId = req.params.id;
         const submission = await db.get(`SELECT * FROM submissions WHERE id = ?`, submissionId);
         
-        if (!submission) {
+        if (!submission || submission.student_id !== authReq.user!.id) {
             return res.status(404).json({ error: 'Submission not found' });
         }
 
@@ -132,12 +188,13 @@ router.post('/:id/ai-check', async (req, res) => {
 });
 
 // POST /:id/submit - Turn in submission & execute AI Auto-Grading pipeline
-router.post('/:id/submit', async (req, res) => {
+router.post('/:id/submit', requireRole('student'), async (req, res) => {
+    const authReq = req as AuthRequest;
     try {
         const submissionId = req.params.id;
         const submission = await db.get(`SELECT * FROM submissions WHERE id = ?`, submissionId);
         
-        if (!submission) {
+        if (!submission || submission.student_id !== authReq.user!.id) {
             return res.status(404).json({ error: 'Submission not found' });
         }
 
@@ -231,7 +288,8 @@ router.post('/:id/submit', async (req, res) => {
 });
 
 // POST /:id/grade - Summative grading by teacher (auth required: teacher only)
-router.post('/:id/grade', requireAuth, requireRole('teacher'), async (req, res) => {
+router.post('/:id/grade', requireRole('teacher'), async (req, res) => {
+    const authReq = req as AuthRequest;
     try {
         const submissionId = req.params.id;
         const { score: reqScore, feedback: reqFeedback } = req.body || {};
@@ -241,7 +299,22 @@ router.post('/:id/grade', requireAuth, requireRole('teacher'), async (req, res) 
             return res.status(404).json({ error: 'Submission not found' });
         }
 
-        const assignment = await db.get(`SELECT * FROM assignments WHERE id = ?`, submission.assignment_id);
+        const assignment = await db.get('SELECT * FROM assignments WHERE id = ?', submission.assignment_id);
+        if (!assignment || !(await canManageAssignment(authReq.user!.id, assignment))) {
+            return res.status(404).json({ error: 'Submission not found' });
+        }
+
+        if (reqScore !== undefined && reqScore !== null) {
+            const scoreValue = typeof reqScore === 'number'
+                ? reqScore
+                : (typeof reqScore === 'string' && reqScore.trim() ? Number(reqScore) : Number.NaN);
+            if (!Number.isFinite(scoreValue) || scoreValue < 0 || scoreValue > 100) {
+                return res.status(400).json({ error: 'Score must be a number between 0 and 100' });
+            }
+        }
+        if (reqFeedback !== undefined && typeof reqFeedback !== 'string') {
+            return res.status(400).json({ error: 'Feedback must be text' });
+        }
 
         let finalScore = reqScore;
         let finalFeedback = reqFeedback;

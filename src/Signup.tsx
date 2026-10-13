@@ -39,6 +39,7 @@ export default function Signup() {
                 password,
                 role: selectedRole,
             }),
+            signal: AbortSignal.timeout(30000),
         });
 
         const payload = await response.json().catch(() => ({}));
@@ -62,7 +63,11 @@ export default function Signup() {
         });
     } catch (err: any) {
         console.error('Signup failed', err);
-        setError(err.message || 'Signup failed. Please try again.');
+        if (err?.name === 'AbortError' || err?.name === 'TimeoutError') {
+            setError('Signup request timed out. Please check your connection and try again.');
+        } else {
+            setError(err.message || 'Signup failed. Please try again.');
+        }
     } finally {
         setLoading(false);
     }

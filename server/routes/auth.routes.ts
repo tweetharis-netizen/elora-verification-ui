@@ -167,8 +167,9 @@ router.post('/signup', authRateLimiter, async (req: Request, res: Response) => {
             );
         }
 
-        await sendVerificationEmail(cleanEmail, verification_token).catch((err) => {
-            console.warn('[Auth Signup] Verification email failed:', err.message);
+        // Fire verification email non-blocking – provider delays must never block signup
+        sendVerificationEmail(cleanEmail, verification_token).catch((err) => {
+            console.warn('[Auth Signup] Non-blocking verification email warning:', err?.message || err);
         });
 
         // Fire welcome email non-blocking – do not let a Resend failure abort signup
@@ -615,7 +616,10 @@ router.post('/resend-verification', authRateLimiter, async (req: Request, res: R
             } catch (_) {}
         }
 
-        await sendVerificationEmail(cleanEmail, verification_token);
+        // Fire verification email non-blocking – provider delays must never block response
+        sendVerificationEmail(cleanEmail, verification_token).catch((err) => {
+            console.warn('[Auth Resend Verification] Non-blocking verification email warning:', err?.message || err);
+        });
 
         res.json({ success: true });
     } catch (err: any) {

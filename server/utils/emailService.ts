@@ -1,14 +1,38 @@
 import nodemailer from 'nodemailer';
+import { Resend } from 'resend';
 
-const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST || 'localhost',
-    port: parseInt(process.env.SMTP_PORT || '1025', 10),
-    secure: process.env.SMTP_SECURE === 'true', // true for 465, false for other ports
-    auth: process.env.SMTP_USER && process.env.SMTP_PASS ? {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS,
-    } : undefined,
-});
+// Check if Resend or SMTP are configured.
+// In production on Render, RESEND_API_KEY is used.
+// If neither is configured, skip network calls entirely rather than hanging on localhost:1025.
+const RESEND_CONFIGURED = Boolean(
+    process.env.RESEND_API_KEY && process.env.RESEND_API_KEY !== 're_mock_dev_key'
+);
+
+const SMTP_CONFIGURED = Boolean(
+    process.env.SMTP_HOST &&
+    process.env.SMTP_HOST !== 'localhost' &&
+    process.env.SMTP_USER &&
+    process.env.SMTP_PASS
+);
+
+const resend = RESEND_CONFIGURED
+    ? new Resend(process.env.RESEND_API_KEY)
+    : null;
+
+const transporter = SMTP_CONFIGURED
+    ? nodemailer.createTransport({
+        host: process.env.SMTP_HOST,
+        port: parseInt(process.env.SMTP_PORT || '587', 10),
+        secure: process.env.SMTP_SECURE === 'true',
+        auth: {
+            user: process.env.SMTP_USER!,
+            pass: process.env.SMTP_PASS!,
+        },
+        connectionTimeout: 5000,
+        greetingTimeout: 5000,
+        socketTimeout: 8000,
+    })
+    : null;
 
 export const sendVerificationEmail = async (toEmail: string, token: string) => {
     // Integration tests assert the persisted verification token directly. Do not
@@ -107,16 +131,56 @@ export const sendVerificationEmail = async (toEmail: string, token: string) => {
     </html>
     `;
 
+    // If neither Resend nor SMTP is configured, do not hang on unroutable ports.
+    if (!resend && !transporter) {
+        console.log(`[Email Dispatcher] No live email provider configured – skipped verification email for ${toEmail}`);
+        console.log(`[Email Dispatcher] Verification link for ${toEmail}: ${verificationUrl}`);
+        return;
+    }
+
+    const fromAddress = process.env.RESEND_FROM || process.env.SMTP_FROM || 'Elora <onboarding@resend.dev>';
+
+    // Hard 6-second timeout so email dispatch can never hang the process
+    const sendWithTimeout = new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('Verification email dispatch timed out after 6 s')), 6000);
+
+        const dispatchPromise = (async () => {
+            if (resend) {
+                const { error } = await resend.emails.send({
+                    from: fromAddress,
+                    to: toEmail,
+                    subject: 'Verify your email - Elora',
+                    html: htmlContent,
+                });
+                if (error) {
+                    throw new Error(error.message);
+                }
+            } else if (transporter) {
+                await transporter.sendMail({
+                    from: fromAddress,
+                    to: toEmail,
+                    subject: 'Verify your email - Elora',
+                    html: htmlContent,
+                });
+            }
+        })();
+
+        dispatchPromise
+            .then(() => {
+                clearTimeout(timer);
+                resolve();
+            })
+            .catch((err) => {
+                clearTimeout(timer);
+                reject(err);
+            });
+    });
+
     try {
-        await transporter.sendMail({
-            from: process.env.SMTP_FROM || '"Elora" <noreply@elora.test>',
-            to: toEmail,
-            subject: 'Verify your email - Elora',
-            html: htmlContent,
-        });
+        await sendWithTimeout;
         console.log(`[Email Dispatcher] Live verification email sent to ${toEmail}`);
-    } catch (error) {
-        console.error(`[Email Dispatcher] Failed to send email to ${toEmail}:`, error);
+    } catch (error: any) {
+        console.error(`[Email Dispatcher] Failed to send email to ${toEmail}:`, error?.message || error);
         throw error;
     }
 };

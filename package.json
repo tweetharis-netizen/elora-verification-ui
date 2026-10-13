@@ -24,8 +24,9 @@
     "test:deletion-lifecycle": "tsx scripts/test-deletion-lifecycle-regression.mts",
     "test:audit-bugs": "tsx scripts/test-audit-bug-regressions.mts",
     "predeploy:copilot": "npm run lint && npm run build && npm run test:copilot",
-    "test": "npm run test:copilot && npm run test:auth-integration && npm run test:auth-api-route-guards && npm run test:auth-hydration && npm run test:assignment-leak && npm run test:deletion-lifecycle && npm run test:audit-bugs",
-    "test:auth-api-route-guards": "tsx scripts/test-auth-api-route-guards.mts"
+    "test": "npm run test:copilot && npm run test:auth-integration && npm run test:auth-api-route-guards && npm run test:auth-hydration && npm run test:assignment-leak && npm run test:deletion-lifecycle && npm run test:audit-bugs && npm run test:production-error-redaction",
+    "test:auth-api-route-guards": "tsx scripts/test-auth-api-route-guards.mts",
+    "test:production-error-redaction": "tsx scripts/test-production-error-redaction.mts"
   },
   "dependencies": {
     "@codesandbox/sandpack-react": "^2.20.0",

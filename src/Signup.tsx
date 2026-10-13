@@ -3,24 +3,29 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { useAuth, UserRole } from './auth/AuthContext';
-import { API_BASE } from './services/dataService';
+import { supabase } from './lib/supabase';
 
 // Signup no longer receives setIsAuthenticated – auth state is managed by AuthContext.
 // The selected role is passed to /verify via navigation state so VerifyPage can pre-fill it.
 export default function Signup() {
   const navigate = useNavigate();
-  const { currentUser, logout } = useAuth();
-  const [selectedRole, setSelectedRole] = useState<UserRole>('student');
+  const { currentUser, isAuthLoading } = useAuth();
+  const [selectedRole, setSelectedRole] = useState<UserRole>('teacher');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
+
+  // If user is already authenticated, redirect to their role dashboard
+  React.useEffect(() => {
+    if (!isAuthLoading && currentUser && currentUser.role && ['teacher', 'student', 'parent'].includes(currentUser.role)) {
+      navigate(`/${currentUser.role}/dashboard`, { replace: true });
+    }
+  }, [currentUser, isAuthLoading, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (loading) return;
     setError('');
     
     if (password.length < 8) {
@@ -28,45 +33,30 @@ export default function Signup() {
       return;
     }
 
-    setLoading(true);
     try {
-        const response = await fetch(`${API_BASE}/auth/signup`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                name: fullName.trim(),
-                email: email.trim().toLowerCase(),
-                password,
-                role: selectedRole,
-            }),
-            signal: AbortSignal.timeout(30000),
+        const { error: signUpError } = await supabase.auth.signUp({
+            email,
+            password,
+            options: {
+                data: {
+                    role: selectedRole,
+                    name: fullName
+                }
+            }
         });
 
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) {
-            throw new Error(payload.error || 'Signup failed. Please try again.');
+        if (signUpError) {
+            if (signUpError.message.toLowerCase().includes('already exists') || signUpError.message.toLowerCase().includes('already registered')) {
+                throw new Error("An account with this email already exists. Please log in.");
+            }
+            throw signUpError;
         }
 
-        // Clear a previous session only when one actually exists. A normal
-        // signup should not trigger logout or disturb the existing auth flow.
-        if (currentUser) {
-            try {
-                await logout({ redirect: false, skipRemote: true });
-            } catch (_) {}
-        }
-
-        navigate('/verify', {
-            state: { email: email.trim().toLowerCase(), role: selectedRole },
-        });
+        // Navigate to login page
+        navigate('/login', { state: { email, role: selectedRole } });
     } catch (err: any) {
         console.error('Signup failed', err);
-        if (err?.name === 'AbortError' || err?.name === 'TimeoutError') {
-            setError('Signup request timed out. Please check your connection and try again.');
-        } else {
-            setError(err.message || 'Signup failed. Please try again.');
-        }
-    } finally {
-        setLoading(false);
+        setError(err.message || 'Signup failed. Please try again.');
     }
   };
 
@@ -131,7 +121,6 @@ export default function Signup() {
                       value={r}
                       checked={selectedRole === r}
                       onChange={() => setSelectedRole(r)}
-                      disabled={loading}
                       className="peer sr-only"
                     />
                     <div className="rounded-xl border border-gray-200 px-3 py-2.5 text-center text-sm font-medium text-gray-600 transition-all hover:border-elora-200 peer-checked:border-elora-400 peer-checked:bg-elora-400 peer-checked:text-white">
@@ -149,8 +138,7 @@ export default function Signup() {
                 id="fullName"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                disabled={loading}
-                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent disabled:opacity-50"
+                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent"
                 placeholder="e.g. Alex Rivera"
                 required
               />
@@ -163,8 +151,7 @@ export default function Signup() {
                 id="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                disabled={loading}
-                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent disabled:opacity-50"
+                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent"
                 placeholder="you@example.com"
                 required
               />
@@ -178,8 +165,7 @@ export default function Signup() {
                   id="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  disabled={loading}
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 pr-11 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent disabled:opacity-50"
+                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 pr-11 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent"
                   placeholder="8+ characters to keep your space safe"
                   required
                   minLength={8}
@@ -187,8 +173,7 @@ export default function Signup() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  disabled={loading}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-elora-400 p-1.5 rounded-lg transition-colors disabled:opacity-50"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-elora-400 p-1.5 rounded-lg transition-colors"
                   aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -198,10 +183,9 @@ export default function Signup() {
 
             <button
               type="submit"
-              disabled={loading}
-              className="mt-2 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="mt-2 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300"
             >
-              {loading ? 'Creating your space…' : 'Begin my journey'}
+              Begin my journey
             </button>
           </form>
 

@@ -163,6 +163,22 @@ try {
   result = await request('POST', '/api/submissions/submission-a/grade', 'teacher-b', { score: 100 });
   assert.equal(result.status, 404, 'A different teacher cannot grade another teacher\'s submission');
 
+  result = await request('POST', '/api/submissions/submission-a/grade', 'teacher-a', { score: 101 });
+  assert.equal(result.status, 400, 'Explicit grading scores above 100 are rejected');
+
+  result = await request('POST', '/api/submissions/submission-a/grade', 'teacher-a', { score: '' });
+  assert.equal(result.status, 400, 'Blank explicit grading scores are rejected instead of becoming zero');
+
+  result = await request('POST', '/api/submissions/submission-a/grade', 'teacher-a', { score: 50, feedback: ['not', 'text'] });
+  assert.equal(result.status, 400, 'Non-text grading feedback is rejected');
+
+  result = await request('POST', '/api/submissions', 'student-b', {
+    id: 'submission-a',
+    assignment_id: 'assignment-a',
+    content: 'Attempted takeover',
+  });
+  assert.equal(result.status, 404, 'A student cannot overwrite another student\'s draft');
+
   result = await request('POST', '/api/submissions', 'student-a', {
     assignment_id: 'assignment-a',
     student_id: 'student-b',
@@ -183,7 +199,7 @@ try {
   const draftCount = sqlite.prepare('SELECT COUNT(*) AS count FROM submissions WHERE student_id = ?').get('student-a') as { count: number };
   assert.equal(draftCount.count, 2, 'Only the owner-authored draft was added');
 
-  console.log('✓ Submission API authentication, role and ownership boundaries passed (17 assertions).');
+  console.log('✓ Submission API authentication, role and ownership boundaries passed (21 assertions).');
 } finally {
   await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   sqlite.close();

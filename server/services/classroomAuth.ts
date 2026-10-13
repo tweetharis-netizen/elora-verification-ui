@@ -63,6 +63,33 @@ export async function isTeacherInClass(userId: string, classId: string): Promise
     }
 }
 
+export async function canUserAccessClass(userId: string, role: string, classId: string): Promise<boolean> {
+    if (!userId || !classId) return false;
+    if (role === 'teacher') return isTeacherInClass(userId, classId);
+
+    try {
+        if (role === 'student') {
+            return Boolean(await db.get(
+                `SELECT 1 FROM enrollments WHERE class_id = ? AND student_id = ? AND status = 'active'`,
+                classId,
+                userId
+            ));
+        }
+        if (role === 'parent') {
+            return Boolean(await db.get(`
+                SELECT 1
+                FROM parent_children pc
+                JOIN enrollments e ON e.student_id = pc.child_id
+                WHERE pc.parent_id = ? AND e.class_id = ? AND e.status = 'active'
+            `, userId, classId));
+        }
+    } catch (err) {
+        console.error(`[classroomAuth] Error checking ${role} access for user ${userId} in class ${classId}:`, err);
+    }
+
+    return false;
+}
+
 /**
  * Returns true if an assignment is an unassigned library template (no owner, no class).
  * Library templates should only be accessed via the library catalog and assign-to-class flow.

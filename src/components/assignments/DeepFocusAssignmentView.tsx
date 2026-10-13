@@ -52,6 +52,14 @@ export interface DeepFocusAssignmentViewProps {
   onReplayVariant?: () => void;
   description?: string;
   xp?: number;
+  /** Server-confirmed XP reward. Undefined means no verified server result exists yet. */
+  confirmedXp?: number | null;
+  /** Hide the numeric score while one or more responses need review. */
+  awaitingReview?: boolean;
+  /** True when standalone practice has no server-verified assessment score. */
+  unscoredPractice?: boolean;
+  /** Only explicit demo mode may reveal client-side correctness immediately. */
+  revealCorrectAnswer?: boolean;
   textValue?: string;
   onTextChange?: (value: string) => void;
   isSubmitting?: boolean;
@@ -90,6 +98,10 @@ export const DeepFocusAssignmentView: React.FC<DeepFocusAssignmentViewProps> = (
   // onReplayVariant intentionally not surfaced in completion screen
   description,
   xp,
+  confirmedXp,
+  awaitingReview = false,
+  unscoredPractice = false,
+  revealCorrectAnswer = false,
   textValue,
   onTextChange,
   isSubmitting: isParentSubmitting = false,
@@ -345,10 +357,15 @@ Student message: "${messageText}"]
 
   if (status === 'finished') {
     const totalQ = Math.max(1, maxScore || safeTotalQuestions);
+    const awaitingFinalScore = awaitingReview || unscoredPractice;
     const accuracyRatio = Math.max(0, Math.min(1, score / totalQ));
-    const scorePercent = Math.round(accuracyRatio * 100);
+    const scorePercent = awaitingFinalScore ? null : Math.round(accuracyRatio * 100);
     const maxXP = xp || 100;
-    const xpEarned = Math.min(maxXP, Math.max(0, Math.round(maxXP * accuracyRatio)));
+    const localXpEarned = Math.min(maxXP, Math.max(0, Math.round(maxXP * accuracyRatio)));
+    const xpEarned = awaitingFinalScore ? 0
+      : confirmedXp !== undefined
+        ? Math.max(0, Number(confirmedXp ?? 0))
+        : (revealCorrectAnswer ? localXpEarned : 0);
     const safeResults = Array.isArray(results) ? results : [];
 
     const derivedWrongItems = safeResults
@@ -380,19 +397,25 @@ Student message: "${messageText}"]
           <div className="flex items-center gap-3">
             <CheckCircle className="w-6 h-6 text-[var(--elora-accent,#68507B)] shrink-0" aria-hidden="true" />
             <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-              Assignment completed
+              {unscoredPractice ? 'Practice complete' : awaitingReview ? 'Assessment submitted' : 'Assignment completed'}
             </h1>
           </div>
 
           <p className="text-sm text-zinc-500 dark:text-zinc-400 -mt-4">
-            Your work has been submitted.
+            {unscoredPractice
+              ? 'This practice activity does not have a server-verified assessment result. No score or XP reward was issued.'
+              : awaitingReview
+                ? 'Your work was saved. Some responses need review, so Elora has not issued a final score or XP reward.'
+                : 'Your work has been submitted and scored.'}
           </p>
 
           {/* Score card */}
           <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col gap-1" data-testid="completion-score">
-            <span className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">Score</span>
-            <span className="text-4xl font-extrabold text-zinc-900 dark:text-zinc-100">{scorePercent}%</span>
-            {xpEarned > 0 && (
+            <span className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">{awaitingFinalScore ? 'Status' : 'Score'}</span>
+            <span className="text-2xl sm:text-4xl font-extrabold text-zinc-900 dark:text-zinc-100">
+              {unscoredPractice ? 'Not scored' : awaitingReview ? 'Awaiting review' : `${scorePercent}%`}
+            </span>
+            {!awaitingFinalScore && xpEarned > 0 && (
               <span className="text-xs text-[var(--elora-accent,#68507B)] font-semibold mt-1">+{xpEarned} XP earned</span>
             )}
           </div>
@@ -701,12 +724,12 @@ Student message: "${messageText}"]
                 totalSteps={safeTotalQuestions}
                 progressPercentage={progressPercent}
                 role="student"
-                status={status === 'checked' ? 'checked' : status === 'answering' || currentQuestion?.selectedIndex !== null ? 'answering' : 'idle'}
-                correctIndex={currentQuestion?.correctIndex || 0}
-                correctOptionIndex={currentQuestion?.correctOptionIndex}
-                correctAnswer={currentQuestion?.correctAnswer}
-                explanation={currentQuestion?.explanation}
-                reasoning={currentQuestion?.reasoning}
+                status={!revealCorrectAnswer && status === 'checked' ? 'answering' : status === 'checked' ? 'checked' : status === 'answering' || currentQuestion?.selectedIndex !== null ? 'answering' : 'idle'}
+                correctIndex={revealCorrectAnswer ? (currentQuestion?.correctIndex ?? -1) : -1}
+                correctOptionIndex={revealCorrectAnswer ? currentQuestion?.correctOptionIndex : undefined}
+                correctAnswer={revealCorrectAnswer ? currentQuestion?.correctAnswer : undefined}
+                explanation={revealCorrectAnswer ? currentQuestion?.explanation : undefined}
+                reasoning={revealCorrectAnswer ? currentQuestion?.reasoning : undefined}
                 disabled={status === 'checked'}
                 isAuthoring={false}
                 hint={currentQuestion?.hint || currentQuestion?.explanation}
@@ -777,7 +800,13 @@ Student message: "${messageText}"]
               )}
 
               {/* Explanation box on checked state */}
-              {status === 'checked' && (currentQuestion?.explanation || currentQuestion?.hint) && (
+              {status === 'checked' && !revealCorrectAnswer && (
+                <div className="mt-6 mx-8 mb-8 p-5 bg-slate-50 border border-slate-200 rounded-2xl">
+                  <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">Response recorded</h3>
+                  <p className="text-sm text-slate-700 leading-relaxed">Elora will check your answer against the server's assessment data when you submit.</p>
+                </div>
+              )}
+              {status === 'checked' && revealCorrectAnswer && (currentQuestion?.explanation || currentQuestion?.hint) && (
                 <div className="mt-6 mx-8 mb-8 p-5 bg-slate-50 border border-slate-200 rounded-2xl animate-in fade-in slide-in-from-top-1 duration-200 shadow-sm">
                   <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">
                     {currentQuestion?.selectedIndex === currentQuestion?.correctIndex ? 'Correct!' : 'Explanation'}

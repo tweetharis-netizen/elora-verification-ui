@@ -261,7 +261,7 @@ export const getChildSummary = async (req: AuthRequest, res: Response) => {
 
   // Weak Topics
   const childSessions = await sqliteDb.prepare(`
-      SELECT results FROM game_sessions WHERE student_id = ? ORDER BY played_at DESC LIMIT 20
+      SELECT results FROM game_sessions WHERE student_id = ? AND score_verified = TRUE ORDER BY played_at DESC LIMIT 20
   `).all(childId) as any[];
 
   const topicStats: Record<string, { correct: number, total: number }> = {};
@@ -292,7 +292,7 @@ export const getChildSummary = async (req: AuthRequest, res: Response) => {
       SELECT c.id, c.name, AVG(gs.score) as score
       FROM game_sessions gs
       JOIN classes c ON c.id = gs.class_id
-      WHERE gs.student_id = ?
+      WHERE gs.student_id = ? AND gs.score_verified = TRUE
       GROUP BY c.id, c.name
   `).all(childId) as any[];
 

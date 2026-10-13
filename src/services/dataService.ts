@@ -1102,6 +1102,8 @@ export interface TeacherAssignmentAttachmentPayload {
 export interface CreateTeacherAssignmentPayload {
     classId: string;
     gamePackId?: string;
+    // Persist generated questions with the assignment so students can load the actual pack.
+    questions?: GameQuestion[];
     title: string;
     dueDate: string;
     description?: string;

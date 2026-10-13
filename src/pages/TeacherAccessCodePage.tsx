@@ -63,9 +63,16 @@ export default function TeacherAccessCodePage() {
 
     useEffect(() => {
         if (!wrongCode) return;
-        const timeout = window.setTimeout(() => navigate('/', { replace: true }), 10000);
+        const timeout = window.setTimeout(() => navigate('/login', {
+            replace: true,
+            state: {
+                role: 'teacher',
+                email: userEmail,
+                error: 'Wrong access code. Teacher access has not been activated.',
+            },
+        }), 2500);
         return () => window.clearTimeout(timeout);
-    }, [wrongCode, navigate]);
+    }, [wrongCode, navigate, userEmail]);
 
     // Focus first input box when challenge is confirmed valid
     useEffect(() => {
@@ -169,7 +176,7 @@ export default function TeacherAccessCodePage() {
             const message = err.message || 'Verification failed. Please try again.';
             if (/invalid access code/i.test(message)) {
                 setWrongCode(true);
-                setError("Wrong access code. You'll be redirected to the homepage in 10 seconds.");
+                setError('Wrong access code. Returning you to sign in.');
             } else {
                 setError(message);
                 setDigits(['', '', '', '', '']);

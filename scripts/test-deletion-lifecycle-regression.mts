@@ -239,9 +239,12 @@ async function runRegressionSuite() {
   const server = app.listen(0);
   const address = server.address() as any;
   const baseUrl = `http://127.0.0.1:${address.port}`;
-  const teacherId = 'test-teacher-regression';
+  // The auth middleware deliberately accepts only its fixed demo identities
+  // as unsigned headers in test/development. Seed that identity in this isolated DB
+  // so foreign-key constraints still exercise real assignment persistence.
+  const teacherId = 'teacher_1';
   await db.run(
-    `INSERT INTO users (id, name, email, role) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,
+    `INSERT INTO users (id, name, email, role, is_verified) VALUES (?, ?, ?, ?, 1) ON CONFLICT (id) DO NOTHING`,
     teacherId, 'Test Teacher Regression', 'teacher_regression@test.com', 'teacher'
   );
   const headers = getAuthHeaders(teacherId);

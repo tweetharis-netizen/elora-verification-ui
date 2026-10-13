@@ -55,14 +55,8 @@ export default function Signup() {
             } catch (_) {}
         }
 
-        navigate('/login', {
-            state: {
-                email: email.trim().toLowerCase(),
-                role: selectedRole,
-                message: selectedRole === 'teacher'
-                    ? 'Teacher account registered! Check your email for the verification link to proceed to your access code activation.'
-                    : 'Your account has been created. Check your email for the verification link before signing in.',
-            },
+        navigate('/verify', {
+            state: { email: email.trim().toLowerCase(), role: selectedRole },
         });
     } catch (err: any) {
         console.error('Signup failed', err);

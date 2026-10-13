@@ -21,6 +21,7 @@ export default function TeacherAccessCodePage() {
     const [successMsg, setSuccessMsg] = useState('');
     const [userEmail, setUserEmail] = useState('');
     const [challengeValid, setChallengeValid] = useState<boolean | null>(null);
+    const [wrongCode, setWrongCode] = useState(false);
 
     const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
@@ -60,6 +61,12 @@ export default function TeacherAccessCodePage() {
         };
     }, [challenge]);
 
+    useEffect(() => {
+        if (!wrongCode) return;
+        const timeout = window.setTimeout(() => navigate('/', { replace: true }), 10000);
+        return () => window.clearTimeout(timeout);
+    }, [wrongCode, navigate]);
+
     // Focus first input box when challenge is confirmed valid
     useEffect(() => {
         if (challengeValid && !success) {
@@ -68,7 +75,7 @@ export default function TeacherAccessCodePage() {
     }, [challengeValid, success]);
 
     const handleDigitChange = (index: number, rawVal: string) => {
-        if (loading || success) return;
+        if (loading || success || wrongCode) return;
         setError('');
 
         const cleaned = rawVal.replace(/[^a-zA-Z0-9]/g, '').slice(-1).toUpperCase();
@@ -82,7 +89,7 @@ export default function TeacherAccessCodePage() {
     };
 
     const handleKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (loading || success) return;
+        if (loading || success || wrongCode) return;
 
         if (e.key === 'Backspace') {
             if (digits[index]) {
@@ -103,7 +110,7 @@ export default function TeacherAccessCodePage() {
     };
 
     const handlePaste = (e: React.ClipboardEvent) => {
-        if (loading || success) return;
+        if (loading || success || wrongCode) return;
         e.preventDefault();
         setError('');
 
@@ -130,7 +137,7 @@ export default function TeacherAccessCodePage() {
 
     const handleSubmit = async (e?: React.FormEvent) => {
         if (e) e.preventDefault();
-        if (loading || success || !isCodeComplete) return;
+        if (loading || success || wrongCode || !isCodeComplete) return;
 
         if (!challenge) {
             setError('Activation challenge missing. Please re-open the verification link from your email.');
@@ -159,10 +166,15 @@ export default function TeacherAccessCodePage() {
             setSuccess(true);
             setSuccessMsg(data.message || 'Teacher account activated successfully!');
         } catch (err: any) {
-            setError(err.message || 'Verification failed. Please try again.');
-            // Clear code on failure to allow immediate retry
-            setDigits(['', '', '', '', '']);
-            inputRefs.current[0]?.focus();
+            const message = err.message || 'Verification failed. Please try again.';
+            if (/invalid access code/i.test(message)) {
+                setWrongCode(true);
+                setError("Wrong access code. You'll be redirected to the homepage in 10 seconds.");
+            } else {
+                setError(message);
+                setDigits(['', '', '', '', '']);
+                inputRefs.current[0]?.focus();
+            }
         } finally {
             setLoading(false);
         }
@@ -260,7 +272,7 @@ export default function TeacherAccessCodePage() {
                                         onChange={(e) => handleDigitChange(idx, e.target.value)}
                                         onKeyDown={(e) => handleKeyDown(idx, e)}
                                         onFocus={(e) => e.target.select()}
-                                        disabled={loading || challengeValid === false}
+                                        disabled={loading || challengeValid === false || wrongCode}
                                         aria-label={`Access code character ${idx + 1} of 5`}
                                         className="w-12 h-14 sm:w-14 sm:h-16 rounded-xl border border-gray-200 bg-gray-50 text-center font-mono text-2xl font-bold text-elora-400 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-300 focus:border-transparent disabled:opacity-40 disabled:cursor-not-allowed uppercase"
                                     />
@@ -275,7 +287,7 @@ export default function TeacherAccessCodePage() {
                         {/* Submit Button */}
                         <button
                             type="submit"
-                            disabled={loading || !isCodeComplete || challengeValid === false}
+                            disabled={loading || wrongCode || !isCodeComplete || challengeValid === false}
                             className="w-full flex items-center justify-center gap-2 rounded-xl bg-elora-400 px-4 py-3.5 text-white font-medium shadow-md transition-all hover:bg-elora-300 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-200"
                         >
                             {loading ? (

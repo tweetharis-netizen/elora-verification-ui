@@ -184,3 +184,46 @@ export const sendVerificationEmail = async (toEmail: string, token: string) => {
         throw error;
     }
 };
+
+
+export const sendSignupVerificationOtp = async (toEmail: string, otp: string): Promise<void> => {
+    if (process.env.NODE_ENV === 'test') {
+        console.log(`[Test Mailer] Signup verification code stubbed for ${toEmail}`);
+        return;
+    }
+    const htmlContent = `
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Your Elora verification code</title></head>
+<body style="margin:0;padding:32px 12px;background:#09090b;color:#e4e4e7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif">
+  <div style="max-width:520px;margin:0 auto;padding:36px 28px;background:#18181b;border:1px solid #27272a;border-radius:18px;text-align:center">
+    <div style="font-size:28px;color:#fff;font-weight:600;margin-bottom:20px">Elora.</div>
+    <h1 style="font-size:24px;color:#fff;font-weight:600;margin:0 0 12px">Verify your email</h1>
+    <p style="font-size:15px;line-height:1.7;color:#a1a1aa;margin:0 0 24px">Enter this 6-digit code on the Elora signup page to confirm your email address. The code expires in 10 minutes.</p>
+    <div style="display:inline-block;padding:16px 24px;background:#272033;border:1px solid #47385c;border-radius:12px;color:#fff;letter-spacing:0.32em;font-family:monospace;font-size:32px;font-weight:700">${otp}</div>
+    <p style="font-size:13px;line-height:1.6;color:#71717a;margin:26px 0 0">If you didn't create an Elora account, you can ignore this email.</p>
+  </div>
+</body></html>`;
+
+    if (!resend && !transporter) {
+        if (process.env.NODE_ENV === 'production') throw new Error('No email provider is configured for signup verification');
+        console.log(`[Dev Mailer] Signup verification code for ${toEmail}: ${otp}`);
+        return;
+    }
+    const fromAddress = process.env.RESEND_FROM || process.env.SMTP_FROM || 'Elora <onboarding@resend.dev>';
+    const dispatch = async () => {
+        if (resend) {
+            const { error } = await resend.emails.send({ from: fromAddress, to: toEmail, subject: 'Your Elora verification code', html: htmlContent });
+            if (error) throw new Error(error.message);
+        } else if (transporter) {
+            await transporter.sendMail({ from: fromAddress, to: toEmail, subject: 'Your Elora verification code', html: htmlContent });
+        }
+    };
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+        await Promise.race([
+            dispatch(),
+            new Promise<never>((_, reject) => { timeout = setTimeout(() => reject(new Error('Signup verification email timed out after 6 seconds')), 6000); }),
+        ]);
+    } finally {
+        if (timeout) clearTimeout(timeout);
+    }
+};

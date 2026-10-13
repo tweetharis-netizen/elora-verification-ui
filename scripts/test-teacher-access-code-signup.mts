@@ -47,6 +47,9 @@ sqlite.exec(`
     password_hash TEXT,
     is_verified INTEGER DEFAULT 0,
     verification_token TEXT,
+    email_verification_otp TEXT,
+    email_verification_expires_at TIMESTAMP,
+    email_verification_attempts INTEGER NOT NULL DEFAULT 0,
     teacher_access_code_required BOOLEAN NOT NULL DEFAULT false,
     total_xp INTEGER DEFAULT 0,
     current_rank TEXT DEFAULT 'Novice',
@@ -214,6 +217,15 @@ try {
     assert.equal(studentRes.status, 201, 'Student signup succeeds with 201');
     assert.ok(studentRes.body.token, 'Student receives initial token on signup');
     assert.equal(studentRes.body.role, 'student');
+    const studentRowForOtp = sqlite.prepare('SELECT * FROM users WHERE email = ?').get('student1@test.com') as any;
+    assert.match(String(studentRowForOtp.email_verification_otp), /^\d{6}$/);
+    const wrongStudentOtp = await jsonPost('/api/auth/verify-email-otp', { email: 'student1@test.com', otp: '000000' });
+    assert.equal(wrongStudentOtp.status, 400, 'Incorrect email OTP is rejected');
+    assert.equal((sqlite.prepare('SELECT email_verification_attempts FROM users WHERE id = ?').get(studentRowForOtp.id) as any).email_verification_attempts, 1);
+    const verifiedStudentOtp = await jsonPost('/api/auth/verify-email-otp', { email: 'student1@test.com', otp: String(studentRowForOtp.email_verification_otp) });
+    assert.equal(verifiedStudentOtp.status, 200);
+    assert.equal(verifiedStudentOtp.body.next, 'login');
+    assert.equal((sqlite.prepare('SELECT is_verified FROM users WHERE id = ?').get(studentRowForOtp.id) as any).is_verified, 1);
 
     const parentRes = await jsonPost('/api/auth/signup', {
         name: 'Parent One',
@@ -224,6 +236,10 @@ try {
     assert.equal(parentRes.status, 201, 'Parent signup succeeds with 201');
     assert.ok(parentRes.body.token, 'Parent receives initial token on signup');
     assert.equal(parentRes.body.role, 'parent');
+    const parentRowForOtp = sqlite.prepare('SELECT * FROM users WHERE email = ?').get('parent1@test.com') as any;
+    const verifiedParentOtp = await jsonPost('/api/auth/verify-email-otp', { email: 'parent1@test.com', otp: String(parentRowForOtp.email_verification_otp) });
+    assert.equal(verifiedParentOtp.status, 200);
+    assert.equal(verifiedParentOtp.body.next, 'login');
     pass('Student and parent signup flows remain functional and issue tokens');
 
     // ── Test 4: Teacher Signup Creates Pending Record, No Usable Token ─────────
@@ -244,7 +260,9 @@ try {
     assert.ok(teacherRow, 'Teacher user inserted in users table');
     assert.equal(teacherRow.is_verified, 0, 'Teacher initially unverified');
     assert.equal(teacherRow.teacher_access_code_required, 1, 'New self-service teacher marked as requiring ELORA activation');
-    assert.ok(teacherRow.verification_token, 'Verification token generated');
+    assert.ok(teacherRow.verification_token, 'Legacy email-link token retained for backward compatibility');
+    assert.match(String(teacherRow.email_verification_otp), /^\d{6}$/, 'Six-digit signup email OTP generated');
+    assert.ok(new Date(teacherRow.email_verification_expires_at).getTime() > Date.now(), 'Email OTP has an expiry');
 
     const onboardingRow = sqlite.prepare('SELECT * FROM teacher_onboardings WHERE user_id = ?').get(teacherRow.id) as any;
     assert.ok(onboardingRow, 'Record created in teacher_onboardings');
@@ -282,17 +300,18 @@ try {
     assert.ok(unverifiedLogin.body.error.includes('verify your email'), 'Blocked with email verification error');
     pass('Unverified teacher login blocked');
 
-    // ── Test 6: Email Verification Redirects Teacher to Access Code Screen ─────
-    step('Test 6: Email Verification Redirects Teacher to Access Code Challenge');
-    const verifyRes = await httpGet(`/api/auth/verify?token=${teacherRow.verification_token}`, 'manual');
-    assert.equal(verifyRes.status, 302, 'Verification returns redirect');
-    const location = verifyRes.headers.get('location') || '';
-    assert.ok(location.startsWith('/teacher/access-code?challenge='), `Redirects to /teacher/access-code: got ${location}`);
-
-    // Extract challenge query parameter
-    const challengeUrl = new URL(`http://localhost${location}`);
-    let challenge = challengeUrl.searchParams.get('challenge');
-    assert.ok(challenge, 'Redirect URL contains challenge parameter');
+    // ── Test 6: Email OTP precedes the teacher access-code step ───────────────
+    step('Test 6: Email OTP Verification Issues Teacher Access-Code Challenge');
+    const wrongTeacherOtp = await jsonPost('/api/auth/verify-email-otp', { email: 'rachel.lim@school.edu.sg', otp: '000000' });
+    assert.equal(wrongTeacherOtp.status, 400, 'Wrong email OTP is rejected');
+    const teacherOtp = String(teacherRow.email_verification_otp);
+    const verifyRes = await jsonPost('/api/auth/verify-email-otp', { email: 'rachel.lim@school.edu.sg', otp: teacherOtp });
+    assert.equal(verifyRes.status, 200, 'Correct email OTP is accepted');
+    assert.equal(verifyRes.body.next, 'teacher_access_code', 'Teacher receives second verification step');
+    assert.equal(verifyRes.body.role, 'teacher');
+    let challenge = verifyRes.body.challenge as string;
+    assert.ok(challenge, 'Challenge returned only after email OTP verification');
+    const location = `/teacher/access-code?challenge=${encodeURIComponent(challenge)}`;
 
     // Cryptographic inspection of challenge token
     const decodedChallenge = jwt.verify(challenge!, JWT_SECRET) as any;
@@ -303,7 +322,8 @@ try {
     // Verify DB updated: user is_verified=1, verification_token cleared
     const verifiedUser = sqlite.prepare('SELECT * FROM users WHERE id = ?').get(teacherRow.id) as any;
     assert.equal(verifiedUser.is_verified, 1, 'Teacher user marked is_verified=1 in database');
-    assert.equal(verifiedUser.verification_token, null, 'Verification token cleared after use');
+    assert.equal(verifiedUser.verification_token, null, 'Legacy verification token cleared after OTP use');
+    assert.equal(verifiedUser.email_verification_otp, null, 'Email OTP consumed and cleared');
     pass('Email verification sets is_verified=1 and redirects teacher to access code challenge');
 
     // ── Test 7: Challenge Info Endpoint Survives Tab Reopen ────────────────────
@@ -446,15 +466,18 @@ try {
 
     // ── Test 15: Student and Parent Email Verification Flow Unaffected ─────────
     step('Test 15: Student and Parent Verification Redirects to /login?verified=true');
-    const studentUser = sqlite.prepare('SELECT * FROM users WHERE email = ?').get('student1@test.com') as any;
-    const studentVerifyRes = await httpGet(`/api/auth/verify?token=${studentUser.verification_token}`, 'manual');
-    assert.equal(studentVerifyRes.status, 302, 'Student verification returns redirect');
-    const studentRedirect = studentVerifyRes.headers.get('location') || '';
-    assert.equal(studentRedirect, '/login?verified=true', 'Student redirected to /login?verified=true (not access-code)');
-
-    const verifiedStudentUser = sqlite.prepare('SELECT is_verified FROM users WHERE id = ?').get(studentUser.id) as any;
-    assert.equal(verifiedStudentUser.is_verified, 1, 'Student user is verified');
-    pass('Student and parent verification correctly redirects to /login?verified=true');
+    const legacyStudentId = 'legacy-link-student-id';
+    sqlite.prepare(`INSERT INTO users (id, name, email, role, password_hash, is_verified, verification_token)
+        VALUES (?, ?, ?, ?, ?, 0, ?)`).run(
+        legacyStudentId, 'Legacy Student', 'legacy-link@test.com', 'student', await bcrypt.hash('Password123!', 10), 'legacy-verification-token'
+    );
+    const legacyVerifyRes = await httpGet('/api/auth/verify?token=legacy-verification-token', 'manual');
+    assert.equal(legacyVerifyRes.status, 302, 'Legacy email verification link still works');
+    assert.equal(legacyVerifyRes.headers.get('location'), '/login?verified=true');
+    const legacyVerified = sqlite.prepare('SELECT is_verified, email_verification_otp FROM users WHERE id = ?').get(legacyStudentId) as any;
+    assert.equal(legacyVerified.is_verified, 1);
+    assert.equal(legacyVerified.email_verification_otp, null);
+    pass('Legacy verification links remain compatible');
 
     // ── Test 16: UI Component Code Verification ────────────────────────────────
     step('Test 16: TeacherAccessCodePage Component Code & Route Registration');
@@ -465,6 +488,8 @@ try {
     assert.ok(accessCodePageCode.includes('aria-label='), 'Includes accessible aria-label attributes');
     assert.ok(accessCodePageCode.includes('/auth/teacher/access-code'), 'Submits to server-side access code endpoint');
     assert.ok(accessCodePageCode.includes('challenge'), 'Includes signed challenge token in submission');
+    assert.ok(accessCodePageCode.includes('10000'), 'Wrong access code redirects to homepage after ten seconds');
+    assert.ok(accessCodePageCode.includes('Wrong access code.'), 'Wrong access code displays a clear message');
 
     const appCode = fs.readFileSync(path.resolve(process.cwd(), 'src/App.tsx'), 'utf8');
     assert.ok(appCode.includes('/teacher/access-code'), '/teacher/access-code route registered in App.tsx');

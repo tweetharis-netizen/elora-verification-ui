@@ -13,6 +13,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import helmet from 'helmet';
 import { globalRateLimiter, aiRateLimiter, waitlistRateLimiter, sanitizeInputs, generateRequestId } from './middleware/security.js';
+import { apiErrorHandler } from './middleware/apiErrorHandler.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -346,25 +347,7 @@ app.all('/api/*', (req, res) => {
 });
 
 // ── API Global Error Handler ──────────────────────────────────────────────────
-app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
-    console.error('API Error:', err);
-    const requestId = (req as any).requestId;
-    const userId = (req as any).user?.id || 'anonymous';
-    
-    console.error('[API-ERROR]', JSON.stringify({
-        requestId,
-        userId,
-        path: req.path,
-        method: req.method,
-        error: err.message || String(err),
-        timestamp: new Date().toISOString()
-    }));
-
-    res.status(500).json({ 
-        error: 'Internal Server Error',
-        details: err.message || String(err)
-    });
-});
+app.use(apiErrorHandler);
 
 // ── Static File Serving ──────────────────────────────────────────────────────
 const distPath = path.resolve(__dirname, '../dist');

@@ -165,7 +165,7 @@ export default function DashboardPage() {
                     <a href="#"><Settings size={18} /> Settings</a>
                     {/* Logout button in sidebar footer */}
                     <button
-                        onClick={logout}
+                        onClick={() => void logout()}
                         style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: '8px', background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontSize: 'inherit', padding: '8px 0', opacity: 0.7 }}
                     >
                         <LogOut size={18} /> Sign out

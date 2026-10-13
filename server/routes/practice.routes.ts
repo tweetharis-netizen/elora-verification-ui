@@ -187,8 +187,10 @@ router.post('/submit', requireAuth, requireRole('student'), async (req: any, res
             attemptId: string;
         };
 
-        if (typeof attemptId !== 'string' || !attemptId.trim() || (!Array.isArray(answers) && !answers)) {
-            return res.status(400).json({ error: 'attemptId and answers are required' });
+        const answersAreArray = Array.isArray(answers);
+        const answersAreMap = answers !== null && typeof answers === 'object' && !answersAreArray;
+        if (typeof attemptId !== 'string' || !attemptId.trim() || (!answersAreArray && !answersAreMap)) {
+            return res.status(400).json({ error: 'attemptId and a valid answers array or map are required' });
         }
 
         const result = await executeTransaction(async () => {
@@ -200,14 +202,20 @@ router.post('/submit', requireAuth, requireRole('student'), async (req: any, res
             if (!attempt) {
                 return { status: 404, body: { error: 'Practice attempt not found' } };
             }
-            if (attempt.status === 'submitted') {
+            if (attempt.status === 'submitted' || attempt.status === 'needs_review') {
+                const awaitingReview = attempt.percentage === null || attempt.percentage === undefined;
                 return {
                     status: 200,
                     body: {
                         submissionId: attempt.submission_id,
                         score: attempt.score,
+                        correctCount: Number(attempt.objective_correct ?? attempt.score ?? 0),
+                        objectiveTotal: Number(attempt.objective_total ?? attempt.total_questions ?? 0),
                         totalQuestions: attempt.total_questions,
-                        percentage: attempt.percentage,
+                        percentage: awaitingReview ? null : attempt.percentage,
+                        earnedXP: Number(attempt.earned_xp || 0),
+                        awaitingReview,
+                        status: awaitingReview ? 'awaiting_review' : 'submitted',
                         topic: attempt.topic,
                         idempotent: true,
                     },
@@ -225,7 +233,16 @@ router.post('/submit', requireAuth, requireRole('student'), async (req: any, res
             }
 
             const answerFor = (question: PracticeQuestion, index: number): unknown =>
-                Array.isArray(answers) ? answers[index] : answers[question.id];
+                Array.isArray(answers) ? answers[index] : (answers as Record<string, number | null>)[question.id];
+            if (Array.isArray(answers) && answers.length > canonicalQuestions.length) {
+                return { status: 400, body: { error: 'Too many answers submitted' } };
+            }
+            if (!Array.isArray(answers)) {
+                const knownIds = new Set(canonicalQuestions.map(question => question.id));
+                if (Object.keys(answers as Record<string, number | null>).some(questionId => !knownIds.has(questionId))) {
+                    return { status: 400, body: { error: 'Unknown question ID submitted' } };
+                }
+            }
             for (let i = 0; i < canonicalQuestions.length; i++) {
                 const value = answerFor(canonicalQuestions[i], i);
                 if (value !== null && value !== undefined &&
@@ -239,6 +256,39 @@ router.post('/submit', requireAuth, requireRole('student'), async (req: any, res
             const totalQuestions = canonicalQuestions.length;
             const percentage = Math.round((correct / totalQuestions) * 100);
             const submissionId = crypto.randomUUID();
+            const earnedXP = correct > 0 ? correct * 10 : 0;
+
+            const updateResult = await db.run(
+                `UPDATE practice_attempts
+                 SET status = 'submitted', answers = ?, score = ?, total_questions = ?, percentage = ?,
+                     submission_id = ?, objective_correct = ?, objective_total = ?, earned_xp = ?,
+                     submitted_at = CURRENT_TIMESTAMP
+                 WHERE id = ? AND student_id = ? AND status = 'open'`,
+                JSON.stringify(answers), correct, totalQuestions, percentage, submissionId,
+                correct, totalQuestions, earnedXP, attemptId.trim(), studentId,
+            );
+            const savedAttempt = await db.get(
+                `SELECT * FROM practice_attempts WHERE id = ? AND student_id = ?`,
+                attemptId.trim(), studentId,
+            ) as any;
+            if (!savedAttempt || savedAttempt.submission_id !== submissionId) {
+                return {
+                    status: 200,
+                    body: {
+                        submissionId: savedAttempt?.submission_id,
+                        score: savedAttempt?.score,
+                        correctCount: Number(savedAttempt?.objective_correct ?? savedAttempt?.score ?? 0),
+                        objectiveTotal: Number(savedAttempt?.objective_total ?? savedAttempt?.total_questions ?? 0),
+                        totalQuestions: savedAttempt?.total_questions,
+                        percentage: savedAttempt?.percentage ?? null,
+                        earnedXP: Number(savedAttempt?.earned_xp || 0),
+                        awaitingReview: savedAttempt?.percentage === null || savedAttempt?.percentage === undefined,
+                        status: savedAttempt?.percentage === null || savedAttempt?.percentage === undefined ? 'awaiting_review' : 'submitted',
+                        topic: savedAttempt?.topic || attempt.topic,
+                        idempotent: true,
+                    },
+                };
+            }
 
             await db.run(
                 `INSERT INTO assessment_submissions
@@ -247,20 +297,15 @@ router.post('/submit', requireAuth, requireRole('student'), async (req: any, res
                 submissionId, studentId, attempt.class_id, attempt.topic, correct, totalQuestions,
             );
             await db.run(
-                `UPDATE practice_attempts
-                 SET status = 'submitted', score = ?, total_questions = ?, percentage = ?,
-                     submission_id = ?, submitted_at = CURRENT_TIMESTAMP
-                 WHERE id = ? AND student_id = ? AND status = 'open'`,
-                correct, totalQuestions, percentage, submissionId, attemptId.trim(), studentId,
-            );
-            await db.run(
                 `UPDATE users SET total_xp = COALESCE(total_xp, 0) + ?
                  WHERE id = ?`,
-                correct > 0 ? correct * 10 : 0,
+                earnedXP,
                 studentId,
             );
             for (const [index, question] of canonicalQuestions.entries()) {
                 const answer = answerFor(question, index);
+                // An omitted response is not evidence that the learner holds a misconception.
+                if (answer === null || answer === undefined) continue;
                 await recordLearnerEvidence({
                     studentId,
                     assignmentId: `practice:${attemptId.trim()}`,
@@ -276,7 +321,18 @@ router.post('/submit', requireAuth, requireRole('student'), async (req: any, res
             }
             return {
                 status: 200,
-                body: { submissionId, score: correct, totalQuestions, percentage, topic: attempt.topic },
+                body: {
+                    submissionId,
+                    score: correct,
+                    correctCount: correct,
+                    objectiveTotal: totalQuestions,
+                    totalQuestions,
+                    percentage,
+                    earnedXP,
+                    awaitingReview: false,
+                    status: 'submitted',
+                    topic: attempt.topic,
+                },
             };
         });
         return res.status(result.status).json(result.body);

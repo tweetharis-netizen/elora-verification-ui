@@ -488,6 +488,16 @@ CREATE TABLE IF NOT EXISTS practice_attempts (
 CREATE INDEX IF NOT EXISTS idx_practice_attempts_student
   ON practice_attempts(student_id, created_at DESC);
 `,
+    '010_verified_game_sessions': `
+ALTER TABLE game_sessions
+  ADD COLUMN score_verified BOOLEAN NOT NULL DEFAULT false;
+`,
+    '011_practice_attempt_metadata': `
+ALTER TABLE practice_attempts ADD COLUMN IF NOT EXISTS answers TEXT;
+ALTER TABLE practice_attempts ADD COLUMN IF NOT EXISTS objective_correct INTEGER;
+ALTER TABLE practice_attempts ADD COLUMN IF NOT EXISTS objective_total INTEGER;
+ALTER TABLE practice_attempts ADD COLUMN IF NOT EXISTS earned_xp INTEGER NOT NULL DEFAULT 0;
+`
 };
 
 /**

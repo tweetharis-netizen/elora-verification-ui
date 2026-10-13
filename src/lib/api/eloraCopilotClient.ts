@@ -72,6 +72,53 @@ export async function callEloraCopilot(params: {
   temperature?: number;
   signal?: AbortSignal;
 }): Promise<string> {
+  // Public demos use a deliberately isolated endpoint: no synthetic identity
+  // headers, saved conversation, classroom context, or client-supplied system prompt.
+  if (params.context?.isDemo === true) {
+    const latestUserMessage = [...params.messages].reverse().find((message) => message.role === 'user')?.content ?? '';
+    const message = stripSystemContext(latestUserMessage).trim();
+    if (!message) return 'Enter a question to try the demo.';
+
+    try {
+      const response = await fetch(`${API_BASE}/demo/ask`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          role: params.role,
+          useCase: params.useCase,
+          message,
+        }),
+        signal: params.signal,
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const errorMessage = typeof data?.error === 'string'
+          ? data.error
+          : 'The demo assistant is temporarily unavailable. Please try again in a moment.';
+        params.onChunk?.(errorMessage);
+        params.onComplete?.(errorMessage);
+        return errorMessage;
+      }
+
+      const content = typeof data?.content === 'string' ? data.content.trim() : '';
+      if (!content) {
+        const errorMessage = 'Elora returned an empty demo response. Please try again.';
+        params.onChunk?.(errorMessage);
+        params.onComplete?.(errorMessage);
+        return errorMessage;
+      }
+      params.onChunk?.(content);
+      params.onComplete?.(content);
+      return content;
+    } catch (error: any) {
+      if (error?.name === 'AbortError' || params.signal?.aborted) return '';
+      const errorMessage = 'The demo assistant is temporarily unavailable. Please try again in a moment.';
+      params.onChunk?.(errorMessage);
+      params.onComplete?.(errorMessage);
+      return errorMessage;
+    }
+  }
+
   let authHeaders: Record<string, string> = {};
   try {
     authHeaders = getAuthHeaders();

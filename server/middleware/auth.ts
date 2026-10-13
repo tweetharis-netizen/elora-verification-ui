@@ -8,6 +8,11 @@ import type { DeviceContext } from './deviceContext.js';
 import { updateDeviceContext } from '../services/deviceContext.js';
 
 const DB_AUTH_TIMEOUT_MS = 5000;
+
+const requiresTeacherAccessCode = (dbUser: any): boolean => {
+    const value = dbUser?.teacher_access_code_required;
+    return value === true || value === 1 || value === '1' || value === 'true';
+};
 const DEMO_USERS: Record<string, { role: UserRole; email: string; name: string }> = {
     teacher_1: { role: 'teacher', email: 'teacher@elora.com', name: 'Ms. Sarah Jenkins' },
     student_1: { role: 'student', email: 'student@elora.com', name: 'Leo Jenkins' },
@@ -107,6 +112,28 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
                             }
                         );
 
+                        if (req.user.role === 'teacher' && requiresTeacherAccessCode(dbUser)) {
+                            try {
+                                const onboarding = await getWithTimeout(
+                                    'SELECT status FROM teacher_onboardings WHERE user_id = ?',
+                                    DB_AUTH_TIMEOUT_MS,
+                                    req.user.id
+                                );
+                                if (!onboarding || onboarding.status !== 'activated') {
+                                    return res.status(403).json({
+                                        error: 'TEACHER_ACTIVATION_REQUIRED',
+                                        message: 'Teacher access code verification required before accessing protected resources.'
+                                    });
+                                }
+                            } catch (e: any) {
+                                console.error('[Auth] Cannot verify teacher activation state:', e?.message);
+                                return res.status(503).json({
+                                    error: 'TEACHER_ACTIVATION_STATUS_UNAVAILABLE',
+                                    message: 'Unable to verify teacher activation. Please try again shortly.'
+                                });
+                            }
+                        }
+
                         console.info('[Auth] Supabase JWT verified', {
                             requestId: req.requestId,
                             endpoint: `${req.method} ${req.path}`,
@@ -171,6 +198,28 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
                     req.user = buildUserFromDb(dbUser, decoded.id, req.deviceContext, {
                         email: dbUser.email,
                     });
+
+                    if (req.user.role === 'teacher' && requiresTeacherAccessCode(dbUser)) {
+                        try {
+                            const onboarding = await getWithTimeout(
+                                'SELECT status FROM teacher_onboardings WHERE user_id = ?',
+                                DB_AUTH_TIMEOUT_MS,
+                                req.user.id
+                            );
+                            if (!onboarding || onboarding.status !== 'activated') {
+                                return res.status(403).json({
+                                    error: 'TEACHER_ACTIVATION_REQUIRED',
+                                    message: 'Teacher access code verification required before accessing protected resources.'
+                                });
+                            }
+                        } catch (e: any) {
+                            console.error('[Auth] Cannot verify teacher activation state:', e?.message);
+                            return res.status(503).json({
+                                error: 'TEACHER_ACTIVATION_STATUS_UNAVAILABLE',
+                                message: 'Unable to verify teacher activation. Please try again shortly.'
+                            });
+                        }
+                    }
 
                     console.info('[Auth] Backend JWT verified', {
                         requestId: req.requestId,

@@ -46,6 +46,7 @@ const TermsPage = lazy(() => import('./pages/TermsPage'));
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
 const CopyrightPage = lazy(() => import('./pages/CopyrightPage'));
 const VerifyPage = lazy(() => import('./pages/VerifyPage'));
+const TeacherAccessCodePage = lazy(() => import('./pages/TeacherAccessCodePage'));
 const StudentGamePage = lazy(() => import('./pages/StudentGamePage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const AssignmentStudioPage = lazy(() => import('./pages/AssignmentStudioPage'));
@@ -1011,6 +1012,8 @@ export default function App() {
               <Route path="/login" element={<Login />} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/verify" element={<VerifyPage />} />
+              <Route path="/teacher/access-code" element={<TeacherAccessCodePage />} />
+              <Route path="/access-code" element={<TeacherAccessCodePage />} />
               <Route path="/our-story" element={<OurStoryPage />} />
               <Route path="/articles" element={<ArticlesPage />} />
               <Route path="/articles/:slug" element={<ArticleDetailPage />} />

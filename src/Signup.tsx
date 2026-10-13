@@ -9,23 +9,18 @@ import { API_BASE } from './services/dataService';
 // The selected role is passed to /verify via navigation state so VerifyPage can pre-fill it.
 export default function Signup() {
   const navigate = useNavigate();
-  const { currentUser, isAuthLoading } = useAuth();
+  const { logout } = useAuth();
   const [selectedRole, setSelectedRole] = useState<UserRole>('student');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-
-  // If user is already authenticated, redirect to their role dashboard
-  React.useEffect(() => {
-    if (!isAuthLoading && currentUser && currentUser.role && ['teacher', 'student', 'parent'].includes(currentUser.role)) {
-      navigate(`/${currentUser.role}/dashboard`, { replace: true });
-    }
-  }, [currentUser, isAuthLoading, navigate]);
+  const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setError('');
     
     if (password.length < 8) {
@@ -33,6 +28,7 @@ export default function Signup() {
       return;
     }
 
+    setLoading(true);
     try {
         const response = await fetch(`${API_BASE}/auth/signup`, {
             method: 'POST',
@@ -50,16 +46,25 @@ export default function Signup() {
             throw new Error(payload.error || 'Signup failed. Please try again.');
         }
 
+        // Clear any stale session so it cannot hijack the new account or verification flow
+        try {
+            await logout();
+        } catch (_) {}
+
         navigate('/login', {
             state: {
                 email: email.trim().toLowerCase(),
                 role: selectedRole,
-                message: 'Your account has been created. Check your email for the verification link before signing in.',
+                message: selectedRole === 'teacher'
+                    ? 'Teacher account registered! Check your email for the verification link to proceed to your access code activation.'
+                    : 'Your account has been created. Check your email for the verification link before signing in.',
             },
         });
     } catch (err: any) {
         console.error('Signup failed', err);
         setError(err.message || 'Signup failed. Please try again.');
+    } finally {
+        setLoading(false);
     }
   };
 
@@ -115,8 +120,8 @@ export default function Signup() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-elora-400 mb-2">I am joining as a...</label>
-              <div className="grid grid-cols-2 gap-2.5">
-                {(['student', 'parent'] as UserRole[]).map((r) => (
+              <div className="grid grid-cols-3 gap-2.5">
+                {(['teacher', 'student', 'parent'] as UserRole[]).map((r) => (
                   <label key={r} className="flex-1 cursor-pointer">
                     <input
                       type="radio"
@@ -124,6 +129,7 @@ export default function Signup() {
                       value={r}
                       checked={selectedRole === r}
                       onChange={() => setSelectedRole(r)}
+                      disabled={loading}
                       className="peer sr-only"
                     />
                     <div className="rounded-xl border border-gray-200 px-3 py-2.5 text-center text-sm font-medium text-gray-600 transition-all hover:border-elora-200 peer-checked:border-elora-400 peer-checked:bg-elora-400 peer-checked:text-white">
@@ -132,7 +138,6 @@ export default function Signup() {
                   </label>
                 ))}
               </div>
-              <p className="mt-2 text-xs text-gray-500">Teacher accounts are invitation-only during the pilot. Student and parent accounts can register here.</p>
             </div>
 
             <div>
@@ -142,7 +147,8 @@ export default function Signup() {
                 id="fullName"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent"
+                disabled={loading}
+                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent disabled:opacity-50"
                 placeholder="e.g. Alex Rivera"
                 required
               />
@@ -155,7 +161,8 @@ export default function Signup() {
                 id="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent"
+                disabled={loading}
+                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent disabled:opacity-50"
                 placeholder="you@example.com"
                 required
               />
@@ -169,7 +176,8 @@ export default function Signup() {
                   id="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 pr-11 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent"
+                  disabled={loading}
+                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 pr-11 text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent disabled:opacity-50"
                   placeholder="8+ characters to keep your space safe"
                   required
                   minLength={8}
@@ -177,7 +185,8 @@ export default function Signup() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-elora-400 p-1.5 rounded-lg transition-colors"
+                  disabled={loading}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-elora-400 p-1.5 rounded-lg transition-colors disabled:opacity-50"
                   aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -187,9 +196,10 @@ export default function Signup() {
 
             <button
               type="submit"
-              className="mt-2 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300"
+              disabled={loading}
+              className="mt-2 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Begin my journey
+              {loading ? 'Creating your space…' : 'Begin my journey'}
             </button>
           </form>
 

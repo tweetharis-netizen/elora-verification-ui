@@ -11,6 +11,12 @@ const transporter = nodemailer.createTransport({
 });
 
 export const sendVerificationEmail = async (toEmail: string, token: string) => {
+    // Integration tests assert the persisted verification token directly. Do not
+    // attempt SMTP connections from CI or test processes.
+    if (process.env.NODE_ENV === 'test') {
+        console.log(`[Test Mailer] Verification email stubbed for ${toEmail}`);
+        return;
+    }
     const isProd = process.env.NODE_ENV === 'production';
     const appUrl = (process.env.APP_URL || process.env.FRONTEND_URL || process.env.NEXT_PUBLIC_SITE_URL || (isProd ? 'https://e-lora.dev' : 'http://localhost:3000')).replace(/\/+$/, '');
     const verificationUrl = `${appUrl}/api/auth/verify?token=${token}`;

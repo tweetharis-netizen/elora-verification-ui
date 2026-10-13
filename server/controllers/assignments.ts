@@ -859,7 +859,9 @@ export const uploadAssignmentAttachment = async (req: AuthRequest, res: Response
     }
   }
 
-  const uploadRoot = process.env.VERCEL
+  const uploadRoot = process.env.ASSIGNMENT_ATTACHMENTS_DIR
+    ? path.resolve(process.env.ASSIGNMENT_ATTACHMENTS_DIR)
+    : process.env.VERCEL
     ? path.join('/tmp', 'elora-assignment-attachments')
     : path.resolve(process.cwd(), 'uploads', 'assignment-attachments');
 

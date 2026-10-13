@@ -2,26 +2,48 @@
  * test-document-upload-security.mts
  *
  * Comprehensive regression tests for Phase 2B upload security fixes:
- *   1. isSupportedDocument() awaits async validators correctly
- *   2. isSupportedCopilotFile() DOCX and legacy DOC branches execute properly
- *   3. DOCX decompression is bounded — oversized entries and malformed ZIPs are rejected
- *   4. WebP signature validation (RIFF/WEBP markers)
- *   5. MIME/extension conflict rejection (valid PDF sent as text/plain with .txt extension)
- *   6. Route authentication with signed backend JWT and database-backed role resolution
- *   7. Class knowledge authorization & LLM context-building path
- *   8. Assignment attachment endpoint status (unmounted in production) & isolated handler testing
+ *   1. Validate actual legacy Word document structure (OLE2 + FIB + 1Table)
+ *   2. Strengthen WebP validation (RIFF + WEBP markers, sizes, chunk validation)
+ *   3. Make private class authorization database-authoritative (deny in-memory fallbacks for non-demo users)
+ *   4. Hermetic test suite (isolated mocked env, unique temp storage root, strict cleanup)
+ *   5. Strengthen bounded-decompression test evidence (stream limits, oversized entries, malformed ZIPs)
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import zlib from 'node:zlib';
 import { promisify } from 'node:util';
 import Database from 'better-sqlite3';
 import * as CFB from 'cfb';
 import jwt from 'jsonwebtoken';
-import {
+
+// ─── Hermetic Environment Isolation ─────────────────────────────────────────
+
+const savedEnv = { ...process.env };
+const originalCwd = process.cwd();
+
+const TEST_JWT_SECRET = 'upload-security-test-secret-key-32-chars-long';
+
+// Cleanse environment variables so tests never interact with real services
+process.env.NODE_ENV = 'test';
+process.env.JWT_SECRET = TEST_JWT_SECRET;
+process.env.SUPABASE_URL = 'https://mock.supabase.co';
+process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock-test-key';
+process.env.SUPABASE_KEY = 'mock-test-key';
+process.env.SUPABASE_ANON_KEY = 'mock-test-key';
+process.env.DATABASE_URL = '';
+process.env.SUPABASE_DB_URL = '';
+delete process.env.VERCEL;
+
+const testRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'elora-upload-security-'));
+const testAttachmentRoot = path.join(testRoot, 'assignment-attachments');
+process.env.ASSIGNMENT_ATTACHMENTS_DIR = testAttachmentRoot;
+
+// Import uploadSecurity after environment has been initialized
+const {
   hasPdfSignature,
   isPathInside,
   parseUploadLimit,
@@ -32,10 +54,11 @@ import {
   isValidLegacyDoc,
   isValidPdf,
   isValidWebP,
+  readEntryBounded,
   safeOriginalFilename,
   DOCX_ENTRY_MAX_BYTES,
   DOCX_VALIDATION_BUDGET_BYTES,
-} from '../server/services/uploadSecurity.js';
+} = await import('../server/services/uploadSecurity.js');
 
 // ─── Fixture builders ───────────────────────────────────────────────────────
 
@@ -73,6 +96,25 @@ startxref
 );
 
 const deflate = promisify(zlib.deflateRaw);
+
+/** CRC-32 table-based implementation (no deps). */
+function crc32(buf: Buffer): number {
+  const table = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) {
+        if (c & 1) c = 0xedb88320 ^ (c >>> 1);
+        else c = c >>> 1;
+      }
+      t[n] = c;
+    }
+    return t;
+  })();
+  let crc = 0xffffffff;
+  for (const byte of buf) crc = table[(crc ^ byte) & 0xff]! ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
 
 /**
  * Builds a minimal valid DOCX archive in memory.
@@ -176,293 +218,408 @@ async function buildMinimalDocx(): Promise<Buffer> {
   return Buffer.concat([...parts, cdBuffer, eocd]);
 }
 
-/** CRC-32 table-based implementation (no deps). */
-function crc32(buf: Buffer): number {
-  const table = (() => {
-    const t = new Uint32Array(256);
-    for (let n = 0; n < 256; n++) {
-      let c = n;
-      for (let k = 0; k < 8; k++) {
-        if (c & 1) c = 0xedb88320 ^ (c >>> 1);
-        else c = c >>> 1;
-      }
-      t[n] = c;
-    }
-    return t;
-  })();
-  let crc = 0xffffffff;
-  for (const byte of buf) crc = table[(crc ^ byte) & 0xff]! ^ (crc >>> 8);
-  return (crc ^ 0xffffffff) >>> 0;
-}
-
 /**
- * Builds a minimal legacy DOC (OLE2 Compound File) with a real CFB structure.
+ * Builds a valid minimal legacy DOC (Word 97 binary format) in memory.
+ * Structure: OLE2 container with WordDocument stream (containing valid FIB:
+ * wIdent=0xA5EC, nFib=0x00C1, lid=0x0409, fWhichTblStm=1 -> 1Table) and 1Table stream.
  */
 function buildMinimalLegacyDoc(): Buffer {
   const cfb = CFB.utils.cfb_new();
-  CFB.utils.cfb_add(cfb, 'WordDocument', Buffer.alloc(32));
+  const wordDoc = Buffer.alloc(256);
+  wordDoc.writeUInt16LE(0xA5EC, 0); // wIdent
+  wordDoc.writeUInt16LE(0x00C1, 2); // nFib (Word 97)
+  wordDoc.writeUInt16LE(0x0409, 6); // lid (en-US)
+  wordDoc.writeUInt16LE(0x0200, 10); // flags: bit 9 (fWhichTblStm = 1 -> 1Table)
+  wordDoc.writeUInt16LE(0x00C1, 12); // nFibBack
+  wordDoc.writeUInt16LE(0x000E, 32); // csw = 14
+  wordDoc.writeUInt16LE(0x0016, 62); // cslw = 22
+  CFB.utils.cfb_add(cfb, 'WordDocument', wordDoc);
+  CFB.utils.cfb_add(cfb, '1Table', Buffer.alloc(64));
   return Buffer.from(CFB.write(cfb, { type: 'buffer' }) as Uint8Array);
 }
 
 /**
- * A minimal valid WebP buffer: RIFF + 4-byte size + WEBP + VP8  + minimal chunk.
+ * A verified real 1x1 transparent WebP image (42 bytes, VP8 keyframe, RIFF size 34).
  */
-function buildMinimalWebP(): Buffer {
-  const buf = Buffer.alloc(30);
-  Buffer.from('RIFF').copy(buf, 0);
-  buf.writeUInt32LE(22, 4); // file size - 8
-  Buffer.from('WEBP').copy(buf, 8);
-  Buffer.from('VP8 ').copy(buf, 12);
-  buf.writeUInt32LE(10, 16); // chunk size
-  buf[20] = 0x30; buf[21] = 0x01; buf[22] = 0x00;
-  return buf;
-}
-
-// ─── Section 1: Core validation unit tests ──────────────────────────────────
-
-console.log('Section 1: Core validation unit tests');
-
-assert.equal(hasPdfSignature(MINIMAL_PDF), true, 'MINIMAL_PDF has PDF signature');
-assert.equal(hasPdfSignature(Buffer.from('not a pdf')), false, 'Garbage buffer fails PDF signature');
-
-// isValidPdf — genuine valid PDF (parsed by unpdf)
-assert.equal(await isValidPdf(MINIMAL_PDF), true, 'MINIMAL_PDF is a valid PDF');
-assert.equal(await isValidPdf(Buffer.from('%PDF-invalid')), false, 'PDF signature + invalid body is rejected');
-assert.equal(await isValidPdf(Buffer.from('not a pdf')), false, 'Non-PDF bytes are rejected');
-
-// isValidDocx — genuine valid DOCX package
-const MINIMAL_DOCX = await buildMinimalDocx();
-assert.ok(MINIMAL_DOCX.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])), 'DOCX starts with ZIP sig');
-assert.equal(await isValidDocx(MINIMAL_DOCX), true, 'Genuine minimal DOCX passes validation');
-assert.equal(await isValidDocx(Buffer.from('PK\x03\x04not-a-real-zip')), false, 'Fake ZIP is rejected as DOCX');
-assert.equal(await isValidDocx(MINIMAL_PDF), false, 'PDF bytes are rejected as DOCX');
-
-// isValidLegacyDoc — genuine minimal legacy DOC fixture
-const MINIMAL_DOC = buildMinimalLegacyDoc();
-assert.equal(isValidLegacyDoc(MINIMAL_DOC), true, 'Genuine minimal legacy DOC passes validation');
-assert.equal(isValidLegacyDoc(Buffer.from('not a doc')), false, 'Garbage buffer is rejected as legacy DOC');
-assert.equal(isValidLegacyDoc(MINIMAL_PDF), false, 'PDF bytes are rejected as legacy DOC');
-
-// isValidWebP — RIFF/WEBP markers
-const MINIMAL_WEBP = buildMinimalWebP();
-assert.equal(isValidWebP(MINIMAL_WEBP), true, 'Genuine minimal WebP passes validation');
-assert.equal(isValidWebP(Buffer.from('RIFF____JPEG')), false, 'RIFF with non-WEBP marker rejected');
-assert.equal(isValidWebP(Buffer.from('not webp')), false, 'Non-RIFF buffer rejected as WebP');
-assert.equal(isValidWebP(Buffer.alloc(6)), false, 'Too-short buffer rejected as WebP');
-
-// parseUploadLimit
-assert.equal(parseUploadLimit(undefined, 100), 100);
-assert.equal(parseUploadLimit('250', 100), 250);
-assert.equal(parseUploadLimit('1.5', 100), 100);
-assert.equal(parseUploadLimit('0', 100), 100);
-assert.equal(parseUploadLimit('-1', 100), 100);
-assert.equal(parseUploadLimit('not-a-number', 100), 100);
-assert.equal(parseUploadLimit('Infinity', 100), 100);
-assert.equal(parseUploadLimit('NaN', 100), 100);
-
-// safeOriginalFilename, isSafeAttachmentId, isPathInside
-assert.equal(safeOriginalFilename('../../private.pdf'), 'private.pdf');
-assert.equal(isSafeAttachmentId('attachment_01'), true);
-assert.equal(isSafeAttachmentId('../escape'), false);
-assert.equal(isPathInside('uploads/attachments', 'uploads/attachments/file.pdf'), true);
-assert.equal(isPathInside('uploads/attachments', 'uploads/attachments/../secret'), false);
-
-console.log('✓ Section 1 passed');
-
-// ─── Section 2: isSupportedDocument (awaits async validators correctly) ─────
-
-console.log('Section 2: isSupportedDocument awaits async validators');
-
-assert.equal(await isSupportedDocument(MINIMAL_PDF), true, 'Real PDF is a supported document');
-assert.equal(await isSupportedDocument(MINIMAL_DOCX), true, 'Real DOCX is a supported document');
-assert.equal(await isSupportedDocument(MINIMAL_DOC), true, 'Real legacy DOC is a supported document');
-assert.equal(await isSupportedDocument(Buffer.from('PK\x03\x04not-a-docx')), false, 'Fake DOCX ZIP is not a supported document');
-assert.equal(await isSupportedDocument(Buffer.from('garbage')), false, 'Garbage buffer is not a supported document');
-// Promise-as-boolean regression: if isSupportedDocument returned a Promise for isValidPdf
-// instead of awaiting it, all non-DOCX, non-DOC buffers would pass. Verify the rejection:
-assert.equal(await isSupportedDocument(Buffer.from('%PDF-broken-body')), false, 'PDF sig + unreadable body is rejected');
-
-console.log('✓ Section 2 passed');
-
-// ─── Section 3: isSupportedCopilotFile — doc branch ─────────────────────────
-
-console.log('Section 3: isSupportedCopilotFile doc branch');
-
-assert.equal(await isSupportedCopilotFile(MINIMAL_DOCX, 'doc'), true, 'Real DOCX passes doc validation');
-assert.equal(await isSupportedCopilotFile(MINIMAL_DOC, 'doc'), true, 'Real legacy DOC passes doc validation');
-assert.equal(await isSupportedCopilotFile(Buffer.from('PK\x03\x04not-a-real-zip'), 'doc'), false, 'Fake ZIP fails doc validation');
-assert.equal(await isSupportedCopilotFile(MINIMAL_PDF, 'pdf'), true, 'Real PDF passes pdf validation');
-assert.equal(await isSupportedCopilotFile(Buffer.from('not a pdf'), 'pdf'), false, 'Garbage fails pdf validation');
-assert.equal(await isSupportedCopilotFile(Buffer.from('plain text'), 'text'), true, 'Plain text passes text validation');
-assert.equal(await isSupportedCopilotFile(Buffer.from([0, 1, 2]), 'text'), false, 'Binary data fails text validation');
-// WebP as image type
-assert.equal(await isSupportedCopilotFile(MINIMAL_WEBP, 'image'), true, 'Valid WebP passes image validation');
-assert.equal(await isSupportedCopilotFile(Buffer.from('RIFF____JPEG'), 'image'), false, 'Non-WEBP RIFF fails image validation');
-// PNG as image type
-const PNG_HEADER = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]);
-assert.equal(await isSupportedCopilotFile(PNG_HEADER, 'image'), true, 'PNG header passes image validation');
-
-console.log('✓ Section 3 passed');
-
-// ─── Section 4: MIME/extension conflict tests ────────────────────────────────
-
-console.log('Section 4: MIME and extension conflict tests');
-
-// A valid PDF sent as text/plain with a .txt filename must be rejected by the text validator
-// (the PDF binary content is not valid UTF-8 text)
-assert.equal(
-  await isSupportedCopilotFile(MINIMAL_PDF, 'text', 'document.txt', 'text/plain'),
-  false,
-  'Valid PDF bytes sent as text/plain must be rejected by text validator'
+const REAL_WEBP = Buffer.from(
+  'UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA',
+  'base64'
 );
 
-// Valid PDF content, PDF MIME type — must pass
-assert.equal(
-  await isSupportedCopilotFile(MINIMAL_PDF, 'pdf', 'document.pdf', 'application/pdf'),
-  true,
-  'Valid PDF with correct MIME/extension passes'
-);
+try {
+  // ─── Section 1: Core validation unit tests ────────────────────────────────
 
-// DOCX bytes sent as pdf type must fail (no PDF signature)
-assert.equal(
-  await isSupportedCopilotFile(MINIMAL_DOCX, 'pdf', 'fake.pdf', 'application/pdf'),
-  false,
-  'DOCX bytes labeled as PDF must be rejected'
-);
+  console.log('Section 1: Core validation unit tests');
 
-// PDF bytes sent as doc type must fail (no ZIP or OLE2 signature)
-assert.equal(
-  await isSupportedCopilotFile(MINIMAL_PDF, 'doc', 'fake.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
-  false,
-  'PDF bytes labeled as DOCX must be rejected'
-);
+  assert.equal(hasPdfSignature(MINIMAL_PDF), true, 'MINIMAL_PDF has PDF signature');
+  assert.equal(hasPdfSignature(Buffer.from('not a pdf')), false, 'Garbage buffer fails PDF signature');
 
-console.log('✓ Section 4 passed');
+  // isValidPdf — genuine valid PDF (parsed by unpdf)
+  assert.equal(await isValidPdf(MINIMAL_PDF), true, 'MINIMAL_PDF is a valid PDF');
+  assert.equal(await isValidPdf(Buffer.from('%PDF-invalid')), false, 'PDF signature + invalid body is rejected');
+  assert.equal(await isValidPdf(Buffer.from('not a pdf')), false, 'Non-PDF bytes are rejected');
 
-// ─── Section 5: DOCX bounded decompression tests ────────────────────────────
+  // isValidDocx — genuine valid DOCX package
+  const MINIMAL_DOCX = await buildMinimalDocx();
+  assert.ok(MINIMAL_DOCX.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])), 'DOCX starts with ZIP sig');
+  assert.equal(await isValidDocx(MINIMAL_DOCX), true, 'Genuine minimal DOCX passes validation');
+  assert.equal(await isValidDocx(Buffer.from('PK\x03\x04not-a-real-zip')), false, 'Fake ZIP is rejected as DOCX');
+  assert.equal(await isValidDocx(MINIMAL_PDF), false, 'PDF bytes are rejected as DOCX');
 
-console.log('Section 5: DOCX bounded decompression (zip bomb defense)');
+  // isValidLegacyDoc — actual legacy Word document structure validation
+  const MINIMAL_DOC = buildMinimalLegacyDoc();
+  assert.equal(isValidLegacyDoc(MINIMAL_DOC), true, 'Genuine minimal legacy DOC passes validation');
+  assert.equal(isValidLegacyDoc(Buffer.from('not a doc')), false, 'Garbage buffer is rejected as legacy DOC');
+  assert.equal(isValidLegacyDoc(MINIMAL_PDF), false, 'PDF bytes are rejected as legacy DOC');
 
-/**
- * Builds a DOCX-shaped ZIP where word/document.xml decompresses to `expandedSize` bytes.
- */
-async function buildOversizedDocxEntry(expandedSize: number): Promise<Buffer> {
-  const bigContent = Buffer.alloc(expandedSize, 0x41); // 'A' * expandedSize
-  const entries: { name: string; content: Buffer }[] = [
+  // Reject zero-filled WordDocument stream (flawed synthetic fixture)
+  const zeroFilledCfb = CFB.utils.cfb_new();
+  CFB.utils.cfb_add(zeroFilledCfb, 'WordDocument', Buffer.alloc(32));
+  const zeroFilledDoc = Buffer.from(CFB.write(zeroFilledCfb, { type: 'buffer' }) as Uint8Array);
+  assert.equal(isValidLegacyDoc(zeroFilledDoc), false, 'Zero-filled WordDocument stream is rejected');
+
+  // Reject non-Word OLE2 container (e.g. Excel Workbook)
+  const nonWordCfb = CFB.utils.cfb_new();
+  CFB.utils.cfb_add(nonWordCfb, 'Workbook', Buffer.alloc(64));
+  const nonWordDoc = Buffer.from(CFB.write(nonWordCfb, { type: 'buffer' }) as Uint8Array);
+  assert.equal(isValidLegacyDoc(nonWordDoc), false, 'Non-Word OLE2 container is rejected');
+
+  // Reject WordDocument missing required Table stream
+  const missingTableCfb = CFB.utils.cfb_new();
+  const wordDocNoTable = Buffer.alloc(256);
+  wordDocNoTable.writeUInt16LE(0xA5EC, 0); // wIdent
+  wordDocNoTable.writeUInt16LE(0x00C1, 2); // nFib (Word 97)
+  wordDocNoTable.writeUInt16LE(0x0200, 10); // requests 1Table
+  CFB.utils.cfb_add(missingTableCfb, 'WordDocument', wordDocNoTable);
+  const missingTableDoc = Buffer.from(CFB.write(missingTableCfb, { type: 'buffer' }) as Uint8Array);
+  assert.equal(isValidLegacyDoc(missingTableDoc), false, 'WordDocument missing 1Table stream is rejected');
+
+  // Reject invalid wIdent magic bytes
+  const badIdentCfb = CFB.utils.cfb_new();
+  const badIdentDoc = Buffer.alloc(256);
+  badIdentDoc.writeUInt16LE(0x1234, 0); // bad wIdent
+  badIdentDoc.writeUInt16LE(0x00C1, 2);
+  CFB.utils.cfb_add(badIdentCfb, 'WordDocument', badIdentDoc);
+  CFB.utils.cfb_add(badIdentCfb, '1Table', Buffer.alloc(64));
+  const badIdentFile = Buffer.from(CFB.write(badIdentCfb, { type: 'buffer' }) as Uint8Array);
+  assert.equal(isValidLegacyDoc(badIdentFile), false, 'WordDocument with bad wIdent is rejected');
+
+  // isValidWebP — verified real WebP fixture and structural checks
+  assert.equal(isValidWebP(REAL_WEBP), true, 'Verified real WebP passes validation');
+  assert.equal(isValidWebP(Buffer.from('RIFF____JPEG')), false, 'RIFF with non-WEBP marker rejected');
+  assert.equal(isValidWebP(Buffer.from('not webp')), false, 'Non-RIFF buffer rejected as WebP');
+  assert.equal(isValidWebP(Buffer.alloc(6)), false, 'Too-short buffer rejected as WebP');
+
+  // Reject bare RIFFxxxxWEBP header (no chunks)
+  const bareWebpHeader = Buffer.from('RIFF\x04\x00\x00\x00WEBP');
+  assert.equal(isValidWebP(bareWebpHeader), false, 'Bare RIFFxxxxWEBP header rejected');
+
+  // Reject truncated WebP
+  assert.equal(isValidWebP(REAL_WEBP.subarray(0, 30)), false, 'Truncated WebP rejected');
+
+  // Reject invalid chunk length (declared payload size > remaining buffer)
+  const badChunkWebp = Buffer.from(REAL_WEBP);
+  badChunkWebp.writeUInt32LE(9999, 16);
+  assert.equal(isValidWebP(badChunkWebp), false, 'Invalid chunk length rejected');
+
+  // Reject declared RIFF size mismatch
+  const badRiffSizeWebp = Buffer.from(REAL_WEBP);
+  badRiffSizeWebp.writeUInt32LE(100, 4);
+  assert.equal(isValidWebP(badRiffSizeWebp), false, 'Mismatched declared RIFF size rejected');
+
+  // parseUploadLimit
+  assert.equal(parseUploadLimit(undefined, 100), 100);
+  assert.equal(parseUploadLimit('250', 100), 250);
+  assert.equal(parseUploadLimit('1.5', 100), 100);
+  assert.equal(parseUploadLimit('0', 100), 100);
+  assert.equal(parseUploadLimit('-1', 100), 100);
+  assert.equal(parseUploadLimit('not-a-number', 100), 100);
+  assert.equal(parseUploadLimit('Infinity', 100), 100);
+  assert.equal(parseUploadLimit('NaN', 100), 100);
+
+  // safeOriginalFilename, isSafeAttachmentId, isPathInside
+  assert.equal(safeOriginalFilename('../../private.pdf'), 'private.pdf');
+  assert.equal(isSafeAttachmentId('attachment_01'), true);
+  assert.equal(isSafeAttachmentId('../escape'), false);
+  assert.equal(isPathInside('uploads/attachments', 'uploads/attachments/file.pdf'), true);
+  assert.equal(isPathInside('uploads/attachments', 'uploads/attachments/../secret'), false);
+
+  console.log('✓ Section 1 passed');
+
+  // ─── Section 2: isSupportedDocument (awaits async validators correctly) ─────
+
+  console.log('Section 2: isSupportedDocument awaits async validators');
+
+  assert.equal(await isSupportedDocument(MINIMAL_PDF), true, 'Real PDF is a supported document');
+  assert.equal(await isSupportedDocument(MINIMAL_DOCX), true, 'Real DOCX is a supported document');
+  assert.equal(await isSupportedDocument(MINIMAL_DOC), true, 'Real legacy DOC is a supported document');
+  assert.equal(await isSupportedDocument(Buffer.from('PK\x03\x04not-a-docx')), false, 'Fake DOCX ZIP is not a supported document');
+  assert.equal(await isSupportedDocument(Buffer.from('garbage')), false, 'Garbage buffer is not a supported document');
+  assert.equal(await isSupportedDocument(Buffer.from('%PDF-broken-body')), false, 'PDF sig + unreadable body is rejected');
+
+  console.log('✓ Section 2 passed');
+
+  // ─── Section 3: isSupportedCopilotFile — doc branch ─────────────────────────
+
+  console.log('Section 3: isSupportedCopilotFile doc branch');
+
+  assert.equal(await isSupportedCopilotFile(MINIMAL_DOCX, 'doc'), true, 'Real DOCX passes doc validation');
+  assert.equal(await isSupportedCopilotFile(MINIMAL_DOC, 'doc'), true, 'Real legacy DOC passes doc validation');
+  assert.equal(await isSupportedCopilotFile(zeroFilledDoc, 'doc'), false, 'Zero-filled legacy DOC fails doc validation');
+  assert.equal(await isSupportedCopilotFile(Buffer.from('PK\x03\x04not-a-real-zip'), 'doc'), false, 'Fake ZIP fails doc validation');
+  assert.equal(await isSupportedCopilotFile(MINIMAL_PDF, 'pdf'), true, 'Real PDF passes pdf validation');
+  assert.equal(await isSupportedCopilotFile(Buffer.from('not a pdf'), 'pdf'), false, 'Garbage fails pdf validation');
+  assert.equal(await isSupportedCopilotFile(Buffer.from('plain text'), 'text'), true, 'Plain text passes text validation');
+  assert.equal(await isSupportedCopilotFile(Buffer.from([0, 1, 2]), 'text'), false, 'Binary data fails text validation');
+
+  // WebP as image type
+  assert.equal(await isSupportedCopilotFile(REAL_WEBP, 'image'), true, 'Valid WebP passes image validation');
+  assert.equal(await isSupportedCopilotFile(bareWebpHeader, 'image'), false, 'Bare WebP header fails image validation');
+  assert.equal(await isSupportedCopilotFile(Buffer.from('RIFF____JPEG'), 'image'), false, 'Non-WEBP RIFF fails image validation');
+
+  // PNG as image type
+  const PNG_HEADER = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]);
+  assert.equal(await isSupportedCopilotFile(PNG_HEADER, 'image'), true, 'PNG header passes image validation');
+
+  console.log('✓ Section 3 passed');
+
+  // ─── Section 4: MIME/extension conflict tests ────────────────────────────────
+
+  console.log('Section 4: MIME and extension conflict tests');
+
+  assert.equal(
+    await isSupportedCopilotFile(MINIMAL_PDF, 'text', 'document.txt', 'text/plain'),
+    false,
+    'Valid PDF bytes sent as text/plain must be rejected by text validator'
+  );
+
+  assert.equal(
+    await isSupportedCopilotFile(MINIMAL_PDF, 'pdf', 'document.pdf', 'application/pdf'),
+    true,
+    'Valid PDF with correct MIME/extension passes'
+  );
+
+  assert.equal(
+    await isSupportedCopilotFile(MINIMAL_DOCX, 'pdf', 'fake.pdf', 'application/pdf'),
+    false,
+    'DOCX bytes labeled as PDF must be rejected'
+  );
+
+  assert.equal(
+    await isSupportedCopilotFile(MINIMAL_PDF, 'doc', 'fake.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+    false,
+    'PDF bytes labeled as DOCX must be rejected'
+  );
+
+  console.log('✓ Section 4 passed');
+
+  // ─── Section 5: DOCX bounded decompression tests ────────────────────────────
+
+  console.log('Section 5: DOCX bounded decompression (zip bomb defense)');
+
+  // 5a. Direct evidence that readEntryBounded terminates consumption at bound
+  const chunkSize = 64 * 1024;
+  let emittedChunks = 0;
+  const mockExpandedStream = new Readable({
+    read() {
+      emittedChunks++;
+      // Continuously produce 64 KB chunks until destroyed
+      this.push(Buffer.alloc(chunkSize, 0x41));
+    },
+  });
+
+  const testBudget = { value: DOCX_VALIDATION_BUDGET_BYTES };
+  const boundedResult = await readEntryBounded(mockExpandedStream, DOCX_ENTRY_MAX_BYTES, testBudget);
+
+  assert.equal(boundedResult.limitExceeded, true, 'readEntryBounded flags limit exceeded');
+  assert.equal(
+    boundedResult.data.length,
+    DOCX_ENTRY_MAX_BYTES,
+    'readEntryBounded bounds buffered content to exactly DOCX_ENTRY_MAX_BYTES'
+  );
+  assert.equal(mockExpandedStream.destroyed, true, 'Stream is destroyed as soon as limit is reached');
+  assert.ok(
+    emittedChunks <= (DOCX_ENTRY_MAX_BYTES / chunkSize) + 2,
+    `Stream stops consuming without draining infinite data (emitted ${emittedChunks} chunks)`
+  );
+
+  /**
+   * Builds a DOCX-shaped ZIP where word/document.xml decompresses to `expandedSize` bytes.
+   */
+  async function buildOversizedDocxEntry(expandedSize: number): Promise<Buffer> {
+    const bigContent = Buffer.alloc(expandedSize, 0x41); // 'A' * expandedSize
+    const entries: { name: string; content: Buffer }[] = [
+      {
+        name: '[Content_Types].xml',
+        content: Buffer.from(
+          '<?xml version="1.0"?>' +
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+            '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+            '</Types>'
+        ),
+      },
+      {
+        name: '_rels/.rels',
+        content: Buffer.from('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>'),
+      },
+      {
+        name: 'word/document.xml',
+        content: bigContent,
+      },
+    ];
+
+    const parts: Buffer[] = [];
+    const centralDir: Buffer[] = [];
+    let offset = 0;
+
+    for (const { name, content } of entries) {
+      const nameBytes = Buffer.from(name, 'utf8');
+      const compressed = await deflate(content);
+      const crcVal = crc32(content);
+
+      const localHeader = Buffer.allocUnsafe(30 + nameBytes.length);
+      localHeader.writeUInt32LE(0x04034b50, 0);
+      localHeader.writeUInt16LE(20, 4);
+      localHeader.writeUInt16LE(0, 6);
+      localHeader.writeUInt16LE(8, 8);
+      localHeader.writeUInt16LE(0, 10);
+      localHeader.writeUInt16LE(0, 12);
+      localHeader.writeUInt32LE(crcVal >>> 0, 14);
+      localHeader.writeUInt32LE(compressed.length, 18);
+      localHeader.writeUInt32LE(content.length, 22);
+      localHeader.writeUInt16LE(nameBytes.length, 26);
+      localHeader.writeUInt16LE(0, 28);
+      nameBytes.copy(localHeader, 30);
+      parts.push(localHeader, compressed);
+
+      const cdEntry = Buffer.allocUnsafe(46 + nameBytes.length);
+      cdEntry.writeUInt32LE(0x02014b50, 0);
+      cdEntry.writeUInt16LE(20, 4);
+      cdEntry.writeUInt16LE(20, 6);
+      cdEntry.writeUInt16LE(0, 8);
+      cdEntry.writeUInt16LE(8, 10);
+      cdEntry.writeUInt16LE(0, 12);
+      cdEntry.writeUInt16LE(0, 14);
+      cdEntry.writeUInt32LE(crcVal >>> 0, 16);
+      cdEntry.writeUInt32LE(compressed.length, 20);
+      cdEntry.writeUInt32LE(content.length, 24);
+      cdEntry.writeUInt16LE(nameBytes.length, 28);
+      cdEntry.writeUInt16LE(0, 30);
+      cdEntry.writeUInt16LE(0, 32);
+      cdEntry.writeUInt16LE(0, 34);
+      cdEntry.writeUInt16LE(0, 36);
+      cdEntry.writeUInt32LE(0, 38);
+      cdEntry.writeUInt32LE(offset, 42);
+      nameBytes.copy(cdEntry, 46);
+      centralDir.push(cdEntry);
+
+      offset += localHeader.length + compressed.length;
+    }
+
+    const cdBuffer = Buffer.concat(centralDir);
+    const eocd = Buffer.allocUnsafe(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    eocd.writeUInt16LE(0, 4);
+    eocd.writeUInt16LE(0, 6);
+    eocd.writeUInt16LE(entries.length, 8);
+    eocd.writeUInt16LE(entries.length, 10);
+    eocd.writeUInt32LE(cdBuffer.length, 12);
+    eocd.writeUInt32LE(offset, 16);
+    eocd.writeUInt16LE(0, 20);
+
+    return Buffer.concat([...parts, cdBuffer, eocd]);
+  }
+
+  // 5b. Oversized decompressed content (10 MB expanded text) rejected quickly
+  const largeExpandedSize = 10 * 1024 * 1024;
+  const oversizedDocx = await buildOversizedDocxEntry(largeExpandedSize);
+  const t0 = Date.now();
+  const oversizedResult = await isValidDocx(oversizedDocx);
+  const elapsed = Date.now() - t0;
+  assert.equal(oversizedResult, false, 'DOCX with 10MB expanded content must be rejected');
+  assert.ok(elapsed < 5000, `Validation of oversized entry must stop quickly (took ${elapsed}ms)`);
+
+  // 5c. Malformed ZIP archives rejected gracefully
+  assert.equal(await isValidDocx(Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00])), false, 'Truncated ZIP rejected');
+  assert.equal(await isValidDocx(Buffer.alloc(256, 0xff)), false, 'Garbage bytes rejected as DOCX');
+
+  // ZIP with valid outer structure but missing required word/document.xml
+  const missingDocxEntries: { name: string; content: Buffer }[] = [
     {
       name: '[Content_Types].xml',
-      content: Buffer.from(
-        '<?xml version="1.0"?>' +
-          '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
-          '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
-          '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
-          '</Types>'
-      ),
+      content: Buffer.from('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>'),
     },
     {
       name: '_rels/.rels',
       content: Buffer.from('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>'),
     },
-    {
-      name: 'word/document.xml',
-      content: bigContent,
-    },
   ];
-
-  const parts: Buffer[] = [];
-  const centralDir: Buffer[] = [];
-  let offset = 0;
-
-  for (const { name, content } of entries) {
+  const missingParts: Buffer[] = [];
+  const missingCd: Buffer[] = [];
+  let mOffset = 0;
+  for (const { name, content } of missingDocxEntries) {
     const nameBytes = Buffer.from(name, 'utf8');
     const compressed = await deflate(content);
-    const crcVal = crc32(content);
+    const crc = crc32(content);
+    const lh = Buffer.allocUnsafe(30 + nameBytes.length);
+    lh.writeUInt32LE(0x04034b50, 0);
+    lh.writeUInt16LE(20, 4);
+    lh.writeUInt16LE(0, 6);
+    lh.writeUInt16LE(8, 8);
+    lh.writeUInt16LE(0, 10);
+    lh.writeUInt16LE(0, 12);
+    lh.writeUInt32LE(crc >>> 0, 14);
+    lh.writeUInt32LE(compressed.length, 18);
+    lh.writeUInt32LE(content.length, 22);
+    lh.writeUInt16LE(nameBytes.length, 26);
+    lh.writeUInt16LE(0, 28);
+    nameBytes.copy(lh, 30);
+    missingParts.push(lh, compressed);
 
-    const localHeader = Buffer.allocUnsafe(30 + nameBytes.length);
-    localHeader.writeUInt32LE(0x04034b50, 0);
-    localHeader.writeUInt16LE(20, 4);
-    localHeader.writeUInt16LE(0, 6);
-    localHeader.writeUInt16LE(8, 8);
-    localHeader.writeUInt16LE(0, 10);
-    localHeader.writeUInt16LE(0, 12);
-    localHeader.writeUInt32LE(crcVal >>> 0, 14);
-    localHeader.writeUInt32LE(compressed.length, 18);
-    localHeader.writeUInt32LE(content.length, 22);
-    localHeader.writeUInt16LE(nameBytes.length, 26);
-    localHeader.writeUInt16LE(0, 28);
-    nameBytes.copy(localHeader, 30);
-    parts.push(localHeader, compressed);
-
-    const cdEntry = Buffer.allocUnsafe(46 + nameBytes.length);
-    cdEntry.writeUInt32LE(0x02014b50, 0);
-    cdEntry.writeUInt16LE(20, 4);
-    cdEntry.writeUInt16LE(20, 6);
-    cdEntry.writeUInt16LE(0, 8);
-    cdEntry.writeUInt16LE(8, 10);
-    cdEntry.writeUInt16LE(0, 12);
-    cdEntry.writeUInt16LE(0, 14);
-    cdEntry.writeUInt32LE(crcVal >>> 0, 16);
-    cdEntry.writeUInt32LE(compressed.length, 20);
-    cdEntry.writeUInt32LE(content.length, 24);
-    cdEntry.writeUInt16LE(nameBytes.length, 28);
-    cdEntry.writeUInt16LE(0, 30);
-    cdEntry.writeUInt16LE(0, 32);
-    cdEntry.writeUInt16LE(0, 34);
-    cdEntry.writeUInt16LE(0, 36);
-    cdEntry.writeUInt32LE(0, 38);
-    cdEntry.writeUInt32LE(offset, 42);
-    nameBytes.copy(cdEntry, 46);
-    centralDir.push(cdEntry);
-
-    offset += localHeader.length + compressed.length;
+    const cd = Buffer.allocUnsafe(46 + nameBytes.length);
+    cd.writeUInt32LE(0x02014b50, 0);
+    cd.writeUInt16LE(20, 4);
+    cd.writeUInt16LE(20, 6);
+    cd.writeUInt16LE(0, 8);
+    cd.writeUInt16LE(8, 10);
+    cd.writeUInt16LE(0, 12);
+    cd.writeUInt16LE(0, 14);
+    cd.writeUInt32LE(crc >>> 0, 16);
+    cd.writeUInt32LE(compressed.length, 20);
+    cd.writeUInt32LE(content.length, 24);
+    cd.writeUInt16LE(nameBytes.length, 28);
+    cd.writeUInt16LE(0, 30);
+    cd.writeUInt16LE(0, 32);
+    cd.writeUInt16LE(0, 34);
+    cd.writeUInt16LE(0, 36);
+    cd.writeUInt32LE(0, 38);
+    cd.writeUInt32LE(mOffset, 42);
+    nameBytes.copy(cd, 46);
+    missingCd.push(cd);
+    mOffset += lh.length + compressed.length;
   }
+  const mCdBuf = Buffer.concat(missingCd);
+  const mEocd = Buffer.allocUnsafe(22);
+  mEocd.writeUInt32LE(0x06054b50, 0);
+  mEocd.writeUInt16LE(0, 4);
+  mEocd.writeUInt16LE(0, 6);
+  mEocd.writeUInt16LE(missingDocxEntries.length, 8);
+  mEocd.writeUInt16LE(missingDocxEntries.length, 10);
+  mEocd.writeUInt32LE(mCdBuf.length, 12);
+  mEocd.writeUInt32LE(mOffset, 16);
+  mEocd.writeUInt16LE(0, 20);
+  const zipMissingDocXml = Buffer.concat([...missingParts, mCdBuf, mEocd]);
+  assert.equal(await isValidDocx(zipMissingDocXml), false, 'ZIP missing word/document.xml is rejected');
 
-  const cdBuffer = Buffer.concat(centralDir);
-  const eocd = Buffer.allocUnsafe(22);
-  eocd.writeUInt32LE(0x06054b50, 0);
-  eocd.writeUInt16LE(0, 4);
-  eocd.writeUInt16LE(0, 6);
-  eocd.writeUInt16LE(entries.length, 8);
-  eocd.writeUInt16LE(entries.length, 10);
-  eocd.writeUInt32LE(cdBuffer.length, 12);
-  eocd.writeUInt32LE(offset, 16);
-  eocd.writeUInt16LE(0, 20);
+  console.log(`✓ Section 5 passed (oversized entry validation took ${elapsed}ms)`);
 
-  return Buffer.concat([...parts, cdBuffer, eocd]);
-}
+  // ─── Section 6: Route-level authentication & authorization with signed JWT ───
 
-// An entry that expands to DOCX_ENTRY_MAX_BYTES + 1 byte must be rejected,
-// and validation must terminate without buffering the full expanded content.
-const oversizedEntrySize = DOCX_ENTRY_MAX_BYTES + 1;
-const oversizedDocx = await buildOversizedDocxEntry(oversizedEntrySize);
-const t0 = Date.now();
-const oversizedResult = await isValidDocx(oversizedDocx);
-const elapsed = Date.now() - t0;
-assert.equal(oversizedResult, false, 'DOCX with oversized entry must be rejected');
-assert.ok(elapsed < 5000, `Validation of oversized entry must stop quickly (took ${elapsed}ms)`);
+  console.log('Section 6: Route authentication with signed backend JWT');
 
-// A malformed ZIP (truncated) must be rejected gracefully
-assert.equal(await isValidDocx(Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00])), false, 'Truncated ZIP rejected');
-// Totally garbage bytes
-assert.equal(await isValidDocx(Buffer.alloc(256, 0xff)), false, 'Garbage bytes rejected as DOCX');
+  process.chdir(testRoot);
 
-console.log(`✓ Section 5 passed (oversized entry validation took ${elapsed}ms)`);
-
-// ─── Section 6: Route-level authentication & authorization with signed JWT ───
-
-console.log('Section 6: Route authentication with signed backend JWT');
-
-const TEST_JWT_SECRET = 'upload-security-test-secret-key-32-chars-long';
-process.env.JWT_SECRET = TEST_JWT_SECRET;
-
-const testRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'elora-upload-security-'));
-const previousCwd = process.cwd();
-process.env.NODE_ENV = 'test';
-process.env.DATABASE_URL = '';
-process.env.SUPABASE_DB_URL = '';
-process.chdir(testRoot);
-
-try {
   const testDb = new Database(path.join(testRoot, 'elora.db'));
   testDb.exec(`
     CREATE TABLE users (
@@ -539,12 +696,21 @@ try {
   const studentToken = jwt.sign({ id: 'jwt_student_1' }, TEST_JWT_SECRET);
   const parentToken = jwt.sign({ id: 'jwt_parent_1' }, TEST_JWT_SECRET);
 
+  // Hermetic stub: explicitly stub Supabase client before importing routes
+  const supabaseModule = await import('../server/supabase.js');
+  supabaseModule.supabase.auth.getUser = async () => ({
+    data: { user: null },
+    error: new Error('Hermetic test stub: remote Supabase calls disabled') as any,
+  });
+
   const express = (await import('express')).default;
   const supertest = (await import('supertest')).default;
   const multer = (await import('multer')).default;
   const { default: documentRoutes } = await import('../server/routes/documents.js');
   const { default: filesRoutes } = await import('../server/routes/files.routes.js');
   const { getAuthorizedClassKnowledge, buildClassKnowledgePrompt } = await import('../server/services/classKnowledge.js');
+  const { isTeacherInClass, canUserAccessClass } = await import('../server/services/classroomAuth.js');
+  const { db: memoryDb } = await import('../server/db.js');
   const { uploadAssignmentAttachment } = await import('../server/controllers/assignments.js');
   const { requireAuth, requireRole } = await import('../server/middleware/auth.js');
 
@@ -623,11 +789,11 @@ try {
     .expect(200);
   assert.equal(filePdfRes.body.type, 'pdf', 'Files endpoint returns type=pdf');
 
-  // 6j. Files endpoint: valid WebP returns type=image
+  // 6j. Files endpoint: verified real WebP returns type=image
   const fileWebpRes = await request
     .post('/api/files/upload')
     .set('Authorization', `Bearer ${teacherToken}`)
-    .attach('file', MINIMAL_WEBP, { filename: 'photo.webp', contentType: 'image/webp' })
+    .attach('file', REAL_WEBP, { filename: 'photo.webp', contentType: 'image/webp' })
     .expect(200);
   assert.equal(fileWebpRes.body.type, 'image', 'Files endpoint returns type=image');
 
@@ -641,6 +807,73 @@ try {
     })
     .expect(400);
   assert.equal(fakeDocxRes.body.error, 'INVALID_FILE_CONTENT');
+
+  // 6l. Database-authoritative regression test: in-memory class without DB ownership is DENIED
+  (memoryDb as any).classes = (memoryDb as any).classes || [];
+  (memoryDb as any).classes.push({
+    id: 'unpersisted-memory-class',
+    name: 'Unpersisted Class',
+    teacherId: 'jwt_teacher_2',
+    teacherIds: ['jwt_teacher_2'],
+  });
+
+  // Database has no row for 'unpersisted-memory-class'.
+  // Non-demo teacher must be denied access despite in-memory match:
+  assert.equal(
+    await isTeacherInClass('jwt_teacher_2', 'unpersisted-memory-class'),
+    false,
+    'Ordinary teacher must be denied access to unpersisted in-memory class'
+  );
+  assert.equal(
+    await canUserAccessClass('jwt_teacher_2', 'teacher', 'unpersisted-memory-class'),
+    false,
+    'canUserAccessClass denies teacher access when class is not persisted in DB'
+  );
+
+  // Private document upload to unpersisted class must be rejected with 403
+  await request
+    .post('/api/documents/upload')
+    .set('Authorization', `Bearer ${otherTeacherToken}`)
+    .field('classId', 'unpersisted-memory-class')
+    .attach('file', MINIMAL_PDF, { filename: 'test.pdf', contentType: 'application/pdf' })
+    .expect(403);
+
+  // Private class knowledge reads for unpersisted class must return empty
+  const unpersistedDocs = await getAuthorizedClassKnowledge('jwt_teacher_2', 'teacher', 'unpersisted-memory-class');
+  assert.equal(unpersistedDocs.length, 0, 'Class knowledge reads denied for unpersisted in-memory class');
+
+  // Student in-memory enrollment without DB record must be denied for non-demo users
+  (memoryDb as any).enrollments = (memoryDb as any).enrollments || [];
+  (memoryDb as any).enrollments.push({
+    classId: 'unpersisted-memory-class',
+    studentId: 'jwt_student_1',
+    status: 'active',
+  });
+  assert.equal(
+    await canUserAccessClass('jwt_student_1', 'student', 'unpersisted-memory-class'),
+    false,
+    'Ordinary student must be denied access when enrollment is only in memory'
+  );
+
+  // Seed the demo class into the in-memory DB so the demo fallback can find it.
+  // (server/db.ts initialises `classes` as an empty array; demo teacher ownership
+  // is declared here explicitly to keep the test self-contained.)
+  (memoryDb as any).classes = (memoryDb as any).classes || [];
+  if (!(memoryDb as any).classes.find((c: any) => c.id === '1')) {
+    (memoryDb as any).classes.push({
+      id: '1',
+      name: 'Demo Sec 3 Mathematics',
+      teacherId: 'teacher_1',
+      teacherIds: ['teacher_1'],
+    });
+  }
+
+  // Preserved legitimate demo teacher access
+  assert.equal(
+    await isTeacherInClass('teacher_1', '1'),
+    true,
+    'Preserved demo teacher can access demo class'
+  );
 
   console.log('✓ Section 6 passed');
 
@@ -787,7 +1020,7 @@ try {
   assert.ok(validAttachmentRes.body.storagePath, 'Returns storage path');
   const storedPath1 = validAttachmentRes.body.storagePath;
   assert.equal(fsSync.existsSync(storedPath1), true, 'Attachment file was written to disk');
-  assert.equal(isPathInside(path.resolve(process.cwd(), 'uploads', 'assignment-attachments'), storedPath1), true, 'Path containment verified');
+  assert.equal(isPathInside(testAttachmentRoot, storedPath1), true, 'Path containment verified within test attachment root');
 
   // Replacement cleanup: uploading a new attachment with the same attachmentId unlinks the old file
   const replaceAttachmentRes = await isolatedRequest
@@ -819,17 +1052,33 @@ try {
   assert.equal(failedDbRes.body.error, 'Failed to upload attachment');
 
   // Confirm no leftover files from the failed upload
-  const uploadsDir = path.resolve(process.cwd(), 'uploads', 'assignment-attachments');
-  const existingFiles = fsSync.readdirSync(uploadsDir);
+  const existingFiles = fsSync.readdirSync(testAttachmentRoot);
   const rollbackFile = existingFiles.find(f => f.includes('att_test_rollback'));
   assert.equal(rollbackFile, undefined, 'File from failed DB write was cleaned up from disk');
 
   console.log('✓ Section 8 passed');
 
 } finally {
-  const { closeDatabaseForTests } = await import('../server/database.js');
-  closeDatabaseForTests();
-  process.chdir(previousCwd);
+  try {
+    const { closeDatabaseForTests } = await import('../server/database.js');
+    closeDatabaseForTests();
+  } catch {}
+
+  process.chdir(originalCwd);
+
+  // Restore modified environment variables
+  for (const key of Object.keys(process.env)) {
+    if (!(key in savedEnv)) {
+      delete process.env[key];
+    }
+  }
+  for (const [key, val] of Object.entries(savedEnv)) {
+    if (val !== undefined) {
+      process.env[key] = val;
+    }
+  }
+
+  // Remove temporary directory and all test-created files
   await fs.rm(testRoot, { recursive: true, force: true });
 }
 

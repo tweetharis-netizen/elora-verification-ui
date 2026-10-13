@@ -66,7 +66,7 @@ export async function isValidPdf(buffer: Buffer): Promise<boolean> {
  * Reads at most `limit` bytes from an unzipper Entry stream.
  * Returns the bytes read and whether the limit was exceeded.
  */
-async function readEntryBounded(
+export async function readEntryBounded(
   entryStream: any,
   limit: number,
   remainingBudget: { value: number }
@@ -165,27 +165,146 @@ export async function isValidDocx(buffer: Buffer): Promise<boolean> {
   }
 }
 
+/**
+ * Validates a legacy Word document (.doc) binary format.
+ *
+ * Structural criteria verified:
+ *   1. OLE2 Compound File Binary (CFB) container signature ([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]).
+ *   2. Container parses safely into structured storage without errors.
+ *   3. Contains a 'WordDocument' stream.
+ *   4. Stream starts with the File Information Block (FIB) base header (minimum 32 bytes).
+ *   5. wIdent magic number equals 0xA5EC (little-endian [0xec, 0xa5]).
+ *   6. nFib indicates a valid Word binary format version (Word 6.0/95 through Word 2007+).
+ *   7. For Word 97 and later (nFib >= 0x00C1), verifies the presence of the accompanying
+ *      table stream ('0Table' or '1Table') indicated by the fWhichTblStm flag in FibBase.
+ *   8. Verifies FIB word and dword count fields (csw, cslw) when present.
+ *
+ * Note: Validating legacy Word binary structures confirms format validity (OLE2 container,
+ * FIB header, version indicators, and table streams), but this format validation does not
+ * claim full DOC safety or antivirus protection.
+ */
 export function isValidLegacyDoc(buffer: Buffer): boolean {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 512) return false;
   if (!buffer.subarray(0, DOC_SIGNATURE.length).equals(DOC_SIGNATURE)) return false;
   try {
     const container = CFB.parse(buffer, { type: 'buffer' });
-    return Boolean(CFB.find(container, 'WordDocument'));
+    if (!container) return false;
+
+    const entry = CFB.find(container, 'WordDocument');
+    if (!entry || !entry.content) return false;
+
+    const content = Buffer.isBuffer(entry.content) ? entry.content : Buffer.from(entry.content);
+    if (content.length < 32) return false;
+
+    // wIdent (bytes 0..1, little-endian): MUST be 0xA5EC
+    const wIdent = content.readUInt16LE(0);
+    if (wIdent !== 0xa5ec) return false;
+
+    // nFib (bytes 2..3, little-endian): Word format version
+    const nFib = content.readUInt16LE(2);
+    if (nFib < 0x0065 || nFib > 0x0200) return false;
+
+    // For Word 97 and later (nFib >= 0x00C1):
+    if (nFib >= 0x00c1) {
+      // Bit 9 of flags at offset 10 is fWhichTblStm:
+      // 0 = 0Table, 1 = 1Table
+      const flags = content.readUInt16LE(10);
+      const fWhichTblStm = (flags & 0x0200) !== 0;
+      const tableStreamName = fWhichTblStm ? '1Table' : '0Table';
+      const tableEntry = CFB.find(container, tableStreamName);
+      if (!tableEntry) return false;
+
+      // Verify csw (offset 32) and cslw (offset 62) if stream is large enough
+      if (content.length >= 34) {
+        const csw = content.readUInt16LE(32);
+        if (csw !== 0x000e) return false;
+      }
+      if (content.length >= 64) {
+        const cslw = content.readUInt16LE(62);
+        if (cslw !== 0x0016) return false;
+      }
+    }
+
+    return true;
   } catch {
     return false;
   }
 }
 
 /**
- * Validates a WebP buffer by checking the RIFF....WEBP header.
- * Layout: bytes 0-3 = "RIFF", bytes 4-7 = file size (LE u32, ignored),
- * bytes 8-11 = "WEBP".
+ * Validates a WebP buffer by inspecting the RIFF container and chunks.
+ *
+ * Verifies:
+ *   1. Minimum 12-byte RIFF container header:
+ *      - Bytes 0..3: "RIFF"
+ *      - Bytes 8..11: "WEBP"
+ *   2. Declared RIFF file size in bytes 4..7:
+ *      - Must equal buffer.length - 8 (or allow 1-byte padding if odd).
+ *      - Buffer cannot be truncated, nor have unaligned/excess trailing content.
+ *   3. Rejects bare headers (minimum 20 bytes needed for RIFF + WEBP + 1 chunk header).
+ *   4. Parses chunk headers:
+ *      - First chunk must be one of "VP8 ", "VP8L", or "VP8X".
+ *      - Validates chunk payload boundaries against buffer length.
+ *      - Validates internal chunk signatures (e.g. VP8 keyframe start code 0x9D012A,
+ *        VP8L signature byte 0x2F, VP8X exact 10-byte payload length).
+ *      - Handles 2-byte alignment padding per RIFF specification.
  */
 export function isValidWebP(buffer: Buffer): boolean {
-  if (buffer.length < 12) return false;
-  return (
-    buffer.subarray(0, 4).equals(RIFF_SIGNATURE) &&
-    buffer.subarray(8, 12).equals(WEBP_MARKER)
-  );
+  if (!Buffer.isBuffer(buffer) || buffer.length < 12) return false;
+  if (!buffer.subarray(0, 4).equals(RIFF_SIGNATURE)) return false;
+  if (!buffer.subarray(8, 12).equals(WEBP_MARKER)) return false;
+
+  const riffSize = buffer.readUInt32LE(4);
+  const expectedTotal = riffSize + 8;
+  // Consistency with actual buffer length:
+  // Must not be truncated, and must not have arbitrary trailing content (at most 1 padding byte for odd riffSize).
+  if (buffer.length < expectedTotal || buffer.length > expectedTotal + 1) {
+    return false;
+  }
+
+  // Bare RIFFxxxxWEBP header (12 bytes) has no chunks and must be rejected.
+  // A chunk header needs 8 bytes (4-byte FourCC + 4-byte size), so min size is 20.
+  if (buffer.length < 20) return false;
+
+  let offset = 12;
+  let chunkCount = 0;
+
+  while (offset < buffer.length) {
+    if (offset + 8 > buffer.length) return false;
+
+    const fourCC = buffer.subarray(offset, offset + 4).toString('ascii');
+    const chunkSize = buffer.readUInt32LE(offset + 4);
+
+    if (chunkCount === 0 && !['VP8 ', 'VP8L', 'VP8X'].includes(fourCC)) {
+      return false;
+    }
+
+    const payloadStart = offset + 8;
+    const payloadEnd = payloadStart + chunkSize;
+    if (payloadEnd > buffer.length) return false;
+
+    if (fourCC === 'VP8 ') {
+      if (chunkSize < 10) return false;
+      // Keyframe start code: 0x9D 0x01 0x2A at payload offsets 3..5
+      if (
+        buffer[payloadStart + 3] !== 0x9d ||
+        buffer[payloadStart + 4] !== 0x01 ||
+        buffer[payloadStart + 5] !== 0x2a
+      ) {
+        return false;
+      }
+    } else if (fourCC === 'VP8L') {
+      if (chunkSize < 5 || buffer[payloadStart] !== 0x2f) return false;
+    } else if (fourCC === 'VP8X') {
+      if (chunkSize !== 10) return false;
+    }
+
+    const padding = chunkSize % 2;
+    offset = payloadEnd + padding;
+    chunkCount++;
+  }
+
+  return chunkCount > 0 && (offset === buffer.length || offset === buffer.length + 1);
 }
 
 function isValidUtf8Text(buffer: Buffer): boolean {

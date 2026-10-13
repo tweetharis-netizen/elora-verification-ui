@@ -1,5 +1,6 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { Toaster } from 'react-hot-toast';
+import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile';
 import { motion } from 'framer-motion';
 import {
   CheckCircle2, Clock, Users, BookOpen, MessageSquare, BarChart3, Shield,
@@ -651,11 +652,13 @@ const PilotProgramSection = () => {
   const [status, setStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
   const [loading, setLoading] = useState(false);
-  const [captchaToken, setCaptchaToken] = useState<string | null>('bypassed');
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const turnstileRef = useRef<TurnstileInstance | null>(null);
+  const captchaSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY ?? '';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim() || loading) return;
+    if (!email.trim() || loading || !captchaSiteKey || !captchaToken) return;
 
     setLoading(true);
     try {
@@ -672,10 +675,14 @@ const PilotProgramSection = () => {
       } else {
         const data = await response.json();
         alert(data.error || 'Something went wrong. Please try again.');
+        setCaptchaToken(null);
+        turnstileRef.current?.reset();
       }
     } catch (err) {
       console.error(err);
       alert('Failed to connect to the server. Please check your internet and try again.');
+      setCaptchaToken(null);
+      turnstileRef.current?.reset();
     } finally {
       setLoading(false);
     }
@@ -746,8 +753,8 @@ const PilotProgramSection = () => {
 
           {/* Waitlist Form */}
           <div className="max-w-md mx-auto pt-4">
-            <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-3">
-              <div className="flex-1 relative group">
+            <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] gap-3">
+              <div className="relative group min-w-0">
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40 group-focus-within:text-white/60 transition-colors" />
                 <input
                   type="email"
@@ -758,10 +765,25 @@ const PilotProgramSection = () => {
                   className="w-full pl-10 pr-4 py-3.5 rounded-xl bg-white/10 border border-white/20 text-white placeholder-white/30 focus:outline-none focus:border-white/50 focus:bg-white/15 transition-all text-sm shadow-inner"
                 />
               </div>
+              {captchaSiteKey ? (
+                <div className="w-full flex justify-center sm:col-span-2">
+                  <Turnstile
+                    ref={turnstileRef}
+                    siteKey={captchaSiteKey}
+                    onSuccess={(token) => setCaptchaToken(token)}
+                    onExpire={() => setCaptchaToken(null)}
+                    onError={() => setCaptchaToken(null)}
+                  />
+                </div>
+              ) : (
+                <p role="alert" className="w-full text-rose-100/90 text-xs text-center sm:col-span-2">
+                  Secure form verification is not configured. Please try again later.
+                </p>
+              )}
               <button
                 type="submit"
-                disabled={loading || !captchaToken}
-                className="bg-white text-elora-400 px-8 py-3.5 rounded-xl font-bold text-sm uppercase tracking-widest hover:bg-[#DDB76A] hover:text-[#28193D] transition-all hover:-translate-y-1 shadow-[0_10px_20px_rgba(0,0,0,0.1)] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
+                disabled={loading || !captchaSiteKey || !captchaToken}
+                className="sm:col-start-2 sm:row-start-1 bg-white text-elora-400 px-8 py-3.5 rounded-xl font-bold text-sm uppercase tracking-widest hover:bg-[#DDB76A] hover:text-[#28193D] transition-all hover:-translate-y-1 shadow-[0_10px_20px_rgba(0,0,0,0.1)] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
               >
                 {loading ? 'Sending...' : 'Register interest'}
               </button>

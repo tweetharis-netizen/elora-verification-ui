@@ -88,13 +88,15 @@ sqlite.exec(`
 const teacherAId = crypto.randomUUID();
 const teacherBId = crypto.randomUUID();
 const studentAId  = crypto.randomUUID();
+const unverifiedId = crypto.randomUUID();
 const classAId    = `class_${crypto.randomUUID()}`;
 const assignAId   = crypto.randomUUID(); // owned by teacherA in classA
 const assignBId   = crypto.randomUUID(); // owned by teacherB (no class)
 
-sqlite.prepare(`INSERT INTO users (id, name, email, role) VALUES (?, ?, ?, ?)`).run(teacherAId, 'Teacher Alpha', 'teacher.alpha@test.elora', 'teacher');
-sqlite.prepare(`INSERT INTO users (id, name, email, role) VALUES (?, ?, ?, ?)`).run(teacherBId, 'Teacher Beta',  'teacher.beta@test.elora',  'teacher');
-sqlite.prepare(`INSERT INTO users (id, name, email, role) VALUES (?, ?, ?, ?)`).run(studentAId, 'Student Alpha', 'student.alpha@test.elora', 'student');
+sqlite.prepare(`INSERT INTO users (id, name, email, role, is_verified) VALUES (?, ?, ?, ?, 1)`).run(teacherAId, 'Teacher Alpha', 'teacher.alpha@test.elora', 'teacher');
+sqlite.prepare(`INSERT INTO users (id, name, email, role, is_verified) VALUES (?, ?, ?, ?, 1)`).run(teacherBId, 'Teacher Beta',  'teacher.beta@test.elora',  'teacher');
+sqlite.prepare(`INSERT INTO users (id, name, email, role, is_verified) VALUES (?, ?, ?, ?, 1)`).run(studentAId, 'Student Alpha', 'student.alpha@test.elora', 'student');
+sqlite.prepare(`INSERT INTO users (id, name, email, role, is_verified) VALUES (?, ?, ?, ?, 0)`).run(unverifiedId, 'Unverified User', 'unverified@test.elora', 'student');
 
 sqlite.prepare(`INSERT INTO classes (id, name, teacher_id, join_code, access_code) VALUES (?, ?, ?, ?, ?)`).run(classAId, 'Class Alpha', teacherAId, 'TSTABC', 'TSTABC');
 
@@ -260,6 +262,14 @@ console.log('\n━━━ SCENARIO F: Valid JWT but user not in DB → GET /prote
     const r = await req('GET', '/protected', { token });
     if (r.status === 401) pass(`Token for deleted user → 401 Unauthorized`);
     else fail(`Expected 401, got ${r.status}: ${JSON.stringify(r.body)}`);
+}
+
+console.log('\\n━━━ SCENARIO F2: Unverified backend JWT is rejected ━━━');
+{
+    const token = makeJwt(unverifiedId, 'student');
+    const r = await req('GET', '/protected', { token });
+    if (r.status === 403) pass('Unverified account JWT is rejected → 403');
+    else fail(`Expected 403 for unverified JWT, got ${r.status}: ${JSON.stringify(r.body)}`);
 }
 
 console.log('\n━━━ SCENARIO G: Unsigned identity headers cannot authenticate ━━━');

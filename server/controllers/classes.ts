@@ -250,7 +250,7 @@ export const joinClass = async (req: AuthRequest, res: Response) => {
             }
 
             // Sync in-memory demo enrollments for mock/test environments
-            const isDemo = DEMO_USER_IDS.has(studentId) || studentId.startsWith('student_') || studentId === 'student-123';
+            const isDemo = process.env.NODE_ENV !== 'production' && (DEMO_USER_IDS.has(studentId) || studentId.startsWith('student_') || studentId === 'student-123');
             if (isDemo && (memoryDb as any).enrollments) {
                 const existingMemEnrollment = (memoryDb as any).enrollments.find((e: any) => 
                     (e.classroomId === tc.id || e.classId === tc.id) && (e.studentId === studentId || e.userId === studentId)

@@ -74,6 +74,8 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = (props) => {
 
     useEffect(() => {
         const handleMessage = (event: MessageEvent) => {
+            if (!iframeRef.current?.contentWindow || event.source !== iframeRef.current.contentWindow) return;
+
             if (event.data?.type === 'ELORA_TELEMETRY') {
                 // STRICT ISOLATION: Ignore telemetry if this is a Copilot sandbox
                 if (!props.isTracked && !isTracked) return; 
@@ -113,6 +115,7 @@ export const InteractiveCanvas: React.FC<InteractiveCanvasProps> = (props) => {
 
     useEffect(() => {
       const handleGameMessage = (event: MessageEvent) => {
+        if (!iframeRef.current?.contentWindow || event.source !== iframeRef.current.contentWindow) return;
         if (event.data?.type === 'ELORA_ASSIGNMENT_COMPLETE') {
           console.log('[Elora Telemetry] Assignment Completed:', event.data);
           if (onAssignmentComplete) {

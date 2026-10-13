@@ -374,7 +374,13 @@ export default function DashboardPage() {
                                 {activities.map((activity) => (
                                     <li key={activity.id}>
                                         <span className="activity-dot"></span>
-                                        <p dangerouslySetInnerHTML={{ __html: activity.title.replace(/students|Sarah Lee|Algebra Quiz 1/g, (m: string) => `<strong>${m}</strong>`) }}></p>
+                                        <p>
+                                            {activity.title.split(/(students|Sarah Lee|Algebra Quiz 1)/gi).map((part, index) =>
+                                                /^(students|Sarah Lee|Algebra Quiz 1)$/i.test(part)
+                                                    ? <strong key={index}>{part}</strong>
+                                                    : part
+                                            )}
+                                        </p>
                                         <span className="activity-time">{activity.time}</span>
                                     </li>
                                 ))}

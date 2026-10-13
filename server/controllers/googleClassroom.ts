@@ -2,6 +2,8 @@ import { Request, Response } from 'express';
 import { google } from 'googleapis';
 import { db } from '../database.js';
 import dotenv from 'dotenv';
+import type { AuthRequest } from '../middleware/auth.js';
+import { createGoogleOAuthState, verifyGoogleOAuthState } from '../security/googleOAuthState.js';
 dotenv.config();
 
 // Safety check to prevent silent failures
@@ -67,26 +69,36 @@ export const getTeacherOAuth2Client = (teacherId: string) => {
   return client;
 };
 
-export const generateAuthUrl = (req: Request, res: Response) => {
-  let teacherId = req.query.teacherId as string;
+export const generateAuthUrl = (req: AuthRequest, res: Response) => {
+  const teacherId = req.user?.id;
   if (!teacherId) {
-    const fallback = db.prepare("SELECT id FROM users WHERE role = 'teacher' LIMIT 1").get() as any;
-    teacherId = fallback ? fallback.id : 'unknown_teacher';
+    res.status(401).json({ error: 'Authentication required.' });
+    return;
   }
 
-  const oauth2Client = getOAuth2Client(); 
-  const url = oauth2Client.generateAuthUrl({
-    access_type: 'offline',
-    state: teacherId,
-    prompt: 'consent', // FORCES GOOGLE TO SHOW THE NEW SCOPES
-    scope: [
-      'https://www.googleapis.com/auth/classroom.courses.readonly',
-      'https://www.googleapis.com/auth/classroom.rosters.readonly',
-      'https://www.googleapis.com/auth/classroom.coursework.students',
-      'https://www.googleapis.com/auth/classroom.coursework.me'
-    ],
-  });
-  res.redirect(url);
+  try {
+    const state = createGoogleOAuthState(teacherId);
+    const oauth2Client = getOAuth2Client();
+    const url = oauth2Client.generateAuthUrl({
+      access_type: 'offline',
+      state,
+      prompt: 'consent',
+      scope: [
+        'https://www.googleapis.com/auth/classroom.courses.readonly',
+        'https://www.googleapis.com/auth/classroom.rosters.readonly',
+        'https://www.googleapis.com/auth/classroom.coursework.students',
+        'https://www.googleapis.com/auth/classroom.coursework.me'
+      ],
+    });
+    if (req.method === 'POST') {
+      res.json({ url });
+      return;
+    }
+    res.redirect(url);
+  } catch (error) {
+    console.error('[Google OAuth] Unable to start OAuth flow:', error);
+    res.status(503).json({ error: 'Google Classroom connection is not configured.' });
+  }
 };
 
 /**
@@ -102,8 +114,8 @@ export const generateAuthUrl = (req: Request, res: Response) => {
  *   - join_code is generated uniquely per course to satisfy UNIQUE NOT NULL.
  */
 export const handleCallback = async (req: Request, res: Response): Promise<void> => {
-    const code = req.query.code as string | undefined;
-    const teacherId = req.query.state as string | undefined; // recovered from state param
+    const code = typeof req.query.code === 'string' ? req.query.code : undefined;
+    const state = typeof req.query.state === 'string' ? req.query.state : '';
     const frontendUrl = process.env.FRONTEND_URL || process.env.APP_URL || process.env.NEXT_PUBLIC_SITE_URL || 'https://e-lora.dev';
 
     if (!code) {
@@ -111,7 +123,21 @@ export const handleCallback = async (req: Request, res: Response): Promise<void>
         return;
     }
 
+    let teacherId: string;
     try {
+        teacherId = verifyGoogleOAuthState(state);
+    } catch {
+        res.redirect(`${frontendUrl}/teacher/dashboard?sync=error&reason=invalid_state`);
+        return;
+    }
+
+    try {
+        const teacher = await db.get('SELECT id, role FROM users WHERE id = ?', teacherId) as any;
+        if (!teacher || teacher.role !== 'teacher') {
+            res.redirect(`${frontendUrl}/teacher/dashboard?sync=error&reason=teacher_not_authorized`);
+            return;
+        }
+
         const oauth2Client = getOAuth2Client();
         const { tokens } = await oauth2Client.getToken(code);
         oauth2Client.setCredentials(tokens);

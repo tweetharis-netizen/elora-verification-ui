@@ -1,9 +1,23 @@
 import express from 'express';
 import http from 'node:http';
-import { db } from '../server/database.js';
-import { runMigrations } from '../server/db/migrator.js';
-import assignmentsRouter from '../server/routes/assignments.js';
-import practiceRouter from '../server/routes/practice.routes.js';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+// Never let this regression test connect to a developer or production database.
+const originalCwd = process.cwd();
+const envKeys = ['NODE_ENV', 'DATABASE_URL', 'SUPABASE_DB_URL', 'SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY'] as const;
+const originalEnv = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
+process.env.NODE_ENV = 'test';
+for (const key of envKeys.filter((key) => key !== 'NODE_ENV')) delete process.env[key];
+const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'elora-assessment-integrity-'));
+process.chdir(tempDir);
+
+// Import database-backed modules only after pointing SQLite at the disposable temp directory.
+const { db } = await import('../server/database.js');
+const { runMigrations } = await import('../server/db/migrator.js');
+const assignmentsRouter = (await import('../server/routes/assignments.js')).default;
+const practiceRouter = (await import('../server/routes/practice.routes.js')).default;
 
 const PASS = '\x1b[32m✓\x1b[0m';
 const FAIL = '\x1b[31m✗\x1b[0m';
@@ -30,12 +44,30 @@ async function request(base: string, path: string, options: RequestInit = {}, us
     return { status: response.status, body: text ? JSON.parse(text) : null };
 }
 
-await runMigrations();
-const app = express();
+let server: http.Server;
+try {
+    await runMigrations();
+
+    // The disposable SQLite database enforces foreign keys. Seed the identities
+    // used by the header-auth test harness so practice attempts can be persisted.
+    await db.run(
+        `INSERT INTO users (id, name, email, role, is_verified)
+         VALUES (?, ?, ?, ?, 1)
+         ON CONFLICT (id) DO NOTHING`,
+        'student_1', 'Test Student', 'student_1@tests.elora.invalid', 'student',
+    );
+    await db.run(
+        `INSERT INTO users (id, name, email, role, is_verified)
+         VALUES (?, ?, ?, ?, 1)
+         ON CONFLICT (id) DO NOTHING`,
+        'parent_1', 'Test Parent', 'parent_1@tests.elora.invalid', 'parent',
+    );
+
+    const app = express();
 app.use(express.json());
 app.use('/api/assignments', assignmentsRouter);
 app.use('/api/practice', practiceRouter);
-const server = await new Promise<http.Server>(resolve => {
+server = await new Promise<http.Server>(resolve => {
     const instance = app.listen(0, () => resolve(instance));
 });
 const base = `http://127.0.0.1:${(server.address() as any).port}`;
@@ -81,9 +113,19 @@ try {
     });
     check(invalid.status === 404, 'Missing attempts are rejected');
 } finally {
-    server.close();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
     await db.run(`DELETE FROM practice_attempts WHERE student_id = 'student_1'`);
     await db.run(`DELETE FROM assessment_submissions WHERE student_id = 'student_1'`);
+}
+
+} finally {
+    process.chdir(originalCwd);
+    await fs.rm(tempDir, { recursive: true, force: true });
+    for (const key of envKeys) {
+        const value = originalEnv[key];
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+    }
 }
 
 if (failed > 0) process.exitCode = 1;

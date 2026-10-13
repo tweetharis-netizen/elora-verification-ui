@@ -21,7 +21,7 @@ router.post('/', async (req: Request, res: Response) => {
     }
 
     // Verify Turnstile CAPTCHA
-    const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0] || req.socket.remoteAddress;
+    const clientIp = req.ip || req.socket.remoteAddress;
     if (process.env.NODE_ENV === 'production' && !captchaToken) {
         return res.status(400).json({ error: 'CAPTCHA is required' });
     }

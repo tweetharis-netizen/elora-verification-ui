@@ -31,6 +31,7 @@ import notificationRoutes from '../server/routes/notifications.routes.js';
 import eloraRoutes from '../server/routes/elora.routes.js';
 import geminiRoutes from '../server/routes/geminiRoutes.js';
 import authRoutes from '../server/routes/auth.routes.js';
+import googleRoutes from '../server/routes/google.routes.js';
 import waitlistRoutes from '../server/routes/waitlist.routes.js';
 import contactRoutes from '../server/routes/contact.routes.js';
 import notesRoutes from '../server/routes/notes.routes.js';
@@ -264,6 +265,7 @@ if (!seeded) {
 
 // Apply specialized rate limiters
 app.use('/api/auth', authRoutes);
+app.use('/api/auth/google', googleRoutes);
 app.use('/api/waitlist', waitlistRateLimiter, waitlistRoutes);
 app.use('/api/contact', contactRoutes);
 app.use('/api/llm', aiRateLimiter, llmRoutes);

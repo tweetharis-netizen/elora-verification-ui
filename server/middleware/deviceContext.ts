@@ -12,6 +12,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { AuthRequest } from './auth.js';
 import { normalizeTimezone } from '../services/deviceContext.js';
+import { anonymizeIpForLogging } from './security.js';
 
 export interface DeviceContext {
     timezone: string;           // IANA timezone (e.g., 'America/New_York')
@@ -55,10 +56,7 @@ function detectDeviceType(userAgent: string): 'mobile' | 'tablet' | 'desktop' | 
  * Extract client IP address from request (respecting proxy headers)
  */
 function getClientIp(req: Request): string {
-    const forwarded = req.headers['x-forwarded-for'];
-    if (typeof forwarded === 'string') {
-        return forwarded.split(',')[0].trim();
-    }
+    // Express resolves the trusted proxy chain; never parse X-Forwarded-For directly.
     return req.ip || req.socket.remoteAddress || 'unknown';
 }
 
@@ -115,7 +113,7 @@ export const deviceContextMiddleware = (req: AuthRequest, res: Response, next: N
         const deviceType = detectDeviceType(userAgent);
         
         // 4. Get IP address
-        const ipAddress = getClientIp(req);
+        const ipAddress = anonymizeIpForLogging(getClientIp(req)) || 'unknown';
         
         // 5. Extract country/region from headers (optional, may come from CDN)
         const country = (req.headers['x-country'] as string) || undefined;

@@ -6,7 +6,7 @@ import { sqliteDb, DEMO_USER_IDS } from '../database.js';
  * Throws an Error if not enrolled.
  */
 export async function validateStudentEnrollment(studentId: string, classId: string): Promise<void> {
-  const isDemo = DEMO_USER_IDS.has(studentId) || studentId.startsWith('student_') || studentId === 'student-123' || !process.env.DATABASE_URL;
+  const isDemo = process.env.NODE_ENV !== 'production' && (DEMO_USER_IDS.has(studentId) || studentId.startsWith('student_') || studentId === 'student-123');
   
   if (isDemo) {
     const enrolled = db.enrollments.some(e =>
@@ -38,7 +38,7 @@ export async function validateStudentEnrollment(studentId: string, classId: stri
 export async function fetch_recent_classroom_posts(studentId: string, classId: string, query?: string): Promise<any[]> {
   await validateStudentEnrollment(studentId, classId);
   
-  const isDemo = DEMO_USER_IDS.has(studentId) || studentId.startsWith('student_') || studentId === 'student-123' || !process.env.DATABASE_URL;
+  const isDemo = process.env.NODE_ENV !== 'production' && (DEMO_USER_IDS.has(studentId) || studentId.startsWith('student_') || studentId === 'student-123');
   const targetClassId = classId === 'demo-class-1' ? '1' : classId;
   
   if (isDemo) {
@@ -66,7 +66,7 @@ export async function fetch_recent_classroom_posts(studentId: string, classId: s
 export async function fetch_lesson_materials(studentId: string, classId: string, topic?: string): Promise<any[]> {
   await validateStudentEnrollment(studentId, classId);
   
-  const isDemo = DEMO_USER_IDS.has(studentId) || studentId.startsWith('student_') || studentId === 'student-123' || !process.env.DATABASE_URL;
+  const isDemo = process.env.NODE_ENV !== 'production' && (DEMO_USER_IDS.has(studentId) || studentId.startsWith('student_') || studentId === 'student-123');
   const targetClassId = classId === 'demo-class-1' ? '1' : classId;
   
   if (isDemo) {

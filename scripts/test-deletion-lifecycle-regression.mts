@@ -13,8 +13,28 @@
 
 import express from 'express';
 import assert from 'node:assert/strict';
-import assignmentsRouter from '../server/routes/assignments.js';
-import { db } from '../server/database.js';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+// Run against a disposable SQLite file only. Never inherit a developer's or
+// production database connection into a destructive regression test.
+const originalCwd = process.cwd();
+const envKeys = [
+  'NODE_ENV', 'DATABASE_URL', 'SUPABASE_DB_URL', 'SUPABASE_URL',
+  'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_KEY',
+  'VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY',
+] as const;
+const originalEnv = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
+process.env.NODE_ENV = 'test';
+for (const key of envKeys.filter((key) => key !== 'NODE_ENV')) delete process.env[key];
+const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'elora-deletion-lifecycle-'));
+process.chdir(tempDir);
+
+// Import DB-backed modules only after the disposable database path is active.
+const { db } = await import('../server/database.js');
+const { runMigrations } = await import('../server/db/migrator.js');
+const assignmentsRouter = (await import('../server/routes/assignments.js')).default;
 
 // Setup in-memory localStorage for Node testing
 const storageMap = new Map<string, string>();
@@ -219,9 +239,12 @@ async function runRegressionSuite() {
   const server = app.listen(0);
   const address = server.address() as any;
   const baseUrl = `http://127.0.0.1:${address.port}`;
-  const teacherId = 'test-teacher-regression';
+  // The auth middleware deliberately accepts only its fixed demo identities
+  // as unsigned headers in test/development. Seed that identity in this isolated DB
+  // so foreign-key constraints still exercise real assignment persistence.
+  const teacherId = 'teacher_1';
   await db.run(
-    `INSERT INTO users (id, name, email, role) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,
+    `INSERT INTO users (id, name, email, role, is_verified) VALUES (?, ?, ?, ?, 1) ON CONFLICT (id) DO NOTHING`,
     teacherId, 'Test Teacher Regression', 'teacher_regression@test.com', 'teacher'
   );
   const headers = getAuthHeaders(teacherId);
@@ -469,7 +492,18 @@ async function runRegressionSuite() {
   }
 }
 
-runRegressionSuite().catch((err) => {
+try {
+  await runMigrations();
+  await runRegressionSuite();
+} catch (err) {
   console.error('\n❌ Deletion Lifecycle Regression Test Failed:', err);
-  process.exit(1);
-});
+  process.exitCode = 1;
+} finally {
+  process.chdir(originalCwd);
+  await fs.rm(tempDir, { recursive: true, force: true });
+  for (const key of envKeys) {
+    const value = originalEnv[key];
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+}

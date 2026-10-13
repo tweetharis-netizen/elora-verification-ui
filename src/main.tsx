@@ -13,13 +13,29 @@ import './index.css';
 initializeDeviceContext();
 
 window.addEventListener('error', (event) => {
-  document.body.innerHTML = `
-    <div style="background:#2D213F; color:white; padding:2rem; font-family:sans-serif; min-height:100vh;">
-      <h1 style="color:#ff6b6b;">FATAL REACT CRASH</h1>
-      <p>The app failed to mount. Here is the raw error:</p>
-      <pre style="background:#1a1025; padding:1rem; border-radius:8px; overflow-x:auto;">${event.error?.stack || event.message}</pre>
-    </div>
-  `;
+  console.error('Uncaught application error:', event.error ?? event.message);
+
+  const wrapper = document.createElement('div');
+  wrapper.setAttribute('role', 'alert');
+  wrapper.style.cssText = 'background:#2D213F;color:white;padding:2rem;font-family:sans-serif;min-height:100vh;';
+
+  const title = document.createElement('h1');
+  title.style.color = '#ff6b6b';
+  title.textContent = 'FATAL REACT CRASH';
+
+  const description = document.createElement('p');
+  description.textContent = 'The app encountered an unexpected error. Please refresh the page.';
+
+  if (import.meta.env.DEV) {
+    const details = document.createElement('pre');
+    details.style.cssText = 'background:#1a1025;padding:1rem;border-radius:8px;overflow-x:auto;';
+    details.textContent = String(event.error?.stack || event.message || 'Unknown error');
+    wrapper.append(title, description, details);
+  } else {
+    wrapper.append(title, description);
+  }
+
+  document.body.replaceChildren(wrapper);
 });
 
 posthog.init(import.meta.env.VITE_POSTHOG_KEY, { api_host: import.meta.env.VITE_POSTHOG_HOST });

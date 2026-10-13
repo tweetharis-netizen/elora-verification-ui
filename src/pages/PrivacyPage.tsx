@@ -274,6 +274,7 @@ export default function PrivacyPage() {
                   </p>
                   <ul className="list-disc pl-6 space-y-2 mb-4">
                     <li><strong>Hosting & Edge CDN:</strong> Vercel Inc. for resilient frontend deployment.</li>
+                    <li><strong>Bot and abuse prevention:</strong> Cloudflare Turnstile is used to verify public waitlist submissions. The server validates one-time tokens with Cloudflare’s Siteverify API.</li>
                     <li><strong>Database & Authentication:</strong> Supabase / Cloud SQL for encrypted data persistence.</li>
                     <li><strong>AI Model Acceleration:</strong> Groq, Cerebras, and OpenAI API enterprise gateways bound by strict zero-data-retention data processing addendums (DPAs).</li>
                   </ul>

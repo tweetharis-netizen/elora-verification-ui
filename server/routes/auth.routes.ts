@@ -8,7 +8,7 @@ import { sendWelcomeEmail, sendPasswordResetOtpEmail } from '../utils/resendServ
 import { generateDeviceHash, normalizeTimezone, updateDeviceContext } from '../services/deviceContext.js';
 import { db } from '../database.js';
 import { requireAuth, AuthRequest } from '../middleware/auth.js';
-import { authRateLimiter } from '../middleware/security.js';
+import { authRateLimiter, anonymizeIpForLogging } from '../middleware/security.js';
 
 const router = Router();
 
@@ -82,7 +82,7 @@ router.post('/signup', authRateLimiter, async (req: Request, res: Response) => {
         const verification_token = crypto.randomBytes(32).toString('hex');
 
         const userAgent = (req.headers['user-agent'] as string) || '';
-        const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0].trim() || req.ip || req.socket.remoteAddress || '';
+        const ip = req.ip || req.socket.remoteAddress || '';
         const timezone = normalizeTimezone((req.headers['x-timezone'] as string) || req.body.timezone || 'UTC');
         const device_hash = generateDeviceHash(userAgent, ip);
 
@@ -97,7 +97,7 @@ router.post('/signup', authRateLimiter, async (req: Request, res: Response) => {
                 verification_token,
                 timezone,
                 device_hash,
-                last_login_ip: ip || 'unknown',
+                last_login_ip: anonymizeIpForLogging(ip) || 'unknown',
             });
             
             if (!error) {
@@ -122,7 +122,7 @@ router.post('/signup', authRateLimiter, async (req: Request, res: Response) => {
                     verification_token,
                     timezone,
                     device_hash,
-                    ip || 'unknown'
+                    anonymizeIpForLogging(ip) || 'unknown'
                 );
                 inserted = true;
             } catch (errSqlite: any) {
@@ -142,8 +142,7 @@ router.post('/signup', authRateLimiter, async (req: Request, res: Response) => {
             console.warn('[Auth Signup] Non-blocking welcome email warning:', err);
         });
 
-        const token = jwt.sign({ id, role }, getJwtSecret(), { expiresIn: '1d' });
-        res.status(201).json({ id, name: cleanName, email: cleanEmail, role, token, is_verified: 0 });
+        res.status(201).json({ id, name: cleanName, email: cleanEmail, role, is_verified: 0, verificationRequired: true });
     } catch (err: any) {
         console.error('[Auth Error]', err);
         if (err.message && err.message.includes('UNIQUE constraint failed')) {
@@ -175,7 +174,7 @@ router.post('/login', authRateLimiter, async (req: Request, res: Response) => {
 
     try {
         const userAgent = (req.headers['user-agent'] as string) || '';
-        const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0].trim() || req.ip || req.socket.remoteAddress || '';
+        const ip = req.ip || req.socket.remoteAddress || '';
         const timezone = (req.headers['x-timezone'] as string) || req.body.timezone || 'UTC';
 
         // HARDCODED BYPASS FOR DEMO USERS (strictly non-production / local dev only)

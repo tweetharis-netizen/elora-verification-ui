@@ -1,17 +1,34 @@
 import assert from 'node:assert/strict';
 import express from 'express';
 import { once } from 'node:events';
-import copilotRoutes from '../server/routes/copilotFeedback.routes.js';
-import remediationRoutes from '../server/routes/remediation.routes.js';
-import eloraRoutes from '../server/routes/elora.routes.js';
-import { db } from '../server/db.js';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 
-const previousNodeEnv = process.env.NODE_ENV;
+const originalCwd = process.cwd();
+const envKeys = [
+  'NODE_ENV', 'DATABASE_URL', 'SUPABASE_DB_URL', 'SUPABASE_URL',
+  'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_KEY',
+  'VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY',
+] as const;
+const originalEnv = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
+process.env.NODE_ENV = 'test';
+for (const key of envKeys.filter((key) => key !== 'NODE_ENV')) delete process.env[key];
+const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'elora-auth-route-guards-'));
+process.chdir(tempDir);
+
+// Import route modules only after the test has isolated all database configuration.
+const copilotRoutes = (await import('../server/routes/copilotFeedback.routes.js')).default;
+const remediationRoutes = (await import('../server/routes/remediation.routes.js')).default;
+const eloraRoutes = (await import('../server/routes/elora.routes.js')).default;
+const googleRoutes = (await import('../server/routes/google.routes.js')).default;
+const { db } = await import('../server/db.js');
 const app = express();
 app.use(express.json());
 app.use('/api/copilot', copilotRoutes);
 app.use('/api/remediation', remediationRoutes);
 app.use('/api/elora', eloraRoutes);
+app.use('/api/auth/google', googleRoutes);
 
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
@@ -37,6 +54,8 @@ try {
   process.env.NODE_ENV = 'production';
   const protectedRequests = [
     ['GET', '/api/remediation', undefined],
+    ['GET', '/api/auth/google?teacherId=teacher_1', undefined],
+    ['POST', '/api/auth/google/start', undefined],
     ['POST', '/api/remediation/dispatch', { bundleId: 'anything' }],
     ['POST', '/api/remediation/resolve', { bundleId: 'anything' }],
     ['POST', '/api/copilot/message', { input: 'test', role: 'teacher' }],
@@ -111,7 +130,12 @@ try {
 
   console.log('✓ Auth API route guards and remediation ownership tests passed.');
 } finally {
-  server.close();
-  if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
-  else process.env.NODE_ENV = previousNodeEnv;
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  process.chdir(originalCwd);
+  await fs.rm(tempDir, { recursive: true, force: true });
+  for (const key of envKeys) {
+    const value = originalEnv[key];
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
 }

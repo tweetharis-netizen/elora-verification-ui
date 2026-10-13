@@ -146,7 +146,7 @@ const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/sit
  * Test secret: always succeeds in dev. Replace with real key from Cloudflare dashboard.
  * https://developers.cloudflare.com/turnstile/get-started/
  */
-const TURNSTILE_SECRET = process.env.TURNSTILE_SECRET_KEY ?? '1x0000000000000000000000000000000AA';
+const TURNSTILE_TEST_SECRET = '1x0000000000000000000000000000000AA';
 
 /**
  * Verifies a Turnstile token against Cloudflare's API.
@@ -155,14 +155,23 @@ const TURNSTILE_SECRET = process.env.TURNSTILE_SECRET_KEY ?? '1x0000000000000000
 export async function verifyTurnstileToken(token: string, remoteip?: string): Promise<boolean> {
     if (!token) return false;
 
-    // In non-production with the dummy test secret, always pass.
-    if (process.env.NODE_ENV !== 'production' && TURNSTILE_SECRET.startsWith('1x000')) {
+    const configuredSecret = process.env.TURNSTILE_SECRET_KEY;
+    const isProduction = process.env.NODE_ENV === 'production';
+
+    // Test credentials must never silently become the production verifier.
+    if (isProduction && (!configuredSecret || configuredSecret.startsWith('1x000') || configuredSecret.startsWith('YOUR_'))) {
+        securityLog('CAPTCHA_CONFIG_ERROR', remoteip, { reason: 'missing_or_test_secret' });
+        return false;
+    }
+
+    const secret = configuredSecret || TURNSTILE_TEST_SECRET;
+    if (!isProduction && secret.startsWith('1x000')) {
         return true;
     }
 
     try {
-        const params = new URLSearchParams({ secret: TURNSTILE_SECRET, response: token });
-        if (remoteip) params.append('remoteip', remoteip);
+        const params = new URLSearchParams({ secret, response: token });
+        // remoteip is optional in Turnstile Siteverify; do not disclose full IPs to Cloudflare.
 
         const res = await fetch(TURNSTILE_VERIFY_URL, {
             method: 'POST',
@@ -198,7 +207,7 @@ export async function requireCaptcha(req: Request, res: Response, next: NextFunc
     }
 
     if (captchaToken) {
-        const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0] || req.socket.remoteAddress;
+        const clientIp = req.ip || req.socket.remoteAddress;
         const valid = await verifyTurnstileToken(captchaToken, clientIp);
         if (!valid) {
             securityLog('CAPTCHA_REJECTED', clientIp);
@@ -215,6 +224,7 @@ export async function requireCaptcha(req: Request, res: Response, next: NextFunc
 type SecurityEvent =
     | 'CAPTCHA_FAIL'
     | 'CAPTCHA_REJECTED'
+    | 'CAPTCHA_CONFIG_ERROR'
     | 'RATE_LIMITED'
     | 'AUTH_SUCCESS'
     | 'AUTH_FAIL'
@@ -224,9 +234,28 @@ type SecurityEvent =
  * Lightweight security event logger.
  * In production, pipe this to a SIEM or logging service (e.g. Datadog, Logtail).
  */
+export function anonymizeIpForLogging(ip?: string): string | undefined {
+    if (!ip || typeof ip !== 'string') return undefined;
+    const value = ip.trim();
+
+    const mappedV4 = value.match(/^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}$/i);
+    if (mappedV4) return `${mappedV4[1]}.0`;
+
+    const ipv4 = value.match(/^(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}$/);
+    if (ipv4) return `${ipv4[1]}.0`;
+
+    if (value.includes(':')) {
+        const groups = value.split(':').filter(Boolean);
+        return groups.length > 0 ? `${groups.slice(0, 2).join(':')}::` : '::';
+    }
+
+    return 'redacted';
+}
+
 export function securityLog(event: SecurityEvent, ip?: string, meta?: Record<string, unknown>): void {
     const timestamp = new Date().toISOString();
-    const entry = { timestamp, event, ip: ip ?? 'unknown', ...meta };
-    // Use stderr so security events are always visible regardless of log level
+    const entry = { timestamp, event, ...meta, ip: anonymizeIpForLogging(ip) ?? 'unknown' };
+    // Use stderr so security events are always visible regardless of log level.
+    // IPs are truncated before writing to logs to match the platform's privacy promise.
     console.error(`[SECURITY] ${JSON.stringify(entry)}`);
 }

@@ -3,10 +3,10 @@ import { supabase, isSupabaseConfigured } from '../supabase.js';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
-import { sendVerificationEmail } from '../utils/emailService.js';
+import { sendSignupVerificationOtp } from '../utils/emailService.js';
 import { sendWelcomeEmail, sendPasswordResetOtpEmail } from '../utils/resendService.js';
 import { generateDeviceHash, normalizeTimezone, updateDeviceContext } from '../services/deviceContext.js';
-import { db } from '../database.js';
+import { db, withTransaction } from '../database.js';
 import { requireAuth, AuthRequest } from '../middleware/auth.js';
 import { authRateLimiter } from '../middleware/security.js';
 
@@ -100,6 +100,8 @@ router.post('/signup', authRateLimiter, async (req: Request, res: Response) => {
         const salt = await bcrypt.genSalt(10);
         const password_hash = await bcrypt.hash(password, salt);
         const verification_token = crypto.randomBytes(32).toString('hex');
+        const email_verification_otp = String(crypto.randomInt(100000, 1000000));
+        const email_verification_expires_at = new Date(Date.now() + 10 * 60 * 1000).toISOString();
 
         const userAgent = (req.headers['user-agent'] as string) || '';
         const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0].trim() || req.ip || req.socket.remoteAddress || '';
@@ -119,6 +121,9 @@ router.post('/signup', authRateLimiter, async (req: Request, res: Response) => {
                 device_hash,
                 last_login_ip: ip || 'unknown',
                 teacher_access_code_required: role === 'teacher',
+                email_verification_otp,
+                email_verification_expires_at,
+                email_verification_attempts: 0,
             });
             
             if (!error) {
@@ -133,8 +138,8 @@ router.post('/signup', authRateLimiter, async (req: Request, res: Response) => {
         if (!inserted) {
             try {
                 await db.run(
-                    `INSERT INTO users (id, name, email, role, password_hash, verification_token, timezone, device_hash, last_login_ip, teacher_access_code_required)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                    `INSERT INTO users (id, name, email, role, password_hash, verification_token, timezone, device_hash, last_login_ip, teacher_access_code_required, email_verification_otp, email_verification_expires_at, email_verification_attempts)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                     id,
                     cleanName,
                     cleanEmail,
@@ -144,7 +149,10 @@ router.post('/signup', authRateLimiter, async (req: Request, res: Response) => {
                     timezone,
                     device_hash,
                     ip || 'unknown',
-                    role === 'teacher'
+                    role === 'teacher',
+                    email_verification_otp,
+                    email_verification_expires_at,
+                    0
                 );
                 inserted = true;
             } catch (errSqlite: any) {
@@ -167,9 +175,10 @@ router.post('/signup', authRateLimiter, async (req: Request, res: Response) => {
             );
         }
 
-        // Fire verification email non-blocking – provider delays must never block signup
-        sendVerificationEmail(cleanEmail, verification_token).catch((err) => {
-            console.warn('[Auth Signup] Non-blocking verification email warning:', err?.message || err);
+        // Keep email delivery non-blocking so a mail provider can never leave signup
+        // spinning indefinitely. The verification page includes a resend-code action.
+        sendSignupVerificationOtp(cleanEmail, email_verification_otp).catch((err) => {
+            console.warn('[Auth Signup] Non-blocking verification-code email warning:', err?.message || err);
         });
 
         // Fire welcome email non-blocking – do not let a Resend failure abort signup
@@ -322,6 +331,82 @@ router.post('/login', authRateLimiter, async (req: Request, res: Response) => {
     }
 });
 
+// POST /api/auth/verify-email-otp
+// Verify the short-lived email code for signup. Teacher accounts receive the
+// separate ELORA challenge only after this email-confirmation step succeeds.
+router.post('/verify-email-otp', authRateLimiter, async (req: Request, res: Response) => {
+    const cleanEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const cleanOtp = typeof req.body?.otp === 'string' ? req.body.otp.trim() : '';
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || !/^\d{6}$/.test(cleanOtp)) {
+        return res.status(400).json({ error: 'Enter your email address and the 6-digit verification code.' });
+    }
+
+    try {
+        const result = await withTransaction(async () => {
+            const user = await db.get('SELECT * FROM users WHERE LOWER(email) = LOWER(?)', cleanEmail);
+            if (!user) return { status: 400, body: { error: 'Invalid or expired verification code. Request a new code and try again.' } };
+            const isAlreadyVerified = user.is_verified === true || user.is_verified === 1 || user.is_verified === '1';
+            if (isAlreadyVerified) return { status: 400, body: { error: 'This email is already verified. Please sign in.' } };
+            if (Number(user.email_verification_attempts || 0) >= 5) {
+                return { status: 429, body: { error: 'Too many incorrect codes. Request a new verification code.' } };
+            }
+
+            const expiryMs = user.email_verification_expires_at ? new Date(user.email_verification_expires_at).getTime() : Number.NaN;
+            if (!user.email_verification_otp || !Number.isFinite(expiryMs) || expiryMs <= Date.now()) {
+                return { status: 400, body: { error: 'Your verification code has expired. Request a new code.' } };
+            }
+            if (String(user.email_verification_otp) !== cleanOtp) {
+                await db.run(
+                    'UPDATE users SET email_verification_attempts = COALESCE(email_verification_attempts, 0) + 1 WHERE id = ? AND COALESCE(email_verification_attempts, 0) < 5',
+                    user.id
+                );
+                return { status: 400, body: { error: 'Incorrect verification code. Please try again.' } };
+            }
+
+            const needsTeacherCode = user.role === 'teacher' && requiresTeacherAccessCode(user);
+            let onboarding: any = null;
+            if (needsTeacherCode) {
+                onboarding = await db.get('SELECT status FROM teacher_onboardings WHERE user_id = ?', user.id);
+                if (!onboarding) return { status: 503, body: { error: 'Teacher activation state is unavailable. Please try again later.' } };
+            }
+
+            // Conditional update makes the email OTP one-time, including concurrent requests.
+            const consumed = await db.run(
+                'UPDATE users SET is_verified = 1, verification_token = NULL, email_verification_otp = NULL, email_verification_expires_at = NULL, email_verification_attempts = 0 WHERE id = ? AND email_verification_otp = ? AND COALESCE(email_verification_attempts, 0) < 5',
+                user.id, cleanOtp
+            );
+            if (!consumed || consumed.changes !== 1) {
+                return { status: 409, body: { error: 'This verification code has already been used. Request a fresh code if needed.' } };
+            }
+
+            if (needsTeacherCode && onboarding.status !== 'activated') {
+                const challenge = jwt.sign(
+                    { userId: user.id, email: user.email, purpose: 'teacher_access_code', jti: crypto.randomUUID() },
+                    getJwtSecret(),
+                    { expiresIn: '30m' }
+                );
+                const claims = jwt.decode(challenge) as { exp?: number } | null;
+                if (!claims?.exp) throw new Error('Unable to create teacher activation challenge');
+                const challengeExpiresAt = new Date(claims.exp * 1000).toISOString();
+                const stored = await db.run(
+                    "UPDATE teacher_onboardings SET activation_challenge = ?, challenge_expires_at = ? WHERE user_id = ? AND status = 'pending'",
+                    challenge, challengeExpiresAt, user.id
+                );
+                if (!stored || stored.changes !== 1) throw new Error('Unable to persist teacher activation challenge');
+                const latest = await db.get('SELECT activation_challenge FROM teacher_onboardings WHERE user_id = ?', user.id);
+                if (latest?.activation_challenge !== challenge) throw new Error('Teacher activation challenge could not be confirmed');
+                return { status: 200, body: { success: true, role: 'teacher', next: 'teacher_access_code', challenge, email: user.email } };
+            }
+
+            return { status: 200, body: { success: true, role: user.role, next: 'login', email: user.email } };
+        });
+        return res.status(result.status).json(result.body);
+    } catch (err: any) {
+        console.error('[Auth Verify Email OTP] Error:', err?.message || err);
+        return res.status(500).json({ error: 'Unable to verify the code right now. Please try again.' });
+    }
+});
+
 // GET /api/auth/verify
 router.get('/verify', authRateLimiter, async (req: Request, res: Response) => {
     const { token } = req.query;
@@ -347,9 +432,9 @@ router.get('/verify', authRateLimiter, async (req: Request, res: Response) => {
         }
 
         if (isSupabaseConfigured()) {
-            await supabase.from('users').update({ is_verified: 1, verification_token: null }).eq('id', user.id);
+            await supabase.from('users').update({ is_verified: 1, verification_token: null, email_verification_otp: null, email_verification_expires_at: null, email_verification_attempts: 0 }).eq('id', user.id);
         }
-        await db.run('UPDATE users SET is_verified = 1, verification_token = NULL WHERE id = ?', user.id);
+        await db.run('UPDATE users SET is_verified = 1, verification_token = NULL, email_verification_otp = NULL, email_verification_expires_at = NULL, email_verification_attempts = 0 WHERE id = ?', user.id);
         
         if (user.role === 'teacher' && requiresTeacherAccessCode(user)) {
             await ensureTeacherOnboardingsTable();
@@ -572,56 +657,38 @@ router.post('/resend-verification', authRateLimiter, async (req: Request, res: R
         let user = null;
         if (isSupabaseConfigured()) {
             try {
-                const { data, error } = await supabase
-                    .from('users')
-                    .select('id, is_verified')
-                    .ilike('email', cleanEmail)
-                    .maybeSingle();
+                const { data, error } = await supabase.from('users').select('id, is_verified').ilike('email', cleanEmail).maybeSingle();
                 if (!error && data) user = data;
             } catch (_) {}
         }
-
         if (!user) {
-            try {
-                user = await db.get(
-                    'SELECT id, is_verified FROM users WHERE LOWER(email) = LOWER(?)',
-                    cleanEmail
-                );
-            } catch (_) {}
+            try { user = await db.get('SELECT id, is_verified FROM users WHERE LOWER(email) = LOWER(?)', cleanEmail); } catch (_) {}
         }
-
-        if (!user) {
-            // For security, return success even if email not found
-            return res.json({ success: true });
-        }
-
-        if (user.is_verified) {
+        if (!user) return res.json({ success: true });
+        if (user.is_verified === true || user.is_verified === 1 || user.is_verified === '1') {
             return res.status(400).json({ error: 'Email is already verified' });
         }
 
         const verification_token = crypto.randomBytes(32).toString('hex');
-        let updated = false;
+        const email_verification_otp = String(crypto.randomInt(100000, 1000000));
+        const email_verification_expires_at = new Date(Date.now() + 10 * 60 * 1000).toISOString();
         if (isSupabaseConfigured()) {
-            try {
-                const { error: updateError } = await supabase
-                    .from('users')
-                    .update({ verification_token })
-                    .eq('id', user.id);
-                if (!updateError) updated = true;
-            } catch (_) {}
+            const { error: updateError } = await supabase.from('users').update({
+                verification_token, email_verification_otp, email_verification_expires_at, email_verification_attempts: 0,
+            }).eq('id', user.id);
+            if (updateError) throw new Error('Unable to persist a new verification code');
         }
-        if (!updated) {
-            try {
-                await db.run('UPDATE users SET verification_token = ? WHERE id = ?', verification_token, user.id);
-            } catch (_) {}
+        await db.run(
+            'UPDATE users SET verification_token = ?, email_verification_otp = ?, email_verification_expires_at = ?, email_verification_attempts = 0 WHERE id = ?',
+            verification_token, email_verification_otp, email_verification_expires_at, user.id
+        );
+        try {
+            await sendSignupVerificationOtp(cleanEmail, email_verification_otp);
+            return res.json({ success: true });
+        } catch (mailErr: any) {
+            console.warn('[Auth Resend Verification] Email send failed:', mailErr?.message || mailErr);
+            return res.status(503).json({ error: 'Unable to send a new code right now. Please try again shortly.' });
         }
-
-        // Fire verification email non-blocking – provider delays must never block response
-        sendVerificationEmail(cleanEmail, verification_token).catch((err) => {
-            console.warn('[Auth Resend Verification] Non-blocking verification email warning:', err?.message || err);
-        });
-
-        res.json({ success: true });
     } catch (err: any) {
         console.error('[Auth Error]', err);
         res.status(500).json({ error: 'Internal server error' });

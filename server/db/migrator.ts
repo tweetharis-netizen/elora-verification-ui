@@ -505,6 +505,11 @@ CREATE INDEX IF NOT EXISTS idx_teacher_onboardings_user
     '011_teacher_access_code_required': `
 ALTER TABLE users ADD COLUMN IF NOT EXISTS teacher_access_code_required BOOLEAN NOT NULL DEFAULT FALSE;
 `,
+    '012_signup_email_otp': `
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verification_otp TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verification_expires_at TIMESTAMP;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verification_attempts INTEGER NOT NULL DEFAULT 0;
+`,
 };
 
 /**

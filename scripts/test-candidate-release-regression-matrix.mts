@@ -134,6 +134,13 @@ it('CopilotInputBar does not fallback to localStorage when mentionContexts is an
   assert(content.includes('if (mentionContexts !== undefined)'), 'CopilotInputBar must respect empty mentionContexts array');
 });
 
+it('CopilotInputBar blocks uploads and explains missing class selection without implicit general fallback', () => {
+  const content = fs.readFileSync('src/components/Copilot/CopilotInputBar.tsx', 'utf8');
+  assert(!content.includes("classId = urlClassId || 'general'"), 'Must not have implicit general fallback');
+  assert(content.includes('if (!classId)'), 'Must guard against missing classId');
+  assert(content.includes('Please select a class before uploading a document'), 'Must show user-facing explanation when classId is missing');
+});
+
 it('analytics.routes.ts gates demo metrics behind req.user.isDemo', () => {
   const content = fs.readFileSync('server/routes/analytics.routes.ts', 'utf8');
   assert(content.includes('Boolean(req.user?.isDemo)'), 'analytics.routes.ts must gate demo composition behind isDemo');

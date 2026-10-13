@@ -63,7 +63,7 @@ export function hashPasswordResetOtp(email: string, otp: string): string {
         throw new Error('PASSWORD_RESET_OTP_SECRET or JWT_SECRET must be configured to process password resets');
     }
     return crypto.createHmac('sha256', secret)
-        .update(`${email.trim().toLowerCase()}\\u0000${otp}`)
+        .update(`${email.trim().toLowerCase()}\u0000${otp}`)
         .digest('hex');
 }
 

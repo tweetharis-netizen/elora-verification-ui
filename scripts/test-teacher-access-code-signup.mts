@@ -315,7 +315,7 @@ try {
     // Supersede this challenge to prove older verification tabs cannot activate.
     const staleChallenge = challenge!;
     const replacementChallenge = jwt.sign(
-        { userId: teacherRow.id, email: teacherRow.email, purpose: 'teacher_access_code' },
+        { userId: teacherRow.id, email: teacherRow.email, purpose: 'teacher_access_code', jti: crypto.randomUUID() },
         JWT_SECRET, { expiresIn: '30m' }
     );
     const replacementClaims = jwt.verify(replacementChallenge, JWT_SECRET) as any;

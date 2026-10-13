@@ -366,6 +366,9 @@ router.get('/verify', authRateLimiter, async (req: Request, res: Response) => {
                         userId: user.id,
                         email: user.email,
                         purpose: 'teacher_access_code',
+                        // Ensure a freshly issued challenge differs even when two
+                        // verification requests occur within the same second.
+                        jti: crypto.randomUUID(),
                     },
                     getJwtSecret(),
                     { expiresIn: '30m' }

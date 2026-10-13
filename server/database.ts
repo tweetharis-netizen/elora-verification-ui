@@ -254,7 +254,11 @@ export const initializeDatabase = async (): Promise<void> => {
                 'device_hash TEXT',
                 'last_login_ip TEXT',
                 'google_refresh_token TEXT',
-                'google_access_token TEXT'
+                'google_access_token TEXT',
+                'teacher_access_code_required BOOLEAN NOT NULL DEFAULT 0',
+                'email_verification_otp TEXT',
+                'email_verification_expires_at TIMESTAMP',
+                'email_verification_attempts INTEGER NOT NULL DEFAULT 0'
             ];
             for (const col of missingUserCols) {
                 try {

@@ -162,7 +162,7 @@ export default function VerifyPage() {
                         </div>
                         <p className="mt-3 text-center text-xs text-gray-400">The code expires in 10 minutes. You can paste all 6 digits at once.</p>
                     </div>
-                    <button type="submit" disabled={loading || !email || digits.some((d) => !d)} className="w-full flex items-center justify-center gap-2 rounded-xl bg-elora-400 px-4 py-3.5 text-white font-medium shadow-md transition-all hover:bg-elora-300 disabled:opacity-50 disabled:cursor-not-allowed">
+                    <button type="submit" disabled={loading || !email || digits.length !== 6 || digits.some((d) => !/^\d$/.test(d))} className="w-full flex items-center justify-center gap-2 rounded-xl bg-elora-400 px-4 py-3.5 text-white font-medium shadow-md transition-all hover:bg-elora-300 disabled:opacity-50 disabled:cursor-not-allowed">
                         {loading ? 'Verifying email…' : <>Confirm email <ArrowRight className="w-4 h-4" /></>}
                     </button>
                 </form>

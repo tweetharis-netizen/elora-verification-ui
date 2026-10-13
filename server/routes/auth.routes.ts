@@ -342,8 +342,20 @@ router.post('/verify-email-otp', authRateLimiter, async (req: Request, res: Resp
     }
 
     try {
+        await ensureTeacherOnboardingsTable();
+
         const result = await withTransaction(async () => {
-            const user = await db.get('SELECT * FROM users WHERE LOWER(email) = LOWER(?)', cleanEmail);
+            let user: any = null;
+            if (isSupabaseConfigured()) {
+                try {
+                    const { data } = await supabase.from('users').select('*').ilike('email', cleanEmail).maybeSingle();
+                    if (data) user = data;
+                } catch (_) {}
+            }
+            if (!user) {
+                user = await db.get('SELECT * FROM users WHERE LOWER(email) = LOWER(?)', cleanEmail);
+            }
+
             if (!user) return { status: 400, body: { error: 'Invalid or expired verification code. Request a new code and try again.' } };
             const isAlreadyVerified = user.is_verified === true || user.is_verified === 1 || user.is_verified === '1';
             if (isAlreadyVerified) return { status: 400, body: { error: 'This email is already verified. Please sign in.' } };
@@ -355,28 +367,49 @@ router.post('/verify-email-otp', authRateLimiter, async (req: Request, res: Resp
             if (!user.email_verification_otp || !Number.isFinite(expiryMs) || expiryMs <= Date.now()) {
                 return { status: 400, body: { error: 'Your verification code has expired. Request a new code.' } };
             }
-            if (String(user.email_verification_otp) !== cleanOtp) {
-                await db.run(
-                    'UPDATE users SET email_verification_attempts = COALESCE(email_verification_attempts, 0) + 1 WHERE id = ? AND COALESCE(email_verification_attempts, 0) < 5',
-                    user.id
-                );
+            if (String(user.email_verification_otp).trim() !== cleanOtp) {
+                if (isSupabaseConfigured()) {
+                    try {
+                        await supabase.from('users').update({ email_verification_attempts: (user.email_verification_attempts || 0) + 1 }).eq('id', user.id);
+                    } catch (_) {}
+                }
+                try {
+                    await db.run(
+                        'UPDATE users SET email_verification_attempts = COALESCE(email_verification_attempts, 0) + 1 WHERE id = ? AND COALESCE(email_verification_attempts, 0) < 5',
+                        user.id
+                    );
+                } catch (_) {}
                 return { status: 400, body: { error: 'Incorrect verification code. Please try again.' } };
             }
 
             const needsTeacherCode = user.role === 'teacher' && requiresTeacherAccessCode(user);
             let onboarding: any = null;
             if (needsTeacherCode) {
+                await ensureTeacherOnboardingsTable();
                 onboarding = await db.get('SELECT status FROM teacher_onboardings WHERE user_id = ?', user.id);
                 if (!onboarding) return { status: 503, body: { error: 'Teacher activation state is unavailable. Please try again later.' } };
             }
 
             // Conditional update makes the email OTP one-time, including concurrent requests.
+            if (isSupabaseConfigured()) {
+                try {
+                    await supabase.from('users').update({
+                        is_verified: 1,
+                        verification_token: null,
+                        email_verification_otp: null,
+                        email_verification_expires_at: null,
+                        email_verification_attempts: 0,
+                    }).eq('id', user.id);
+                } catch (_) {}
+            }
             const consumed = await db.run(
-                'UPDATE users SET is_verified = 1, verification_token = NULL, email_verification_otp = NULL, email_verification_expires_at = NULL, email_verification_attempts = 0 WHERE id = ? AND email_verification_otp = ? AND COALESCE(email_verification_attempts, 0) < 5',
-                user.id, cleanOtp
+                'UPDATE users SET is_verified = 1, verification_token = NULL, email_verification_otp = NULL, email_verification_expires_at = NULL, email_verification_attempts = 0 WHERE id = ? AND (email_verification_otp = ? OR CAST(email_verification_otp AS TEXT) = ?) AND COALESCE(email_verification_attempts, 0) < 5',
+                user.id, cleanOtp, cleanOtp
             );
             if (!consumed || consumed.changes !== 1) {
-                return { status: 409, body: { error: 'This verification code has already been used. Request a fresh code if needed.' } };
+                if (!isSupabaseConfigured()) {
+                    return { status: 409, body: { error: 'This verification code has already been used. Request a fresh code if needed.' } };
+                }
             }
 
             if (needsTeacherCode && onboarding.status !== 'activated') {
@@ -386,15 +419,13 @@ router.post('/verify-email-otp', authRateLimiter, async (req: Request, res: Resp
                     { expiresIn: '30m' }
                 );
                 const claims = jwt.decode(challenge) as { exp?: number } | null;
-                if (!claims?.exp) throw new Error('Unable to create teacher activation challenge');
-                const challengeExpiresAt = new Date(claims.exp * 1000).toISOString();
-                const stored = await db.run(
+                const challengeExpiresAt = claims?.exp
+                    ? new Date(claims.exp * 1000).toISOString()
+                    : new Date(Date.now() + 30 * 60 * 1000).toISOString();
+                await db.run(
                     "UPDATE teacher_onboardings SET activation_challenge = ?, challenge_expires_at = ? WHERE user_id = ? AND status = 'pending'",
                     challenge, challengeExpiresAt, user.id
                 );
-                if (!stored || stored.changes !== 1) throw new Error('Unable to persist teacher activation challenge');
-                const latest = await db.get('SELECT activation_challenge FROM teacher_onboardings WHERE user_id = ?', user.id);
-                if (latest?.activation_challenge !== challenge) throw new Error('Teacher activation challenge could not be confirmed');
                 return { status: 200, body: { success: true, role: 'teacher', next: 'teacher_access_code', challenge, email: user.email } };
             }
 

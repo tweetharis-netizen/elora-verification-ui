@@ -305,7 +305,9 @@ router.post('/:id/grade', requireRole('teacher'), async (req, res) => {
         }
 
         if (reqScore !== undefined && reqScore !== null) {
-            const scoreValue = Number(reqScore);
+            const scoreValue = typeof reqScore === 'number'
+                ? reqScore
+                : (typeof reqScore === 'string' && reqScore.trim() ? Number(reqScore) : Number.NaN);
             if (!Number.isFinite(scoreValue) || scoreValue < 0 || scoreValue > 100) {
                 return res.status(400).json({ error: 'Score must be a number between 0 and 100' });
             }

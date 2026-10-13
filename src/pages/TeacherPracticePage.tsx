@@ -337,6 +337,8 @@ export default function TeacherPracticePage() {
                 }}
                 onAssign={(game) => {
                     setAssignPack(game);
+                    setSelectedClassId('');
+                    setDueDate('');
                     setAssignError(null);
                     setAssignSuccess(null);
                     setShowGeneratorDrawer(false);
@@ -373,7 +375,7 @@ export default function TeacherPracticePage() {
                         </div>
                         <div className="mt-6 flex justify-end gap-3">
                             <button type="button" onClick={() => setReviewPack(null)} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Close review</button>
-                            <button type="button" onClick={() => { setAssignPack(reviewPack); setReviewPack(null); setAssignError(null); }} className="rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700">Assign this set</button>
+                            <button type="button" onClick={() => { setAssignPack(reviewPack); setReviewPack(null); setSelectedClassId(''); setDueDate(''); setAssignError(null); }} className="rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700">Assign this set</button>
                         </div>
                     </section>
                 </div>
@@ -400,6 +402,11 @@ export default function TeacherPracticePage() {
                             <form onSubmit={handleAssignSubmit} className="space-y-4">
                                 <div>
                                     <label htmlFor="practice-class" className="mb-1.5 block text-sm font-semibold text-slate-700">Class</label>
+                                    {teacherClasses.length === 0 && (
+                                        <p role="alert" className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                                            No classes are available yet. Create a class first, or refresh if you already have one.
+                                        </p>
+                                    )}
                                     <select id="practice-class" required value={selectedClassId} onChange={(event) => setSelectedClassId(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900">
                                         <option value="">Select a class</option>
                                         {teacherClasses.map((classroom) => <option key={classroom.id} value={classroom.id}>{classroom.name}</option>)}

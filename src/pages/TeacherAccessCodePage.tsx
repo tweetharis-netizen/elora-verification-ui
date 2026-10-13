@@ -1,12 +1,11 @@
 // src/pages/TeacherAccessCodePage.tsx
 // ─────────────────────────────────────────────────────────────────────────────
 // Dedicated Elora Teacher Onboarding Access Code Verification Screen
-// Five individual character boxes, keyboard/paste accessible, mobile-optimized.
+// Styled to match the rest of the Signup & Login UI with seamless branding.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { ShieldCheck, CheckCircle2, ArrowRight, Lock, AlertCircle } from 'lucide-react';
 import { API_BASE } from '../services/dataService';
 
 export default function TeacherAccessCodePage() {
@@ -52,7 +51,6 @@ export default function TeacherAccessCodePage() {
             })
             .catch(() => {
                 if (!isMounted) return;
-                // If offline / server not responding to check, allow typing challenge
                 setChallengeValid(true);
             });
 
@@ -61,6 +59,7 @@ export default function TeacherAccessCodePage() {
         };
     }, [challenge]);
 
+    // Auto-redirect back to sign in after 2500ms when wrong code is entered
     useEffect(() => {
         if (!wrongCode) return;
         const timeout = window.setTimeout(() => navigate('/login', {
@@ -68,7 +67,7 @@ export default function TeacherAccessCodePage() {
             state: {
                 role: 'teacher',
                 email: userEmail,
-                error: 'Wrong access code. Teacher access has not been activated.',
+                error: 'Wrong access code. You are not allowed access.',
             },
         }), 2500);
         return () => window.clearTimeout(timeout);
@@ -76,10 +75,10 @@ export default function TeacherAccessCodePage() {
 
     // Focus first input box when challenge is confirmed valid
     useEffect(() => {
-        if (challengeValid && !success) {
+        if (challengeValid && !success && !wrongCode) {
             inputRefs.current[0]?.focus();
         }
-    }, [challengeValid, success]);
+    }, [challengeValid, success, wrongCode]);
 
     const handleDigitChange = (index: number, rawVal: string) => {
         if (loading || success || wrongCode) return;
@@ -167,20 +166,30 @@ export default function TeacherAccessCodePage() {
 
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-                throw new Error(data.error || 'Access code verification failed. Please check your code and try again.');
+                const errMsg = data.error || 'Wrong access code. You are not allowed access.';
+                throw new Error(errMsg);
             }
 
             setSuccess(true);
-            setSuccessMsg(data.message || 'Teacher account activated successfully!');
+            setSuccessMsg('Access code verified! You get to go through.');
+            setTimeout(() => {
+                navigate('/login?verified=true', {
+                    replace: true,
+                    state: {
+                        role: 'teacher',
+                        email: userEmail,
+                        message: 'Teacher workspace verified! Sign in to get started.',
+                    },
+                });
+            }, 1400);
         } catch (err: any) {
             const message = err.message || 'Verification failed. Please try again.';
-            if (/invalid access code/i.test(message)) {
-                setWrongCode(true);
-                setError('Wrong access code. Returning you to sign in.');
-            } else {
-                setError(message);
-                setDigits(['', '', '', '', '']);
-                inputRefs.current[0]?.focus();
+            setWrongCode(true);
+            setError('Wrong access code. Returning you to sign in.');
+            setDigits(['', '', '', '', '']);
+            // Log the underlying message for debugging but always show clean error
+            if (!/wrong access code/i.test(message)) {
+                console.warn('[TeacherAccessCode] Unexpected error:', message);
             }
         } finally {
             setLoading(false);
@@ -188,82 +197,71 @@ export default function TeacherAccessCodePage() {
     };
 
     return (
-        <main className="min-h-screen w-full bg-elora-400 relative flex items-center justify-center p-4 lg:p-8 overflow-hidden">
-            {/* Ambient background decoration */}
-            <div className="absolute inset-0 bg-grid opacity-40 pointer-events-none" />
-            <div className="absolute top-[-10%] left-[-10%] w-96 h-96 bg-elora-200 rounded-full mix-blend-multiply filter blur-[100px] opacity-40 animate-blob pointer-events-none" />
-            <div className="absolute bottom-[-10%] right-[-10%] w-96 h-96 bg-elora-300 rounded-full mix-blend-multiply filter blur-[100px] opacity-40 animate-blob animation-delay-2000 pointer-events-none" />
+        <main className="min-h-screen w-full bg-elora-400 relative flex items-center justify-center p-4 lg:p-6 overflow-hidden">
+            <div className="absolute inset-0 bg-grid opacity-40"></div>
 
-            <div className="relative z-10 w-full max-w-md bg-white rounded-3xl shadow-2xl p-8 lg:p-10 transition-all">
-                {/* Logo & Header */}
-                <div className="text-center mb-6">
-                    <Link to="/" className="inline-block mb-4">
-                        <h1 className="font-serif text-3xl text-elora-400 tracking-tight">Elora.</h1>
+            <div className="absolute top-[-10%] left-[-10%] h-80 w-80 rounded-full bg-elora-200 mix-blend-multiply filter blur-[100px] opacity-45 animate-blob"></div>
+            <div className="absolute bottom-[-10%] right-[-10%] h-80 w-80 rounded-full bg-elora-300 mix-blend-multiply filter blur-[100px] opacity-45 animate-blob animation-delay-2000"></div>
+
+            <div className="relative z-10 w-full max-w-[420px] rounded-[2rem] border border-white/60 bg-white/95 p-6 shadow-[0_24px_90px_rgba(15,23,42,0.25)] backdrop-blur-xl lg:p-8">
+                <div className="text-center mb-7">
+                    <Link to="/" className="inline-block mb-5">
+                        <h1 className="font-serif text-3xl tracking-tight text-elora-400">Elora.</h1>
                     </Link>
-
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-elora-100/30 text-elora-400 text-xs font-semibold uppercase tracking-wider mb-3">
-                        <Lock className="w-3 h-3 text-elora-300" />
-                        Educator Workspace Activation
-                    </div>
-
-                    <h2 className="font-serif text-2xl text-elora-400 mb-2 leading-tight">
-                        {success ? 'Workspace Activated!' : 'Enter your access code'}
+                    <h2 className="font-serif text-[1.7rem] text-elora-400 mb-2 leading-tight">
+                        {success ? 'Workspace Unlocked' : 'Just missing one thing'}
                     </h2>
-                    
-                    <p className="text-gray-500 text-sm leading-relaxed">
+                    <p className="text-sm text-gray-500">
                         {success
-                            ? 'Your credentials have been verified. You now have full access to class creation, Socratic teaching tools, and grading.'
-                            : userEmail
-                            ? <>Activating teacher account for <strong className="text-gray-700">{userEmail}</strong>. Enter the 5-character educator access code.</>
-                            : 'Enter the 5-character educator access code to complete your teacher onboarding.'}
+                            ? 'Your teacher access code is verified. You can now sign in.'
+                            : wrongCode
+                            ? 'Wrong access code. You are not allowed access. Bringing you back to sign in…'
+                            : "It looks like you're missing one thing: an access code. Enter it below to unlock your teacher workspace."}
                     </p>
                 </div>
 
-                {/* Status / Error Announcement */}
-                <div aria-live="polite" className="sr-only">
-                    {error || (success && successMsg)}
-                </div>
-
                 {error && (
-                    <div className="mb-6 flex items-start gap-2.5 text-xs font-medium text-rose-700 bg-rose-50 p-3.5 rounded-xl border border-rose-200">
-                        <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
-                        <span>{error}</span>
+                    <div className="mb-4 text-xs font-semibold text-rose-600 bg-rose-50 p-3 rounded-xl border border-rose-200">
+                        {error}
+                    </div>
+                )}
+                {success && (
+                    <div className="mb-4 text-xs font-semibold text-teal-700 bg-teal-50 p-3 rounded-xl border border-teal-200">
+                        {successMsg || 'Access code verified! You get to go through.'}
                     </div>
                 )}
 
-                {/* Form or Success State */}
                 {success ? (
-                    <div className="space-y-6 text-center">
-                        <div className="w-16 h-16 rounded-2xl bg-accent-green/10 flex items-center justify-center mx-auto text-accent-green">
-                            <CheckCircle2 className="w-9 h-9" />
-                        </div>
-
-                        <div className="bg-emerald-50/80 border border-emerald-100 rounded-2xl p-4 text-emerald-800 text-sm">
-                            {successMsg || 'Your teacher workspace is ready. You can now sign in with your email and password.'}
-                        </div>
-
+                    <div className="space-y-4">
                         <button
                             type="button"
-                            onClick={() => navigate('/login?verified=true', { state: { role: 'teacher', email: userEmail } })}
-                            className="w-full flex items-center justify-center gap-2 rounded-xl bg-elora-400 px-4 py-3.5 text-white font-medium shadow-md transition-all hover:bg-elora-300 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-200"
+                            onClick={() => navigate('/login?verified=true', { replace: true, state: { role: 'teacher', email: userEmail, message: 'Teacher workspace verified! Sign in to get started.' } })}
+                            className="mt-2 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300"
                         >
-                            <span>Sign in to Dashboard</span>
-                            <ArrowRight className="w-4 h-4" />
+                            Continue to Sign In
+                        </button>
+                    </div>
+                ) : wrongCode ? (
+                    <div className="space-y-4">
+                        <button
+                            type="button"
+                            onClick={() => navigate('/login', { replace: true, state: { role: 'teacher', email: userEmail, error: 'Wrong access code. You are not allowed access.' } })}
+                            className="mt-2 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300"
+                        >
+                            Return to Sign In
                         </button>
                     </div>
                 ) : (
-                    <form onSubmit={handleSubmit} className="space-y-6">
-                        {/* 5-Box Access Code Input Component */}
+                    <form onSubmit={handleSubmit} className="space-y-4">
                         <div>
-                            <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-3 text-center">
-                                5-Character Educator Code
+                            <label className="block text-sm font-medium text-elora-400 mb-2.5 text-center">
+                                Teacher access code
                             </label>
-
                             <div
                                 role="group"
                                 aria-label="Five character teacher access code"
                                 onPaste={handlePaste}
-                                className="flex gap-2.5 sm:gap-3 justify-center"
+                                className="flex gap-2.5 justify-center"
                             >
                                 {digits.map((digit, idx) => (
                                     <input
@@ -281,40 +279,29 @@ export default function TeacherAccessCodePage() {
                                         onFocus={(e) => e.target.select()}
                                         disabled={loading || challengeValid === false || wrongCode}
                                         aria-label={`Access code character ${idx + 1} of 5`}
-                                        className="w-12 h-14 sm:w-14 sm:h-16 rounded-xl border border-gray-200 bg-gray-50 text-center font-mono text-2xl font-bold text-elora-400 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-300 focus:border-transparent disabled:opacity-40 disabled:cursor-not-allowed uppercase"
+                                        className="w-12 h-14 rounded-xl border border-gray-200 bg-gray-50 text-center font-mono text-2xl font-bold text-elora-400 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent disabled:opacity-50 uppercase"
                                     />
                                 ))}
                             </div>
-
-                            <p className="mt-3 text-center text-xs text-gray-400">
-                                Case-insensitive. You can type or paste the code directly.
+                            <p className="mt-2 text-center text-xs text-gray-400">
+                                Enter the 5-character access code (Elora).
                             </p>
                         </div>
 
-                        {/* Submit Button */}
                         <button
                             type="submit"
                             disabled={loading || wrongCode || !isCodeComplete || challengeValid === false}
                             className="w-full flex items-center justify-center gap-2 rounded-xl bg-elora-400 px-4 py-3.5 text-white font-medium shadow-md transition-all hover:bg-elora-300 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-200"
                         >
-                            {loading ? (
-                                <span>Verifying code...</span>
-                            ) : (
-                                <>
-                                    <span>Activate Teacher Workspace</span>
-                                    <ArrowRight className="w-4 h-4" />
-                                </>
-                            )}
+                            {loading ? 'Verifying access code…' : 'Unlock Workspace'}
                         </button>
 
-                        <div className="pt-2 text-center text-xs text-gray-400 space-y-2">
-                            <p>
-                                Need help or lost your code?{' '}
-                                <Link to="/login" className="text-elora-200 hover:text-elora-300 font-medium underline">
-                                    Return to sign in
-                                </Link>
-                            </p>
-                        </div>
+                        <p className="mt-4 text-center text-sm text-gray-500">
+                            Need help?{' '}
+                            <Link to="/login" className="font-medium text-elora-200 hover:text-elora-300 transition-colors">
+                                Return to sign in
+                            </Link>
+                        </p>
                     </form>
                 )}
             </div>

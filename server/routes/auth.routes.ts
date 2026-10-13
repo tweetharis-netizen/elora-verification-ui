@@ -577,7 +577,7 @@ router.post('/teacher/access-code', authRateLimiter, async (req: Request, res: R
                 'UPDATE teacher_onboardings SET attempts = COALESCE(attempts, 0) + 1 WHERE user_id = ?',
                 user.id
             );
-            return res.status(400).json({ error: 'Invalid access code. Please check and try again.' });
+            return res.status(400).json({ error: 'Invalid access code. Wrong access code, access denied.' });
         }
 
         // Atomically consume the current challenge along with activation.

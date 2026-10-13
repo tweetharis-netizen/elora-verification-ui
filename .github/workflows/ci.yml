@@ -5,10 +5,8 @@ on:
     branches:
       - main
       - master
+  # Run CI for stacked feature PRs too, not only PRs targeting main/master.
   pull_request:
-    branches:
-      - main
-      - master
 
 jobs:
   build-and-test:

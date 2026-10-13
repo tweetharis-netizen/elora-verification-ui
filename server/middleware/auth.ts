@@ -106,6 +106,26 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
                         }
                     );
 
+                    if (req.user.role === 'teacher') {
+                        try {
+                            const onboarding = await getWithTimeout(
+                                'SELECT status FROM teacher_onboardings WHERE user_id = ?',
+                                DB_AUTH_TIMEOUT_MS,
+                                req.user.id
+                            );
+                            if (onboarding && onboarding.status !== 'activated') {
+                                return res.status(403).json({
+                                    error: 'TEACHER_ACTIVATION_REQUIRED',
+                                    message: 'Teacher access code verification required before accessing protected resources.'
+                                });
+                            }
+                        } catch (e: any) {
+                            if (!e?.message?.includes('no such table')) {
+                                console.warn('[Auth] Teacher onboarding status check error:', e?.message);
+                            }
+                        }
+                    }
+
                     console.info('[Auth] Supabase JWT verified', {
                         requestId: req.requestId,
                         endpoint: `${req.method} ${req.path}`,
@@ -169,6 +189,26 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
                     req.user = buildUserFromDb(dbUser, decoded.id, req.deviceContext, {
                         email: dbUser.email,
                     });
+
+                    if (req.user.role === 'teacher') {
+                        try {
+                            const onboarding = await getWithTimeout(
+                                'SELECT status FROM teacher_onboardings WHERE user_id = ?',
+                                DB_AUTH_TIMEOUT_MS,
+                                req.user.id
+                            );
+                            if (onboarding && onboarding.status !== 'activated') {
+                                return res.status(403).json({
+                                    error: 'TEACHER_ACTIVATION_REQUIRED',
+                                    message: 'Teacher access code verification required before accessing protected resources.'
+                                });
+                            }
+                        } catch (e: any) {
+                            if (!e?.message?.includes('no such table')) {
+                                console.warn('[Auth] Teacher onboarding status check error:', e?.message);
+                            }
+                        }
+                    }
 
                     console.info('[Auth] Backend JWT verified', {
                         requestId: req.requestId,

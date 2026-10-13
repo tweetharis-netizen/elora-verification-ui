@@ -34,6 +34,8 @@ if (fs.existsSync(testDbPath)) {
 
 const sqlite = new Database(testDbPath);
 sqlite.pragma('journal_mode = WAL');
+let failOnboardingInsert = false;
+let failOnboardingLookup = false;
 
 // Baseline tables
 sqlite.exec(`
@@ -45,6 +47,7 @@ sqlite.exec(`
     password_hash TEXT,
     is_verified INTEGER DEFAULT 0,
     verification_token TEXT,
+    teacher_access_code_required BOOLEAN NOT NULL DEFAULT false,
     total_xp INTEGER DEFAULT 0,
     current_rank TEXT DEFAULT 'Novice',
     timezone TEXT DEFAULT 'UTC',
@@ -92,12 +95,20 @@ const { db } = await import('../server/database.js');
 (db as any).get = async (query: string, ...params: any[]) => sqlite.prepare(query).get(...params);
 (db as any).all = async (query: string, ...params: any[]) => sqlite.prepare(query).all(...params);
 (db as any).run = async (query: string, ...params: any[]) => {
-    const res = sqlite.prepare(query).run(...params);
+    if (failOnboardingInsert && /INSERT INTO teacher_onboardings/i.test(query)) {
+        failOnboardingInsert = false;
+        throw new Error('simulated onboarding persistence failure');
+    }
+    const normalizedParams = params.map((value: any) => typeof value === 'boolean' ? (value ? 1 : 0) : value);
+    const res = sqlite.prepare(query).run(...normalizedParams);
     return { changes: res.changes, lastInsertRowid: res.lastInsertRowid };
 };
 (db as any).exec = async (sqlStr: string) => sqlite.exec(sqlStr);
 
 (global as any).__mockGetWithTimeout = async (query: string, _timeoutMs: number, ...params: any[]) => {
+    if (failOnboardingLookup && /teacher_onboardings/i.test(query)) {
+        throw new Error('simulated onboarding status lookup failure');
+    }
     return sqlite.prepare(query).get(...params);
 };
 
@@ -228,12 +239,34 @@ try {
     const teacherRow = sqlite.prepare('SELECT * FROM users WHERE email = ?').get('rachel.lim@school.edu.sg') as any;
     assert.ok(teacherRow, 'Teacher user inserted in users table');
     assert.equal(teacherRow.is_verified, 0, 'Teacher initially unverified');
+    assert.equal(teacherRow.teacher_access_code_required, 1, 'New self-service teacher marked as requiring ELORA activation');
     assert.ok(teacherRow.verification_token, 'Verification token generated');
 
     const onboardingRow = sqlite.prepare('SELECT * FROM teacher_onboardings WHERE user_id = ?').get(teacherRow.id) as any;
     assert.ok(onboardingRow, 'Record created in teacher_onboardings');
     assert.equal(onboardingRow.status, 'pending', 'Onboarding status is pending');
     pass('Teacher signup safely stores pending record and issues no token');
+
+    // ── Test 4b: Onboarding persistence failure cannot create a legacy bypass ─
+    step('Test 4b: Onboarding Persistence Failure Does Not Grant Legacy Access');
+    failOnboardingInsert = true;
+    const partialSignup = await jsonPost('/api/auth/signup', {
+        name: 'Pending Teacher', email: 'partial.teacher@test.com', password: 'Password123!', role: 'teacher',
+    });
+    assert.equal(partialSignup.status, 500, 'Signup fails when mandatory onboarding persistence fails');
+    const partialTeacher = sqlite.prepare('SELECT * FROM users WHERE email = ?').get('partial.teacher@test.com') as any;
+    assert.ok(partialTeacher, 'Partial account remains inspectable in isolated test DB');
+    assert.equal(partialTeacher.teacher_access_code_required, 1, 'Partial account retains fail-closed activation marker');
+    assert.equal(sqlite.prepare('SELECT id FROM teacher_onboardings WHERE user_id = ?').get(partialTeacher.id), undefined,
+        'Failure injected before onboarding record is written');
+    sqlite.prepare('UPDATE users SET is_verified = 1, verification_token = NULL WHERE id = ?').run(partialTeacher.id);
+    const partialLogin = await jsonPost('/api/auth/login', { email: 'partial.teacher@test.com', password: 'Password123!' });
+    assert.equal(partialLogin.status, 403, 'Partial teacher cannot log in');
+    assert.equal(partialLogin.body.error, 'TEACHER_ACTIVATION_REQUIRED');
+    const partialToken = jwt.sign({ id: partialTeacher.id, role: 'teacher' }, JWT_SECRET, { expiresIn: '1h' });
+    const partialProtected = await fetch(`${BASE}/api/protected/teacher-dashboard`, { headers: { Authorization: `Bearer ${partialToken}` } });
+    assert.equal(partialProtected.status, 403, 'Partial teacher cannot access protected APIs');
+    pass('Onboarding persistence failure cannot bypass the access-code gate');
 
     // ── Test 5: Unverified Teacher Cannot Sign In or Bypass ───────────────────
     step('Test 5: Unverified Teacher Login Blocked');
@@ -254,7 +287,7 @@ try {
 
     // Extract challenge query parameter
     const challengeUrl = new URL(`http://localhost${location}`);
-    const challenge = challengeUrl.searchParams.get('challenge');
+    let challenge = challengeUrl.searchParams.get('challenge');
     assert.ok(challenge, 'Redirect URL contains challenge parameter');
 
     // Cryptographic inspection of challenge token
@@ -279,6 +312,22 @@ try {
     assert.equal(challengeInfo.status, 'pending', 'Status is pending');
     pass('Challenge info endpoint validates challenge and returns user email');
 
+    // Supersede this challenge to prove older verification tabs cannot activate.
+    const staleChallenge = challenge!;
+    const replacementChallenge = jwt.sign(
+        { userId: teacherRow.id, email: teacherRow.email, purpose: 'teacher_access_code' },
+        JWT_SECRET, { expiresIn: '30m' }
+    );
+    const replacementClaims = jwt.verify(replacementChallenge, JWT_SECRET) as any;
+    sqlite.prepare('UPDATE teacher_onboardings SET activation_challenge = ?, challenge_expires_at = ? WHERE user_id = ?')
+        .run(replacementChallenge, new Date(replacementClaims.exp * 1000).toISOString(), teacherRow.id);
+    const staleChallengeInfo = await httpGet(`/api/auth/teacher/challenge-info?challenge=${encodeURIComponent(staleChallenge)}`, 'follow');
+    assert.equal(staleChallengeInfo.status, 400, 'Superseded challenge rejected by challenge-info');
+    const staleActivation = await jsonPost('/api/auth/teacher/access-code', { challenge: staleChallenge, code: 'ELORA' });
+    assert.equal(staleActivation.status, 400, 'Superseded challenge cannot activate the account');
+    challenge = replacementChallenge;
+    pass('Superseded challenge rejected; only the current challenge remains usable');
+
     // ── Test 8: Verified Teacher Still Cannot Sign In Before Code Activation ──
     step('Test 8: Verified Teacher Blocked from Login Until Access Code Activation');
     const preActivationLogin = await jsonPost('/api/auth/login', {
@@ -300,6 +349,14 @@ try {
     const protectedBody = await protectedRes.json();
     assert.equal(protectedBody.error, 'TEACHER_ACTIVATION_REQUIRED');
     pass('Protected teacher route guards strictly enforce teacher activation');
+
+    failOnboardingLookup = true;
+    const lookupFailureRes = await fetch(`${BASE}/api/protected/teacher-dashboard`, { headers: { Authorization: `Bearer ${speculativeToken}` } });
+    assert.equal(lookupFailureRes.status, 503, 'Activation status lookup failure denies access with 503');
+    const lookupFailureBody = await lookupFailureRes.json();
+    assert.equal(lookupFailureBody.error, 'TEACHER_ACTIVATION_STATUS_UNAVAILABLE');
+    failOnboardingLookup = false;
+    pass('Protected route fails closed when activation state cannot be read');
 
     // ── Test 10: Incorrect Access Code Fails & Tracks Attempts ────────────────
     step('Test 10: Incorrect Access Code Rejected');
@@ -411,7 +468,7 @@ try {
     pass('TeacherAccessCodePage component and routes properly structured');
 
     console.log('\n════════════════════════════════════════════════════════════════');
-    console.log('🎉 ALL 16 TEACHER ONBOARDING REGRESSION TESTS PASSED! (16/16)  ');
+    console.log('🎉 ALL 18 TEACHER ONBOARDING REGRESSION TESTS PASSED! (18/18)  ');
     console.log('════════════════════════════════════════════════════════════════\n');
 
 } finally {

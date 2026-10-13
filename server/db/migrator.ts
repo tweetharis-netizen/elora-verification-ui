@@ -502,6 +502,9 @@ CREATE TABLE IF NOT EXISTS teacher_onboardings (
 CREATE INDEX IF NOT EXISTS idx_teacher_onboardings_user
   ON teacher_onboardings(user_id);
 `,
+    '011_teacher_access_code_required': `
+ALTER TABLE users ADD COLUMN IF NOT EXISTS teacher_access_code_required BOOLEAN NOT NULL DEFAULT FALSE;
+`,
 };
 
 /**

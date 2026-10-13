@@ -40,3 +40,6 @@ jobs:
           npm run test:auth-api-route-guards
           npx tsx scripts/test-auth-timeout.mts
           npx tsx scripts/test-auth-role-routing.mts
+
+      - name: Verify production API error redaction
+        run: npm run test:production-error-redaction

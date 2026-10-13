@@ -120,8 +120,8 @@ export const PracticeGeneratorDrawer = ({
   const [generatedGame, setGeneratedGame] = useState<dataService.GamePack | null>(null);
   const [generateError, setGenerateError] = useState<string | null>(null);
 
-  const isDemo = true;
   const isTeacherFullMode = visualMode === 'teacher-full';
+  const isDemo = !isTeacherFullMode;
 
   useEffect(() => {
     if (!isOpen) {
@@ -249,8 +249,17 @@ export const PracticeGeneratorDrawer = ({
         ],
       };
 
-      setGeneratedGame(fallbackPack);
-      setGenerateError(null);
+      if (isDemo) {
+        // Keep the guided demo usable offline, but never present a fake pack as
+        // a successful production generation when the backend fails.
+        setGeneratedGame(fallbackPack);
+        setGenerateError(null);
+      } else {
+        setGeneratedGame(null);
+        setGenerateError(err instanceof Error
+          ? err.message
+          : 'Could not generate this practice set. Please try again.');
+      }
     } finally {
       setGenerating(false);
     }

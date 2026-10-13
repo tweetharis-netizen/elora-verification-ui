@@ -32,6 +32,7 @@ const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
 const TeacherDashboardPage = lazy(() => import('./pages/TeacherDashboardPage'));
 const TeacherClassroomPage = lazy(() => import('./pages/TeacherClassroomPage'));
 const TeacherCopilotPage = lazy(() => import('./pages/TeacherCopilotPage'));
+const TeacherPracticePage = lazy(() => import('./pages/TeacherPracticePage'));
 const TeacherAssignmentCreatePage = lazy(() => import('./pages/TeacherAssignmentCreatePage'));
 const StudentCopilotPage = lazy(() => import('./pages/StudentCopilotPage'));
 const StudentDashboardPage = lazy(() => import('./pages/StudentDashboardPage'));
@@ -1041,6 +1042,7 @@ export default function App() {
                   <Route path="classes" element={<TeacherDashboardPage activeTab="classes" embeddedInShell />} />
                   <Route path="classes/:classId" element={<TeacherClassroomPage embeddedInShell />} />
                   <Route path="assignments" element={<TeacherDashboardPage activeTab="assignments" embeddedInShell />} />
+                  <Route path="practice" element={<TeacherPracticePage />} />
                   <Route path="assignments/new" element={<TeacherAssignmentCreatePage />} />
                   <Route path="assignments/studio" element={<AssignmentStudioPage embeddedInShell />} />
                   <Route path="missions/new" element={<Navigate to="assignments/new" replace />} />

@@ -33,6 +33,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npx tsx scripts/test-password-reset-security.mts
       - run: npm run build
 
   # check_db.js inspects the checked-in SQLite fixture only. It does not

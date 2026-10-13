@@ -27,8 +27,11 @@ function getJwtSecret(): string {
     return secret;
 }
 
-// Helper: Ensure password_reset_otps table exists in SQLite / DB
-async function ensurePasswordResetOtpsTable() {
+// Password reset codes are short-lived, HMAC-protected, and limited to five guesses.
+const PASSWORD_RESET_OTP_TTL_MS = 10 * 60 * 1000;
+const PASSWORD_RESET_OTP_MAX_ATTEMPTS = 5;
+
+export async function ensurePasswordResetOtpsTable() {
     try {
         await db.exec(`
             CREATE TABLE IF NOT EXISTS password_reset_otps (
@@ -37,15 +40,52 @@ async function ensurePasswordResetOtpsTable() {
               otp        TEXT        NOT NULL,
               expires_at TIMESTAMP   NOT NULL,
               used       BOOLEAN     NOT NULL DEFAULT false,
-              created_at TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP
+              attempts   INTEGER     NOT NULL DEFAULT 0,
+              created_at TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
             CREATE INDEX IF NOT EXISTS idx_prot_email ON password_reset_otps (email);
         `);
     } catch (_) {
-        // Table may already exist or db driver handles it
+        // Existing installations may have created the table through a versioned migration.
+    }
+
+    // Upgrade databases created before the attempt counter existed.
+    try {
+        await db.exec(`ALTER TABLE password_reset_otps ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0`);
+    } catch (_) {
+        // Column already exists, or a concurrent startup added it first.
     }
 }
 
+export function hashPasswordResetOtp(email: string, otp: string): string {
+    const secret = process.env.PASSWORD_RESET_OTP_SECRET || process.env.JWT_SECRET;
+    if (!secret) {
+        throw new Error('PASSWORD_RESET_OTP_SECRET or JWT_SECRET must be configured to process password resets');
+    }
+    return crypto.createHmac('sha256', secret)
+        .update(`${email.trim().toLowerCase()}\u0000${otp}`)
+        .digest('hex');
+}
+
+export function matchesPasswordResetOtp(email: string, otp: string, storedHash: unknown): boolean {
+    if (typeof storedHash !== 'string' || !/^[a-f0-9]{64}$/i.test(storedHash)) {
+        return false;
+    }
+    const expected = Buffer.from(hashPasswordResetOtp(email, otp), 'hex');
+    const actual = Buffer.from(storedHash, 'hex');
+    return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+}
+
+export async function incrementPasswordResetOtpAttempts(id: number | string): Promise<void> {
+    await db.run(
+        `UPDATE password_reset_otps SET attempts = COALESCE(attempts, 0) + 1 WHERE id = ?`,
+        id,
+    );
+    const latest = await db.get(`SELECT attempts FROM password_reset_otps WHERE id = ?`, id) as { attempts?: number } | undefined;
+    if (Number(latest?.attempts ?? 0) >= PASSWORD_RESET_OTP_MAX_ATTEMPTS) {
+        await db.run(`DELETE FROM password_reset_otps WHERE id = ?`, id);
+    }
+}
 // POST /api/auth/signup
 router.post('/signup', authRateLimiter, async (req: Request, res: Response) => {
     const { name, email, role, password } = req.body;
@@ -473,18 +513,21 @@ router.post('/forgot-password', authRateLimiter, async (req: Request, res: Respo
             }
         }
 
-        console.log('[Forgot Password Lookup]:', { inputEmail: cleanEmail, foundInSupabase: !!supabaseUser, foundInSqlite: !!sqliteUser });
+        const user = supabaseUser || sqliteUser;
 
-        const demoUser = DEMO_USERS[cleanEmail];
-        const user = supabaseUser || sqliteUser || demoUser;
-
+        // Use the same public response for known and unknown addresses.
         if (!user) {
-            return res.status(400).json({ error: 'No account found with this email address.' });
+            return res.json({ success: true });
+        }
+        if (!(process.env.PASSWORD_RESET_OTP_SECRET || process.env.JWT_SECRET)) {
+            console.error('[Auth ForgotPwd] Password reset secret is not configured.');
+            return res.json({ success: true });
         }
 
-        // Generate 6-digit OTP
+        // Generate a 6-digit OTP and persist only its keyed hash.
         const otp = String(crypto.randomInt(100000, 1000000));
-        const expiresAt = new Date(Date.now() + 30 * 60 * 1000); // 30 minutes from now
+        const storedOtp = hashPasswordResetOtp(cleanEmail, otp);
+        const expiresAt = new Date(Date.now() + PASSWORD_RESET_OTP_TTL_MS);
 
         // Invalidate any previous unused OTPs for this email
         await db.run(
@@ -496,7 +539,7 @@ router.post('/forgot-password', authRateLimiter, async (req: Request, res: Respo
         await db.run(
             `INSERT INTO password_reset_otps (email, otp, expires_at) VALUES (?, ?, ?)`,
             cleanEmail,
-            otp,
+            storedOtp,
             expiresAt.toISOString(),
         );
 
@@ -504,10 +547,10 @@ router.post('/forgot-password', authRateLimiter, async (req: Request, res: Respo
         try {
             await sendPasswordResetOtpEmail(cleanEmail, otp);
         } catch (err: any) {
-            console.error('[Resend Error]:', err);
-            // Roll back the persisted OTP so the user can retry cleanly
+            console.error('[Auth ForgotPwd] Reset email delivery failed:', err instanceof Error ? err.message : 'unknown error');
+            // Do not turn mail-provider failures into an account-existence oracle.
             await db.run(`DELETE FROM password_reset_otps WHERE LOWER(email) = LOWER(?)`, cleanEmail).catch(() => {});
-            return res.status(500).json({ error: 'Failed to send email. Please check server logs.' });
+            return res.json({ success: true });
         }
 
         res.json({ success: true });
@@ -533,22 +576,20 @@ router.post('/verify-otp', authRateLimiter, async (req: Request, res: Response) 
         await ensurePasswordResetOtpsTable();
 
         const record = await db.get(
-            `SELECT id, otp, expires_at, used FROM password_reset_otps WHERE LOWER(email) = LOWER(?) ORDER BY created_at DESC LIMIT 1`,
+            `SELECT id, otp, expires_at, used, attempts FROM password_reset_otps WHERE LOWER(email) = LOWER(?) ORDER BY created_at DESC LIMIT 1`,
             cleanEmail,
         );
 
-        if (!record) {
+        if (!record || record.used || Number(record.attempts ?? 0) >= PASSWORD_RESET_OTP_MAX_ATTEMPTS) {
             return res.status(400).json({ error: 'Invalid or expired OTP' });
-        }
-        if (record.used) {
-            return res.status(400).json({ error: 'This reset code has already been used.' });
-        }
-        if (record.otp !== cleanOtp) {
-            return res.status(400).json({ error: 'Invalid OTP code' });
         }
         if (new Date(record.expires_at) < new Date()) {
             await db.run(`DELETE FROM password_reset_otps WHERE id = ?`, record.id);
-            return res.status(400).json({ error: 'OTP has expired' });
+            return res.status(400).json({ error: 'Invalid or expired OTP' });
+        }
+        if (!matchesPasswordResetOtp(cleanEmail, cleanOtp, record.otp)) {
+            await incrementPasswordResetOtpAttempts(record.id);
+            return res.status(400).json({ error: 'Invalid or expired OTP' });
         }
 
         res.json({ success: true, message: 'OTP verified successfully' });
@@ -566,8 +607,8 @@ router.post('/reset-password', authRateLimiter, async (req: Request, res: Respon
     if (!email || !otp || !newPassword) {
         return res.status(400).json({ error: 'Missing email, otp, or newPassword' });
     }
-    if (typeof newPassword !== 'string' || newPassword.length < 8) {
-        return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    if (typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 128) {
+        return res.status(400).json({ error: 'Password must be between 8 and 128 characters' });
     }
 
     const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
@@ -582,26 +623,19 @@ router.post('/reset-password', authRateLimiter, async (req: Request, res: Respon
             cleanEmail,
         );
 
-        // ── Step 2: Guard — record must exist ───────────────────────────────
-        if (!record) {
+        // Do not distinguish missing, used, expired, or locked codes.
+        if (!record || record.used || Number(record.attempts ?? 0) >= PASSWORD_RESET_OTP_MAX_ATTEMPTS) {
             return res.status(400).json({ error: 'Invalid or expired OTP' });
         }
 
-        // ── Step 3: Guard — OTP must not have been used already ─────────────
-        if (record.used) {
-            return res.status(400).json({ error: 'This reset code has already been used.' });
-        }
-
-        // ── Step 4: Guard — OTP value must match exactly ────────────────────
-        if (record.otp !== cleanOtp) {
-            return res.status(400).json({ error: 'Invalid OTP code' });
-        }
-
-        // ── Step 5: Guard — OTP must not be expired ─────────────────────────
         if (new Date(record.expires_at) < new Date()) {
-            // Clean up expired record so the user can request a fresh one
             await db.run(`DELETE FROM password_reset_otps WHERE id = ?`, record.id);
-            return res.status(400).json({ error: 'OTP has expired' });
+            return res.status(400).json({ error: 'Invalid or expired OTP' });
+        }
+
+        if (!matchesPasswordResetOtp(cleanEmail, cleanOtp, record.otp)) {
+            await incrementPasswordResetOtpAttempts(record.id);
+            return res.status(400).json({ error: 'Invalid or expired OTP' });
         }
 
         // Hash the new password

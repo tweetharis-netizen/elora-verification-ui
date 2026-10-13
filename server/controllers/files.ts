@@ -49,7 +49,7 @@ export const uploadFileHandler = async (req: AuthRequest, res: Response): Promis
             });
             return;
         }
-        if (!isSupportedCopilotFile(file.buffer, fileType)) {
+        if (!(await isSupportedCopilotFile(file.buffer, fileType, file.originalname, file.mimetype))) {
             res.status(400).json({
                 error: 'INVALID_FILE_CONTENT',
                 message: 'The uploaded file content does not match a supported file format.',

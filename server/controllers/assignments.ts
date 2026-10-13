@@ -840,7 +840,7 @@ export const uploadAssignmentAttachment = async (req: AuthRequest, res: Response
   if (!isSafeAttachmentId(attachmentId)) {
     return res.status(400).json({ error: 'Invalid attachment id' });
   }
-  if (!isSupportedDocument(uploadFile.buffer)) {
+  if (!(await isSupportedDocument(uploadFile.buffer))) {
     return res.status(400).json({ error: 'Unsupported or invalid document content' });
   }
 

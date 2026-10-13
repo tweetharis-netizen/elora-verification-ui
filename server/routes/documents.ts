@@ -56,7 +56,7 @@ router.post('/upload', requireAuth, requireRole('teacher'), (req, res, next) => 
     const insertStmt = db.prepare(
       'INSERT INTO class_knowledge (id, class_id, file_name, extracted_text) VALUES (?, ?, ?, ?)'
     );
-    insertStmt.run(uuidv4(), targetClassId.trim(), safeOriginalFilename(req.file.originalname), text);
+    await insertStmt.run(uuidv4(), targetClassId.trim(), safeOriginalFilename(req.file.originalname), text);
 
     // Chunking (Approx 500 characters, respecting word boundaries)
     const chunks = text.match(/.{1,500}(\s|$)/g) || [];

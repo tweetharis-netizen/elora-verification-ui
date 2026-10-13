@@ -7,6 +7,7 @@ import { useDemoTelemetry } from '../../contexts/DemoTelemetryContext';
 import { useDemoState } from '../../contexts/DemoContext';
 import { AuthGateModal } from '../auth/AuthGateModal';
 import { API_BASE } from '../../config/api';
+import { getAuthHeaders } from '../../services/dataService';
 
 import type { ReferenceMention } from '../../lib/llm/types';
 import { buildMentionsFromSelection } from '../../lib/mentions/referenceMentions';
@@ -369,11 +370,14 @@ export const CopilotInputBar: React.FC<{
             }
 
             const formData = new FormData();
-            formData.append('document', file);
+            formData.append('file', file);
             formData.append('classId', classId);
 
+            const headers = getAuthHeaders();
+            delete headers['Content-Type'];
             const res = await fetch(`${API_BASE}/documents/upload`, {
                 method: 'POST',
+                headers,
                 body: formData
             });
 

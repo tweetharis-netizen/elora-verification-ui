@@ -12,6 +12,12 @@ import { handleIncorrectSubmission } from '../services/errorCardService.js';
 import { ensureValidUuid } from '../utils/uuid.js';
 import { cacheService } from '../services/cacheService.js';
 import { updateLearnerEvidence, recordLearnerEvidence, formatConceptName } from '../services/learningProfileService.js';
+import {
+  isPathInside,
+  isSafeAttachmentId,
+  isSupportedDocument,
+  safeOriginalFilename,
+} from '../services/uploadSecurity.js';
 
 const STUDENT_VISIBLE_QUESTION_KEYS = new Set([
   'correctAnswer', 'correctOptionIndex', 'correctIndex', 'modelAnswer',
@@ -831,6 +837,12 @@ export const uploadAssignmentAttachment = async (req: AuthRequest, res: Response
   if (!uploadFile) {
     return res.status(400).json({ error: 'No file uploaded' });
   }
+  if (!isSafeAttachmentId(attachmentId)) {
+    return res.status(400).json({ error: 'Invalid attachment id' });
+  }
+  if (!isSupportedDocument(uploadFile.buffer)) {
+    return res.status(400).json({ error: 'Unsupported or invalid document content' });
+  }
 
   if (isDemoContext(req)) {
     const assignment = db.assignments.find((item) => item.id === assignmentId && item.teacherId === teacherId);
@@ -851,12 +863,28 @@ export const uploadAssignmentAttachment = async (req: AuthRequest, res: Response
     ? path.join('/tmp', 'elora-assignment-attachments')
     : path.resolve(process.cwd(), 'uploads', 'assignment-attachments');
 
-  const safeFilename = uploadFile.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const safeFilename = safeOriginalFilename(uploadFile.originalname);
   const storedFilename = `${assignmentId}-${attachmentId}-${Date.now()}-${safeFilename}`;
   const storagePath = path.join(uploadRoot, storedFilename);
+  if (!isPathInside(uploadRoot, storagePath)) {
+    return res.status(400).json({ error: 'Invalid attachment path' });
+  }
 
-  await fs.mkdir(uploadRoot, { recursive: true });
-  await fs.writeFile(storagePath, uploadFile.buffer);
+  let previousStoragePath: string | undefined;
+  if (!isDemoContext(req)) {
+    const previous = await sqliteDb.prepare(
+      `SELECT storage_path FROM assignment_attachments WHERE assignment_id = ? AND attachment_id = ?`
+    ).get(assignmentId, attachmentId) as { storage_path?: string } | undefined;
+    previousStoragePath = previous?.storage_path;
+  }
+
+  try {
+    await fs.mkdir(uploadRoot, { recursive: true });
+    await fs.writeFile(storagePath, uploadFile.buffer, { flag: 'wx' });
+  } catch (error) {
+    console.error('[Attachment storage failure]', error instanceof Error ? error.message : 'Unknown error');
+    return res.status(500).json({ error: 'Failed to store attachment' });
+  }
 
   if (!isDemoContext(req)) {
     const requestId = (req as any).requestId;
@@ -890,6 +918,7 @@ export const uploadAssignmentAttachment = async (req: AuthRequest, res: Response
         timestamp: new Date().toISOString()
       }));
     } catch (error: any) {
+      await fs.unlink(storagePath).catch(() => undefined);
       console.error('[DB-WRITE-FAILURE]', JSON.stringify({
         requestId,
         userId: teacherId,
@@ -901,6 +930,11 @@ export const uploadAssignmentAttachment = async (req: AuthRequest, res: Response
         timestamp: new Date().toISOString()
       }));
       return res.status(500).json({ error: 'Failed to upload attachment' });
+    }
+    if (previousStoragePath && previousStoragePath !== storagePath && isPathInside(uploadRoot, previousStoragePath)) {
+      await fs.unlink(previousStoragePath).catch((error) => {
+        console.warn('[Attachment cleanup failure]', error instanceof Error ? error.message : 'Unknown error');
+      });
     }
   }
 

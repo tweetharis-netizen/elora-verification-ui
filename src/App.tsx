@@ -1054,7 +1054,6 @@ export default function App() {
                   <Route path="reports" element={<Navigate to="dashboard#reports" replace />} />
                   <Route path="docs" element={<DocsPage />} />
                   <Route path="demo/docs" element={<DocsPage />} />
-                  <Route path="demo/practice" element={<TeacherPracticePage />} />
                   <Route path="demo/assignments/studio" element={<AssignmentStudioPage embeddedInShell />} />
                 </Route>
               </Route>

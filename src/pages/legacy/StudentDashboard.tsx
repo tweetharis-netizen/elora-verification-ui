@@ -102,7 +102,7 @@ export default function StudentDashboard() {
                 {/* Logout at bottom of sidebar */}
                 <div style={{ marginTop: 'auto', padding: '16px' }}>
                     <button
-                        onClick={logout}
+                        onClick={() => void logout()}
                         className="elora-sidebar-logout"
                     >
                         <LogOut size={18} />

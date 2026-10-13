@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, Library, ChevronLeft, ChevronRight, FileText, LayoutDashboard, LogOut, Settings, Sparkles, TrendingUp, X, CalendarDays, Folder } from 'lucide-react';
+import { BookOpen, Library, ChevronLeft, ChevronRight, FileText, LayoutDashboard, LogOut, Settings, Sparkles, TrendingUp, X, CalendarDays, Folder, Target } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
 import { useDemoMode } from '@/hooks/useDemoMode';
 import { useSidebarState } from '@/hooks/useSidebarState';
@@ -112,6 +112,7 @@ export default function TeacherShellLayout() {
     const overview = isDemo ? '/teacher/demo' : '/teacher/dashboard';
     const classes = isDemo ? '/teacher/demo/classes' : '/teacher/classes';
     const assignments = isDemo ? '/teacher/demo/assignments' : '/teacher/assignments';
+    const practice = isDemo ? '/teacher/demo/practice' : '/teacher/practice';
     const library = isDemo ? '/teacher/demo/library' : '/teacher/library';
     const copilot = isDemo ? '/teacher/demo/copilot' : '/teacher/copilot';
     const reports = isDemo ? '/teacher/demo#reports' : '/teacher/dashboard#reports';
@@ -146,6 +147,13 @@ export default function TeacherShellLayout() {
         icon: FileText,
         to: assignments,
         isActive: (p) => p === assignments || p.startsWith(`${assignments}/`),
+      },
+      {
+        id: 'practice',
+        label: 'Practice & quizzes',
+        icon: Target,
+        to: practice,
+        isActive: (p) => p === practice,
       },
       {
         id: 'documents',

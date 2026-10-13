@@ -112,7 +112,7 @@ export default function TeacherShellLayout() {
     const overview = isDemo ? '/teacher/demo' : '/teacher/dashboard';
     const classes = isDemo ? '/teacher/demo/classes' : '/teacher/classes';
     const assignments = isDemo ? '/teacher/demo/assignments' : '/teacher/assignments';
-    const practice = isDemo ? '/teacher/demo/practice' : '/teacher/practice';
+    const practice = '/teacher/practice';
     const library = isDemo ? '/teacher/demo/library' : '/teacher/library';
     const copilot = isDemo ? '/teacher/demo/copilot' : '/teacher/copilot';
     const reports = isDemo ? '/teacher/demo#reports' : '/teacher/dashboard#reports';

@@ -488,8 +488,13 @@ try {
     assert.ok(accessCodePageCode.includes('aria-label='), 'Includes accessible aria-label attributes');
     assert.ok(accessCodePageCode.includes('/auth/teacher/access-code'), 'Submits to server-side access code endpoint');
     assert.ok(accessCodePageCode.includes('challenge'), 'Includes signed challenge token in submission');
-    assert.ok(accessCodePageCode.includes('10000'), 'Wrong access code redirects to homepage after ten seconds');
+    assert.ok(accessCodePageCode.includes("navigate('/login'"), 'Wrong access code returns to sign-in');
+    assert.ok(accessCodePageCode.includes('2500'), 'Shows the wrong-code message before redirecting');
     assert.ok(accessCodePageCode.includes('Wrong access code.'), 'Wrong access code displays a clear message');
+
+    const loginCode = fs.readFileSync(path.resolve(process.cwd(), 'src/Login.tsx'), 'utf8');
+    assert.ok(loginCode.includes("loginRouteState?.error ?? ''"), 'Sign-in displays the wrong access-code error');
+    assert.ok(loginCode.includes("loginRouteState?.email ?? ''"), 'Sign-in preserves the teacher email after the redirect');
 
     const appCode = fs.readFileSync(path.resolve(process.cwd(), 'src/App.tsx'), 'utf8');
     assert.ok(appCode.includes('/teacher/access-code'), '/teacher/access-code route registered in App.tsx');

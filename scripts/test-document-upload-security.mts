@@ -327,7 +327,65 @@ try {
   badRiffSizeWebp.writeUInt32LE(100, 4);
   assert.equal(isValidWebP(badRiffSizeWebp), false, 'Mismatched declared RIFF size rejected');
 
-  // parseUploadLimit
+  // ── New A2 checks: VP8X-only and extended WebP ────────────────────────────
+
+  /**
+   * Build a VP8X-only extended WebP container (no VP8/VP8L bitstream chunk).
+   * This is a structurally valid RIFF/WEBP container but carries no decodable
+   * image data. isValidWebP must reject it.
+   *
+   * Layout:
+   *   [0..3]  "RIFF"
+   *   [4..7]  riffSize = 20 (WEBP marker 4 + VP8X chunk 8 + VP8X payload 10 = 22, minus 4 WEBP = 18)
+   *   [8..11] "WEBP"
+   *   [12..15] "VP8X"
+   *   [16..19] chunkSize = 10
+   *   [20..29] VP8X payload (10 bytes, all zeros)
+   * Total: 30 bytes. riffSize = 30 - 8 = 22.
+   */
+  const vp8xOnlyContainer = Buffer.alloc(30);
+  vp8xOnlyContainer.write('RIFF', 0, 'ascii');
+  vp8xOnlyContainer.writeUInt32LE(22, 4);   // riffSize = total(30) - 8 = 22
+  vp8xOnlyContainer.write('WEBP', 8, 'ascii');
+  vp8xOnlyContainer.write('VP8X', 12, 'ascii');
+  vp8xOnlyContainer.writeUInt32LE(10, 16);  // VP8X payload is exactly 10 bytes
+  // bytes 20-29: VP8X payload (flags + reserved, all zero)
+  assert.equal(isValidWebP(vp8xOnlyContainer), false, 'VP8X-only container (no image bitstream) is rejected');
+
+  /**
+   * Build an extended WebP container that has VP8X first, then a valid VP8 chunk.
+   * This is a legitimate extended WebP file and must be accepted.
+   *
+   * We derive the VP8 chunk from REAL_WEBP (bytes 12 onward are the VP8 chunk header + payload).
+   * REAL_WEBP layout: [0..11]=RIFF header, [12..15]="VP8 ", [16..19]=chunkSize, [20..end]=payload
+   */
+  const vp8ChunkSize = REAL_WEBP.readUInt32LE(16);
+  const vp8Payload = REAL_WEBP.subarray(20, 20 + vp8ChunkSize);
+  // Assemble: RIFF header + WEBP marker + VP8X chunk + VP8 chunk
+  const vp8xPayloadSize = 10;
+  const vp8xChunkTotalSize = 8 + vp8xPayloadSize; // FourCC + chunkSize field + payload
+  const vp8ChunkTotalSize = 8 + vp8ChunkSize;
+  const extendedWebpBody = vp8xChunkTotalSize + vp8ChunkTotalSize; // bytes after "WEBP"
+  const extendedWebp = Buffer.alloc(12 + extendedWebpBody);
+  extendedWebp.write('RIFF', 0, 'ascii');
+  extendedWebp.writeUInt32LE(4 + extendedWebpBody, 4); // riffSize = "WEBP" (4) + chunks
+  extendedWebp.write('WEBP', 8, 'ascii');
+  // VP8X chunk
+  extendedWebp.write('VP8X', 12, 'ascii');
+  extendedWebp.writeUInt32LE(vp8xPayloadSize, 16);
+  // VP8X payload: flags byte at offset 0, reserved bytes at 1..3, canvas_width-1 at 4..6, canvas_height-1 at 7..9
+  // (all zeros is fine for minimal testing)
+  let pos = 20 + vp8xPayloadSize;
+  // VP8 chunk
+  extendedWebp.write('VP8 ', pos, 'ascii'); pos += 4;
+  extendedWebp.writeUInt32LE(vp8ChunkSize, pos); pos += 4;
+  vp8Payload.copy(extendedWebp, pos);
+  assert.equal(isValidWebP(extendedWebp), true, 'Extended WebP (VP8X + VP8 bitstream) is accepted');
+
+  // Confirm real WebP still passes (regression)
+  assert.equal(isValidWebP(REAL_WEBP), true, 'Real WebP still passes after VP8X-only check');
+
+
   assert.equal(parseUploadLimit(undefined, 100), 100);
   assert.equal(parseUploadLimit('250', 100), 250);
   assert.equal(parseUploadLimit('1.5', 100), 100);
@@ -1058,7 +1116,81 @@ try {
 
   console.log('✓ Section 8 passed');
 
+  // ─── Section 9: Document ID response consistency ─────────────────────────
+  //
+  // A1 requirement: the document upload endpoint must:
+  //   1. Generate the document ID exactly once.
+  //   2. Store that exact ID in class_knowledge.
+  //   3. Return it as `documentId` in the HTTP response.
+  //   4. Never return `undefined` for a successful upload.
+
+  console.log('Section 9: Document ID response consistency');
+
+  // Recreate class_knowledge table (was dropped in section 7 for fail-closed test)
+  const idTestDb = new Database(path.join(testRoot, 'elora.db'));
+  idTestDb.exec(`
+    CREATE TABLE IF NOT EXISTS class_knowledge (
+      id TEXT PRIMARY KEY,
+      class_id TEXT NOT NULL,
+      file_name TEXT,
+      filename TEXT,
+      content TEXT,
+      extracted_text TEXT NOT NULL
+    );
+    DROP TRIGGER IF EXISTS fail_attachment_insert;
+  `);
+  idTestDb.close();
+
+  // Upload a valid PDF and capture the response documentId
+  const docIdUploadRes = await request
+    .post('/api/documents/upload')
+    .set('Authorization', `Bearer ${teacherToken}`)
+    .field('classId', 'class-owned')
+    .attach('file', MINIMAL_PDF, { filename: 'id-test.pdf', contentType: 'application/pdf' })
+    .expect(200);
+
+  assert.equal(docIdUploadRes.body.success, true, 'Document upload response has success=true');
+  assert.ok(
+    typeof docIdUploadRes.body.documentId === 'string' && docIdUploadRes.body.documentId.length > 0,
+    `Response includes a non-empty documentId string (got: ${JSON.stringify(docIdUploadRes.body.documentId)})`
+  );
+  assert.notEqual(
+    docIdUploadRes.body.documentId,
+    undefined,
+    'documentId must not be undefined in a successful upload response'
+  );
+
+  // Verify the returned documentId matches what was actually persisted in the database
+  const returnedId = docIdUploadRes.body.documentId;
+  const verifyDb = new Database(path.join(testRoot, 'elora.db'));
+  const persistedRow = verifyDb.prepare('SELECT id FROM class_knowledge WHERE id = ?').get(returnedId) as { id: string } | undefined;
+  verifyDb.close();
+
+  assert.ok(persistedRow, `DB record exists for documentId=${returnedId}`);
+  assert.equal(
+    persistedRow!.id,
+    returnedId,
+    'Persisted database ID matches the documentId returned in the HTTP response'
+  );
+
+  // Two uploads must produce two distinct documentIds (not the same UUID each time)
+  const docIdUploadRes2 = await request
+    .post('/api/documents/upload')
+    .set('Authorization', `Bearer ${teacherToken}`)
+    .field('classId', 'class-owned')
+    .attach('file', MINIMAL_PDF, { filename: 'id-test-2.pdf', contentType: 'application/pdf' })
+    .expect(200);
+
+  assert.notEqual(
+    docIdUploadRes2.body.documentId,
+    returnedId,
+    'Each upload returns a distinct documentId'
+  );
+
+  console.log('✓ Section 9 passed');
+
 } finally {
+
   try {
     const { closeDatabaseForTests } = await import('../server/database.js');
     closeDatabaseForTests();

@@ -248,6 +248,9 @@ export function isValidLegacyDoc(buffer: Buffer): boolean {
  *      - Validates internal chunk signatures (e.g. VP8 keyframe start code 0x9D012A,
  *        VP8L signature byte 0x2F, VP8X exact 10-byte payload length).
  *      - Handles 2-byte alignment padding per RIFF specification.
+ *   5. Extended WebP (VP8X) containers must contain at least one image bitstream
+ *      chunk (VP8 or VP8L). Chunks may appear in any valid order. A VP8X-only
+ *      container with no image data is rejected.
  */
 export function isValidWebP(buffer: Buffer): boolean {
   if (!Buffer.isBuffer(buffer) || buffer.length < 12) return false;
@@ -268,6 +271,8 @@ export function isValidWebP(buffer: Buffer): boolean {
 
   let offset = 12;
   let chunkCount = 0;
+  let isExtended = false;        // True when the first chunk is VP8X
+  let hasImageBitstream = false; // True when a VP8 or VP8L chunk is found
 
   while (offset < buffer.length) {
     if (offset + 8 > buffer.length) return false;
@@ -293,18 +298,31 @@ export function isValidWebP(buffer: Buffer): boolean {
       ) {
         return false;
       }
+      hasImageBitstream = true;
     } else if (fourCC === 'VP8L') {
       if (chunkSize < 5 || buffer[payloadStart] !== 0x2f) return false;
+      hasImageBitstream = true;
     } else if (fourCC === 'VP8X') {
       if (chunkSize !== 10) return false;
+      if (chunkCount === 0) isExtended = true;
     }
+    // Other known ancillary chunks (ICCP, ANIM, ANMF, EXIF, XMP_, ALPH) are
+    // allowed in extended WebP containers without additional content validation.
 
     const padding = chunkSize % 2;
     offset = payloadEnd + padding;
     chunkCount++;
   }
 
-  return chunkCount > 0 && (offset === buffer.length || offset === buffer.length + 1);
+  if (chunkCount === 0) return false;
+  if (!(offset === buffer.length || offset === buffer.length + 1)) return false;
+
+  // Extended WebP containers (VP8X) must contain at least one VP8 or VP8L
+  // image bitstream chunk. A VP8X-only container carries no decodable image
+  // content and must be rejected.
+  if (isExtended && !hasImageBitstream) return false;
+
+  return true;
 }
 
 function isValidUtf8Text(buffer: Buffer): boolean {

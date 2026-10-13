@@ -61,7 +61,7 @@ try {
   assert.equal(student.body.persisted, false);
   assert.equal(student.body.mode, 'live-demo');
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].userId, undefined, 'Demo calls must not be assigned a real user ID');
+  assert.equal('userId' in calls[0], false, 'Demo calls must not be assigned a real user ID');
   assert.equal(calls[0].classId, undefined, 'Demo calls must not receive classroom context');
   assert.equal(calls[0].sessionId, undefined, 'Demo calls must not receive a persistent session ID');
   assert.equal(calls[0].messages.length, 2, 'Only server-owned system instructions and one user message are forwarded');

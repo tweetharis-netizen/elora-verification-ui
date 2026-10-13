@@ -73,6 +73,20 @@ import { semanticRouter } from './services/semanticRouter.js';
 const app = express();
 app.set('trust proxy', 1);
 
+// Render HTTP health check. The server only starts listening after initDb()
+// succeeds, so this endpoint reports readiness rather than merely an open port.
+let serverReady = false;
+app.get('/health', (_req, res) => {
+    if (!serverReady) {
+        return res.status(503).json({ status: 'starting' });
+    }
+    return res.status(200).json({
+        status: 'ok',
+        service: 'elora',
+        uptimeSeconds: Math.floor(process.uptime()),
+    });
+});
+
 // Suppress server technology disclosure
 app.disable('x-powered-by');
 
@@ -432,6 +446,7 @@ async function startServer() {
             }
         }
 
+        serverReady = true;
         const server = app.listen(PORT, HOST, () => {
             console.log(`[ELORA SERVER] Actively listening on http://${HOST}:${PORT}`);
         });

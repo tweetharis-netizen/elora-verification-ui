@@ -31,7 +31,7 @@ function getJwtSecret(): string {
 const PASSWORD_RESET_OTP_TTL_MS = 10 * 60 * 1000;
 const PASSWORD_RESET_OTP_MAX_ATTEMPTS = 5;
 
-async function ensurePasswordResetOtpsTable() {
+export async function ensurePasswordResetOtpsTable() {
     try {
         await db.exec(`
             CREATE TABLE IF NOT EXISTS password_reset_otps (
@@ -63,7 +63,7 @@ export function hashPasswordResetOtp(email: string, otp: string): string {
         throw new Error('PASSWORD_RESET_OTP_SECRET or JWT_SECRET must be configured to process password resets');
     }
     return crypto.createHmac('sha256', secret)
-        .update(`${email.trim().toLowerCase()}\\0${otp}`)
+        .update(`${email.trim().toLowerCase()}\\u0000${otp}`)
         .digest('hex');
 }
 
@@ -76,7 +76,7 @@ export function matchesPasswordResetOtp(email: string, otp: string, storedHash: 
     return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
 }
 
-async function incrementPasswordResetOtpAttempts(id: number | string): Promise<void> {
+export async function incrementPasswordResetOtpAttempts(id: number | string): Promise<void> {
     await db.run(
         `UPDATE password_reset_otps SET attempts = COALESCE(attempts, 0) + 1 WHERE id = ?`,
         id,

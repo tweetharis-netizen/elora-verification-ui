@@ -183,7 +183,7 @@ try {
   const draftCount = sqlite.prepare('SELECT COUNT(*) AS count FROM submissions WHERE student_id = ?').get('student-a') as { count: number };
   assert.equal(draftCount.count, 2, 'Only the owner-authored draft was added');
 
-  console.log('✓ Submission API authentication, role and ownership boundaries passed (14 assertions).');
+  console.log('✓ Submission API authentication, role and ownership boundaries passed (17 assertions).');
 } finally {
   await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   sqlite.close();

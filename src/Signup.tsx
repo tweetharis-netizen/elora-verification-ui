@@ -9,7 +9,7 @@ import { API_BASE } from './services/dataService';
 // The selected role is passed to /verify via navigation state so VerifyPage can pre-fill it.
 export default function Signup() {
   const navigate = useNavigate();
-  const { logout } = useAuth();
+  const { currentUser, logout } = useAuth();
   const [selectedRole, setSelectedRole] = useState<UserRole>('student');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -47,10 +47,13 @@ export default function Signup() {
             throw new Error(payload.error || 'Signup failed. Please try again.');
         }
 
-        // Clear any stale session so it cannot hijack the new account or verification flow
-        try {
-            await logout({ redirect: false, skipRemote: true });
-        } catch (_) {}
+        // Clear a previous session only when one actually exists. A normal
+        // signup should not trigger logout or disturb the existing auth flow.
+        if (currentUser) {
+            try {
+                await logout({ redirect: false, skipRemote: true });
+            } catch (_) {}
+        }
 
         navigate('/login', {
             state: {

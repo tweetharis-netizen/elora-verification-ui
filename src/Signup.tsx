@@ -43,6 +43,20 @@ export default function Signup() {
         });
 
         const payload = await response.json().catch(() => ({}));
+
+        // If the account exists but wasn't verified, redirect to verify page so
+        // the user can complete their registration instead of seeing a dead-end error.
+        if (!response.ok && payload?.unverified === true) {
+            navigate('/verify', {
+                state: {
+                    email: payload.email || email.trim().toLowerCase(),
+                    role: selectedRole,
+                    message: 'A verification code was previously sent to this address. Enter it below, or request a new one.',
+                },
+            });
+            return;
+        }
+
         if (!response.ok) {
             throw new Error(payload.error || 'Signup failed. Please try again.');
         }

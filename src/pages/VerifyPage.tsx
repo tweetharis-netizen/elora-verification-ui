@@ -7,7 +7,7 @@ import { API_BASE } from '../services/dataService';
 export default function VerifyPage() {
     const location = useLocation();
     const navigate = useNavigate();
-    const state = location.state as { email?: string; role?: UserRole } | null;
+    const state = location.state as { email?: string; role?: UserRole; message?: string } | null;
     const passedEmail = state?.email?.trim() ?? '';
     const [emailInput, setEmailInput] = useState(passedEmail);
     const email = (passedEmail || emailInput).trim().toLowerCase();
@@ -15,6 +15,7 @@ export default function VerifyPage() {
     const [loading, setLoading] = useState(false);
     const [resendLoading, setResendLoading] = useState(false);
     const [error, setError] = useState('');
+    const [infoMessage] = useState(state?.message ?? '');
     const [resendMessage, setResendMessage] = useState('');
     const [resendSuccess, setResendSuccess] = useState(false);
     const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -145,6 +146,7 @@ export default function VerifyPage() {
                     <label htmlFor="verification-email" className="block text-sm font-medium text-elora-400 mb-2">Email address</label>
                     <input id="verification-email" type="email" autoComplete="email" value={emailInput} onChange={(e) => setEmailInput(e.target.value)} disabled={loading} required placeholder="you@example.com" className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-gray-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 disabled:opacity-50" />
                 </div>}
+                {infoMessage && !error && <div role="status" className="mb-5 flex items-start gap-2.5 text-sm text-blue-700 bg-blue-50 p-3.5 rounded-xl border border-blue-200"><CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" /><span>{infoMessage}</span></div>}
                 {error && <div role="alert" className="mb-5 flex items-start gap-2.5 text-sm text-rose-700 bg-rose-50 p-3.5 rounded-xl border border-rose-200"><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /><span>{error}</span></div>}
                 {resendMessage && <div role="status" className={`mb-5 flex items-start gap-2 text-sm p-3.5 rounded-xl border ${resendSuccess ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-rose-700 bg-rose-50 border-rose-200'}`}>
                     {resendSuccess ? <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" /> : <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />}<span>{resendMessage}</span>

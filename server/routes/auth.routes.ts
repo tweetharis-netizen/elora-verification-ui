@@ -96,6 +96,35 @@ router.post('/signup', authRateLimiter, async (req: Request, res: Response) => {
         return res.status(400).json({ error: 'Missing required fields' });
     }
 
+    // Pre-check: look up the email in both stores BEFORE any INSERT.
+    // This gives us an accurate, helpful error instead of a cryptic constraint message.
+    try {
+        let existingUser: any = null;
+        if (isSupabaseConfigured()) {
+            const { data } = await supabase.from('users').select('id, is_verified, email').ilike('email', cleanEmail).maybeSingle();
+            if (data) existingUser = data;
+        }
+        if (!existingUser) {
+            existingUser = await db.get('SELECT id, is_verified FROM users WHERE LOWER(email) = LOWER(?)', cleanEmail);
+        }
+        if (existingUser) {
+            const isVerified = existingUser.is_verified === true || existingUser.is_verified === 1 || existingUser.is_verified === '1';
+            if (isVerified) {
+                return res.status(400).json({ error: 'An account with this email already exists. Please sign in instead.' });
+            } else {
+                return res.status(400).json({
+                    error: 'An account with this email was registered but the email has not been verified yet. Please check your inbox for a verification code, or request a new one on the verify page.',
+                    unverified: true,
+                    email: cleanEmail,
+                });
+            }
+        }
+    } catch (preCheckErr) {
+        // Non-fatal: log and continue – the INSERT will catch real duplicates below.
+        console.warn('[Auth Signup] Email pre-check failed, proceeding with insert:', preCheckErr);
+    }
+
+
     try {
         const salt = await bcrypt.genSalt(10);
         const password_hash = await bcrypt.hash(password, salt);
@@ -255,15 +284,66 @@ router.post('/login', authRateLimiter, async (req: Request, res: Response) => {
             }
         }
 
-        // Fall back to SQLite if Supabase returns no user or fails
-        if (!supabaseUser) {
+        // Also always query SQLite (so we can sync if needed)
+        try {
+            sqliteUser = await db.get(
+                'SELECT * FROM users WHERE LOWER(email) = LOWER(?)',
+                cleanEmail
+            );
+        } catch (e) {
+            console.warn('[Auth Login] SQLite fetch failed during login:', e);
+        }
+
+        // Sync: if user exists in Supabase users table but not in SQLite, write through to SQLite.
+        if (supabaseUser && !sqliteUser) {
             try {
-                sqliteUser = await db.get(
-                    'SELECT * FROM users WHERE LOWER(email) = LOWER(?)',
-                    cleanEmail
+                await db.run(
+                    `INSERT OR IGNORE INTO users (id, name, email, role, password_hash, verification_token, timezone, device_hash, last_login_ip, teacher_access_code_required, is_verified, email_verification_otp, email_verification_expires_at, email_verification_attempts)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                    supabaseUser.id,
+                    supabaseUser.name || '',
+                    supabaseUser.email || cleanEmail,
+                    supabaseUser.role || 'student',
+                    supabaseUser.password_hash || null,
+                    supabaseUser.verification_token || null,
+                    supabaseUser.timezone || 'UTC',
+                    supabaseUser.device_hash || null,
+                    supabaseUser.last_login_ip || 'unknown',
+                    supabaseUser.teacher_access_code_required ? 1 : 0,
+                    supabaseUser.is_verified ? 1 : 0,
+                    supabaseUser.email_verification_otp || null,
+                    supabaseUser.email_verification_expires_at || null,
+                    supabaseUser.email_verification_attempts || 0
                 );
-            } catch (e) {
-                console.warn('[Auth Login] SQLite fetch failed during login:', e);
+                sqliteUser = await db.get('SELECT * FROM users WHERE LOWER(email) = LOWER(?)', cleanEmail);
+                console.info('[Auth Login] Synced Supabase user into SQLite:', { email: cleanEmail });
+            } catch (syncErr) {
+                console.warn('[Auth Login] Failed to sync Supabase user to SQLite:', syncErr);
+            }
+        }
+
+        // Sync: if user exists in SQLite but not in Supabase users table, upsert into Supabase.
+        if (!supabaseUser && sqliteUser && isSupabaseConfigured()) {
+            try {
+                await supabase.from('users').upsert({
+                    id: sqliteUser.id,
+                    name: sqliteUser.name || '',
+                    email: sqliteUser.email || cleanEmail,
+                    role: sqliteUser.role || 'student',
+                    password_hash: sqliteUser.password_hash || null,
+                    verification_token: sqliteUser.verification_token || null,
+                    timezone: sqliteUser.timezone || 'UTC',
+                    device_hash: sqliteUser.device_hash || null,
+                    last_login_ip: sqliteUser.last_login_ip || 'unknown',
+                    teacher_access_code_required: sqliteUser.teacher_access_code_required ? true : false,
+                    is_verified: sqliteUser.is_verified ? 1 : 0,
+                    email_verification_otp: sqliteUser.email_verification_otp || null,
+                    email_verification_expires_at: sqliteUser.email_verification_expires_at || null,
+                    email_verification_attempts: sqliteUser.email_verification_attempts || 0,
+                }, { onConflict: 'id' });
+                console.info('[Auth Login] Synced SQLite user into Supabase users table:', { email: cleanEmail });
+            } catch (syncErr) {
+                console.warn('[Auth Login] Failed to sync SQLite user to Supabase:', syncErr);
             }
         }
 

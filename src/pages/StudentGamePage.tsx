@@ -7,10 +7,11 @@ import toast from 'react-hot-toast';
 import { Trophy, Flame, Star, ArrowRight, RotateCcw } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { API_BASE } from '../config/api';
+import { isDemoUserId } from '../utils/demoContext';
 
 export default function StudentGamePage() {
     const navigate = useNavigate();
-    const { updateProfile } = useAuth();
+    const { updateProfile, currentUser } = useAuth();
     const { packId, id } = useParams();
     const [searchParams] = useSearchParams();
     // If launched from an assignment: ?attemptId=aa_1
@@ -281,9 +282,6 @@ export default function StudentGamePage() {
                         setIsSubmitting(false);
                         return;
                     }
-                    isSubmittedRef.current = true;
-                    sessionStorage.setItem(`elora_submitted_${effectiveAttemptId}`, '1');
-
                     let calculatedNewTotal: number | null = null;
                     try {
                         const response = await submitAssignmentAttempt(effectiveAttemptId, {
@@ -308,36 +306,28 @@ export default function StudentGamePage() {
                                 calculatedNewTotal = response.new_total_xp;
                             }
                         }
-                    } catch (submitErr) {
-                        console.warn('API assignment submit error, falling back to local XP sync:', submitErr);
-                        setAwardedXp(calculatedXp);
+                    } catch (submitErr: any) {
+                        isSubmittedRef.current = false;
+                        console.error('[StudentGamePage] Authoritative assignment submission failed:', submitErr);
+                        toast.error('Your result was not saved. Please retry while your game result is still available.');
+                        setIsSubmitting(false);
+                        return;
                     }
 
-                    if (calculatedNewTotal === null) {
-                        const currentXp = parseInt(localStorage.getItem('elora_student_xp') || '0', 10);
-                        calculatedNewTotal = currentXp + calculatedXp;
-                    }
-
-                    if (updateProfile) {
+                    isSubmittedRef.current = true;
+                    sessionStorage.setItem(`elora_submitted_${effectiveAttemptId}`, '1');
+                    if (calculatedNewTotal !== null && updateProfile) {
                         updateProfile({ total_xp: calculatedNewTotal, totalXp: calculatedNewTotal } as any);
                     }
-                    try {
-                        const rawUser = localStorage.getItem('elora_current_user') || localStorage.getItem('user');
-                        if (rawUser) {
-                            const parsed = JSON.parse(rawUser);
-                            parsed.total_xp = calculatedNewTotal;
-                            parsed.totalXp = calculatedNewTotal;
-                            localStorage.setItem('elora_current_user', JSON.stringify(parsed));
-                            localStorage.setItem('user', JSON.stringify(parsed));
-                        }
-                        localStorage.setItem('elora_student_xp', String(calculatedNewTotal));
-                    } catch (e) {
-                        console.error('Failed to sync XP to localStorage', e);
-                    }
-
                     setIsSubmitting(false);
                 } else {
                     // Practice / standalone game session without attemptId
+                    if (!isDemoUserId(currentUser?.id)) {
+                        setAwardedXp(null);
+                        toast('Practice saved. XP is awarded only after an authoritative assessment submission.');
+                        setIsSubmitting(false);
+                        return;
+                    }
                     setAwardedXp(calculatedXp);
                     const currentXp = parseInt(localStorage.getItem('elora_student_xp') || '0', 10);
                     const newTotal = currentXp + calculatedXp;

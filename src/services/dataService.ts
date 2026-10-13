@@ -205,10 +205,7 @@ function authHeaders(): Record<string, string> {
         throw new RedirectError('/login');
     }
 
-    const isDemo = isDemoUserId(_currentUser.id) || 
-                   _currentUser.id.startsWith('student_') || 
-                   _currentUser.id.startsWith('teacher_') || 
-                   _currentUser.id.startsWith('parent_');
+    const isDemo = isDemoUserId(_currentUser.id);
 
     // Fallback: Check token in localStorage, strictly validating identity match
     if (!_accessToken && !isDemo) {
@@ -240,17 +237,13 @@ function authHeaders(): Record<string, string> {
         _accessToken = null;
     }
 
-    const effectiveRole = _currentUser.role || 
-        (_currentUser.id.startsWith('student_') ? 'student' : (_currentUser.id.startsWith('parent_') ? 'parent' : 'teacher'));
+    if (!isDemo && !_accessToken) {
+        throw new RedirectError('/login');
+    }
 
     const headers: Record<string, string> = {
-        'x-user-id': _currentUser.id,
-        'x-user-role': effectiveRole,
         'Content-Type': 'application/json',
     };
-    if (_currentUser.email) {
-        headers['x-user-email'] = _currentUser.email;
-    }
     
     // Inject device context headers (timezone, device type, etc.)
     try {
@@ -261,7 +254,13 @@ function authHeaders(): Record<string, string> {
         // Continue without device context - not critical
     }
     
-    if (_accessToken && !isDemo) {
+    // Only local development can use the server's exact-ID demo allowlist.
+    // Never send identity headers for real users or to production.
+    if (isDemo && import.meta.env.DEV) {
+        headers['x-user-id'] = _currentUser.id;
+    }
+
+    if (_accessToken) {
         headers['Authorization'] = `Bearer ${_accessToken}`;
     }
     return headers;

@@ -468,6 +468,43 @@ ALTER TABLE submission_answers ADD COLUMN IF NOT EXISTS missing_elements TEXT;
 CREATE INDEX IF NOT EXISTS idx_assignments_library_item
   ON assignments(id, teacher_id, class_id, status);
 `,
+    '009_practice_attempts': `
+CREATE TABLE IF NOT EXISTS practice_attempts (
+  id TEXT PRIMARY KEY,
+  student_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  class_id TEXT REFERENCES classes(id) ON DELETE SET NULL,
+  topic TEXT NOT NULL,
+  concept_id TEXT,
+  questions TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','submitted')),
+  score INTEGER,
+  total_questions INTEGER,
+  percentage INTEGER,
+  submission_id TEXT,
+  submitted_at TIMESTAMP,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(id, student_id)
+);
+CREATE INDEX IF NOT EXISTS idx_practice_attempts_student
+  ON practice_attempts(student_id, created_at DESC);
+`,
+    '010_teacher_onboardings': `
+CREATE TABLE IF NOT EXISTS teacher_onboardings (
+  id TEXT PRIMARY KEY,
+  user_id TEXT UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','activated')),
+  activation_challenge TEXT,
+  challenge_expires_at TIMESTAMP,
+  attempts INTEGER DEFAULT 0,
+  activated_at TIMESTAMP,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_teacher_onboardings_user
+  ON teacher_onboardings(user_id);
+`,
+    '011_teacher_access_code_required': `
+ALTER TABLE users ADD COLUMN IF NOT EXISTS teacher_access_code_required BOOLEAN NOT NULL DEFAULT FALSE;
+`,
 };
 
 /**
@@ -774,4 +811,3 @@ async function executeMigrationRun(dbClient: any): Promise<{
         await releaseMigrationLock(dbClient, lockHolderId);
     }
 }
-

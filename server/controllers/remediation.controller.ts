@@ -1,140 +1,121 @@
-import { Request, Response } from 'express';
+import { Response } from 'express';
 import { randomUUID } from 'crypto';
 import { db } from '../db.js';
-import { isValidUuid, normalizeUserId, isDemoContext } from '../middleware/context.js';
+import { isValidUuid, isDemoContext } from '../middleware/context.js';
+import type { AuthRequest } from '../middleware/auth.js';
 
-// We will use a try/catch wrapper for Supabase logic when not in demo.
-export const fetchRemediationBundles = async (req: Request, res: Response) => {
+export const fetchRemediationBundles = async (req: AuthRequest, res: Response) => {
+    const user = req.user;
+    if (!user) return res.status(401).json({ error: 'Authentication required.' });
+    if (user.role !== 'teacher' && user.role !== 'student') {
+        return res.status(403).json({ error: 'Forbidden: remediation bundles are limited to teachers and students.' });
+    }
+
     try {
-        const rawUserId = (req as any).user?.id || req.headers['x-user-id'] as string;
-        const userId = normalizeUserId(rawUserId) || rawUserId || '';
-        const role = (req as any).user?.role || req.headers['x-user-role'] as string;
-
-        if (isDemoContext(req) || !isValidUuid(userId)) {
-            let bundles = db.remediationBundles;
-            if (role === 'teacher') {
-                bundles = bundles.filter(b => b.teacher_id === userId);
-            } else if (role === 'student') {
-                bundles = bundles.filter(b => b.student_id === userId);
-            }
+        if (isDemoContext(req)) {
+            const bundles = db.remediationBundles.filter(bundle =>
+                user.role === 'teacher' ? bundle.teacher_id === user.id : bundle.student_id === user.id
+            );
             return res.json(bundles);
         }
 
-        // SUPABASE IMPLEMENTATION
-        // Assuming supabase client is not fully configured here, we'll return empty for now
-        // or attempt a dynamic import to avoid breaking if supabase isn't set up.
-        // As requested: Query/write to Supabase when `!isDemoContext`.
-        // Let's import it dynamically or assume there's a global supabase.
-        // To be safe and prevent runtime crashes, we'll try to import or just fallback to db if no supabase client.
-        
-        let SupabaseClient: any = null;
-        try {
-            const { supabase } = await import('../supabase.js' as any);
-            SupabaseClient = supabase;
-        } catch (e) {
-            console.warn("Supabase client not found. Falling back to local db.");
-        }
+        if (!isValidUuid(user.id)) return res.json([]);
 
-        if (SupabaseClient && isValidUuid(userId)) {
-            let query = SupabaseClient.from('remediation_bundles').select('*');
-            if (role === 'teacher') {
-                query = query.eq('teacher_id', userId);
-            } else if (role === 'student') {
-                query = query.eq('student_id', userId);
-            }
-            
-            const { data, error } = await query;
-            if (error) throw error;
-            return res.json(data || []);
-        } else {
-            return res.json([]);
-        }
+        const { supabase: SupabaseClient } = await import('../supabase.js');
+        let query = SupabaseClient.from('remediation_bundles').select('*');
+        query = user.role === 'teacher'
+            ? query.eq('teacher_id', user.id)
+            : query.eq('student_id', user.id);
 
+        const { data, error } = await query;
+        if (error) throw error;
+        return res.json(data || []);
     } catch (error: any) {
         console.error('Failed to fetch remediation bundles:', error);
-        res.status(500).json({ error: 'Internal server error', details: error.message });
+        return res.status(500).json({ error: 'Unable to fetch remediation bundles.' });
     }
 };
 
-export const dispatchRemediation = async (req: Request, res: Response) => {
+export const dispatchRemediation = async (req: AuthRequest, res: Response) => {
+    const user = req.user;
+    if (!user) return res.status(401).json({ error: 'Authentication required.' });
+    if (user.role !== 'teacher') return res.status(403).json({ error: 'Teacher role required.' });
+
     try {
         const { bundleId } = req.body;
-        if (!bundleId) {
+        if (typeof bundleId !== 'string' || !bundleId.trim()) {
             return res.status(400).json({ error: 'Missing bundleId' });
         }
 
         if (isDemoContext(req)) {
-            const bundle = db.remediationBundles.find(b => b.id === bundleId);
-            if (bundle) {
-                bundle.status = 'dispatched';
-                return res.json({ success: true, bundle });
-            }
-            return res.status(404).json({ error: 'Bundle not found' });
+            const bundle = db.remediationBundles.find(
+                item => item.id === bundleId && item.teacher_id === user.id
+            );
+            if (!bundle) return res.status(404).json({ error: 'Bundle not found.' });
+            bundle.status = 'dispatched';
+            return res.json({ success: true, bundle });
         }
 
-        // SUPABASE
-        let SupabaseClient: any = null;
-        try {
-            const { supabase } = await import('../supabase.js' as any);
-            SupabaseClient = supabase;
-        } catch (e) {}
+        if (!isValidUuid(user.id)) return res.status(404).json({ error: 'Bundle not found.' });
 
-        if (SupabaseClient) {
-            const { data, error } = await SupabaseClient
-                .from('remediation_bundles')
-                .update({ status: 'dispatched' })
-                .eq('id', bundleId)
-                .select()
-                .single();
-            if (error) throw error;
-            return res.json({ success: true, bundle: data });
-        }
-
-        res.status(500).json({ error: 'Database client not configured' });
-
+        const { supabase: SupabaseClient } = await import('../supabase.js');
+        const { data, error } = await SupabaseClient
+            .from('remediation_bundles')
+            .update({ status: 'dispatched' })
+            .eq('id', bundleId)
+            .eq('teacher_id', user.id)
+            .select()
+            .maybeSingle();
+        if (error) throw error;
+        if (!data) return res.status(404).json({ error: 'Bundle not found.' });
+        return res.json({ success: true, bundle: data });
     } catch (error: any) {
         console.error('Failed to dispatch remediation bundle:', error);
-        res.status(500).json({ error: 'Internal server error', details: error.message });
+        return res.status(500).json({ error: 'Unable to dispatch remediation bundle.' });
     }
 };
 
-export const resolveRemediation = async (req: Request, res: Response) => {
+export const resolveRemediation = async (req: AuthRequest, res: Response) => {
+    const user = req.user;
+    if (!user) return res.status(401).json({ error: 'Authentication required.' });
+    if (user.role !== 'teacher' && user.role !== 'student') {
+        return res.status(403).json({ error: 'Teacher or student role required.' });
+    }
+
     try {
         const { bundleId } = req.body;
-        if (!bundleId) {
+        if (typeof bundleId !== 'string' || !bundleId.trim()) {
             return res.status(400).json({ error: 'Missing bundleId' });
         }
 
         if (isDemoContext(req)) {
-            const bundle = db.remediationBundles.find(b => b.id === bundleId);
-            if (bundle) {
-                bundle.status = 'resolved';
-                return res.json({ success: true, bundle });
-            }
-            return res.status(404).json({ error: 'Bundle not found' });
+            const bundle = db.remediationBundles.find(item =>
+                item.id === bundleId &&
+                (user.role === 'teacher' ? item.teacher_id === user.id : item.student_id === user.id)
+            );
+            if (!bundle) return res.status(404).json({ error: 'Bundle not found.' });
+            bundle.status = 'resolved';
+            return res.json({ success: true, bundle });
         }
 
-        let SupabaseClient: any = null;
-        try {
-            const { supabase } = await import('../supabase.js' as any);
-            SupabaseClient = supabase;
-        } catch (e) {}
+        if (!isValidUuid(user.id)) return res.status(404).json({ error: 'Bundle not found.' });
 
-        if (SupabaseClient) {
-            const { data, error } = await SupabaseClient
-                .from('remediation_bundles')
-                .update({ status: 'resolved' })
-                .eq('id', bundleId)
-                .select()
-                .single();
-            if (error) throw error;
-            return res.json({ success: true, bundle: data });
-        }
-        res.status(500).json({ error: 'Database client not configured' });
+        const { supabase: SupabaseClient } = await import('../supabase.js');
+        let query = SupabaseClient
+            .from('remediation_bundles')
+            .update({ status: 'resolved' })
+            .eq('id', bundleId);
+        query = user.role === 'teacher'
+            ? query.eq('teacher_id', user.id)
+            : query.eq('student_id', user.id);
 
+        const { data, error } = await query.select().maybeSingle();
+        if (error) throw error;
+        if (!data) return res.status(404).json({ error: 'Bundle not found.' });
+        return res.json({ success: true, bundle: data });
     } catch (error: any) {
         console.error('Failed to resolve remediation bundle:', error);
-        res.status(500).json({ error: 'Internal server error', details: error.message });
+        return res.status(500).json({ error: 'Unable to resolve remediation bundle.' });
     }
 };
 

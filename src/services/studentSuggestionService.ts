@@ -1,4 +1,4 @@
-import { API_BASE } from './dataService';
+import { API_BASE, getAuthHeaders } from './dataService';
 
 export interface StudentSuggestion {
     kind: 'practice_task' | 'mindset_nudge' | 'review_tip';
@@ -18,9 +18,7 @@ export async function getStudentSuggestion(
     try {
         const response = await fetch(`${API_BASE}/elora/suggestions/student`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
+            headers: getAuthHeaders(),
             body: JSON.stringify({
                 studentId,
                 studentName,

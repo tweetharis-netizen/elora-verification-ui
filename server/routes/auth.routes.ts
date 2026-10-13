@@ -8,6 +8,7 @@ import { sendWelcomeEmail, sendPasswordResetOtpEmail } from '../utils/resendServ
 import { generateDeviceHash, normalizeTimezone, updateDeviceContext } from '../services/deviceContext.js';
 import { db } from '../database.js';
 import { requireAuth, AuthRequest } from '../middleware/auth.js';
+import { authRateLimiter } from '../middleware/security.js';
 
 const router = Router();
 
@@ -17,6 +18,14 @@ const DEMO_USERS: Record<string, any> = {
     'student@elora.com': { id: 'student_1', name: 'Leo Jenkins', role: 'student', roles: ['student'], is_verified: 1 },
     'parent@elora.com': { id: 'parent_1', name: 'David Jenkins', role: 'parent', roles: ['parent'], is_verified: 1 }
 };
+
+function getJwtSecret(): string {
+    const secret = process.env.JWT_SECRET;
+    if (!secret) {
+        throw new Error('JWT_SECRET must be configured before issuing authentication tokens');
+    }
+    return secret;
+}
 
 // Helper: Ensure password_reset_otps table exists in SQLite / DB
 async function ensurePasswordResetOtpsTable() {
@@ -37,13 +46,50 @@ async function ensurePasswordResetOtpsTable() {
     }
 }
 
+// Helper: Ensure teacher_onboardings table exists in SQLite / DB
+export async function ensureTeacherOnboardingsTable() {
+    // Do not swallow schema failures: callers enforcing onboarding must fail closed.
+    await db.exec(`
+            CREATE TABLE IF NOT EXISTS teacher_onboardings (
+              id                   TEXT PRIMARY KEY,
+              user_id              TEXT UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+              status               TEXT NOT NULL DEFAULT 'pending',
+              activation_challenge TEXT,
+              challenge_expires_at TIMESTAMP,
+              attempts             INTEGER DEFAULT 0,
+              activated_at         TIMESTAMP,
+              created_at           TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE INDEX IF NOT EXISTS idx_teacher_onboardings_user ON teacher_onboardings (user_id);
+        `);
+}
+
+const requiresTeacherAccessCode = (user: any): boolean => {
+    const value = user?.teacher_access_code_required;
+    return value === true || value === 1 || value === '1' || value === 'true';
+}
+
 // POST /api/auth/signup
-router.post('/signup', async (req: Request, res: Response) => {
-    const { id, name, email, role, password } = req.body;
+router.post('/signup', authRateLimiter, async (req: Request, res: Response) => {
+    const { name, email, role, password } = req.body;
     
-    if (!id || !name || !email || !role || !password) {
-        return res.status(400).json({ error: 'Missing required fields' });
+    if (
+        typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 100 ||
+        typeof email !== 'string' || email.trim().length > 254 ||
+        typeof password !== 'string' || password.length < 8 || password.length > 128 ||
+        !role
+    ) {
+        return res.status(400).json({ error: 'Enter a name, valid email, and password between 8 and 128 characters.' });
     }
+    const cleanName = name.trim();
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailPattern.test(email.trim())) {
+        return res.status(400).json({ error: 'Enter a valid email address.' });
+    }
+    if (!['teacher', 'student', 'parent'].includes(role)) {
+        return res.status(400).json({ error: 'Invalid role' });
+    }
+    const id = crypto.randomUUID();
 
     const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
     if (!cleanEmail) {
@@ -64,7 +110,7 @@ router.post('/signup', async (req: Request, res: Response) => {
         if (isSupabaseConfigured()) {
             const { error } = await supabase.from('users').insert({
                 id,
-                name,
+                name: cleanName,
                 email: cleanEmail,
                 role,
                 password_hash,
@@ -72,6 +118,7 @@ router.post('/signup', async (req: Request, res: Response) => {
                 timezone,
                 device_hash,
                 last_login_ip: ip || 'unknown',
+                teacher_access_code_required: role === 'teacher',
             });
             
             if (!error) {
@@ -86,17 +133,18 @@ router.post('/signup', async (req: Request, res: Response) => {
         if (!inserted) {
             try {
                 await db.run(
-                    `INSERT INTO users (id, name, email, role, password_hash, verification_token, timezone, device_hash, last_login_ip)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                    `INSERT INTO users (id, name, email, role, password_hash, verification_token, timezone, device_hash, last_login_ip, teacher_access_code_required)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                     id,
-                    name,
+                    cleanName,
                     cleanEmail,
                     role,
                     password_hash,
                     verification_token,
                     timezone,
                     device_hash,
-                    ip || 'unknown'
+                    ip || 'unknown',
+                    role === 'teacher'
                 );
                 inserted = true;
             } catch (errSqlite: any) {
@@ -107,17 +155,35 @@ router.post('/signup', async (req: Request, res: Response) => {
             }
         }
 
-        await sendVerificationEmail(cleanEmail, verification_token).catch((err) => {
-            console.warn('[Auth Signup] Verification email failed:', err.message);
+        if (role === 'teacher') {
+            await ensureTeacherOnboardingsTable();
+            // The account is marked as activation-required before this write. If
+            // onboarding persistence fails, return 500 and never let the partial
+            // account fall through the legacy-teacher compatibility path.
+            await db.run(
+                `INSERT INTO teacher_onboardings (id, user_id, status) VALUES (?, ?, 'pending')`,
+                crypto.randomUUID(),
+                id
+            );
+        }
+
+        // Fire verification email non-blocking – provider delays must never block signup
+        sendVerificationEmail(cleanEmail, verification_token).catch((err) => {
+            console.warn('[Auth Signup] Non-blocking verification email warning:', err?.message || err);
         });
 
         // Fire welcome email non-blocking – do not let a Resend failure abort signup
-        sendWelcomeEmail(cleanEmail, name).catch((err) => {
+        sendWelcomeEmail(cleanEmail, cleanName).catch((err) => {
             console.warn('[Auth Signup] Non-blocking welcome email warning:', err);
         });
 
-        const token = jwt.sign({ id, role }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
-        res.status(201).json({ id, name, email: cleanEmail, role, token, is_verified: 0 });
+        if (role === 'teacher') {
+            // New teacher signup creates a pending record and issues no usable authentication token.
+            return res.status(201).json({ id, name: cleanName, email: cleanEmail, role, is_verified: 0, pending_activation: true });
+        }
+
+        const token = jwt.sign({ id, role }, getJwtSecret(), { expiresIn: '1d' });
+        res.status(201).json({ id, name: cleanName, email: cleanEmail, role, token, is_verified: 0 });
     } catch (err: any) {
         console.error('[Auth Error]', err);
         if (err.message && err.message.includes('UNIQUE constraint failed')) {
@@ -128,7 +194,7 @@ router.post('/signup', async (req: Request, res: Response) => {
 });
 
 // POST /api/auth/login
-router.post('/login', async (req: Request, res: Response) => {
+router.post('/login', authRateLimiter, async (req: Request, res: Response) => {
     // selectedRole: the role the user explicitly chose in the UI login picker.
     // When present and valid, we UPDATE the DB record so the JWT reflects their intent.
     const { email, password, selectedRole } = req.body;
@@ -156,9 +222,8 @@ router.post('/login', async (req: Request, res: Response) => {
         if (process.env.NODE_ENV !== 'production' && !isSupabaseConfigured()) {
             const demoUser = DEMO_USERS[cleanEmail];
             if (demoUser) {
-                const effectiveRole = cleanSelectedRole || demoUser.role;
-                const token = jwt.sign({ id: demoUser.id, role: effectiveRole, roles: [effectiveRole] }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
-                return res.json({ id: demoUser.id, name: demoUser.name, email: cleanEmail, role: effectiveRole, roles: [effectiveRole], token, is_verified: demoUser.is_verified });
+                const token = jwt.sign({ id: demoUser.id, role: demoUser.role, roles: demoUser.roles }, getJwtSecret(), { expiresIn: '1d' });
+                return res.json({ id: demoUser.id, name: demoUser.name, email: cleanEmail, role: demoUser.role, roles: demoUser.roles, token, is_verified: demoUser.is_verified });
             }
         }
 
@@ -201,14 +266,13 @@ router.post('/login', async (req: Request, res: Response) => {
                 // If it's a known demo email, use that explicitly just in case we missed it earlier
                 if (DEMO_USERS[cleanEmail]) {
                     const fallbackDemo = DEMO_USERS[cleanEmail];
-                    const effectiveRole = cleanSelectedRole || fallbackDemo.role;
-                    const token = jwt.sign({ id: fallbackDemo.id, role: effectiveRole, roles: [effectiveRole] }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
-                    return res.json({ id: fallbackDemo.id, name: fallbackDemo.name, email: cleanEmail, role: effectiveRole, roles: [effectiveRole], token, is_verified: fallbackDemo.is_verified });
+                    const token = jwt.sign({ id: fallbackDemo.id, role: fallbackDemo.role, roles: fallbackDemo.roles }, getJwtSecret(), { expiresIn: '1d' });
+                    return res.json({ id: fallbackDemo.id, name: fallbackDemo.name, email: cleanEmail, role: fallbackDemo.role, roles: fallbackDemo.roles, token, is_verified: fallbackDemo.is_verified });
                 }
 
                 // Otherwise, create a mock user
-                const fallbackRole = cleanSelectedRole || (cleanEmail.includes('student') ? 'student' : (cleanEmail.includes('parent') ? 'parent' : 'teacher'));
-                const token = jwt.sign({ id: `local_${fallbackRole}_1`, role: fallbackRole, roles: [fallbackRole] }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
+                const fallbackRole = cleanSelectedRole === 'teacher' ? 'student' : (cleanSelectedRole || (cleanEmail.includes('student') ? 'student' : 'parent'));
+                const token = jwt.sign({ id: `local_${fallbackRole}_1`, role: fallbackRole, roles: [fallbackRole] }, getJwtSecret(), { expiresIn: '1d' });
                 return res.json({ id: `local_${fallbackRole}_1`, name: 'Local User', email: cleanEmail, role: fallbackRole, roles: [fallbackRole], token, is_verified: 1 });
             }
             return res.status(401).json({ error: 'Invalid email or password' });
@@ -218,37 +282,27 @@ router.post('/login', async (req: Request, res: Response) => {
         if (!isMatch) {
             return res.status(401).json({ error: 'Invalid email or password' });
         }
+        if (user.is_verified === 0 || user.is_verified === false || user.is_verified === '0') {
+            return res.status(403).json({ error: 'Please verify your email before signing in.' });
+        }
 
-        // ── Role reconciliation ──────────────────────────────────────────────────
-        // If the user selected a different role than what's in the DB, update the
-        // DB record NOW so the JWT and all subsequent requireRole checks agree.
-        // This is the authoritative fix for the teacher-logs-in-as-student 403 bug.
-        let effectiveRole = user.role;
-        if (cleanSelectedRole && cleanSelectedRole !== user.role) {
-            console.info('[Auth Login] User role override requested', {
-                userId: user.id,
-                currentDbRole: user.role,
-                selectedRole: cleanSelectedRole,
-            });
-            try {
-                if (isSupabaseConfigured()) {
-                    const { error: roleUpdateErr } = await supabase
-                        .from('users')
-                        .update({ role: cleanSelectedRole })
-                        .eq('id', user.id);
-                    if (roleUpdateErr) {
-                        console.warn('[Auth Login] Supabase role update failed:', roleUpdateErr);
-                    }
-                }
-                // Always mirror to SQLite to keep both stores in sync
-                await db.run('UPDATE users SET role = ? WHERE id = ?', cleanSelectedRole, user.id);
-                effectiveRole = cleanSelectedRole;
-                console.info('[Auth Login] DB role updated successfully', { userId: user.id, newRole: effectiveRole });
-            } catch (roleErr) {
-                console.warn('[Auth Login] Role update failed, proceeding with existing DB role:', roleErr);
-                // effectiveRole stays as user.role — safer than signing a mis-matched JWT
+        if (user.role === 'teacher' && requiresTeacherAccessCode(user)) {
+            await ensureTeacherOnboardingsTable();
+            const onboarding = await db.get(
+                'SELECT status FROM teacher_onboardings WHERE user_id = ?',
+                user.id
+            );
+            if (!onboarding || onboarding.status !== 'activated') {
+                return res.status(403).json({
+                    error: 'TEACHER_ACTIVATION_REQUIRED',
+                    message: 'Teacher access code verification required before signing in.'
+                });
             }
         }
+
+        // The selector is presentation-only. Authorization comes from the
+        // server-side account record and is never changed during login.
+        const effectiveRole = user.role;
 
         // Asynchronously update device context in database with cryptographic hash (non-blocking)
         updateDeviceContext(user.id, {
@@ -260,7 +314,7 @@ router.post('/login', async (req: Request, res: Response) => {
         });
 
         const userRoles = [effectiveRole];
-        const token = jwt.sign({ id: user.id, role: effectiveRole, roles: userRoles }, process.env.JWT_SECRET || 'super-secret-dev-key', { expiresIn: '1d' });
+        const token = jwt.sign({ id: user.id, role: effectiveRole, roles: userRoles }, getJwtSecret(), { expiresIn: '1d' });
         res.json({ id: user.id, name: user.name, email: user.email, role: effectiveRole, roles: userRoles, token, is_verified: user.is_verified });
     } catch (err: any) {
         console.error('[Auth Error]', err);
@@ -269,22 +323,85 @@ router.post('/login', async (req: Request, res: Response) => {
 });
 
 // GET /api/auth/verify
-router.get('/verify', async (req: Request, res: Response) => {
+router.get('/verify', authRateLimiter, async (req: Request, res: Response) => {
     const { token } = req.query;
     if (!token || typeof token !== 'string') {
         return res.status(400).send('Invalid or missing token.');
     }
 
     try {
-        const { data: user, error } = await supabase.from('users').select('id').eq('verification_token', token).single();
+        let user: any = null;
+        if (isSupabaseConfigured()) {
+            const { data, error } = await supabase.from('users').select('id, email, role, is_verified, teacher_access_code_required').eq('verification_token', token).maybeSingle();
+            if (!error && data) {
+                user = data;
+            }
+        }
+
+        if (!user) {
+            user = await db.get('SELECT id, email, role, is_verified, teacher_access_code_required FROM users WHERE verification_token = ?', token);
+        }
         
-        if (error || !user) {
+        if (!user) {
             return res.status(400).send('Invalid or expired verification token.');
         }
 
-        const { error: updateError } = await supabase.from('users').update({ is_verified: 1, verification_token: null }).eq('id', user.id);
-        if (updateError) throw updateError;
+        if (isSupabaseConfigured()) {
+            await supabase.from('users').update({ is_verified: 1, verification_token: null }).eq('id', user.id);
+        }
+        await db.run('UPDATE users SET is_verified = 1, verification_token = NULL WHERE id = ?', user.id);
         
+        if (user.role === 'teacher' && requiresTeacherAccessCode(user)) {
+            await ensureTeacherOnboardingsTable();
+            const onboarding = await db.get(
+                'SELECT status FROM teacher_onboardings WHERE user_id = ?',
+                user.id
+            );
+            if (!onboarding) {
+                return res.status(503).send('Teacher activation state is unavailable. Please contact support.');
+            }
+
+            if (onboarding.status !== 'activated') {
+                const challenge = jwt.sign(
+                    {
+                        userId: user.id,
+                        email: user.email,
+                        purpose: 'teacher_access_code',
+                        // Ensure a freshly issued challenge differs even when two
+                        // verification requests occur within the same second.
+                        jti: crypto.randomUUID(),
+                    },
+                    getJwtSecret(),
+                    { expiresIn: '30m' }
+                );
+                const claims = jwt.decode(challenge) as { exp?: number } | null;
+                if (!claims?.exp) {
+                    return res.status(500).send('Unable to create activation challenge.');
+                }
+                const challengeExpiresAt = new Date(claims.exp * 1000).toISOString();
+
+                await db.run(
+                    'UPDATE teacher_onboardings SET activation_challenge = ?, challenge_expires_at = ? WHERE user_id = ? AND status = ?',
+                    challenge,
+                    challengeExpiresAt,
+                    user.id,
+                    'pending'
+                );
+                const storedChallenge = await db.get(
+                    'SELECT activation_challenge, status FROM teacher_onboardings WHERE user_id = ?',
+                    user.id
+                );
+                if (storedChallenge?.status === 'activated') {
+                    return res.redirect('/login?verified=true');
+                }
+                if (storedChallenge?.activation_challenge !== challenge) {
+                    return res.status(503).send('Unable to persist teacher activation challenge. Please request a new verification email.');
+                }
+
+                return res.redirect(`/teacher/access-code?challenge=${encodeURIComponent(challenge)}`);
+            }
+        }
+
         // Physically redirect the user to /login?verified=true
         res.redirect('/login?verified=true');
     } catch (err: any) {
@@ -293,8 +410,154 @@ router.get('/verify', async (req: Request, res: Response) => {
     }
 });
 
+// POST /api/auth/teacher/access-code
+router.post('/teacher/access-code', authRateLimiter, async (req: Request, res: Response) => {
+    const { challenge, code } = req.body;
+    if (!challenge || typeof challenge !== 'string' || !code || typeof code !== 'string') {
+        return res.status(400).json({ error: 'Missing activation challenge or access code.' });
+    }
+
+    try {
+        let decoded: any;
+        try {
+            decoded = jwt.verify(challenge, getJwtSecret()) as any;
+        } catch (_) {
+            return res.status(400).json({ error: 'Invalid or expired activation challenge. Please request a new verification link.' });
+        }
+
+        if (decoded?.purpose !== 'teacher_access_code' || !decoded?.userId) {
+            return res.status(400).json({ error: 'Invalid activation challenge.' });
+        }
+
+        await ensureTeacherOnboardingsTable();
+
+        let user: any = null;
+        if (isSupabaseConfigured()) {
+            const { data } = await supabase.from('users').select('id, email, role, is_verified').eq('id', decoded.userId).maybeSingle();
+            if (data) user = data;
+        }
+        if (!user) {
+            user = await db.get('SELECT id, email, role, is_verified FROM users WHERE id = ?', decoded.userId);
+        }
+
+        if (!user || user.role !== 'teacher') {
+            return res.status(403).json({ error: 'Account not eligible for teacher activation.' });
+        }
+
+        if (user.is_verified === 0 || user.is_verified === false || user.is_verified === '0') {
+            return res.status(403).json({ error: 'Email verification required before activation.' });
+        }
+
+        const onboarding = await db.get(
+            'SELECT * FROM teacher_onboardings WHERE user_id = ?',
+            user.id
+        );
+
+        if (!onboarding) {
+            return res.status(400).json({ error: 'No pending onboarding record found.' });
+        }
+
+        // Idempotency: after activation, harmless retries do not reactivate the account.
+        if (onboarding.status === 'activated') {
+            return res.json({
+                success: true,
+                message: 'Account is already activated. You can sign in.'
+            });
+        }
+
+        // Only the latest persisted challenge is valid. A new verification
+        // challenge supersedes previous open tabs, even if their JWT still verifies.
+        if (onboarding.activation_challenge !== challenge) {
+            return res.status(400).json({ error: 'Activation challenge is invalid or has been superseded.' });
+        }
+        const challengeExpiry = new Date(onboarding.challenge_expires_at).getTime();
+        if (!Number.isFinite(challengeExpiry) || challengeExpiry <= Date.now()) {
+            return res.status(400).json({ error: 'Activation challenge has expired. Please request a new verification link.' });
+        }
+
+        // Rate limiting failed attempts
+        if ((onboarding.attempts || 0) >= 5) {
+            return res.status(429).json({ error: 'Too many incorrect attempts. Please contact support or request a new verification link.' });
+        }
+
+        const normalizedInput = code.trim().toUpperCase();
+        const expectedCode = (process.env.TEACHER_ACCESS_CODE || 'ELORA').trim().toUpperCase();
+
+        const inputBuf = Buffer.from(normalizedInput);
+        const expectedBuf = Buffer.from(expectedCode);
+        const isMatch = inputBuf.length === expectedBuf.length && crypto.timingSafeEqual(inputBuf, expectedBuf);
+
+        if (!isMatch) {
+            await db.run(
+                'UPDATE teacher_onboardings SET attempts = COALESCE(attempts, 0) + 1 WHERE user_id = ?',
+                user.id
+            );
+            return res.status(400).json({ error: 'Invalid access code. Please check and try again.' });
+        }
+
+        // Atomically consume the current challenge along with activation.
+        await db.run(
+            "UPDATE teacher_onboardings SET status = 'activated', activated_at = CURRENT_TIMESTAMP, activation_challenge = NULL, challenge_expires_at = NULL WHERE user_id = ? AND status = 'pending' AND activation_challenge = ?",
+            user.id,
+            challenge
+        );
+        const finalState = await db.get(
+            'SELECT status FROM teacher_onboardings WHERE user_id = ?',
+            user.id
+        );
+        if (finalState?.status !== 'activated') {
+            return res.status(409).json({ error: 'Activation challenge is no longer current. Please reopen your latest verification link.' });
+        }
+
+        return res.json({
+            success: true,
+            message: 'Teacher account activated successfully. You can now sign in.'
+        });
+    } catch (err: any) {
+        console.error('[Teacher Access Code Error]', err);
+        return res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+// GET /api/auth/teacher/challenge-info
+router.get('/teacher/challenge-info', async (req: Request, res: Response) => {
+    const { challenge } = req.query;
+    if (!challenge || typeof challenge !== 'string') {
+        return res.status(400).json({ valid: false, error: 'Missing challenge token' });
+    }
+    try {
+        const decoded = jwt.verify(challenge, getJwtSecret()) as any;
+        if (decoded?.purpose !== 'teacher_access_code' || !decoded?.userId) {
+            return res.status(400).json({ valid: false, error: 'Invalid challenge' });
+        }
+        await ensureTeacherOnboardingsTable();
+        const onboarding = await db.get(
+            'SELECT status, activation_challenge, challenge_expires_at FROM teacher_onboardings WHERE user_id = ?',
+            decoded.userId
+        );
+        if (!onboarding) {
+            return res.status(400).json({ valid: false, error: 'Teacher onboarding record not found' });
+        }
+        if (onboarding.status !== 'activated') {
+            const challengeExpiry = new Date(onboarding.challenge_expires_at).getTime();
+            if (onboarding.activation_challenge !== challenge ||
+                !Number.isFinite(challengeExpiry) ||
+                challengeExpiry <= Date.now()) {
+                return res.status(400).json({ valid: false, error: 'Activation challenge is expired or superseded' });
+            }
+        }
+        return res.json({
+            valid: true,
+            email: decoded.email,
+            status: onboarding.status
+        });
+    } catch {
+        return res.status(400).json({ valid: false, error: 'Expired or invalid challenge' });
+    }
+});
+
 // POST /api/auth/resend-verification
-router.post('/resend-verification', async (req: Request, res: Response) => {
+router.post('/resend-verification', authRateLimiter, async (req: Request, res: Response) => {
     const { email } = req.body;
     if (!email || typeof email !== 'string') {
         return res.status(400).json({ error: 'Missing email' });
@@ -353,7 +616,10 @@ router.post('/resend-verification', async (req: Request, res: Response) => {
             } catch (_) {}
         }
 
-        await sendVerificationEmail(cleanEmail, verification_token);
+        // Fire verification email non-blocking – provider delays must never block response
+        sendVerificationEmail(cleanEmail, verification_token).catch((err) => {
+            console.warn('[Auth Resend Verification] Non-blocking verification email warning:', err?.message || err);
+        });
 
         res.json({ success: true });
     } catch (err: any) {
@@ -363,36 +629,17 @@ router.post('/resend-verification', async (req: Request, res: Response) => {
 });
 
 // PUT /api/auth/role
-// Allows an authenticated user to update their own role in the DB.
-// Called by the frontend after OAuth login when the UI-selected role
-// differs from the DB role. This is the authoritative fix for the OAuth
-// role-switch 403 bug: the middleware reads the DB on every request, so
-// the DB must be updated here before any student/teacher endpoints are hit.
+// Role membership is provisioned by trusted server-side processes, not users.
 router.put('/role', requireAuth, async (req: AuthRequest, res: Response) => {
     const { role } = req.body;
     const VALID_ROLES = ['teacher', 'student', 'parent'] as const;
     if (!role || !VALID_ROLES.includes(role)) {
         return res.status(400).json({ error: 'Invalid role. Must be teacher, student, or parent.' });
     }
-    const userId = req.user!.id;
-    try {
-        if (isSupabaseConfigured()) {
-            const { error } = await supabase
-                .from('users')
-                .update({ role })
-                .eq('id', userId);
-            if (error) {
-                console.warn('[Auth PUT /role] Supabase update failed:', error);
-            }
-        }
-        // Always mirror to SQLite
-        await db.run('UPDATE users SET role = ? WHERE id = ?', role, userId);
-        console.info('[Auth PUT /role] Role updated', { userId, newRole: role });
-        res.json({ success: true, role });
-    } catch (err: any) {
-        console.error('[Auth PUT /role] Error:', err);
-        res.status(500).json({ error: 'Internal server error' });
+    if (req.user!.role !== role) {
+        return res.status(403).json({ error: 'Role membership must be approved by an administrator.' });
     }
+    return res.json({ success: true, role: req.user!.role });
 });
 
 // GET /api/auth/me/:id
@@ -409,14 +656,14 @@ router.get('/me/:id', requireAuth, async (req: AuthRequest, res: Response) => {
 
         if (isSupabaseConfigured()) {
             try {
-                const { data, error } = await supabase.from('users').select('*').eq('id', id).maybeSingle();
+                const { data, error } = await supabase.from('users').select('id, name, email, role, is_verified, created_at, timezone').eq('id', id).maybeSingle();
                 if (!error && data) user = data;
             } catch (_) {}
         }
 
         if (!user) {
             try {
-                user = await db.get('SELECT * FROM users WHERE id = ?', id);
+                user = await db.get('SELECT id, name, email, role, is_verified, created_at, timezone FROM users WHERE id = ?', id);
             } catch (_) {}
         }
 
@@ -432,7 +679,7 @@ router.get('/me/:id', requireAuth, async (req: AuthRequest, res: Response) => {
 
 // ─── POST /api/auth/forgot-password ──────────────────────────────────────────
 // Generates a 6-digit OTP, stores it with a 30-minute expiry, and emails it.
-router.post('/forgot-password', async (req: Request, res: Response) => {
+router.post('/forgot-password', authRateLimiter, async (req: Request, res: Response) => {
     const { email } = req.body;
     if (!email || typeof email !== 'string') {
         return res.status(400).json({ error: 'Missing email' });
@@ -503,7 +750,7 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
         }
 
         // Generate 6-digit OTP
-        const otp = String(Math.floor(100000 + Math.random() * 900000));
+        const otp = String(crypto.randomInt(100000, 1000000));
         const expiresAt = new Date(Date.now() + 30 * 60 * 1000); // 30 minutes from now
 
         // Invalidate any previous unused OTPs for this email
@@ -539,7 +786,7 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
 
 // ─── POST /api/auth/verify-otp ──────────────────────────────────────────────
 // Validates that an OTP code for the given email exists, matches, and is not expired.
-router.post('/verify-otp', async (req: Request, res: Response) => {
+router.post('/verify-otp', authRateLimiter, async (req: Request, res: Response) => {
     const { email, otp } = req.body;
 
     if (!email || !otp) {
@@ -580,7 +827,7 @@ router.post('/verify-otp', async (req: Request, res: Response) => {
 
 // ─── POST /api/auth/reset-password ───────────────────────────────────────────
 // Verifies the OTP, hashes the new password, updates the user, deletes the OTP.
-router.post('/reset-password', async (req: Request, res: Response) => {
+router.post('/reset-password', authRateLimiter, async (req: Request, res: Response) => {
     const { email, otp, newPassword } = req.body;
 
     if (!email || !otp || !newPassword) {

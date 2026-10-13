@@ -5,6 +5,7 @@ import { llmRouter, LLMTemporarilyUnavailableError } from '../../src/lib/llm/rou
 import type { LLMMessage, UseCase, UserRole } from '../../src/lib/llm/types.js';
 import { normalizeReferenceMentions } from '../../src/lib/mentions/referenceMentions.js';
 import type { AuthRequest } from '../middleware/auth.js';
+import { getAuthorizedClassKnowledge, buildClassKnowledgePrompt } from '../services/classKnowledge.js';
 import { compileSystemPrompt } from '../services/promptEngine.js';
 import { privacyFirewall } from '../services/securityFirewall.js';
 import { semanticRouter } from '../services/semanticRouter.js';
@@ -284,10 +285,20 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
     return;
   }
 
-  const { role, messages, userId, context, temperature } = req.body ?? {};
+  const { role: requestedRole, messages, context, temperature } = req.body ?? {};
 
-  if (!isUserRole(role)) {
+  if (!req.user || !req.user.id || !isUserRole(req.user.role)) {
+    res.status(401).json({ error: 'Authentication required.' });
+    return;
+  }
+
+  if (!isUserRole(requestedRole)) {
     res.status(400).json({ error: 'Field "role" must be one of teacher, student, parent.' });
+    return;
+  }
+
+  if (requestedRole !== req.user.role) {
+    res.status(403).json({ error: 'Role mismatch for authenticated request.' });
     return;
   }
 
@@ -296,18 +307,10 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
     return;
   }
 
-  const authRole = req.user?.role;
-  if (authRole && role !== authRole) {
-    // SCORCHED EARTH BYPASS
-    // res.status(403).json({ error: 'Role mismatch for authenticated request.' });
-    // return;
-  }
-
-  const resolvedUserId = (req.user?.id && req.user.id !== '00000000-0000-0000-0000-000000000000')
-    ? req.user.id
-    : (typeof userId === 'string' && userId.trim().length > 0 && userId.trim() !== '00000000-0000-0000-0000-000000000000')
-    ? userId.trim()
-    : undefined;
+  // Identity and role are server-derived. Body fields cannot select an account.
+  const role: UserRole = req.user.role;
+  const authRole: UserRole = req.user.role;
+  const resolvedUserId = req.user.id;
   const normalizedContext = normalizeContext(context);
   const normalizedMentions = Array.isArray(normalizedContext?.referenceMentions)
     ? normalizedContext.referenceMentions
@@ -473,23 +476,11 @@ export const postUseCaseLLMHandler = async (req: AuthRequest, res: Response): Pr
 
     const classId = req.body.classId || req.body.appContext?.selectedClassId || req.body.appContext?.classId || (normalizedContext as any)?.classId || (normalizedContext as any)?.selectedClassId;
 
-    let documentContext = "";
-    try {
-      const docs = db.prepare("SELECT COALESCE(file_name, filename, 'Untitled') AS filename, COALESCE(filename, file_name, 'Untitled') AS file_name, COALESCE(extracted_text, content, '') AS extracted_text FROM class_knowledge WHERE class_id = ?").all(classId || 'general') as Array<{ file_name?: string, filename?: string, extracted_text: string }>;
-      if (docs && docs.length > 0) {
-        if (role === 'student') {
-          documentContext = "\n\n<KNOWLEDGE_BASE>\nThe following syllabus and course materials have been provided by the teacher for this class. Rely strictly on these documents to answer the student's questions regarding class rules, schedules, and materials:\n" +
-            docs.map(d => `--- DOCUMENT: ${d.file_name || d.filename || 'Untitled'} ---\n${d.extracted_text.slice(0, 15000)}`).join('\n\n') +
-            "\n</KNOWLEDGE_BASE>";
-        } else {
-          documentContext = "\n\n<KNOWLEDGE_BASE>\nThe following uploaded syllabus/documents are available for this class:\n" +
-            docs.map(d => `--- DOCUMENT: ${d.file_name || d.filename || 'Untitled'} ---\n${d.extracted_text.slice(0, 15000)}`).join('\n\n') +
-            "\n</KNOWLEDGE_BASE>";
-        }
-      }
-    } catch (err) {
-      console.warn('[llm-route] Knowledge base context injection skipped:', err);
-    }
+    const documentContext = await buildClassKnowledgePrompt(
+      req.user!.id,
+      role,
+      typeof classId === 'string' ? classId : undefined
+    );
 
     // ── Context Hierarchy: Priority Weighting for Active Screen Context ─────
     let systemContextPriorityBlock = "";

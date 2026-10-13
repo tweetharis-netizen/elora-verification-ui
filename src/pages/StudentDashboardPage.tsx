@@ -235,12 +235,47 @@ export default function StudentDashboardPage({
     const [isCreatingDocument, setIsCreatingDocument] = useState(false);
 
     const [totalXP, setTotalXP] = useState(0);
+    const [masteryData, setMasteryData] = useState<any[]>([]);
 
     useEffect(() => {
-      const storedXP = localStorage.getItem('elora_student_xp');
-      const val = storedXP !== null ? parseInt(storedXP, 10) : ((currentUser as any)?.total_xp || (currentUser as any)?.totalXp || 0);
-      setTotalXP(val || 0);
-    }, [currentUser]);
+      if (isDemo) {
+        const storedXP = localStorage.getItem('elora_student_xp');
+        setTotalXP(storedXP !== null ? parseInt(storedXP, 10) || 0 : 0);
+        return;
+      }
+      setTotalXP(Number((currentUser as any)?.total_xp ?? (currentUser as any)?.totalXp ?? 0));
+    }, [currentUser, isDemo]);
+
+    useEffect(() => {
+      if (isDemo) {
+        setMasteryData([]);
+        return;
+      }
+      let cancelled = false;
+      fetch(`${API_BASE}/dashboard/student-evidence`, { headers: dataService.getAuthHeaders() })
+        .then(response => response.ok ? response.json() : Promise.reject(new Error(`Evidence request failed: ${response.status}`)))
+        .then(payload => {
+          if (!cancelled) {
+            // The card only renders comparisons when both values are persisted;
+            // never manufacture a baseline from the current score.
+            setMasteryData((payload.evidence || [])
+              .filter((item: any) => Number.isFinite(item.previousWeek) && Number.isFinite(item.personalBest))
+              .map((item: any, index: number) => ({
+                subject: item.subject,
+                previousWeek: item.previousWeek,
+                currentWeek: item.currentWeek,
+                personalBest: item.personalBest,
+                note: `${item.attempts} scored evidence records`,
+                color: ['#68507B', '#0EA5E9', '#10B981', '#F59E0B'][index % 4],
+              })));
+          }
+        })
+        .catch(error => {
+          console.error('[StudentDashboard] Failed to load learning evidence:', error);
+          if (!cancelled) setMasteryData([]);
+        });
+      return () => { cancelled = true; };
+    }, [isDemo]);
 
     const getRankDetails = (xp: number) => {
       const tiers = [
@@ -1376,14 +1411,14 @@ export default function StudentDashboardPage({
                                     {/* ── [Row 1] Hero & Performance ── */}
                                     <div className="grid grid-cols-1 lg:grid-cols-[2fr_1.1fr] gap-6">
                                         {/* Left: Hero (Welcome) */}
-                                        <div className="rounded-3xl px-6 md:px-8 py-4 md:py-5 relative overflow-hidden shadow-xl border flex flex-col min-h-[140px]" style={{ backgroundColor: theme.roleAccents.student, borderColor: theme.roleAccents.student }}>
+                                        <div className="rounded-2xl px-6 md:px-8 py-5 md:py-6 relative overflow-hidden shadow-md border flex flex-col min-h-[140px]" style={{ backgroundColor: theme.roleAccents.student, borderColor: theme.roleAccents.student }}>
                                             
                                             <div className="relative z-10 flex flex-col h-full">
                                                 {(() => {
                                                     const briefing = getDailyBriefing('student', displayName);
                                                     return (
                                                         <>
-                                                            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-semibold bg-slate-950/20 text-purple-50/90 mb-4 border border-white/10 uppercase tracking-[0.2em] w-fit">
+                                                            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-semibold bg-black/15 text-white/90 mb-4 border border-white/15 uppercase tracking-[0.2em] w-fit">
                                                                 <Flame size={12} className="text-orange-400" />
                                                                 <span>{briefing.badge}</span>
                                                             </div>
@@ -1391,20 +1426,20 @@ export default function StudentDashboardPage({
                                                                 title={briefing.title}
                                                                 displayName={displayName}
                                                                 subtext={briefing.subtitle}
-                                                                subtextClass="text-purple-200 max-w-xl leading-relaxed"
+                                                                subtextClass="text-white/80 max-w-xl leading-relaxed"
                                                                 className="mb-2"
                                                             />
                                                         </>
                                                     );
                                                 })()}
-                                                <div className="mt-auto pt-4 border-t border-purple-300/30 grid grid-cols-2 gap-3">
+                                                <div className="mt-auto pt-5 border-t border-white/20 grid grid-cols-1 sm:grid-cols-2 gap-3">
                                                     <button
                                                         onClick={() => {
                                                             navigate(isDemo ? '/student/demo/classes' : '/student/classes');
                                                             setActiveTab('classes');
                                                             window.scrollTo({ top: 0, behavior: 'smooth' });
                                                         }}
-                                                        className="w-full py-3 text-sm font-semibold text-purple-50 bg-purple-500/20 hover:bg-purple-500/40 rounded-2xl transition-colors inline-flex items-center justify-center gap-2"
+                                                        className="w-full py-3 text-sm font-semibold text-white bg-white/15 hover:bg-white/25 rounded-xl transition-colors inline-flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#68507B]"
                                                     >
                                                         <BookOpen size={16} />
                                                         Enter Classes
@@ -1412,7 +1447,7 @@ export default function StudentDashboardPage({
                                                     <button
                                                         onClick={handleCreateDocument}
                                                         disabled={isCreatingDocument}
-                                                        className="w-full py-3 text-sm font-semibold text-purple-50 bg-white/10 hover:bg-white/20 rounded-2xl transition-colors inline-flex items-center justify-center gap-2 border border-white/20 disabled:opacity-60"
+                                                        className="w-full py-3 text-sm font-semibold text-white bg-white/10 hover:bg-white/20 rounded-xl transition-colors inline-flex items-center justify-center gap-2 border border-white/20 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#68507B]"
                                                     >
                                                         {isCreatingDocument ? (
                                                             <>
@@ -1438,8 +1473,11 @@ export default function StudentDashboardPage({
                                             <div>
                                                 <div className="flex items-center justify-between mb-8">
                                                     <div className="flex items-center gap-2.5">
-                                                        <div className="w-8 h-8 rounded-lg bg-purple-500/10 flex items-center justify-center">
-                                                            <Activity size={18} className="text-[#68507B]" />
+                                                        <div
+                                                            className="w-8 h-8 rounded-lg flex items-center justify-center"
+                                                            style={{ backgroundColor: `${theme.roleAccents.student}1A`, color: theme.roleAccents.student }}
+                                                        >
+                                                            <Activity size={18} />
                                                         </div>
                                                         <h3 className="text-sm font-semibold tracking-tight" style={{ color: theme.textPrimary }}>Performance Snapshot</h3>
                                                     </div>
@@ -1827,7 +1865,7 @@ export default function StudentDashboardPage({
                                             </section>
 
                                             {/* SELF-REFERENTIAL MASTERY RADAR (Anxiety-Free Growth) */}
-                                            <SelfReferentialMasteryCard className="mt-10" />
+                                            <SelfReferentialMasteryCard className="mt-10" data={masteryData} />
                                         </div>
 
                                         {/* RIGHT SIDEBAR COLUMN */}

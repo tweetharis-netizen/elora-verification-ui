@@ -181,6 +181,7 @@ export function formatRelativeDueDate(
 
   let targetDate: Date;
   let hasExplicitTime = true;
+  let dateOnlyTargetDay: string | null = null;
 
   if (dueDateInput instanceof Date) {
     targetDate = dueDateInput;
@@ -193,6 +194,7 @@ export function formatRelativeDueDate(
     // Check if input is date-only (e.g. YYYY-MM-DD)
     if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
       hasExplicitTime = false;
+      dateOnlyTargetDay = raw;
       const [y, m, d] = raw.split('-').map(Number);
       targetDate = new Date(y, m - 1, d, 23, 59, 59);
     } else {
@@ -264,7 +266,9 @@ export function formatRelativeDueDate(
   };
 
   const nowDayStr = getLocalDateString(now);
-  const targetDayStr = getLocalDateString(targetDate);
+  // A date-only deadline is a calendar date in the chosen timezone, not a
+  // midnight/end-of-day instant in the machine's timezone (which may be UTC in CI).
+  const targetDayStr = dateOnlyTargetDay ?? getLocalDateString(targetDate);
 
   const [ny, nm, nd] = nowDayStr.split('-').map(Number);
   const [ty, tm, td] = targetDayStr.split('-').map(Number);

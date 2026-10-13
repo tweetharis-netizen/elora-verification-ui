@@ -139,7 +139,7 @@ export default function ParentDashboard() {
 
                     {/* Logout */}
                     <button
-                        onClick={logout}
+                        onClick={() => void logout()}
                         style={{
                             marginTop: 'auto',
                             display: 'flex',

@@ -1,18 +1,16 @@
 import { Router } from 'express';
 import { fetchRemediationBundles, dispatchRemediation, resolveRemediation } from '../controllers/remediation.controller.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
 
 const router = Router();
 
-// GET /api/remediation
-// Fetches bundles for the current user (teacher or student)
-router.get('/', fetchRemediationBundles);
+// Fetch remediation bundles only for the authenticated teacher or student.
+router.get('/', requireAuth, fetchRemediationBundles);
 
-// POST /api/remediation/dispatch
-// Teacher dispatches a bundle to a student
-router.post('/dispatch', dispatchRemediation);
+// Only a teacher can dispatch remediation for their own students/bundles.
+router.post('/dispatch', requireAuth, requireRole('teacher'), dispatchRemediation);
 
-// POST /api/remediation/resolve
-// Mark a bundle as resolved
-router.post('/resolve', resolveRemediation);
+// Student or teacher may resolve a bundle only when they own the related record.
+router.post('/resolve', requireAuth, resolveRemediation);
 
 export default router;

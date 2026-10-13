@@ -46,6 +46,7 @@ const TermsPage = lazy(() => import('./pages/TermsPage'));
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
 const CopyrightPage = lazy(() => import('./pages/CopyrightPage'));
 const VerifyPage = lazy(() => import('./pages/VerifyPage'));
+const TeacherAccessCodePage = lazy(() => import('./pages/TeacherAccessCodePage'));
 const StudentGamePage = lazy(() => import('./pages/StudentGamePage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const AssignmentStudioPage = lazy(() => import('./pages/AssignmentStudioPage'));
@@ -141,7 +142,7 @@ const Hero = () => {
           </p>
           <div className="flex flex-wrap items-center gap-4">
             <a
-              href="/demo/student"
+              href="https://e-lora.dev/coming-soon"
               className="bg-white text-elora-400 px-8 py-3 rounded-lg font-medium transition-all hover:-translate-y-0.5 shadow-md hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
             >
               Try Elora
@@ -256,7 +257,7 @@ const PerspectivesSection = () => {
         'Work through practice step by step instead of jumping to an answer.',
         'Turn questions into a clearer plan for revision.',
       ],
-      link: '/demo/student',
+      link: 'https://e-lora.dev/coming-soon',
       cta: 'Try the student demo'
     },
     {
@@ -271,7 +272,7 @@ const PerspectivesSection = () => {
         'Identify where students need support without drowning in raw data.',
         'Draft clear, constructive parent updates ready for quick review.',
       ],
-      link: '/coming-soon',
+      link: 'https://e-lora.dev/coming-soon',
       cta: 'Enter Teacher Demo'
     },
     {
@@ -286,7 +287,7 @@ const PerspectivesSection = () => {
         'Turn academic concerns into actionable next steps at home.',
         'Understand classroom progress without navigating complex dashboards.',
       ],
-      link: '/coming-soon',
+      link: 'https://e-lora.dev/coming-soon',
       cta: 'Enter Parent Demo'
     },
   ];
@@ -331,12 +332,12 @@ const PerspectivesSection = () => {
                 ))}
               </ul>
               
-              <Link
-                to={p.link}
+              <a
+                href={p.link}
                 className="inline-flex items-center gap-1.5 text-neutral-400 hover:text-white transition-colors duration-200 font-bold text-sm mt-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100 rounded"
               >
                 {p.cta} <ChevronRight className="w-4 h-4 shrink-0" />
-              </Link>
+              </a>
             </motion.div>
           ))}
         </div>
@@ -379,7 +380,7 @@ const ProductUISection = () => {
               The student experience is one part of Elora. Separate teacher and parent spaces support the wider learning journey.
             </p>
             <a
-              href="/demo/student"
+              href="https://e-lora.dev/coming-soon"
               className="inline-block bg-elora-400 text-white px-6 py-3 rounded-lg font-medium transition-all hover:-translate-y-0.5 shadow-md hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-300"
             >
               See how it works
@@ -596,6 +597,53 @@ const FAQSection = () => {
 };
 
 
+// ─── Student, parent and teacher feedback ─────────────────────────────────────
+
+const FeedbackSurveySection = () => {
+  return (
+    <section id="feedback" className="bg-elora-100 text-elora-400 py-20 md:py-24 border-b border-elora-400/10 relative overflow-hidden">
+      <div className="absolute inset-0 bg-grid-dark pointer-events-none opacity-15"></div>
+      <div className="max-w-5xl mx-auto px-6 relative z-10">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-80px' }}
+          transition={{ duration: 0.45 }}
+          className="rounded-3xl border border-elora-400/10 bg-white/70 p-7 sm:p-10 md:p-12 shadow-sm flex flex-col md:flex-row md:items-center gap-8 md:gap-12"
+        >
+          <div className="flex-1">
+            <div className="w-11 h-11 rounded-xl bg-elora-200/70 text-elora-400 flex items-center justify-center border border-elora-400/10 mb-5">
+              <MessageSquare className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <p className="text-elora-300 text-xs font-bold uppercase tracking-widest mb-3">Help us improve</p>
+            <h2 className="text-3xl md:text-4xl font-sans font-medium tracking-tight leading-tight mb-4">
+              Help shape what Elora <span className="font-serif italic text-elora-300">becomes.</span>
+            </h2>
+            <p className="text-elora-400/75 text-base md:text-lg leading-relaxed max-w-2xl">
+              Whether you're a student, parent or teacher, your perspective matters. Share what makes learning difficult and what would make Elora more useful for Singapore students.
+            </p>
+            <p className="text-elora-400/55 text-sm mt-3">A short survey. Honest feedback. Better learning support.</p>
+          </div>
+          <div className="shrink-0 md:w-auto">
+            <a
+              href="https://tally.so/r/5B6zYZ"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-2.5 bg-elora-400 text-white px-6 py-3.5 rounded-xl font-semibold text-sm transition-all hover:bg-elora-300 hover:-translate-y-0.5 shadow-sm hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-300 focus-visible:ring-offset-2 focus-visible:ring-offset-elora-100"
+              aria-label="Open Elora's feedback survey in a new tab"
+            >
+              Share your feedback
+              <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+            </a>
+            <p className="text-xs text-elora-400/50 mt-3 text-center md:text-left">Students · Parents · Teachers</p>
+          </div>
+        </motion.div>
+      </div>
+    </section>
+  );
+};
+
+
 
 // ─── 5) Pilot ─────────────────────────────────────────────────────────────────
 
@@ -790,7 +838,7 @@ const FinalCTA = () => {
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-6">
             <a
-              href="/demo/student"
+              href="https://e-lora.dev/coming-soon"
               className="flex items-center justify-center w-full sm:w-auto bg-white text-elora-400 hover:bg-white/90 px-10 py-4 rounded-xl font-bold transition-all hover:-translate-y-1 shadow-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
             >
               Try Elora
@@ -890,6 +938,7 @@ const Home = () => {
         <PerspectivesSection />
         <ProductUISection />
         <FAQSection />
+        <FeedbackSurveySection />
         <PilotProgramSection />
         <FounderSection />
         <FinalCTA />
@@ -963,6 +1012,8 @@ export default function App() {
               <Route path="/login" element={<Login />} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/verify" element={<VerifyPage />} />
+              <Route path="/teacher/access-code" element={<TeacherAccessCodePage />} />
+              <Route path="/access-code" element={<TeacherAccessCodePage />} />
               <Route path="/our-story" element={<OurStoryPage />} />
               <Route path="/articles" element={<ArticlesPage />} />
               <Route path="/articles/:slug" element={<ArticleDetailPage />} />

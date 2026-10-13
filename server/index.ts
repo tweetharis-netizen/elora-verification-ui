@@ -21,6 +21,10 @@ const __dirname = path.dirname(__filename);
 dotenv.config();
 dotenv.config({ path: path.resolve(__dirname, '../.env.local'), override: true });
 
+if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
+    throw new Error('JWT_SECRET must be configured in production');
+}
+
 import { db } from './db.js';
 import { initDb } from './db/init.js';
 import { seedTeacherDemoNotifications, seedParentDemoNotifications, seedStudentDemoNotifications } from './demo/seedNotifications.js';
@@ -439,4 +443,3 @@ async function startServer() {
 }
 
 startServer();
-

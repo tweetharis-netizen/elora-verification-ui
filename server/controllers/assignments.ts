@@ -12,7 +12,22 @@ import { handleIncorrectSubmission } from '../services/errorCardService.js';
 import { ensureValidUuid } from '../utils/uuid.js';
 import { cacheService } from '../services/cacheService.js';
 import { updateLearnerEvidence, recordLearnerEvidence, formatConceptName } from '../services/learningProfileService.js';
+import {
+  isPathInside,
+  isSafeAttachmentId,
+  isSupportedDocument,
+  safeOriginalFilename,
+} from '../services/uploadSecurity.js';
 
+const STUDENT_VISIBLE_QUESTION_KEYS = new Set([
+  'correctAnswer', 'correctOptionIndex', 'correctIndex', 'modelAnswer',
+  'answerKey', 'rubric', 'rubricCriteria',
+]);
+
+function toStudentVisibleQuestion(question: any): any {
+  if (!question || typeof question !== 'object') return {};
+  return Object.fromEntries(Object.entries(question).filter(([key]) => !STUDENT_VISIBLE_QUESTION_KEYS.has(key)));
+}
 
 export const getAssignments = async (req: AuthRequest, res: Response) => {
   const teacherId = normalizeUserId(req.user?.id) || req.user?.id || '';
@@ -142,6 +157,22 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
         if (assignment.questions) {
             questions = typeof assignment.questions === 'string' ? JSON.parse(assignment.questions) : assignment.questions;
         }
+        if (!Array.isArray(questions) || questions.length === 0) {
+            return res.status(422).json({ error: 'Assessment has no scoreable questions.' });
+        }
+        const submittedIds = new Set<string>();
+        for (const answer of answers) {
+            if (!answer || typeof answer !== 'object') {
+                return res.status(400).json({ error: 'Malformed answer.' });
+            }
+            if (answer.questionId !== undefined) {
+                if (typeof answer.questionId !== 'string' || submittedIds.has(answer.questionId) ||
+                    !questions.some((question: any) => question.id === answer.questionId)) {
+                    return res.status(400).json({ error: 'Unknown or duplicate question.' });
+                }
+                submittedIds.add(answer.questionId);
+            }
+        }
 
         let totalScore = 0;
         let maxScore = questions.length * 100; // Assume each question is 100 pts max
@@ -165,20 +196,48 @@ export const submitAssignment = async (req: AuthRequest, res: Response) => {
             let misconceptionSignal: string | null = null;
             let missingElements: string[] | null = null;
 
-            if (question.type === 'multiple_choice' || question.type === 'mcq') {
-                const studentVal = String(answer.value ?? answer.studentAnswer ?? '');
-                const expectedVal = String(question.options?.[question.correctOptionIndex] ?? question.correctAnswer ?? '');
-                const semCheck = checkSemanticEquivalence(studentVal, expectedVal);
-                isCorrect = answer.value === question.correctOptionIndex ||
-                            answer.value === question.options?.[question.correctOptionIndex] ||
-                            semCheck.isEquivalent ||
-                            Boolean(answer.isCorrect);
+            if (question.type === 'multiple_choice' || question.type === 'mcq' || question.type === 'interactive') {
+                const rawValue = answer.value ?? answer.studentAnswer;
+                const hasAnswer = rawValue !== undefined && rawValue !== null && String(rawValue).trim() !== '';
+                const expectedIndex = Number.isInteger(question.correctOptionIndex)
+                    ? question.correctOptionIndex
+                    : (Number.isInteger(question.correctIndex) ? question.correctIndex : -1);
+                const studentVal = String(rawValue ?? '');
+                const expectedVal = String(question.options?.[expectedIndex] ?? question.correctAnswer ?? '');
+                const semCheck = hasAnswer ? checkSemanticEquivalence(studentVal, expectedVal) : { isEquivalent: false };
+                isCorrect = hasAnswer && (
+                    rawValue === expectedIndex ||
+                    rawValue === question.options?.[expectedIndex] ||
+                    (expectedIndex >= 0 && semCheck.isEquivalent)
+                );
                 score = isCorrect ? 100 : 0;
                 confidenceScore = 100;
                 aiFeedback = isCorrect ? 'Correct selection.' : (question.explanation || 'Incorrect option selected.');
                 totalScore += score;
             } else if (question.type === 'open_ended' || question.type === 'open-ended') {
-                const rubric = question.rubric || question.rubricCriteria || 'No rubric provided.';
+                const rubric = String(question.rubric || question.rubricCriteria || '').trim();
+                if (rubric.length < 20 || /^no rubric provided\.?$/i.test(rubric)) {
+                    score = 0;
+                    aiFeedback = 'This response is awaiting review because a usable grading rubric was not provided.';
+                    needsReview = true;
+                    isCorrect = null;
+                    evaluatedAnswers.push({
+                        id: `ans_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`,
+                        submissionId,
+                        questionId: question.id || `q_${i}`,
+                        type: question.type || 'open_ended',
+                        answerText: String(answer.value ?? answer.studentAnswer ?? ''),
+                        isCorrect,
+                        score,
+                        aiFeedback,
+                        confidenceScore: null,
+                        needsReview,
+                        misconceptionSignal: null,
+                        missingElements: null,
+                        createdAt: new Date().toISOString()
+                    });
+                    continue;
+                }
                 try {
                     const aiResult = await evaluateSubmission(
                         rubric,
@@ -778,6 +837,12 @@ export const uploadAssignmentAttachment = async (req: AuthRequest, res: Response
   if (!uploadFile) {
     return res.status(400).json({ error: 'No file uploaded' });
   }
+  if (!isSafeAttachmentId(attachmentId)) {
+    return res.status(400).json({ error: 'Invalid attachment id' });
+  }
+  if (!(await isSupportedDocument(uploadFile.buffer))) {
+    return res.status(400).json({ error: 'Unsupported or invalid document content' });
+  }
 
   if (isDemoContext(req)) {
     const assignment = db.assignments.find((item) => item.id === assignmentId && item.teacherId === teacherId);
@@ -794,16 +859,34 @@ export const uploadAssignmentAttachment = async (req: AuthRequest, res: Response
     }
   }
 
-  const uploadRoot = process.env.VERCEL
+  const uploadRoot = process.env.ASSIGNMENT_ATTACHMENTS_DIR
+    ? path.resolve(process.env.ASSIGNMENT_ATTACHMENTS_DIR)
+    : process.env.VERCEL
     ? path.join('/tmp', 'elora-assignment-attachments')
     : path.resolve(process.cwd(), 'uploads', 'assignment-attachments');
 
-  const safeFilename = uploadFile.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const safeFilename = safeOriginalFilename(uploadFile.originalname);
   const storedFilename = `${assignmentId}-${attachmentId}-${Date.now()}-${safeFilename}`;
   const storagePath = path.join(uploadRoot, storedFilename);
+  if (!isPathInside(uploadRoot, storagePath)) {
+    return res.status(400).json({ error: 'Invalid attachment path' });
+  }
 
-  await fs.mkdir(uploadRoot, { recursive: true });
-  await fs.writeFile(storagePath, uploadFile.buffer);
+  let previousStoragePath: string | undefined;
+  if (!isDemoContext(req)) {
+    const previous = await sqliteDb.prepare(
+      `SELECT storage_path FROM assignment_attachments WHERE assignment_id = ? AND attachment_id = ?`
+    ).get(assignmentId, attachmentId) as { storage_path?: string } | undefined;
+    previousStoragePath = previous?.storage_path;
+  }
+
+  try {
+    await fs.mkdir(uploadRoot, { recursive: true });
+    await fs.writeFile(storagePath, uploadFile.buffer, { flag: 'wx' });
+  } catch (error) {
+    console.error('[Attachment storage failure]', error instanceof Error ? error.message : 'Unknown error');
+    return res.status(500).json({ error: 'Failed to store attachment' });
+  }
 
   if (!isDemoContext(req)) {
     const requestId = (req as any).requestId;
@@ -837,6 +920,7 @@ export const uploadAssignmentAttachment = async (req: AuthRequest, res: Response
         timestamp: new Date().toISOString()
       }));
     } catch (error: any) {
+      await fs.unlink(storagePath).catch(() => undefined);
       console.error('[DB-WRITE-FAILURE]', JSON.stringify({
         requestId,
         userId: teacherId,
@@ -848,6 +932,11 @@ export const uploadAssignmentAttachment = async (req: AuthRequest, res: Response
         timestamp: new Date().toISOString()
       }));
       return res.status(500).json({ error: 'Failed to upload attachment' });
+    }
+    if (previousStoragePath && previousStoragePath !== storagePath && isPathInside(uploadRoot, previousStoragePath)) {
+      await fs.unlink(previousStoragePath).catch((error) => {
+        console.warn('[Attachment cleanup failure]', error instanceof Error ? error.message : 'Unknown error');
+      });
     }
   }
 
@@ -1240,7 +1329,9 @@ export const getAssignmentById = async (req: AuthRequest, res: Response) => {
       id: row.id,
       title: row.title,
       description: row.description,
-      questions: parsedQuestions,
+      questions: req.user?.role === 'teacher'
+        ? parsedQuestions
+        : parsedQuestions.map(toStudentVisibleQuestion),
       classroomId: row.class_id,
       teacherId: row.teacher_id,
       gamePackId: row.game_pack_id,
@@ -1723,4 +1814,3 @@ export const getTeacherDashboardAnalytics = async (req: AuthRequest, res: Respon
     upcomingAssignments: mappedUpcoming
   });
 };
-

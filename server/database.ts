@@ -108,6 +108,7 @@ export const sqliteDb = {
                 }));
             }
         };
+
     },
     exec: (...params: any[]): any => {
         if (!sql) {
@@ -131,6 +132,13 @@ export const sqliteDb = {
         };
     }
 };
+
+export function closeDatabaseForTests(): void {
+    if (process.env.NODE_ENV === 'test' && localSqlite) {
+        localSqlite.close();
+        localSqlite = null;
+    }
+}
 
 export const withTransaction = async <T>(fn: () => Promise<T> | T): Promise<T> => {
     if (!sql) {
@@ -304,4 +312,3 @@ export const initializeDatabase = async (): Promise<void> => {
 
     console.log("Database initialized successfully!");
 };
-

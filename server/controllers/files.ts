@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { randomUUID } from 'crypto';
 import type { AuthRequest } from '../middleware/auth.js';
+import { isSupportedCopilotFile } from '../services/uploadSecurity.js';
 
 export const uploadFileHandler = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
@@ -25,7 +26,7 @@ export const uploadFileHandler = async (req: AuthRequest, res: Response): Promis
         }
 
         // Deduce and validate type from mimetype
-        let fileType: 'pdf' | 'image' | 'doc' | 'text' | 'other' | null = null;
+        let fileType: 'pdf' | 'image' | 'doc' | 'text' | null = null;
         if (file.mimetype.includes('pdf')) {
             fileType = 'pdf';
         } else if (file.mimetype.includes('image')) {
@@ -45,6 +46,13 @@ export const uploadFileHandler = async (req: AuthRequest, res: Response): Promis
             res.status(400).json({ 
                 error: 'UNSUPPORTED_FILE_TYPE', 
                 message: 'File type not supported. Try PDF, DOCX, common images, or text files.' 
+            });
+            return;
+        }
+        if (!(await isSupportedCopilotFile(file.buffer, fileType, file.originalname, file.mimetype))) {
+            res.status(400).json({
+                error: 'INVALID_FILE_CONTENT',
+                message: 'The uploaded file content does not match a supported file format.',
             });
             return;
         }

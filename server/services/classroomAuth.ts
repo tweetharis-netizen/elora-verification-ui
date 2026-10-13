@@ -3,8 +3,16 @@
 // Authoritative helper functions for classroom permissions & role validation.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { db } from '../database.js';
+import { db, DEMO_USER_IDS } from '../database.js';
 import { db as memoryDb } from '../db.js';
+
+/**
+ * Returns true if the user ID represents an explicit demo identity in non-production environments.
+ */
+function isDemoUser(userId: string): boolean {
+    if (process.env.NODE_ENV === 'production') return false;
+    return DEMO_USER_IDS.has(userId);
+}
 
 /**
  * Validates whether a user has the teacher role for a specific classroom.
@@ -12,7 +20,7 @@ import { db as memoryDb } from '../db.js';
  * 1. Primary class owner (classes.teacher_id = userId)
  * 2. Active enrollment as teacher (enrollments.student_id = userId AND users.role = 'teacher')
  * 3. Explicit co-teacher record in class_teachers (if table exists)
- * 4. In-memory demo fallback for memoryDb / demo data
+ * 4. In-memory demo fallback ONLY for explicit demo identities in non-production
  */
 export async function isTeacherInClass(userId: string, classId: string): Promise<boolean> {
     if (!userId || !classId) return false;
@@ -41,19 +49,22 @@ export async function isTeacherInClass(userId: string, classId: string): Promise
             // Table might not exist; safe to ignore
         }
 
-        // 4. In-memory demo fallback for test and mock environments
-        const memClass = (memoryDb as any).classes?.find((c: any) => c.id === classId);
-        if (memClass) {
-            if (memClass.teacherId === userId) return true;
-            if (Array.isArray(memClass.teacherIds) && memClass.teacherIds.includes(userId)) return true;
-        }
+        // 4. In-memory demo fallback ONLY for explicit demo identities in non-production.
+        // Stale or unpersisted in-memory records must never grant access to ordinary authenticated users.
+        if (isDemoUser(userId)) {
+            const memClass = (memoryDb as any).classes?.find((c: any) => c.id === classId);
+            if (memClass) {
+                if (memClass.teacherId === userId) return true;
+                if (Array.isArray(memClass.teacherIds) && memClass.teacherIds.includes(userId)) return true;
+            }
 
-        const memEnrollment = (memoryDb as any).enrollments?.find(
-            (e: any) => (e.classId === classId || e.classroomId === classId) && (e.studentId === userId || e.userId === userId) && e.status === 'active'
-        );
-        if (memEnrollment) {
-            const memUser = (memoryDb as any).users?.find((u: any) => u.id === userId);
-            if (memUser?.role === 'teacher') return true;
+            const memEnrollment = (memoryDb as any).enrollments?.find(
+                (e: any) => (e.classId === classId || e.classroomId === classId) && (e.studentId === userId || e.userId === userId) && e.status === 'active'
+            );
+            if (memEnrollment) {
+                const memUser = (memoryDb as any).users?.find((u: any) => u.id === userId);
+                if (memUser?.role === 'teacher') return true;
+            }
         }
 
         return false;
@@ -61,6 +72,63 @@ export async function isTeacherInClass(userId: string, classId: string): Promise
         console.error(`[classroomAuth] Error checking teacher membership for user ${userId} in class ${classId}:`, err);
         return false;
     }
+}
+
+export async function canUserAccessClass(userId: string, role: string, classId: string): Promise<boolean> {
+    if (!userId || !classId) return false;
+    if (role === 'teacher') return isTeacherInClass(userId, classId);
+
+    try {
+        if (role === 'student') {
+            const row = await db.get(
+                `SELECT 1 FROM enrollments WHERE class_id = ? AND student_id = ? AND status = 'active'`,
+                classId,
+                userId
+            );
+            if (row) return true;
+
+            // In-memory demo fallback for explicit demo identities only
+            if (isDemoUser(userId)) {
+                const memEnrollment = (memoryDb as any).enrollments?.find(
+                    (e: any) => (e.classId === classId || e.classroomId === classId) && (e.studentId === userId || e.userId === userId) && e.status === 'active'
+                );
+                if (memEnrollment) return true;
+            }
+
+            return false;
+        }
+        if (role === 'parent') {
+            const row = await db.get(`
+                SELECT 1
+                FROM parent_children pc
+                JOIN enrollments e ON e.student_id = pc.child_id
+                WHERE pc.parent_id = ? AND e.class_id = ? AND e.status = 'active'
+            `, userId, classId);
+            if (row) return true;
+
+            // In-memory demo fallback for explicit demo identities only
+            if (isDemoUser(userId)) {
+                const memChild = (memoryDb as any).parent_children?.find(
+                    (pc: any) => pc.parentId === userId || pc.parent_id === userId
+                ) || (memoryDb as any).parentChildren?.find(
+                    (pc: any) => pc.parentId === userId
+                );
+                if (memChild) {
+                    const childId = memChild.childId || memChild.child_id || memChild.studentId;
+                    const memEnrollment = (memoryDb as any).enrollments?.find(
+                        (e: any) => (e.classId === classId || e.classroomId === classId) && (e.studentId === childId || e.userId === childId) && e.status === 'active'
+                    );
+                    if (memEnrollment) return true;
+                }
+            }
+
+            return false;
+        }
+    } catch (err) {
+        console.error(`[classroomAuth] Error checking ${role} access for user ${userId} in class ${classId}:`, err);
+    }
+
+    return false;
 }
 
 /**

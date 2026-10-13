@@ -3,6 +3,9 @@ import { requireAuth, requireRole, AuthRequest } from '../server/middleware/auth
 import { supabase } from '../server/supabase.js';
 import { Response } from 'express';
 
+// Keep this hermetic test on the mocked Supabase path without network access.
+process.env.SUPABASE_URL = 'https://auth-test.invalid';
+
 console.log('🧪 Starting Auth Timeout & Security Smoke Tests');
 
 function mockReqRes(headers: any = {}): { req: AuthRequest, res: Response, next: any } {
@@ -20,6 +23,8 @@ function mockReqRes(headers: any = {}): { req: AuthRequest, res: Response, next:
 
 async function runTests() {
     let mockUser: any = null;
+    let mockOnboarding: any = null;
+    let failOnboardingLookup = false;
     let dbLookupError: Error | null = null;
     let mockSupabaseUser: any = null;
     let mockSupabaseError: any = null;
@@ -27,6 +32,10 @@ async function runTests() {
     // Stub getWithTimeout
     (global as any).__mockGetWithTimeout = async (query: string, timeoutMs: number, ...params: any[]) => {
         if (dbLookupError) throw dbLookupError;
+        if (query.toLowerCase().includes('teacher_onboardings')) {
+            if (failOnboardingLookup) throw new Error('mock onboarding lookup failure');
+            return mockOnboarding;
+        }
         return mockUser;
     };
 
@@ -52,8 +61,8 @@ async function runTests() {
     assert.equal(req.user?.role, 'teacher');
     assert.equal(req.user?.name, 'Real Teacher');
 
-    // B. DB lookup times out -> headers cannot override identity
-    console.log('Test B: DB lookup times out for JWT -> uses JWT identity, no header escalation');
+    // B. DB lookup times out -> privileged authorization fails closed
+    console.log('Test B: DB lookup times out for JWT -> fails closed');
     mockSupabaseUser = { id: 'uuid-123', email: 'user@test.com', user_metadata: { role: 'student' } };
     dbLookupError = new Error('DB timeout');
     mockUser = null;
@@ -62,29 +71,27 @@ async function runTests() {
         'x-user-role': 'teacher' // Attempt privilege escalation via header
     }));
     proceeded = await runMiddleware(req, res);
-    assert.equal(proceeded, true); // Should proceed with JWT
-    assert.equal(req.user?.role, 'student', 'Should not allow escalation via x-user-role');
-    assert.equal(req.user?.id, 'uuid-123');
+    assert.equal(proceeded, false);
+    assert.equal((res as any).statusCode, 503);
 
-    // C. DB unavailable for header-only auth -> fails safely (503)
-    console.log('Test C: DB unavailable for header-only auth -> fails safely');
+    // C. Header-only auth is rejected before any database identity lookup
+    console.log('Test C: Header-only auth fails closed');
     mockSupabaseUser = null;
     mockSupabaseError = new Error('Invalid token');
     dbLookupError = new Error('DB timeout');
     ({ req, res } = mockReqRes({ 'x-user-id': 'uuid-123', 'x-user-role': 'teacher' }));
     proceeded = await runMiddleware(req, res);
     assert.equal(proceeded, false);
-    assert.equal((res as any).statusCode, 503);
-    assert.ok((res as any).jsonData?.error.includes('unavailable'));
+    assert.equal((res as any).statusCode, 401);
 
-    // D. Header auth succeeds -> uses DB identity
-    console.log('Test D: Header auth succeeds -> uses DB identity');
+    // D. Header-only auth is never sufficient for real users
+    console.log('Test D: Header-only auth is rejected');
     mockUser = { id: 'uuid-123', role: 'teacher', name: 'Real Teacher' };
     dbLookupError = null;
     ({ req, res } = mockReqRes({ 'x-user-id': 'uuid-123' }));
     proceeded = await runMiddleware(req, res);
-    assert.equal(proceeded, true);
-    assert.equal(req.user?.role, 'teacher');
+    assert.equal(proceeded, false);
+    assert.equal((res as any).statusCode, 401);
 
     // E. Invalid header session -> rejected (401)
     console.log('Test E: Invalid header session -> rejected');
@@ -122,8 +129,27 @@ async function runTests() {
     ({ req, res } = mockReqRes({ 'x-user-id': 'valid-user-id' }));
     proceeded = await runMiddleware(req, res);
     assert.equal(proceeded, false);
+    assert.equal((res as any).statusCode, 401);
+
+    // Marked teachers require an explicit activated row, and lookup outages deny access.
+    console.log('Test I: Teacher activation lookup fails closed');
+    dbLookupError = null; // Reset the simulated timeout from Test H before this independent case.
+    mockUser = { id: 'uuid-456', email: 'pending@test.com', role: 'teacher', name: 'Pending Teacher', teacher_access_code_required: true };
+    mockOnboarding = null;
+    failOnboardingLookup = false;
+    mockSupabaseUser = { id: 'uuid-456', email: 'pending@test.com', user_metadata: {} };
+    mockSupabaseError = null;
+    ({ req, res } = mockReqRes({ authorization: 'Bearer VALID_TOKEN' }));
+    proceeded = await runMiddleware(req, res);
+    assert.equal(proceeded, false);
+    assert.equal((res as any).statusCode, 403);
+
+    failOnboardingLookup = true;
+    ({ req, res } = mockReqRes({ authorization: 'Bearer VALID_TOKEN' }));
+    proceeded = await runMiddleware(req, res);
+    assert.equal(proceeded, false);
     assert.equal((res as any).statusCode, 503);
-    assert.ok((res as any).jsonData?.error.includes('unavailable'));
+    failOnboardingLookup = false;
 
     console.log('✓ All auth security tests passed successfully!');
     process.exit(0);

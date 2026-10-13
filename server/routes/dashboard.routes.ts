@@ -5,6 +5,54 @@ import { sqliteDb } from '../database.js';
 
 const router = Router();
 
+// Student-only evidence summary. Identity is always taken from the session.
+router.get('/student-evidence', requireAuth, requireRole('student'), async (req: Request, res: Response): Promise<void> => {
+    try {
+        const studentId = (req as any).user.id;
+        const rows = await sqliteDb.prepare(`
+            SELECT concept_id, concept_name, mastery_score, total_attempts,
+                   signal_status, trend, confidence, recent_accuracy, last_assessed_at
+            FROM learner_evidence
+            WHERE student_id = ?
+            ORDER BY last_assessed_at DESC
+        `).all(studentId) as any[];
+        const evidence = await Promise.all(rows.map(async row => {
+            const records = await sqliteDb.prepare(`
+                SELECT awarded_points, max_points
+                FROM learner_evidence_records
+                WHERE student_id = ? AND concept_id = ? AND outcome != 'needs_review'
+                ORDER BY created_at ASC
+            `).all(studentId, row.concept_id) as any[];
+            const values = records
+                .map(record => Number(record.max_points) > 0
+                    ? (Number(record.awarded_points) / Number(record.max_points)) * 100
+                    : null)
+                .filter((value): value is number => Number.isFinite(value));
+            const hasBaseline = values.length >= 4;
+            const midpoint = Math.floor(values.length / 2);
+            const average = (items: number[]) => items.length === 0
+                ? null
+                : Math.round(items.reduce((sum, value) => sum + value, 0) / items.length);
+            return {
+                conceptId: row.concept_id,
+                subject: row.concept_name || row.concept_id,
+                currentWeek: average(hasBaseline ? values.slice(midpoint) : values),
+                previousWeek: hasBaseline ? average(values.slice(0, midpoint)) : null,
+                personalBest: hasBaseline ? Math.round(Math.max(...values)) : null,
+                signalStatus: row.signal_status || 'INSUFFICIENT_EVIDENCE',
+                trend: row.trend || 'INSUFFICIENT_DATA',
+                confidence: row.confidence || 'low',
+                attempts: Number(row.total_attempts || 0),
+                lastAssessedAt: row.last_assessed_at,
+            };
+        }));
+        res.json({ evidence });
+    } catch (error) {
+        console.error('[dashboard] Failed to fetch student evidence:', error);
+        res.status(500).json({ error: 'Unable to load learning evidence' });
+    }
+});
+
 // GET /api/dashboard/teacher-metrics
 router.get('/teacher-metrics', requireAuth, requireRole('teacher'), async (req: Request, res: Response): Promise<void> => {
     try {
@@ -264,4 +312,3 @@ router.get('/teacher-metrics', requireAuth, requireRole('teacher'), async (req: 
 });
 
 export default router;
-

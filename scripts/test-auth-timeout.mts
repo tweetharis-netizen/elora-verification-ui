@@ -133,6 +133,7 @@ async function runTests() {
 
     // Marked teachers require an explicit activated row, and lookup outages deny access.
     console.log('Test I: Teacher activation lookup fails closed');
+    dbLookupError = null; // Reset the simulated timeout from Test H before this independent case.
     mockUser = { id: 'uuid-456', email: 'pending@test.com', role: 'teacher', name: 'Pending Teacher', teacher_access_code_required: true };
     mockOnboarding = null;
     failOnboardingLookup = false;

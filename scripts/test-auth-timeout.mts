@@ -3,6 +3,10 @@ import { requireAuth, requireRole, AuthRequest } from '../server/middleware/auth
 import { supabase } from '../server/supabase.js';
 import { Response } from 'express';
 
+// This test stubs Supabase auth locally; mark Supabase configured so the
+// middleware exercises the mocked Supabase JWT path without any network calls.
+process.env.SUPABASE_URL = 'https://auth-test.invalid';
+
 console.log('🧪 Starting Auth Timeout & Security Smoke Tests');
 
 function mockReqRes(headers: any = {}): { req: AuthRequest, res: Response, next: any } {

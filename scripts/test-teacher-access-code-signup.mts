@@ -180,7 +180,10 @@ try {
     assert.ok(signupCode.includes("'teacher'"), 'Teacher role is present in Signup role options');
     assert.ok(!signupCode.includes('invitation-only during the pilot'), 'Invitation-only pilot message removed from Signup UI');
     assert.ok(!signupCode.includes("navigate(`/${currentUser.role}/dashboard`"), 'Removed automatic mount redirect that blocked opening /signup with old session');
-    assert.ok(signupCode.includes('logout()'), 'Signup clears stale session so previous user cannot hijack verification flow');
+    assert.ok(signupCode.includes('logout({ redirect: false, skipRemote: true })'), 'Signup clears stale auth locally without redirecting or waiting for remote logout');
+    const authContextCode = fs.readFileSync(path.resolve(process.cwd(), 'src/auth/AuthContext.tsx'), 'utf8');
+    assert.ok(authContextCode.includes('options.redirect !== false'), 'Logout can preserve in-app navigation when requested');
+    assert.ok(authContextCode.includes('if (options.skipRemote)'), 'Signup cleanup can avoid network-dependent remote revocation');
     assert.ok(signupCode.includes('disabled={loading}'), 'Signup button and inputs disabled during submit to prevent double-submit');
     pass('Signup UI offers Teacher, removes pilot restriction, and prevents stale-session redirects');
 

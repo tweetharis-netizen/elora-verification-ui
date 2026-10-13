@@ -48,7 +48,7 @@ export default function Signup() {
 
         // Clear any stale session so it cannot hijack the new account or verification flow
         try {
-            await logout();
+            await logout({ redirect: false, skipRemote: true });
         } catch (_) {}
 
         navigate('/login', {

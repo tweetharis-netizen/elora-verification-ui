@@ -142,8 +142,8 @@ export interface AuthState {
     updateProfile: (data: Partial<CurrentUser>) => void;
     /** Switches the currently active role for users with multiple roles. */
     switchRole: (role: UserRole) => void;
-    /** Signs out, clears storage and resets dataService headers. */
-    logout: () => Promise<void>;
+    /** Signs out and clears auth state. Options allow an in-app handoff without a full-page redirect or network revocation. */
+    logout: (options?: { redirect?: boolean; skipRemote?: boolean }) => Promise<void>;
     /**
      * Initiates Google OAuth sign-in via Supabase.
      * Redirects to Google's consent screen and returns to window.location.origin.
@@ -629,20 +629,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
     };
 
-    const logout = async () => {
+    const logout = async (options: { redirect?: boolean; skipRemote?: boolean } = {}) => {
         const previousUserId = currentUser?.id || 'none';
         const previousToken = typeof localStorage !== 'undefined'
             ? (localStorage.getItem('token') || localStorage.getItem('auth_token'))
             : null;
         console.info('[AuthDebug] event: logout', { previousUserId });
 
-        // 1. Sign out from Supabase (try global with timeout, then force local)
+        // 1. Clear the local Supabase session. Normal logout also revokes remote
+        // state, but signup only needs a quick local handoff to avoid hanging on
+        // the previous session's network cleanup.
         try {
-            await Promise.race([
-                supabase.auth.signOut(),
-                new Promise((_, reject) => setTimeout(() => reject(new Error('SignOut timeout')), 1500))
-            ]).catch(() => {});
-            await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+            if (options.skipRemote) {
+                await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+            } else {
+                await Promise.race([
+                    supabase.auth.signOut(),
+                    new Promise((_, reject) => setTimeout(() => reject(new Error('SignOut timeout')), 1500))
+                ]).catch(() => {});
+                await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+            }
         } catch (_) {}
 
         // 2. Clear all auth and token keys from storage (including Supabase v2 sb-* tokens)
@@ -672,7 +678,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
 
         // 3. Clear backend caches for this user
-        if (previousUserId !== 'none') {
+        if (!options.skipRemote && previousUserId !== 'none') {
             try {
                 if (previousToken) {
                     await fetch(`${API_BASE}/auth/logout`, {
@@ -700,7 +706,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         // 5. Force a full page reload to clear all in-memory React state, 
         // preventing cross-account data leaks.
-        if (typeof window !== 'undefined') {
+        if (options.redirect !== false && typeof window !== 'undefined') {
             window.location.href = '/';
         }
     };

@@ -47,6 +47,22 @@ async function request(base: string, path: string, options: RequestInit = {}, us
 let server: http.Server;
 try {
     await runMigrations();
+
+    // The disposable SQLite database enforces foreign keys. Seed the identities
+    // used by the header-auth test harness so practice attempts can be persisted.
+    await db.run(
+        `INSERT INTO users (id, name, email, role, is_verified)
+         VALUES (?, ?, ?, ?, 1)
+         ON CONFLICT (id) DO NOTHING`,
+        'student_1', 'Test Student', 'student_1@tests.elora.invalid', 'student',
+    );
+    await db.run(
+        `INSERT INTO users (id, name, email, role, is_verified)
+         VALUES (?, ?, ?, ?, 1)
+         ON CONFLICT (id) DO NOTHING`,
+        'parent_1', 'Test Parent', 'parent_1@tests.elora.invalid', 'parent',
+    );
+
     const app = express();
 app.use(express.json());
 app.use('/api/assignments', assignmentsRouter);

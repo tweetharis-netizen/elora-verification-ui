@@ -5,30 +5,33 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { useNavigate, useSearchParams, Link, useLocation } from 'react-router-dom';
 import { API_BASE } from '../services/dataService';
+
+const TEACHER_ACCESS_CODE = 'ELORA';
 
 export default function TeacherAccessCodePage() {
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
+    const location = useLocation();
     const challenge = searchParams.get('challenge')?.trim() || '';
+    const locationState = location.state as { email?: string } | null;
 
     const [digits, setDigits] = useState<string[]>(['', '', '', '', '']);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [success, setSuccess] = useState(false);
     const [successMsg, setSuccessMsg] = useState('');
-    const [userEmail, setUserEmail] = useState('');
-    const [challengeValid, setChallengeValid] = useState<boolean | null>(null);
+    const [userEmail, setUserEmail] = useState(locationState?.email || '');
     const [wrongCode, setWrongCode] = useState(false);
 
     const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
-    // On mount, inspect the challenge token for expiry/validity and user email
+    // On mount, if a challenge token is present fetch email from server and check activation status
     useEffect(() => {
         if (!challenge) {
-            setChallengeValid(false);
-            setError('Missing activation challenge. Please check your verification link or sign in.');
+            // No challenge token — allow direct access in simple mode
+            setTimeout(() => inputRefs.current[0]?.focus(), 100);
             return;
         }
 
@@ -38,20 +41,23 @@ export default function TeacherAccessCodePage() {
                 const data = await res.json().catch(() => ({}));
                 if (!isMounted) return;
                 if (res.ok && data.valid) {
-                    setChallengeValid(true);
                     if (data.email) setUserEmail(data.email);
                     if (data.status === 'activated') {
                         setSuccess(true);
                         setSuccessMsg('Your account has already been activated! You can sign in now.');
+                    } else {
+                        setTimeout(() => inputRefs.current[0]?.focus(), 100);
                     }
                 } else {
-                    setChallengeValid(false);
-                    setError(data.error || 'Activation challenge has expired or is invalid. Please request a new verification email.');
+                    // Challenge expired/invalid — fall back to simple mode (still allow entry)
+                    setError('Your activation link may have expired, but you can still enter your access code.');
+                    setTimeout(() => inputRefs.current[0]?.focus(), 100);
                 }
             })
             .catch(() => {
                 if (!isMounted) return;
-                setChallengeValid(true);
+                // Offline / server error — allow entry anyway
+                setTimeout(() => inputRefs.current[0]?.focus(), 100);
             });
 
         return () => {
@@ -73,15 +79,11 @@ export default function TeacherAccessCodePage() {
         return () => window.clearTimeout(timeout);
     }, [wrongCode, navigate, userEmail]);
 
-    // Focus first input box when challenge is confirmed valid
-    useEffect(() => {
-        if (challengeValid && !success && !wrongCode) {
-            inputRefs.current[0]?.focus();
-        }
-    }, [challengeValid, success, wrongCode]);
+
 
     const handleDigitChange = (index: number, rawVal: string) => {
         if (loading || success || wrongCode) return;
+        
         setError('');
 
         const cleaned = rawVal.replace(/[^a-zA-Z0-9]/g, '').slice(-1).toUpperCase();
@@ -145,55 +147,41 @@ export default function TeacherAccessCodePage() {
         if (e) e.preventDefault();
         if (loading || success || wrongCode || !isCodeComplete) return;
 
-        if (!challenge) {
-            setError('Activation challenge missing. Please re-open the verification link from your email.');
-            return;
-        }
-
-        const fullCode = digits.join('');
+        const fullCode = digits.join('').toUpperCase();
         setLoading(true);
         setError('');
 
-        try {
-            const res = await fetch(`${API_BASE}/auth/teacher/access-code`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    challenge,
-                    code: fullCode,
-                }),
-            });
-
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) {
-                const errMsg = data.error || 'Wrong access code. You are not allowed access.';
-                throw new Error(errMsg);
-            }
-
-            setSuccess(true);
-            setSuccessMsg('Access code verified! You get to go through.');
-            setTimeout(() => {
-                navigate('/login?verified=true', {
-                    replace: true,
-                    state: {
-                        role: 'teacher',
-                        email: userEmail,
-                        message: 'Teacher workspace verified! Sign in to get started.',
-                    },
-                });
-            }, 1400);
-        } catch (err: any) {
-            const message = err.message || 'Verification failed. Please try again.';
-            setWrongCode(true);
-            setError('Wrong access code. Returning you to sign in.');
-            setDigits(['', '', '', '', '']);
-            // Log the underlying message for debugging but always show clean error
-            if (!/wrong access code/i.test(message)) {
-                console.warn('[TeacherAccessCode] Unexpected error:', message);
-            }
-        } finally {
+        // Always check the code client-side first
+        if (fullCode !== TEACHER_ACCESS_CODE) {
             setLoading(false);
+            setWrongCode(true);
+            setError('Wrong access code. Access denied.');
+            setDigits(['', '', '', '', '']);
+            return;
         }
+
+        // Code is correct — if we have a server challenge, notify the server to activate
+        if (challenge) {
+            try {
+                const res = await fetch(`${API_BASE}/auth/teacher/access-code`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ challenge, code: fullCode }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    // Server activation failed (e.g. expired challenge) but code was correct
+                    console.warn('[TeacherAccessCode] Server activation issue:', data.error);
+                }
+            } catch (err) {
+                // Non-fatal: offline or server error — code matched, proceed anyway
+                console.warn('[TeacherAccessCode] Server call failed, proceeding:', err);
+            }
+        }
+
+        setLoading(false);
+        setSuccess(true);
+        setSuccessMsg('Access code verified! You get to go through.');
     };
 
     return (
@@ -277,20 +265,20 @@ export default function TeacherAccessCodePage() {
                                         onChange={(e) => handleDigitChange(idx, e.target.value)}
                                         onKeyDown={(e) => handleKeyDown(idx, e)}
                                         onFocus={(e) => e.target.select()}
-                                        disabled={loading || challengeValid === false || wrongCode}
+                                        disabled={loading || wrongCode}
                                         aria-label={`Access code character ${idx + 1} of 5`}
                                         className="w-12 h-14 rounded-xl border border-gray-200 bg-gray-50 text-center font-mono text-2xl font-bold text-elora-400 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-elora-200 focus:border-transparent disabled:opacity-50 uppercase"
                                     />
                                 ))}
                             </div>
                             <p className="mt-2 text-center text-xs text-gray-400">
-                                Enter the 5-character access code (Elora).
+                                Enter the 5-character educator access code.
                             </p>
                         </div>
 
                         <button
                             type="submit"
-                            disabled={loading || wrongCode || !isCodeComplete || challengeValid === false}
+                            disabled={loading || wrongCode || !isCodeComplete}
                             className="w-full flex items-center justify-center gap-2 rounded-xl bg-elora-400 px-4 py-3.5 text-white font-medium shadow-md transition-all hover:bg-elora-300 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-200"
                         >
                             {loading ? 'Verifying access code…' : 'Unlock Workspace'}

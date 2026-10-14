@@ -13,11 +13,14 @@ import {
   Moon,
   Sun,
   Layout,
-  Sparkles
+  Sparkles,
+  Trash2
 } from 'lucide-react';
 import { loadSettings, saveSettings } from '../services/settingsService';
 import { UserSettings, UserRole } from '../lib/llm/types';
 import { useAuth } from '../auth/AuthContext';
+import { API_BASE, getAuthHeaders } from '../services/dataService';
+import { isDemoUserId } from '../utils/demoContext';
 
 interface SettingsPageProps {
   role: UserRole;
@@ -36,12 +39,16 @@ function areSettingsEqual(a: UserSettings | null, b: UserSettings | null): boole
 }
 
 export default function SettingsPage({ role }: SettingsPageProps) {
-  const { currentUser, updateProfile } = useAuth();
+  const { currentUser, updateProfile, logout } = useAuth();
   const [initialSettings, setInitialSettings] = useState<UserSettings | null>(null);
   const [currentSettings, setCurrentSettings] = useState<UserSettings | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [activeSection, setActiveSection] = useState<'profile' | 'appearance' | 'copilot'>('copilot');
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [deleteConfirmation, setDeleteConfirmation] = useState('');
+  const [deleteError, setDeleteError] = useState('');
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     const loaded = loadSettings(role, currentUser?.id);
@@ -116,6 +123,29 @@ export default function SettingsPage({ role }: SettingsPageProps) {
   const handleCancel = () => {
     if (!initialSettings) return;
     setCurrentSettings(initialSettings);
+  };
+
+  const isDemoAccount = Boolean(currentUser && isDemoUserId(currentUser.id));
+
+  const handleDeleteAccount = async () => {
+    if (deleteConfirmation !== 'DELETE' || isDeleting) return;
+    setIsDeleting(true);
+    setDeleteError('');
+    try {
+      const response = await fetch(`${API_BASE}/auth/account`, {
+        method: 'DELETE',
+        headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirmation: 'DELETE' }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Unable to delete your account.');
+
+      await logout({ redirect: false, skipRemote: true });
+      window.location.replace('/signup');
+    } catch (err: any) {
+      setDeleteError(err?.message || 'Unable to delete your account. Please try again.');
+      setIsDeleting(false);
+    }
   };
 
   if (!currentSettings || !initialSettings) {
@@ -409,6 +439,31 @@ export default function SettingsPage({ role }: SettingsPageProps) {
               </div>
             </div>
           </div>
+
+          <div className="rounded-3xl border border-rose-200 bg-rose-50/50 p-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-rose-900">Delete account</h3>
+                <p className="mt-1 text-sm text-rose-800/80">Permanently remove your account and its Elora data. This cannot be undone.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteConfirmation('');
+                  setDeleteError('');
+                  setShowDeleteDialog(true);
+                }}
+                disabled={isDemoAccount}
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-rose-300 bg-white px-4 py-2.5 text-sm font-semibold text-rose-700 transition-colors hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
+                title={isDemoAccount ? 'Demo accounts cannot be deleted.' : undefined}
+              >
+                <Trash2 size={16} />
+                Delete account
+              </button>
+            </div>
+            {isDemoAccount && <p className="mt-3 text-xs font-medium text-rose-700">Account deletion is unavailable in demo mode.</p>}
+          </div>
+
           <div className="flex justify-end items-center gap-3">
             <button 
               onClick={handleCancel} 
@@ -428,6 +483,53 @@ export default function SettingsPage({ role }: SettingsPageProps) {
           </div>
         </div>
       </div>
+
+      <AnimatePresence>
+        {showDeleteDialog && (
+          <motion.div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-account-title"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl"
+            >
+              <div className="flex items-start gap-3">
+                <div className="rounded-2xl bg-rose-100 p-3 text-rose-700"><Trash2 size={22} /></div>
+                <div>
+                  <h2 id="delete-account-title" className="text-lg font-bold text-slate-900">Delete your account?</h2>
+                  <p className="mt-1 text-sm leading-relaxed text-slate-600">This permanently deletes your account and Elora data. You can create a new account with this email afterwards.</p>
+                </div>
+              </div>
+              <label className="mt-6 block text-sm font-semibold text-slate-800" htmlFor="delete-account-confirmation">
+                Type <span className="font-mono">DELETE</span> to confirm
+              </label>
+              <input
+                id="delete-account-confirmation"
+                value={deleteConfirmation}
+                onChange={(event) => setDeleteConfirmation(event.target.value)}
+                disabled={isDeleting}
+                autoComplete="off"
+                className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-mono text-sm uppercase outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100 disabled:opacity-50"
+              />
+              {deleteError && <p role="alert" className="mt-3 text-sm font-medium text-rose-700">{deleteError}</p>}
+              <div className="mt-6 flex justify-end gap-3">
+                <button type="button" onClick={() => setShowDeleteDialog(false)} disabled={isDeleting} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-50">Cancel</button>
+                <button type="button" onClick={handleDeleteAccount} disabled={deleteConfirmation !== 'DELETE' || isDeleting} className="rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50">
+                  {isDeleting ? 'Deleting…' : 'Permanently delete'}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
     </div>
   );

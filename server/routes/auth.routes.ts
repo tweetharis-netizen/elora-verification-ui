@@ -69,6 +69,71 @@ const requiresTeacherAccessCode = (user: any): boolean => {
     return value === true || value === 1 || value === '1' || value === 'true';
 }
 
+const isDemoAccount = (user: any): boolean => (
+    Boolean(user?.isDemo) || Object.values(DEMO_USERS).some((demo) => demo.id === user?.id)
+);
+
+/**
+ * Delete data owned by an account before removing its user record. Several
+ * legacy tables do not use cascading foreign keys, so their cleanup is kept
+ * explicit here rather than leaving orphaned records behind.
+ */
+async function deleteAccountData(userId: string, email: string) {
+    const classes = await db.all('SELECT id FROM classes WHERE teacher_id = ?', userId);
+    for (const classroom of classes || []) {
+        const classId = classroom.id;
+        await db.run('DELETE FROM enrollments WHERE class_id = ?', classId);
+        await db.run('DELETE FROM game_sessions WHERE class_id = ?', classId);
+        await db.run('DELETE FROM document_embeddings WHERE class_id = ?', classId);
+        await db.run('DELETE FROM class_knowledge WHERE class_id = ?', classId);
+        await db.run('DELETE FROM assignments WHERE class_id = ?', classId);
+    }
+
+    await db.run('DELETE FROM assignments WHERE teacher_id = ?', userId);
+    await db.run('DELETE FROM classes WHERE teacher_id = ?', userId);
+    await db.run('DELETE FROM enrollments WHERE student_id = ?', userId);
+    await db.run('DELETE FROM assignment_attempts WHERE student_id = ?', userId);
+    await db.run('DELETE FROM game_sessions WHERE student_id = ?', userId);
+    await db.run('DELETE FROM parent_children WHERE parent_id = ? OR child_id = ?', userId, userId);
+    await db.run('DELETE FROM parent_links WHERE parent_id = ? OR student_id = ?', userId, userId);
+    await db.run('DELETE FROM messages WHERE user_id = ?', userId);
+    await db.run('DELETE FROM calendar_events WHERE user_id = ?', userId);
+    await db.run('DELETE FROM user_notes WHERE user_id = ?', userId);
+    await db.run('DELETE FROM ai_training_feedback WHERE teacher_id = ?', userId);
+    await db.run('DELETE FROM password_reset_otps WHERE LOWER(email) = LOWER(?)', email);
+    await db.run('DELETE FROM users WHERE id = ?', userId);
+}
+
+/**
+ * Keep the database used for application data in step with a Supabase profile.
+ * This matters in deployments that use Supabase's REST API for signup while the
+ * application database connection is temporarily using its local fallback.
+ */
+async function ensureUserInApplicationDatabase(user: any) {
+    const existing = await db.get('SELECT id FROM users WHERE id = ?', user.id);
+    if (existing) return;
+
+    await db.run(
+        `INSERT INTO users (id, name, email, role, password_hash, verification_token, timezone, device_hash, last_login_ip, teacher_access_code_required, is_verified, email_verification_otp, email_verification_expires_at, email_verification_attempts)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO NOTHING`,
+        user.id,
+        user.name || '',
+        user.email,
+        user.role || 'student',
+        user.password_hash || null,
+        user.verification_token || null,
+        user.timezone || 'UTC',
+        user.device_hash || null,
+        user.last_login_ip || 'unknown',
+        requiresTeacherAccessCode(user) ? 1 : 0,
+        user.is_verified ? 1 : 0,
+        user.email_verification_otp || null,
+        user.email_verification_expires_at || null,
+        user.email_verification_attempts || 0,
+    );
+}
+
 // POST /api/auth/signup
 router.post('/signup', authRateLimiter, async (req: Request, res: Response) => {
     const { name, email, role, password } = req.body;
@@ -192,6 +257,28 @@ router.post('/signup', authRateLimiter, async (req: Request, res: Response) => {
             }
         }
 
+        // Supabase profile inserts and the application's SQL connection can be
+        // configured independently. Ensure the account exists in both before
+        // creating teacher onboarding data or accepting an OTP.
+        if (isSupabaseConfigured()) {
+            await ensureUserInApplicationDatabase({
+                id,
+                name: cleanName,
+                email: cleanEmail,
+                role,
+                password_hash,
+                verification_token,
+                timezone,
+                device_hash,
+                last_login_ip: ip || 'unknown',
+                teacher_access_code_required: role === 'teacher',
+                is_verified: 0,
+                email_verification_otp,
+                email_verification_expires_at,
+                email_verification_attempts: 0,
+            });
+        }
+
         if (role === 'teacher') {
             await ensureTeacherOnboardingsTable();
             // The account is marked as activation-required before this write. If
@@ -204,11 +291,17 @@ router.post('/signup', authRateLimiter, async (req: Request, res: Response) => {
             );
         }
 
-        // Keep email delivery non-blocking so a mail provider can never leave signup
-        // spinning indefinitely. The verification page includes a resend-code action.
-        sendSignupVerificationOtp(cleanEmail, email_verification_otp).catch((err) => {
-            console.warn('[Auth Signup] Non-blocking verification-code email warning:', err?.message || err);
-        });
+        // Wait for the bounded delivery attempt so the first verification code
+        // is actually dispatched before the browser is sent to the OTP screen.
+        // The mailer has a six-second timeout, so this cannot leave signup
+        // indefinitely loading; a delivery error is shown on the verify page.
+        let otpDeliveryFailed = false;
+        try {
+            await sendSignupVerificationOtp(cleanEmail, email_verification_otp);
+        } catch (err: any) {
+            otpDeliveryFailed = true;
+            console.warn('[Auth Signup] Verification-code email warning:', err?.message || err);
+        }
 
         // Fire welcome email non-blocking – do not let a Resend failure abort signup
         sendWelcomeEmail(cleanEmail, cleanName).catch((err) => {
@@ -217,11 +310,11 @@ router.post('/signup', authRateLimiter, async (req: Request, res: Response) => {
 
         if (role === 'teacher') {
             // New teacher signup creates a pending record and issues no usable authentication token.
-            return res.status(201).json({ id, name: cleanName, email: cleanEmail, role, is_verified: 0, pending_activation: true });
+            return res.status(201).json({ id, name: cleanName, email: cleanEmail, role, is_verified: 0, pending_activation: true, otp_delivery_failed: otpDeliveryFailed });
         }
 
         const token = jwt.sign({ id, role }, getJwtSecret(), { expiresIn: '1d' });
-        res.status(201).json({ id, name: cleanName, email: cleanEmail, role, token, is_verified: 0 });
+        res.status(201).json({ id, name: cleanName, email: cleanEmail, role, token, is_verified: 0, otp_delivery_failed: otpDeliveryFailed });
     } catch (err: any) {
         console.error('[Auth Error]', err);
         if (err.message && err.message.includes('UNIQUE constraint failed')) {
@@ -411,6 +504,61 @@ router.post('/login', authRateLimiter, async (req: Request, res: Response) => {
     }
 });
 
+// DELETE /api/auth/account
+// Permanently removes only the authenticated user's account and owned data.
+router.delete('/account', authRateLimiter, requireAuth, async (req: AuthRequest, res: Response) => {
+    const confirmation = typeof req.body?.confirmation === 'string' ? req.body.confirmation.trim() : '';
+    if (confirmation !== 'DELETE') {
+        return res.status(400).json({ error: 'Type DELETE to confirm permanent account deletion.' });
+    }
+
+    const user = req.user;
+    if (!user || isDemoAccount(user)) {
+        return res.status(403).json({ error: 'Demo accounts cannot be deleted.' });
+    }
+
+    try {
+        // Deleting a Supabase Auth identity requires the service-role key. Check
+        // before changing application data so a misconfigured deployment fails
+        // safely without leaving a partially deleted account.
+        if (isSupabaseConfigured()) {
+            if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+                return res.status(503).json({ error: 'Account deletion is not configured. Please contact support.' });
+            }
+            const { error } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1 });
+            if (error) {
+                console.error('[Auth Delete Account] Supabase admin preflight failed:', error.message);
+                return res.status(503).json({ error: 'Account deletion is temporarily unavailable. Please try again later.' });
+            }
+        }
+
+        await withTransaction(async () => {
+            await deleteAccountData(user.id, user.email);
+        });
+
+        if (isSupabaseConfigured()) {
+            // The public users row may be held separately from the database
+            // connection in deployments that use local SQLite as a fallback.
+            const { error: profileError } = await supabase.from('users').delete().eq('id', user.id);
+            if (profileError) {
+                console.error('[Auth Delete Account] Supabase profile cleanup failed:', profileError.message);
+                return res.status(500).json({ error: 'Account data was removed, but authentication cleanup failed. Please contact support.' });
+            }
+
+            const { error: authError } = await supabase.auth.admin.deleteUser(user.id);
+            if (authError && authError.status !== 404) {
+                console.error('[Auth Delete Account] Supabase auth cleanup failed:', authError.message);
+                return res.status(500).json({ error: 'Account data was removed, but authentication cleanup failed. Please contact support.' });
+            }
+        }
+
+        return res.status(200).json({ success: true });
+    } catch (err: any) {
+        console.error('[Auth Delete Account] Error:', err?.message || err);
+        return res.status(500).json({ error: 'Unable to complete account deletion right now. Please try again or contact support.' });
+    }
+});
+
 // POST /api/auth/verify-email-otp
 // Verify the short-lived email code for signup. Teacher accounts receive the
 // separate ELORA challenge only after this email-confirmation step succeeds.
@@ -437,6 +585,7 @@ router.post('/verify-email-otp', authRateLimiter, async (req: Request, res: Resp
             }
 
             if (!user) return { status: 400, body: { error: 'Invalid or expired verification code. Request a new code and try again.' } };
+            await ensureUserInApplicationDatabase(user);
             const isAlreadyVerified = user.is_verified === true || user.is_verified === 1 || user.is_verified === '1';
             if (isAlreadyVerified) return { status: 400, body: { error: 'This email is already verified. Please sign in.' } };
             if (Number(user.email_verification_attempts || 0) >= 5) {
@@ -467,6 +616,14 @@ router.post('/verify-email-otp', authRateLimiter, async (req: Request, res: Resp
             if (needsTeacherCode) {
                 await ensureTeacherOnboardingsTable();
                 onboarding = await db.get('SELECT status FROM teacher_onboardings WHERE user_id = ?', user.id);
+                if (!onboarding) {
+                    await db.run(
+                        `INSERT INTO teacher_onboardings (id, user_id, status) VALUES (?, ?, 'pending')`,
+                        crypto.randomUUID(),
+                        user.id
+                    );
+                    onboarding = await db.get('SELECT status FROM teacher_onboardings WHERE user_id = ?', user.id);
+                }
                 if (!onboarding) return { status: 503, body: { error: 'Teacher activation state is unavailable. Please try again later.' } };
             }
 
@@ -776,6 +933,7 @@ router.post('/resend-verification', authRateLimiter, async (req: Request, res: R
             try { user = await db.get('SELECT id, is_verified FROM users WHERE LOWER(email) = LOWER(?)', cleanEmail); } catch (_) {}
         }
         if (!user) return res.json({ success: true });
+        await ensureUserInApplicationDatabase(user);
         if (user.is_verified === true || user.is_verified === 1 || user.is_verified === '1') {
             return res.status(400).json({ error: 'Email is already verified' });
         }

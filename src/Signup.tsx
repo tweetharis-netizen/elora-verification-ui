@@ -70,7 +70,13 @@ export default function Signup() {
         }
 
         navigate('/verify', {
-            state: { email: email.trim().toLowerCase(), role: selectedRole },
+            state: {
+                email: email.trim().toLowerCase(),
+                role: selectedRole,
+                message: payload?.otp_delivery_failed
+                    ? 'We could not send the first verification code. Please use “Resend code” below to request a fresh one.'
+                    : undefined,
+            },
         });
     } catch (err: any) {
         console.error('Signup failed', err);

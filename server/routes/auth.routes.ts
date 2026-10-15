@@ -134,7 +134,7 @@ async function deleteAccountData(userId: string, email: string) {
         classes = await db.all('SELECT id FROM classes WHERE teacher_id = ?', userId);
     } catch (err: any) {
         const message = String(err?.message || '');
-        if (!/no such table|relation .* does not exist|undefined table/i.test(message)) {
+        if (!/no such table|no such column|column .* does not exist|relation .* does not exist|undefined table/i.test(message)) {
             err.deletionPhase = 'classes';
             throw err;
         }

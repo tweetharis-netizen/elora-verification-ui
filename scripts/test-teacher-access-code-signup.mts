@@ -549,6 +549,8 @@ try {
     assert.ok(appCode.includes('TeacherAccessCodePage'), 'TeacherAccessCodePage referenced in App.tsx');
     const loginCode = fs.readFileSync(path.resolve(process.cwd(), 'src/Login.tsx'), 'utf8');
     assert.ok(!loginCode.includes('signInWithPassword'), 'Password login cannot bypass backend account validation through Supabase Auth');
+    const verifyPageCode = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/VerifyPage.tsx'), 'utf8');
+    assert.ok(!verifyPageCode.includes('AbortSignal.timeout(15000)'), 'Signup OTP verification is not cancelled while the server finishes a valid code');
     pass('TeacherAccessCodePage component and routes properly structured');
 
     console.log('\n════════════════════════════════════════════════════════════════');

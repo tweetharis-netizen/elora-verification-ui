@@ -736,21 +736,23 @@ router.post('/verify-email-otp', authRateLimiter, async (req: Request, res: Resp
         });
 
         // Keep Supabase's profile mirror aligned after the authoritative OTP
-        // consumption. A mirror outage must not turn a successful first OTP
-        // entry into a misleading failure that is only visible on retry.
+        // consumption. It must never delay the success response: otherwise a
+        // browser timeout can make a correctly consumed code look rejected.
         if (result.status === 200 && verifiedUser && isSupabaseConfigured()) {
-            try {
-                const { error } = await supabase.from('users').update({
-                    is_verified: 1,
-                    verification_token: null,
-                    email_verification_otp: null,
-                    email_verification_expires_at: null,
-                    email_verification_attempts: 0,
-                }).eq('id', verifiedUser.id);
-                if (error) console.warn('[Auth Verify Email OTP] Supabase profile sync warning:', error.message);
-            } catch (syncErr: any) {
-                console.warn('[Auth Verify Email OTP] Supabase profile sync warning:', syncErr?.message || syncErr);
-            }
+            void (async () => {
+                try {
+                    const { error } = await supabase.from('users').update({
+                        is_verified: 1,
+                        verification_token: null,
+                        email_verification_otp: null,
+                        email_verification_expires_at: null,
+                        email_verification_attempts: 0,
+                    }).eq('id', verifiedUser.id);
+                    if (error) console.warn('[Auth Verify Email OTP] Supabase profile sync warning:', error.message);
+                } catch (syncErr: any) {
+                    console.warn('[Auth Verify Email OTP] Supabase profile sync warning:', syncErr?.message || syncErr);
+                }
+            })();
         }
         return res.status(result.status).json(result.body);
     } catch (err: any) {

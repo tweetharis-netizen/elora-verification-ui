@@ -79,7 +79,6 @@ export default function VerifyPage() {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email, otp: digits.join('') }),
-                signal: AbortSignal.timeout(15000),
             });
             const payload = await response.json().catch(() => ({}));
             if (!response.ok) throw new Error(payload.error || 'Unable to verify this code.');

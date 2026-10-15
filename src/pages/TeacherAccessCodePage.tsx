@@ -7,9 +7,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { API_BASE } from '../services/dataService';
+import { useAuth } from '../auth/AuthContext';
 
 export default function TeacherAccessCodePage() {
     const navigate = useNavigate();
+    const { establishSession } = useAuth();
     const [searchParams] = useSearchParams();
     const challenge = searchParams.get('challenge')?.trim() || '';
 
@@ -59,15 +61,15 @@ export default function TeacherAccessCodePage() {
         };
     }, [challenge]);
 
-    // Auto-redirect back to sign in after 2500ms when wrong code is entered
+    // A wrong code cancels the provisional teacher signup. Send the visitor
+    // back to signup rather than a sign-in screen for an account that no longer exists.
     useEffect(() => {
         if (!wrongCode) return;
-        const timeout = window.setTimeout(() => navigate('/login', {
+        const timeout = window.setTimeout(() => navigate('/signup', {
             replace: true,
             state: {
                 role: 'teacher',
-                email: userEmail,
-                error: 'Wrong access code. You are not allowed access.',
+                error: 'The teacher access code was incorrect, so no account was created.',
             },
         }), 2500);
         return () => window.clearTimeout(timeout);
@@ -164,25 +166,32 @@ export default function TeacherAccessCodePage() {
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-                throw new Error(data.error || 'Wrong access code. You are not allowed access.');
+                const accessError = new Error(data.error || 'Unable to verify the teacher access code.');
+                (accessError as Error & { code?: string }).code = data.code;
+                throw accessError;
             }
 
+            if (!data.token || !data.id || data.role !== 'teacher') {
+                throw new Error('Teacher account was activated, but we could not start your session. Please sign in.');
+            }
+            establishSession({
+                id: data.id,
+                name: data.name,
+                email: data.email || userEmail,
+                role: 'teacher',
+                token: data.token,
+            });
             setSuccess(true);
-            setSuccessMsg('Access code verified! You get to go through.');
-            setTimeout(() => {
-                navigate('/login?verified=true', {
-                    replace: true,
-                    state: {
-                        role: 'teacher',
-                        email: userEmail,
-                        message: 'Teacher workspace verified! Sign in to get started.',
-                    },
-                });
-            }, 1400);
+            setSuccessMsg('Access code verified! Taking you to your workspace.');
+            setTimeout(() => navigate('/teacher/dashboard', { replace: true }), 500);
         } catch (err: any) {
             const message = err.message || 'Verification failed. Please try again.';
-            setWrongCode(true);
-            setError('Wrong access code. Returning you to sign in.');
+            if ((err as any)?.code === 'TEACHER_SIGNUP_REJECTED') {
+                setWrongCode(true);
+                setError('Wrong access code. Your teacher account was not created.');
+            } else {
+                setError(message);
+            }
             setDigits(['', '', '', '', '']);
             if (!/wrong access code/i.test(message)) {
                 console.warn('[TeacherAccessCode] Unexpected error:', message);
@@ -209,9 +218,9 @@ export default function TeacherAccessCodePage() {
                     </h2>
                     <p className="text-sm text-gray-500">
                         {success
-                            ? 'Your teacher access code is verified. You can now sign in.'
+                            ? 'Your teacher access code is verified. Opening your workspace now.'
                             : wrongCode
-                            ? 'Wrong access code. You are not allowed access. Bringing you back to sign in…'
+                            ? 'Wrong access code. No teacher account was created. Returning you to sign up…'
                             : "It looks like you're missing one thing: an access code. Enter it below to unlock your teacher workspace."}
                     </p>
                 </div>
@@ -231,20 +240,20 @@ export default function TeacherAccessCodePage() {
                     <div className="space-y-4">
                         <button
                             type="button"
-                            onClick={() => navigate('/login?verified=true', { replace: true, state: { role: 'teacher', email: userEmail, message: 'Teacher workspace verified! Sign in to get started.' } })}
+                            onClick={() => navigate('/teacher/dashboard', { replace: true })}
                             className="mt-2 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300"
                         >
-                            Continue to Sign In
+                            Continue to Workspace
                         </button>
                     </div>
                 ) : wrongCode ? (
                     <div className="space-y-4">
                         <button
                             type="button"
-                            onClick={() => navigate('/login', { replace: true, state: { role: 'teacher', email: userEmail, error: 'Wrong access code. You are not allowed access.' } })}
+                            onClick={() => navigate('/signup', { replace: true, state: { role: 'teacher', error: 'The teacher access code was incorrect, so no account was created.' } })}
                             className="mt-2 flex w-full items-center justify-center rounded-xl bg-elora-400 px-4 py-3 text-white font-medium shadow-sm transition-colors hover:bg-elora-300"
                         >
-                            Return to Sign In
+                            Return to Sign Up
                         </button>
                     </div>
                 ) : (
@@ -294,8 +303,8 @@ export default function TeacherAccessCodePage() {
 
                         <p className="mt-4 text-center text-sm text-gray-500">
                             Need help?{' '}
-                            <Link to="/login" className="font-medium text-elora-200 hover:text-elora-300 transition-colors">
-                                Return to sign in
+                            <Link to="/signup" className="font-medium text-elora-200 hover:text-elora-300 transition-colors">
+                                Return to sign up
                             </Link>
                         </p>
                     </form>

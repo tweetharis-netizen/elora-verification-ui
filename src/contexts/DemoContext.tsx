@@ -161,6 +161,7 @@ export const DemoAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     isGuest: true,
     role: role,
     login: () => Promise.resolve(currentUser),
+    establishSession: () => currentUser,
     setRole: () => Promise.resolve(),
     updateProfile: () => {},
     logout: () => Promise.resolve(),

@@ -136,6 +136,8 @@ export interface AuthState {
      * Pass persist=false for temporary/demo logins that shouldn't affect localStorage.
      */
     login: (role: UserRole, data?: Partial<CurrentUser> & { email?: string; password?: string }, persist?: boolean) => Promise<CurrentUser>;
+    /** Installs a server-issued session after a completed signup verification. */
+    establishSession: (session: { id: string; name?: string; email?: string; role: UserRole; token: string }) => CurrentUser;
     /** Sets and persists the user's role (e.g. from onboarding view) to Supabase profiles and local state. */
     setRole: (role: UserRole) => Promise<void>;
     /** Updates the current user profile (e.g. preferredName, assistantName). */
@@ -577,6 +579,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return user;
     };
 
+    const establishSession = (session: { id: string; name?: string; email?: string; role: UserRole; token: string }): CurrentUser => {
+        if (!session?.id || !session?.token || !['teacher', 'student', 'parent'].includes(session.role)) {
+            throw new Error('The verified account session was incomplete. Please sign in instead.');
+        }
+
+        const user: CurrentUser = {
+            id: session.id,
+            name: session.name || 'User',
+            preferredName: session.name || 'User',
+            email: session.email,
+            role: session.role,
+            roles: [session.role],
+            assistantName: 'Elora',
+        };
+
+        // Keep the synchronous API-client state in step with React state before
+        // installing the token; setAccessToken verifies that they belong together.
+        setCurrentUser(user);
+        dsSetCurrentUser(user);
+        setAccessToken(session.token);
+        localStorage.setItem(LS_KEY, JSON.stringify(user));
+        localStorage.setItem('role', session.role);
+        setIsGuest(false);
+        return user;
+    };
+
     const updateProfile = (data: Partial<CurrentUser>) => {
         let updatedUser: CurrentUser | null = null;
         setCurrentUser((prev) => {
@@ -719,6 +747,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isGuest: isGuest,
         role: currentUser?.role ?? null,
         login,
+        establishSession,
         setRole,
         updateProfile,
         switchRole,
@@ -760,6 +789,7 @@ export function useAuth(): AuthState {
             isGuest: true,
             role: role,
             login: () => Promise.resolve(demoUser),
+            establishSession: () => demoUser,
             setRole: () => Promise.resolve(),
             updateProfile: () => {},
             switchRole: () => {},

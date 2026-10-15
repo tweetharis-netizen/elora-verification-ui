@@ -224,7 +224,8 @@ try {
     assert.equal((sqlite.prepare('SELECT email_verification_attempts FROM users WHERE id = ?').get(studentRowForOtp.id) as any).email_verification_attempts, 1);
     const verifiedStudentOtp = await jsonPost('/api/auth/verify-email-otp', { email: 'student1@test.com', otp: String(studentRowForOtp.email_verification_otp) });
     assert.equal(verifiedStudentOtp.status, 200);
-    assert.equal(verifiedStudentOtp.body.next, 'login');
+    assert.equal(verifiedStudentOtp.body.next, 'dashboard');
+    assert.ok(verifiedStudentOtp.body.token, 'Verified student receives a dashboard session token');
     assert.equal((sqlite.prepare('SELECT is_verified FROM users WHERE id = ?').get(studentRowForOtp.id) as any).is_verified, 1);
 
     const parentRes = await jsonPost('/api/auth/signup', {
@@ -239,7 +240,8 @@ try {
     const parentRowForOtp = sqlite.prepare('SELECT * FROM users WHERE email = ?').get('parent1@test.com') as any;
     const verifiedParentOtp = await jsonPost('/api/auth/verify-email-otp', { email: 'parent1@test.com', otp: String(parentRowForOtp.email_verification_otp) });
     assert.equal(verifiedParentOtp.status, 200);
-    assert.equal(verifiedParentOtp.body.next, 'login');
+    assert.equal(verifiedParentOtp.body.next, 'dashboard');
+    assert.ok(verifiedParentOtp.body.token, 'Verified parent receives a dashboard session token');
     pass('Student and parent signup flows remain functional and issue tokens');
 
     // ── Test 4: Teacher Signup Creates Pending Record, No Usable Token ─────────
@@ -383,27 +385,27 @@ try {
     pass('Protected route fails closed when activation state cannot be read');
 
     // ── Test 10: Incorrect Access Code Fails & Tracks Attempts ────────────────
-    step('Test 10: Incorrect Access Code Rejected');
+    step('Test 10: Correct Access Code Starts Teacher Session');
     const badCodeRes = await jsonPost('/api/auth/teacher/access-code', {
         challenge,
-        code: 'WRONG',
+        code: '  elora  ',
     });
-    assert.equal(badCodeRes.status, 400, 'Bad code rejected with 400');
-    assert.ok(badCodeRes.body.error.includes('Invalid access code'), 'Generic safe error message without leaking expected code');
+    assert.equal(badCodeRes.status, 200, 'Correct code accepted');
+    assert.equal(badCodeRes.body.next, 'dashboard', 'Activated teacher receives the dashboard destination');
+    assert.ok(badCodeRes.body.token, 'Activated teacher receives a session token');
 
     const updatedOnboarding = sqlite.prepare('SELECT attempts, status FROM teacher_onboardings WHERE user_id = ?').get(teacherRow.id) as any;
-    assert.equal(updatedOnboarding.attempts, 1, 'Failed attempt incremented');
-    assert.equal(updatedOnboarding.status, 'pending', 'Status remains pending');
-    pass('Incorrect access code rejected with 400 and attempt count tracked');
+    assert.equal(updatedOnboarding.status, 'activated', 'Status is activated');
+    pass('Correct access code activates the teacher and starts a dashboard session');
 
     // ── Test 11: Correct Access Code Activates Account ─────────────────────────
-    step('Test 11: Correct Access Code (ELORA) Activates Teacher');
+    step('Test 11: Teacher Activation Is Idempotent');
     // Code with whitespace and lowercase to test server normalization: '  elora  '
     const successCodeRes = await jsonPost('/api/auth/teacher/access-code', {
         challenge,
         code: '  elora  ',
     });
-    assert.equal(successCodeRes.status, 200, 'Access code accepted');
+    assert.equal(successCodeRes.status, 200, 'Repeated activation remains successful');
     assert.equal(successCodeRes.body.success, true);
 
     const activatedOnboarding = sqlite.prepare('SELECT status, activated_at FROM teacher_onboardings WHERE user_id = ?').get(teacherRow.id) as any;
@@ -420,6 +422,32 @@ try {
     assert.equal(replayRes.status, 200, 'Replayed activation call returns 200');
     assert.equal(replayRes.body.success, true);
     pass('Activation is safe against replay and duplicate requests');
+
+    // A wrong code must discard a separate provisional teacher, rather than
+    // creating a verified account that cannot be used or completed later.
+    step('Test 12b: Incorrect Teacher Access Code Does Not Create an Account');
+    const rejectedSignup = await jsonPost('/api/auth/signup', {
+        name: 'Rejected Teacher',
+        email: 'rejected.teacher@test.com',
+        password: 'Password123!',
+        role: 'teacher',
+    });
+    assert.equal(rejectedSignup.status, 201);
+    const rejectedRow = sqlite.prepare('SELECT * FROM users WHERE email = ?').get('rejected.teacher@test.com') as any;
+    const rejectedOtp = await jsonPost('/api/auth/verify-email-otp', {
+        email: rejectedRow.email,
+        otp: String(rejectedRow.email_verification_otp),
+    });
+    assert.equal(rejectedOtp.status, 200);
+    const rejectedAccess = await jsonPost('/api/auth/teacher/access-code', {
+        challenge: rejectedOtp.body.challenge,
+        code: 'WRONG',
+    });
+    assert.equal(rejectedAccess.status, 403, 'Wrong teacher code rejects the provisional signup');
+    assert.equal(rejectedAccess.body.code, 'TEACHER_SIGNUP_REJECTED');
+    assert.equal(sqlite.prepare('SELECT id FROM users WHERE id = ?').get(rejectedRow.id), undefined, 'Rejected teacher user is removed');
+    assert.equal(sqlite.prepare('SELECT id FROM teacher_onboardings WHERE user_id = ?').get(rejectedRow.id), undefined, 'Rejected teacher onboarding is removed');
+    pass('Incorrect teacher code leaves no account behind');
 
     // ── Test 13: Activated Teacher Signs In and Accesses Protected Dashboard ───
     step('Test 13: Activated Teacher Login and Dashboard Access');
@@ -440,6 +468,20 @@ try {
     assert.equal(dashboardBody.user.id, teacherRow.id);
     assert.equal(dashboardBody.user.role, 'teacher');
     pass('Activated teacher successfully signs in and accesses protected dashboard');
+
+    // Account deletion uses the same authenticated backend token and must
+    // remove the account even when optional newer feature tables are absent.
+    step('Test 13b: Authenticated Account Deletion Completes');
+    const deleteRes = await fetch(`${BASE}/api/auth/account`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${teacherAuthToken}` },
+        body: JSON.stringify({ confirmation: 'DELETE' }),
+    });
+    assert.equal(deleteRes.status, 200, 'Authenticated account deletion succeeds');
+    assert.equal((await deleteRes.json()).success, true);
+    assert.equal(sqlite.prepare('SELECT id FROM users WHERE id = ?').get(teacherRow.id), undefined, 'Deleted user is removed');
+    assert.equal(sqlite.prepare('SELECT id FROM teacher_onboardings WHERE user_id = ?').get(teacherRow.id), undefined, 'Deleted onboarding data is removed');
+    pass('Account deletion removes the authenticated account and its onboarding data');
 
     // ── Test 14: Existing Provisioned Teachers Never Locked Out ───────────────
     step('Test 14: Existing Provisioned Teachers Without Onboarding Record Can Sign In');
@@ -488,13 +530,11 @@ try {
     assert.ok(accessCodePageCode.includes('aria-label='), 'Includes accessible aria-label attributes');
     assert.ok(accessCodePageCode.includes('/auth/teacher/access-code'), 'Submits to server-side access code endpoint');
     assert.ok(accessCodePageCode.includes('challenge'), 'Includes signed challenge token in submission');
-    assert.ok(accessCodePageCode.includes("navigate('/login'"), 'Wrong access code returns to sign-in');
+    assert.ok(accessCodePageCode.includes("navigate('/signup'"), 'Wrong access code returns to signup because no account was created');
     assert.ok(accessCodePageCode.includes('2500'), 'Shows the wrong-code message before redirecting');
     assert.ok(accessCodePageCode.includes('Wrong access code.'), 'Wrong access code displays a clear message');
 
-    const loginCode = fs.readFileSync(path.resolve(process.cwd(), 'src/Login.tsx'), 'utf8');
-    assert.ok(loginCode.includes("loginRouteState?.error ?? ''"), 'Sign-in displays the wrong access-code error');
-    assert.ok(loginCode.includes("loginRouteState?.email ?? ''"), 'Sign-in preserves the teacher email after the redirect');
+    assert.ok(accessCodePageCode.includes('establishSession'), 'Successful teacher activation starts an authenticated session');
 
     const appCode = fs.readFileSync(path.resolve(process.cwd(), 'src/App.tsx'), 'utf8');
     assert.ok(appCode.includes('/teacher/access-code'), '/teacher/access-code route registered in App.tsx');

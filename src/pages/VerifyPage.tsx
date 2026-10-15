@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { ShieldCheck, RefreshCw, ArrowRight, AlertCircle, CheckCircle2 } from 'lucide-react';
-import { UserRole } from '../auth/AuthContext';
+import { UserRole, useAuth } from '../auth/AuthContext';
 import { API_BASE } from '../services/dataService';
 
 export default function VerifyPage() {
     const location = useLocation();
     const navigate = useNavigate();
+    const { establishSession } = useAuth();
     const state = location.state as { email?: string; role?: UserRole; message?: string } | null;
     const passedEmail = state?.email?.trim() ?? '';
     const [emailInput, setEmailInput] = useState(passedEmail);
@@ -88,10 +89,18 @@ export default function VerifyPage() {
                 });
                 return;
             }
-            navigate('/login?verified=true', {
-                replace: true,
-                state: { email, role: payload.role || state?.role, message: 'Email verified successfully. You can now sign in.' },
+            const verifiedRole = payload.role as UserRole;
+            if (!payload.token || !payload.id || !['student', 'parent'].includes(verifiedRole)) {
+                throw new Error('Email was verified, but we could not start your session. Please sign in.');
+            }
+            establishSession({
+                id: payload.id,
+                name: payload.name,
+                email: payload.email || email,
+                role: verifiedRole,
+                token: payload.token,
             });
+            navigate(`/${verifiedRole}/dashboard`, { replace: true });
         } catch (err: any) {
             setError(err?.name === 'TimeoutError' || err?.name === 'AbortError'
                 ? 'The verification request timed out. Please try again.'

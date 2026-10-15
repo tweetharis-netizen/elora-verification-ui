@@ -79,29 +79,82 @@ const isDemoAccount = (user: any): boolean => (
  * explicit here rather than leaving orphaned records behind.
  */
 async function deleteAccountData(userId: string, email: string) {
+    const deleteRelated = async (query: string, ...params: any[]) => {
+        try {
+            await db.run(query, ...params);
+        } catch (err: any) {
+            // Account deletion must also work for older deployments which have
+            // not yet received every optional feature table. Only suppress a
+            // genuinely absent table/column; all data or FK failures still
+            // abort the transaction and leave the account intact.
+            const message = String(err?.message || '');
+            if (/no such table|no such column|relation .* does not exist|undefined table/i.test(message)) {
+                console.warn('[Auth Delete Account] Skipping absent legacy table:', message);
+                return;
+            }
+            throw err;
+        }
+    };
+
+    // Work from dependent records towards their owners. Older deployments did
+    // not consistently have every foreign-key cascade that newer migrations
+    // add, so this order also makes deletion reliable for those databases.
+    await deleteRelated('DELETE FROM submission_answers WHERE submission_id IN (SELECT id FROM submissions WHERE student_id = ? OR assignment_id IN (SELECT id FROM assignments WHERE teacher_id = ? OR class_id IN (SELECT id FROM classes WHERE teacher_id = ?)))', userId, userId, userId);
+    await deleteRelated('DELETE FROM submissions WHERE student_id = ? OR assignment_id IN (SELECT id FROM assignments WHERE teacher_id = ? OR class_id IN (SELECT id FROM classes WHERE teacher_id = ?))', userId, userId, userId);
+    await deleteRelated('DELETE FROM assignment_attachments WHERE assignment_id IN (SELECT id FROM assignments WHERE teacher_id = ? OR class_id IN (SELECT id FROM classes WHERE teacher_id = ?))', userId, userId);
+    await deleteRelated('DELETE FROM assignment_objectives WHERE assignment_id IN (SELECT id FROM assignments WHERE teacher_id = ? OR class_id IN (SELECT id FROM classes WHERE teacher_id = ?))', userId, userId);
+    await deleteRelated('DELETE FROM assignment_task_objectives WHERE assignment_id IN (SELECT id FROM assignments WHERE teacher_id = ? OR class_id IN (SELECT id FROM classes WHERE teacher_id = ?))', userId, userId);
+    await deleteRelated('DELETE FROM assignment_tasks WHERE assignment_id IN (SELECT id FROM assignments WHERE teacher_id = ? OR class_id IN (SELECT id FROM classes WHERE teacher_id = ?))', userId, userId);
+    await deleteRelated('DELETE FROM classroom_posts WHERE class_id IN (SELECT id FROM classes WHERE teacher_id = ?)', userId);
+    await deleteRelated('DELETE FROM materials WHERE class_id IN (SELECT id FROM classes WHERE teacher_id = ?)', userId);
+    await deleteRelated('DELETE FROM teacher_conversation_messages WHERE conversation_id IN (SELECT id FROM teacher_conversations WHERE teacher_id = ?)', userId);
+    await deleteRelated('DELETE FROM student_conversation_messages WHERE conversation_id IN (SELECT id FROM student_conversations WHERE student_id = ?)', userId);
+    await deleteRelated('DELETE FROM parent_conversation_messages WHERE conversation_id IN (SELECT id FROM parent_conversations WHERE parent_id = ?)', userId);
+    await deleteRelated('DELETE FROM teacher_conversations WHERE teacher_id = ? OR student_id = ?', userId, userId);
+    await deleteRelated('DELETE FROM student_conversations WHERE student_id = ?', userId);
+    await deleteRelated('DELETE FROM parent_conversations WHERE parent_id = ? OR child_id = ?', userId, userId);
     const classes = await db.all('SELECT id FROM classes WHERE teacher_id = ?', userId);
     for (const classroom of classes || []) {
         const classId = classroom.id;
-        await db.run('DELETE FROM enrollments WHERE class_id = ?', classId);
-        await db.run('DELETE FROM game_sessions WHERE class_id = ?', classId);
-        await db.run('DELETE FROM document_embeddings WHERE class_id = ?', classId);
-        await db.run('DELETE FROM class_knowledge WHERE class_id = ?', classId);
-        await db.run('DELETE FROM assignments WHERE class_id = ?', classId);
+        await deleteRelated('DELETE FROM enrollments WHERE class_id = ?', classId);
+        await deleteRelated('DELETE FROM game_sessions WHERE class_id = ?', classId);
+        await deleteRelated('DELETE FROM document_embeddings WHERE class_id = ?', classId);
+        await deleteRelated('DELETE FROM class_knowledge WHERE class_id = ?', classId);
+        await deleteRelated('DELETE FROM assignments WHERE class_id = ?', classId);
     }
 
-    await db.run('DELETE FROM assignments WHERE teacher_id = ?', userId);
+    await deleteRelated('DELETE FROM assignments WHERE teacher_id = ?', userId);
     await db.run('DELETE FROM classes WHERE teacher_id = ?', userId);
-    await db.run('DELETE FROM enrollments WHERE student_id = ?', userId);
-    await db.run('DELETE FROM assignment_attempts WHERE student_id = ?', userId);
-    await db.run('DELETE FROM game_sessions WHERE student_id = ?', userId);
-    await db.run('DELETE FROM parent_children WHERE parent_id = ? OR child_id = ?', userId, userId);
-    await db.run('DELETE FROM parent_links WHERE parent_id = ? OR student_id = ?', userId, userId);
-    await db.run('DELETE FROM messages WHERE user_id = ?', userId);
-    await db.run('DELETE FROM calendar_events WHERE user_id = ?', userId);
-    await db.run('DELETE FROM user_notes WHERE user_id = ?', userId);
-    await db.run('DELETE FROM ai_training_feedback WHERE teacher_id = ?', userId);
-    await db.run('DELETE FROM password_reset_otps WHERE LOWER(email) = LOWER(?)', email);
+    await deleteRelated('DELETE FROM enrollments WHERE student_id = ?', userId);
+    await deleteRelated('DELETE FROM assignment_attempts WHERE student_id = ?', userId);
+    await deleteRelated('DELETE FROM game_sessions WHERE student_id = ?', userId);
+    await deleteRelated('DELETE FROM parent_children WHERE parent_id = ? OR child_id = ?', userId, userId);
+    await deleteRelated('DELETE FROM parent_links WHERE parent_id = ? OR student_id = ?', userId, userId);
+    await deleteRelated('DELETE FROM assessment_submissions WHERE student_id = ?', userId);
+    await deleteRelated('DELETE FROM practice_attempts WHERE student_id = ?', userId);
+    await deleteRelated('DELETE FROM flashcards WHERE user_id = ?', userId);
+    await deleteRelated('DELETE FROM learner_evidence_records WHERE student_id = ?', userId);
+    await deleteRelated('DELETE FROM learner_evidence WHERE student_id = ?', userId);
+    await deleteRelated('DELETE FROM daily_synthesis WHERE student_id = ?', userId);
+    await deleteRelated('DELETE FROM messages WHERE user_id = ?', userId);
+    await deleteRelated('DELETE FROM calendar_events WHERE user_id = ?', userId);
+    await deleteRelated('DELETE FROM user_notes WHERE user_id = ?', userId);
+    await deleteRelated('DELETE FROM ai_training_feedback WHERE teacher_id = ?', userId);
+    await deleteRelated('DELETE FROM teacher_onboardings WHERE user_id = ?', userId);
+    await deleteRelated('DELETE FROM password_reset_otps WHERE LOWER(email) = LOWER(?)', email);
     await db.run('DELETE FROM users WHERE id = ?', userId);
+}
+
+/**
+ * A teacher is provisional until their one-time access code is correct. A bad
+ * code therefore discards the pending record instead of leaving behind a
+ * verified-but-unusable account that can never be completed from the UI.
+ */
+async function discardPendingTeacherAccount(userId: string) {
+    await withTransaction(async () => {
+        await db.run("DELETE FROM teacher_onboardings WHERE user_id = ? AND status = 'pending'", userId);
+        await db.run("DELETE FROM users WHERE id = ? AND role = 'teacher' AND is_verified = 1", userId);
+    });
 }
 
 /**
@@ -518,20 +571,6 @@ router.delete('/account', authRateLimiter, requireAuth, async (req: AuthRequest,
     }
 
     try {
-        // Deleting a Supabase Auth identity requires the service-role key. Check
-        // before changing application data so a misconfigured deployment fails
-        // safely without leaving a partially deleted account.
-        if (isSupabaseConfigured()) {
-            if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
-                return res.status(503).json({ error: 'Account deletion is not configured. Please contact support.' });
-            }
-            const { error } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1 });
-            if (error) {
-                console.error('[Auth Delete Account] Supabase admin preflight failed:', error.message);
-                return res.status(503).json({ error: 'Account deletion is temporarily unavailable. Please try again later.' });
-            }
-        }
-
         await withTransaction(async () => {
             await deleteAccountData(user.id, user.email);
         });
@@ -541,14 +580,20 @@ router.delete('/account', authRateLimiter, requireAuth, async (req: AuthRequest,
             // connection in deployments that use local SQLite as a fallback.
             const { error: profileError } = await supabase.from('users').delete().eq('id', user.id);
             if (profileError) {
-                console.error('[Auth Delete Account] Supabase profile cleanup failed:', profileError.message);
-                return res.status(500).json({ error: 'Account data was removed, but authentication cleanup failed. Please contact support.' });
+                // The application database deletion above is authoritative. Do
+                // not report a false failure after a successful deletion merely
+                // because a best-effort profile mirror is temporarily down.
+                console.warn('[Auth Delete Account] Supabase profile cleanup warning:', profileError.message);
             }
 
-            const { error: authError } = await supabase.auth.admin.deleteUser(user.id);
-            if (authError && authError.status !== 404) {
-                console.error('[Auth Delete Account] Supabase auth cleanup failed:', authError.message);
-                return res.status(500).json({ error: 'Account data was removed, but authentication cleanup failed. Please contact support.' });
+            // Email/password accounts use the application database and do not
+            // require a Supabase Auth identity. Only attempt that optional
+            // cleanup when this deployment has the authority to perform it.
+            if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+                const { error: authError } = await supabase.auth.admin.deleteUser(user.id);
+                if (authError && authError.status !== 404) {
+                    console.warn('[Auth Delete Account] Supabase auth cleanup warning:', authError.message);
+                }
             }
         }
 
@@ -572,16 +617,21 @@ router.post('/verify-email-otp', authRateLimiter, async (req: Request, res: Resp
     try {
         await ensureTeacherOnboardingsTable();
 
+        let verifiedUser: any = null;
         const result = await withTransaction(async () => {
-            let user: any = null;
-            if (isSupabaseConfigured()) {
+            // The application database is the authorization source and must
+            // consume the OTP first. Previously the mirror was updated first;
+            // a later local write failure made the browser see an error even
+            // though its code had already been consumed.
+            let user: any = await db.get('SELECT * FROM users WHERE LOWER(email) = LOWER(?)', cleanEmail);
+            if (!user && isSupabaseConfigured()) {
                 try {
                     const { data } = await supabase.from('users').select('*').ilike('email', cleanEmail).maybeSingle();
-                    if (data) user = data;
+                    if (data) {
+                        await ensureUserInApplicationDatabase(data);
+                        user = await db.get('SELECT * FROM users WHERE id = ?', data.id);
+                    }
                 } catch (_) {}
-            }
-            if (!user) {
-                user = await db.get('SELECT * FROM users WHERE LOWER(email) = LOWER(?)', cleanEmail);
             }
 
             if (!user) return { status: 400, body: { error: 'Invalid or expired verification code. Request a new code and try again.' } };
@@ -597,11 +647,6 @@ router.post('/verify-email-otp', authRateLimiter, async (req: Request, res: Resp
                 return { status: 400, body: { error: 'Your verification code has expired. Request a new code.' } };
             }
             if (String(user.email_verification_otp).trim() !== cleanOtp) {
-                if (isSupabaseConfigured()) {
-                    try {
-                        await supabase.from('users').update({ email_verification_attempts: (user.email_verification_attempts || 0) + 1 }).eq('id', user.id);
-                    } catch (_) {}
-                }
                 try {
                     await db.run(
                         'UPDATE users SET email_verification_attempts = COALESCE(email_verification_attempts, 0) + 1 WHERE id = ? AND COALESCE(email_verification_attempts, 0) < 5',
@@ -628,26 +673,15 @@ router.post('/verify-email-otp', authRateLimiter, async (req: Request, res: Resp
             }
 
             // Conditional update makes the email OTP one-time, including concurrent requests.
-            if (isSupabaseConfigured()) {
-                try {
-                    await supabase.from('users').update({
-                        is_verified: 1,
-                        verification_token: null,
-                        email_verification_otp: null,
-                        email_verification_expires_at: null,
-                        email_verification_attempts: 0,
-                    }).eq('id', user.id);
-                } catch (_) {}
-            }
             const consumed = await db.run(
                 'UPDATE users SET is_verified = 1, verification_token = NULL, email_verification_otp = NULL, email_verification_expires_at = NULL, email_verification_attempts = 0 WHERE id = ? AND (email_verification_otp = ? OR CAST(email_verification_otp AS TEXT) = ?) AND COALESCE(email_verification_attempts, 0) < 5',
                 user.id, cleanOtp, cleanOtp
             );
             if (!consumed || consumed.changes !== 1) {
-                if (!isSupabaseConfigured()) {
-                    return { status: 409, body: { error: 'This verification code has already been used. Request a fresh code if needed.' } };
-                }
+                return { status: 409, body: { error: 'This verification code has already been used. Request a fresh code if needed.' } };
             }
+
+            verifiedUser = user;
 
             if (needsTeacherCode && onboarding.status !== 'activated') {
                 const challenge = jwt.sign(
@@ -666,8 +700,38 @@ router.post('/verify-email-otp', authRateLimiter, async (req: Request, res: Resp
                 return { status: 200, body: { success: true, role: 'teacher', next: 'teacher_access_code', challenge, email: user.email } };
             }
 
-            return { status: 200, body: { success: true, role: user.role, next: 'login', email: user.email } };
+            const token = jwt.sign({ id: user.id, role: user.role, email: user.email }, getJwtSecret(), { expiresIn: '1d' });
+            return {
+                status: 200,
+                body: {
+                    success: true,
+                    id: user.id,
+                    name: user.name,
+                    email: user.email,
+                    role: user.role,
+                    token,
+                    next: 'dashboard',
+                },
+            };
         });
+
+        // Keep Supabase's profile mirror aligned after the authoritative OTP
+        // consumption. A mirror outage must not turn a successful first OTP
+        // entry into a misleading failure that is only visible on retry.
+        if (result.status === 200 && verifiedUser && isSupabaseConfigured()) {
+            try {
+                const { error } = await supabase.from('users').update({
+                    is_verified: 1,
+                    verification_token: null,
+                    email_verification_otp: null,
+                    email_verification_expires_at: null,
+                    email_verification_attempts: 0,
+                }).eq('id', verifiedUser.id);
+                if (error) console.warn('[Auth Verify Email OTP] Supabase profile sync warning:', error.message);
+            } catch (syncErr: any) {
+                console.warn('[Auth Verify Email OTP] Supabase profile sync warning:', syncErr?.message || syncErr);
+            }
+        }
         return res.status(result.status).json(result.body);
     } catch (err: any) {
         console.error('[Auth Verify Email OTP] Error:', err?.message || err);
@@ -841,11 +905,24 @@ router.post('/teacher/access-code', authRateLimiter, async (req: Request, res: R
         const isMatch = inputBuf.length === expectedBuf.length && crypto.timingSafeEqual(inputBuf, expectedBuf);
 
         if (!isMatch) {
-            await db.run(
-                'UPDATE teacher_onboardings SET attempts = COALESCE(attempts, 0) + 1 WHERE user_id = ?',
-                user.id
-            );
-            return res.status(400).json({ error: 'Invalid access code. Wrong access code, access denied.' });
+            // A teacher account is not created unless its access code is
+            // correct. Discard the provisional account so a typo cannot leave
+            // a verified, permanently unusable account behind.
+            if (isSupabaseConfigured()) {
+                try {
+                    const { error } = await supabase.from('users').delete().eq('id', user.id);
+                    if (error) {
+                        console.warn('[Teacher Access Code] Profile cleanup warning:', error.message);
+                    }
+                } catch (cleanupErr: any) {
+                    console.warn('[Teacher Access Code] Profile cleanup warning:', cleanupErr?.message || cleanupErr);
+                }
+            }
+            await discardPendingTeacherAccount(user.id);
+            return res.status(403).json({
+                error: 'Invalid access code. Your teacher account was not created.',
+                code: 'TEACHER_SIGNUP_REJECTED',
+            });
         }
 
         // Atomically consume the current challenge along with activation.
@@ -862,9 +939,16 @@ router.post('/teacher/access-code', authRateLimiter, async (req: Request, res: R
             return res.status(409).json({ error: 'Activation challenge is no longer current. Please reopen your latest verification link.' });
         }
 
+        const token = jwt.sign({ id: user.id, role: 'teacher', email: user.email }, getJwtSecret(), { expiresIn: '1d' });
         return res.json({
             success: true,
-            message: 'Teacher account activated successfully. You can now sign in.'
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            role: 'teacher',
+            token,
+            next: 'dashboard',
+            message: 'Teacher account activated successfully.'
         });
     } catch (err: any) {
         console.error('[Teacher Access Code Error]', err);

@@ -79,10 +79,25 @@ const isDemoAccount = (user: any): boolean => (
  * explicit here rather than leaving orphaned records behind.
  */
 async function deleteAccountData(userId: string, email: string) {
+    let savepointNumber = 0;
     const deleteRelated = async (query: string, ...params: any[]) => {
+        // PostgreSQL aborts the entire transaction after any SQL error, even
+        // when JavaScript catches it. Each optional legacy cleanup therefore
+        // needs its own savepoint so a missing table/column can be skipped
+        // without making the eventual users-row deletion impossible.
+        const savepoint = `account_delete_${++savepointNumber}`;
+        await db.exec(`SAVEPOINT ${savepoint}`);
         try {
             await db.run(query, ...params);
+            await db.exec(`RELEASE SAVEPOINT ${savepoint}`);
         } catch (err: any) {
+            try {
+                await db.exec(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+                await db.exec(`RELEASE SAVEPOINT ${savepoint}`);
+            } catch (rollbackErr) {
+                console.error('[Auth Delete Account] Could not recover cleanup savepoint:', rollbackErr);
+                throw rollbackErr;
+            }
             // Account deletion must also work for older deployments which have
             // not yet received every optional feature table. Only suppress a
             // genuinely absent table/column; all data or FK failures still

@@ -503,7 +503,10 @@ router.post('/login', authRateLimiter, async (req: Request, res: Response) => {
                 const token = jwt.sign({ id: `local_${fallbackRole}_1`, role: fallbackRole, roles: [fallbackRole] }, getJwtSecret(), { expiresIn: '1d' });
                 return res.json({ id: `local_${fallbackRole}_1`, name: 'Local User', email: cleanEmail, role: fallbackRole, roles: [fallbackRole], token, is_verified: 1 });
             }
-            return res.status(401).json({ error: 'Invalid email or password' });
+            return res.status(401).json({
+                error: 'No active account was found for these credentials. Create an account to continue.',
+                code: 'ACCOUNT_NOT_FOUND',
+            });
         }
 
         const isMatch = await bcrypt.compare(password, user.password_hash);

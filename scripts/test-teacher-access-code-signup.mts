@@ -489,6 +489,7 @@ try {
     });
     process.env.NODE_ENV = previousNodeEnv;
     assert.equal(deletedLogin.status, 401, 'Deleted account cannot log in with its former password');
+    assert.equal(deletedLogin.body.code, 'ACCOUNT_NOT_FOUND', 'Deleted account is directed to account creation instead of email verification');
     pass('Account deletion removes the authenticated account and its onboarding data');
 
     // ── Test 14: Existing Provisioned Teachers Never Locked Out ───────────────

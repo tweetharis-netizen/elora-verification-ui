@@ -472,6 +472,11 @@ export default function Login() {
                     {error && (
                         <div className="mb-4 text-xs font-semibold text-rose-600 bg-rose-50 p-3 rounded-xl border border-rose-200">
                             {error}
+                            {error.includes('No active account') && (
+                                <Link to="/signup" className="mt-2 block w-fit underline underline-offset-2 hover:text-rose-800">
+                                    Create an account
+                                </Link>
+                            )}
                         </div>
                     )}
                     {successMsg && (

@@ -1,38 +1,36 @@
 import nodemailer from 'nodemailer';
 import { Resend } from 'resend';
 
-// Check if Resend or SMTP are configured.
-// In production on Render, RESEND_API_KEY is used.
-// If neither is configured, skip network calls entirely rather than hanging on localhost:1025.
-const RESEND_CONFIGURED = Boolean(
-    process.env.RESEND_API_KEY && process.env.RESEND_API_KEY !== 're_mock_dev_key'
-);
-
-const SMTP_CONFIGURED = Boolean(
-    process.env.SMTP_HOST &&
-    process.env.SMTP_HOST !== 'localhost' &&
-    process.env.SMTP_USER &&
-    process.env.SMTP_PASS
-);
-
-const resend = RESEND_CONFIGURED
-    ? new Resend(process.env.RESEND_API_KEY)
-    : null;
-
-const transporter = SMTP_CONFIGURED
-    ? nodemailer.createTransport({
-        host: process.env.SMTP_HOST,
-        port: parseInt(process.env.SMTP_PORT || '587', 10),
-        secure: process.env.SMTP_SECURE === 'true',
-        auth: {
-            user: process.env.SMTP_USER!,
-            pass: process.env.SMTP_PASS!,
-        },
-        connectionTimeout: 5000,
-        greetingTimeout: 5000,
-        socketTimeout: 8000,
-    })
-    : null;
+// Resolve providers when sending, rather than when this module is imported.
+// Render loads environment variables during server startup and static ESM
+// imports can otherwise capture an empty configuration for the first OTP.
+const getEmailProviders = () => {
+    const resendApiKey = process.env.RESEND_API_KEY;
+    const resend = resendApiKey && resendApiKey !== 're_mock_dev_key'
+        ? new Resend(resendApiKey)
+        : null;
+    const smtpConfigured = Boolean(
+        process.env.SMTP_HOST &&
+        process.env.SMTP_HOST !== 'localhost' &&
+        process.env.SMTP_USER &&
+        process.env.SMTP_PASS
+    );
+    const transporter = smtpConfigured
+        ? nodemailer.createTransport({
+            host: process.env.SMTP_HOST,
+            port: parseInt(process.env.SMTP_PORT || '587', 10),
+            secure: process.env.SMTP_SECURE === 'true',
+            auth: {
+                user: process.env.SMTP_USER!,
+                pass: process.env.SMTP_PASS!,
+            },
+            connectionTimeout: 5000,
+            greetingTimeout: 5000,
+            socketTimeout: 8000,
+        })
+        : null;
+    return { resend, transporter };
+};
 
 export const sendVerificationEmail = async (toEmail: string, token: string) => {
     // Integration tests assert the persisted verification token directly. Do not
@@ -41,6 +39,7 @@ export const sendVerificationEmail = async (toEmail: string, token: string) => {
         console.log(`[Test Mailer] Verification email stubbed for ${toEmail}`);
         return;
     }
+    const { resend, transporter } = getEmailProviders();
     const isProd = process.env.NODE_ENV === 'production';
     const appUrl = (process.env.APP_URL || process.env.FRONTEND_URL || process.env.NEXT_PUBLIC_SITE_URL || (isProd ? 'https://e-lora.dev' : 'http://localhost:3000')).replace(/\/+$/, '');
     const verificationUrl = `${appUrl}/api/auth/verify?token=${token}`;
@@ -191,6 +190,7 @@ export const sendSignupVerificationOtp = async (toEmail: string, otp: string): P
         console.log(`[Test Mailer] Signup verification code stubbed for ${toEmail}`);
         return;
     }
+    const { resend, transporter } = getEmailProviders();
     const htmlContent = `
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Your Elora verification code</title></head>
 <body style="margin:0;padding:32px 12px;background:#09090b;color:#e4e4e7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif">

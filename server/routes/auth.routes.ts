@@ -751,7 +751,10 @@ router.post('/verify-email-otp', authRateLimiter, async (req: Request, res: Resp
                 }
             })();
         }
-        if (result.status === 200 && verifiedUser) {
+        // Student and parent accounts are complete once their email is
+        // verified. Teacher accounts are welcomed only after their access
+        // code creates the teacher account successfully.
+        if (result.status === 200 && verifiedUser && verifiedUser.role !== 'teacher') {
             sendWelcomeEmail(verifiedUser.email, verifiedUser.name || '').catch((err) => {
                 console.warn('[Auth Verify Email OTP] Non-blocking welcome email warning:', err);
             });
@@ -874,11 +877,11 @@ router.post('/teacher/access-code', authRateLimiter, async (req: Request, res: R
 
         let user: any = null;
         if (isSupabaseConfigured()) {
-            const { data } = await supabase.from('users').select('id, email, role, is_verified').eq('id', decoded.userId).maybeSingle();
+            const { data } = await supabase.from('users').select('id, name, email, role, is_verified').eq('id', decoded.userId).maybeSingle();
             if (data) user = data;
         }
         if (!user) {
-            user = await db.get('SELECT id, email, role, is_verified FROM users WHERE id = ?', decoded.userId);
+            user = await db.get('SELECT id, name, email, role, is_verified FROM users WHERE id = ?', decoded.userId);
         }
 
         if (!user || user.role !== 'teacher') {
@@ -962,6 +965,9 @@ router.post('/teacher/access-code', authRateLimiter, async (req: Request, res: R
         if (finalState?.status !== 'activated') {
             return res.status(409).json({ error: 'Activation challenge is no longer current. Please reopen your latest verification link.' });
         }
+        sendWelcomeEmail(user.email, user.name || '').catch((err) => {
+            console.warn('[Teacher Access Code] Non-blocking welcome email warning:', err);
+        });
 
         const token = jwt.sign({ id: user.id, role: 'teacher', email: user.email }, getJwtSecret(), { expiresIn: '1d' });
         return res.json({

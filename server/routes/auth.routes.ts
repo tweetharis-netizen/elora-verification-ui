@@ -79,29 +79,15 @@ const isDemoAccount = (user: any): boolean => (
  * explicit here rather than leaving orphaned records behind.
  */
 async function deleteAccountData(userId: string, email: string) {
-    let savepointNumber = 0;
     const deleteRelated = async (query: string, ...params: any[]) => {
-        // PostgreSQL aborts the entire transaction after any SQL error, even
-        // when JavaScript catches it. Each optional legacy cleanup therefore
-        // needs its own savepoint so a missing table/column can be skipped
-        // without making the eventual users-row deletion impossible.
-        const savepoint = `account_delete_${++savepointNumber}`;
-        await db.exec(`SAVEPOINT ${savepoint}`);
         try {
             await db.run(query, ...params);
-            await db.exec(`RELEASE SAVEPOINT ${savepoint}`);
         } catch (err: any) {
-            try {
-                await db.exec(`ROLLBACK TO SAVEPOINT ${savepoint}`);
-                await db.exec(`RELEASE SAVEPOINT ${savepoint}`);
-            } catch (rollbackErr) {
-                console.error('[Auth Delete Account] Could not recover cleanup savepoint:', rollbackErr);
-                throw rollbackErr;
-            }
             // Account deletion must also work for older deployments which have
-            // not yet received every optional feature table. Only suppress a
-            // genuinely absent table/column; all data or FK failures still
-            // abort the transaction and leave the account intact.
+            // not yet received every optional feature table. This function is
+            // deliberately not inside a transaction: optional cleanup is run
+            // as independent statements, so a legacy schema error cannot
+            // poison the connection used to delete the account itself.
             const message = String(err?.message || '');
             if (/no such table|no such column|column .* does not exist|relation .* does not exist|undefined table/i.test(message)) {
                 console.warn('[Auth Delete Account] Skipping absent legacy table:', message);
@@ -603,10 +589,8 @@ router.delete('/account', authRateLimiter, requireAuth, async (req: AuthRequest,
 
     try {
         // Legacy deployments can have optional tables with incompatible
-        // schemas. Their cleanup is individually isolated with savepoints;
-        // do not wrap all cleanup in one PostgreSQL transaction, because a
-        // skipped legacy-column error can otherwise poison the outer session
-        // and prevent the final users-row deletion.
+        // schemas. Cleanup runs as independent statements so a skipped
+        // legacy-column error cannot prevent the final users-row deletion.
         await deleteAccountData(user.id, user.email);
 
         if (isSupabaseConfigured()) {

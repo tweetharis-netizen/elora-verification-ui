@@ -88,7 +88,7 @@ async function deleteAccountData(userId: string, email: string) {
             // genuinely absent table/column; all data or FK failures still
             // abort the transaction and leave the account intact.
             const message = String(err?.message || '');
-            if (/no such table|no such column|relation .* does not exist|undefined table/i.test(message)) {
+            if (/no such table|no such column|column .* does not exist|relation .* does not exist|undefined table/i.test(message)) {
                 console.warn('[Auth Delete Account] Skipping absent legacy table:', message);
                 return;
             }

@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth, UserRole } from './auth/AuthContext';
 import { settingsService } from './services/settingsService';
 import { setAccessToken, API_BASE } from './services/dataService';
-import { supabase, isSupabaseConfigured } from './lib/supabase';
+import { supabase } from './lib/supabase';
 
 const DASHBOARD_PATHS: Record<UserRole, string> = {
     teacher: '/teacher/dashboard',
@@ -350,23 +350,9 @@ export default function Login() {
             let userName = '';
             let supabaseToken: string | null = null;
 
-            // 1. Attempt Supabase Auth Verification if configured
-            if (isSupabaseConfigured) {
-                try {
-                    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-                        email: normalizedEmail,
-                        password,
-                    });
-                    if (!authError && authData?.user && authData?.session) {
-                        user = authData.user;
-                        supabaseToken = authData.session.access_token || null;
-                        const fallbackName = normalizedEmail.split('@')[0];
-                        userName = user?.user_metadata?.preferred_name || user?.user_metadata?.name || user?.user_metadata?.full_name || fallbackName;
-                    }
-                } catch (_) {
-                    // Supabase not available or placeholder; fall back to backend auth
-                }
-            }
+            // Email/password authentication is backend-authoritative. A
+            // Supabase identity is not an Elora account on its own, so it
+            // must never be allowed to bypass the database login check.
 
             // Clear any lingering pitch bypass state to avoid AuthContext conflicts
             sessionStorage.setItem('elora_session_role_selected', 'true');

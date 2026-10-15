@@ -481,6 +481,14 @@ try {
     assert.equal((await deleteRes.json()).success, true);
     assert.equal(sqlite.prepare('SELECT id FROM users WHERE id = ?').get(teacherRow.id), undefined, 'Deleted user is removed');
     assert.equal(sqlite.prepare('SELECT id FROM teacher_onboardings WHERE user_id = ?').get(teacherRow.id), undefined, 'Deleted onboarding data is removed');
+    const previousNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    const deletedLogin = await jsonPost('/api/auth/login', {
+        email: 'rachel.lim@school.edu.sg',
+        password: 'Password123!',
+    });
+    process.env.NODE_ENV = previousNodeEnv;
+    assert.equal(deletedLogin.status, 401, 'Deleted account cannot log in with its former password');
     pass('Account deletion removes the authenticated account and its onboarding data');
 
     // ── Test 14: Existing Provisioned Teachers Never Locked Out ───────────────
@@ -539,6 +547,8 @@ try {
     const appCode = fs.readFileSync(path.resolve(process.cwd(), 'src/App.tsx'), 'utf8');
     assert.ok(appCode.includes('/teacher/access-code'), '/teacher/access-code route registered in App.tsx');
     assert.ok(appCode.includes('TeacherAccessCodePage'), 'TeacherAccessCodePage referenced in App.tsx');
+    const loginCode = fs.readFileSync(path.resolve(process.cwd(), 'src/Login.tsx'), 'utf8');
+    assert.ok(!loginCode.includes('signInWithPassword'), 'Password login cannot bypass backend account validation through Supabase Auth');
     pass('TeacherAccessCodePage component and routes properly structured');
 
     console.log('\n════════════════════════════════════════════════════════════════');

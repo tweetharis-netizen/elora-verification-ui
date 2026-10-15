@@ -457,33 +457,9 @@ router.post('/login', authRateLimiter, async (req: Request, res: Response) => {
             console.warn('[Auth Login] SQLite fetch failed during login:', e);
         }
 
-        // Sync: if user exists in Supabase users table but not in SQLite, write through to SQLite.
-        if (supabaseUser && !sqliteUser) {
-            try {
-                await db.run(
-                    `INSERT OR IGNORE INTO users (id, name, email, role, password_hash, verification_token, timezone, device_hash, last_login_ip, teacher_access_code_required, is_verified, email_verification_otp, email_verification_expires_at, email_verification_attempts)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                    supabaseUser.id,
-                    supabaseUser.name || '',
-                    supabaseUser.email || cleanEmail,
-                    supabaseUser.role || 'student',
-                    supabaseUser.password_hash || null,
-                    supabaseUser.verification_token || null,
-                    supabaseUser.timezone || 'UTC',
-                    supabaseUser.device_hash || null,
-                    supabaseUser.last_login_ip || 'unknown',
-                    supabaseUser.teacher_access_code_required ? 1 : 0,
-                    supabaseUser.is_verified ? 1 : 0,
-                    supabaseUser.email_verification_otp || null,
-                    supabaseUser.email_verification_expires_at || null,
-                    supabaseUser.email_verification_attempts || 0
-                );
-                sqliteUser = await db.get('SELECT * FROM users WHERE LOWER(email) = LOWER(?)', cleanEmail);
-                console.info('[Auth Login] Synced Supabase user into SQLite:', { email: cleanEmail });
-            } catch (syncErr) {
-                console.warn('[Auth Login] Failed to sync Supabase user to SQLite:', syncErr);
-            }
-        }
+        // The application database is the account authority. Do not recreate
+        // a missing application user from a Supabase profile: that profile may
+        // be stale after account deletion and must never resurrect an account.
 
         // Sync: if user exists in SQLite but not in Supabase users table, upsert into Supabase.
         if (!supabaseUser && sqliteUser && isSupabaseConfigured()) {
@@ -510,7 +486,7 @@ router.post('/login', authRateLimiter, async (req: Request, res: Response) => {
             }
         }
 
-        const user = supabaseUser || sqliteUser;
+        const user = sqliteUser;
 
         if (!user || !user.password_hash) {
             // Localhost fallback if user not found in mock/local DB (dev-only)
@@ -606,14 +582,30 @@ router.delete('/account', authRateLimiter, requireAuth, async (req: AuthRequest,
                 console.warn('[Auth Delete Account] Supabase profile cleanup warning:', profileCleanupErr?.message || profileCleanupErr);
             }
 
-            // Email/password accounts use the application database and do not
-            // require a Supabase Auth identity. Only attempt that optional
-            // cleanup when this deployment has the authority to perform it.
+            // Remove any matching Supabase Auth identity too. Its ID can
+            // differ from public.users.id (for example after an older OAuth
+            // or password flow), so find identities by email before deleting.
             if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
                 try {
-                    const { error: authError } = await supabase.auth.admin.deleteUser(user.id);
-                    if (authError && authError.status !== 404) {
-                        console.warn('[Auth Delete Account] Supabase auth cleanup warning:', authError.message);
+                    const authUserIds = new Set<string>([user.id]);
+                    const { data: authData, error: listError } = await supabase.auth.admin.listUsers({
+                        page: 1,
+                        perPage: 1000,
+                    });
+                    if (listError) {
+                        console.warn('[Auth Delete Account] Supabase auth lookup warning:', listError.message);
+                    } else {
+                        for (const authUser of authData?.users || []) {
+                            if (authUser.email?.trim().toLowerCase() === user.email.trim().toLowerCase()) {
+                                authUserIds.add(authUser.id);
+                            }
+                        }
+                    }
+                    for (const authUserId of authUserIds) {
+                        const { error: authError } = await supabase.auth.admin.deleteUser(authUserId);
+                        if (authError && authError.status !== 404) {
+                            console.warn('[Auth Delete Account] Supabase auth cleanup warning:', authError.message);
+                        }
                     }
                 } catch (authCleanupErr: any) {
                     console.warn('[Auth Delete Account] Supabase auth cleanup warning:', authCleanupErr?.message || authCleanupErr);

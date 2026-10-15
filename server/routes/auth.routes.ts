@@ -92,6 +92,7 @@ async function deleteAccountData(userId: string, email: string) {
                 console.warn('[Auth Delete Account] Skipping absent legacy table:', message);
                 return;
             }
+            err.deletionPhase = (query.match(/^DELETE FROM\s+([a-z_]+)/i)?.[1] || 'dependent_data').toLowerCase();
             throw err;
         }
     };
@@ -113,7 +114,17 @@ async function deleteAccountData(userId: string, email: string) {
     await deleteRelated('DELETE FROM teacher_conversations WHERE teacher_id = ? OR student_id = ?', userId, userId);
     await deleteRelated('DELETE FROM student_conversations WHERE student_id = ?', userId);
     await deleteRelated('DELETE FROM parent_conversations WHERE parent_id = ? OR child_id = ?', userId, userId);
-    const classes = await db.all('SELECT id FROM classes WHERE teacher_id = ?', userId);
+    let classes: any[] = [];
+    try {
+        classes = await db.all('SELECT id FROM classes WHERE teacher_id = ?', userId);
+    } catch (err: any) {
+        const message = String(err?.message || '');
+        if (!/no such table|relation .* does not exist|undefined table/i.test(message)) {
+            err.deletionPhase = 'classes';
+            throw err;
+        }
+        console.warn('[Auth Delete Account] Classes table is unavailable during legacy cleanup:', message);
+    }
     for (const classroom of classes || []) {
         const classId = classroom.id;
         await deleteRelated('DELETE FROM enrollments WHERE class_id = ?', classId);
@@ -124,7 +135,7 @@ async function deleteAccountData(userId: string, email: string) {
     }
 
     await deleteRelated('DELETE FROM assignments WHERE teacher_id = ?', userId);
-    await db.run('DELETE FROM classes WHERE teacher_id = ?', userId);
+    await deleteRelated('DELETE FROM classes WHERE teacher_id = ?', userId);
     await deleteRelated('DELETE FROM enrollments WHERE student_id = ?', userId);
     await deleteRelated('DELETE FROM assignment_attempts WHERE student_id = ?', userId);
     await deleteRelated('DELETE FROM game_sessions WHERE student_id = ?', userId);
@@ -142,7 +153,12 @@ async function deleteAccountData(userId: string, email: string) {
     await deleteRelated('DELETE FROM ai_training_feedback WHERE teacher_id = ?', userId);
     await deleteRelated('DELETE FROM teacher_onboardings WHERE user_id = ?', userId);
     await deleteRelated('DELETE FROM password_reset_otps WHERE LOWER(email) = LOWER(?)', email);
-    await db.run('DELETE FROM users WHERE id = ?', userId);
+    try {
+        await db.run('DELETE FROM users WHERE id = ?', userId);
+    } catch (err: any) {
+        err.deletionPhase = 'account_record';
+        throw err;
+    }
 }
 
 /**
@@ -600,7 +616,11 @@ router.delete('/account', authRateLimiter, requireAuth, async (req: AuthRequest,
         return res.status(200).json({ success: true });
     } catch (err: any) {
         console.error('[Auth Delete Account] Error:', err?.message || err);
-        return res.status(500).json({ error: 'Unable to complete account deletion right now. Please try again or contact support.' });
+        return res.status(500).json({
+            error: 'Unable to complete account deletion right now. Please try again or contact support.',
+            code: 'ACCOUNT_DELETION_FAILED',
+            phase: typeof err?.deletionPhase === 'string' ? err.deletionPhase : 'unknown',
+        });
     }
 });
 

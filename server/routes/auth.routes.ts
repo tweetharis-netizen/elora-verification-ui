@@ -609,21 +609,27 @@ router.delete('/account', authRateLimiter, requireAuth, async (req: AuthRequest,
         if (isSupabaseConfigured()) {
             // The public users row may be held separately from the database
             // connection in deployments that use local SQLite as a fallback.
-            const { error: profileError } = await supabase.from('users').delete().eq('id', user.id);
-            if (profileError) {
-                // The application database deletion above is authoritative. Do
-                // not report a false failure after a successful deletion merely
-                // because a best-effort profile mirror is temporarily down.
-                console.warn('[Auth Delete Account] Supabase profile cleanup warning:', profileError.message);
+            try {
+                const { error: profileError } = await supabase.from('users').delete().eq('id', user.id);
+                if (profileError) {
+                    // The application database deletion above is authoritative.
+                    console.warn('[Auth Delete Account] Supabase profile cleanup warning:', profileError.message);
+                }
+            } catch (profileCleanupErr: any) {
+                console.warn('[Auth Delete Account] Supabase profile cleanup warning:', profileCleanupErr?.message || profileCleanupErr);
             }
 
             // Email/password accounts use the application database and do not
             // require a Supabase Auth identity. Only attempt that optional
             // cleanup when this deployment has the authority to perform it.
             if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
-                const { error: authError } = await supabase.auth.admin.deleteUser(user.id);
-                if (authError && authError.status !== 404) {
-                    console.warn('[Auth Delete Account] Supabase auth cleanup warning:', authError.message);
+                try {
+                    const { error: authError } = await supabase.auth.admin.deleteUser(user.id);
+                    if (authError && authError.status !== 404) {
+                        console.warn('[Auth Delete Account] Supabase auth cleanup warning:', authError.message);
+                    }
+                } catch (authCleanupErr: any) {
+                    console.warn('[Auth Delete Account] Supabase auth cleanup warning:', authCleanupErr?.message || authCleanupErr);
                 }
             }
         }

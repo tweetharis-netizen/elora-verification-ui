@@ -602,9 +602,12 @@ router.delete('/account', authRateLimiter, requireAuth, async (req: AuthRequest,
     }
 
     try {
-        await withTransaction(async () => {
-            await deleteAccountData(user.id, user.email);
-        });
+        // Legacy deployments can have optional tables with incompatible
+        // schemas. Their cleanup is individually isolated with savepoints;
+        // do not wrap all cleanup in one PostgreSQL transaction, because a
+        // skipped legacy-column error can otherwise poison the outer session
+        // and prevent the final users-row deletion.
+        await deleteAccountData(user.id, user.email);
 
         if (isSupabaseConfigured()) {
             // The public users row may be held separately from the database

@@ -361,10 +361,8 @@ router.post('/signup', authRateLimiter, async (req: Request, res: Response) => {
             );
         }
 
-        // Wait for the bounded delivery attempt so the first verification code
-        // is actually dispatched before the browser is sent to the OTP screen.
-        // The mailer has a six-second timeout, so this cannot leave signup
-        // indefinitely loading; a delivery error is shown on the verify page.
+        // Wait until the provider accepts the message containing this exact
+        // stored code before taking the user to the OTP screen.
         let otpDeliveryFailed = false;
         try {
             await sendSignupVerificationOtp(cleanEmail, email_verification_otp);
@@ -374,10 +372,6 @@ router.post('/signup', authRateLimiter, async (req: Request, res: Response) => {
         }
 
         // Fire welcome email non-blocking – do not let a Resend failure abort signup
-        sendWelcomeEmail(cleanEmail, cleanName).catch((err) => {
-            console.warn('[Auth Signup] Non-blocking welcome email warning:', err);
-        });
-
         if (role === 'teacher') {
             // New teacher signup creates a pending record and issues no usable authentication token.
             return res.status(201).json({ id, name: cleanName, email: cleanEmail, role, is_verified: 0, pending_activation: true, otp_delivery_failed: otpDeliveryFailed });
@@ -757,6 +751,11 @@ router.post('/verify-email-otp', authRateLimiter, async (req: Request, res: Resp
                 }
             })();
         }
+        if (result.status === 200 && verifiedUser) {
+            sendWelcomeEmail(verifiedUser.email, verifiedUser.name || '').catch((err) => {
+                console.warn('[Auth Verify Email OTP] Non-blocking welcome email warning:', err);
+            });
+        }
         return res.status(result.status).json(result.body);
     } catch (err: any) {
         console.error('[Auth Verify Email OTP] Error:', err?.message || err);
@@ -1050,23 +1049,29 @@ router.post('/resend-verification', authRateLimiter, async (req: Request, res: R
         const verification_token = crypto.randomBytes(32).toString('hex');
         const email_verification_otp = String(crypto.randomInt(100000, 1000000));
         const email_verification_expires_at = new Date(Date.now() + 10 * 60 * 1000).toISOString();
-        if (isSupabaseConfigured()) {
-            const { error: updateError } = await supabase.from('users').update({
-                verification_token, email_verification_otp, email_verification_expires_at, email_verification_attempts: 0,
-            }).eq('id', user.id);
-            if (updateError) throw new Error('Unable to persist a new verification code');
+        try {
+            await sendSignupVerificationOtp(cleanEmail, email_verification_otp);
+        } catch (mailErr: any) {
+            console.warn('[Auth Resend Verification] Email send failed:', mailErr?.message || mailErr);
+            return res.status(503).json({ error: 'Unable to send a new code right now. Please try again shortly.' });
         }
         await db.run(
             'UPDATE users SET verification_token = ?, email_verification_otp = ?, email_verification_expires_at = ?, email_verification_attempts = 0 WHERE id = ?',
             verification_token, email_verification_otp, email_verification_expires_at, user.id
         );
-        try {
-            await sendSignupVerificationOtp(cleanEmail, email_verification_otp);
-            return res.json({ success: true });
-        } catch (mailErr: any) {
-            console.warn('[Auth Resend Verification] Email send failed:', mailErr?.message || mailErr);
-            return res.status(503).json({ error: 'Unable to send a new code right now. Please try again shortly.' });
+        if (isSupabaseConfigured()) {
+            void (async () => {
+                try {
+                    const { error } = await supabase.from('users').update({
+                        verification_token, email_verification_otp, email_verification_expires_at, email_verification_attempts: 0,
+                    }).eq('id', user.id);
+                    if (error) console.warn('[Auth Resend Verification] Supabase profile sync warning:', error.message);
+                } catch (syncErr: any) {
+                    console.warn('[Auth Resend Verification] Supabase profile sync warning:', syncErr?.message || syncErr);
+                }
+            })();
         }
+        return res.json({ success: true });
     } catch (err: any) {
         console.error('[Auth Error]', err);
         res.status(500).json({ error: 'Internal server error' });

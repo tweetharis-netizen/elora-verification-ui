@@ -217,13 +217,8 @@ export const sendSignupVerificationOtp = async (toEmail: string, otp: string): P
             await transporter.sendMail({ from: fromAddress, to: toEmail, subject: 'Your Elora verification code', html: htmlContent });
         }
     };
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    try {
-        await Promise.race([
-            dispatch(),
-            new Promise<never>((_, reject) => { timeout = setTimeout(() => reject(new Error('Signup verification email timed out after 6 seconds')), 6000); }),
-        ]);
-    } finally {
-        if (timeout) clearTimeout(timeout);
-    }
+    // Wait for Resend/SMTP to acknowledge this exact message. Racing this
+    // request against a short timer can make a real first delivery look like
+    // a failure, then a resend rotates the stored OTP before Gmail receives it.
+    await dispatch();
 };

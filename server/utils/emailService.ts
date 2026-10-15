@@ -211,10 +211,12 @@ export const sendSignupVerificationOtp = async (toEmail: string, otp: string): P
     const fromAddress = process.env.RESEND_FROM || process.env.SMTP_FROM || 'Elora <onboarding@resend.dev>';
     const dispatch = async () => {
         if (resend) {
-            const { error } = await resend.emails.send({ from: fromAddress, to: toEmail, subject: 'Your Elora verification code', html: htmlContent });
+            const { data, error } = await resend.emails.send({ from: fromAddress, to: toEmail, subject: 'Your Elora verification code', html: htmlContent });
             if (error) throw new Error(error.message);
+            console.log(`[Email Dispatcher] Signup OTP accepted by Resend → ${toEmail}`, { messageId: data?.id });
         } else if (transporter) {
             await transporter.sendMail({ from: fromAddress, to: toEmail, subject: 'Your Elora verification code', html: htmlContent });
+            console.log(`[Email Dispatcher] Signup OTP accepted by SMTP → ${toEmail}`);
         }
     };
     // Wait for Resend/SMTP to acknowledge this exact message. Racing this

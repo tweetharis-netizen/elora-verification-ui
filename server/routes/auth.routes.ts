@@ -170,7 +170,7 @@ async function deleteAccountData(userId: string, email: string) {
 async function discardPendingTeacherAccount(userId: string) {
     await withTransaction(async () => {
         await db.run("DELETE FROM teacher_onboardings WHERE user_id = ? AND status = 'pending'", userId);
-        await db.run("DELETE FROM users WHERE id = ? AND role = 'teacher' AND is_verified = 1", userId);
+        await db.run("DELETE FROM users WHERE id = ? AND role = 'teacher' AND is_verified = TRUE", userId);
     });
 }
 
@@ -196,8 +196,8 @@ async function ensureUserInApplicationDatabase(user: any) {
         user.timezone || 'UTC',
         user.device_hash || null,
         user.last_login_ip || 'unknown',
-        requiresTeacherAccessCode(user) ? 1 : 0,
-        user.is_verified ? 1 : 0,
+        requiresTeacherAccessCode(user),
+        Boolean(user.is_verified),
         user.email_verification_otp || null,
         user.email_verification_expires_at || null,
         user.email_verification_attempts || 0,
@@ -342,7 +342,7 @@ router.post('/signup', authRateLimiter, async (req: Request, res: Response) => {
                 device_hash,
                 last_login_ip: ip || 'unknown',
                 teacher_access_code_required: role === 'teacher',
-                is_verified: 0,
+                is_verified: false,
                 email_verification_otp,
                 email_verification_expires_at,
                 email_verification_attempts: 0,
@@ -469,7 +469,7 @@ router.post('/login', authRateLimiter, async (req: Request, res: Response) => {
                     device_hash: sqliteUser.device_hash || null,
                     last_login_ip: sqliteUser.last_login_ip || 'unknown',
                     teacher_access_code_required: sqliteUser.teacher_access_code_required ? true : false,
-                    is_verified: sqliteUser.is_verified ? 1 : 0,
+                    is_verified: Boolean(sqliteUser.is_verified),
                     email_verification_otp: sqliteUser.email_verification_otp || null,
                     email_verification_expires_at: sqliteUser.email_verification_expires_at || null,
                     email_verification_attempts: sqliteUser.email_verification_attempts || 0,
@@ -691,7 +691,7 @@ router.post('/verify-email-otp', authRateLimiter, async (req: Request, res: Resp
 
             // Conditional update makes the email OTP one-time, including concurrent requests.
             const consumed = await db.run(
-                'UPDATE users SET is_verified = 1, verification_token = NULL, email_verification_otp = NULL, email_verification_expires_at = NULL, email_verification_attempts = 0 WHERE id = ? AND (email_verification_otp = ? OR CAST(email_verification_otp AS TEXT) = ?) AND COALESCE(email_verification_attempts, 0) < 5',
+                'UPDATE users SET is_verified = TRUE, verification_token = NULL, email_verification_otp = NULL, email_verification_expires_at = NULL, email_verification_attempts = 0 WHERE id = ? AND (email_verification_otp = ? OR CAST(email_verification_otp AS TEXT) = ?) AND COALESCE(email_verification_attempts, 0) < 5',
                 user.id, cleanOtp, cleanOtp
             );
             if (!consumed || consumed.changes !== 1) {
@@ -739,7 +739,7 @@ router.post('/verify-email-otp', authRateLimiter, async (req: Request, res: Resp
             void (async () => {
                 try {
                     const { error } = await supabase.from('users').update({
-                        is_verified: 1,
+                    is_verified: true,
                         verification_token: null,
                         email_verification_otp: null,
                         email_verification_expires_at: null,
@@ -788,9 +788,9 @@ router.get('/verify', authRateLimiter, async (req: Request, res: Response) => {
         }
 
         if (isSupabaseConfigured()) {
-            await supabase.from('users').update({ is_verified: 1, verification_token: null, email_verification_otp: null, email_verification_expires_at: null, email_verification_attempts: 0 }).eq('id', user.id);
+            await supabase.from('users').update({ is_verified: true, verification_token: null, email_verification_otp: null, email_verification_expires_at: null, email_verification_attempts: 0 }).eq('id', user.id);
         }
-        await db.run('UPDATE users SET is_verified = 1, verification_token = NULL, email_verification_otp = NULL, email_verification_expires_at = NULL, email_verification_attempts = 0 WHERE id = ?', user.id);
+        await db.run('UPDATE users SET is_verified = TRUE, verification_token = NULL, email_verification_otp = NULL, email_verification_expires_at = NULL, email_verification_attempts = 0 WHERE id = ?', user.id);
         
         if (user.role === 'teacher' && requiresTeacherAccessCode(user)) {
             await ensureTeacherOnboardingsTable();

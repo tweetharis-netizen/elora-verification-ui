@@ -144,6 +144,16 @@ const ArticleDetailPage = () => {
       document.head.appendChild(metaDesc);
     }
 
+    // 3. Set canonical URL for article page to prevent duplicate content issues
+    let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    const originalCanonical = canonical ? canonical.getAttribute('href') : 'https://e-lora.dev/';
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonical);
+    }
+    canonical.setAttribute('href', `https://e-lora.dev/articles/${article.slug}`);
+
     // 3. Format sources into Schema citation URLs if present
     const citations = Array.isArray(article.sources)
       ? article.sources.map((s: any) => (typeof s === 'string' ? s : s.url || s.title))
@@ -221,6 +231,9 @@ const ArticleDetailPage = () => {
       document.title = originalTitle;
       if (metaDesc && originalDesc) {
         metaDesc.setAttribute('content', originalDesc);
+      }
+      if (canonical && originalCanonical) {
+        canonical.setAttribute('href', originalCanonical);
       }
       const existingScript = document.getElementById('dynamic-article-schema');
       if (existingScript) {

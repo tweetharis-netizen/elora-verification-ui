@@ -930,6 +930,19 @@ export const Footer = () => {
 // ─── Home Page ────────────────────────────────────────────────────────────────
 
 const Home = () => {
+  useEffect(() => {
+    // Set canonical URL for homepage to avoid duplicate/alternative content issues
+    const existingCanonical = document.querySelector('link[rel="canonical"]');
+    if (existingCanonical) {
+      existingCanonical.setAttribute('href', 'https://e-lora.dev/');
+    } else {
+      const canonical = document.createElement('link');
+      canonical.setAttribute('rel', 'canonical');
+      canonical.setAttribute('href', 'https://e-lora.dev/');
+      document.head.appendChild(canonical);
+    }
+  }, []);
+
   return (
     <div className="min-h-screen bg-elora-400 selection:bg-elora-100 selection:text-white">
       <Header />

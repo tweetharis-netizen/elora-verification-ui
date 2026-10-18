@@ -105,7 +105,7 @@ app.use((_req, res, next) => {
 });
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 4000;
-const HOST = '0.0.0.0';
+const HOST = process.env.HOST || '0.0.0.0';
 
 // ── HTTP Security Headers ─────────────────────────────────────────────────────
 // Helmet sets X-Frame-Options, HSTS, CSP, XSS-Filter, nosniff and more.
@@ -293,6 +293,73 @@ app.use(globalRateLimiter);
 // ── Input Sanitisation ────────────────────────────────────────────────────────
 app.use(sanitizeInputs);
 
+// ── Database Initialization State & Readiness Coordination ───────────────────
+// Non-blocking initialization allows immediate port binding for Render / cloud deployments
+let isDbReady = false;
+let dbInitPromise: Promise<void> | null = null;
+
+export function initializeAppDatabase(): Promise<void> {
+    if (!dbInitPromise) {
+        dbInitPromise = (async () => {
+            console.log('[ELORA SERVER] Initializing database...');
+            await initDb();
+            isDbReady = true;
+            console.log('[ELORA SERVER] Database schema is verified and ready.');
+
+            // Seed initial demo notifications in non-production environments.
+            if (process.env.NODE_ENV !== 'production') {
+                const teacher = db.users.find(u => u.role === 'teacher');
+                if (teacher) {
+                    seedTeacherDemoNotifications(teacher.id);
+                    console.log(`[seed] Seeded notifications for teacher ${teacher.id}`);
+                }
+                
+                const parent = db.users.find(u => u.role === 'parent');
+                if (parent) {
+                    seedParentDemoNotifications(parent.id);
+                    console.log(`[seed] Seeded notifications for parent ${parent.id}`);
+                }
+
+                const student = db.users.find(u => u.role === 'student');
+                if (student) {
+                    seedStudentDemoNotifications(student.id);
+                    console.log(`[seed] Seeded notifications for student ${student.id}`);
+                }
+            }
+        })().catch(err => {
+            console.error('[FATAL] Failed to initialize database. Server startup aborted:', err);
+            if (process.env.NODE_ENV === 'production') {
+                process.exit(1);
+            }
+            throw err;
+        });
+    }
+    return dbInitPromise;
+}
+
+// ── Health Check & API Liveness Routes ──────────────────────────────────────
+// Fast liveness endpoints that respond immediately for cloud port scanners
+app.get(['/health', '/api/health'], (_req, res) => {
+    res.json({ status: 'ok', uptime: process.uptime(), dbReady: isDbReady });
+});
+
+// ── Database Readiness Gate Middleware ──────────────────────────────────────
+// Ensures API requests wait for database migration and verification without blocking
+// initial HTTP port binding required by Render / cloud health checkers.
+app.use('/api', async (req, res, next) => {
+    if (req.path === '' || req.path === '/' || req.path === '/health') {
+        return next();
+    }
+    if (!isDbReady) {
+        try {
+            await initializeAppDatabase();
+        } catch (err: any) {
+            return res.status(503).json({ error: 'Database initialization failed', details: err?.message });
+        }
+    }
+    next();
+});
+
 // ── API Route Declarations ───────────────────────────────────────────────────
 app.use('/api/teacher', teacherRoutes);
 app.use('/api/classes', classesRoutes);
@@ -405,41 +472,14 @@ semanticRouter.init().catch(err => console.error('Semantic Router init skipped:'
 import { initializeMemoryBridge } from './lib/mcpMemoryBridge.js';
 initializeMemoryBridge();
 
-async function startServer() {
-    try {
-        console.log('[ELORA SERVER] Initializing database...');
-        await initDb();
-        console.log('[ELORA SERVER] Database schema is verified and ready.');
+// ── Server HTTP Port Binding (Immediate for Render port scanner) ─────────────
+const server = app.listen(PORT, HOST, () => {
+    console.log(`[ELORA SERVER] Actively listening on http://${HOST}:${PORT}`);
+});
 
-        // Seed initial demo notifications in non-production environments.
-        if (process.env.NODE_ENV !== 'production') {
-            const teacher = db.users.find(u => u.role === 'teacher');
-            if (teacher) {
-                seedTeacherDemoNotifications(teacher.id);
-                console.log(`[seed] Seeded notifications for teacher ${teacher.id}`);
-            }
-            
-            const parent = db.users.find(u => u.role === 'parent');
-            if (parent) {
-                seedParentDemoNotifications(parent.id);
-                console.log(`[seed] Seeded notifications for parent ${parent.id}`);
-            }
+// Kick off database initialization in background (readiness gate middleware protects API endpoints)
+initializeAppDatabase().catch(err => {
+    console.error('[ELORA SERVER] Database initialization background error:', err);
+});
 
-            const student = db.users.find(u => u.role === 'student');
-            if (student) {
-                seedStudentDemoNotifications(student.id);
-                console.log(`[seed] Seeded notifications for student ${student.id}`);
-            }
-        }
-
-        const server = app.listen(PORT, HOST, () => {
-            console.log(`[ELORA SERVER] Actively listening on http://${HOST}:${PORT}`);
-        });
-        return server;
-    } catch (err) {
-        console.error('[FATAL] Failed to initialize database. Server startup aborted:', err);
-        process.exit(1);
-    }
-}
-
-startServer();
+export { app, server };

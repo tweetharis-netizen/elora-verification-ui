@@ -479,8 +479,8 @@ const FAQSection = () => {
   const [copied, setCopied] = useState(false);
 
   const handleCopyEmail = () => {
-    navigator.clipboard.writeText('tweetharis@gmail.com').catch(() => {
-      setErrorMessage('Failed to copy email address.');
+    navigator.clipboard.writeText('tweetharis@gmail.com').catch((err) => {
+      console.error('Failed to copy email address:', err);
     });
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);

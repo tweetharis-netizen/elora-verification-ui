@@ -253,7 +253,7 @@ export default function UnifiedAssignmentWizard({ classes, isLoadingClasses, onC
     if (!basics.classId) return;
     setSaving(true);
     try {
-      const payload: CreateTeacherAssignmentPayload & { questions?: any; class_id?: any } = {
+      const payload: CreateTeacherAssignmentPayload & { questions?: unknown; class_id?: string } = {
         classId: basics.classId,
         class_id: basics.classId,
         title: title || `${basics.topic} ${isMissionFormat ? 'Mission' : 'Assignment'}`,
@@ -276,7 +276,7 @@ export default function UnifiedAssignmentWizard({ classes, isLoadingClasses, onC
         payload.missionType = missionType;
         payload.difficulty = difficulty;
         payload.reward = reward;
-        payload.estimatedDurationMinutes = difficulty ? DIFFICULTY_META[difficulty].suggestedMinutes : undefined;
+        payload.estimatedDurationMinutes = difficulty && DIFFICULTY_META[difficulty] ? DIFFICULTY_META[difficulty].suggestedMinutes : (difficulty ? 30 : undefined);
       }
 
       console.log("🚨 REAL FRONTEND SENDING:", payload);
@@ -285,13 +285,16 @@ export default function UnifiedAssignmentWizard({ classes, isLoadingClasses, onC
       if (attachments.length > 0 && created?.id) {
          for (const att of attachments) {
              if (att.localFileRef) {
-                 await uploadAssignmentAttachment(created.id, att.id, att.localFileRef).catch(() => {});
+                 await uploadAssignmentAttachment(created.id, att.id, att.localFileRef).catch((err) => {
+                   console.error('Attachment upload failed:', err);
+                 });
              }
          }
       }
 
       onComplete?.();
-    } catch {
+    } catch (err) {
+      console.error('Save failed:', err);
       showToast('Failed to save assignment. Please try again.');
     } finally {
       setSaving(false);

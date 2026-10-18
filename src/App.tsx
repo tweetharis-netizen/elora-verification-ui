@@ -479,7 +479,9 @@ const FAQSection = () => {
   const [copied, setCopied] = useState(false);
 
   const handleCopyEmail = () => {
-    navigator.clipboard.writeText('tweetharis@gmail.com');
+    navigator.clipboard.writeText('tweetharis@gmail.com').catch(() => {
+      setErrorMessage('Failed to copy email address.');
+    });
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   };
@@ -672,11 +674,11 @@ const PilotProgramSection = () => {
         setStatus('success');
       } else {
         const data = await response.json();
-        alert(data.error || 'Something went wrong. Please try again.');
+        setErrorMessage(data.error || 'Something went wrong. Please try again.');
       }
     } catch (err) {
       console.error(err);
-      alert('Failed to connect to the server. Please check your internet and try again.');
+      setErrorMessage('Failed to connect to the server. Please check your internet and try again.');
     } finally {
       setLoading(false);
     }
@@ -987,20 +989,25 @@ export default function App() {
   // Fallback OAuth interceptor (in case Supabase doesn't respect /auth/callback whitelist):
   useEffect(() => {
     if (!isAuthLoading && currentUser && location.pathname === '/') {
-      const isPending = localStorage.getItem('elora_oauth_redirect_pending') === 'true';
-      if (isPending) {
-        localStorage.removeItem('elora_oauth_redirect_pending');
-        const targetRole = (currentUser.role && (currentUser.role === 'teacher' || currentUser.role === 'student' || currentUser.role === 'parent'))
-          ? currentUser.role
-          : ((localStorage.getItem('role') as any) && ['teacher', 'student', 'parent'].includes(localStorage.getItem('role') as string))
-          ? (localStorage.getItem('role') as any)
-          : null;
+      try {
+        const isPending = localStorage.getItem('elora_oauth_redirect_pending') === 'true';
+        if (isPending) {
+          localStorage.removeItem('elora_oauth_redirect_pending');
+          const roleStr = localStorage.getItem('role');
+          const targetRole = (currentUser.role && (currentUser.role === 'teacher' || currentUser.role === 'student' || currentUser.role === 'parent'))
+            ? currentUser.role
+            : (roleStr && ['teacher', 'student', 'parent'].includes(roleStr))
+            ? roleStr
+            : null;
 
-        if (targetRole) {
-          navigate(`/${targetRole}/dashboard`, { replace: true });
-        } else {
-          navigate('/login', { replace: true, state: { needsRoleSelection: true } });
+          if (targetRole) {
+            navigate(`/${targetRole}/dashboard`, { replace: true });
+          } else {
+            navigate('/login', { replace: true, state: { needsRoleSelection: true } });
+          }
         }
+      } catch (err) {
+        console.error('Error handling OAuth redirect:', err);
       }
     }
   }, [currentUser, isAuthLoading, location.pathname, navigate]);

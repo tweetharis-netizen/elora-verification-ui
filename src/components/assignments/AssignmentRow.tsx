@@ -48,7 +48,7 @@ export function AssignmentRow({
     parent: '#DB844A',
   };
 
-  const primaryColor = roleColors[variant];
+  const primaryColor = roleColors[variant] || roleColors.teacher;
 
   // Status Colors
   let statusToneClass = '';

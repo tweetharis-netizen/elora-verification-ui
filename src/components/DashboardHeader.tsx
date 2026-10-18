@@ -72,7 +72,7 @@ export function DashboardHeader({
     }
   };
 
-  const colors = roleColors[role];
+  const colors = roleColors[role] || roleColors.student;
   const accountName = displayName?.trim() || roleLabel;
 
   return (

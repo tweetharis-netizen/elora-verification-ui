@@ -69,7 +69,7 @@ export default function WizardReviewStep({
              <>
                 <div className="rounded-xl bg-slate-50 p-4 border border-slate-100">
                   <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1.5">Difficulty</p>
-                  <p className="text-sm font-bold text-slate-700">{difficulty ? DIFFICULTY_META[difficulty].label : 'Standard'}</p>
+                  <p className="text-sm font-bold text-slate-700">{difficulty ? DIFFICULTY_META[difficulty]?.label : 'Standard'}</p>
                 </div>
                 <div className="rounded-xl bg-slate-50 p-4 col-span-1 sm:col-span-2 border border-slate-100 flex items-center gap-2">
                   <Trophy size={16} className="text-amber-500 shrink-0" />

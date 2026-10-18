@@ -266,7 +266,7 @@ export default function CopilotSidebar({
                       {pendingSuggestion.type === 'gamification' && (
                         <div className="space-y-1.5">
                           <div><strong className="text-slate-800 dark:text-white">Mission:</strong> {MISSION_TYPE_META[pendingSuggestion.data.missionType as MissionType].label}</div>
-                          <div><strong className="text-slate-800 dark:text-white">Difficulty:</strong> {DIFFICULTY_META[pendingSuggestion.data.difficulty as DifficultyTier].label}</div>
+                          <div><strong className="text-slate-800 dark:text-white">Difficulty:</strong> {DIFFICULTY_META[pendingSuggestion.data.difficulty as DifficultyTier]?.label || 'Standard'}</div>
                           <div><strong className="text-slate-800 dark:text-white">Reward:</strong> <span className="bg-amber-50 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 px-1.5 py-0.5 rounded font-medium border border-amber-200 dark:border-amber-500/30">{pendingSuggestion.data.reward.badge} {pendingSuggestion.data.reward.xp} XP</span></div>
                         </div>
                       )}

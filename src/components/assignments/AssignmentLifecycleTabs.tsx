@@ -36,7 +36,7 @@ export function AssignmentLifecycleTabs({
         }
     };
 
-    const colors = roleColors[role];
+    const colors = roleColors[role] || roleColors.teacher;
 
     const tabs: { key: AssignmentLifecycleFilter; label: string; count: number }[] = [
         { key: 'all', label: 'All', count: counts.all },

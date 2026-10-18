@@ -251,7 +251,7 @@ const ArticleDetailPage = () => {
 
   const related = getRelatedArticles(article.relatedSlugs);
   const rag = article.researchAtAGlance;
-  const ragSource = rag != null ? article.sources[rag.sourceIndex] : undefined;
+  const ragSource = rag != null && rag.sourceIndex >= 0 && rag.sourceIndex < article.sources.length ? article.sources[rag.sourceIndex] : undefined;
 
   return (
     <div className="min-h-screen bg-elora-400 text-white selection:bg-elora-100 selection:text-white">

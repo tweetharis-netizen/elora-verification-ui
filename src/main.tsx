@@ -7,6 +7,7 @@ import { AuthProvider } from './auth/AuthContext';
 import App from './App.tsx';
 import ErrorBoundary from './components/ErrorBoundary';
 import { initializeDeviceContext } from './lib/deviceContext';
+import { MotionConfig } from 'motion/react';
 import './index.css';
 // Initialize device context detection (timezone, device type, etc.)
 // This must run before any API calls to ensure device headers are available
@@ -31,7 +32,9 @@ createRoot(document.getElementById('root')!).render(
         <BrowserRouter>
           {/* AuthProvider wraps the whole app so all routes can access auth state */}
           <AuthProvider>
-            <App />
+            <MotionConfig reducedMotion='user'>
+              <App />
+            </MotionConfig>
           </AuthProvider>
         </BrowserRouter>
       </PostHogProvider>

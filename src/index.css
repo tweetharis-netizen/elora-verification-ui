@@ -2512,7 +2512,8 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .animate-pulse, .animate-bounce, .animate-ping {
+  .animate-pulse, .animate-bounce, .animate-ping,
+  .animate-float, .animate-float-delayed, .animate-blob, .animate-luminous-breath {
     animation: none !important;
   }
 }

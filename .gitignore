@@ -50,3 +50,8 @@ output/
 patch.*
 check_*.*
 scratch/
+*.sqlite
+scenario-failure-*.png
+playwright-report/
+test-results/
+

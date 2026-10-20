@@ -1,20 +1,36 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# Elora
 
-# Run and deploy your AI Studio app
+Elora is a classroom platform with role-based spaces for teachers, students and parents and an AI copilot, built in Singapore. It provides tailored spaces and intelligent assistance for school communities.
 
-This contains everything you need to run your app locally.
+## Requirements
 
-View your app in AI Studio: https://ai.studio/apps/c1022a96-ea83-47e0-9568-85ac26118659
+- Node.js 22 (used in CI)
 
-## Run Locally
-
-**Prerequisites:**  Node.js
-
+## Getting Started
 
 1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+   ```bash
+   npm install
+   ```
+
+2. Configure environment:
+   Copy `.env.example` to `.env` and set environment variables.
+
+3. Start development server:
+   ```bash
+   npm run dev
+   ```
+
+## Running Tests
+
+Run the test suite:
+```bash
+npm test
+```
+
+## Documentation
+
+- [ARCHITECTURE_MAP.md](ARCHITECTURE_MAP.md)
+- [docs/classroom-ui-style.md](docs/classroom-ui-style.md)
+- [DEPLOYMENT.md](DEPLOYMENT.md)
+- [RUNBOOK.md](RUNBOOK.md)

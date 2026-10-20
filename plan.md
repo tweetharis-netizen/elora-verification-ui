@@ -1,3 +1,7 @@
+> Note: This is a historical planning document.
+> Auth is now JWT plus Supabase.
+> The current architecture is in ARCHITECTURE_MAP.md.
+
 # Elora Repo Interrogation Snapshot (Summarized)
 
 Date: 2026-04-09  

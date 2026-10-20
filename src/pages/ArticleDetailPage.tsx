@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { Link, useParams, Navigate } from 'react-router-dom';
 import { Clock, ArrowLeft, ArrowRight, ExternalLink, BookOpen, FlaskConical } from 'lucide-react';
 import { Header, Footer } from '../App';

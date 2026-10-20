@@ -1,6 +1,6 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Toaster } from 'react-hot-toast';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import {
   CheckCircle2, Clock, Users, BookOpen, MessageSquare, BarChart3, Shield,
   Sparkles, Menu, X, ChevronRight, ChevronDown, Mail, GraduationCap, Heart,

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { ChevronLeft, ChevronRight, Plus, X, Pin, Clock, CalendarDays, Trash2, Edit2, Bookmark, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { EloraRole } from '@/config/navigation';

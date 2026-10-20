@@ -4,8 +4,8 @@ function patchTeacher() {
     const file = 'c:/Users/tweet/elora(new)/elora-verification-ui/src/pages/TeacherDashboardPage.tsx';
     let content = fs.readFileSync(file, 'utf8');
 
-    if (!content.includes('framer-motion')) {
-        content = content.replace("import {", "import { motion, AnimatePresence } from 'framer-motion';\nimport {");
+    if (!content.includes('motion/react')) {
+        content = content.replace("import {", "import { motion, AnimatePresence } from 'motion/react';\nimport {");
     }
     if (!content.includes('SlidersHorizontal')) {
         content = content.replace(/import \{([^}]+)\} from 'lucide-react';/, (m, p1) => {
@@ -59,8 +59,8 @@ function patchStudent() {
     const file = 'c:/Users/tweet/elora(new)/elora-verification-ui/src/pages/StudentDashboardPage.tsx';
     let content = fs.readFileSync(file, 'utf8');
 
-    if (!content.includes('framer-motion')) {
-        content = content.replace("import {", "import { motion, AnimatePresence } from 'framer-motion';\nimport {");
+    if (!content.includes('motion/react')) {
+        content = content.replace("import {", "import { motion, AnimatePresence } from 'motion/react';\nimport {");
     }
     if (!content.includes('SlidersHorizontal')) {
         content = content.replace(/import \{([^}]+)\} from 'lucide-react';/, (m, p1) => {

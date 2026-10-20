@@ -12,7 +12,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useEffect, useState, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-react';
 import { getAuthHeaders, API_BASE } from '../../services/dataService';
 

@@ -4,7 +4,7 @@ import React, {
   useRef,
   useCallback,
 } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { ChevronLeft, Cloud, CloudOff, Loader2, X, CornerDownRight } from 'lucide-react';
 import { getAuthHeaders, API_BASE } from '../../services/dataService';
 

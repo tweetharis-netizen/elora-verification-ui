@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ChevronDown, Check, SlidersHorizontal, BookOpen } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 
 export type StatusFilterOption = 'all' | 'overdue' | 'due_soon' | 'completed';
 export type TypeFilterOption = 'all' | 'standard' | 'mission';

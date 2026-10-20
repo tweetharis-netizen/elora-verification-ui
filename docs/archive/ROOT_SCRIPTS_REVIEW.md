@@ -39,3 +39,12 @@ This inventory of root-level one-off scripts is for the owner to decide which sc
 | remove_isdemo.cjs | 327 bytes | none |
 | rewrite_app.cjs | 2231 bytes | none |
 | rewrite_app.py | 2270 bytes | none |
+| fix.cjs | 331 bytes | none |
+| fix.js | 331 bytes | none |
+| patch.cjs | 2697 bytes | none |
+| refactor_teacher.cjs | 13912 bytes | none |
+| show_results.ps1 | 310 bytes | none |
+| test_phase2.ps1 | 15614 bytes | none |
+| update_copilot.cjs | 1098 bytes | none |
+| update_dashboards.cjs | 1038 bytes | none |
+| update_dashboards.py | 1030 bytes | none |

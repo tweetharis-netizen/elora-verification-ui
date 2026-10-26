@@ -44,6 +44,11 @@ router.post('/', requireAuth, requireRole('student'), async (req: AuthRequest, r
     try {
         const callerId = req.user!.id;
         const { id, assignment_id, content, status } = req.body;
+
+        if (status !== undefined && status !== 'draft') {
+            return res.status(400).json({ error: 'INVALID_STATUS' });
+        }
+
         // Ignore any body student_id — always use the authenticated caller.
         const bodyStudentId = req.body.student_id;
         if (bodyStudentId && bodyStudentId !== callerId) {

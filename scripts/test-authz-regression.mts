@@ -277,6 +277,13 @@ try {
             body: { id: submissionXId, assignment_id: assignmentId, content: 'Tamper other submission' }
         });
         assert(r6.status === 403, 'S updating another student submission id -> 403');
+
+        // S passes status other than 'draft' -> 400
+        const r7 = await req('POST', '/api/submissions', {
+            token: tokenS,
+            body: { assignment_id: assignmentId, content: 'Student S graded attempt', status: 'graded' }
+        });
+        assert(r7.status === 400, "Student POST with status 'graded' -> 400");
     }
 
     console.log('\n--- Test Group 3: GET /assignment/:aid/student/:sid ---');

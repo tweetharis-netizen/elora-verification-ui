@@ -4,25 +4,85 @@ import { evaluateSubmission, gradeSubmissionWithAI } from '../services/aiGrading
 import { randomUUID } from 'crypto';
 import { syncStudentSubmissionToGoogle } from '../controllers/googleClassroom.js';
 import { recordLearnerEvidence } from '../services/learningProfileService.js';
-import { requireAuth, requireRole } from '../middleware/auth.js';
+import { requireAuth, requireRole, type AuthRequest } from '../middleware/auth.js';
+import { isTeacherInClass } from '../services/classroomAuth.js';
 
 const router = Router();
 
+// ── Local helpers ────────────────────────────────────────────────────────────
+
+/** True if the caller is the owner of assignment or a co-teacher of its class.
+ *  Mirrors the same rule used in GET /:id of assignments.ts.
+ */
+async function callerCanManageAssignment(
+    userId: string,
+    assignment: { teacher_id?: string | null; class_id?: string | null }
+): Promise<boolean> {
+    if (!userId) return false;
+    if (assignment.teacher_id && assignment.teacher_id === userId) return true;
+    if (assignment.class_id) {
+        return isTeacherInClass(userId, assignment.class_id);
+    }
+    return false;
+}
+
+/** True if student is actively enrolled in the assignment's class.
+ *  If class_id is null the assignment has no class restriction → treat as enrolled.
+ */
+async function studentIsEnrolled(studentId: string, assignment: { class_id?: string | null }): Promise<boolean> {
+    if (!assignment.class_id) return true;
+    const row = await db.get(
+        `SELECT 1 FROM enrollments WHERE class_id = ? AND student_id = ? AND status = 'active'`,
+        assignment.class_id, studentId
+    );
+    return !!row;
+}
+
+// ── B1: POST / — students only, strong ownership enforcement ─────────────────
 // POST / - Create or update a draft submission
-router.post('/', async (req, res) => {
+router.post('/', requireAuth, requireRole('student'), async (req: AuthRequest, res) => {
     try {
-        const { id, assignment_id, student_id, content, status } = req.body;
-        if (!assignment_id || !student_id || !content) {
+        const callerId = req.user!.id;
+        const { id, assignment_id, content, status } = req.body;
+        // Ignore any body student_id — always use the authenticated caller.
+        const bodyStudentId = req.body.student_id;
+        if (bodyStudentId && bodyStudentId !== callerId) {
+            return res.status(403).json({ error: 'FORBIDDEN' });
+        }
+        const student_id = callerId;
+
+        if (!assignment_id || !content) {
             return res.status(400).json({ error: 'Missing required fields' });
+        }
+
+        // Assignment must exist and be published.
+        const assignment = await db.get(`SELECT * FROM assignments WHERE id = ?`, assignment_id);
+        if (!assignment) {
+            return res.status(404).json({ error: 'Assignment not found' });
+        }
+        if (assignment.status !== 'published') {
+            return res.status(403).json({ error: 'FORBIDDEN' });
+        }
+
+        // Student must be actively enrolled (null class_id → no restriction).
+        const enrolled = await studentIsEnrolled(student_id, assignment);
+        if (!enrolled) {
+            return res.status(403).json({ error: 'FORBIDDEN' });
         }
 
         const submissionId = id || randomUUID();
         const submissionStatus = status || 'draft';
 
-        // Check if submission exists
+        // If an existing submission id is supplied it must belong to this student
+        // and must not be 'completed' or 'graded'.
         const existing = await db.get(`SELECT * FROM submissions WHERE id = ?`, submissionId);
-        
         if (existing) {
+            if (existing.student_id !== student_id) {
+                return res.status(403).json({ error: 'FORBIDDEN' });
+            }
+            if (existing.status === 'completed' || existing.status === 'graded') {
+                return res.status(403).json({ error: 'FORBIDDEN' });
+            }
             await db.run(
                 `UPDATE submissions SET content = ?, status = ? WHERE id = ?`,
                 content, submissionStatus, submissionId
@@ -42,21 +102,31 @@ router.post('/', async (req, res) => {
     }
 });
 
-// GET /assignment/:assignmentId/student/:studentId - Fetch a specific student's submission with evaluation
-router.get('/assignment/:assignmentId/student/:studentId', async (req, res) => {
+// ── B2: GET /assignment/:assignmentId/student/:studentId ─────────────────────
+// requireAuth + requireRole('teacher') + owner or co-teacher of assignment's class.
+router.get('/assignment/:assignmentId/student/:studentId', requireAuth, requireRole('teacher'), async (req: AuthRequest, res) => {
     try {
         const { assignmentId, studentId } = req.params;
+
+        const assignment = await db.get(`SELECT * FROM assignments WHERE id = ?`, assignmentId);
+        if (!assignment) {
+            return res.status(404).json({ error: 'Assignment not found' });
+        }
+
+        const canManage = await callerCanManageAssignment(req.user!.id, assignment);
+        if (!canManage) {
+            return res.status(403).json({ error: 'FORBIDDEN' });
+        }
+
         const submission = await db.get(
             `SELECT * FROM submissions WHERE assignment_id = ? AND student_id = ?`,
             assignmentId, studentId
         );
-        
+
         if (!submission) {
             return res.status(404).json({ error: 'Submission not found' });
         }
 
-        const assignment = await db.get(`SELECT questions FROM assignments WHERE id = ?`, assignmentId);
-        
         const evaluation = await db.get(
             `SELECT * FROM evaluations WHERE submission_id = ? ORDER BY created_at DESC LIMIT 1`,
             submission.id
@@ -73,12 +143,25 @@ router.get('/assignment/:assignmentId/student/:studentId', async (req, res) => {
     }
 });
 
-// GET /assignment/:assignmentId - Fetch all submissions for an assignment
-router.get('/assignment/:assignmentId', async (req, res) => {
+// ── B3: GET /assignment/:assignmentId — all submissions for an assignment ─────
+// requireAuth + requireRole('teacher') + owner or co-teacher check.
+router.get('/assignment/:assignmentId', requireAuth, requireRole('teacher'), async (req: AuthRequest, res) => {
     try {
+        const { assignmentId } = req.params;
+
+        const assignment = await db.get(`SELECT * FROM assignments WHERE id = ?`, assignmentId);
+        if (!assignment) {
+            return res.status(404).json({ error: 'Assignment not found' });
+        }
+
+        const canManage = await callerCanManageAssignment(req.user!.id, assignment);
+        if (!canManage) {
+            return res.status(403).json({ error: 'FORBIDDEN' });
+        }
+
         const submissions = await db.all(
             `SELECT * FROM submissions WHERE assignment_id = ?`,
-            req.params.assignmentId
+            assignmentId
         );
         res.json(submissions);
     } catch (error: any) {
@@ -87,14 +170,18 @@ router.get('/assignment/:assignmentId', async (req, res) => {
     }
 });
 
-// POST /:id/ai-check - Formative loop request
-router.post('/:id/ai-check', async (req, res) => {
+// ── B4: POST /:id/ai-check — student who owns the submission only ─────────────
+router.post('/:id/ai-check', requireAuth, async (req: AuthRequest, res) => {
     try {
         const submissionId = req.params.id;
         const submission = await db.get(`SELECT * FROM submissions WHERE id = ?`, submissionId);
         
         if (!submission) {
             return res.status(404).json({ error: 'Submission not found' });
+        }
+
+        if (submission.student_id !== req.user!.id) {
+            return res.status(403).json({ error: 'FORBIDDEN' });
         }
 
         if (submission.ai_check_count >= 3) {
@@ -131,14 +218,18 @@ router.post('/:id/ai-check', async (req, res) => {
     }
 });
 
-// POST /:id/submit - Turn in submission & execute AI Auto-Grading pipeline
-router.post('/:id/submit', async (req, res) => {
+// ── B5: POST /:id/submit — student who owns the submission only ───────────────
+router.post('/:id/submit', requireAuth, async (req: AuthRequest, res) => {
     try {
         const submissionId = req.params.id;
         const submission = await db.get(`SELECT * FROM submissions WHERE id = ?`, submissionId);
         
         if (!submission) {
             return res.status(404).json({ error: 'Submission not found' });
+        }
+
+        if (submission.student_id !== req.user!.id) {
+            return res.status(403).json({ error: 'FORBIDDEN' });
         }
 
         if (submission.status === 'completed' || submission.status === 'graded') {
@@ -230,8 +321,8 @@ router.post('/:id/submit', async (req, res) => {
     }
 });
 
-// POST /:id/grade - Summative grading by teacher (auth required: teacher only)
-router.post('/:id/grade', requireAuth, requireRole('teacher'), async (req, res) => {
+// ── B6: POST /:id/grade — teacher only + owner or co-teacher check ────────────
+router.post('/:id/grade', requireAuth, requireRole('teacher'), async (req: AuthRequest, res) => {
     try {
         const submissionId = req.params.id;
         const { score: reqScore, feedback: reqFeedback } = req.body || {};
@@ -242,6 +333,12 @@ router.post('/:id/grade', requireAuth, requireRole('teacher'), async (req, res) 
         }
 
         const assignment = await db.get(`SELECT * FROM assignments WHERE id = ?`, submission.assignment_id);
+
+        // Owner or co-teacher check.
+        const canManage = await callerCanManageAssignment(req.user!.id, assignment || {});
+        if (!canManage) {
+            return res.status(403).json({ error: 'FORBIDDEN' });
+        }
 
         let finalScore = reqScore;
         let finalFeedback = reqFeedback;

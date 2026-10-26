@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { postUseCaseLLMHandler, postEmbedLLMHandler, getLlmStatusHandler, getLlmTelemetryHandler } from '../controllers/llm.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -15,10 +15,10 @@ const copilotLimiter = rateLimit({
 router.get('/status', getLlmStatusHandler);
 
 // GET /api/llm/telemetry (Diagnostics telemetry buffer)
-router.get('/telemetry', getLlmTelemetryHandler);
+router.get('/telemetry', requireAuth, requireRole('teacher'), getLlmTelemetryHandler);
 
 // POST /api/llm/embed
-router.post('/embed', postEmbedLLMHandler);
+router.post('/embed', requireAuth, requireRole('teacher'), postEmbedLLMHandler);
 
 // POST /api/llm/:useCase
 router.post('/:useCase', requireAuth, copilotLimiter, postUseCaseLLMHandler);

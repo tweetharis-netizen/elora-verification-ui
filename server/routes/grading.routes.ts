@@ -1,9 +1,10 @@
 import { Router, Request, Response } from 'express';
 import { evaluatePullRequest } from '../services/prGrader.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
 
 const router = Router();
 
-router.post('/evaluate-pr', async (req: Request, res: Response): Promise<void> => {
+router.post('/evaluate-pr', requireAuth, requireRole('teacher'), async (req: Request, res: Response): Promise<void> => {
   try {
     const { owner, repo, pullNumber, rubric, studentId, assignmentId } = req.body;
 

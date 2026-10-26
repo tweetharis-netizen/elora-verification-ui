@@ -1,9 +1,10 @@
 import express, { Request, Response } from 'express';
 import { getSystemPrompt } from '../controllers/ai.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
 
 const router = express.Router();
 
-router.post('/gemini-suggest', async (req: Request, res: Response) => {
+router.post('/gemini-suggest', requireAuth, requireRole('teacher'), async (req: Request, res: Response) => {
   try {
     const apiKey = process.env.GROQ_API_KEY;
     if (!apiKey) {

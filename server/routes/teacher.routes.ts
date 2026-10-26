@@ -21,7 +21,7 @@ const router = Router();
 router.get('/stats', requireAuth, requireRole('teacher'), getTeacherStats);
 router.get('/classes', requireAuth, requireRole('teacher'), getTeacherClasses);
 router.get('/insights/needs-attention', requireAuth, requireRole('teacher'), getInsightsNeedsAttention);
-router.get('/telemetry', getTeacherTelemetry);
+router.get('/telemetry', requireAuth, requireRole('teacher'), getTeacherTelemetry);
 router.post('/intervene', requireAuth, requireRole('teacher'), createTeacherHint);
 router.post('/intervention-plan', requireAuth, requireRole('teacher'), generateInterventionPlan);
 router.post('/nudges', requireAuth, requireRole('teacher'), sendTeacherNudge);

@@ -32,7 +32,8 @@
     "test:auth-api-route-guards": "tsx scripts/test-auth-api-route-guards.mts",
     "test:document-upload-security": "tsx scripts/test-document-upload-security.mts",
     "test:teacher-signup": "tsx scripts/test-teacher-access-code-signup.mts",
-    "test:signup-regression": "tsx scripts/test-signup-regression.mts"
+    "test:signup-regression": "tsx scripts/test-signup-regression.mts",
+    "test:authz-regression": "tsx scripts/test-authz-regression.mts"
   },
   "dependencies": {
     "@codesandbox/sandpack-react": "^2.20.0",

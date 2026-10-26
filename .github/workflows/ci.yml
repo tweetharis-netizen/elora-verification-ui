@@ -42,3 +42,4 @@ jobs:
           npx tsx scripts/test-auth-timeout.mts
           npx tsx scripts/test-auth-role-routing.mts
           npm run test:teacher-signup
+          npm run test:authz-regression

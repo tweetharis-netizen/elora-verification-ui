@@ -69,6 +69,7 @@ import dashboardRoutes from './routes/dashboard.routes.js';
 import notesRoutes from './routes/notes.routes.js';
 import feynmanRoutes from './routes/feynman.routes.js';
 import { semanticRouter } from './services/semanticRouter.js';
+import { requireSharedSecret } from './middleware/requireSharedSecret.js';
 
 const app = express();
 app.set('trust proxy', 1);
@@ -368,8 +369,8 @@ app.use('/api/student', studentsRoutes);
 app.use('/api/parent', parentsRoutes);
 app.use('/api/ai', aiRateLimiter, aiRoutes);
 app.use('/api/llm', aiRateLimiter, llmRoutes);
-app.use('/api/mcp', mcpRoutes);
-app.use('/api/internal/mcp', mcpStatusRoutes);
+app.use('/api/mcp', requireSharedSecret('MCP_GATEWAY_SECRET', 'x-mcp-gateway-secret'), mcpRoutes);
+app.use('/api/internal/mcp', requireSharedSecret('INTERNAL_API_SECRET', 'x-internal-secret'), mcpStatusRoutes);
 app.use('/api/copilot', copilotFeedbackRoutes);
 app.use('/api/internal/copilot', copilotInsightsRoutes);
 app.use('/api/ml/feedback', mlFeedbackRoutes);

@@ -45,6 +45,9 @@ const gradingRoutes = (await import('../server/routes/grading.routes.js')).defau
 const llmRoutes = (await import('../server/routes/llm.routes.js')).default;
 const questRoutes = (await import('../server/routes/quest.routes.js')).default;
 const teacherRoutes = (await import('../server/routes/teacher.routes.js')).default;
+const mcpRoutes = (await import('../server/routes/mcp.routes.js')).default;
+const mcpStatusRoutes = (await import('../server/routes/mcpStatus.routes.js')).default;
+const { requireSharedSecret } = await import('../server/middleware/requireSharedSecret.js');
 
 // JWT helper
 function makeJwt(userId: string, role: string): string {
@@ -62,6 +65,8 @@ app.use('/api/grading', gradingRoutes);
 app.use('/api/llm', llmRoutes);
 app.use('/api/quests', questRoutes);
 app.use('/api/teacher', teacherRoutes);
+app.use('/api/mcp', requireSharedSecret('MCP_GATEWAY_SECRET', 'x-mcp-gateway-secret'), mcpRoutes);
+app.use('/api/internal/mcp', requireSharedSecret('INTERNAL_API_SECRET', 'x-internal-secret'), mcpStatusRoutes);
 
 const server = http.createServer(app);
 await new Promise<void>(resolve => server.listen(0, '127.0.0.1', () => resolve()));
@@ -447,6 +452,51 @@ try {
 
         const qAuthA = await req('GET', '/api/quests', { token: tokenA });
         assert(qAuthA.status === 200, `Teacher GET /api/quests -> 200 (got ${qAuthA.status})`);
+    }
+
+    console.log('\n--- Test Group 8: requireSharedSecret middleware (MCP gateway + internal secret) ---');
+    {
+        // ── Config A: secrets UNSET ──────────────────────────────────────────
+        delete process.env.MCP_GATEWAY_SECRET;
+        delete process.env.INTERNAL_API_SECRET;
+
+        const mcpBody = { jsonrpc: '2.0', id: 1, method: 'tools/list' };
+
+        // Unset → 503 regardless of header
+        const u1 = await req('POST', '/api/mcp/rpc', { body: mcpBody, headers: { 'mcp-method': 'tools/list' } });
+        assert(u1.status === 503, 'MCP unset secret → 503');
+
+        const u2 = await req('GET', '/api/internal/mcp/status');
+        assert(u2.status === 503, 'Internal MCP unset secret → 503');
+
+        // ── Config B: secrets SET ─────────────────────────────────────────────
+        process.env.MCP_GATEWAY_SECRET = 'test-mcp-secret-b5';
+        process.env.INTERNAL_API_SECRET = 'test-internal-secret-b5';
+
+        // Missing header → 401
+        const m1 = await req('POST', '/api/mcp/rpc', { body: mcpBody, headers: { 'mcp-method': 'tools/list' } });
+        assert(m1.status === 401, 'MCP missing header → 401');
+
+        const m2 = await req('GET', '/api/internal/mcp/status');
+        assert(m2.status === 401, 'Internal MCP missing header → 401');
+
+        // Wrong header → 401
+        const w1 = await req('POST', '/api/mcp/rpc', { body: mcpBody, headers: { 'x-mcp-gateway-secret': 'wrong', 'mcp-method': 'tools/list' } });
+        assert(w1.status === 401, 'MCP wrong header → 401');
+
+        const w2 = await req('GET', '/api/internal/mcp/status', { headers: { 'x-internal-secret': 'wrong' } });
+        assert(w2.status === 401, 'Internal MCP wrong header → 401');
+
+        // Correct header → passes (200 or whatever the route returns)
+        const c1 = await req('POST', '/api/mcp/rpc', { body: mcpBody, headers: { 'x-mcp-gateway-secret': 'test-mcp-secret-b5', 'mcp-method': 'tools/list' } });
+        assert(c1.status !== 401 && c1.status !== 503, `MCP correct header → not 401/503 (got ${c1.status})`);
+
+        const c2 = await req('GET', '/api/internal/mcp/status', { headers: { 'x-internal-secret': 'test-internal-secret-b5' } });
+        assert(c2.status !== 401 && c2.status !== 503, `Internal MCP correct header → not 401/503 (got ${c2.status})`);
+
+        // Cleanup env
+        delete process.env.MCP_GATEWAY_SECRET;
+        delete process.env.INTERNAL_API_SECRET;
     }
 
 } finally {

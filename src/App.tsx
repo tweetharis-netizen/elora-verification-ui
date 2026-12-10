@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { Toaster } from 'react-hot-toast';
-import {
-  CheckCircle2, Target, Repeat, Menu, X, ArrowRight
-} from 'lucide-react';
+import { Menu, X, ArrowRight } from 'lucide-react';
 import { Routes, Route, Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import ProtectedRoute from './components/ProtectedRoute';
 import { EloraLogo } from './components/EloraLogo';
@@ -63,24 +61,10 @@ const RouteLoadingFallback = () => <RouteShellFallback />;
 
 // ─── 1) Top Nav ───────────────────────────────────────────────────────────────
 
-export const Header = ({ onTryQuestion }: { onTryQuestion?: () => void }) => {
+export const Header = () => {
   const [isOpen, setIsOpen] = useState(false);
   const location = useLocation();
   const onHome = location.pathname === '/';
-
-  const handleTryQuestion = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    setIsOpen(false);
-    if (onHome) {
-      e.preventDefault();
-      if (onTryQuestion) {
-        onTryQuestion();
-      } else {
-        const el = document.getElementById('step-checker');
-        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        el?.focus({ preventScroll: true });
-      }
-    }
-  };
 
   return (
     <header className="sticky top-0 left-0 right-0 z-50 border-b border-white/10 bg-elora-400/95 backdrop-blur-md">
@@ -102,13 +86,12 @@ export const Header = ({ onTryQuestion }: { onTryQuestion?: () => void }) => {
           <Link to="/login" className="text-sm font-medium text-white/85 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100 rounded px-2 py-1">
             Log in
           </Link>
-          <a
-            href={onHome ? '#step-checker' : '/#step-checker'}
-            onClick={handleTryQuestion}
+          <Link
+            to="/demo/student"
             className="bg-white text-elora-400 px-4 py-2 rounded-md text-sm font-semibold hover:bg-white/90 transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DDB76A]"
           >
-            Try a Question
-          </a>
+            Start practising
+          </Link>
         </div>
 
         <button
@@ -132,13 +115,13 @@ export const Header = ({ onTryQuestion }: { onTryQuestion?: () => void }) => {
             <Link to="/login" onClick={() => setIsOpen(false)} className="block py-2 text-white/90 hover:text-white font-medium text-center border border-white/20 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100">
               Log in
             </Link>
-            <a
-              href={onHome ? '#step-checker' : '/#step-checker'}
-              onClick={handleTryQuestion}
+            <Link
+              to="/demo/student"
+              onClick={() => setIsOpen(false)}
               className="block w-full bg-white text-elora-400 px-4 py-2.5 rounded-md text-sm font-semibold text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DDB76A]"
             >
-              Try a Question
-            </a>
+              Start practising
+            </Link>
           </div>
         </div>
       )}
@@ -151,11 +134,9 @@ export const Header = ({ onTryQuestion }: { onTryQuestion?: () => void }) => {
 const Hero = ({
   widgetRef,
   highlightWidget,
-  onFocusWidget,
 }: {
   widgetRef: React.RefObject<HTMLDivElement | null>;
   highlightWidget: boolean;
-  onFocusWidget: () => void;
 }) => {
   return (
     <section id="hero" className="relative bg-elora-400 text-white py-16 md:py-24 border-b border-white/10 overflow-hidden">
@@ -172,13 +153,12 @@ const Hero = ({
             Practise MOE Math and Science step by step, see the exact line where your working broke, and fix weak topics before your next WA.
           </p>
           <div className="flex flex-wrap items-center gap-4">
-            <button
-              type="button"
-              onClick={onFocusWidget}
-              className="bg-white text-elora-400 px-6 py-3.5 rounded-lg font-semibold text-sm transition-all hover:bg-white/90 hover:-translate-y-0.5 shadow-md hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DDB76A]"
+            <Link
+              to="/demo/student"
+              className="inline-flex items-center justify-center bg-white text-elora-400 px-6 py-3.5 rounded-lg font-semibold text-sm transition-all hover:bg-white/90 hover:-translate-y-0.5 shadow-md hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DDB76A]"
             >
-              Try 3 Questions Free
-            </button>
+              Start practising
+            </Link>
             <Link
               to="/login"
               className="inline-flex items-center justify-center bg-transparent hover:bg-white/10 text-white px-6 py-3.5 rounded-lg font-medium text-sm transition-all border border-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
@@ -199,27 +179,21 @@ const Hero = ({
 // ─── 3) Why Not ChatGPT? ──────────────────────────────────────────────────────
 
 const WhyNotChatGPTSection = () => {
-  const pillars = [
+  const rows = [
     {
-      title: 'MOE Method Marks',
-      description:
-        'Checks each line of your working against SEAB-style M1 method and A1 accuracy steps, instead of only grading the final answer.',
-      icon: CheckCircle2,
-      iconClasses: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+      dimension: 'Feedback',
+      generic: 'Dumps the final answer',
+      elora: 'Pinpoints the exact broken line',
     },
     {
-      title: 'No Answer Dumping',
-      description:
-        'Flags the exact line where your factorisation, inequality sign, or formula broke so you correct the reasoning yourself.',
-      icon: Target,
-      iconClasses: 'bg-[#EAE4F2] text-elora-300 border-elora-200/20',
+      dimension: 'Marking',
+      generic: 'Generic math steps',
+      elora: 'SEAB-style M1 / A1 rubrics',
     },
     {
-      title: 'Tracks Recurring Mistakes',
-      description:
-        'Logs repeated error patterns across topics — like flipped inequality ranges or dropped terms — so WA revision targets weak areas.',
-      icon: Repeat,
-      iconClasses: 'bg-amber-50 text-amber-900 border-amber-200',
+      dimension: 'Memory',
+      generic: 'Starts blank every chat',
+      elora: 'Tracks recurring error patterns',
     },
   ];
 
@@ -235,23 +209,48 @@ const WhyNotChatGPTSection = () => {
           </h2>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-6">
-          {pillars.map((pillar) => (
-            <div
-              key={pillar.title}
-              className="rounded-2xl bg-white border border-elora-400/12 p-7 shadow-sm flex flex-col"
-            >
-              <div className={`w-11 h-11 rounded-xl border flex items-center justify-center mb-5 ${pillar.iconClasses}`}>
-                <pillar.icon className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <h3 className="text-xl font-semibold text-elora-400 mb-3 tracking-tight">
-                {pillar.title}
-              </h3>
-              <p className="text-sm sm:text-base text-elora-300/85 leading-relaxed">
-                {pillar.description}
-              </p>
+        <div className="w-full">
+          <div className="hidden md:grid md:grid-cols-12 md:gap-8 pb-3.5 border-b border-elora-400/15">
+            <div className="md:col-span-3" />
+            <div className="md:col-span-4 text-xs font-bold uppercase tracking-widest text-elora-300/60">
+              Generic AI
             </div>
-          ))}
+            <div className="md:col-span-5 text-xs font-bold uppercase tracking-widest text-elora-400 flex items-center gap-2">
+              <span className="h-1.5 w-1.5 rounded-full bg-elora-200" aria-hidden="true" />
+              Elora
+            </div>
+          </div>
+
+          <div className="divide-y divide-elora-400/12 border-t md:border-t-0 border-b border-elora-400/15">
+            {rows.map((row) => (
+              <div
+                key={row.dimension}
+                className="py-5 md:py-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-8 md:items-baseline"
+              >
+                <div className="md:col-span-3 text-xs font-bold uppercase tracking-widest text-elora-200">
+                  {row.dimension}
+                </div>
+                <div className="grid grid-cols-2 gap-5 md:contents">
+                  <div className="md:col-span-4">
+                    <span className="block md:hidden text-[11px] font-bold uppercase tracking-wider text-elora-300/60 mb-1">
+                      Generic AI
+                    </span>
+                    <span className="text-sm sm:text-base text-elora-300/75 leading-relaxed">
+                      {row.generic}
+                    </span>
+                  </div>
+                  <div className="md:col-span-5">
+                    <span className="block md:hidden text-[11px] font-bold uppercase tracking-wider text-elora-400 mb-1">
+                      Elora
+                    </span>
+                    <span className="text-sm sm:text-base font-semibold text-elora-400 leading-relaxed">
+                      {row.elora}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </section>
@@ -265,38 +264,22 @@ const SupportedSyllabusesSection = () => {
     {
       subject: 'Additional Mathematics',
       tag: 'Sec 3–4 · G3 & O-Level',
-      topics: [
-        'Quadratic inequalities & equations',
-        'Surds & indices',
-        'Algebraic manipulation',
-      ],
+      summary: 'Quadratic inequalities & equations, surds & indices, algebraic manipulation',
     },
     {
       subject: 'Mathematics (E-Math)',
       tag: 'Sec 1–4 · G1–G3 & O-Level',
-      topics: [
-        'Linear inequalities & quadratic graphs',
-        'Congruence, similarity & Pythagoras',
-        'Statistics & cumulative frequency',
-      ],
+      summary: 'Linear inequalities & quadratic graphs, congruence & Pythagoras, statistics',
     },
     {
       subject: 'Physics',
       tag: 'Sec 3–4 · G3 & O-Level',
-      topics: [
-        'Kinematics & motion graphs',
-        'Uniformly accelerated motion',
-        "Newton's laws, forces & free-body diagrams",
-      ],
+      summary: "Kinematics & motion graphs, uniformly accelerated motion, Newton's laws & forces",
     },
     {
       subject: 'Lower Secondary Science',
       tag: 'Sec 1–2 · G1–G3',
-      topics: [
-        'Plant & animal cell structure',
-        'Elements, compounds & mixtures',
-        'Physical & chemical changes',
-      ],
+      summary: 'Plant & animal cell structure, elements, compounds & mixtures, physical & chemical changes',
     },
   ];
 
@@ -317,31 +300,26 @@ const SupportedSyllabusesSection = () => {
             to="/demo/student"
             className="inline-flex items-center gap-2 self-start md:self-auto text-sm font-semibold text-white bg-white/10 hover:bg-white/15 border border-white/20 px-5 py-2.5 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DDB76A]"
           >
-            Open student demo
+            Start practising
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </Link>
         </div>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="border-t border-b border-white/15 divide-y divide-white/12">
           {syllabuses.map((item) => (
             <div
               key={item.subject}
-              className="rounded-2xl bg-white/8 border border-white/15 p-6 flex flex-col"
+              className="py-5 md:py-6 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-6 md:items-baseline"
             >
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#DDB76A] mb-2">
-                {item.tag}
-              </span>
-              <h3 className="text-lg font-semibold text-white mb-4 tracking-tight">
+              <h3 className="md:col-span-4 text-lg font-semibold text-white tracking-tight">
                 {item.subject}
               </h3>
-              <ul className="space-y-2.5 text-sm text-white/80">
-                {item.topics.map((topic) => (
-                  <li key={topic} className="flex items-start gap-2">
-                    <span className="mt-2 h-1.5 w-1.5 rounded-full bg-[#7BB099] shrink-0" />
-                    <span>{topic}</span>
-                  </li>
-                ))}
-              </ul>
+              <span className="md:col-span-3 text-[11px] font-bold uppercase tracking-wider text-[#DDB76A]">
+                {item.tag}
+              </span>
+              <p className="md:col-span-5 text-sm text-white/80 leading-relaxed">
+                {item.summary}
+              </p>
             </div>
           ))}
         </div>
@@ -454,13 +432,9 @@ const Home = () => {
 
   return (
     <div className="min-h-screen bg-elora-400 selection:bg-elora-100 selection:text-white">
-      <Header onTryQuestion={focusStepChecker} />
+      <Header />
       <main>
-        <Hero
-          widgetRef={widgetRef}
-          highlightWidget={highlightWidget}
-          onFocusWidget={focusStepChecker}
-        />
+        <Hero widgetRef={widgetRef} highlightWidget={highlightWidget} />
         <WhyNotChatGPTSection />
         <SupportedSyllabusesSection />
       </main>

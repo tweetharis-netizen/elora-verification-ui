@@ -8,5 +8,10 @@
 
 export function useDemoMode(): boolean {
     const loc = window.location.pathname;
-    return loc.startsWith('/demo') || loc.startsWith('/student/demo') || loc.startsWith('/teacher/demo');
+    return (
+        loc.startsWith('/practise') ||
+        loc.startsWith('/demo') ||
+        loc.startsWith('/student/demo') ||
+        loc.startsWith('/teacher/demo')
+    );
 }

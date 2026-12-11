@@ -203,7 +203,7 @@ export const StepCheckerCard: React.FC<StepCheckerCardProps> = ({
           </button>
 
           <Link
-            to="/demo/student"
+            to="/practise"
             className="inline-flex items-center gap-1.5 text-xs font-bold text-elora-400 hover:text-elora-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-300 rounded px-1.5 py-1"
           >
             Practise more questions

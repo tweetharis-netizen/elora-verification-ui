@@ -87,7 +87,7 @@ export const Header = () => {
             Log in
           </Link>
           <Link
-            to="/demo/student"
+            to="/practise"
             className="bg-white text-elora-400 px-4 py-2 rounded-md text-sm font-semibold hover:bg-white/90 transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DDB76A]"
           >
             Start practising
@@ -116,7 +116,7 @@ export const Header = () => {
               Log in
             </Link>
             <Link
-              to="/demo/student"
+              to="/practise"
               onClick={() => setIsOpen(false)}
               className="block w-full bg-white text-elora-400 px-4 py-2.5 rounded-md text-sm font-semibold text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DDB76A]"
             >
@@ -154,7 +154,7 @@ const Hero = ({
           </p>
           <div className="flex flex-wrap items-center gap-4">
             <Link
-              to="/demo/student"
+              to="/practise"
               className="inline-flex items-center justify-center bg-white text-elora-400 px-6 py-3.5 rounded-lg font-semibold text-sm transition-all hover:bg-white/90 hover:-translate-y-0.5 shadow-md hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DDB76A]"
             >
               Start practising
@@ -297,7 +297,7 @@ const SupportedSyllabusesSection = () => {
             </h2>
           </div>
           <Link
-            to="/demo/student"
+            to="/practise"
             className="inline-flex items-center gap-2 self-start md:self-auto text-sm font-semibold text-white bg-white/10 hover:bg-white/15 border border-white/20 px-5 py-2.5 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DDB76A]"
           >
             Start practising
@@ -494,7 +494,7 @@ export default function App() {
 
   // Show clean, minimal loading screen until initial auth state is hydrated.
   // Never show authenticated dashboard or flash wrong role/account before auth settles.
-  if (isAuthLoading && !location.pathname.startsWith('/demo')) {
+  if (isAuthLoading && !location.pathname.startsWith('/demo') && !location.pathname.startsWith('/practise')) {
     return <LoadingScreen message="Loading Elora…" />;
   }
 
@@ -522,6 +522,18 @@ export default function App() {
               <Route path="/privacy" element={<PrivacyPage />} />
               <Route path="/copyright" element={<CopyrightPage />} />
               <Route
+                path="/practise"
+                element={
+                  <DemoTelemetryProvider>
+                    <DemoProvider>
+                      <DemoAuthProvider>
+                        <StudentCopilotPage />
+                      </DemoAuthProvider>
+                    </DemoProvider>
+                  </DemoTelemetryProvider>
+                }
+              />
+              <Route
                 path="/demo/*"
                 element={
                   <DemoTelemetryProvider>
@@ -529,7 +541,7 @@ export default function App() {
                       <DemoAuthProvider>
                         <Routes>
                           <Route path="teacher" element={<TeacherCopilotPage />} />
-                          <Route path="student" element={<StudentCopilotPage />} />
+                          <Route path="student" element={<Navigate to="/practise" replace />} />
                           <Route path="parent" element={<ParentCopilotPage />} />
                         </Routes>
                       </DemoAuthProvider>

@@ -257,7 +257,342 @@ const WhyNotChatGPTSection = () => {
   );
 };
 
-// ─── 4) Supported Syllabuses ──────────────────────────────────────────────────
+// ─── 4) Editorial Role Loop ──────────────────────────────────────────────────
+
+type RoleTabId = 'students' | 'teachers' | 'parents';
+
+const ROLE_TABS: { id: RoleTabId; label: string }[] = [
+  { id: 'students', label: 'Students' },
+  { id: 'teachers', label: 'Teachers' },
+  { id: 'parents', label: 'Parents' },
+];
+
+const EditorialRoleSection = () => {
+  const [activeTab, setActiveTab] = useState<RoleTabId>('students');
+
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
+    let nextIndex: number | null = null;
+    if (e.key === 'ArrowRight') {
+      nextIndex = (currentIndex + 1) % ROLE_TABS.length;
+    } else if (e.key === 'ArrowLeft') {
+      nextIndex = (currentIndex - 1 + ROLE_TABS.length) % ROLE_TABS.length;
+    } else if (e.key === 'Home') {
+      nextIndex = 0;
+    } else if (e.key === 'End') {
+      nextIndex = ROLE_TABS.length - 1;
+    }
+    if (nextIndex === null) return;
+    e.preventDefault();
+    const nextTab = ROLE_TABS[nextIndex];
+    setActiveTab(nextTab.id);
+    document.getElementById(`role-tab-${nextTab.id}`)?.focus();
+  };
+
+  return (
+    <section
+      aria-labelledby="role-loop-heading"
+      className="bg-[#28193D] text-[#FDFBF5] py-20 md:py-24 border-b border-[#FDFBF5]/12"
+    >
+      <div className="max-w-[1400px] mx-auto px-6">
+        <div className="max-w-3xl">
+          <h2
+            id="role-loop-heading"
+            className="text-3xl sm:text-4xl md:text-5xl font-sans font-semibold tracking-tight text-[#FDFBF5] leading-tight"
+          >
+            Built for the whole classroom loop.
+          </h2>
+          <p className="mt-4 text-base sm:text-lg text-[#FDFBF5]/75 leading-relaxed max-w-2xl">
+            Working checked line by line for students, distilled into clear patterns for teachers and parents.
+          </p>
+        </div>
+
+        {/* Minimal inline tab switcher */}
+        <div
+          role="tablist"
+          aria-label="Classroom roles"
+          className="mt-10 flex items-center gap-6 sm:gap-8 border-b border-[#FDFBF5]/15"
+        >
+          {ROLE_TABS.map((tab, index) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <React.Fragment key={tab.id}>
+                {index > 0 && (
+                  <span className="text-[#FDFBF5]/25 select-none" aria-hidden="true">
+                    ·
+                  </span>
+                )}
+                <button
+                  type="button"
+                  role="tab"
+                  id={`role-tab-${tab.id}`}
+                  aria-selected={isActive}
+                  aria-controls={`role-panel-${tab.id}`}
+                  tabIndex={isActive ? 0 : -1}
+                  onClick={() => setActiveTab(tab.id)}
+                  onKeyDown={(e) => handleTabKeyDown(e, index)}
+                  className={`pb-3.5 text-sm sm:text-base font-medium border-b-2 -mb-px cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007d7b] rounded-t ${
+                    isActive
+                      ? 'text-[#FDFBF5] border-[#FDFBF5]'
+                      : 'text-[#FDFBF5]/60 border-transparent hover:text-[#FDFBF5]/90'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              </React.Fragment>
+            );
+          })}
+        </div>
+
+        {/* Active role panel */}
+        <div
+          role="tabpanel"
+          id={`role-panel-${activeTab}`}
+          aria-labelledby={`role-tab-${activeTab}`}
+          className="pt-10 grid lg:grid-cols-12 gap-8 lg:gap-12 items-start"
+        >
+          {activeTab === 'students' && (
+            <>
+              <div className="lg:col-span-5 space-y-6">
+                <div className="space-y-3">
+                  <h3 className="text-xl sm:text-2xl font-sans font-semibold tracking-tight text-[#FDFBF5]">
+                    Mark every M1 and A1 step, then explain the why out loud.
+                  </h3>
+                  <p className="text-sm sm:text-base text-[#FDFBF5]/75 leading-relaxed">
+                    Elora checks O- and N-Level working line by line so you spot where a method or accuracy mark slipped—without giving away the final answer on the first prompt. Switch to the Feynman Voice Coach to talk through a concept in your own words.
+                  </p>
+                </div>
+
+                <dl className="border-t border-[#FDFBF5]/15 divide-y divide-[#FDFBF5]/12 text-sm">
+                  <div className="py-3.5 flex flex-col gap-1">
+                    <dt className="font-semibold text-[#FDFBF5]">Method &amp; accuracy rubrics</dt>
+                    <dd className="text-[#FDFBF5]/70">Separates M1 method steps from A1 final accuracy across G1–G3 working.</dd>
+                  </div>
+                  <div className="py-3.5 flex flex-col gap-1">
+                    <dt className="font-semibold text-[#FDFBF5]">Feynman Voice Coach</dt>
+                    <dd className="text-[#FDFBF5]/70">Checks whether you can explain why a rule works before moving on.</dd>
+                  </div>
+                  <div className="py-3.5 flex flex-col gap-1">
+                    <dt className="font-semibold text-[#FDFBF5]">No answer dumps</dt>
+                    <dd className="text-[#FDFBF5]/70">Nudges the broken line first instead of solving the whole question for you.</dd>
+                  </div>
+                </dl>
+              </div>
+
+              <div className="lg:col-span-7">
+                <div className="border border-[#FDFBF5]/15 rounded-lg bg-[#FDFBF5]/[0.02] overflow-hidden">
+                  <div className="px-5 py-3.5 border-b border-[#FDFBF5]/15 flex flex-wrap items-center justify-between gap-2 text-xs text-[#FDFBF5]/75">
+                    <span>Sec 3 G3 Additional Mathematics · Indices &amp; Surds</span>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-[#007d7b] text-[#FDFBF5] font-medium">
+                      M1 + A1 verified
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-[#FDFBF5]/10 font-mono text-xs sm:text-sm">
+                    <div className="px-5 py-3 flex items-baseline justify-between gap-4">
+                      <div className="flex items-baseline gap-3 min-w-0">
+                        <span className="text-[#FDFBF5]/45 select-none">1</span>
+                        <span className="text-[#FDFBF5]">4^(x + 1) = 8^x</span>
+                      </div>
+                      <span className="text-xs font-sans text-[#FDFBF5]/55 shrink-0">Question</span>
+                    </div>
+                    <div className="px-5 py-3 flex items-baseline justify-between gap-4 border-l-2 border-l-[#007d7b]">
+                      <div className="flex items-baseline gap-3 min-w-0">
+                        <span className="text-[#FDFBF5]/45 select-none">2</span>
+                        <span className="text-[#FDFBF5]">2^(2x + 2) = 2^(3x)</span>
+                      </div>
+                      <span className="text-xs font-sans font-medium text-[#FDFBF5] shrink-0">M1 · Base 2</span>
+                    </div>
+                    <div className="px-5 py-3 flex items-baseline justify-between gap-4 border-l-2 border-l-[#007d7b]">
+                      <div className="flex items-baseline gap-3 min-w-0">
+                        <span className="text-[#FDFBF5]/45 select-none">3</span>
+                        <span className="text-[#FDFBF5]">2x + 2 = 3x → x = 2</span>
+                      </div>
+                      <span className="text-xs font-sans font-medium text-[#FDFBF5] shrink-0">A1 · Solved</span>
+                    </div>
+                  </div>
+
+                  <div className="px-5 py-4 bg-[#46315C]/30 border-t border-[#FDFBF5]/15 space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-xs text-[#FDFBF5]/70">
+                      <span className="font-medium text-[#FDFBF5]">Feynman Voice Coach · Prompt</span>
+                      <span>Hint 1 of 2 · Answer withheld</span>
+                    </div>
+                    <p className="text-sm text-[#FDFBF5]/90 leading-relaxed">
+                      “You equated 2x + 2 and 3x in Line 3. Explain out loud why matching the base lets you drop the base 2.”
+                    </p>
+                    <p className="text-xs text-[#FDFBF5]/70 flex items-center gap-2 pt-1">
+                      <span className="h-2 w-2 rounded-full bg-[#007d7b] shrink-0" aria-hidden="true" />
+                      <span>Student response verified: exponential function 2^k is one-to-one.</span>
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+
+          {activeTab === 'teachers' && (
+            <>
+              <div className="lg:col-span-5 space-y-6">
+                <div className="space-y-3">
+                  <h3 className="text-xl sm:text-2xl font-sans font-semibold tracking-tight text-[#FDFBF5]">
+                    Surface class-wide misconception gaps before the next lesson.
+                  </h3>
+                  <p className="text-sm sm:text-base text-[#FDFBF5]/75 leading-relaxed">
+                    Student working and Feynman voice checks roll up into concrete patterns across G1, G2, and G3 classes. See the exact rubric step tripping up the cohort and draft a syllabus-aligned follow-up in minutes.
+                  </p>
+                </div>
+
+                <dl className="border-t border-[#FDFBF5]/15 divide-y divide-[#FDFBF5]/12 text-sm">
+                  <div className="py-3.5 flex flex-col gap-1">
+                    <dt className="font-semibold text-[#FDFBF5]">Rubric-level diagnostics</dt>
+                    <dd className="text-[#FDFBF5]/70">Separates conceptual M1 gaps from sign or unit A1 slips.</dd>
+                  </div>
+                  <div className="py-3.5 flex flex-col gap-1">
+                    <dt className="font-semibold text-[#FDFBF5]">Voice check signals</dt>
+                    <dd className="text-[#FDFBF5]/70">Flags students who reached the right number without understanding why.</dd>
+                  </div>
+                  <div className="py-3.5 flex flex-col gap-1">
+                    <dt className="font-semibold text-[#FDFBF5]">MOE-aligned assignment drafting</dt>
+                    <dd className="text-[#FDFBF5]/70">Turns class gaps directly into targeted practice sets for the next period.</dd>
+                  </div>
+                </dl>
+              </div>
+
+              <div className="lg:col-span-7">
+                <div className="border border-[#FDFBF5]/15 rounded-lg bg-[#FDFBF5]/[0.02] overflow-hidden">
+                  <div className="px-5 py-3.5 border-b border-[#FDFBF5]/15 flex flex-wrap items-center justify-between gap-2 text-xs text-[#FDFBF5]/75">
+                    <span>Class 3E2 · Sec 3 G3 Additional Mathematics</span>
+                    <span>Quadratic Inequalities</span>
+                  </div>
+
+                  <div className="px-5 py-4 border-b border-[#FDFBF5]/15 space-y-1.5">
+                    <p className="text-xs text-[#FDFBF5]/60">Class-wide pattern</p>
+                    <p className="text-base sm:text-lg font-semibold text-[#FDFBF5]">
+                      42% of Sec 3 G3 lost A1 on quadratic inequality signs
+                    </p>
+                    <p className="text-xs sm:text-sm text-[#FDFBF5]/75 leading-relaxed">
+                      Critical values (M1) were factorised accurately, but Line 3 reversed the inequality interval when x² coefficient was positive.
+                    </p>
+                  </div>
+
+                  <div className="divide-y divide-[#FDFBF5]/10 text-sm">
+                    <div className="px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                      <span className="text-[#FDFBF5]">Line 3 error: wrote –½ &lt; x &lt; 3 instead of x &lt; –½ or x &gt; 3</span>
+                      <span className="text-xs text-[#FDFBF5]/65 shrink-0">A1 · Sign interval</span>
+                    </div>
+                    <div className="px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                      <span className="text-[#FDFBF5]">Feynman check: unable to sketch y = (2x + 1)(x – 3) above axis</span>
+                      <span className="text-xs text-[#FDFBF5]/65 shrink-0">Voice check gap</span>
+                    </div>
+                  </div>
+
+                  <div className="px-5 py-4 bg-[#46315C]/30 border-t border-[#FDFBF5]/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-0.5">
+                      <p className="text-xs font-medium text-[#FDFBF5]">Drafted follow-up assignment</p>
+                      <p className="text-xs text-[#FDFBF5]/75">
+                        Sec 3 G3 · Sketching &amp; inequality region drill (M1 / A1 rubric)
+                      </p>
+                    </div>
+                    <Link
+                      to="/demo/teacher"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded bg-[#007d7b] text-[#FDFBF5] hover:bg-[#006967] transition-colors self-start sm:self-auto shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDFBF5]"
+                    >
+                      Open teacher demo →
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+
+          {activeTab === 'parents' && (
+            <>
+              <div className="lg:col-span-5 space-y-6">
+                <div className="space-y-3">
+                  <h3 className="text-xl sm:text-2xl font-sans font-semibold tracking-tight text-[#FDFBF5]">
+                    A calm weekly snapshot, without hovering over homework.
+                  </h3>
+                  <p className="text-sm sm:text-base text-[#FDFBF5]/75 leading-relaxed">
+                    See which MOE syllabus topics your child practised, what they can already explain clearly, and which single area still needs a second look—written in plain English.
+                  </p>
+                </div>
+
+                <dl className="border-t border-[#FDFBF5]/15 divide-y divide-[#FDFBF5]/12 text-sm">
+                  <div className="py-3.5 flex flex-col gap-1">
+                    <dt className="font-semibold text-[#FDFBF5]">Plain-English summary</dt>
+                    <dd className="text-[#FDFBF5]/70">Clear weekly progress by topic, with zero jargon or noisy alerts.</dd>
+                  </div>
+                  <div className="py-3.5 flex flex-col gap-1">
+                    <dt className="font-semibold text-[#FDFBF5]">Mastery over volume</dt>
+                    <dd className="text-[#FDFBF5]/70">Shows concepts verified through working and voice explanation.</dd>
+                  </div>
+                  <div className="py-3.5 flex flex-col gap-1">
+                    <dt className="font-semibold text-[#FDFBF5]">Focused revision cue</dt>
+                    <dd className="text-[#FDFBF5]/70">Highlights one concrete topic to revisit ahead of the next WA.</dd>
+                  </div>
+                </dl>
+              </div>
+
+              <div className="lg:col-span-7">
+                <div className="border border-[#FDFBF5]/15 rounded-lg bg-[#FDFBF5]/[0.02] overflow-hidden">
+                  <div className="px-5 py-3.5 border-b border-[#FDFBF5]/15 flex flex-wrap items-center justify-between gap-2 text-xs text-[#FDFBF5]/75">
+                    <span>Weekly syllabus snapshot · Sec 2 G2</span>
+                    <Link
+                      to="/demo/parent"
+                      className="text-[#FDFBF5] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007d7b] rounded"
+                    >
+                      Open parent demo →
+                    </Link>
+                  </div>
+
+                  <div className="divide-y divide-[#FDFBF5]/10">
+                    <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-medium text-[#FDFBF5]">Mathematics (E-Math) · Linear inequalities</p>
+                        <p className="text-xs text-[#FDFBF5]/65 mt-0.5">Explained sign reversal when dividing by a negative number.</p>
+                      </div>
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-0.5 rounded bg-[#007d7b] text-[#FDFBF5] self-start sm:self-auto shrink-0">
+                        Mastered
+                      </span>
+                    </div>
+
+                    <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-medium text-[#FDFBF5]">Lower Secondary Science · Physical &amp; chemical changes</p>
+                        <p className="text-xs text-[#FDFBF5]/65 mt-0.5">Distinguished dissolving salt from thermal decomposition.</p>
+                      </div>
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-0.5 rounded bg-[#007d7b] text-[#FDFBF5] self-start sm:self-auto shrink-0">
+                        Mastered
+                      </span>
+                    </div>
+
+                    <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-medium text-[#FDFBF5]">Mathematics (E-Math) · Quadratic graphs</p>
+                        <p className="text-xs text-[#FDFBF5]/65 mt-0.5">Finding turning points from completed-square form.</p>
+                      </div>
+                      <span className="text-xs text-[#FDFBF5]/75 border border-[#FDFBF5]/20 px-2.5 py-0.5 rounded self-start sm:self-auto shrink-0">
+                        Still revising
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="px-5 py-4 bg-[#46315C]/30 border-t border-[#FDFBF5]/15">
+                    <p className="text-xs font-medium text-[#FDFBF5] mb-1">Weekly takeaway</p>
+                    <p className="text-sm text-[#FDFBF5]/85 leading-relaxed">
+                      Consistent independent practice on linear inequalities and Science revision this week; one more short check on quadratic turning points will settle the topic before WA2.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+};
+
+// ─── 5) Supported Syllabuses ──────────────────────────────────────────────────
 
 const SupportedSyllabusesSection = () => {
   const syllabuses = [
@@ -328,7 +663,36 @@ const SupportedSyllabusesSection = () => {
   );
 };
 
-// ─── 5) Minimal Footer ────────────────────────────────────────────────────────
+// ─── 6) Grounded Closing CTA ──────────────────────────────────────────────────
+
+const ClosingCtaSection = () => {
+  return (
+    <section className="bg-[#FDFBF5] text-[#28193D] py-16 md:py-20 border-t border-[#28193D]/12">
+      <div className="max-w-[1400px] mx-auto px-6 flex flex-col md:flex-row md:items-center justify-between gap-8">
+        <h2 className="text-2xl sm:text-3xl font-sans font-semibold tracking-tight text-[#28193D] max-w-xl leading-snug">
+          Try a real Singapore syllabus question in seconds. No sign-up required.
+        </h2>
+
+        <div className="flex flex-wrap items-center gap-6 shrink-0">
+          <Link
+            to="/practise"
+            className="inline-flex items-center justify-center bg-[#28193D] text-[#FDFBF5] px-6 py-3.5 rounded-lg font-semibold text-sm hover:bg-[#46315C] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007d7b]"
+          >
+            Start practising
+          </Link>
+          <Link
+            to="/signup"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#28193D] hover:text-[#007d7b] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007d7b] rounded px-1 py-1"
+          >
+            Create a free account →
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+// ─── 7) Minimal Footer ────────────────────────────────────────────────────────
 
 export const Footer = () => {
   return (
@@ -436,7 +800,9 @@ const Home = () => {
       <main>
         <Hero widgetRef={widgetRef} highlightWidget={highlightWidget} />
         <WhyNotChatGPTSection />
+        <EditorialRoleSection />
         <SupportedSyllabusesSection />
+        <ClosingCtaSection />
       </main>
       <Footer />
     </div>

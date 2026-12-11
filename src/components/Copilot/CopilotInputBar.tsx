@@ -47,6 +47,8 @@ export const CopilotInputBar: React.FC<{
      * Each item has a trusted entityId from the app data layer.
      */
     mentionContexts?: MentionContextItem[];
+    /** Quiet editorial styling with hairline borders and zero shadows (used on /practise). */
+    editorial?: boolean;
 }> = React.memo(({ 
     initialValue = '',
     onSend,
@@ -65,6 +67,7 @@ export const CopilotInputBar: React.FC<{
     onTierChange,
     onStop,
     mentionContexts,
+    editorial = false,
 }) => {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -576,11 +579,19 @@ export const CopilotInputBar: React.FC<{
             )}
 
             <div 
-                className={`relative group shadow-2xl shadow-slate-200/50 dark:shadow-sm dark:shadow-black/30 rounded-2xl bg-white dark:bg-[var(--elora-surface-main)] border transition-all duration-300 ${containerClassName ?? ''}`}
-                style={{
-                    borderColor: isFocused ? themeColor : 'var(--elora-border-subtle, #e2e8f0)',
-                    boxShadow: isFocused ? `0 0 0 4px ${themeColor}15` : undefined
-                }}
+                className={
+                    editorial
+                        ? `relative group rounded-xl bg-white border border-[#28193D]/20 transition-colors duration-200 ${isFocused ? 'border-[#28193D]/45' : ''} ${containerClassName ?? ''}`
+                        : `relative group shadow-2xl shadow-slate-200/50 dark:shadow-sm dark:shadow-black/30 rounded-2xl bg-white dark:bg-[var(--elora-surface-main)] border transition-all duration-300 ${containerClassName ?? ''}`
+                }
+                style={
+                    editorial
+                        ? undefined
+                        : {
+                              borderColor: isFocused ? themeColor : 'var(--elora-border-subtle, #e2e8f0)',
+                              boxShadow: isFocused ? `0 0 0 4px ${themeColor}15` : undefined
+                          }
+                }
             >
                 {/* File Attachments Area */}
                 {taggedAssignment && (
@@ -734,11 +745,11 @@ export const CopilotInputBar: React.FC<{
                             }
                         }}
                         placeholder={dynamicPlaceholder}
-                        className="w-full bg-transparent pl-10 sm:pl-12 py-3 sm:py-4 text-sm sm:text-base font-medium outline-none pr-24 sm:pr-36 resize-none min-h-[48px] sm:min-h-[56px] max-h-32 z-10 placeholder:text-slate-500 dark:placeholder:text-[var(--elora-text-secondary)]"
+                        className={`w-full bg-transparent pl-10 sm:pl-12 py-3 sm:py-4 text-sm sm:text-base font-medium outline-none pr-24 sm:pr-36 resize-none min-h-[48px] sm:min-h-[56px] max-h-32 z-10 ${editorial ? 'placeholder:text-[#46315C]/55' : 'placeholder:text-slate-500 dark:placeholder:text-[var(--elora-text-secondary)]'}`}
                         rows={1}
                         style={{ 
-                            color: hasMentions ? 'transparent' : 'var(--elora-text-strong, #1e293b)', 
-                            caretColor: 'var(--elora-text-strong, #1e293b)'
+                            color: hasMentions ? 'transparent' : (editorial ? '#28193D' : 'var(--elora-text-strong, #1e293b)'), 
+                            caretColor: editorial ? '#28193D' : 'var(--elora-text-strong, #1e293b)'
                         }}
                     />
                 </div>
@@ -872,12 +883,16 @@ export const CopilotInputBar: React.FC<{
                             }}
                             disabled={(!value.trim() && files.length === 0 && !attachedDoc) || isThinking || isUploading}
                             aria-label="Send message"
-                            className={`w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center rounded-lg sm:rounded-xl transition-all duration-300 shadow-sm ${
+                            className={`w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center rounded-lg sm:rounded-xl transition-all duration-300 ${
+                                editorial ? '' : 'shadow-sm'
+                            } ${
                                 (value.trim() || files.length > 0 || attachedDoc) && !isThinking && !isUploading
-                                    ? `text-white shadow-lg active:scale-90`
-                                    : 'bg-slate-50 text-slate-300'
+                                    ? `text-white ${editorial ? '' : 'shadow-lg'} active:scale-90`
+                                    : editorial
+                                        ? 'bg-[#28193D]/[0.06] text-[#46315C]/40'
+                                        : 'bg-slate-50 text-slate-300'
                             }`}
-                            style={(value.trim() || files.length > 0 || attachedDoc) && !isThinking && !isUploading ? { backgroundColor: themeColor } : {}}
+                            style={(value.trim() || files.length > 0 || attachedDoc) && !isThinking && !isUploading ? { backgroundColor: editorial ? '#28193D' : themeColor } : {}}
                         >
                             <ArrowRight size={16} strokeWidth={2.5} className="sm:w-5 sm:h-5" />
                         </button>

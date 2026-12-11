@@ -313,6 +313,8 @@ export type CopilotLayoutShellProps = {
     children: React.ReactNode;
     isMobileSidebarOpen?: boolean;
     onCloseMobileSidebar?: () => void;
+    isDesktopSidebarOpen?: boolean;
+    canvasBgClassName?: string;
 };
 
 
@@ -763,15 +765,17 @@ export const buildUnifiedGreeting = (userName?: string, timeContext?: Authoritat
     return `${greetingPrefix}, ${clean}`;
 };
 
-export const CopilotLayoutShell: React.FC<CopilotLayoutShellProps> = React.memo(({ role, leftRail, children, isMobileSidebarOpen, onCloseMobileSidebar }) => {
-    const roleBgClass = 'bg-[#fbfcf8]';
+export const CopilotLayoutShell: React.FC<CopilotLayoutShellProps> = React.memo(({ role, leftRail, children, isMobileSidebarOpen, onCloseMobileSidebar, isDesktopSidebarOpen = true, canvasBgClassName }) => {
+    const roleBgClass = canvasBgClassName || 'bg-[#fbfcf8]';
 
     return (
         <div className={`flex flex-1 h-full min-h-0 min-w-0 overflow-hidden ${roleBgClass} dark:bg-[var(--elora-surface-alt)] transition-colors duration-500`}>
             {/* Desktop / tablet thread sidebar */}
-            <aside className="hidden md:flex h-full w-[240px] lg:w-[280px] shrink-0 overflow-hidden border-r border-slate-100 dark:border-[var(--elora-border-subtle)] bg-white dark:bg-[var(--elora-surface-main)] transition-colors duration-500">
-                {leftRail}
-            </aside>
+            {isDesktopSidebarOpen && (
+                <aside className="hidden md:flex h-full w-[240px] lg:w-[280px] shrink-0 overflow-hidden border-r border-slate-100 dark:border-[var(--elora-border-subtle)] bg-white dark:bg-[var(--elora-surface-main)] transition-colors duration-500">
+                    {leftRail}
+                </aside>
+            )}
 
             {/* Mobile thread drawer */}
             {isMobileSidebarOpen && (
@@ -829,6 +833,7 @@ export const CopilotLayout: React.FC<{
     contentMaxWidth?: string;
     sidebarClassName?: string;
     chatAreaClassName?: string;
+    useViewportHeight?: boolean;
 }> = React.memo(({
     sidebar,
     children,
@@ -846,12 +851,13 @@ export const CopilotLayout: React.FC<{
     lockToViewportHeight = false,
     contentMaxWidth,
     sidebarClassName,
-    chatAreaClassName
+    chatAreaClassName,
+    useViewportHeight = false,
 }) => {
     const roleKey = role.toLowerCase() as EloraRole;
     const sidebarTheme = getRoleSidebarTheme(roleKey);
     const parentDashboardPath = isDemo ? '/parent/demo' : '/parent/dashboard';
-    const shouldUseViewportLock = !hidePrimarySidebar && lockToViewportHeight;
+    const shouldUseViewportLock = (!hidePrimarySidebar || useViewportHeight) && lockToViewportHeight;
     // NavItem component inside CopilotLayout (mostly for sidebar)
     const NavItem = ({ icon, label, active = false, onClick, collapsed }: { icon: any, label: string, active?: boolean, onClick?: () => void, collapsed: boolean }) => {
         const activeClasses = `${sidebarTheme.navActiveBg} ${sidebarTheme.navActiveText}`;
@@ -878,7 +884,7 @@ export const CopilotLayout: React.FC<{
 
     return (
         <div
-            className={`flex flex-col bg-[#FDFBF5] dark:bg-[var(--elora-bg)] font-sans text-slate-900 dark:text-[var(--elora-text-strong)] overflow-hidden transition-colors duration-500 ${hidePrimarySidebar ? 'h-full min-h-0' : shouldUseViewportLock ? 'h-screen min-h-screen' : 'h-[calc(100vh-4rem)] h-[calc(100dvh-4rem)] min-h-0'}`}
+            className={`flex flex-col bg-[#FDFBF5] dark:bg-[var(--elora-bg)] font-sans text-slate-900 dark:text-[var(--elora-text-strong)] overflow-hidden transition-colors duration-500 ${shouldUseViewportLock ? 'h-screen h-[100dvh] min-h-screen' : hidePrimarySidebar ? 'h-full min-h-0' : 'h-[calc(100vh-4rem)] h-[calc(100dvh-4rem)] min-h-0'}`}
             style={shouldUseViewportLock ? { minHeight: '100dvh' } : undefined}
         >
             {isDemo && (

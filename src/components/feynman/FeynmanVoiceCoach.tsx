@@ -1,11 +1,17 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { Mic, Square, Play, Pause, RotateCcw, Send, Sparkles, CheckCircle, AlertCircle, BookOpen, Volume2 } from 'lucide-react';
+import { Mic, Square, Play, Pause, RotateCcw, Send, Sparkles, CheckCircle, AlertCircle, BookOpen, X } from 'lucide-react';
 import { useNativeAudioRecorder } from '../../hooks/useNativeAudioRecorder';
 import { API_BASE, getAuthHeaders } from '../../services/dataService';
 
+const DEFAULT_FEYNMAN_OBJECTIVE =
+  'Teach this concept out loud in simple, intuitive terms. Imagine your audience is intelligent but has zero prior domain knowledge. Avoid memorized terminology without explaining what it means.';
+
 export interface FeynmanVoiceCoachProps {
   initialConcept?: string;
+  initialObjective?: string;
   onEvaluationComplete?: (result: any) => void;
+  onClose?: () => void;
+  variant?: 'default' | 'editorial';
   className?: string;
 }
 
@@ -17,9 +23,13 @@ export interface FeynmanEvaluationResult {
 
 export const FeynmanVoiceCoach: React.FC<FeynmanVoiceCoachProps> = ({
   initialConcept = 'Photosynthesis & Cellular Respiration',
+  initialObjective = DEFAULT_FEYNMAN_OBJECTIVE,
   onEvaluationComplete,
+  onClose,
+  variant = 'default',
   className = '',
 }) => {
+  const isEditorial = variant === 'editorial';
   const [concept, setConcept] = useState(initialConcept);
   const [transcript, setTranscript] = useState('');
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
@@ -29,6 +39,10 @@ export const FeynmanVoiceCoach: React.FC<FeynmanVoiceCoachProps> = ({
 
   const audioInstanceRef = useRef<HTMLAudioElement | null>(null);
   const recognitionRef = useRef<any>(null);
+
+  useEffect(() => {
+    setConcept(initialConcept);
+  }, [initialConcept]);
 
   const {
     isRecording,
@@ -203,6 +217,39 @@ export const FeynmanVoiceCoach: React.FC<FeynmanVoiceCoachProps> = ({
     }
   };
 
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {
+          // Ignore stop errors on unmount
+        }
+      }
+      if (audioInstanceRef.current) {
+        audioInstanceRef.current.pause();
+      }
+    };
+  }, []);
+
+  const handleClose = useCallback(() => {
+    if (isRecording) {
+      stopRecording();
+    }
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // Ignore
+      }
+    }
+    if (audioInstanceRef.current) {
+      audioInstanceRef.current.pause();
+      setIsPlayingAudio(false);
+    }
+    onClose?.();
+  }, [isRecording, stopRecording, onClose]);
+
   const handleResetAll = () => {
     resetRecording();
     setTranscript('');
@@ -213,6 +260,223 @@ export const FeynmanVoiceCoach: React.FC<FeynmanVoiceCoachProps> = ({
       audioInstanceRef.current.pause();
     }
   };
+
+  if (isEditorial) {
+    return (
+      <div className={`w-full max-w-2xl bg-[#FDFBF5] text-[#28193D] border border-[#28193D]/20 rounded-xl p-5 sm:p-7 font-sans ${className}`}>
+        {/* Editorial Header */}
+        <div className="flex items-start justify-between gap-4 pb-5 mb-5 border-b border-[#28193D]/15">
+          <div className="space-y-1 min-w-0">
+            <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#28193D]">
+              Feynman Voice Coach
+            </h2>
+            <p className="text-sm text-[#46315C]">
+              Explain the concept out loud in your own words to spot conceptual gaps.
+            </p>
+          </div>
+          {onClose && (
+            <button
+              type="button"
+              onClick={handleClose}
+              aria-label="Close voice coach"
+              className="p-1.5 rounded-lg text-[#46315C] hover:text-[#28193D] hover:bg-[#28193D]/[0.05] transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007d7b]"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
+        </div>
+
+        {/* Topic & Objective Prompt */}
+        <div className="space-y-4 mb-5">
+          <div>
+            <label htmlFor="feynman-topic-input" className="block text-xs font-medium text-[#46315C] mb-1.5">
+              Topic
+            </label>
+            <input
+              id="feynman-topic-input"
+              type="text"
+              value={concept}
+              onChange={(e) => setConcept(e.target.value)}
+              placeholder="e.g. Sec 3 Physics: Speed, Velocity & Acceleration"
+              className="w-full bg-white border border-[#28193D]/15 focus:border-[#28193D]/45 rounded-lg px-3.5 py-2.5 text-sm text-[#28193D] placeholder:text-[#46315C]/50 outline-none transition-colors"
+            />
+          </div>
+
+          <div className="border border-[#28193D]/15 bg-[#28193D]/[0.02] rounded-lg p-4">
+            <h4 className="text-xs font-semibold text-[#28193D] mb-1">
+              Objective
+            </h4>
+            <p className="text-sm text-[#46315C] leading-relaxed">
+              {initialObjective}
+            </p>
+          </div>
+        </div>
+
+        {/* Recording Surface & Audio Waveform */}
+        <div className="border border-[#28193D]/15 bg-white rounded-lg p-5 mb-5 flex flex-col items-center justify-center space-y-4">
+          <div className="flex items-center justify-center gap-1.5 h-12 w-full max-w-md px-4">
+            {Array.from({ length: 16 }).map((_, i) => {
+              const barHeight = isRecording
+                ? Math.max(12, Math.min(100, (volumeLevel * (0.4 + Math.sin(i * 0.7) * 0.6 + (i % 3 === 0 ? 0.3 : 0.1)))))
+                : 10;
+              return (
+                <div
+                  key={i}
+                  style={{ height: `${barHeight}%` }}
+                  className={`w-2 rounded-full transition-all duration-75 ${
+                    isRecording ? 'bg-[#007d7b]' : 'bg-[#28193D]/15'
+                  }`}
+                />
+              );
+            })}
+          </div>
+
+          <div className="text-xs font-medium text-[#46315C]">
+            {isRecording
+              ? `Recording live (${volumeLevel}% level)`
+              : audioUrl
+                ? 'Audio captured and ready to review'
+                : 'Ready to record your spoken explanation'}
+          </div>
+
+          <div className="flex items-center gap-3 flex-wrap justify-center">
+            {!isRecording ? (
+              <button
+                type="button"
+                onClick={handleStartRecording}
+                className="flex items-center gap-2 px-5 py-2.5 bg-[#28193D] text-[#FDFBF5] font-medium text-sm rounded-lg hover:bg-[#46315C] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007d7b]"
+              >
+                <Mic className="w-4 h-4" />
+                <span>Start recording</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleStopRecording}
+                className="flex items-center gap-2 px-5 py-2.5 bg-red-600 text-white font-medium text-sm rounded-lg hover:bg-red-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+              >
+                <Square className="w-4 h-4" />
+                <span>Stop recording</span>
+              </button>
+            )}
+
+            {audioUrl && !isRecording && (
+              <button
+                type="button"
+                onClick={handleTogglePlayAudio}
+                className="flex items-center gap-2 px-4 py-2.5 bg-[#FDFBF5] border border-[#28193D]/20 hover:border-[#28193D]/40 text-[#28193D] font-medium text-sm rounded-lg transition-colors"
+              >
+                {isPlayingAudio ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                <span>{isPlayingAudio ? 'Pause playback' : 'Play audio'}</span>
+              </button>
+            )}
+
+            {(audioUrl || transcript) && !isRecording && (
+              <button
+                type="button"
+                onClick={handleResetAll}
+                className="p-2.5 bg-[#FDFBF5] border border-[#28193D]/15 hover:border-[#28193D]/35 text-[#46315C] hover:text-[#28193D] rounded-lg transition-colors"
+                title="Reset recording"
+                aria-label="Reset recording"
+              >
+                <RotateCcw className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Transcript Input / Live Display */}
+        <div className="mb-5">
+          <div className="flex items-center justify-between mb-1.5">
+            <label htmlFor="feynman-transcript-input" className="text-xs font-medium text-[#46315C]">
+              Spoken transcript or typed explanation
+            </label>
+            <span className="text-xs text-[#46315C]/70">
+              {transcript.length} chars
+            </span>
+          </div>
+          <textarea
+            id="feynman-transcript-input"
+            rows={4}
+            value={transcript}
+            onChange={(e) => setTranscript(e.target.value)}
+            placeholder="Your spoken words appear here automatically, or you can type your explanation directly..."
+            className="w-full bg-white border border-[#28193D]/15 focus:border-[#28193D]/45 rounded-lg p-3.5 text-sm text-[#28193D] placeholder:text-[#46315C]/50 outline-none transition-colors resize-none"
+          />
+        </div>
+
+        {(error || recorderError) && (
+          <div className="mb-5 p-3.5 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2.5 text-red-700 text-xs">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{error || recorderError}</span>
+          </div>
+        )}
+
+        {/* Submit & Close Actions */}
+        <div className="flex items-center justify-between gap-3 border-t border-[#28193D]/15 pt-5">
+          {onClose ? (
+            <button
+              type="button"
+              onClick={handleClose}
+              className="px-4 py-2.5 text-sm font-medium text-[#46315C] hover:text-[#28193D] transition-colors rounded-lg"
+            >
+              Back to workspace
+            </button>
+          ) : (
+            <span />
+          )}
+          <button
+            type="button"
+            onClick={handleSubmitEvaluation}
+            disabled={isSubmitting || isRecording || !transcript.trim()}
+            className="flex items-center gap-2 px-5 py-2.5 bg-[#007d7b] text-[#FDFBF5] disabled:bg-[#28193D]/10 disabled:text-[#46315C]/50 font-medium text-sm rounded-lg hover:bg-[#006967] transition-colors cursor-pointer disabled:cursor-not-allowed"
+          >
+            {isSubmitting ? (
+              <>
+                <div className="w-4 h-4 border-2 border-[#FDFBF5] border-t-transparent rounded-full animate-spin" />
+                <span>Checking explanation...</span>
+              </>
+            ) : (
+              <>
+                <Send className="w-4 h-4" />
+                <span>Check my explanation</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Evaluation Results Card */}
+        {evaluation && (
+          <div className="mt-5 border border-[#28193D]/15 bg-white rounded-lg p-5 space-y-4">
+            <div>
+              <h4 className="text-xs font-semibold text-[#007d7b] mb-1.5">
+                Feedback
+              </h4>
+              <p className="text-sm text-[#28193D] leading-relaxed">
+                {evaluation.feedback}
+              </p>
+            </div>
+
+            {evaluation.gaps && evaluation.gaps.length > 0 && (
+              <div>
+                <h4 className="text-xs font-semibold text-[#28193D] mb-2">
+                  Points to clarify
+                </h4>
+                <ul className="space-y-1.5">
+                  {evaluation.gaps.map((gap, idx) => (
+                    <li key={idx} className="flex items-start gap-2 text-xs text-[#46315C] border border-[#28193D]/12 bg-[#FDFBF5] px-3 py-2 rounded-lg">
+                      <span className="text-[#007d7b] font-semibold">•</span>
+                      <span>{gap}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className={`w-full max-w-3xl bg-black text-white border border-zinc-800 rounded-2xl p-6 sm:p-8 font-sans shadow-2xl ${className}`}>
@@ -227,8 +491,20 @@ export const FeynmanVoiceCoach: React.FC<FeynmanVoiceCoachProps> = ({
             Feynman Technique Coach
           </h2>
         </div>
-        <div className="px-3 py-1 bg-zinc-900 border border-zinc-700 rounded-full text-xs font-mono text-zinc-300 self-start sm:self-auto">
-          ZERO-DEPENDENCY AUDIO
+        <div className="flex items-center gap-3 self-start sm:self-auto">
+          <div className="px-3 py-1 bg-zinc-900 border border-zinc-700 rounded-full text-xs font-mono text-zinc-300">
+            ZERO-DEPENDENCY AUDIO
+          </div>
+          {onClose && (
+            <button
+              type="button"
+              onClick={handleClose}
+              aria-label="Close voice coach"
+              className="p-2 bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-zinc-400 hover:text-white rounded-xl transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -253,7 +529,7 @@ export const FeynmanVoiceCoach: React.FC<FeynmanVoiceCoachProps> = ({
             Objective Prompt
           </h4>
           <p className="text-xs text-zinc-400 leading-relaxed">
-            Teach this concept out loud in simple, intuitive terms. Imagine your audience is intelligent but has zero prior domain knowledge. Avoid memorized terminology without explaining what it means.
+            {initialObjective}
           </p>
         </div>
       </div>

@@ -31,13 +31,18 @@ export const DemoBanner: React.FC = () => {
       className="w-full shrink-0 bg-[#28193D] text-[#FDFBF5] border-b border-[#46315C]/60 font-sans z-40"
     >
       <div className="w-full min-h-10 px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs leading-snug">
-        <p className="text-[#FDFBF5]/85">
-          <span className="font-semibold text-[#FDFBF5]">Preview Workspace</span>
-          <span className="mx-1.5 text-[#FDFBF5]/40" aria-hidden="true">
-            ·
-          </span>
-          <span className="text-[#FDFBF5]/75">Working isn&apos;t saved in preview mode.</span>
-        </p>
+        <div className="flex items-center gap-x-3 gap-y-1 min-w-0">
+          <Link
+            to="/"
+            className="inline-flex items-center font-medium text-[#FDFBF5]/85 hover:text-[#FDFBF5] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DDB76A] rounded px-1 py-0.5"
+          >
+            ← Home
+          </Link>
+          <span className="h-3.5 w-px bg-[#FDFBF5]/20 shrink-0" aria-hidden="true" />
+          <p className="text-[#FDFBF5]/80">
+            Preview mode · Changes aren&apos;t saved.
+          </p>
+        </div>
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <nav aria-label="Preview role switcher" className="flex items-center gap-1">
@@ -72,7 +77,7 @@ export const DemoBanner: React.FC = () => {
             to="/signup"
             className="inline-flex items-center font-semibold text-[#DDB76A] hover:text-[#FDFBF5] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DDB76A] rounded px-1 py-0.5"
           >
-            Save progress — Sign up free →
+            Create free account →
           </Link>
         </div>
       </div>

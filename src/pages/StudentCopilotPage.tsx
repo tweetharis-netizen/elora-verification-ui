@@ -45,6 +45,7 @@ import { CopilotInputBar } from '../components/Copilot/CopilotInputBar';
 import CopilotThreadSidebar from '../components/Copilot/CopilotThreadSidebar';
 import { useCopilotThreads } from '../hooks/useCopilotThreads';
 import { FeynmanVoiceCoach } from '../components/feynman/FeynmanVoiceCoach';
+import { STUDENT_PREVIEW_RESPONSES } from '../demo/previewResponses';
 import type { UseCase, CopilotFileAttachment } from '../lib/llm/types';
 import { isStudentSkillsEnabled } from '../lib/config/featureFlags';
 import { getActiveSkillsForContext } from '../lib/llm/skills';
@@ -824,7 +825,34 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         setIsThinking(true);
         setServiceNotice(null);
 
-        setServiceNotice(null);
+        // Deterministic SEAB-style preview response for starter prompts (never hits 401 teacher fallback)
+        if (isDemo) {
+            const matchedStarter = PRACTISE_STARTERS.find(
+                (s) => s.action === 'send' && (s.prompt === text.trim() || s.prompt === query)
+            );
+            if (matchedStarter && STUDENT_PREVIEW_RESPONSES[matchedStarter.id]) {
+                const replyId = 'msg-preview-' + Date.now();
+                const previewMsg: Message = {
+                    id: replyId,
+                    role: 'assistant',
+                    content: STUDENT_PREVIEW_RESPONSES[matchedStarter.id],
+                    useCase: resolvedUseCase,
+                    conversationId: conversationIdForMessage ?? undefined,
+                    source: 'copilot_page',
+                    threadContext: {
+                        label: conversationTitleForMessage,
+                    },
+                    isNew: true,
+                    showFeedback: false,
+                };
+                setTimeout(() => {
+                    if (!isMountedRef.current) return;
+                    setMessages(prev => [...prev, previewMsg]);
+                    setIsThinking(false);
+                }, 180);
+                return;
+            }
+        }
 
         const streamingMessageId = 'msg-stream-' + Date.now();
         try {
@@ -1399,12 +1427,12 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                                 )}
                                                 {isDemo && messages.length >= 2 && hasRenderableAssistantReply && (
                                                     <p className="pt-2 text-xs text-[#46315C] leading-relaxed">
-                                                        Working isn&apos;t saved in preview mode.{' '}
+                                                        Preview mode · Changes aren&apos;t saved.{' '}
                                                         <Link
                                                             to="/signup"
                                                             className="font-medium text-[#007d7b] hover:text-[#28193D] underline underline-offset-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007d7b] rounded"
                                                         >
-                                                            Create a free account to save your progress →
+                                                            Create a free account to save progress →
                                                         </Link>
                                                     </p>
                                                 )}
@@ -1437,7 +1465,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                                             Log In
                                                         </button>
                                                         <button
-                                                            onClick={() => navigate('/login')}
+                                                            onClick={() => navigate('/signup')}
                                                             className="px-5 py-2.5 text-sm font-semibold rounded-xl bg-[#68507B] text-white hover:bg-[#56416a] shadow-sm shadow-purple-200 transition-all"
                                                         >
                                                             Create Free Account

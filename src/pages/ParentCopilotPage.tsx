@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
     ChevronDown,
     Send,
@@ -38,6 +38,7 @@ import { askElora } from '../services/askElora';
 import { getAuthoritativeTimeContext } from '../lib/timeContext';
 import * as dataService from '../services/dataService';
 import { demoChildren as scenarioChildren, demoChildSummary, demoParentName } from '../demo/demoParentScenarioA';
+import { PARENT_PREVIEW_STARTERS, PARENT_PREVIEW_RESPONSES } from '../demo/previewResponses';
 import { useParentChildren } from '../hooks/useParentChildren';
 import { loadSettings } from '../services/settingsService';
 import { getUserGreetingName } from '../utils/userGreeting';
@@ -387,6 +388,29 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
         setScaffoldingPrompt('');
         setIsThinking(true);
         setServiceNotice(null);
+
+        if (isDemo) {
+            const matchedStarter = PARENT_PREVIEW_STARTERS.find(
+                (s) => s.prompt === text.trim() || s.prompt === query
+            );
+            if (matchedStarter && PARENT_PREVIEW_RESPONSES[matchedStarter.id]) {
+                const replyId = 'msg-parent-preview-' + Date.now();
+                const previewMsg: Message = {
+                    id: replyId,
+                    role: 'assistant',
+                    content: PARENT_PREVIEW_RESPONSES[matchedStarter.id],
+                    useCase: resolvedUseCase,
+                    isNew: true,
+                    showFeedback: false,
+                };
+                setTimeout(() => {
+                    if (!isMountedRef.current) return;
+                    setMessages(prev => [...prev, previewMsg]);
+                    setIsThinking(false);
+                }, 180);
+                return;
+            }
+        }
 
         if (threadId && !isDemo) {
             try {
@@ -788,6 +812,10 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
         </div>
     );
 
+    const hasRenderableAssistantReply = messages.some(
+        (m) => m.role === 'assistant' && m.content.trim().length > 0
+    );
+
     return (
         <CopilotLayout
             isSidebarOpen={isSidebarOpen}
@@ -798,14 +826,21 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
             logout={logout}
             navigate={navigate}
             demoBanner={!embeddedInShell && isDemo && <DemoBanner />}
-            hidePrimarySidebar={embeddedInShell || showAuthGate}
+            hidePrimarySidebar={embeddedInShell || showAuthGate || isDemo}
             hideContextSidebar={true}
             sidebar={<></>}
-            lockToViewportHeight={!embeddedInShell && !showAuthGate && !isDemo}
+            lockToViewportHeight={!embeddedInShell && !showAuthGate}
+            useViewportHeight={!embeddedInShell && isDemo}
             contentMaxWidth="max-w-none"
-            chatAreaClassName={isDemo ? undefined : "flex-1 h-full flex flex-col min-w-0 bg-slate-50 relative overflow-hidden"}
+            chatAreaClassName={
+                isDemo
+                    ? 'flex-1 h-full flex flex-col min-w-0 bg-[#FDFBF5] relative overflow-hidden'
+                    : 'flex-1 h-full flex flex-col min-w-0 bg-slate-50 relative overflow-hidden'
+            }
         >
-            <CopilotMobileHeader themeColor="#D97706" onOpenSidebar={() => setIsMobileThreadDrawerOpen(true)} />
+            {!isDemo && (
+                <CopilotMobileHeader themeColor="#D97706" onOpenSidebar={() => setIsMobileThreadDrawerOpen(true)} />
+            )}
 
 
             {showAuthGate ? (
@@ -813,19 +848,27 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
             ) : (
                 <CopilotLayoutShell 
                     role="parent" 
-                    leftRail={sidebarContent}
+                    leftRail={isDemo ? <></> : sidebarContent}
                     isMobileSidebarOpen={isMobileThreadDrawerOpen}
                     onCloseMobileSidebar={() => setIsMobileThreadDrawerOpen(false)}
+                    isDesktopSidebarOpen={isDemo ? false : true}
+                    canvasBgClassName={isDemo ? 'bg-[#FDFBF5]' : undefined}
                 >
                     <ArtifactContext.Provider value={artifactState}>
-                        <div className={`flex flex-col lg:flex-row w-full h-[calc(100vh-4rem)] h-[calc(100dvh-4rem)] min-h-0 overflow-hidden bg-gray-50/50 dark:bg-[var(--elora-chat-canvas)] relative transition-colors duration-500 ${activeArtifact ? 'p-3 md:p-5 gap-4' : ''}`}>
+                        <div className={`flex flex-col lg:flex-row w-full min-h-0 overflow-hidden relative transition-colors duration-500 ${
+                            isDemo
+                                ? 'flex-1 bg-[#FDFBF5]'
+                                : 'h-[calc(100vh-4rem)] h-[calc(100dvh-4rem)] bg-gray-50/50 dark:bg-[var(--elora-chat-canvas)]'
+                        } ${activeArtifact ? 'p-3 md:p-5 gap-4' : ''}`}>
                             <div className={`flex flex-col min-h-0 min-w-0 transition-all duration-300 ${activeArtifact ? 'flex-1 lg:w-1/2 xl:w-7/12 border border-slate-200/80 rounded-2xl overflow-hidden shadow-sm bg-white' : 'flex-1 w-full'}`}>
                                 <div
                                     ref={messagesAreaRef}
                                     onScroll={handleMessagesScroll}
-                                    className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden w-full p-4 md:p-6 space-y-6 pb-6 md:pb-8 scroll-smooth"
+                                    className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden w-full scroll-smooth ${
+                                        isDemo ? 'px-4 sm:px-6 py-4 space-y-6' : 'p-4 md:p-6 space-y-6 pb-6 md:pb-8'
+                                    }`}
                                 >
-                                    <div className="max-w-[720px] mx-auto flex flex-col min-h-full">
+                                    <div className={`${isDemo ? 'max-w-3xl w-full' : 'max-w-[720px]'} mx-auto flex flex-col min-h-full`}>
                                 {serviceNotice && (
                                     <div className="rounded-xl border border-orange-200 dark:border-orange-900/50 bg-orange-50 dark:bg-orange-950/30 px-4 py-2 text-xs font-medium text-orange-800 dark:text-orange-400 mb-6 transition-colors duration-500">
                                         {serviceNotice}
@@ -842,15 +885,57 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                                     </div>
                                 )}
                                 {messages.length === 0 ? (
-                                    <div className="flex-1 flex items-center justify-center">
-                                        <CopilotEmptyState
-                                            themeColor="#D97706"
-                                            userName={parentDisplayName}
-                                            description={`I'm your partner in supporting ${childName}'s learning. Understand progress reports, get specific home actions, plan conversations with teachers, or ask me what I can do.`}
-                                            prompts={currentPrompts}
-                                            handleSend={handleSend}
-                                        />
-                                    </div>
+                                    isDemo ? (
+                                        <div className="flex-1 flex flex-col justify-center py-4 sm:py-8">
+                                            <div className="w-full">
+                                                <p className="text-xs font-semibold uppercase tracking-wider text-[#007d7b] mb-2">
+                                                    Sample student · Jordan Lee
+                                                </p>
+                                                <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#28193D] font-sans">
+                                                    Welcome! Previewing a parent workspace.
+                                                </h1>
+                                                <p className="mt-2 text-sm sm:text-base text-[#46315C] leading-relaxed">
+                                                    Get calm, plain-English weekly progress summaries and practical ways to help at home before WA1.
+                                                </p>
+
+                                                <div className="mt-6 space-y-2.5">
+                                                    {PARENT_PREVIEW_STARTERS.map((starter) => (
+                                                        <button
+                                                            key={starter.id}
+                                                            type="button"
+                                                            onClick={() => handleSend(starter.prompt)}
+                                                            className="group w-full text-left px-4 sm:px-5 py-3.5 sm:py-4 rounded-lg border border-[#28193D]/15 bg-[#FDFBF5] hover:border-[#28193D]/35 hover:bg-[#28193D]/[0.03] transition-colors flex items-center justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007d7b]"
+                                                        >
+                                                            <div className="min-w-0 space-y-1">
+                                                                <div className="text-sm font-semibold text-[#28193D]">
+                                                                    {starter.title}
+                                                                </div>
+                                                                <p className="text-xs sm:text-[13px] text-[#46315C] leading-relaxed break-words">
+                                                                    {starter.subtitle}
+                                                                </p>
+                                                            </div>
+                                                            <span
+                                                                aria-hidden="true"
+                                                                className="text-sm font-medium text-[#46315C] group-hover:text-[#007d7b] transition-colors shrink-0"
+                                                            >
+                                                                →
+                                                            </span>
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div className="flex-1 flex items-center justify-center">
+                                            <CopilotEmptyState
+                                                themeColor="#D97706"
+                                                userName={parentDisplayName}
+                                                description={`I'm your partner in supporting ${childName}'s learning. Understand progress reports, get specific home actions, plan conversations with teachers, or ask me what I can do.`}
+                                                prompts={currentPrompts}
+                                                handleSend={handleSend}
+                                            />
+                                        </div>
+                                    )
                                 ) : (
                                     <div className="space-y-4">
 
@@ -888,13 +973,28 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                                                 assistantName="Elora"
                                             />
                                         )}
+                                        {isDemo && messages.length >= 2 && hasRenderableAssistantReply && (
+                                            <p className="pt-2 text-xs text-[#46315C] leading-relaxed">
+                                                Preview mode · Changes aren&apos;t saved.{' '}
+                                                <Link
+                                                    to="/signup"
+                                                    className="font-medium text-[#007d7b] hover:text-[#28193D] underline underline-offset-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007d7b] rounded"
+                                                >
+                                                    Create a free account to save progress →
+                                                </Link>
+                                            </p>
+                                        )}
                                         <div ref={messagesEndRef} className="h-4" />
                                     </div>
                                 )}
                             </div>
                         </div>
 
-                        <div className="shrink-0 border-t border-slate-200/80 dark:border-[var(--elora-border-subtle)] bg-white dark:bg-[var(--elora-surface-main)] px-3 sm:px-6 py-3 sm:py-4 z-10 transition-colors duration-500">
+                        <div className={
+                            isDemo
+                                ? 'shrink-0 bg-[#FDFBF5] px-4 sm:px-6 pt-2 pb-5 sm:pb-6 z-10'
+                                : 'shrink-0 border-t border-slate-200/80 dark:border-[var(--elora-border-subtle)] bg-white dark:bg-[var(--elora-surface-main)] px-3 sm:px-6 py-3 sm:py-4 z-10 transition-colors duration-500'
+                        }>
                             <div className="max-w-3xl mx-auto space-y-4">
 
                                 {attachedFiles.length > 0 && (
@@ -926,7 +1026,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                                                 Log In
                                             </button>
                                             <button
-                                                onClick={() => navigate('/login')}
+                                                onClick={() => navigate('/signup')}
                                                 className="px-5 py-2.5 text-sm font-semibold rounded-xl bg-[#D97706] text-white hover:bg-[#b45309] shadow-sm shadow-orange-200 transition-all"
                                             >
                                                 Create Free Account
@@ -940,7 +1040,7 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                                         isThinking={isThinking}
                                         themeColor="#D97706"
                                         placeholder={`Ask about ${childName}'s progress or what to do at home...`}
-                                        microcopy="Elora will anchor help to this item"
+                                        microcopy={isDemo ? undefined : 'Elora will anchor help to this item'}
                                         files={attachedFiles}
                                         onFileAttach={handleFileAttach}
                                         onFileRemove={handleFileRemove}
@@ -949,7 +1049,8 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                                         tier={tier}
                                         onTierChange={setTier}
                                         showPrivacyNote={false}
-                                        containerClassName="rounded-[32px]"
+                                        editorial={isDemo}
+                                        containerClassName={isDemo ? undefined : 'rounded-[32px]'}
                                         onStop={() => {
                                             abortControllerRef.current?.abort();
                                             setIsThinking(false);

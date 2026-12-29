@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
     ChevronDown,
 } from 'lucide-react';
@@ -9,6 +9,7 @@ import { useDemoMode } from '../hooks/useDemoMode';
 import { shouldGateCopilotAccess } from '../hooks/useAuthGate';
 import { DemoBanner } from '../components/DemoBanner';
 import { demoTeacherName, demoInsights } from '../demo/demoTeacherScenarioA';
+import { TEACHER_PREVIEW_STARTERS, TEACHER_PREVIEW_RESPONSES } from '../demo/previewResponses';
 import { getUserGreetingName } from '../utils/userGreeting';
 import * as dataService from '../services/dataService';
 import { assignmentSyncService } from '../services/assignmentSyncService';
@@ -842,6 +843,37 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         const newRequestId = Date.now().toString();
         currentRequestIdRef.current = newRequestId;
 
+        if (isDemo) {
+            const matchedStarter = TEACHER_PREVIEW_STARTERS.find(
+                (s) => s.prompt === text.trim() || s.prompt === query
+            );
+            if (matchedStarter && TEACHER_PREVIEW_RESPONSES[matchedStarter.id]) {
+                const replyId = 'msg-teacher-preview-' + Date.now();
+                const previewMsg: Message = {
+                    id: replyId,
+                    uiKey: replyId,
+                    role: 'assistant',
+                    content: TEACHER_PREVIEW_RESPONSES[matchedStarter.id],
+                    useCase: resolvedUseCase,
+                    conversationId: ensuredConversationId ?? undefined,
+                    source: 'ask-elora',
+                    threadContext: {
+                        classId: selectedClassId,
+                        className: null,
+                        label: ensuredConversationTitle,
+                    },
+                    isNew: true,
+                    showFeedback: false,
+                };
+                setTimeout(() => {
+                    if (!isMountedRef.current || currentRequestIdRef.current !== newRequestId) return;
+                    setMessages((prev) => [...prev, previewMsg]);
+                    setCopilotState('COMPLETED');
+                }, 180);
+                return;
+            }
+        }
+
         if (!isDemo && ensuredConversationId) {
             try {
                 const persisted = await dataService.appendTeacherConversationMessage(ensuredConversationId, {
@@ -1151,6 +1183,10 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         </div>
     );
 
+    const hasRenderableAssistantReply = messages.some(
+        (m) => m.role === 'assistant' && m.content.trim().length > 0
+    );
+
     // ── Render ────────────────────────────────────────────────────────────────
     return (
         <CopilotLayout
@@ -1164,12 +1200,19 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
             demoBanner={!embeddedInShell && isDemo && <DemoBanner />}
             hidePrimarySidebar={embeddedInShell || showAuthGate || isDemo}
             lockToViewportHeight={!embeddedInShell && !showAuthGate}
+            useViewportHeight={!embeddedInShell && isDemo}
             hideContextSidebar={true}
             sidebar={<></>}
             contentMaxWidth="max-w-none"
-            chatAreaClassName={isDemo ? undefined : "flex-1 flex flex-col min-w-0 bg-slate-50 dark:bg-[var(--elora-chat-canvas)] relative overflow-hidden transition-colors duration-500"}
+            chatAreaClassName={
+                isDemo
+                    ? 'flex-1 h-full flex flex-col min-w-0 bg-[#FDFBF5] relative overflow-hidden'
+                    : 'flex-1 flex flex-col min-w-0 bg-slate-50 dark:bg-[var(--elora-chat-canvas)] relative overflow-hidden transition-colors duration-500'
+            }
         >
-            <CopilotMobileHeader themeColor="#14b8a6" onOpenSidebar={() => setIsMobileThreadDrawerOpen(true)} />
+            {!isDemo && (
+                <CopilotMobileHeader themeColor="#14b8a6" onOpenSidebar={() => setIsMobileThreadDrawerOpen(true)} />
+            )}
 
 
             {showAuthGate ? (
@@ -1180,17 +1223,25 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     leftRail={isDemo ? <></> : sidebarContent}
                     isMobileSidebarOpen={isMobileThreadDrawerOpen}
                     onCloseMobileSidebar={() => setIsMobileThreadDrawerOpen(false)}
+                    isDesktopSidebarOpen={isDemo ? false : true}
+                    canvasBgClassName={isDemo ? 'bg-[#FDFBF5]' : undefined}
                 >
                     <ArtifactContext.Provider value={artifactState}>
-                        <div className={`flex flex-col lg:flex-row w-full h-[calc(100vh-4rem)] h-[calc(100dvh-4rem)] min-h-0 overflow-hidden bg-gray-50/50 dark:bg-[var(--elora-chat-canvas)] relative transition-colors duration-500 ${activeArtifact ? 'p-3 md:p-5 gap-4' : ''}`}>
+                        <div className={`flex flex-col lg:flex-row w-full min-h-0 overflow-hidden relative transition-colors duration-500 ${
+                            isDemo
+                                ? 'flex-1 bg-[#FDFBF5]'
+                                : 'h-[calc(100vh-4rem)] h-[calc(100dvh-4rem)] bg-gray-50/50 dark:bg-[var(--elora-chat-canvas)]'
+                        } ${activeArtifact ? 'p-3 md:p-5 gap-4' : ''}`}>
                             <div className={`flex flex-col min-h-0 min-w-0 transition-all duration-300 ${activeArtifact ? 'flex-1 lg:w-1/2 xl:w-7/12 border border-slate-200/80 rounded-2xl overflow-hidden shadow-sm bg-white' : 'flex-1 w-full'}`}>
                                 {/* Messages viewport (primary scroll area) */}
                                 <div
                                     ref={messagesAreaRef}
                                     onScroll={handleMessagesScroll}
-                                    className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 md:p-6 space-y-6 pb-6 md:pb-8 scroll-smooth"
+                                    className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden scroll-smooth ${
+                                        isDemo ? 'px-4 sm:px-6 py-4 space-y-6' : 'p-4 md:p-6 space-y-6 pb-6 md:pb-8'
+                                    }`}
                                 >
-                            <div className="max-w-[720px] mx-auto flex flex-col min-h-full">
+                            <div className={`${isDemo ? 'max-w-3xl w-full' : 'max-w-[720px]'} mx-auto flex flex-col min-h-full`}>
                                 {serviceNotice && (
                                     <div className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-2 text-xs font-medium text-orange-800 mb-6 underline cursor-pointer" onClick={() => window.location.reload()}>
                                         {serviceNotice} (Click to refresh)
@@ -1204,16 +1255,55 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                 )}
 
                                 {messages.length === 0 ? (
-                                    <div className="flex-1 flex items-center justify-center">
-                                        <CopilotEmptyState
-                                            themeColor="#14b8a6"
-                                            userName={displayName}
-                                            title={threads.length === 0 ? 'No Copilot conversations yet. Try one of the suggestions below to get started.' : undefined}
-                                            description="I'm your classroom partner. Analyze class data, plan lessons, differentiate activities, draft parent messages, or ask me what I can do. I work best with your class context."
-                                            handleSend={handleSend}
-                                            prompts={currentPrompts}
-                                        />
-                                    </div>
+                                    isDemo ? (
+                                        <div className="flex-1 flex flex-col justify-center py-4 sm:py-8">
+                                            <div className="w-full">
+                                                <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#28193D] font-sans">
+                                                    Welcome! Previewing a teacher workspace.
+                                                </h1>
+                                                <p className="mt-2 text-sm sm:text-base text-[#46315C] leading-relaxed">
+                                                    Analyse class errors, spot M1/A1 misconception gaps, and draft targeted revision checklists.
+                                                </p>
+
+                                                <div className="mt-6 space-y-2.5">
+                                                    {TEACHER_PREVIEW_STARTERS.map((starter) => (
+                                                        <button
+                                                            key={starter.id}
+                                                            type="button"
+                                                            onClick={() => handleSend(starter.prompt)}
+                                                            className="group w-full text-left px-4 sm:px-5 py-3.5 sm:py-4 rounded-lg border border-[#28193D]/15 bg-[#FDFBF5] hover:border-[#28193D]/35 hover:bg-[#28193D]/[0.03] transition-colors flex items-center justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007d7b]"
+                                                        >
+                                                            <div className="min-w-0 space-y-1">
+                                                                <div className="text-sm font-semibold text-[#28193D]">
+                                                                    {starter.title}
+                                                                </div>
+                                                                <p className="text-xs sm:text-[13px] text-[#46315C] leading-relaxed break-words">
+                                                                    {starter.subtitle}
+                                                                </p>
+                                                            </div>
+                                                            <span
+                                                                aria-hidden="true"
+                                                                className="text-sm font-medium text-[#46315C] group-hover:text-[#007d7b] transition-colors shrink-0"
+                                                            >
+                                                                →
+                                                            </span>
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div className="flex-1 flex items-center justify-center">
+                                            <CopilotEmptyState
+                                                themeColor="#14b8a6"
+                                                userName={displayName}
+                                                title={threads.length === 0 ? 'No Copilot conversations yet. Try one of the suggestions below to get started.' : undefined}
+                                                description="I'm your classroom partner. Analyse class data, plan lessons, differentiate activities, draft parent messages, or ask me what I can do. I work best with your class context."
+                                                handleSend={handleSend}
+                                                prompts={currentPrompts}
+                                            />
+                                        </div>
+                                    )
                                 ) : (
                                     <div className="space-y-4">
                                         {messages.map((message) => {
@@ -1248,13 +1338,28 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                                 assistantName="Elora"
                                             />
                                         )}
+                                        {isDemo && messages.length >= 2 && hasRenderableAssistantReply && (
+                                            <p className="pt-2 text-xs text-[#46315C] leading-relaxed">
+                                                Preview mode · Changes aren&apos;t saved.{' '}
+                                                <Link
+                                                    to="/signup"
+                                                    className="font-medium text-[#007d7b] hover:text-[#28193D] underline underline-offset-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007d7b] rounded"
+                                                >
+                                                    Create a free account to save progress →
+                                                </Link>
+                                            </p>
+                                        )}
                                         <div ref={messagesEndRef} className="h-4" />
                                     </div>
                                 )}
                             </div>
                         </div>
 
-                        <div className="shrink-0 border-t border-slate-200/80 dark:border-[var(--elora-border-subtle)] bg-white dark:bg-[var(--elora-surface-main)] px-3 sm:px-6 py-3 sm:py-4 z-10 transition-colors duration-500">
+                        <div className={
+                            isDemo
+                                ? 'shrink-0 bg-[#FDFBF5] px-4 sm:px-6 pt-2 pb-5 sm:pb-6 z-10'
+                                : 'shrink-0 border-t border-slate-200/80 dark:border-[var(--elora-border-subtle)] bg-white dark:bg-[var(--elora-surface-main)] px-3 sm:px-6 py-3 sm:py-4 z-10 transition-colors duration-500'
+                        }>
                                 <div className="max-w-3xl mx-auto space-y-4">
 
                                     {/* Lower suggestion chips removed per request */}
@@ -1273,7 +1378,7 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                                     Log In
                                                 </button>
                                                 <button
-                                                    onClick={() => navigate('/login')}
+                                                    onClick={() => navigate('/signup')}
                                                     className="px-5 py-2.5 text-sm font-semibold rounded-xl bg-teal-500 text-white hover:bg-teal-600 shadow-sm shadow-teal-200 transition-all"
                                                 >
                                                     Create Free Account
@@ -1291,7 +1396,8 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                             tier={tier}
                                             onTierChange={setTier}
                                             showPrivacyNote={false}
-                                            containerClassName="rounded-[32px]"
+                                            editorial={isDemo}
+                                            containerClassName={isDemo ? undefined : 'rounded-[32px]'}
                                             onStop={() => {
                                                 abortControllerRef.current?.abort();
                                                 setCopilotState('CANCELLED');

@@ -97,7 +97,9 @@ export const StepCheckerCard: React.FC<StepCheckerCardProps> = ({
           Solve 2x² – 5x – 3 &gt; 0.
         </p>
         <p className="mt-1 text-xs sm:text-sm text-elora-300/80">
-          This student scored 2/3. Tap the line where they lost the mark.
+          {isFixed
+            ? "Fixed — full 3/3 marks. That's how Elora catches exact lost marks."
+            : 'This student scored 2/3. Tap the line where they lost the mark.'}
         </p>
       </div>
 
@@ -163,7 +165,7 @@ export const StepCheckerCard: React.FC<StepCheckerCardProps> = ({
               {showValidNudge && (
                 <div className="px-5 pb-3.5 pl-11">
                   <p className="text-xs font-medium text-emerald-800">
-                    ✓ M1 · Valid step. Look closer at the final line.
+                    ✓ M1 · Valid step — keep checking the other lines.
                   </p>
                 </div>
               )}
@@ -192,23 +194,28 @@ export const StepCheckerCard: React.FC<StepCheckerCardProps> = ({
 
       {/* Footer revealed once fixed */}
       {isFixed && (
-        <div className="px-5 py-3.5 bg-[#F7F5ED] border-t border-elora-400/10 rounded-b-2xl flex flex-wrap items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={handleReset}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-elora-300 hover:text-elora-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-300 rounded px-1.5 py-1"
-          >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            Reset
-          </button>
+        <div className="px-5 py-3.5 bg-[#F7F5ED] border-t border-elora-400/10 rounded-b-2xl space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={handleReset}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-elora-300 hover:text-elora-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-300 rounded px-1.5 py-1"
+            >
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+              Reset
+            </button>
 
-          <Link
-            to="/practise"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-elora-400 hover:text-elora-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-300 rounded px-1.5 py-1"
-          >
-            Practise more questions
-            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </Link>
+            <Link
+              to="/signup"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-elora-400 hover:text-elora-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-300 rounded px-1.5 py-1"
+            >
+              Practise more questions
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+          <p className="text-[11px] text-elora-300/70 text-right">
+            Create a free account to save progress &amp; practise full sets.
+          </p>
         </div>
       )}
     </div>

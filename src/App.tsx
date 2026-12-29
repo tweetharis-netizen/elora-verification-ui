@@ -87,10 +87,10 @@ export const Header = () => {
             Log in
           </Link>
           <Link
-            to="/practise"
+            to="/signup"
             className="bg-white text-elora-400 px-4 py-2 rounded-md text-sm font-semibold hover:bg-white/90 transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DDB76A]"
           >
-            Start practising
+            Create free account
           </Link>
         </div>
 
@@ -116,11 +116,11 @@ export const Header = () => {
               Log in
             </Link>
             <Link
-              to="/practise"
+              to="/signup"
               onClick={() => setIsOpen(false)}
               className="block w-full bg-white text-elora-400 px-4 py-2.5 rounded-md text-sm font-semibold text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DDB76A]"
             >
-              Start practising
+              Create free account
             </Link>
           </div>
         </div>
@@ -154,16 +154,16 @@ const Hero = ({
           </p>
           <div className="flex flex-wrap items-center gap-4">
             <Link
-              to="/practise"
+              to="/signup"
               className="inline-flex items-center justify-center bg-white text-elora-400 px-6 py-3.5 rounded-lg font-semibold text-sm transition-all hover:bg-white/90 hover:-translate-y-0.5 shadow-md hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DDB76A]"
             >
-              Start practising
+              Create free account
             </Link>
             <Link
-              to="/login"
+              to="/practise"
               className="inline-flex items-center justify-center bg-transparent hover:bg-white/10 text-white px-6 py-3.5 rounded-lg font-medium text-sm transition-all border border-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-elora-100"
             >
-              Log in
+              Try live preview
             </Link>
           </div>
         </div>
@@ -290,6 +290,7 @@ const EditorialRoleSection = () => {
 
   return (
     <section
+      id="classroom-loop"
       aria-labelledby="role-loop-heading"
       className="bg-[#28193D] text-[#FDFBF5] py-20 md:py-24 border-b border-[#FDFBF5]/12"
     >
@@ -381,7 +382,7 @@ const EditorialRoleSection = () => {
               <div className="lg:col-span-7">
                 <div className="border border-[#FDFBF5]/15 rounded-lg bg-[#FDFBF5]/[0.02] overflow-hidden">
                   <div className="px-5 py-3.5 border-b border-[#FDFBF5]/15 flex flex-wrap items-center justify-between gap-2 text-xs text-[#FDFBF5]/75">
-                    <span>Sec 3 G3 Additional Mathematics · Indices &amp; Surds</span>
+                    <span>Sec 3 G3 Additional Mathematics · Quadratic Inequalities</span>
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-[#007d7b] text-[#FDFBF5] font-medium">
                       M1 + A1 verified
                     </span>
@@ -391,38 +392,41 @@ const EditorialRoleSection = () => {
                     <div className="px-5 py-3 flex items-baseline justify-between gap-4">
                       <div className="flex items-baseline gap-3 min-w-0">
                         <span className="text-[#FDFBF5]/45 select-none">1</span>
-                        <span className="text-[#FDFBF5]">4^(x + 1) = 8^x</span>
+                        <span className="text-[#FDFBF5]">2x² – 5x – 3 &gt; 0</span>
                       </div>
                       <span className="text-xs font-sans text-[#FDFBF5]/55 shrink-0">Question</span>
                     </div>
                     <div className="px-5 py-3 flex items-baseline justify-between gap-4 border-l-2 border-l-[#007d7b]">
                       <div className="flex items-baseline gap-3 min-w-0">
                         <span className="text-[#FDFBF5]/45 select-none">2</span>
-                        <span className="text-[#FDFBF5]">2^(2x + 2) = 2^(3x)</span>
+                        <span className="text-[#FDFBF5]">(2x + 1)(x – 3) &gt; 0 → x = –½, 3</span>
                       </div>
-                      <span className="text-xs font-sans font-medium text-[#FDFBF5] shrink-0">M1 · Base 2</span>
+                      <span className="text-xs font-sans font-medium text-[#FDFBF5] shrink-0">M1 · Roots</span>
                     </div>
                     <div className="px-5 py-3 flex items-baseline justify-between gap-4 border-l-2 border-l-[#007d7b]">
                       <div className="flex items-baseline gap-3 min-w-0">
                         <span className="text-[#FDFBF5]/45 select-none">3</span>
-                        <span className="text-[#FDFBF5]">2x + 2 = 3x → x = 2</span>
+                        <span className="text-[#FDFBF5]">∴ x &lt; –½ or x &gt; 3</span>
                       </div>
-                      <span className="text-xs font-sans font-medium text-[#FDFBF5] shrink-0">A1 · Solved</span>
+                      <span className="text-xs font-sans font-medium text-[#FDFBF5] shrink-0">A1 · Verified</span>
                     </div>
                   </div>
 
-                  <div className="px-5 py-4 bg-[#46315C]/30 border-t border-[#FDFBF5]/15 space-y-2">
-                    <div className="flex items-center justify-between gap-2 text-xs text-[#FDFBF5]/70">
-                      <span className="font-medium text-[#FDFBF5]">Feynman Voice Coach · Prompt</span>
-                      <span>Hint 1 of 2 · Answer withheld</span>
+                  <div className="px-5 py-4 bg-[#46315C]/30 border-t border-[#FDFBF5]/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <p className="text-xs font-medium text-[#FDFBF5]">
+                        Feynman Voice Coach · Prompt
+                      </p>
+                      <p className="text-xs text-[#FDFBF5]/75 leading-relaxed">
+                        “You chose x &lt; –½ or x &gt; 3 in Line 3. Explain out loud why &gt; 0 sits outside the roots.”
+                      </p>
                     </div>
-                    <p className="text-sm text-[#FDFBF5]/90 leading-relaxed">
-                      “You equated 2x + 2 and 3x in Line 3. Explain out loud why matching the base lets you drop the base 2.”
-                    </p>
-                    <p className="text-xs text-[#FDFBF5]/70 flex items-center gap-2 pt-1">
-                      <span className="h-2 w-2 rounded-full bg-[#007d7b] shrink-0" aria-hidden="true" />
-                      <span>Student response verified: exponential function 2^k is one-to-one.</span>
-                    </p>
+                    <Link
+                      to="/practise"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded bg-[#007d7b] text-[#FDFBF5] hover:bg-[#006967] transition-colors self-start sm:self-auto shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDFBF5]"
+                    >
+                      Open student preview →
+                    </Link>
                   </div>
                 </div>
               </div>
@@ -536,12 +540,6 @@ const EditorialRoleSection = () => {
                 <div className="border border-[#FDFBF5]/15 rounded-lg bg-[#FDFBF5]/[0.02] overflow-hidden">
                   <div className="px-5 py-3.5 border-b border-[#FDFBF5]/15 flex flex-wrap items-center justify-between gap-2 text-xs text-[#FDFBF5]/75">
                     <span>Weekly syllabus snapshot · Sec 2 G2</span>
-                    <Link
-                      to="/demo/parent"
-                      className="text-[#FDFBF5] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007d7b] rounded"
-                    >
-                      Open parent demo →
-                    </Link>
                   </div>
 
                   <div className="divide-y divide-[#FDFBF5]/10">
@@ -576,11 +574,19 @@ const EditorialRoleSection = () => {
                     </div>
                   </div>
 
-                  <div className="px-5 py-4 bg-[#46315C]/30 border-t border-[#FDFBF5]/15">
-                    <p className="text-xs font-medium text-[#FDFBF5] mb-1">Weekly takeaway</p>
-                    <p className="text-sm text-[#FDFBF5]/85 leading-relaxed">
-                      Consistent independent practice on linear inequalities and Science revision this week; one more short check on quadratic turning points will settle the topic before WA2.
-                    </p>
+                  <div className="px-5 py-4 bg-[#46315C]/30 border-t border-[#FDFBF5]/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-0.5">
+                      <p className="text-xs font-medium text-[#FDFBF5]">Weekly takeaway</p>
+                      <p className="text-xs text-[#FDFBF5]/75 leading-relaxed">
+                        Consistent independent practice on linear inequalities and Science revision this week; one more short check on quadratic turning points will settle the topic before WA2.
+                      </p>
+                    </div>
+                    <Link
+                      to="/demo/parent"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded bg-[#007d7b] text-[#FDFBF5] hover:bg-[#006967] transition-colors self-start sm:self-auto shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDFBF5]"
+                    >
+                      Open parent demo →
+                    </Link>
                   </div>
                 </div>
               </div>
@@ -635,7 +641,7 @@ const SupportedSyllabusesSection = () => {
             to="/practise"
             className="inline-flex items-center gap-2 self-start md:self-auto text-sm font-semibold text-white bg-white/10 hover:bg-white/15 border border-white/20 px-5 py-2.5 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DDB76A]"
           >
-            Start practising
+            Try live preview
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </Link>
         </div>
@@ -667,24 +673,24 @@ const SupportedSyllabusesSection = () => {
 
 const ClosingCtaSection = () => {
   return (
-    <section className="bg-[#FDFBF5] text-[#28193D] py-16 md:py-20 border-t border-[#28193D]/12">
+    <section id="get-started" className="bg-[#FDFBF5] text-[#28193D] py-16 md:py-20 border-t border-[#28193D]/12">
       <div className="max-w-[1400px] mx-auto px-6 flex flex-col md:flex-row md:items-center justify-between gap-8">
         <h2 className="text-2xl sm:text-3xl font-sans font-semibold tracking-tight text-[#28193D] max-w-xl leading-snug">
-          Try a real Singapore syllabus question in seconds. No sign-up required.
+          Ready to stop losing marks you know?
         </h2>
 
         <div className="flex flex-wrap items-center gap-6 shrink-0">
           <Link
-            to="/practise"
+            to="/signup"
             className="inline-flex items-center justify-center bg-[#28193D] text-[#FDFBF5] px-6 py-3.5 rounded-lg font-semibold text-sm hover:bg-[#46315C] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007d7b]"
           >
-            Start practising
+            Create free account
           </Link>
           <Link
-            to="/signup"
+            to="/practise"
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#28193D] hover:text-[#007d7b] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007d7b] rounded px-1 py-1"
           >
-            Create a free account →
+            Try preview first →
           </Link>
         </div>
       </div>

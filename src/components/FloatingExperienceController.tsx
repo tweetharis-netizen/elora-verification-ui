@@ -22,7 +22,7 @@ export const FloatingExperienceController = () => {
   const roles = [
     { id: 'teacher', label: 'Teacher', path: '/demo/teacher', person: 'Mr. Michael Lee', icon: GraduationCap, accent: 'text-teal-700' },
     { id: 'student', label: 'Student', path: '/demo/student', person: 'Jordan Lee', icon: UserRound, accent: 'text-[#7C3AED]' },
-    { id: 'parent', label: 'Parent', path: '/demo/parent', person: 'Shaik Haris', icon: Heart, accent: 'text-[#F97316]' },
+    { id: 'parent', label: 'Parent', path: '/demo/parent', person: 'Parent preview', icon: Heart, accent: 'text-[#F97316]' },
   ] as const;
 
   useEffect(() => {

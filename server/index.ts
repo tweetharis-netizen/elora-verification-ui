@@ -97,7 +97,7 @@ app.use((_req, res, next) => {
 
     res.setHeader(
         'Permissions-Policy',
-        'camera=(), microphone=(), geolocation=(), interest-cohort=(), display-capture=(), payment=(), usb=(), autoplay=(), accelerometer=(), gyroscope=(), magnetometer=()'
+        'camera=(), microphone=(self), geolocation=(), display-capture=(), payment=(), usb=(), autoplay=(), accelerometer=(), gyroscope=(), magnetometer=()'
     );
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -276,8 +276,13 @@ app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
 
 // ── Body Size Limit ───────────────────────────────────────────────────────────
-// 1 MB cap prevents large-payload DoS attacks.
-app.use(express.json({ limit: '1mb' }));
+// 1 MB cap prevents large-payload DoS attacks; /api/feynman allows 10 MB for base64 audio.
+const json1mb = express.json({ limit: '1mb' });
+app.use('/api/feynman', express.json({ limit: '10mb' }));
+app.use((req, res, next) => {
+    if (req.path.startsWith('/api/feynman')) return next();
+    return json1mb(req, res, next);
+});
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
 // ── Request ID Generator ──────────────────────────────────────────────────────

@@ -869,10 +869,14 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
 
     const classInsightsTask = (async () => {
       try {
+        const { FOUNDER_BYPASS_UUID } = await import('../middleware/context.js');
+        const canUseInsightsCache = authUser.id !== FOUNDER_BYPASS_UUID;
         const cacheKey = `copilot-context-${authUser.id}`;
-        const cached = cacheService.get<any>(cacheKey);
-        if (cached) {
-          return cached;
+        if (canUseInsightsCache) {
+          const cached = cacheService.get<any>(cacheKey);
+          if (cached) {
+            return cached;
+          }
         }
 
         let data = null;
@@ -880,7 +884,9 @@ export const askEloraHandler = async (req: AuthRequest, res: Response): Promise<
         if (userRole === 'student') data = await getStudentClassInsights(authUser.id);
         if (userRole === 'parent') data = await getParentClassInsights(authUser.id);
         
-        cacheService.set(cacheKey, data, 15);
+        if (canUseInsightsCache) {
+          cacheService.set(cacheKey, data, 15);
+        }
         return data;
       } catch (err) {
         console.error('[askEloraHandler] Error fetching class insights:', err);

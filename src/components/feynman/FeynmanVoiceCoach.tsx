@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { Mic, Square, Play, Pause, RotateCcw, Send, Sparkles, CheckCircle, AlertCircle, BookOpen, X } from 'lucide-react';
 import { useNativeAudioRecorder } from '../../hooks/useNativeAudioRecorder';
+import { useDemoMode } from '../../hooks/useDemoMode';
 import { API_BASE, getAuthHeaders } from '../../services/dataService';
 
 const DEFAULT_FEYNMAN_OBJECTIVE =
@@ -30,11 +32,13 @@ export const FeynmanVoiceCoach: React.FC<FeynmanVoiceCoachProps> = ({
   className = '',
 }) => {
   const isEditorial = variant === 'editorial';
+  const isDemo = useDemoMode();
   const [concept, setConcept] = useState(initialConcept);
   const [transcript, setTranscript] = useState('');
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [evaluation, setEvaluation] = useState<FeynmanEvaluationResult | null>(null);
+  const [previewNotice, setPreviewNotice] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const audioInstanceRef = useRef<HTMLAudioElement | null>(null);
@@ -91,6 +95,7 @@ export const FeynmanVoiceCoach: React.FC<FeynmanVoiceCoachProps> = ({
   const handleStartRecording = async () => {
     setError(null);
     setEvaluation(null);
+    setPreviewNotice(false);
     if (recognitionRef.current) {
       try {
         recognitionRef.current.start();
@@ -141,20 +146,27 @@ export const FeynmanVoiceCoach: React.FC<FeynmanVoiceCoachProps> = ({
 
   const handleSubmitEvaluation = async () => {
     const finalTranscript = transcript.trim();
-    if (!finalTranscript || finalTranscript.length < 15) {
-      setError('Please record or type an explanation of at least 15 characters before submitting.');
+    if (!audioBlob && finalTranscript.length < 20) {
+      setError('Please record audio or type an explanation of at least 20 characters before submitting.');
       return;
     }
 
     setIsSubmitting(true);
     setError(null);
+    setPreviewNotice(false);
+
+    if (isDemo) {
+      setPreviewNotice(true);
+      setIsSubmitting(false);
+      return;
+    }
 
     try {
       let headers: Record<string, string> = { 'Content-Type': 'application/json' };
       try {
         headers = { ...headers, ...getAuthHeaders() };
       } catch (e) {
-        // Pitch bypass fallback
+        // Unauthenticated fallback handled by 401 below
       }
 
       let audioBase64: string | undefined;
@@ -184,6 +196,11 @@ export const FeynmanVoiceCoach: React.FC<FeynmanVoiceCoachProps> = ({
         }),
       });
 
+      if (res.status === 401) {
+        setPreviewNotice(true);
+        return;
+      }
+
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
         throw new Error(errorData.error || `Evaluation endpoint returned status ${res.status}`);
@@ -196,22 +213,7 @@ export const FeynmanVoiceCoach: React.FC<FeynmanVoiceCoachProps> = ({
       }
     } catch (err: any) {
       console.error('[FeynmanVoiceCoach] Evaluation error:', err);
-      // Clean fallback for demo / guest sessions
-      const fallbackResult: FeynmanEvaluationResult = {
-        feedback: `Solid effort explaining ${concept}! You covered the core mechanism clearly. To reach mastery, try explaining how key variables impact the overall system in plain terms.`,
-        gaps: [
-          'Detail the step-by-step energy conversion sequence.',
-          'Use an intuitive real-world analogy to replace abstract jargon.',
-        ],
-        flashcards: [
-          { front: `What is the primary function of ${concept}?`, back: 'Review the step-by-step breakdown and key inputs/outputs.' },
-          { front: 'How would you explain this concept to a 10-year-old?', back: 'Focus on everyday analogies instead of technical jargon.' },
-        ],
-      };
-      setEvaluation(fallbackResult);
-      if (onEvaluationComplete) {
-        onEvaluationComplete(fallbackResult);
-      }
+      setError(err?.message || 'Could not evaluate your explanation right now. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -254,6 +256,7 @@ export const FeynmanVoiceCoach: React.FC<FeynmanVoiceCoachProps> = ({
     resetRecording();
     setTranscript('');
     setEvaluation(null);
+    setPreviewNotice(false);
     setError(null);
     setIsPlayingAudio(false);
     if (audioInstanceRef.current) {
@@ -263,9 +266,9 @@ export const FeynmanVoiceCoach: React.FC<FeynmanVoiceCoachProps> = ({
 
   if (isEditorial) {
     return (
-      <div className={`w-full max-w-2xl bg-[#FDFBF5] text-[#28193D] border border-[#28193D]/20 rounded-xl p-5 sm:p-7 font-sans ${className}`}>
+      <div className={`w-full max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden bg-[#FDFBF5] text-[#28193D] border border-[#28193D]/20 rounded-xl font-sans ${className}`}>
         {/* Editorial Header */}
-        <div className="flex items-start justify-between gap-4 pb-5 mb-5 border-b border-[#28193D]/15">
+        <div className="shrink-0 flex items-start justify-between gap-4 px-5 pt-5 pb-4 sm:px-7 sm:pt-7 sm:pb-5 border-b border-[#28193D]/15">
           <div className="space-y-1 min-w-0">
             <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#28193D]">
               Feynman Voice Coach
@@ -286,8 +289,10 @@ export const FeynmanVoiceCoach: React.FC<FeynmanVoiceCoachProps> = ({
           )}
         </div>
 
-        {/* Topic & Objective Prompt */}
-        <div className="space-y-4 mb-5">
+        {/* Scrollable Body */}
+        <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 sm:px-7 sm:py-5 space-y-5">
+          {/* Topic & Objective Prompt */}
+          <div className="space-y-4">
           <div>
             <label htmlFor="feynman-topic-input" className="block text-xs font-medium text-[#46315C] mb-1.5">
               Topic
@@ -386,13 +391,13 @@ export const FeynmanVoiceCoach: React.FC<FeynmanVoiceCoachProps> = ({
         </div>
 
         {/* Transcript Input / Live Display */}
-        <div className="mb-5">
+        <div>
           <div className="flex items-center justify-between mb-1.5">
             <label htmlFor="feynman-transcript-input" className="text-xs font-medium text-[#46315C]">
               Spoken transcript or typed explanation
             </label>
             <span className="text-xs text-[#46315C]/70">
-              {transcript.length} chars
+              {transcript.trim().length} / 20 min chars
             </span>
           </div>
           <textarea
@@ -403,51 +408,41 @@ export const FeynmanVoiceCoach: React.FC<FeynmanVoiceCoachProps> = ({
             placeholder="Your spoken words appear here automatically, or you can type your explanation directly..."
             className="w-full bg-white border border-[#28193D]/15 focus:border-[#28193D]/45 rounded-lg p-3.5 text-sm text-[#28193D] placeholder:text-[#46315C]/50 outline-none transition-colors resize-none"
           />
+          <p className="mt-1.5 text-xs text-[#46315C]/75">
+            Minimum 20 characters required when submitting without a recording.
+          </p>
         </div>
 
         {(error || recorderError) && (
-          <div className="mb-5 p-3.5 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2.5 text-red-700 text-xs">
+          <div className="p-3.5 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2.5 text-red-700 text-xs">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{error || recorderError}</span>
           </div>
         )}
 
-        {/* Submit & Close Actions */}
-        <div className="flex items-center justify-between gap-3 border-t border-[#28193D]/15 pt-5">
-          {onClose ? (
-            <button
-              type="button"
-              onClick={handleClose}
-              className="px-4 py-2.5 text-sm font-medium text-[#46315C] hover:text-[#28193D] transition-colors rounded-lg"
+        {previewNotice && (
+          <div className="border border-[#007d7b]/25 bg-[#007d7b]/[0.06] rounded-lg p-4 space-y-2 text-xs text-[#28193D]">
+            <p className="font-semibold text-[#007d7b]">
+              Preview mode — live AI grading requires a free account
+            </p>
+            <p className="text-[#46315C] leading-relaxed">
+              {audioUrl
+                ? 'You can play back your recording above to review your explanation.'
+                : 'Your explanation is ready locally.'}{' '}
+              Create a free account to unlock live AI audio grading, gap analysis, and saved flashcards.
+            </p>
+            <Link
+              to="/signup"
+              className="inline-flex items-center font-medium text-[#007d7b] hover:text-[#28193D] underline underline-offset-4"
             >
-              Back to workspace
-            </button>
-          ) : (
-            <span />
-          )}
-          <button
-            type="button"
-            onClick={handleSubmitEvaluation}
-            disabled={isSubmitting || isRecording || !transcript.trim()}
-            className="flex items-center gap-2 px-5 py-2.5 bg-[#007d7b] text-[#FDFBF5] disabled:bg-[#28193D]/10 disabled:text-[#46315C]/50 font-medium text-sm rounded-lg hover:bg-[#006967] transition-colors cursor-pointer disabled:cursor-not-allowed"
-          >
-            {isSubmitting ? (
-              <>
-                <div className="w-4 h-4 border-2 border-[#FDFBF5] border-t-transparent rounded-full animate-spin" />
-                <span>Checking explanation...</span>
-              </>
-            ) : (
-              <>
-                <Send className="w-4 h-4" />
-                <span>Check my explanation</span>
-              </>
-            )}
-          </button>
-        </div>
+              Create free account at /signup →
+            </Link>
+          </div>
+        )}
 
         {/* Evaluation Results Card */}
         {evaluation && (
-          <div className="mt-5 border border-[#28193D]/15 bg-white rounded-lg p-5 space-y-4">
+          <div className="border border-[#28193D]/15 bg-white rounded-lg p-5 space-y-4">
             <div>
               <h4 className="text-xs font-semibold text-[#007d7b] mb-1.5">
                 Feedback
@@ -474,14 +469,48 @@ export const FeynmanVoiceCoach: React.FC<FeynmanVoiceCoachProps> = ({
             )}
           </div>
         )}
+        </div>
+
+        {/* Submit & Close Actions */}
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-t border-[#28193D]/15 px-4 py-3.5 sm:px-7 sm:py-5 bg-[#FDFBF5]">
+          {onClose ? (
+            <button
+              type="button"
+              onClick={handleClose}
+              className="px-3 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-medium text-[#46315C] hover:text-[#28193D] transition-colors rounded-lg shrink-0 whitespace-nowrap"
+            >
+              Back to workspace
+            </button>
+          ) : (
+            <span />
+          )}
+          <button
+            type="button"
+            onClick={handleSubmitEvaluation}
+            disabled={isSubmitting || isRecording || (!audioBlob && !transcript.trim())}
+            className="flex items-center gap-1.5 sm:gap-2 px-3.5 py-2 sm:px-5 sm:py-2.5 bg-[#007d7b] text-[#FDFBF5] disabled:bg-[#28193D]/10 disabled:text-[#46315C]/50 font-medium text-xs sm:text-sm rounded-lg hover:bg-[#006967] transition-colors cursor-pointer disabled:cursor-not-allowed shrink-0 whitespace-nowrap"
+          >
+            {isSubmitting ? (
+              <>
+                <div className="w-4 h-4 border-2 border-[#FDFBF5] border-t-transparent rounded-full animate-spin" />
+                <span>Checking explanation...</span>
+              </>
+            ) : (
+              <>
+                <Send className="w-4 h-4" />
+                <span>Check my explanation</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className={`w-full max-w-3xl bg-black text-white border border-zinc-800 rounded-2xl p-6 sm:p-8 font-sans shadow-2xl ${className}`}>
+    <div className={`w-full max-w-3xl max-h-[90dvh] flex flex-col overflow-hidden bg-black text-white border border-zinc-800 rounded-2xl font-sans shadow-2xl ${className}`}>
       {/* Architectural Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 mb-6 border-b border-zinc-800 gap-4">
+      <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between px-6 pt-6 pb-5 sm:px-8 sm:pt-8 sm:pb-6 border-b border-zinc-800 gap-4">
         <div>
           <div className="flex items-center gap-2 text-xs font-mono tracking-widest text-zinc-400 uppercase mb-1">
             <Sparkles className="w-3.5 h-3.5 text-white" />
@@ -508,8 +537,10 @@ export const FeynmanVoiceCoach: React.FC<FeynmanVoiceCoachProps> = ({
         </div>
       </div>
 
+      {/* Scrollable Body */}
+      <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 sm:px-8 sm:py-6 space-y-6">
       {/* Topic & Objective Prompt */}
-      <div className="space-y-4 mb-6">
+      <div className="space-y-4">
         <div>
           <label className="block text-xs font-mono tracking-wider text-zinc-400 uppercase mb-1.5">
             Target Concept / Topic
@@ -535,7 +566,7 @@ export const FeynmanVoiceCoach: React.FC<FeynmanVoiceCoachProps> = ({
       </div>
 
       {/* Recording Surface & Audio Waveform */}
-      <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-6 mb-6 flex flex-col items-center justify-center space-y-6">
+      <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-6 flex flex-col items-center justify-center space-y-6">
         {/* Live Audio Waveform Bars (16 Bars) */}
         <div className="flex items-center justify-center gap-1.5 h-16 w-full max-w-md px-4">
           {Array.from({ length: 16 }).map((_, i) => {
@@ -614,13 +645,13 @@ export const FeynmanVoiceCoach: React.FC<FeynmanVoiceCoachProps> = ({
       </div>
 
       {/* Transcript Input / Live Display */}
-      <div className="mb-6">
+      <div>
         <div className="flex items-center justify-between mb-1.5">
           <label className="text-xs font-mono tracking-wider text-zinc-400 uppercase">
             Spoken Transcript / Explanation
           </label>
           <span className="text-[10px] font-mono text-zinc-500">
-            {transcript.length} CHARS
+            {transcript.trim().length} / 20 MIN CHARS
           </span>
         </div>
         <textarea
@@ -630,36 +661,38 @@ export const FeynmanVoiceCoach: React.FC<FeynmanVoiceCoachProps> = ({
           placeholder="Your verbal explanation will automatically transcribe here as you speak, or you can type directly..."
           className="w-full bg-zinc-900 border border-zinc-800 focus:border-white rounded-xl p-4 text-sm text-white placeholder-zinc-500 outline-none transition-colors resize-none"
         />
+        <p className="mt-1.5 text-[11px] text-zinc-500">
+          Minimum 20 characters required when submitting without a recording.
+        </p>
       </div>
 
       {/* Display Errors if any */}
       {(error || recorderError) && (
-        <div className="mb-6 p-4 bg-zinc-900 border border-red-900/50 rounded-xl flex items-start gap-3 text-red-400 text-xs">
+        <div className="p-4 bg-zinc-900 border border-red-900/50 rounded-xl flex items-start gap-3 text-red-400 text-xs">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{error || recorderError}</span>
         </div>
       )}
 
-      {/* Submit Action Trigger */}
-      <div className="flex justify-end border-t border-zinc-800 pt-6 mb-6">
-        <button
-          onClick={handleSubmitEvaluation}
-          disabled={isSubmitting || isRecording || !transcript.trim()}
-          className="flex items-center gap-2 px-6 py-3 bg-white text-black disabled:bg-zinc-800 disabled:text-zinc-500 font-semibold text-sm rounded-xl hover:bg-zinc-200 transition-colors shadow-lg active:scale-95 cursor-pointer disabled:cursor-not-allowed"
-        >
-          {isSubmitting ? (
-            <>
-              <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
-              <span>Evaluating Mastery...</span>
-            </>
-          ) : (
-            <>
-              <Send className="w-4 h-4" />
-              <span>Submit Evaluation</span>
-            </>
-          )}
-        </button>
-      </div>
+      {previewNotice && (
+        <div className="bg-zinc-900 border border-zinc-700 rounded-xl p-4 space-y-2 text-xs text-zinc-200">
+          <p className="font-semibold text-white">
+            Preview mode — live AI grading requires a free account
+          </p>
+          <p className="text-zinc-400 leading-relaxed">
+            {audioUrl
+              ? 'You can play back your recording above to review your explanation.'
+              : 'Your explanation is ready locally.'}{' '}
+            Create a free account to unlock live AI audio grading, gap analysis, and saved flashcards.
+          </p>
+          <Link
+            to="/signup"
+            className="inline-flex items-center font-medium text-teal-400 hover:text-white underline underline-offset-4"
+          >
+            Create free account at /signup →
+          </Link>
+        </div>
+      )}
 
       {/* Evaluation Results Card */}
       {evaluation && (
@@ -707,6 +740,28 @@ export const FeynmanVoiceCoach: React.FC<FeynmanVoiceCoachProps> = ({
           )}
         </div>
       )}
+      </div>
+
+      {/* Submit Action Trigger */}
+      <div className="shrink-0 flex justify-end border-t border-zinc-800 px-6 py-4 sm:px-8 sm:py-5 bg-black">
+        <button
+          onClick={handleSubmitEvaluation}
+          disabled={isSubmitting || isRecording || (!audioBlob && !transcript.trim())}
+          className="flex items-center gap-2 px-6 py-3 bg-white text-black disabled:bg-zinc-800 disabled:text-zinc-500 font-semibold text-sm rounded-xl hover:bg-zinc-200 transition-colors shadow-lg active:scale-95 cursor-pointer disabled:cursor-not-allowed shrink-0"
+        >
+          {isSubmitting ? (
+            <>
+              <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
+              <span>Evaluating Mastery...</span>
+            </>
+          ) : (
+            <>
+              <Send className="w-4 h-4" />
+              <span>Submit Evaluation</span>
+            </>
+          )}
+        </button>
+      </div>
     </div>
   );
 };

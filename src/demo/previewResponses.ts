@@ -124,12 +124,6 @@ You do not need to re-teach Secondary 3 Maths at the kitchen table. These three 
 **Best question to end with:** *"Which single line felt trickiest today? Let's flag just that one for Ms. Tan or Elora."*`,
 };
 
-export function getDemoFallbackByRole(role: 'student' | 'teacher' | 'parent'): string {
-  if (role === 'student') {
-    return "I'm Elora, your study coach. Paste your Math or Science working line by line and I'll check where any M1 or A1 mark slipped — without giving away the answer first.";
-  }
-  if (role === 'teacher') {
-    return "I'm Elora, your teaching assistant. Ask me to flag common misconception patterns, draft a WA1 revision checklist, or break down marking rubric gaps.";
-  }
-  return "I'm Elora, your parent guide. Ask me to explain a topic or progress snapshot in plain English, or suggest calm ways to help at home before WA1.";
+export function getDemoFallbackByRole(_role: 'student' | 'teacher' | 'parent'): string {
+  return "Custom questions require a free Elora account. Try one of the starter prompts above to preview a full response, or sign up at /signup to ask anything.";
 }

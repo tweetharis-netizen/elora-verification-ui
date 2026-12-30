@@ -81,6 +81,10 @@ async function closeWorkspaceClient(): Promise<void> {
 }
 
 export async function initWorkspaceClient() {
+  if (!isGoogleWorkspaceConfigured()) {
+    return { client: null, tools: [], isInitialized: false };
+  }
+
   if (isInitialized && workspaceClient) {
     return { client: workspaceClient, tools: workspaceTools, isInitialized: true };
   }

@@ -42,8 +42,8 @@ export default function DemoFocusLayout() {
     : 'bg-white';
 
   const roleLabel = isParent ? 'PARENT' : isTeacher ? 'TEACHER' : 'STUDENT';
-  const avatarInitials = isParent ? 'LU' : isTeacher ? 'TH' : 'JL';
-  const userName = isParent ? 'Local User' : isTeacher ? 'Teacher Haris' : 'John Leo';
+  const avatarInitials = isParent ? 'PP' : isTeacher ? 'MT' : 'JL';
+  const userName = isParent ? 'Parent preview' : isTeacher ? 'Ms Tan' : 'Jordan Lee';
   const searchPlaceholder = isParent 
     ? "Search kids' progress..." 
     : isTeacher 

@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { db } from '../database.js';
 import { callModel } from '../llm/eloraLlmClient.js';
+import { FOUNDER_BYPASS_UUID, isValidUuid } from '../middleware/context.js';
 
 interface FeynmanFlashcard {
     front: string;
@@ -173,29 +174,32 @@ export const evaluateExplanation = async (req: any, res: any) => {
         // Parse
         const evaluation = parseFeynmanEvaluation(rawOutput);
 
-        // Insert flashcards into the existing flashcards table
+        // Insert flashcards into the existing flashcards table only for real UUID users
         let createdCardsCount = 0;
-        for (const card of evaluation.flashcards) {
-            try {
-                const cardId = crypto.randomUUID();
-                await db.run(
-                    `INSERT INTO flashcards (id, user_id, front, back, subject, topic_tag, is_error_derived, stability, difficulty, reps, lapses, due_date, created_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-                    cardId,
-                    studentId,
-                    card.front,
-                    card.back,
-                    trimmedConcept, // Use the topic/concept as the subject
-                    'Feynman Review',
-                    true,
-                    1.0,
-                    5.0,
-                    0,
-                    0,
-                );
-                createdCardsCount++;
-            } catch (cardError) {
-                console.error('[feynman/evaluate] Failed to insert flashcard:', cardError);
+        const canPersistFlashcards = Boolean(studentId) && isValidUuid(studentId) && studentId !== FOUNDER_BYPASS_UUID;
+        if (canPersistFlashcards) {
+            for (const card of evaluation.flashcards) {
+                try {
+                    const cardId = crypto.randomUUID();
+                    await db.run(
+                        `INSERT INTO flashcards (id, user_id, front, back, subject, topic_tag, is_error_derived, stability, difficulty, reps, lapses, due_date, created_at)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+                        cardId,
+                        studentId,
+                        card.front,
+                        card.back,
+                        trimmedConcept, // Use the topic/concept as the subject
+                        'Feynman Review',
+                        true,
+                        1.0,
+                        5.0,
+                        0,
+                        0,
+                    );
+                    createdCardsCount++;
+                } catch (cardError) {
+                    console.error('[feynman/evaluate] Failed to insert flashcard:', cardError);
+                }
             }
         }
 

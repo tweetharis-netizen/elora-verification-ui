@@ -862,7 +862,8 @@ const TeacherCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                         className: null,
                         label: ensuredConversationTitle,
                     },
-                    isNew: true,
+                    metadata: { isStreaming: false, isPreview: true },
+                    isComplete: true,
                     showFeedback: false,
                 };
                 setTimeout(() => {

@@ -746,7 +746,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
         const query = normalizedMessage.trim();
         if (!query || showAuthGate) return;
 
-        if (bypassProposal) {
+        if (bypassProposal || isDemo) {
             setConsecutiveFreeformCount(0);
         } else {
             // Guardrail: track consecutive freeform messages
@@ -842,7 +842,8 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     threadContext: {
                         label: conversationTitleForMessage,
                     },
-                    isNew: true,
+                    metadata: { isStreaming: false, isPreview: true },
+                    isComplete: true,
                     showFeedback: false,
                 };
                 setTimeout(() => {
@@ -1199,6 +1200,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
     const hasRenderableAssistantReply = messages.some(
         (m) => m.role === 'assistant' && m.content.trim().length > 0
     );
+    const isDemoGateReached = isDemo && messages.filter(m => m.role === 'user').length >= 3;
 
     return (
         <CopilotLayout
@@ -1425,7 +1427,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                                         assistantName="Elora"
                                                     />
                                                 )}
-                                                {isDemo && messages.length >= 2 && hasRenderableAssistantReply && (
+                                                {isDemo && !isDemoGateReached && messages.length >= 2 && hasRenderableAssistantReply && (
                                                     <p className="pt-2 text-xs text-[#46315C] leading-relaxed">
                                                         Preview mode · Changes aren&apos;t saved.{' '}
                                                         <Link
@@ -1452,7 +1454,7 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                                     <div className="max-w-3xl mx-auto w-full space-y-4">
 
                                         <div className="flex-1">
-                                            {isDemo && messages.filter(m => m.role === 'user').length >= 3 ? (
+                                            {isDemoGateReached ? (
                                                 <div className="bg-white/95 backdrop-blur-md border border-slate-200 rounded-2xl p-6 text-center shadow-xl">
                                                     <div className="text-2xl mb-2">✨</div>
                                                     <p className="text-sm font-semibold text-slate-800 mb-1">You've reached the end of the demo!</p>
@@ -1544,29 +1546,31 @@ const StudentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedI
                     </ArtifactContext.Provider>
                 </CopilotLayoutShell>
             )}
-            <ActionProposalModal
-                isOpen={showActionProposal}
-                weakTopic={weakTopic}
-                nearestTask={filteredPending[0]}
-                onSelectTask={handleSelectTask}
-                onSelectSprint={handleSelectSprint}
-                onSelectTopic={handleSelectTopic}
-                onDismiss={handleDismissProposal}
-                themeColor={activeThemeColor}
-            />
+            {!isDemo && (
+                <ActionProposalModal
+                    isOpen={showActionProposal}
+                    weakTopic={weakTopic}
+                    nearestTask={filteredPending[0]}
+                    onSelectTask={handleSelectTask}
+                    onSelectSprint={handleSelectSprint}
+                    onSelectTopic={handleSelectTopic}
+                    onDismiss={handleDismissProposal}
+                    themeColor={activeThemeColor}
+                />
+            )}
             {isDemo && isVoiceCoachOpen && (
                 <div
                     role="dialog"
                     aria-modal="true"
                     aria-label="Feynman Voice Coach"
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#28193D]/40 overflow-y-auto"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#28193D]/40 overflow-hidden"
                     onClick={(e) => {
                         if (e.target === e.currentTarget) {
                             setIsVoiceCoachOpen(false);
                         }
                     }}
                 >
-                    <div className="w-full max-w-2xl my-auto">
+                    <div className="w-full max-w-2xl">
                         <FeynmanVoiceCoach
                             variant="editorial"
                             initialConcept={PRACTISE_VOICE_COACH_TOPIC}

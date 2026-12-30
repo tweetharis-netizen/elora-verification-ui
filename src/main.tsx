@@ -23,7 +23,10 @@ window.addEventListener('error', (event) => {
   `;
 });
 
-posthog.init(import.meta.env.VITE_POSTHOG_KEY, { api_host: import.meta.env.VITE_POSTHOG_HOST });
+const posthogKey = import.meta.env.VITE_POSTHOG_KEY;
+if (typeof posthogKey === 'string' && posthogKey.trim().length > 0) {
+  posthog.init(posthogKey, { api_host: import.meta.env.VITE_POSTHOG_HOST });
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

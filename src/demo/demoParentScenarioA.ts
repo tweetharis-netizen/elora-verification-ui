@@ -5,7 +5,7 @@
 
 import type * as dataService from '../services/dataService';
 
-export const demoParentName = 'Shaik Haris';
+export const demoParentName = 'Parent preview';
 
 export const demoChildren: dataService.ParentChild[] = [
     {

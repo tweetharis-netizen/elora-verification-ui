@@ -192,14 +192,7 @@ export async function callEloraCopilot(params: {
         const isDemo = params.context?.isDemo === true;
         const isUnauthenticated = !authHeaders['Authorization'];
         if (isDemo || isUnauthenticated) {
-          // Role-accurate welcome for demo/guest users
-          if (params.role === 'student') {
-            return "I'm Elora, your study coach. Paste your Math or Science working line by line and I'll check where any M1 or A1 mark slipped — without giving away the answer first.";
-          }
-          if (params.role === 'parent') {
-            return "I'm Elora, your parent guide. Ask me to explain a topic or progress snapshot in plain English, or suggest calm ways to help at home before WA1.";
-          }
-          return "I'm Elora, your teaching assistant. Ask me to flag common misconception patterns, draft a WA1 revision checklist, or break down marking rubric gaps.";
+          return "Custom questions require a free Elora account. Try one of the starter prompts above to preview a full response, or sign up at /signup to ask anything.";
         }
         // Authenticated users hitting 401/403: transient auth error — prompt retry, preserve composer
         return "I couldn't reach Elora just now. Your message is still here — please try again.";

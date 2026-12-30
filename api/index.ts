@@ -34,6 +34,7 @@ import authRoutes from '../server/routes/auth.routes.js';
 import waitlistRoutes from '../server/routes/waitlist.routes.js';
 import contactRoutes from '../server/routes/contact.routes.js';
 import notesRoutes from '../server/routes/notes.routes.js';
+import feynmanRoutes from '../server/routes/feynman.routes.js';
 import { seedTeacherDemoNotifications, seedStudentDemoNotifications, seedParentDemoNotifications } from '../server/demo/seedNotifications.js';
 
 const app = express();
@@ -64,7 +65,7 @@ app.use((_req, res, next) => {
 
     res.setHeader(
         'Permissions-Policy',
-        'camera=(), microphone=(), geolocation=(), interest-cohort=(), display-capture=(), payment=(), usb=(), autoplay=(), accelerometer=(), gyroscope=(), magnetometer=()'
+        'camera=(), microphone=(self), geolocation=(), display-capture=(), payment=(), usb=(), autoplay=(), accelerometer=(), gyroscope=(), magnetometer=()'
     );
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -236,8 +237,13 @@ app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
 
 // ── Payload Limits & Parsing ─────────────────────────────────────────────────
-// Prevent Large Payload DoS attacks by capping JSON bodies at 1MB.
-app.use(express.json({ limit: '1mb' }));
+// Prevent Large Payload DoS attacks by capping JSON bodies at 1MB; /api/feynman allows 10MB for base64 audio.
+const json1mb = express.json({ limit: '1mb' });
+app.use('/api/feynman', express.json({ limit: '10mb' }));
+app.use((req, res, next) => {
+    if (req.path.startsWith('/api/feynman')) return next();
+    return json1mb(req, res, next);
+});
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
 // ── Input Sanitisation ───────────────────────────────────────────────────────
@@ -279,6 +285,7 @@ app.use('/api/copilot', copilotFeedbackRoutes);
 app.use('/api/internal/copilot', copilotInsightsRoutes);
 app.use('/api/elora', eloraRoutes);
 app.use('/api/notes', notesRoutes);
+app.use('/api/feynman', aiRateLimiter, feynmanRoutes);
 app.use('/api', geminiRoutes);
 
 

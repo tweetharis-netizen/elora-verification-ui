@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, memo } from 'react';
+import { createPortal } from 'react-dom';
 import { AssignToClassConfirmationCard } from './AssignToClassConfirmationCard';
 import { AssignmentGenerationCard } from './AssignmentGenerationCard';
 import ReactMarkdown from 'react-markdown';
@@ -135,6 +136,8 @@ export type Message = {
     actions?: ActionChip[];
     intent?: string;
     isNew?: boolean;
+    /** Whether assistant message generation has completed (prevents typewriter slicing on deterministic replies). */
+    isComplete?: boolean;
     /** Whether to show the feedback row for this message (~5% chance) */
     showFeedback?: boolean;
     conversationId?: string;
@@ -778,18 +781,20 @@ export const CopilotLayoutShell: React.FC<CopilotLayoutShellProps> = React.memo(
             )}
 
             {/* Mobile thread drawer */}
-            {isMobileSidebarOpen && (
-                <div className="fixed inset-0 z-50 md:hidden flex">
-                    <div 
-                        className="fixed inset-0 bg-black/40 backdrop-blur-sm transition-opacity" 
-                        onClick={onCloseMobileSidebar} 
+            {isMobileSidebarOpen && typeof document !== 'undefined' && createPortal(
+                <div className="fixed inset-0 z-[70] md:hidden" role="dialog" aria-modal="true" aria-label="Conversation history">
+                    <div
+                        className="fixed inset-0 bg-black/40 backdrop-blur-sm transition-opacity"
+                        onClick={onCloseMobileSidebar}
+                        aria-hidden="true"
                     />
-                    <div className="relative w-4/5 max-w-xs h-full bg-white dark:bg-[var(--elora-surface-main)] z-10 flex flex-col shadow-2xl animate-in slide-in-from-left duration-300">
-                        <div className="flex items-center justify-between p-3 border-b border-slate-100 dark:border-slate-800">
+                    <div className="fixed inset-y-0 left-0 h-[100dvh] w-4/5 max-w-xs bg-white dark:bg-[var(--elora-surface-main)] z-10 flex flex-col shadow-2xl">
+                        <div className="shrink-0 flex items-center justify-between p-3 border-b border-slate-100 dark:border-slate-800">
                             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Conversations</span>
-                            <button 
-                                onClick={onCloseMobileSidebar} 
-                                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+                            <button
+                                type="button"
+                                onClick={onCloseMobileSidebar}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800"
                                 aria-label="Close conversation drawer"
                             >
                                 <X size={18} />
@@ -799,7 +804,8 @@ export const CopilotLayoutShell: React.FC<CopilotLayoutShellProps> = React.memo(
                             {leftRail}
                         </div>
                     </div>
-                </div>
+                </div>,
+                document.body
             )}
 
             <section className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
@@ -1258,8 +1264,8 @@ export const CopilotMessageBubble = memo(({
         (message as any).isStreaming === true ||
         (message.metadata as any)?.isStreaming === true ||
         (message as any).isGenerating === true ||
-        ((message as any).isComplete === false) ||
-        (isLastAssistantMessage && !message.suggestions && (message as any).isComplete !== true);
+        message.isComplete === false ||
+        (isLastAssistantMessage && !message.suggestions && message.isComplete !== true);
 
     const typewriter = useTypewriterQueue(3);
 

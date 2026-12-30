@@ -400,7 +400,8 @@ const ParentCopilotPage: React.FC<{ embeddedInShell?: boolean }> = ({ embeddedIn
                     role: 'assistant',
                     content: PARENT_PREVIEW_RESPONSES[matchedStarter.id],
                     useCase: resolvedUseCase,
-                    isNew: true,
+                    metadata: { isStreaming: false, isPreview: true },
+                    isComplete: true,
                     showFeedback: false,
                 };
                 setTimeout(() => {
